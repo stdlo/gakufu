@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1f6feb" />
+  <g stroke="#fff" stroke-width="10" opacity="0.55">
+    <path d="M96 176h320M96 216h320M96 256h320M96 296h320M96 336h320" />
+  </g>
+  <ellipse cx="216" cy="316" rx="46" ry="34" fill="#fff" transform="rotate(-20 216 316)" />
+  <rect x="252" y="120" width="14" height="190" fill="#fff" />
+  <path d="M266 120c60 20 90 60 70 120-4-46-30-66-70-74z" fill="#fff" />
+</svg>

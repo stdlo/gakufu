@@ -8,6 +8,12 @@ const root = document.getElementById('root')
 if (!root) throw new Error('The page has no root element')
 // Notation is measured with the music font, so nothing draws before it.
 await loadFonts()
+// A browser offers a service worker only on HTTPS or localhost; without
+// one the app still runs, it just needs its server to open.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('./sw.js')
+}
+
 createRoot(root).render(
   <StrictMode>
     <App />
