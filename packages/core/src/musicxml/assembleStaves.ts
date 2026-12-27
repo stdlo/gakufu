@@ -1,0 +1,216 @@
+// Makes the model's staves from a part as it was read: at most two voices
+// to a staff, with no gaps, and dynamics, chord symbols, and slurs on the
+// events they belong to.
+
+import type { Clef, Event, Staff, StaffMeasure, Tuplet } from '../model.ts'
+import { durationTicks } from '../ticks.ts'
+import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
+import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
+import type { Reporter } from './report.ts'
+
+export const FILLED_GAPS = 'Empty time in a voice, now rests'
+
+export function assembleStaves(
+  part: RawPart,
+  staffCount: number,
+  reporter: Reporter,
+): Staff[] {
+  const staffVoices = Array.from({ length: staffCount }, (_, staff) =>
+    keptVoices(part, staff, reporter),
+  )
+  part.measures.forEach((measure, index) => {
+    attachMarkings(
+      measure,
+      staffVoices.map((voices) => voices[index] ?? []),
+      index,
+      reporter,
+    )
+  })
+  attachSlurs(part, staffVoices, reporter)
+  return staffVoices.map((voices, staff) => {
+    let clef: Clef = 'treble'
+    const measures = part.measures.map((measure, index): StaffMeasure => {
+      clef = measure.clefs[staff] ?? clef
+      const written = (voices[index] ?? []).map((events) => ({
+        events: writeVoice(events, index, reporter),
+      }))
+      return { clef, voices: written.length > 0 ? written : [{ events: [] }] }
+    })
+    return { measures }
+  })
+}
+
+// The voices of one staff that are kept, measure by measure. The voices
+// of the file have numbers of the part's own; on the staff they are in
+// the order they first appear in.
+function keptVoices(
+  part: RawPart,
+  staff: number,
+  reporter: Reporter,
+): RawEvent[][][] {
+  const order = [
+    ...new Set(
+      part.measures.flatMap((measure) =>
+        (measure.staves[staff] ?? []).map((raw) => raw.voice),
+      ),
+    ),
+  ]
+  return part.measures.map((measure, index) => {
+    const events = measure.staves[staff] ?? []
+    const present = order
+      .map((voice) => events.filter((raw) => raw.voice === voice))
+      .filter((voice) => voice.length > 0)
+    if (present.length <= MAX_VOICES) return present
+    // A voice of nothing but rests gives way to one with notes.
+    const sounding = present.filter((voice) => countNotes(voice) > 0)
+    const choice = sounding.length > 0 ? sounding : present
+    const lost = countNotes(choice.slice(MAX_VOICES).flat())
+    if (lost > 0) {
+      reporter.dropped(
+        'Notes in a third or later voice of a staff',
+        index,
+        lost,
+      )
+    }
+    return choice.slice(0, MAX_VOICES)
+  })
+}
+
+function countNotes(events: RawEvent[]): number {
+  return events.reduce((total, raw) => total + raw.event.notes.length, 0)
+}
+
+const MARKING_NAMES: Record<Marking['field'], string> = {
+  dynamic: 'Dynamics',
+  chordSymbol: 'Chord symbols',
+}
+
+// Puts each marking on the event that starts where it stands, or else on
+// the next one of the measure. Those that stand on an event go first, so
+// that none of them loses its place to one that has to move.
+function attachMarkings(
+  measure: RawMeasure,
+  staves: RawEvent[][][],
+  index: number,
+  reporter: Reporter,
+): void {
+  const moving: Marking[] = []
+  for (const marking of measure.markings) {
+    const voices = staves[marking.staff] ?? []
+    const own = voices.filter((voice) => voice[0]?.voice === marking.voice)
+    const here = [...own, ...voices]
+      .flat()
+      .filter((raw) => Math.abs(raw.start - marking.tick) < 1)
+    const free = here.find((raw) => raw.event[marking.field] === undefined)
+    if (free) mark(free.event, marking)
+    else moving.push(marking)
+  }
+  for (const marking of moving) {
+    const what = MARKING_NAMES[marking.field]
+    const later = (staves[marking.staff] ?? [])
+      .flat()
+      .filter((raw) => raw.start > marking.tick - 1)
+      .toSorted((a, b) => a.start - b.start)
+    const [next] = later
+    const isTaken = later.some(
+      (raw) =>
+        raw.start - (next?.start ?? 0) < 1 &&
+        raw.event[marking.field] !== undefined,
+    )
+    if (next && !isTaken) {
+      mark(next.event, marking)
+      reporter.changed(`${what} between notes, now on the next note`, index)
+    } else {
+      reporter.dropped(`${what} with no note of their own`, index)
+    }
+  }
+}
+
+function mark(event: Event, marking: Marking): void {
+  if (marking.field === 'dynamic') event.dynamic = marking.value
+  else event.chordSymbol = marking.value
+}
+
+// The model says only where slurs start and end in a voice, so it holds
+// slurs that follow one another in one voice, and no others.
+function attachSlurs(
+  part: RawPart,
+  staffVoices: RawEvent[][][][],
+  reporter: Reporter,
+): void {
+  const places = new Map<RawEvent, { line: string; index: number }>()
+  staffVoices.forEach((measures, staff) => {
+    for (let voice = 0; voice < MAX_VOICES; voice += 1) {
+      measures
+        .flatMap((voices) => voices[voice] ?? [])
+        .forEach((raw, index) => {
+          places.set(raw, { line: `${staff} ${voice}`, index })
+        })
+    }
+  })
+  const lastEnd = new Map<string, number>()
+  const placeOf = (raw: RawEvent | undefined) => raw && places.get(raw)
+  const slurs = part.slurs.toSorted(
+    (a, b) => (placeOf(a.from)?.index ?? 0) - (placeOf(b.from)?.index ?? 0),
+  )
+  for (const slur of slurs) {
+    const from = placeOf(slur.from)
+    const to = placeOf(slur.to)
+    if (
+      !slur.from ||
+      !slur.to ||
+      !from ||
+      !to ||
+      from.line !== to.line ||
+      from.index >= to.index ||
+      from.index < (lastEnd.get(from.line) ?? 0)
+    ) {
+      reporter.dropped(
+        'Slurs that overlap another, cross voices, or miss an end',
+        slur.measure,
+      )
+      continue
+    }
+    slur.from.event.slurStart = true
+    slur.to.event.slurEnd = true
+    lastEnd.set(from.line, to.index)
+  }
+}
+
+function writeVoice(
+  raws: RawEvent[],
+  measure: number,
+  reporter: Reporter,
+): Event[] {
+  const events: Event[] = []
+  let end = 0
+  let tick = 0
+  for (const raw of raws) {
+    const tuplet = raw.event.duration.tuplet ?? events.at(-1)?.duration.tuplet
+    const rests = gapRests(tick, Math.round(raw.start - end), tuplet)
+    if (rests.length > 0) reporter.changed(FILLED_GAPS, measure)
+    const written = [
+      ...rests,
+      ...(raw.durations.length > 1
+        ? tiedPieces(raw.event, raw.durations, true, true)
+        : [raw.event]),
+    ]
+    for (const event of written) tick += durationTicks(event.duration)
+    events.push(...written)
+    end = raw.end
+  }
+  return events
+}
+
+// Rests for time a voice leaves empty: plain ones, or where those don't
+// fit, ones of the tuplet beside it.
+export function gapRests(
+  start: number,
+  length: number,
+  tuplet: Tuplet | undefined,
+): Event[] {
+  const plain = fillerRests(start, length, undefined)
+  return plain.remainder === 0
+    ? plain.rests
+    : fillerRests(start, length, tuplet).rests
+}

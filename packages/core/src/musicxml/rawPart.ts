@@ -1,0 +1,107 @@
+// A part as its measures are read, before its voices are sorted out: what
+// the readers write into and `assembleStaves` makes staves of.
+
+import type {
+  Clef,
+  Duration,
+  Dynamic,
+  Event,
+  KeySignature,
+  MeasureMeta,
+} from '../model.ts'
+import type { Interval } from '../pitch.ts'
+import type { Reporter } from './report.ts'
+
+// One note, chord, or rest of the file. Ticks are counted from the start
+// of the measure, and are not rounded.
+export type RawEvent = {
+  voice: string
+  start: number
+  end: number
+  event: Event
+  // The note values it is written in: several when the file's length is
+  // no single one, tied together.
+  durations: Duration[]
+}
+
+// A dynamic or a chord symbol, which the file places at a time and the
+// model on an event.
+export type Marking = {
+  staff: number
+  tick: number
+  voice?: string
+} & (
+  | { field: 'dynamic'; value: Dynamic }
+  | { field: 'chordSymbol'; value: string }
+)
+
+export type RawMeasure = {
+  // The events of each kept staff, all its voices together.
+  staves: RawEvent[][]
+  markings: Marking[]
+  // Each staff's clef, where it is set.
+  clefs: (Clef | undefined)[]
+  // What this part says about the measure for every part.
+  meta: Partial<MeasureMeta>
+}
+
+// A slur's ends are undefined where they are on a note that was dropped,
+// or are missing.
+export type RawSlur = {
+  from: RawEvent | undefined
+  to: RawEvent | undefined
+  measure: number
+}
+
+export type RawPart = {
+  measures: RawMeasure[]
+  slurs: RawSlur[]
+}
+
+// Where reading stands in a part.
+export type PartReader = RawPart & {
+  reporter: Reporter
+  isGuitar: boolean
+  staffNumbers: number[]
+  writtenKeys: KeySignature[]
+  transposition: Interval
+  ticksPerDivision: number
+  openSlurs: Map<string, RawSlur>
+  ending: number[] | undefined
+}
+
+// A clef, key, or time that takes effect at the start of a measure.
+type Change = {
+  tick: number
+  apply: (measure: RawMeasure) => void
+  // Reports a change the model can't hold: one with notes before and
+  // after it in its measure.
+  reportInside: () => void
+}
+
+// Where reading stands in a measure.
+export type MeasureReader = {
+  part: PartReader
+  index: number
+  raw: RawMeasure
+  position: number
+  // The latest time any voice has reached.
+  end: number
+  // Where the last note that isn't in a chord with another started.
+  lastStart: number
+  changes: Change[]
+  tempos: { tick: number; value: number }[]
+  // Slurs that stop in this measure on a staff the file writes before the
+  // one they start on, by number.
+  earlySlurStops: Map<string, RawSlur>
+}
+
+// The kept staff an element belongs to, or undefined when its staff is
+// dropped.
+export function staffIndex(
+  reader: PartReader,
+  number: number | undefined,
+): number | undefined {
+  const index = reader.staffNumbers.indexOf(number ?? 1)
+  return index >= 0 ? index : undefined
+}

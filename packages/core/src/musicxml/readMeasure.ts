@@ -1,0 +1,266 @@
+// Reads one measure of a part, element by element in the file's order:
+// `backup` and `forward` move the time at which the next element applies.
+
+import { transposeKey } from '../pitch.ts'
+import { TICKS_PER_QUARTER } from '../ticks.ts'
+import { readTransposition, staffNumberOf } from './partSetup.ts'
+import {
+  staffIndex,
+  type MeasureReader,
+  type PartReader,
+  type RawMeasure,
+} from './rawPart.ts'
+import { readDirection, readHarmonyMark, readSound } from './readDirection.ts'
+import { readNote } from './readNote.ts'
+import { readClef, readKey, readPasses, readTime } from './readValues.ts'
+import { elementName } from './report.ts'
+import {
+  child,
+  childNumber,
+  childrenNamed,
+  childText,
+  type XmlElement,
+} from './xml.ts'
+
+// Page layout and playback settings, which say nothing about the notes.
+const LAYOUT = ['print', 'listening', 'grouping', 'link', 'bookmark']
+const PLAIN_BARLINES = ['regular', 'light-heavy', 'heavy-light', 'none']
+const REPEATED_CONTENT = ['beat-repeat', 'measure-repeat', 'slash']
+
+export function readMeasure(
+  part: PartReader,
+  measure: XmlElement,
+  index: number,
+): void {
+  const raw = part.measures[index]
+  if (!raw) return
+  const reader: MeasureReader = {
+    part,
+    index,
+    raw,
+    position: 0,
+    end: 0,
+    lastStart: 0,
+    changes: [],
+    tempos: [],
+    earlySlurStops: new Map(),
+  }
+  // An ending goes on until it is stopped, in this measure or a later one.
+  if (part.ending) raw.meta.ending = part.ending
+  if (measure.attributes['implicit'] === 'yes') raw.meta.pickup = true
+  for (const element of measure.children) readElement(reader, element)
+  applyChanges(reader)
+  applyTempo(reader)
+}
+
+function readElement(reader: MeasureReader, element: XmlElement): void {
+  const ticks =
+    (childNumber(element, 'duration') ?? 0) * reader.part.ticksPerDivision
+  switch (element.name) {
+    case 'note':
+      readNote(reader, element)
+      break
+    case 'backup':
+      reader.position = Math.max(0, reader.position - ticks)
+      break
+    case 'forward':
+      reader.position += ticks
+      reader.end = Math.max(reader.end, reader.position)
+      break
+    case 'attributes':
+      readAttributes(reader, element)
+      break
+    case 'direction':
+      readDirection(reader, element)
+      break
+    case 'harmony':
+      readHarmonyMark(reader, element)
+      break
+    case 'sound':
+      readSound(reader, element, reader.position)
+      break
+    case 'barline':
+      readBarline(reader, element)
+      break
+    default:
+      if (!LAYOUT.includes(element.name)) {
+        reader.part.reporter.dropped(elementName(element.name), reader.index)
+      }
+  }
+}
+
+function readAttributes(reader: MeasureReader, attributes: XmlElement): void {
+  const { part, index } = reader
+  const divisions = childNumber(attributes, 'divisions')
+  if (divisions !== undefined && divisions > 0) {
+    part.ticksPerDivision = TICKS_PER_QUARTER / divisions
+  }
+  const transpose = child(attributes, 'transpose')
+  if (transpose) {
+    part.transposition = readTransposition(transpose, part.writtenKeys)
+  }
+  readKeyChange(reader, attributes)
+  readTimeChange(reader, attributes)
+  readClefs(reader, attributes)
+  for (const style of childrenNamed(attributes, 'measure-style')) {
+    for (const mark of style.children) {
+      const isStart = mark.attributes['type'] !== 'stop'
+      if (REPEATED_CONTENT.includes(mark.name) && isStart) {
+        part.reporter.dropped('Signs that repeat a beat or a measure', index)
+      }
+    }
+  }
+}
+
+function readKeyChange(reader: MeasureReader, attributes: XmlElement): void {
+  const { part, index, changes, position: tick } = reader
+  const { shared } = part.reporter
+  const element = child(attributes, 'key')
+  if (!element) return
+  const written = readKey(element)
+  if (!written) {
+    shared.dropped('Key signatures of an unusual kind', index)
+    return
+  }
+  const mode = childText(element, 'mode') ?? 'none'
+  if (!['major', 'minor', 'none'].includes(mode)) {
+    shared.changed(`Keys in ${mode} mode, now major`, index)
+  }
+  const { key } = transposeKey(written, part.transposition)
+  changes.push({
+    tick,
+    apply: ({ meta }) => {
+      meta.key = key
+    },
+    reportInside: () => shared.dropped('Key changes inside a measure', index),
+  })
+}
+
+function readTimeChange(reader: MeasureReader, attributes: XmlElement): void {
+  const { part, index, changes, position: tick } = reader
+  const { shared } = part.reporter
+  const element = child(attributes, 'time')
+  if (!element) return
+  const time = readTime(element)
+  if (!time) {
+    shared.dropped('Time signatures with no fixed length', index)
+    return
+  }
+  const isAdded =
+    childrenNamed(element, 'beats').length > 1 ||
+    childText(element, 'beats')?.includes('+')
+  if (isAdded) {
+    shared.changed('Time signatures made of several, now added up', index)
+  }
+  changes.push({
+    tick,
+    apply: ({ meta }) => {
+      meta.time = time
+    },
+    reportInside: () => shared.dropped('Time changes inside a measure', index),
+  })
+}
+
+function readClefs(reader: MeasureReader, attributes: XmlElement): void {
+  const { part, index, changes, position: tick } = reader
+  for (const element of childrenNamed(attributes, 'clef')) {
+    const staff = staffIndex(part, staffNumberOf(element))
+    if (staff === undefined) continue
+    // Tablature that is read as notation gets the guitar's usual clef.
+    const isTab = childText(element, 'sign') === 'TAB'
+    const { clef, isExact } = readClef(
+      element,
+      isTab || part.transposition.semitones === -12,
+    )
+    if (!isExact && !isTab) {
+      part.reporter.changed(
+        'Clefs other than treble and bass, now the nearer of the two',
+        index,
+      )
+    }
+    changes.push({
+      tick,
+      apply: ({ clefs }) => {
+        clefs[staff] = clef
+      },
+      reportInside: () =>
+        part.reporter.dropped('Clef changes inside a measure', index),
+    })
+  }
+}
+
+// A change at the start of the measure applies to it. A later one applies
+// from the next measure on, which loses nothing when it stands at the
+// barline and is reported when notes come after it.
+function applyChanges(reader: MeasureReader): void {
+  const { part, index, changes, end } = reader
+  const next = part.measures[index + 1]
+  for (const change of changes.toSorted((a, b) => a.tick - b.tick)) {
+    if (change.tick < 1) {
+      change.apply(reader.raw)
+      continue
+    }
+    if (change.tick < end - 1) change.reportInside()
+    if (next) change.apply(next)
+  }
+}
+
+function applyTempo(reader: MeasureReader): void {
+  const { shared } = reader.part.reporter
+  const [first, ...later] = reader.tempos.toSorted((a, b) => a.tick - b.tick)
+  if (!first) return
+  reader.raw.meta.tempo = first.value
+  if (first.tick >= 1) {
+    shared.changed(
+      'Tempo changes inside a measure, now at its start',
+      reader.index,
+    )
+  }
+  if (later.some((tempo) => tempo.value !== first.value)) {
+    shared.dropped('Tempo changes after the first in a measure', reader.index)
+  }
+}
+
+function readBarline(reader: MeasureReader, barline: XmlElement): void {
+  const { part, index } = reader
+  const { meta } = reader.raw
+  const { shared } = part.reporter
+  if (barline.attributes['location'] === 'middle') {
+    shared.dropped('Barlines inside a measure', index)
+    return
+  }
+  if (!PLAIN_BARLINES.includes(childText(barline, 'bar-style') ?? 'regular')) {
+    shared.dropped('Double, dashed, and other special barlines', index)
+  }
+  for (const ending of childrenNamed(barline, 'ending')) {
+    const passes = readPasses(ending)
+    if (ending.attributes['type'] === 'start' && passes.length > 0) {
+      meta.ending = passes
+      part.ending = passes
+    } else {
+      part.ending = undefined
+    }
+  }
+  const repeat = child(barline, 'repeat')
+  if (repeat?.attributes['direction'] === 'forward') meta.repeatStart = true
+  if (repeat?.attributes['direction'] === 'backward') {
+    meta.repeatEnd = true
+    if (Number(repeat.attributes['times'] ?? 2) > 2) {
+      shared.changed('Repeats played more than twice, now twice', index)
+    }
+  }
+  for (const mark of barline.children) {
+    if (['segno', 'coda', 'fermata', 'wavy-line'].includes(mark.name)) {
+      shared.dropped(elementName(mark.name), index)
+    }
+  }
+}
+
+export function emptyRawMeasure(staves: number): RawMeasure {
+  return {
+    staves: Array.from({ length: staves }, () => []),
+    markings: [],
+    clefs: Array.from({ length: staves }, () => undefined),
+    meta: {},
+  }
+}

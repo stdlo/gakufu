@@ -78,7 +78,7 @@ function sharedTuplet(events: Event[]): Tuplet | undefined {
 
 // Rests for what is left of a shortened event. Inside a tuplet they are
 // rests of that tuplet, so the group still adds up.
-function fillerRests(
+export function fillerRests(
   start: number,
   length: number,
   tuplet: Tuplet | undefined,
@@ -152,7 +152,7 @@ function overwrite(
 // One event cut into the note values that fill a span, tied together.
 // What marks the event's start stays on its first piece, and what marks
 // its end on its last.
-function pieces(
+export function tiedPieces(
   event: Event,
   durations: Duration[],
   isStart: boolean,
@@ -212,7 +212,7 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
       voiceFor(draft, cursor),
       cursor.tick,
       length,
-      pieces(event, durations, isStart, isEnd),
+      tiedPieces(event, durations, isStart, isEnd),
     )
     remaining -= length
     isStart = false

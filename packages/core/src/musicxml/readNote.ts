@@ -1,0 +1,336 @@
+// Reads one `note` element into the measure being read.
+
+import type { Articulation, Duration, Event, Note, Tuplet } from '../model.ts'
+import { sortLowToHigh } from '../edit.ts'
+import { midiNumber, transposePitch } from '../pitch.ts'
+import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
+import { readDynamics } from './readDirection.ts'
+import { staffIndex, type MeasureReader, type RawEvent } from './rawPart.ts'
+import {
+  hasChild,
+  readBase,
+  readDots,
+  readPitch,
+  valueLasting,
+} from './readValues.ts'
+import { elementName } from './report.ts'
+import {
+  child,
+  childNumber,
+  childrenNamed,
+  childText,
+  toNumber,
+  type XmlElement,
+} from './xml.ts'
+
+const ARTICULATIONS: Record<string, Articulation[]> = {
+  staccato: ['staccato'],
+  accent: ['accent'],
+  tenuto: ['tenuto'],
+  'strong-accent': ['marcato'],
+  'detached-legato': ['tenuto', 'staccato'],
+}
+
+export function readNote(reader: MeasureReader, note: XmlElement): void {
+  const { reporter } = reader.part
+  if (hasChild(note, 'grace')) {
+    reporter.dropped('Grace notes', reader.index)
+    trackSlurs(reader, note, undefined)
+    return
+  }
+  const { ticks, durations } = readLength(reader, note)
+  if (!hasChild(note, 'chord')) {
+    reader.lastStart = reader.position
+    reader.position += ticks
+    reader.end = Math.max(reader.end, reader.position)
+  }
+  const raw = placeNote(reader, note, ticks, durations)
+  trackSlurs(reader, note, raw)
+  if (!raw) return
+  readNotations(reader, note, raw)
+  readLyrics(reader, note, raw.event)
+}
+
+// How long a note takes in the file, and the note values that write it.
+function readLength(
+  reader: MeasureReader,
+  note: XmlElement,
+): { ticks: number; durations: Duration[] } {
+  const { reporter, ticksPerDivision } = reader.part
+  const divisions = childNumber(note, 'duration')
+  const given =
+    divisions === undefined ? undefined : divisions * ticksPerDivision
+  const typeName = childText(note, 'type')
+  const base = readBase(typeName)
+  const dots = readDots(childrenNamed(note, 'dot').length)
+  const rest = child(note, 'rest')
+  const fillsMeasure = rest?.attributes['measure'] === 'yes'
+  if (base && dots !== undefined && !fillsMeasure) {
+    const duration: Duration = { base, dots }
+    const tuplet = readTuplet(note)
+    if (tuplet && isSupportedTuplet(tuplet)) duration.tuplet = tuplet
+    else if (tuplet) {
+      reporter.changed(
+        `Notes in ${tuplet.actual}:${tuplet.normal} tuplets, now plain notes`,
+        reader.index,
+      )
+    }
+    return { ticks: given ?? durationTicks(duration), durations: [duration] }
+  }
+  if (typeName && !fillsMeasure) {
+    reporter.changed(
+      'Note values longer than a whole, shorter than a 64th, or with ' +
+        'three dots, now written another way',
+      reader.index,
+    )
+  }
+  const length = Math.round(given ?? 0)
+  const single = rest ? undefined : valueLasting(length)
+  const durations = single
+    ? [single]
+    : splitSpan(Math.round(reader.position), length).durations
+  if (durations.length === 0) durations.push({ base: '64th', dots: 0 })
+  return { ticks: given ?? 0, durations }
+}
+
+function readTuplet(note: XmlElement): Tuplet | undefined {
+  const modification = child(note, 'time-modification')
+  const actual = childNumber(modification, 'actual-notes')
+  const normal = childNumber(modification, 'normal-notes')
+  if (actual === undefined || normal === undefined || actual === normal) {
+    return undefined
+  }
+  return { actual, normal }
+}
+
+// Adds a note or rest to its staff: a new event, or one more note of the
+// chord it belongs to. Returns the event it is in, or undefined when it
+// was dropped.
+function placeNote(
+  reader: MeasureReader,
+  element: XmlElement,
+  ticks: number,
+  durations: Duration[],
+): RawEvent | undefined {
+  const { reporter } = reader.part
+  const staff = staffIndex(reader.part, childNumber(element, 'staff'))
+  const events = staff === undefined ? undefined : reader.raw.staves[staff]
+  if (!events) return undefined
+  if (hasChild(element, 'cue')) {
+    reporter.dropped('Cue notes', reader.index)
+    return undefined
+  }
+  const notes: Note[] = []
+  if (!hasChild(element, 'rest')) {
+    const note = readPitchedNote(reader, element)
+    if (!note) {
+      reporter.dropped('Notes with no pitch, such as drums', reader.index)
+      return undefined
+    }
+    notes.push(note)
+  }
+  const voice = childText(element, 'voice') ?? '1'
+  const start = reader.lastStart
+  const previous = events.findLast((raw) => raw.voice === voice)
+  if (previous && hasChild(element, 'chord') && previous.start === start) {
+    addToChord(reader, previous.event, notes)
+    return previous
+  }
+  // A tick is far shorter than any note, so this only forgives rounding.
+  if (previous && start < previous.end - 1) {
+    reporter.dropped('Notes over others in the same voice', reader.index)
+    return undefined
+  }
+  const [duration] = durations
+  if (!duration) return undefined
+  const raw = {
+    voice,
+    start,
+    end: start + ticks,
+    event: { duration, notes },
+    durations,
+  }
+  events.push(raw)
+  return raw
+}
+
+function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {
+  for (const note of notes) {
+    const isDouble = event.notes.some(
+      (other) =>
+        midiNumber(other) === midiNumber(note) && other.step === note.step,
+    )
+    if (isDouble) {
+      reader.part.reporter.dropped(
+        'Notes that double another in their chord',
+        reader.index,
+      )
+    } else {
+      event.notes.push(note)
+    }
+  }
+  sortLowToHigh(event.notes)
+}
+
+function readPitchedNote(
+  reader: MeasureReader,
+  element: XmlElement,
+): Note | undefined {
+  const { reporter, transposition, isGuitar } = reader.part
+  const pitchElement = child(element, 'pitch')
+  const written = pitchElement && readPitch(pitchElement)
+  if (!written) return undefined
+  if ((childNumber(pitchElement, 'alter') ?? 0) !== written.alter) {
+    reporter.changed(
+      'Quarter tones and triple accidentals, now the nearest note',
+      reader.index,
+    )
+  }
+  const note: Note = transposePitch(written, transposition)
+  const notations = childrenNamed(element, 'notations')
+  const ties = [
+    ...childrenNamed(element, 'tie'),
+    ...notations.flatMap((notation) => childrenNamed(notation, 'tied')),
+  ]
+  if (ties.some((tie) => tie.attributes['type'] === 'start')) {
+    note.tieToNext = true
+  }
+  const technical = notations.flatMap((notation) =>
+    childrenNamed(notation, 'technical'),
+  )
+  for (const mark of technical) {
+    const string = childNumber(mark, 'string')
+    const fret = childNumber(mark, 'fret')
+    if (!isGuitar) {
+      if (string !== undefined || fret !== undefined) {
+        reporter.dropped('String and fret numbers', reader.index)
+      }
+      continue
+    }
+    if (string !== undefined) note.string = string
+    if (fret !== undefined) note.fret = fret
+  }
+  return note
+}
+
+// Slurs are paired by their number, in the order of the file: a slur that
+// ends on a note and one that starts there may share it. The one case out
+// of order is a slur up from a lower staff, whose end is written first.
+function trackSlurs(
+  reader: MeasureReader,
+  note: XmlElement,
+  raw: RawEvent | undefined,
+): void {
+  const { openSlurs, slurs } = reader.part
+  const { earlySlurStops } = reader
+  const marks = childrenNamed(note, 'notations').flatMap((notation) =>
+    childrenNamed(notation, 'slur'),
+  )
+  const ofType = (type: string) =>
+    marks
+      .filter((mark) => mark.attributes['type'] === type)
+      .map((mark) => mark.attributes['number'] ?? '1')
+  for (const number of ofType('stop')) {
+    const open = openSlurs.get(number)
+    if (open) {
+      open.to = raw
+      openSlurs.delete(number)
+    } else {
+      const slur = { from: undefined, to: raw, measure: reader.index }
+      slurs.push(slur)
+      earlySlurStops.set(number, slur)
+    }
+  }
+  for (const number of ofType('start')) {
+    const early = earlySlurStops.get(number)
+    if (raw && early?.to && early.to.start > raw.start) {
+      early.from = raw
+      earlySlurStops.delete(number)
+      continue
+    }
+    const slur = { from: raw, to: undefined, measure: reader.index }
+    slurs.push(slur)
+    openSlurs.set(number, slur)
+  }
+}
+
+const READ_ELSEWHERE = ['tied', 'slur', 'tuplet']
+
+function readNotations(
+  reader: MeasureReader,
+  note: XmlElement,
+  raw: RawEvent,
+): void {
+  const { reporter } = reader.part
+  const drop = (element: XmlElement) => {
+    if (element.attributes['type'] === 'stop') return
+    reporter.dropped(elementName(element.name), reader.index)
+  }
+  for (const notation of childrenNamed(note, 'notations').flatMap(
+    (notations) => notations.children,
+  )) {
+    if (READ_ELSEWHERE.includes(notation.name)) continue
+    if (notation.name === 'articulations') {
+      for (const mark of notation.children) {
+        const articulations = ARTICULATIONS[mark.name]
+        if (articulations) addArticulations(raw.event, articulations)
+        else drop(mark)
+      }
+    } else if (notation.name === 'dynamics') {
+      const staff = reader.raw.staves.findIndex((events) =>
+        events.includes(raw),
+      )
+      readDynamics(reader, notation, {
+        staff,
+        tick: raw.start,
+        voice: raw.voice,
+      })
+    } else if (notation.name === 'technical') {
+      notation.children
+        .filter((mark) => mark.name !== 'string' && mark.name !== 'fret')
+        .forEach(drop)
+    } else if (notation.name === 'ornaments') {
+      notation.children.forEach(drop)
+    } else {
+      drop(notation)
+    }
+  }
+}
+
+function addArticulations(event: Event, added: Articulation[]): void {
+  event.articulations = [...new Set([...(event.articulations ?? []), ...added])]
+}
+
+function readLyrics(
+  reader: MeasureReader,
+  note: XmlElement,
+  event: Event,
+): void {
+  const { reporter } = reader.part
+  childrenNamed(note, 'lyric').forEach((lyric, index) => {
+    if (hasChild(lyric, 'extend')) {
+      reporter.dropped('Lines after a syllable held over notes', reader.index)
+    }
+    // Two syllables sung on one note are joined by what an elision holds.
+    const text = lyric.children
+      .filter((part) => part.name === 'text' || part.name === 'elision')
+      .map((part) => (part.name === 'elision' ? part.text || ' ' : part.text))
+      .join('')
+      .trim()
+    if (!text) return
+    const number = toNumber(lyric.attributes['number'])
+    const verse =
+      number !== undefined && Number.isInteger(number) && number > 0
+        ? number
+        : index + 1
+    const lyrics = event.lyrics ?? []
+    if (lyrics.some((other) => other.verse === verse)) {
+      reporter.dropped('Second syllables of a verse on one note', reader.index)
+      return
+    }
+    const syllabic = childrenNamed(lyric, 'syllabic').at(-1)?.text.trim()
+    const goesOn = syllabic === 'begin' || syllabic === 'middle'
+    lyrics.push(goesOn ? { verse, text, hyphenAfter: true } : { verse, text })
+    event.lyrics = lyrics.toSorted((a, b) => a.verse - b.verse)
+  })
+}

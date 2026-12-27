@@ -1,0 +1,226 @@
+// MusicXML into a score. What the model has no place for is left out and
+// listed in the report; only a file that is no MusicXML score at all is
+// refused.
+
+import {
+  SCHEMA_VERSION,
+  type MeasureMeta,
+  type Part,
+  type Score,
+} from '../model.ts'
+import { measureTicks, TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
+import { assembleStaves, FILLED_GAPS, gapRests } from './assembleStaves.ts'
+import { setUpPart } from './partSetup.ts'
+import type { PartReader } from './rawPart.ts'
+import { emptyRawMeasure, readMeasure } from './readMeasure.ts'
+import { createReporter, type ImportReport, type Reporter } from './report.ts'
+import {
+  child,
+  childrenNamed,
+  childText,
+  MusicXmlError,
+  parseXml,
+  type XmlElement,
+} from './xml.ts'
+
+export function importMusicXml(
+  xml: string,
+  id: string,
+): { score: Score; report: ImportReport } {
+  const root = parseXml(xml)
+  if (root.name === 'score-timewise') {
+    throw new MusicXmlError(
+      'This MusicXML file is arranged by measure (score-timewise). Only ' +
+        'files arranged by part (score-partwise) can be imported',
+    )
+  }
+  if (root.name !== 'score-partwise') {
+    throw new MusicXmlError('The file is not a MusicXML score')
+  }
+  const partElements = childrenNamed(root, 'part')
+  const measureCount = Math.max(
+    0,
+    ...partElements.map((part) => childrenNamed(part, 'measure').length),
+  )
+  if (measureCount === 0) {
+    throw new MusicXmlError('The MusicXML file has no measures')
+  }
+
+  const reporter = createReporter()
+  const partList = child(root, 'part-list')
+  const descriptions = partList ? childrenNamed(partList, 'score-part') : []
+  const read = partElements.map((element) =>
+    importPart(
+      element,
+      descriptions.find(
+        (description) =>
+          description.attributes['id'] === element.attributes['id'],
+      ),
+      measureCount,
+      reporter,
+    ),
+  )
+  const score: Score = {
+    id,
+    schemaVersion: SCHEMA_VERSION,
+    ...readHeader(root, reporter),
+    parts: read.map(({ part }) => part),
+    measures: mergeMetas(
+      read.map(({ metas }) => metas),
+      measureCount,
+      reporter,
+    ),
+  }
+  fillShortVoices(score, reporter)
+  return { score, report: reporter.report }
+}
+
+function importPart(
+  element: XmlElement,
+  description: XmlElement | undefined,
+  measureCount: number,
+  reporter: Reporter,
+): { part: Part; metas: Partial<MeasureMeta>[] } {
+  const setup = setUpPart(element, description, reporter)
+  const staffCount = setup.staffNumbers.length
+  const reader: PartReader = {
+    reporter,
+    isGuitar: setup.part.instrument === 'guitar',
+    staffNumbers: setup.staffNumbers,
+    writtenKeys: setup.writtenKeys,
+    transposition: setup.transposition,
+    ticksPerDivision: TICKS_PER_QUARTER,
+    openSlurs: new Map(),
+    ending: undefined,
+    measures: Array.from({ length: measureCount }, () =>
+      emptyRawMeasure(staffCount),
+    ),
+    slurs: [],
+  }
+  childrenNamed(element, 'measure').forEach((measure, index) => {
+    readMeasure(reader, measure, index)
+  })
+  return {
+    part: {
+      ...setup.part,
+      staves: assembleStaves(reader, staffCount, reporter),
+    },
+    metas: reader.measures.map((measure) => measure.meta),
+  }
+}
+
+// Of a file's two titles the movement title is the piece's own: for a song
+// in a collection, the work title names the collection.
+function readHeader(
+  root: XmlElement,
+  reporter: Reporter,
+): Pick<Score, 'title' | 'composer'> {
+  const workTitle = childText(child(root, 'work'), 'work-title')
+  const title = childText(root, 'movement-title') ?? workTitle ?? 'Untitled'
+  if (workTitle && workTitle !== title) {
+    reporter.dropped(`The title of the whole work, ${workTitle}`, 0)
+  }
+  const identification = child(root, 'identification')
+  const creators = identification
+    ? childrenNamed(identification, 'creator')
+    : []
+  const composers: string[] = []
+  for (const creator of creators) {
+    const name = creator.text.trim()
+    if (!name) continue
+    if (creator.attributes['type'] === 'composer') composers.push(name)
+    else reporter.dropped('Credits other than the composer', 0)
+  }
+  if (childText(identification, 'rights')) {
+    reporter.dropped('The copyright line', 0)
+  }
+  const composer = composers.join(', ')
+  const known = [title, workTitle, composer]
+  const pageText = childrenNamed(root, 'credit').filter((credit) =>
+    childrenNamed(credit, 'credit-words').some(
+      (words) => !known.includes(words.text.trim()),
+    ),
+  )
+  if (pageText.length > 0) {
+    reporter.dropped(
+      'Text printed on the page, such as a subtitle',
+      0,
+      pageText.length,
+    )
+  }
+  return composer ? { title, composer } : { title }
+}
+
+// One meta for each measure from what every part says. Files often put
+// tempo and endings in one part only, so the first part to say a thing
+// about a measure is taken.
+function mergeMetas(
+  parts: Partial<MeasureMeta>[][],
+  measureCount: number,
+  reporter: Reporter,
+): MeasureMeta[] {
+  const metas: MeasureMeta[] = []
+  for (let index = 0; index < measureCount; index += 1) {
+    const said = parts.flatMap((part) => part[index] ?? [])
+    const times = said.flatMap(({ time }) => time ?? [])
+    const keys = said.flatMap(({ key }) => key ?? [])
+    const time = times[0]
+    const key = keys[0]
+    if (
+      times.some(
+        (other) =>
+          other.beats !== time?.beats || other.beatType !== time.beatType,
+      ) ||
+      keys.some(
+        (other) => other.fifths !== key?.fifths || other.mode !== key.mode,
+      )
+    ) {
+      reporter.dropped(
+        'Keys and times that differ from the first part’s',
+        index,
+      )
+    }
+    const before = metas.at(-1)
+    const carried = {
+      time: time ?? before?.time ?? { beats: 4, beatType: 4 },
+      key: key ?? before?.key ?? { fifths: 0, mode: 'major' as const },
+    }
+    // Each measure gets objects of its own, not one shared by several.
+    const meta: MeasureMeta = {
+      time: { ...carried.time },
+      key: { ...carried.key },
+    }
+    const tempo = said.find((one) => one.tempo !== undefined)?.tempo
+    const ending = said.find((one) => one.ending !== undefined)?.ending
+    if (tempo !== undefined) meta.tempo = tempo
+    if (ending) meta.ending = [...ending]
+    if (said.some((one) => one.pickup)) meta.pickup = true
+    if (said.some((one) => one.repeatStart)) meta.repeatStart = true
+    if (said.some((one) => one.repeatEnd)) meta.repeatEnd = true
+    metas.push(meta)
+  }
+  return metas
+}
+
+// A voice that stops before the others is filled up with rests as far as
+// the longest one goes, at most to the barline. A measure that is short in
+// every voice stays short.
+function fillShortVoices(score: Score, reporter: Reporter): void {
+  score.measures.forEach((meta, index) => {
+    const voices = score.parts.flatMap((part) =>
+      part.staves.flatMap((staff) => staff.measures[index]?.voices ?? []),
+    )
+    const whole = measureTicks(meta.time)
+    const longest = Math.max(...voices.map(voiceTicks))
+    const target = longest === 0 ? whole : Math.min(whole, longest)
+    for (const voice of voices) {
+      const length = voiceTicks(voice)
+      if (length >= target) continue
+      const isUnused = voice.events.length === 0
+      const tuplet = voice.events.at(-1)?.duration.tuplet
+      const rests = gapRests(length, target - length, tuplet)
+      voice.events.push(...rests)
+      if (!isUnused && rests.length > 0) reporter.changed(FILLED_GAPS, index)
+    }
+  })
+}

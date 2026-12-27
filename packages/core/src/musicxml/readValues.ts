@@ -1,0 +1,142 @@
+// The small values of a score, read from their MusicXML elements. Each is
+// undefined when the element holds nothing the model can use.
+
+import {
+  type Alter,
+  type Clef,
+  type Duration,
+  type DurationBase,
+  type KeySignature,
+  type Pitch,
+  type TimeSignature,
+} from '../model.ts'
+import { STEPS } from '../pitch.ts'
+import { DURATION_BASES, durationTicks, TICKS_PER_QUARTER } from '../ticks.ts'
+import {
+  child,
+  childNumber,
+  childrenNamed,
+  childText,
+  type XmlElement,
+} from './xml.ts'
+
+const DOT_COUNTS = [0, 1, 2] as const
+const ALTERS = [-2, -1, 0, 1, 2] as const
+
+export function readBase(name: string | undefined): DurationBase | undefined {
+  return DURATION_BASES.find((base) => base === name)
+}
+
+export function readDots(count: number): 0 | 1 | 2 | undefined {
+  return DOT_COUNTS.find((dots) => dots === count)
+}
+
+// The one plain or dotted note value that lasts this long.
+export function valueLasting(ticks: number): Duration | undefined {
+  return DURATION_BASES.flatMap((base) =>
+    DOT_COUNTS.map((dots) => ({ base, dots })),
+  ).find((duration) => durationTicks(duration) === ticks)
+}
+
+// An alteration as whole semitones, a quarter tone taken towards the
+// natural.
+export function wholeAlter(alter: number): Alter {
+  const whole = Math.max(-2, Math.min(2, Math.trunc(alter)))
+  return ALTERS.find((candidate) => candidate === whole) ?? 0
+}
+
+// A `pitch`, or with the prefix `tuning-` the pitch of an open string.
+export function readPitch(
+  parent: XmlElement,
+  prefix: '' | 'tuning-' = '',
+): Pitch | undefined {
+  const stepName = childText(parent, `${prefix}step`)
+  const step = STEPS.find((candidate) => candidate === stepName)
+  const octave = childNumber(parent, `${prefix}octave`)
+  if (!step || octave === undefined || !Number.isInteger(octave)) {
+    return undefined
+  }
+  const alter = wholeAlter(childNumber(parent, `${prefix}alter`) ?? 0)
+  return { step, alter, octave }
+}
+
+export function readKey(key: XmlElement): KeySignature | undefined {
+  const fifths = childNumber(key, 'fifths')
+  if (fifths === undefined || !Number.isInteger(fifths)) return undefined
+  if (Math.abs(fifths) > 7) return undefined
+  return {
+    fifths,
+    mode: childText(key, 'mode') === 'minor' ? 'minor' : 'major',
+  }
+}
+
+// A time signature. One made of several, such as 3+2/8 or 2/4+3/8, is
+// added up.
+export function readTime(time: XmlElement): TimeSignature | undefined {
+  const beatTypes = childrenNamed(time, 'beat-type').map((type) =>
+    Number(type.text),
+  )
+  const beatType = Math.max(...beatTypes)
+  let beats = 0
+  childrenNamed(time, 'beats').forEach((group, index) => {
+    const ownType = beatTypes[index] ?? NaN
+    for (const count of group.text.split('+')) {
+      beats += (Number(count) * beatType) / ownType
+    }
+  })
+  const isUsable =
+    Number.isInteger(beats) &&
+    beats > 0 &&
+    [1, 2, 4, 8, 16, 32, 64].includes(beatType)
+  return isUsable ? { beats, beatType } : undefined
+}
+
+// The nearest clef the model has, and whether it is the file's own.
+export function readClef(
+  clef: XmlElement,
+  soundsOctaveDown: boolean,
+): { clef: Clef; isExact: boolean } {
+  const sign = childText(clef, 'sign')
+  const octaveChange = childNumber(clef, 'clef-octave-change') ?? 0
+  if (sign === 'G') {
+    const line = childNumber(clef, 'line') ?? 2
+    const isOctaveDown =
+      octaveChange === -1 || (octaveChange === 0 && soundsOctaveDown)
+    return {
+      clef: isOctaveDown ? 'treble8vb' : 'treble',
+      isExact: line === 2 && (isOctaveDown || octaveChange === 0),
+    }
+  }
+  if (sign === 'F') {
+    const line = childNumber(clef, 'line') ?? 4
+    return { clef: 'bass', isExact: line === 4 && octaveChange === 0 }
+  }
+  // A C clef on a low line reads nearer treble, and on a high one (the
+  // tenor clef) nearer bass.
+  const isHighLine = sign === 'C' && (childNumber(clef, 'line') ?? 3) > 3
+  return {
+    clef: isHighLine ? 'bass' : soundsOctaveDown ? 'treble8vb' : 'treble',
+    isExact: false,
+  }
+}
+
+// Quarter notes a minute from a metronome mark, or undefined when it
+// gives no number.
+export function readMetronome(metronome: XmlElement): number | undefined {
+  const base = readBase(childText(metronome, 'beat-unit'))
+  const dots = readDots(childrenNamed(metronome, 'beat-unit-dot').length)
+  const perMinute = /\d+(\.\d+)?/.exec(childText(metronome, 'per-minute') ?? '')
+  if (!base || dots === undefined || !perMinute) return undefined
+  const beat = durationTicks({ base, dots }) / TICKS_PER_QUARTER
+  return Number(perMinute[0]) * beat || undefined
+}
+
+// The passes an `ending` is for, from a number such as "1, 2".
+export function readPasses(ending: XmlElement): number[] {
+  const numbers = ending.attributes['number']?.match(/\d+/g) ?? []
+  return numbers.map(Number)
+}
+
+export function hasChild(parent: XmlElement, name: string): boolean {
+  return child(parent, name) !== undefined
+}

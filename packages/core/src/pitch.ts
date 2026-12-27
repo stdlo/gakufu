@@ -162,7 +162,7 @@ export function intervalFittingKeys(
   )
 }
 
-const ACCIDENTAL_TEXT: Record<Alter, string> = {
+export const ACCIDENTAL_TEXT: Record<Alter, string> = {
   '-2': 'bb',
   '-1': 'b',
   '0': '',
@@ -170,7 +170,9 @@ const ACCIDENTAL_TEXT: Record<Alter, string> = {
   '2': '##',
 }
 
-function parsePitchClass(
+// The note a text such as "F#m7" starts with, in octave 4, and how many
+// characters name it.
+export function parsePitchClass(
   text: string,
 ): { pitch: Pitch; length: number } | undefined {
   const match = /^([A-G])(##|bb|#|b)?/.exec(text)

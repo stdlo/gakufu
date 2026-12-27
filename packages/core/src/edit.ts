@@ -46,7 +46,7 @@ function repitched(note: Note, pitch: Pitch): Note {
   return moved
 }
 
-function sortLowToHigh(notes: Note[]): void {
+export function sortLowToHigh(notes: Note[]): void {
   notes.sort(
     (a, b) =>
       midiNumber(a) - midiNumber(b) || staffPosition(a) - staffPosition(b),

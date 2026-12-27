@@ -1,0 +1,100 @@
+// What an import could not take over as it was, for the app to show.
+
+export type ImportReportItem = {
+  what: string
+  // Left out of the score, or kept in another form.
+  outcome: 'dropped' | 'changed'
+  count: number
+  // The index in the score of the first measure it happened in.
+  firstMeasure: number
+}
+
+export type ImportReport = { items: ImportReportItem[] }
+
+export type Reporter = {
+  report: ImportReport
+  dropped: (what: string, measure: number, count?: number) => void
+  changed: (what: string, measure: number, count?: number) => void
+  // The same for what every part of a file repeats about a measure, such
+  // as its barlines: it counts once, however many parts say it.
+  shared: {
+    dropped: (what: string, measure: number) => void
+    changed: (what: string, measure: number) => void
+  }
+}
+
+export function createReporter(): Reporter {
+  const report: ImportReport = { items: [] }
+  const add = (
+    outcome: ImportReportItem['outcome'],
+    what: string,
+    measure: number,
+    count: number,
+  ) => {
+    const item = report.items.find(
+      (candidate) => candidate.what === what && candidate.outcome === outcome,
+    )
+    if (item) {
+      item.count += count
+      item.firstMeasure = Math.min(item.firstMeasure, measure)
+    } else {
+      report.items.push({ what, outcome, count, firstMeasure: measure })
+    }
+  }
+  const seen = new Set<string>()
+  const addShared = (
+    outcome: ImportReportItem['outcome'],
+    what: string,
+    measure: number,
+  ) => {
+    const once = `${measure} ${outcome} ${what}`
+    if (!seen.has(once)) add(outcome, what, measure, 1)
+    seen.add(once)
+  }
+  return {
+    report,
+    dropped: (what, measure, count = 1) => add('dropped', what, measure, count),
+    changed: (what, measure, count = 1) => add('changed', what, measure, count),
+    shared: {
+      dropped: (what, measure) => addShared('dropped', what, measure),
+      changed: (what, measure) => addShared('changed', what, measure),
+    },
+  }
+}
+
+const ELEMENT_NAMES: Record<string, string> = {
+  'accordion-registration': 'Accordion registrations',
+  arpeggiate: 'Arpeggio signs',
+  bracket: 'Brackets',
+  'breath-mark': 'Breath marks',
+  coda: 'Coda signs',
+  dashes: 'Dashed lines',
+  fermata: 'Fermatas',
+  'figured-bass': 'Figured bass',
+  fingering: 'Fingerings',
+  glissando: 'Glissandos',
+  'inverted-mordent': 'Inverted mordents',
+  'inverted-turn': 'Inverted turns',
+  mordent: 'Mordents',
+  'non-arpeggiate': 'Non-arpeggio brackets',
+  'octave-shift': 'Octave lines (the notes keep their pitch)',
+  'other-dynamics': 'Text written as a dynamic',
+  pedal: 'Pedal marks',
+  rehearsal: 'Rehearsal marks',
+  segno: 'Segno signs',
+  slide: 'Slides',
+  spiccato: 'Spiccato marks',
+  staccatissimo: 'Staccatissimo marks',
+  tremolo: 'Tremolos',
+  'trill-mark': 'Trills',
+  turn: 'Turns',
+  'wavy-line': 'Wavy lines',
+  wedge: 'Crescendo and diminuendo hairpins',
+  words: 'Text directions',
+}
+
+// What to call a MusicXML element the model has no place for. One not in
+// the list is called by its element name.
+export function elementName(name: string): string {
+  return ELEMENT_NAMES[name] ?? `MusicXML "${name}" elements`
+}
