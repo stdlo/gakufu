@@ -26,6 +26,11 @@ type Upload = { content: Uint8Array; kind: FileKind; pages?: string }
 
 type JobsSettings = { engine: string; workDir: string; keepMinutes: number }
 
+// The engine took 9 to 27 seconds on one to four clean pages. At ten times
+// that for a dense scan, this is still enough for some 25 pages, and one
+// engine that hangs holds up the jobs behind it no longer than this.
+const LONGEST_RUN_MINUTES = 30
+
 const UUID = '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const JOB_FOLDER = new RegExp(`^job-${UUID}$`)
 
@@ -56,7 +61,12 @@ export class Jobs {
     // The file gets a name of its own, so the uploaded one is never kept.
     const input = join(folder, `input.${kind}`)
     await mkdir(folder)
-    await writeFile(input, content)
+    try {
+      await writeFile(input, content)
+    } catch (error) {
+      await this.#deleteFolder(folderName(id))
+      throw error
+    }
     const job: Job = {
       id,
       state: 'queued',
@@ -100,8 +110,17 @@ export class Jobs {
   }
 
   async #run(job: Job, input: string, pages?: string): Promise<void> {
-    const { signal } = job.cancellation
-    if (signal.aborted) return
+    const cancelled = job.cancellation.signal
+    if (cancelled.aborted) return
+    const timeLimit = new AbortController()
+    const timer = setTimeout(() => {
+      timeLimit.abort(
+        new RecognitionError(
+          `The engine was stopped after ${LONGEST_RUN_MINUTES} minutes. ` +
+            'Import fewer pages at a time, or a cleaner scan.',
+        ),
+      )
+    }, LONGEST_RUN_MINUTES * 60_000)
     job.state = 'running'
     const startedAt = performance.now()
     try {
@@ -110,18 +129,20 @@ export class Jobs {
         input,
         pages,
         onLine: (line) => job.progress.readLine(line),
-        signal,
+        signal: AbortSignal.any([cancelled, timeLimit.signal]),
       })
       job.state = 'done'
     } catch (error) {
-      if (signal.aborted) return
+      if (cancelled.aborted) return
       job.state = 'failed'
       job.error = failureSentence(error)
       if (!(error instanceof RecognitionError)) console.error(error)
+    } finally {
+      clearTimeout(timer)
     }
     const seconds = Math.round((performance.now() - startedAt) / 1000)
     console.log(`Job ${job.id} ${job.state} after ${seconds} s`)
-    if (signal.aborted) return
+    if (cancelled.aborted) return
     job.expiry = setTimeout(() => {
       this.delete(job.id).catch(console.error)
     }, this.#settings.keepMinutes * 60_000)

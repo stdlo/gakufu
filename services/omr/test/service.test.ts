@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {
+import fsPromises, {
   mkdir,
   mkdtemp,
   readdir,
@@ -8,6 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as nextTurn } from 'node:timers/promises'
@@ -86,6 +87,70 @@ test('a missing or wrong token is refused', async (t) => {
     headers: { authorization: 'Bearer another token' },
   })
   await assertError(wrong, 401, refused)
+  assert.deepEqual(await readdir(service.workDir), [])
+})
+
+test('nothing of a job is given or deleted without the token', async (t) => {
+  const service = await startTestService(t)
+  const id = await start(service, 'minuet')
+  await statusWhen(service, id, hasEnded)
+  const refused: Record<string, string>[] = [
+    {},
+    { authorization: 'Bearer another token' },
+  ]
+  for (const [method, path] of [
+    ['GET', `/jobs/${id}`],
+    ['GET', `/jobs/${id}/result`],
+    ['GET', `/jobs/${id}/layout`],
+    ['GET', `/jobs/${id}/pages/0`],
+    ['DELETE', `/jobs/${id}`],
+  ] as const) {
+    for (const headers of refused) {
+      const response = await call(service, path, { method, headers })
+      await assertError(response, 401, 'The token is missing or wrong')
+    }
+  }
+  assert.equal((await call(service, `/jobs/${id}/result`)).status, 200)
+})
+
+test('an upload the client gives up on leaves nothing behind', async (t) => {
+  const service = await startTestService(t)
+  const { hostname, port } = new URL(service.url)
+  const upload = httpRequest({
+    hostname,
+    port,
+    path: '/jobs',
+    method: 'POST',
+    headers: { ...AUTHORIZED, 'content-length': 1000 },
+  })
+  const closed = new Promise((resolve) => upload.on('close', resolve))
+  upload.on('error', () => {})
+  await new Promise((resolve) => upload.write('%PDF-1.4 minuet', resolve))
+  upload.destroy()
+  await closed
+  const id = await start(service, 'minuet')
+  await statusWhen(service, id, hasEnded)
+  assert.deepEqual(await readdir(service.workDir), [`job-${id}`])
+})
+
+test('an upload that cannot be written leaves nothing behind', async (t) => {
+  const service = await startTestService(t)
+  const logged = t.mock.method(console, 'error', () => {})
+  const full = new Error('ENOSPC: no space left on device')
+  const write = t.mock.method(fsPromises, 'writeFile', () =>
+    Promise.reject(full),
+  )
+  syncBuiltinESMExports()
+  t.after(() => {
+    write.mock.restore()
+    syncBuiltinESMExports()
+  })
+  const response = await call(service, '/jobs', {
+    method: 'POST',
+    body: '%PDF-1.4 minuet',
+  })
+  await assertError(response, 500, 'The import service failed')
+  assert.deepEqual(logged.mock.calls[0]?.arguments, [full])
   assert.deepEqual(await readdir(service.workDir), [])
 })
 
@@ -284,6 +349,43 @@ async function assertGone(pid: number): Promise<void> {
   }
   assert.fail(`Process ${pid} still runs`)
 }
+
+test('an engine that hangs is stopped, and the next job runs', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const service = await startTestService(t)
+  const hung = await start(service, 'slow')
+  const next = await start(service, 'minuet')
+  const { log } = await statusWhen(
+    service,
+    hung,
+    (status) => status.log.length > 0,
+  )
+  t.mock.timers.tick(30 * 60_000 - 1)
+  assert.equal((await statusWhen(service, hung, () => true)).state, 'running')
+  t.mock.timers.tick(1)
+  const { state, error } = await statusWhen(service, hung, hasEnded)
+  assert.equal(state, 'failed')
+  assert.equal(
+    error,
+    'The engine was stopped after 30 minutes. Import fewer pages at a time, ' +
+      'or a cleaner scan.',
+  )
+  await assertGone(Number(log[0]?.split(' ').at(-1)))
+  assert.equal((await statusWhen(service, next, hasEnded)).state, 'done')
+})
+
+test('stopping the service kills a running engine', async (t) => {
+  const service = await startTestService(t)
+  const slow = await start(service, 'slow')
+  const { log } = await statusWhen(
+    service,
+    slow,
+    (status) => status.log.length > 0,
+  )
+  await service.stop()
+  await assertGone(Number(log[0]?.split(' ').at(-1)))
+  assert.deepEqual(await readdir(service.workDir), [])
+})
 
 test('a waiting job can be cancelled', async (t) => {
   const service = await startTestService(t)

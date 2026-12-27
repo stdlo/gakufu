@@ -10,7 +10,11 @@ import { readSettings } from '../src/settings.ts'
 
 export const TOKEN = 'a test token'
 
-export type TestService = { url: string; workDir: string }
+export type TestService = {
+  url: string
+  workDir: string
+  stop: () => Promise<void>
+}
 
 export async function startTestService(
   t: TestContext,
@@ -27,9 +31,12 @@ export async function startTestService(
     }),
     port: 0,
   })
+  // A test may stop the service itself, before the end stops it.
+  let stopped: Promise<void> | undefined
+  const stop = () => (stopped ??= service.stop())
   t.after(async () => {
-    await service.stop()
+    await stop()
     await rm(workDir, { recursive: true })
   })
-  return { url: `http://127.0.0.1:${service.port}`, workDir }
+  return { url: `http://127.0.0.1:${service.port}`, workDir, stop }
 }

@@ -22,6 +22,8 @@ docker run -d --name gakufu-omr --restart unless-stopped \
 
 Give the container about 5 GB of memory: the engine may take 4.
 
+One import runs at a time, and one that takes longer than 30 minutes is stopped.
+
 ## Point the app at it
 
 The app needs the service's address and the token. Open the app from the service itself, at `http://<the PC's name>:8717`, and the address is that same one. A browser won't let an app opened over HTTPS call a service over plain HTTP, so an app served from elsewhere needs the service behind HTTPS, and its own origin in `OMR_ALLOWED_ORIGIN`.
