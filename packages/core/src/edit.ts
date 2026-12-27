@@ -1,0 +1,256 @@
+// Changes to events that are already in the score. Each returns a new
+// score and leaves the one it was given untouched.
+
+import { produce, type Draft } from 'immer'
+import {
+  eventAt,
+  measureMetaAt,
+  voiceAt,
+  type Articulation,
+  type Duration,
+  type Dynamic,
+  type Event,
+  type EventRef,
+  type Note,
+  type Pitch,
+  type Score,
+} from './model.ts'
+import { cursorAt, nextEvent } from './navigate.ts'
+import {
+  intervalFittingKeys,
+  midiNumber,
+  staffPosition,
+  stepInKey,
+  transposeChordSymbol,
+  transposeKey,
+  transposePitch,
+  type Interval,
+} from './pitch.ts'
+import { writeEvents } from './write.ts'
+
+function editEvents(
+  score: Score,
+  refs: EventRef[],
+  change: (event: Draft<Event>, ref: EventRef) => void,
+): Score {
+  return produce(score, (draft) => {
+    for (const ref of refs) change(eventAt(draft, ref), ref)
+  })
+}
+
+// A note at a new pitch. Its place on the guitar's neck no longer holds,
+// so it goes.
+function repitched(note: Note, pitch: Pitch): Note {
+  const moved: Note = { ...pitch }
+  if (note.tieToNext) moved.tieToNext = true
+  return moved
+}
+
+function sortLowToHigh(notes: Note[]): void {
+  notes.sort(
+    (a, b) =>
+      midiNumber(a) - midiNumber(b) || staffPosition(a) - staffPosition(b),
+  )
+}
+
+// Turns events into rests of the same length.
+export function deleteEvents(score: Score, refs: EventRef[]): Score {
+  return produce(score, (draft) => {
+    for (const ref of refs) {
+      const voice = voiceAt(draft, ref)
+      voice.events[ref.event] = {
+        duration: eventAt(draft, ref).duration,
+        notes: [],
+      }
+    }
+  })
+}
+
+// Gives an event a new length, written from where the event starts: a
+// longer one takes the place of what follows, a shorter one leaves a
+// rest.
+export function setDuration(
+  score: Score,
+  ref: EventRef,
+  duration: Duration,
+): Score {
+  const event = eventAt(score, ref)
+  return writeEvents(score, cursorAt(score, ref), [{ ...event, duration }])
+    .score
+}
+
+// Moves notes up or down the staff by steps, onto the notes of the key.
+export function shiftSteps(
+  score: Score,
+  refs: EventRef[],
+  steps: number,
+): Score {
+  return editEvents(score, refs, (event, ref) => {
+    const key = measureMetaAt(score, ref.measure).key
+    event.notes = event.notes.map((note) =>
+      repitched(note, stepInKey(note, steps, key)),
+    )
+  })
+}
+
+// Moves notes by an interval, keeping its spelling. Chord symbols on the
+// events move too.
+export function transposeEvents(
+  score: Score,
+  refs: EventRef[],
+  interval: Interval,
+): Score {
+  return editEvents(score, refs, (event) => transposeEvent(event, interval))
+}
+
+function transposeEvent(event: Draft<Event>, interval: Interval): void {
+  event.notes = event.notes.map((note) =>
+    repitched(note, transposePitch(note, interval)),
+  )
+  if (event.chordSymbol) {
+    event.chordSymbol = transposeChordSymbol(event.chordSymbol, interval)
+  }
+}
+
+// Moves every note, chord symbol, and key signature of the score by an
+// interval. Where the interval's own spelling would take a key past
+// seven sharps or flats, its other spelling is used.
+export function transposeScore(score: Score, interval: Interval): Score {
+  const fitting = intervalFittingKeys(
+    interval,
+    score.measures.map((meta) => meta.key),
+  )
+  return produce(score, (draft) => {
+    for (const meta of draft.measures) {
+      meta.key = transposeKey(meta.key, fitting).key
+    }
+    for (const part of draft.parts) {
+      for (const staff of part.staves) {
+        for (const measure of staff.measures) {
+          for (const voice of measure.voices) {
+            for (const event of voice.events) transposeEvent(event, fitting)
+          }
+        }
+      }
+    }
+  })
+}
+
+// Adds a note to an event, making a rest a note and a note a chord. A
+// pitch the event already has is not added twice.
+export function addNote(score: Score, ref: EventRef, pitch: Pitch): Score {
+  return editEvents(score, [ref], (event) => {
+    const has = event.notes.some(
+      (note) =>
+        note.step === pitch.step &&
+        note.alter === pitch.alter &&
+        note.octave === pitch.octave,
+    )
+    if (has) return
+    event.notes.push({ ...pitch })
+    sortLowToHigh(event.notes)
+  })
+}
+
+// Ties each note of an event to the same pitch in the event after it,
+// or unties them when they are tied. Returns the score unchanged when
+// the next event has none of its pitches.
+export function toggleTie(score: Score, ref: EventRef): Score {
+  const next = nextEvent(score, ref)
+  if (!next) return score
+  const following = eventAt(score, next).notes.map(midiNumber)
+  return editEvents(score, [ref], (event) => {
+    const tieable = event.notes.filter((note) =>
+      following.includes(midiNumber(note)),
+    )
+    const allTied = tieable.every((note) => note.tieToNext)
+    for (const note of tieable) {
+      if (allTied) delete note.tieToNext
+      else note.tieToNext = true
+    }
+  })
+}
+
+// Puts an articulation on every one of these notes, or takes it off
+// when they all have it. Rests are left alone.
+export function toggleArticulation(
+  score: Score,
+  refs: EventRef[],
+  articulation: Articulation,
+): Score {
+  const sounding = refs.filter((ref) => eventAt(score, ref).notes.length > 0)
+  const allHave = sounding.every((ref) =>
+    eventAt(score, ref).articulations?.includes(articulation),
+  )
+  return editEvents(score, sounding, (event) => {
+    const others = (event.articulations ?? []).filter(
+      (existing) => existing !== articulation,
+    )
+    const articulations = allHave ? others : [...others, articulation]
+    if (articulations.length > 0) event.articulations = articulations
+    else delete event.articulations
+  })
+}
+
+export function setDynamic(
+  score: Score,
+  ref: EventRef,
+  dynamic: Dynamic | undefined,
+): Score {
+  return editEvents(score, [ref], (event) => {
+    if (dynamic) event.dynamic = dynamic
+    else delete event.dynamic
+  })
+}
+
+// Sets the chord symbol above an event; empty text removes it.
+export function setChordSymbol(
+  score: Score,
+  ref: EventRef,
+  text: string,
+): Score {
+  return editEvents(score, [ref], (event) => {
+    if (text.trim()) event.chordSymbol = text.trim()
+    else delete event.chordSymbol
+  })
+}
+
+// Sets one verse's syllable under an event, as it is typed: "glo-" is a
+// syllable whose word goes on under the next note. Empty text removes
+// the syllable.
+export function setLyric(
+  score: Score,
+  ref: EventRef,
+  verse: number,
+  typed: string,
+): Score {
+  return editEvents(score, [ref], (event) => {
+    const others = (event.lyrics ?? []).filter((lyric) => lyric.verse !== verse)
+    const trimmed = typed.trim()
+    const hyphenAfter = trimmed.endsWith('-') && trimmed.length > 1
+    const text = hyphenAfter ? trimmed.slice(0, -1) : trimmed
+    if (text) {
+      others.push(hyphenAfter ? { verse, text, hyphenAfter } : { verse, text })
+      others.sort((a, b) => a.verse - b.verse)
+    }
+    if (others.length > 0) event.lyrics = others
+    else delete event.lyrics
+  })
+}
+
+// Draws a slur from one event to another, or removes the slur that
+// already runs between exactly those two.
+export function toggleSlur(score: Score, from: EventRef, to: EventRef): Score {
+  const exists = eventAt(score, from).slurStart && eventAt(score, to).slurEnd
+  return produce(score, (draft) => {
+    const first = eventAt(draft, from)
+    const last = eventAt(draft, to)
+    if (exists) {
+      delete first.slurStart
+      delete last.slurEnd
+    } else {
+      first.slurStart = true
+      last.slurEnd = true
+    }
+  })
+}

@@ -13,6 +13,6 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 ## Layout
 
-- `packages/core` is the score: its model, tick arithmetic, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
 
 Packages export their TypeScript source directly; nothing is built before it is used.
