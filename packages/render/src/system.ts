@@ -5,6 +5,7 @@ import {
   eventStarts,
   measureTicks,
   midiNumber,
+  voiceFullness,
   type Event,
   type MeasureMeta,
   type Part,
@@ -385,6 +386,29 @@ export function systemStartWidth(score: Score, first: number): number {
   return stave.getNoteStartX()
 }
 
+// A bar over a staff's measure whose notes don't add up to its time
+// signature, in a group the page colours: `short` or `long`. A pickup may
+// be short.
+function flagFullness(
+  ctx: RenderContext,
+  stave: Stave,
+  measure: StaffMeasure,
+  meta: MeasureMeta,
+): void {
+  const fullness = measure.voices
+    .map((voice) => voiceFullness(voice, meta.time))
+    .find((found) => found !== 'full')
+  if (!fullness || (fullness === 'under' && meta.pickup)) return
+  ctx.openGroup(fullness === 'under' ? 'short' : 'long')
+  ctx.fillRect(
+    stave.getX() + 4,
+    stave.getYForLine(0) - SPACE,
+    stave.getWidth() - 8,
+    3,
+  )
+  ctx.closeGroup()
+}
+
 type PartStaves = { part: Part; staves: Stave[] }
 
 // The lines that join staves: a line down the left of the whole system,
@@ -490,6 +514,8 @@ export function drawSystem(
       for (const tuplet of engraved.tuplets) tuplet.setContext(ctx).draw()
     }
     connect(ctx, parts, meta, offset === 0, !score.measures[index + 1])
+    for (const { stave, measure } of drawn)
+      flagFullness(ctx, stave, measure, meta)
 
     geometry.measures.push({
       measure: index,

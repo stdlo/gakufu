@@ -166,8 +166,8 @@ button[aria-pressed='true'] {
 }
 
 /* A measure whose notes don't add up to its time signature. */
-.systems .vf-short,
-.systems .vf-long {
+.systems .vf-short rect,
+.systems .vf-long rect {
   fill: var(--warn);
 }
 
