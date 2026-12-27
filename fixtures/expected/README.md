@@ -33,4 +33,3 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 ## What does not agree yet
 
 - A tie that skips over other notes to a later one, as in a chord built up note by note, is struck again and not held. `kralik-einleitung` and `quilter-prelude` have some, so their playing is not compared.
-- A key signature that changes in the middle of a line is drawn in a bass staff where it would stand in the treble clef. `every-key-in-bass` shows it.

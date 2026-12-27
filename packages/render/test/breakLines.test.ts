@@ -64,3 +64,14 @@ test('a line that no longer fits is broken again, and the rest follow', () => {
     { first: 2, count: 2 },
   ])
 })
+
+test('a line that has to warn of the next one holds fewer measures', () => {
+  // The third measure starts in a new key.
+  const margins = (first: number, count: number) =>
+    first + count === 2 ? 150 : 50
+  assert.deepEqual(breakLines([200, 200, 200, 200], 500, margins), [
+    { first: 0, count: 1 },
+    { first: 1, count: 2 },
+    { first: 3, count: 1 },
+  ])
+})

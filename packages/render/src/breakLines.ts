@@ -3,9 +3,9 @@
 export type Line = { first: number; count: number }
 
 // Fills each line with as many measures as fit its width, in order. A
-// line is narrower by what it starts with (a clef and a key signature,
-// which depend on its first measure); a measure wider than a whole line
-// gets a line to itself.
+// line is narrower by its `margins`: what it starts with, a clef and a key
+// signature, and what it ends with, a warning of a new key or time on the
+// next. A measure wider than a whole line gets a line to itself.
 //
 // `keep` is how the score was broken before. A line that still starts at
 // the same measure and still fits keeps its measures, so an edit that
@@ -14,7 +14,7 @@ export type Line = { first: number; count: number }
 export function breakLines(
   widths: number[],
   lineWidth: number,
-  lineStart: (first: number) => number,
+  margins: (first: number, count: number) => number,
   keep: Line[] = [],
 ): Line[] {
   const kept = new Map(
@@ -25,16 +25,14 @@ export function breakLines(
   const lines: Line[] = []
   let first = 0
   while (first < widths.length) {
-    const room = lineWidth - lineStart(first)
+    const fits = (count: number) =>
+      widthOf(first, count) <= lineWidth - margins(first, count)
     const before = kept.get(first)
     let count = 1
-    if (before !== undefined && widthOf(first, before) <= room) {
+    if (before !== undefined && fits(before)) {
       count = before
     } else {
-      while (
-        first + count < widths.length &&
-        widthOf(first, count + 1) <= room
-      ) {
+      while (first + count < widths.length && fits(count + 1)) {
         count += 1
       }
     }

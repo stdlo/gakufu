@@ -13,6 +13,8 @@ export type DrawnStaff = {
   // The y of each staff line, from the top one down.
   lines: number[]
   clef: Glyph[]
+  // The clef before its last barline, which the next measure is in.
+  nextClef: Glyph[]
   key: Glyph[]
   time: Glyph[]
 }
@@ -48,15 +50,19 @@ export function readSystem(svg: Element): DrawnSystem {
 
   const system: DrawnSystem = { measures: [], ties: [] }
   let isInStaves = false
+  // The middle of the measure being read.
+  let middle = NaN
   for (const element of svg.children) {
     const kind = element.getAttribute('class')
     const measure = system.measures.at(-1)
     if (kind === 'vf-stave') {
+      const lines = [...element.querySelectorAll('path')].map(numbers)
+      const [left = NaN, , right = NaN] = lines[0] ?? []
+      middle = (left + right) / 2
       const staff: DrawnStaff = {
-        lines: [...element.querySelectorAll('path')].map(
-          (line) => numbers(line)[1] ?? NaN,
-        ),
+        lines: lines.map(([, y = NaN]) => y),
         clef: [],
+        nextClef: [],
         key: [],
         time: [],
       }
@@ -64,7 +70,10 @@ export function readSystem(svg: Element): DrawnSystem {
       else system.measures.push({ staves: [staff], notes: [], beams: [] })
       isInStaves = true
     } else if (kind === 'vf-clef') {
-      measure?.staves.at(-1)?.clef.push(...glyphs(element))
+      const staff = measure?.staves.at(-1)
+      const drawn = glyphs(element)
+      const isFirst = drawn.every(({ x }) => x < middle)
+      staff?.[isFirst ? 'clef' : 'nextClef'].push(...drawn)
     } else if (kind === 'vf-keysignature') {
       measure?.staves.at(-1)?.key.push(...glyphs(element))
     } else if (kind === 'vf-timesignature') {
@@ -155,8 +164,7 @@ export function lineAt(staff: DrawnStaff, y: number): number {
   return Math.round(((bottom - y) * 2) / space)
 }
 
-export function clefName(staff: DrawnStaff): string | undefined {
-  const [clef, ...others] = staff.clef
+export function clefName([clef, ...others]: Glyph[]): string | undefined {
   if (!clef) return undefined
   const name = CLEFS[clef.code] ?? clef.code
   return others.length > 0 ? `${name} with ${others.length} marks` : name
@@ -277,6 +285,8 @@ export type Mark = {
   y: number
   width: number
   height: number
+  // The size of a text's font, in points.
+  size: number
   // The numbers of a path, in the order it is drawn.
   path: number[]
 }
@@ -309,6 +319,7 @@ export function readMarks(svg: Element): Mark[] {
         y: path[1] ?? number('y'),
         width: number('width'),
         height: number('height'),
+        size: parseFloat(element.getAttribute('font-size') ?? ''),
         path,
       }
     })

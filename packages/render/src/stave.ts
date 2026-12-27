@@ -3,14 +3,16 @@
 
 import {
   measureFullness,
+  measureMetaAt,
   quartersIn,
+  staffMeasureAt,
   tempoBeatOf,
+  type Clef,
   type KeySignature,
   type MeasureMeta,
   type MeasureRef,
   type Part,
   type Score,
-  type StaffMeasure,
 } from '@gakufu/core'
 import {
   Barline,
@@ -25,9 +27,10 @@ import {
 } from 'vexflow/bravura'
 import { keyName, vexClef } from './engrave.ts'
 import { SPACE } from './rows.ts'
+import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
 
 // The small 8 under a guitar's clef and over a soprano recorder's.
-const OCTAVE_MARK: Partial<Record<StaffMeasure['clef'], string>> = {
+const OCTAVE_MARK: Partial<Record<Clef, string>> = {
   treble8vb: '8vb',
   treble8va: '8va',
 }
@@ -40,51 +43,102 @@ function sameTime(a: MeasureMeta, b: MeasureMeta | undefined): boolean {
   return a.time.beats === b?.time.beats && a.time.beatType === b.time.beatType
 }
 
+function timeName({ time }: MeasureMeta): string {
+  return `${time.beats}/${time.beatType}`
+}
+
 function sameEnding(a: MeasureMeta | undefined, b: MeasureMeta): boolean {
   return a?.ending?.join() === b.ending?.join()
 }
 
-// The clef, signatures, barlines, and marks one measure's stave carries.
-export function dressStave(
-  stave: Stave,
+// The barline at the start of a system. A repeat sign stands after the clef
+// there, and VexFlow would draw a line at the left edge too, which a single
+// staff has none of.
+class SystemStartBarline extends Barline {
+  override drawVerticalBar(): void {}
+}
+
+class SystemStartStave extends Stave {
+  constructor(...options: ConstructorParameters<typeof Stave>) {
+    super(...options)
+    const barline = new SystemStartBarline(Barline.type.NONE)
+    this.modifiers[0] = barline.setStave(this)
+  }
+}
+
+export type StavePlace = { x: number; y: number; width: number }
+
+// How the barline after a measure is drawn. A thin double one stands before
+// a new key.
+function endBarline(
   score: Score,
   index: number,
-  clefs: {
-    now: StaffMeasure['clef']
-    before: StaffMeasure['clef'] | undefined
-  },
-  isSystemStart: boolean,
-  // The line the top of tempo marks and ending brackets sits on, for the
-  // staff that carries them.
-  marksLine: number | undefined,
-  // The number printed at the start of the system, if one is.
-  measureNumber: number | undefined,
-  hasOctaveMarks: boolean,
-): void {
+): 'repeat' | 'final' | 'double' | 'single' {
   const meta = score.measures[index]
-  if (!meta) return
+  const after = score.measures[index + 1]
+  if (meta?.repeatEnd) return 'repeat'
+  if (!meta || !after) return 'final'
+  return sameKey(after, meta) ? 'single' : 'double'
+}
+
+const END_BARLINES = {
+  repeat: Barline.type.REPEAT_END,
+  final: Barline.type.END,
+  double: Barline.type.DOUBLE,
+  single: Barline.type.SINGLE,
+}
+
+// Whether a measure is drawn with the sign that a repeat starts there. One
+// that goes back to the very beginning has none.
+function showsRepeatStart(score: Score, index: number): boolean {
+  return index > 0 && score.measures[index]?.repeatStart === true
+}
+
+// The stave of one measure of a staff, with its clef, signatures, barlines,
+// and marks.
+export function dressedStave(
+  score: Score,
+  slot: StaffSlot,
+  index: number,
+  place: StavePlace,
+  options: {
+    isSystemStart: boolean
+    // The line the top of tempo marks and ending brackets sits on, for the
+    // staff that carries them.
+    marksLine?: number | undefined
+    // The number printed at the start of the system, if one is.
+    measureNumber?: number | undefined
+    hasOctaveMarks: boolean
+  },
+): Stave {
+  const { isSystemStart, marksLine, measureNumber, hasOctaveMarks } = options
+  const meta = measureMetaAt(score, index)
   const before = score.measures[index - 1]
   const after = score.measures[index + 1]
-  if (isSystemStart || clefs.now !== clefs.before) {
-    stave.addClef(
-      vexClef(clefs.now),
-      'default',
-      hasOctaveMarks ? OCTAVE_MARK[clefs.now] : undefined,
-    )
+  const { clef } = staffMeasureAt(score, { ...slot, measure: index })
+  const nextClef = measuresOf(score, slot)[index + 1]?.clef
+  const octaveMark = (of: Clef) =>
+    hasOctaveMarks ? OCTAVE_MARK[of] : undefined
+  const { x, y, width } = place
+  const stave = new (isSystemStart ? SystemStartStave : Stave)(x, y, width, {
+    clef: vexClef(clef),
+  })
+  if (isSystemStart) stave.addClef(vexClef(clef), 'default', octaveMark(clef))
+  // A new clef is small and stands before the barline.
+  if (nextClef && nextClef !== clef) {
+    stave.addEndClef(vexClef(nextClef), 'small', octaveMark(nextClef))
   }
-  if (isSystemStart ? meta.key.fifths !== 0 : !sameKey(meta, before)) {
-    stave.addKeySignature(
-      keyName(meta.key),
-      isSystemStart || !before ? undefined : keyName(before.key),
-    )
+  if (isSystemStart) {
+    if (meta.key.fifths !== 0) stave.addKeySignature(keyName(meta.key))
+  } else if (before && !sameKey(meta, before)) {
+    stave.addKeySignature(keyName(meta.key), keyName(before.key))
   }
-  if (!sameTime(meta, before)) {
-    stave.addTimeSignature(`${meta.time.beats}/${meta.time.beatType}`)
+  if (!sameTime(meta, before)) stave.addTimeSignature(timeName(meta))
+  if (showsRepeatStart(score, index)) {
+    stave.setBegBarType(Barline.type.REPEAT_BEGIN)
   }
-  if (meta.repeatStart) stave.setBegBarType(Barline.type.REPEAT_BEGIN)
-  if (meta.repeatEnd) stave.setEndBarType(Barline.type.REPEAT_END)
-  else if (!after) stave.setEndBarType(Barline.type.END)
-  if (marksLine === undefined) return
+  stave.setEndBarType(END_BARLINES[endBarline(score, index)])
+  if (marksLine === undefined) return stave
   if (measureNumber !== undefined) stave.setMeasure(measureNumber)
   const marksTop = stave.getYForLine(marksLine)
   if (meta.tempo !== undefined) {
@@ -97,12 +151,14 @@ export function dressStave(
   }
   if (meta.ending) {
     const begins = !sameEnding(before, meta)
-    const ends = !after || !sameEnding(after, meta)
+    // An ending the music goes on from is left open.
+    const isClosed =
+      !after || (meta.repeatEnd === true && !sameEnding(after, meta))
     const type = begins
-      ? ends
+      ? isClosed
         ? VoltaType.BEGIN_END
         : VoltaType.BEGIN
-      : ends
+      : isClosed
         ? VoltaType.END
         : VoltaType.MID
     stave.setVoltaType(
@@ -111,6 +167,56 @@ export function dressStave(
       marksTop - stave.getYForTopText(stave.getNumLines()),
     )
   }
+  return stave
+}
+
+// The stave at the end of a line that warns of the key and time the next
+// line starts in, or undefined when both go on. It has no barlines: it
+// stands after the last one of its line.
+export function warningStave(
+  score: Score,
+  slot: StaffSlot,
+  next: number,
+  place: StavePlace,
+): Stave | undefined {
+  const meta = score.measures[next]
+  const before = score.measures[next - 1]
+  if (!meta || !before) return undefined
+  if (sameKey(meta, before) && sameTime(meta, before)) return undefined
+  const { clef } = staffMeasureAt(score, { ...slot, measure: next })
+  const stave = new Stave(place.x, place.y, place.width, {
+    clef: vexClef(clef),
+    leftBar: false,
+    rightBar: false,
+  })
+  if (!sameKey(meta, before)) {
+    stave.addKeySignature(keyName(meta.key), keyName(before.key))
+  }
+  if (!sameTime(meta, before)) stave.addTimeSignature(timeName(meta))
+  return stave
+}
+
+const UNPLACED = { x: 0, y: 0, width: 400 }
+const WARNING_PADDING = 6
+
+// How much a line is narrower for the warning at its end, when `next` is
+// the first measure of the line after it.
+export function warningWidth(score: Score, next: number): number {
+  const stave = warningStave(score, { part: 0, staff: 0 }, next, UNPLACED)
+  return stave ? stave.getNoteStartX() + WARNING_PADDING : 0
+}
+
+// The room a measure needs beside its notes for the signs on its staves,
+// but for those only a system's start has.
+export function signsWidth(score: Score, index: number): number {
+  const widths = staffSlots(score).map((slot) => {
+    const stave = dressedStave(score, slot, index, UNPLACED, {
+      isSystemStart: false,
+      hasOctaveMarks: true,
+    })
+    return stave.getNoteStartX() + UNPLACED.width - stave.getNoteEndX()
+  })
+  return Math.max(0, ...widths)
 }
 
 // Puts a tempo mark over the time signature, where the stave shows one.
@@ -147,21 +253,29 @@ export function flagFullness(
 
 export type PartStaves = { part: Part; staves: Stave[] }
 
+const END_CONNECTORS = {
+  repeat: 'boldDoubleRight',
+  final: 'boldDoubleRight',
+  double: 'thinDouble',
+  single: 'singleRight',
+} as const
+
 // The lines that join staves: a line down the left of the whole system,
 // a brace on a piano's two staves, and each barline carried across the
 // staves of its part.
 export function connect(
   ctx: RenderContext,
   parts: PartStaves[],
-  meta: MeasureMeta,
+  score: Score,
+  index: number,
   isSystemStart: boolean,
-  isLastMeasure: boolean,
 ): void {
-  const join = (staves: Stave[], type: StaveConnectorType) => {
+  const join = (staves: Stave[], type: StaveConnectorType, xShift = 0) => {
     const top = staves[0]
     const bottom = staves.at(-1)
     if (!top || !bottom || top === bottom) return
-    new StaveConnector(top, bottom).setType(type).setContext(ctx).draw()
+    const connector = new StaveConnector(top, bottom).setType(type)
+    connector.setXShift(xShift).setContext(ctx).draw()
   }
   if (isSystemStart) {
     join(
@@ -171,11 +285,17 @@ export function connect(
   }
   for (const { part, staves } of parts) {
     if (isSystemStart && part.instrument === 'piano') join(staves, 'brace')
-    if (meta.repeatStart) join(staves, 'boldDoubleLeft')
-    join(
-      staves,
-      meta.repeatEnd || isLastMeasure ? 'boldDoubleRight' : 'singleRight',
-    )
+    const [top] = staves
+    if (top && showsRepeatStart(score, index)) {
+      // The sign may stand after a clef and signatures.
+      const [barline] = top.getModifiers(
+        StaveModifierPosition.BEGIN,
+        Barline.CATEGORY,
+      )
+      const shift = (barline?.getX() ?? top.getX()) - top.getX()
+      join(staves, 'boldDoubleLeft', shift)
+    }
+    join(staves, END_CONNECTORS[endBarline(score, index)])
   }
 }
 

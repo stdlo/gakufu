@@ -170,8 +170,8 @@ function tiesInto({ measures, ties }: DrawnSystem): number[] {
   )
 }
 
-// A clef, key, or time is shown where it changes, and a clef and a key at
-// the start of every system too.
+// A key or time is shown where it changes, and a new clef before the
+// barline there. Every system starts with a clef and a key.
 function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
   const keys = expected('key-signatures')
   let index = 0
@@ -180,17 +180,20 @@ function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
       notationStaves(measure).forEach((drawn, number) => {
         const now = staves[number]?.[index]
         const last = staves[number]?.[index - 1]
+        const next = staves[number]?.[index + 1]
         assert.ok(now)
         const starts = place === 0
         assert.deepEqual(
           {
-            clef: clefName(drawn),
+            clef: clefName(drawn.clef),
+            nextClef: clefName(drawn.nextClef),
             // The naturals that take back the key before may be there or not.
             key: keySigns(drawn).filter((sign) => !sign.endsWith('n')),
             time: timeName(drawn),
           },
           {
-            clef: starts || now.clef !== last?.clef ? now.clef : undefined,
+            clef: starts ? now.clef : undefined,
+            nextClef: next?.clef === now.clef ? undefined : next?.clef,
             key:
               starts || now.key !== last?.key
                 ? (keys[now.clef][now.key] ?? [])
@@ -235,9 +238,6 @@ describe('every tie is drawn to the note it leads to', () => {
 
 describe('every clef, key signature, and time signature is drawn where it applies', () => {
   for (const { name, path } of [...SCORES, ...SONGS]) {
-    // Its key signatures are drawn wrong: a TODO for packages/render, which
-    // fixtures/expected/README.md describes.
-    if (name === 'every-key-in-bass') continue
     test(name, async () => {
       assertSigns(await drawingOf(path), expected(`drawing/${name}`))
     })

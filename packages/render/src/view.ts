@@ -17,7 +17,7 @@ import type {
   StaffGeometry,
   SystemGeometry,
 } from './geometry.ts'
-import { systemStartWidth } from './stave.ts'
+import { systemStartWidth, warningWidth } from './stave.ts'
 import {
   drawSystem,
   measureWidth,
@@ -96,6 +96,7 @@ export class ScoreView {
   // that only moved along the score keep theirs.
   private widths = new WeakMap<object, { inputs: unknown[]; width: number }>()
   private startWidths = new Map<number, number>()
+  private warningWidths = new Map<string, number>()
   private readonly observer: IntersectionObserver
 
   // `scroller` is the element the score scrolls in. `onDrawn` is called
@@ -125,7 +126,7 @@ export class ScoreView {
     const inputs: unknown[] = [
       score.measures[index],
       score.measures[index - 1],
-      score.measures[index + 1]?.ending,
+      score.measures[index + 1],
       score.measures.length === index + 1,
       pickupAfter(score, index),
     ]
@@ -134,7 +135,11 @@ export class ScoreView {
       for (const staff of part.staves) {
         // A tie comes in from the measure before, and an accidental there is
         // recalled in this one.
-        inputs.push(staff.measures[index], staff.measures[index - 1])
+        inputs.push(
+          staff.measures[index],
+          staff.measures[index - 1],
+          staff.measures[index + 1]?.clef,
+        )
       }
     }
     return inputs
@@ -161,6 +166,22 @@ export class ScoreView {
     return width
   }
 
+  // What a line that ends before measure `next` puts after its last one,
+  // which depends on the keys and times on either side.
+  private warningWidth(score: Score, next: number): number {
+    const before = score.measures[next - 1]
+    const after = score.measures[next]
+    if (!before || !after) return 0
+    const change = [before, after]
+      .map(({ key, time }) => `${key.fifths} ${time.beats}/${time.beatType}`)
+      .join()
+    const kept = this.warningWidths.get(change)
+    if (kept !== undefined) return kept
+    const width = warningWidth(score, next)
+    this.warningWidths.set(change, width)
+    return width
+  }
+
   // Shows a score at a width in CSS pixels.
   update(score: Score, width: number, look: Look): void {
     this.score = score
@@ -177,7 +198,8 @@ export class ScoreView {
     const lines = breakLines(
       widths,
       lineWidth,
-      (first) => this.startWidth(score, first),
+      (first, count) =>
+        this.startWidth(score, first) + this.warningWidth(score, first + count),
       keep,
     )
     const numbers = measureNumbers(score.measures)
@@ -188,15 +210,17 @@ export class ScoreView {
           ? numbers[line.first]
           : undefined
       const own = widths.slice(line.first, line.first + line.count)
+      const warning = this.warningWidth(score, line.first + line.count)
       const plan = planSystem(
         score,
         line.first,
         justify(
           own,
-          lineWidth,
+          lineWidth - warning,
           this.startWidth(score, line.first),
           n === lines.length - 1,
         ),
+        warning,
       )
       const inputs = [
         width,

@@ -29,9 +29,11 @@ import { SPACE, staffRows, type StaffRows } from './rows.ts'
 import { measuresOf, partOf, staffSlots } from './staff.ts'
 import {
   connect,
-  dressStave,
+  dressedStave,
   flagFullness,
   placeTempo,
+  signsWidth,
+  warningStave,
   type PartStaves,
 } from './stave.ts'
 
@@ -59,6 +61,9 @@ export type SystemPlan = {
   tops: number[]
   tabTops: (number | undefined)[]
   height: number
+  // The width of the warning after its last measure of a new key or time on
+  // the next system, or 0 when it has none.
+  warningWidth: number
 }
 
 // Where each staff of a system goes and how tall the system is, from the
@@ -67,6 +72,7 @@ export function planSystem(
   score: Score,
   first: number,
   widths: number[],
+  warningWidth: number,
 ): SystemPlan {
   const metas = score.measures.slice(first, first + widths.length)
   const slots = staffSlots(score)
@@ -103,6 +109,7 @@ export function planSystem(
     tops,
     tabTops,
     height: y + SYSTEM_GAP,
+    warningWidth,
   }
 }
 
@@ -120,11 +127,7 @@ export function measureWidth(score: Score, index: number): number {
   const rows = staffRows([], [], false)
   const voices: Voice[] = []
   const formatter = new Formatter()
-  let modifiers = 0
   for (const slot of staffSlots(score)) {
-    const measures = measuresOf(score, slot)
-    const measure = measures[index]
-    if (!measure) continue
     const engraved = engraveStaff(score, slot, index, rows.text)
     const group = [...engraved.noteVoices, ...engraved.textVoices]
     formatter.joinVoices(group)
@@ -133,21 +136,39 @@ export function measureWidth(score: Score, index: number): number {
       formatter.joinVoices([tab])
       voices.push(tab)
     }
-    const stave = new Stave(0, 0, 400)
-    dressStave(
-      stave,
-      score,
-      index,
-      { now: measure.clef, before: measures[index - 1]?.clef ?? measure.clef },
-      false,
-      undefined,
-      undefined,
-      true,
-    )
-    modifiers = Math.max(modifiers, stave.getNoteStartX())
   }
   const notes = formatter.preCalculateMinTotalWidth(voices)
-  return Math.max(60, notes * 1.15 + modifiers + 2 * NOTE_PADDING)
+  return Math.max(
+    60,
+    notes * 1.15 + signsWidth(score, index) + 2 * NOTE_PADDING,
+  )
+}
+
+// The warning at the end of a line, on every staff.
+function drawWarnings(
+  ctx: RenderContext,
+  score: Score,
+  plan: SystemPlan,
+  x: number,
+): void {
+  const next = plan.first + plan.widths.length
+  const width = plan.warningWidth
+  if (width === 0) return
+  ctx.openGroup('warning')
+  staffSlots(score).forEach((slot, k) => {
+    const y = (plan.tops[k] ?? 0) - STAVE_HEADROOM
+    warningStave(score, slot, next, { x, y, width })?.setContext(ctx).draw()
+    const tabTop = plan.tabTops[k]
+    if (tabTop === undefined) return
+    new TabStave(x, tabTop - STAVE_HEADROOM, width, {
+      numLines: partOf(score, slot).tuning?.length ?? 6,
+      leftBar: false,
+      rightBar: false,
+    })
+      .setContext(ctx)
+      .draw()
+  })
+  ctx.closeGroup()
 }
 
 export function drawSystem(
@@ -180,17 +201,13 @@ export function drawSystem(
       const row = plan.rows[k]
       const top = plan.tops[k]
       if (!measure || !row || top === undefined) return
-      const stave = new Stave(x, top - STAVE_HEADROOM, width)
-      dressStave(
-        stave,
-        score,
-        index,
-        { now: measure.clef, before: measures[index - 1]?.clef },
-        offset === 0,
-        k === 0 ? row.text.marks : undefined,
-        k === 0 && offset === 0 ? marks.number : undefined,
-        marks.octaveMarks,
-      )
+      const place = { x, y: top - STAVE_HEADROOM, width }
+      const stave = dressedStave(score, slot, index, place, {
+        isSystemStart: offset === 0,
+        marksLine: k === 0 ? row.text.marks : undefined,
+        measureNumber: k === 0 && offset === 0 ? marks.number : undefined,
+        hasOctaveMarks: marks.octaveMarks,
+      })
       const part = partOf(score, slot)
       const engraved = engraveStaff(score, slot, index, row.text)
       const group = [...engraved.noteVoices, ...engraved.textVoices]
@@ -205,6 +222,7 @@ export function drawSystem(
       if (tabTop !== undefined) {
         const tab = new TabStave(x, tabTop - STAVE_HEADROOM, width, {
           numLines: part.tuning?.length ?? 6,
+          leftBar: offset > 0,
         })
         if (offset === 0) tab.addClef('tab')
         if (!score.measures[index + 1]) tab.setEndBarType(Barline.type.END)
@@ -217,8 +235,9 @@ export function drawSystem(
         parts.at(-1)?.staves.push(tab)
       }
     })
-    const noteStart = Math.max(...staves.map((stave) => stave.getNoteStartX()))
-    for (const stave of staves) stave.setNoteStartX(noteStart)
+    // Clefs, signatures, and first notes stand under one another.
+    Stave.formatBegModifiers(staves)
+    const noteStart = staves[0]?.getNoteStartX() ?? x
     const noteEnd = Math.min(...staves.map((stave) => stave.getNoteEndX()))
     formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
     for (const stave of staves) {
@@ -230,7 +249,7 @@ export function drawSystem(
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
       for (const tuplet of engraved.tuplets) tuplet.setContext(ctx).draw()
     }
-    connect(ctx, parts, meta, offset === 0, !score.measures[index + 1])
+    connect(ctx, parts, score, index, offset === 0)
     drawn.forEach(({ stave }, k) => {
       const slot = slots[k]
       if (slot) flagFullness(ctx, stave, score, { ...slot, measure: index })
@@ -263,6 +282,7 @@ export function drawSystem(
     })
     x += width
   })
+  drawWarnings(ctx, score, plan, x)
   for (const line of sung) drawHyphens(ctx, line)
   for (const events of played.flat()) drawSlurs(ctx, events)
   score.parts.forEach((part, partIndex) => {

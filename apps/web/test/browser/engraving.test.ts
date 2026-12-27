@@ -8,6 +8,8 @@ import {
   newScore,
   scoreToFile,
   setClef,
+  setKey,
+  setTime,
   setMeasureMeta,
   setPickup,
   type Alter,
@@ -180,4 +182,149 @@ test('a tempo is counted in the beat and stands over the time signature', async 
   assert.deepEqual(await marks([6, 8], 90), [QUARTER, DOT, '=', '60'])
   assert.deepEqual(await marks([2, 2], 180), [HALF, '=', '90'])
   assert.deepEqual(await marks([4, 4], 90), [QUARTER, '=', '90'])
+})
+
+const G_CLEF = 'e050'
+const F_CLEF = 'e062'
+const FLAT = 'e260'
+const NATURAL = 'e261'
+
+// The barlines of the first staff of a system, from the left: where each
+// starts, and its strokes.
+function barlines(marks: Mark[]): { x: number; strokes: string }[] {
+  const top = Math.min(...marksIn(marks, 'stave').map(({ y }) => y))
+  const strokes = marksIn(marks, 'stavebarline')
+    .filter(({ y, width }) => width > 0 && y < top + 1)
+    .toSorted((a, b) => a.x - b.x)
+  const lines: { x: number; strokes: string }[] = []
+  let end = -Infinity
+  for (const { x, width } of strokes) {
+    const last = lines.at(-1)
+    const kind = width > 1 ? 'thick' : 'thin'
+    // Two measures draw the line between them at the same place.
+    if (x < end) continue
+    if (last && x - end < 5) last.strokes += ` ${kind}`
+    else lines.push({ x, strokes: kind })
+    end = x + width
+  }
+  return lines
+}
+
+test('a new clef is small and stands before the barline', async () => {
+  const whole = ['C4/w', 'C4/w', 'C4/w']
+  const score = setClef(
+    written([whole, whole], { instrument: 'piano' }),
+    { part: 0, staff: 1, measure: 1 },
+    'treble',
+  )
+  const [system = []] = await draw(score)
+  const [upper, lower, changed, ...others] = marksIn(system, 'clef')
+  assert.deepEqual(
+    [upper?.text, lower?.text, changed?.text, others.length],
+    [G_CLEF, F_CLEF, G_CLEF, 0],
+  )
+  assert.equal(changed?.size, (lower?.size ?? 0) * (2 / 3))
+  const [first] = barlines(system)
+  const clefs = [lower?.x ?? 0, changed?.x ?? 0, first?.x ?? 0]
+  assert.deepEqual(
+    clefs,
+    clefs.toSorted((a, b) => a - b),
+  )
+})
+
+test('a line ends with a warning of a new key, time, or clef on the next', async () => {
+  const whole = Array.from({ length: 4 }, () => 'C4/w')
+  const plain = written([whole, whole], { instrument: 'piano', fifths: 1 })
+  const change = (measure: number) => {
+    const place = { part: 0, staff: 0, measure }
+    const inFlats = setKey(plain, measure, { fifths: -2, mode: 'major' })
+    const inThree = setTime(inFlats, measure, { beats: 3, beatType: 4 })
+    return setClef(inThree, place, 'bass')
+  }
+  const [first = [], second = []] = await draw(change(3), 440)
+  assert.equal(numberOf(second), '4')
+  const lastBarline = barlines(first).at(-1)
+  const after = marksIn(first, 'warning').filter(({ text }) => text !== '')
+  assert.ok(after.every(({ x }) => x > (lastBarline?.x ?? Infinity)))
+  const texts = after.map(({ text }) => text)
+  const warning = [NATURAL, FLAT, FLAT, 'e083', 'e084']
+  assert.deepEqual(texts, [...warning, ...warning])
+  const clef = marksIn(first, 'clef').find(({ text }) => text === F_CLEF)
+  assert.ok((clef?.x ?? Infinity) < (lastBarline?.x ?? 0))
+  // The naturals are not said again on the new line.
+  assert.deepEqual(
+    marksIn(second, 'keysignature').map(({ text }) => text),
+    [FLAT, FLAT, FLAT, FLAT],
+  )
+  // A change inside a line needs no warning.
+  assert.deepEqual(marksIn((await draw(change(1)))[0] ?? [], 'warning'), [])
+})
+
+test('a new key follows a thin double barline, and a new time a single one', async () => {
+  const score = written([['C5/w', 'C5/w', 'C5/w']])
+  const inD = setKey(score, 1, { fifths: 2, mode: 'major' })
+  const [system = []] = await draw(setTime(inD, 2, { beats: 2, beatType: 2 }))
+  assert.deepEqual(
+    barlines(system).map(({ strokes }) => strokes),
+    ['thin thin', 'thin', 'thin thick'],
+  )
+})
+
+test('a single staff starts with no line, and a repeat from the beginning with no sign', async () => {
+  const score = written([Array.from({ length: 12 }, () => HALVES)])
+  const [first = [], second = []] = await draw(
+    [0, 3, 8].reduce(
+      (changed, measure) =>
+        setMeasureMeta(changed, measure, { repeatStart: true }),
+      score,
+    ),
+    700,
+  )
+  assert.equal(numberOf(second), '9')
+  const startOf = (marks: Mark[]) => marksIn(marks, 'stave')[0]?.x ?? 0
+  const kinds = (marks: Mark[]) => barlines(marks).map(({ strokes }) => strokes)
+  assert.deepEqual(kinds(first).slice(0, 4), [
+    'thin',
+    'thin',
+    'thick thin',
+    'thin',
+  ])
+  // The repeat that starts the second line stands after its clef.
+  assert.equal(kinds(second)[0], 'thick thin')
+  const [clef] = marksIn(second, 'clef')
+  assert.ok((barlines(second)[0]?.x ?? 0) > (clef?.x ?? Infinity))
+  assert.ok((barlines(first)[0]?.x ?? 0) > startOf(first) + 50)
+})
+
+test("a repeat's lines run through both staves where its sign stands", async () => {
+  const whole = Array.from({ length: 8 }, () => 'C4/w')
+  const score = written([whole, whole], { instrument: 'piano' })
+  const [, second = []] = await draw(
+    setMeasureMeta(score, 4, { repeatStart: true }),
+    400,
+  )
+  assert.equal(numberOf(second), '5')
+  const sign = barlines(second).find(({ strokes }) => strokes === 'thick thin')
+  const through = second.filter(
+    ({ in: groups, height }) => groups.length === 0 && height > 100,
+  )
+  assert.ok(sign && through.some(({ x }) => x === sign.x))
+})
+
+test('a second ending is open where the music goes on, and closed at its end', async () => {
+  // How far the bracket over the last measure of a second ending turns down
+  // at its right edge.
+  const hooks = async (measures: number) => {
+    const score = written([Array.from({ length: measures }, () => HALVES)])
+    const first = setMeasureMeta(score, 0, { ending: [1], repeatEnd: true })
+    const [system = []] = await draw(setMeasureMeta(first, 1, { ending: [2] }))
+    const top = Math.min(...marksIn(system, 'stave').map(({ y }) => y))
+    return system.filter(
+      ({ in: groups, y, width, height }) =>
+        groups.length === 0 && y < top && width === 1 && height > 1,
+    ).length
+  }
+  // The first ending has two, and the second one or two.
+  assert.equal(await hooks(4), 3)
+  assert.equal(await hooks(2), 4)
 })
