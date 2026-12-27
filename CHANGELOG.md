@@ -22,5 +22,9 @@
 - Notes tied into another voice or staff sound once, and a second ending that starts a new repeat plays on both passes.
 - An import keeps later notes in time after a whole rest in a short measure, a duplet, or empty time.
 - Chords are named from how their notes are spelled, and maj7#5 is known.
+- A part's instrument can be changed between piano, recorder, and guitar, from the editor's commands or the library.
+- Each score in the library has a menu: change its instrument, save a copy, export MusicXML, or delete it.
+- `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
+- The playback speed control says what it is.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

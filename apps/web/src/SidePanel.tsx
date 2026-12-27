@@ -77,7 +77,14 @@ export function SidePanel() {
     const symbol = head && eventAt(score, head).chordSymbol
     if (symbol) return { symbol }
     const pitches = groups.flatMap((group) => group.notes)
-    return pitches.length > 0 ? { pitches } : undefined
+    if (pitches.length === 0) return undefined
+    // Notes sounding together are a chord; ones selected one after
+    // another are a passage.
+    const events = groups.map((group) => group.notes)
+    const played = events.filter((notes) => notes.length > 0)
+    return !sounding && played.length > 1
+      ? { pitches, run: played }
+      : { pitches }
   }, [score, selection, sounding, groups])
 
   const guitarIndex = score.parts.findIndex(
@@ -92,16 +99,14 @@ export function SidePanel() {
     [guitarPart],
   )
   // The recorder fingered is the one the shown notes are written for, or
-  // else the score's first. Its own notes are read from their staff as
-  // its player reads them; another instrument's are fingered where they
-  // sound.
+  // else the score's first. The notes are read from their staff as its
+  // player would read that page, another instrument's too.
   const first = groups[0]
-  const own = first && score.parts[first.part]?.recorder
   const recorder =
-    own ??
+    (first && score.parts[first.part]?.recorder) ??
     score.parts.find((part) => part.recorder)?.recorder ??
     SOPRANO_BAROQUE
-  const clef = own ? first.clef : undefined
+  const clef = first?.clef
   // The guitar's own notes on its neck, each event fingered by itself as
   // the tablature under the staff has it.
   const positions = useMemo(

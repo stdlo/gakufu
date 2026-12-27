@@ -117,21 +117,22 @@ export function TopBar(props: {
         icon={props.playing ? 'pause' : 'play'}
         label={props.playing ? 'Pause' : 'Play'}
       />
-      <select
-        aria-label="Playback speed"
-        title="Playback speed"
-        defaultValue="1"
-        onChange={(event) => {
-          setSpeed(Number(event.target.value))
-          // The keyboard goes back to the score once a speed is picked.
-          event.target.blur()
-        }}
-      >
-        <option value="0.5">50%</option>
-        <option value="0.75">75%</option>
-        <option value="1">100%</option>
-        <option value="1.25">125%</option>
-      </select>
+      <label className="speed" title="How fast the score plays">
+        <span>Speed</span>
+        <select
+          defaultValue="1"
+          onChange={(event) => {
+            setSpeed(Number(event.target.value))
+            // The keyboard goes back to the score once a speed is picked.
+            event.target.blur()
+          }}
+        >
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1">100%</option>
+          <option value="1.25">125%</option>
+        </select>
+      </label>
       <Tool
         id="panel"
         run={run}

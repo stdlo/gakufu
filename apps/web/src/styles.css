@@ -528,6 +528,44 @@ button[aria-pressed='true'] {
   fill: var(--accent-soft);
 }
 
+/* A passage as tablature in the fingering panel. A fret's number hides
+   the line of its string behind it. */
+.tab-strip svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin-bottom: 6px;
+}
+
+.tab-strip line {
+  stroke: var(--soft);
+}
+
+.tab-strip text {
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--chrome);
+  stroke-width: 5px;
+}
+
+/* The playback speed, named so its percentages aren't taken for a zoom. */
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.speed select {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
 @media (max-width: 800px) {
   .work {
     flex-direction: column;
@@ -536,6 +574,7 @@ button[aria-pressed='true'] {
   /* The top bar keeps to icons, so all of it fits a phone. */
   .score-name span,
   .bar.top .tool span,
+  .bar.top .speed span,
   .bar.top .segmented span {
     display: none;
   }
@@ -736,6 +775,50 @@ kbd {
 
 .library li .title {
   font-weight: 600;
+}
+
+/* What else is done with a score: a quiet button at the end of its row,
+   and its menu under it. */
+.row-menu {
+  position: relative;
+}
+
+.row-menu > button {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+}
+
+/* Three dots drawn at a line's weight would be too faint to find. */
+.row-menu > button .icon {
+  stroke-width: 3.5;
+}
+
+.row-menu [role='menu'] {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 13rem;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.row-menu [role='menuitem'] {
+  text-align: left;
+  border: none;
+  border-radius: 6px;
+}
+
+.row-menu .danger {
+  color: var(--warn);
 }
 
 /* How to import a PDF. Its steps are plain list items with links in the

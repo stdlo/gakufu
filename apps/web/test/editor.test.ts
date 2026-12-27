@@ -15,6 +15,7 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
+  changeInstrument,
   changeRecorderSize,
   cut,
   copy,
@@ -34,6 +35,7 @@ import {
   openScore,
   redo,
   select,
+  selectMeasure,
   setEditing,
   setVoice,
   toggleEntry,
@@ -575,6 +577,56 @@ test('a fingering system chosen while viewing moves no note and keeps undo whole
     'r:quarter',
     'r:half',
   ])
+})
+
+test('the measure key selects every note of the measure in its voice', () => {
+  const typed = type(toggleEntry(blank()), 'G', 'A', 'B', 'C', 'D')
+  const editor = selectMeasure(select(typed, eventOf(0, 2)))
+  assert.deepEqual(editor.selection, {
+    anchor: eventOf(0, 0),
+    head: eventOf(0, 3),
+  })
+})
+
+test('a piano part made a recorder part reads the same, and undo brings the piano back', () => {
+  const piano = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  let editor = type(toggleEntry(openScore(piano)), 'G')
+  // The selection and the cursor are on the lower staff, which goes.
+  editor = select(editor, { part: 0, staff: 1, measure: 0, voice: 0, event: 0 })
+  editor = changeInstrument(editor, 'recorder')
+  assert.equal(editor.score.parts[0]?.staves.length, 1)
+  assert.deepEqual(written(editor.score, 0), [
+    'G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  assert.equal(editor.cursor.staff, 0)
+  assert.equal(editor.selection?.head.staff, 0)
+  const undone = undo(editor)
+  assert.equal(undone.score.parts[0]?.instrument, 'piano')
+  assert.deepEqual(written(undone.score, 0), [
+    'G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a piano part with notes in its lower staff says why it stays a piano part', () => {
+  const editor = setEditing(openScore(odeToJoy()), true)
+  const refused = changeInstrument(editor, 'guitar')
+  assert.equal(refused.score, editor.score)
+  assert.equal(
+    refused.notice,
+    'The lower staff has notes, and a recorder or guitar part has one ' +
+      'staff. Move or delete them first.',
+  )
 })
 
 test('a recorder command on another instrument says why it does nothing', () => {

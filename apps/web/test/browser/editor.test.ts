@@ -356,6 +356,60 @@ test('stored settings that are not choices fall back to the defaults', async () 
   assert.deepEqual(errors, [])
 })
 
+test("a score's menu in the library changes its instrument, and deletes it when asked twice", async () => {
+  const { page, errors } = await openApp()
+  const study = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Study in A minor' })
+  await study.getByText('guitar · 8 measures').waitFor()
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Change to piano' }).click()
+  await study.getByText('piano · 8 measures').waitFor()
+  const changed = await savedScore(page, 'Study in A minor')
+  assert.equal(changed.parts[0]?.staves.length, 2)
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Change to recorder' }).click()
+  await page
+    .getByRole('alert')
+    .getByText('Ode to Joy: The lower staff has notes')
+    .waitFor()
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Really delete?' }).click()
+  await page
+    .getByRole('link', { name: /Ode to Joy/ })
+    .waitFor({ state: 'detached' })
+  assert.equal(
+    await page.getByRole('link', { name: /Study in A minor/ }).count(),
+    1,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a whole measure selected with M is fingered note by note for guitar and recorder', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await page.keyboard.press('m')
+  await page
+    .getByRole('img', {
+      name: 'Tablature: string 1 fret 0, string 1 fret 0, string 1 fret 1, string 1 fret 3',
+    })
+    .waitFor()
+  const recorder = page.getByRole('region', { name: 'Recorder' })
+  await recorder.getByText('G5', { exact: true }).waitFor()
+  assert.deepEqual(await recorder.locator('strong').allTextContents(), [
+    'E5',
+    'E5',
+    'F5',
+    'G5',
+  ])
+  assert.equal(await recorder.getByText('too low').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a score saved as a Gakufu file opens again as a second score', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')

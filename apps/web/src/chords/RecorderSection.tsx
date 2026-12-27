@@ -48,7 +48,9 @@ type Props = { reading: Reading; recorder: Recorder; clef: Clef | undefined }
 // A recorder plays one note at a time, so a chord is its notes in turn,
 // low to high.
 export function RecorderSection({ reading, recorder, clef }: Props) {
-  const { chord, pitches } = reading
+  const { chord, run } = reading
+  // A passage is fingered note by note in its own order.
+  const pitches = run.length > 0 ? run.flat() : reading.pitches
   // Notes from a staff are fingered as a recorder player reads them
   // there; a chord looked up by name is set in the recorder's range.
   const read = clef

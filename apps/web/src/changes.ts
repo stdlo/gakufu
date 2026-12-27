@@ -13,6 +13,7 @@ import {
   measureMetaAt,
   nextEvent,
   previousEvent,
+  setInstrument,
   setRecorderSize,
   setRecorderSystem,
   shiftSteps,
@@ -23,6 +24,7 @@ import {
   transposeScoreBy,
   type Articulation,
   type EventRef,
+  type Instrument,
   type Interval,
   type Part,
   type Score,
@@ -38,6 +40,7 @@ import {
   single,
   type Editor,
 } from './editor.ts'
+import { INSTRUMENT_REFUSALS } from './instrument.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
@@ -196,6 +199,29 @@ function partAtSelection(editor: Editor): number {
   return editor.selection?.head.part ?? editor.cursor.part
 }
 
+// Changes the instrument the part at the selection is written for.
+export function changeInstrument(
+  editor: Editor,
+  instrument: Instrument,
+): Editor {
+  const part = partAtSelection(editor)
+  const score = setInstrument(editor.score, part, instrument)
+  if (typeof score === 'string') {
+    return refuse(editor, INSTRUMENT_REFUSALS[score])
+  }
+  // A piano part made a one-staff part has lost the staff the cursor may
+  // have been on, and its notes have moved an octave, so the one typed
+  // last no longer says where the next goes.
+  const { cursor } = editor
+  const hasStaff = score.parts[part]?.staves[cursor.staff] !== undefined
+  return {
+    ...commit(editor, score, {
+      cursor: hasStaff ? cursor : { ...cursor, staff: 0, voice: 0, tick: 0 },
+    }),
+    lastPitch: undefined,
+  }
+}
+
 const NOT_A_RECORDER = 'This part is not a recorder part.'
 
 // Changes which recorder the part at the selection is for.
@@ -208,12 +234,7 @@ export function changeRecorderSize(
     return refuse(editor, NOT_A_RECORDER)
   }
   const score = setRecorderSize(editor.score, part, size)
-  if (!score) {
-    return refuse(
-      editor,
-      'This part changes clef along the way. Give it one clef first.',
-    )
-  }
+  if (!score) return refuse(editor, INSTRUMENT_REFUSALS['clef changes'])
   // The notes have moved an octave, so the one typed last no longer says
   // where the next goes.
   return { ...commit(editor, score, {}), lastPitch: undefined }

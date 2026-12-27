@@ -6,22 +6,16 @@ import {
   readMxl,
   scoreFromFile,
   type ImportReport,
-  type Instrument,
   type Score,
 } from '@gakufu/core'
 import { readPages } from '@gakufu/omr-file'
 import { useEffect, useRef, useState } from 'react'
-import {
-  deleteScore,
-  listScores,
-  newId,
-  saveScore,
-  saveSource,
-  type Stored,
-} from './db.ts'
+import { listScores, newId, saveScore, saveSource, type Stored } from './db.ts'
 import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
+import { INSTRUMENTS } from './instrument.ts'
 import { Options } from './Options.tsx'
+import { ScoreRow } from './ScoreRow.tsx'
 import { tiedToPages } from './source.ts'
 
 const KEYS = [
@@ -41,7 +35,6 @@ const KEYS = [
   'F♯',
   'C♯',
 ]
-const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
 const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
 function open(id: string): void {
@@ -125,7 +118,6 @@ export function Library(props: {
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [reading, setReading] = useState(false)
-  const [deleting, setDeleting] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const filePicker = useRef<HTMLInputElement>(null)
 
@@ -314,28 +306,12 @@ export function Library(props: {
       )}
       <ul>
         {shown.map((stored) => (
-          <li key={stored.id}>
-            <a href={`#/score/${encodeURIComponent(stored.id)}`}>
-              <span className="title">{stored.title}</span>
-              <span className="detail">
-                {stored.score.parts.map((part) => part.instrument).join(', ')}
-                {' · '}
-                {stored.score.measures.length} measures
-                {' · '}
-                {new Date(stored.updated).toLocaleDateString()}
-              </span>
-            </a>
-            <button
-              onClick={async () => {
-                if (deleting !== stored.id) return setDeleting(stored.id)
-                await deleteScore(stored.id)
-                setScores(await listScores())
-              }}
-              onBlur={() => setDeleting(undefined)}
-            >
-              {deleting === stored.id ? 'Really delete?' : 'Delete'}
-            </button>
-          </li>
+          <ScoreRow
+            key={stored.id}
+            stored={stored}
+            onChanged={() => void listScores().then(setScores)}
+            onProblem={setProblem}
+          />
         ))}
       </ul>
       {scores && shown.length === 0 && <p>No score matches.</p>}

@@ -319,6 +319,18 @@ export function setVoice(editor: Editor, voice: number): Editor {
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
+// Selects the whole measure the selection is in, in its voice.
+export function selectMeasure(editor: Editor): Editor {
+  const head = editor.selection?.head
+  if (!head) return editor
+  const last = voiceAt(editor.score, head).events.length - 1
+  return select(
+    select(editor, { ...head, event: 0 }),
+    { ...head, event: last },
+    true,
+  )
+}
+
 // Moves to the first event of the measure before or after.
 export function moveMeasure(editor: Editor, by: 1 | -1): Editor {
   const head = editor.selection?.head

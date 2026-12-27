@@ -10,6 +10,7 @@ import { useMemo } from 'react'
 import { fretsText, GuitarDiagram } from './GuitarDiagram.tsx'
 import { Playable } from './Playable.tsx'
 import type { Reading } from './shown.ts'
+import { TabStrip } from './TabStrip.tsx'
 
 type Props = {
   reading: Reading
@@ -57,7 +58,10 @@ export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
   return (
     <section aria-label="Guitar">
       <h3>Guitar{guitar.capo > 0 && `, capo ${guitar.capo}`}</h3>
-      {voicings.length === 0 && <p>{emptyText(reading)}</p>}
+      {reading.run.length > 0 && <TabStrip run={reading.run} guitar={guitar} />}
+      {voicings.length === 0 && reading.run.length === 0 && (
+        <p>{emptyText(reading)}</p>
+      )}
       <ul>
         {voicings.map((voicing) => {
           const frets = fretsText(voicing)

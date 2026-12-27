@@ -19,6 +19,7 @@ import {
 import {
   addMeasure,
   articulate,
+  changeInstrument,
   changeRecorderSize,
   copy,
   cut,
@@ -38,12 +39,14 @@ import {
   moveMeasure,
   moveStaff,
   redo,
+  selectMeasure,
   setEditing,
   setVoice,
   toggleEntry,
   undo,
   type Editor,
 } from './editor.ts'
+import { INSTRUMENTS } from './instrument.ts'
 import {
   paste,
   setBase,
@@ -274,6 +277,12 @@ export const COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    title: 'Select this measure',
+    key: 'M',
+    edit: selectMeasure,
+  },
+  {
+    in: 'any',
     title: 'Previous measure',
     key: 'Ctrl+ArrowLeft',
     edit: (e) => moveMeasure(e, -1),
@@ -424,6 +433,10 @@ export const COMMANDS: Command[] = [
         setDynamic(score, head, has ? undefined : dynamic),
       )
     },
+  })),
+  ...INSTRUMENTS.map((instrument): Command => ({
+    title: `Instrument: this part is for ${instrument}`,
+    edit: (editor) => changeInstrument(editor, instrument),
   })),
   ...(['soprano', 'alto'] as const).map((size): Command => ({
     title: `Recorder: this part is for ${size === 'alto' ? 'an alto' : 'a soprano'}`,

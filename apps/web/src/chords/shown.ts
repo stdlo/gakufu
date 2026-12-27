@@ -6,6 +6,7 @@ import {
   midiNumber,
   transposePitch,
   type KeySignature,
+  type Note,
   type Pitch,
 } from '@gakufu/core'
 import {
@@ -18,8 +19,9 @@ import {
 } from '@gakufu/theory'
 
 // A chord symbol's text, or the notes selected or sounding. One note alone
-// is shown as a note.
-export type Shown = { symbol: string } | { pitches: Pitch[] }
+// is shown as a note. Notes selected one event after another are a
+// passage, and `run` has them event by event.
+export type Shown = { symbol: string } | { pitches: Pitch[]; run?: Note[][] }
 
 export type Reading = {
   // Every name that fits, best first. A symbol has the one it says.
@@ -27,6 +29,8 @@ export type Reading = {
   chord: Chord | undefined
   // The notes as they sound, low to high; none for a symbol.
   pitches: Pitch[]
+  // A passage's notes, one event after another; none for anything else.
+  run: Note[][]
 }
 
 const NO_SHARPS_OR_FLATS: KeySignature = { fifths: 0, mode: 'major' }
@@ -44,7 +48,7 @@ export function readShown(
   if ('symbol' in shown) {
     const chord = parseChord(shown.symbol)
     const names = chord ? [transposeChord(chord, semitones)] : []
-    return { names, chord: names[0], pitches: [] }
+    return { names, chord: names[0], pitches: [], run: [] }
   }
   const written = readPitches(shown.pitches)
   const names = nameChords(written)
@@ -56,5 +60,11 @@ export function readShown(
     names: names.map((name) => transposeChord(name, semitones)),
     chord: chord && transposeChord(chord, semitones),
     pitches: written.map((pitch) => transposePitch(pitch, interval)),
+    // Notes left where they are keep the strings and frets they carry.
+    run: (shown.run ?? []).map((event) =>
+      semitones === 0
+        ? event
+        : event.map((note) => transposePitch(note, interval)),
+    ),
   }
 }

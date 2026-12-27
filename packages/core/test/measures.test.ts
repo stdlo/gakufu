@@ -8,8 +8,6 @@ import {
   setClef,
   setKey,
   setMeasureMeta,
-  setRecorderSize,
-  setRecorderSystem,
   setTime,
   voiceAt,
   writeEvents,
@@ -25,28 +23,6 @@ function waltz(measures: number): Score {
     time: { beats: 3, beatType: 4 },
     measures,
   })
-}
-
-// Two measures for a soprano recorder, whose first note sounds G5.
-function recorderTune(): Score {
-  const score = newScore({
-    id: 'test',
-    title: 'Tune',
-    instrument: 'recorder',
-    key: { fifths: 0, mode: 'major' },
-    time: { beats: 4, beatType: 4 },
-    measures: 2,
-  })
-  return writeEvents(
-    score,
-    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
-    [
-      {
-        duration: { base: 'quarter', dots: 0 },
-        notes: [{ step: 'G', alter: 0, octave: 5 }],
-      },
-    ],
-  ).score
 }
 
 test('a new piano score has two staves of rests that fill each measure', () => {
@@ -108,77 +84,19 @@ test('a new clef reaches to the end of its staff and leaves the other', () => {
 })
 
 test('a new recorder score is for a soprano, on the clef an octave up', () => {
-  const part = recorderTune().parts[0]
+  const part = newScore({
+    id: 'test',
+    title: 'Tune',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  }).parts[0]
   assert.deepEqual(part?.recorder, { size: 'soprano', system: 'baroque' })
   assert.deepEqual(
     part?.staves[0]?.measures.map((measure) => measure.clef),
     ['treble8va', 'treble8va'],
   )
-})
-
-// The clef and the first note of a part's first measure.
-function firstRead(score: Score | undefined) {
-  const measure = score?.parts[0]?.staves[0]?.measures[0]
-  const note = measure?.voices[0]?.events[0]?.notes[0]
-  return [measure?.clef, `${note?.step}${note?.octave}`]
-}
-
-test('a part changed to the other recorder reads the same and sounds an octave away', () => {
-  const alto = setRecorderSize(recorderTune(), 0, 'alto')
-  assert.deepEqual(firstRead(alto), ['treble', 'G4'])
-  assert.equal(alto?.parts[0]?.recorder?.size, 'alto')
-  assert.ok(alto)
-  const soprano = setRecorderSize(alto, 0, 'soprano')
-  assert.deepEqual(soprano, recorderTune())
-})
-
-test('a soprano part under a plain treble clef is moved up to where it sounds', () => {
-  const asImported = setClef(
-    recorderTune(),
-    { part: 0, staff: 0, measure: 0 },
-    'treble',
-  )
-  const soprano = setRecorderSize(asImported, 0, 'soprano')
-  assert.deepEqual(firstRead(soprano), ['treble8va', 'G6'])
-  const alto = setRecorderSize(asImported, 0, 'alto')
-  assert.deepEqual(firstRead(alto), ['treble', 'G5'])
-})
-
-test('a recorder part that changes clef along the way is not moved', () => {
-  const mixed = setClef(
-    recorderTune(),
-    { part: 0, staff: 0, measure: 1 },
-    'treble',
-  )
-  assert.equal(setRecorderSize(mixed, 0, 'alto'), undefined)
-  const inBass = setClef(
-    recorderTune(),
-    { part: 0, staff: 0, measure: 0 },
-    'bass',
-  )
-  assert.equal(setRecorderSize(inBass, 0, 'soprano'), undefined)
-})
-
-test('the recorder a part already has changes nothing', () => {
-  const tune = recorderTune()
-  assert.equal(setRecorderSize(tune, 0, 'soprano'), tune)
-  assert.equal(setRecorderSystem(tune, 0, 'baroque'), tune)
-})
-
-test('a new fingering system moves no note, whatever the clef', () => {
-  const plain = setClef(
-    recorderTune(),
-    { part: 0, staff: 0, measure: 0 },
-    'treble',
-  )
-  for (const tune of [recorderTune(), plain]) {
-    const german = setRecorderSystem(tune, 0, 'german')
-    assert.deepEqual(german.parts[0]?.staves, tune.parts[0]?.staves)
-    assert.deepEqual(german.parts[0]?.recorder, {
-      size: 'soprano',
-      system: 'german',
-    })
-  }
 })
 
 test('a repeat, an ending, and a tempo are set on a measure and removed', () => {

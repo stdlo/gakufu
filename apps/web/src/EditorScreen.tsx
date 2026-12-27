@@ -2,6 +2,7 @@ import { exportMusicXml, scoreToFile, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, StatusLine, TopBar } from './Bars.tsx'
+import { download, fileName } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import { SidePanel } from './SidePanel.tsx'
@@ -33,19 +34,6 @@ import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
 // A file's name from a score's title, which may be empty.
-function fileName(title: string): string {
-  return title.trim() || 'Untitled'
-}
-
-function download(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
 // Selects the first note of the next measure that wants a look, going
 // round from the end to the start.
 function goToProblem(direction: 1 | -1): void {
