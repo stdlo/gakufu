@@ -187,6 +187,9 @@ importers:
       '@gakufu/omr-client':
         specifier: workspace:*
         version: link:../../packages/omr-client
+      '@gakufu/omr-file':
+        specifier: workspace:*
+        version: link:../../packages/omr-file
       '@gakufu/playback':
         specifier: workspace:*
         version: link:../../packages/playback
@@ -233,6 +236,18 @@ importers:
 
   packages/omr-client: {}
 
+  packages/omr-file:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../core
+      '@gakufu/omr-client':
+        specifier: workspace:*
+        version: link:../omr-client
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+
   packages/playback:
     dependencies:
       '@gakufu/core':
@@ -272,6 +287,9 @@ importers:
       '@gakufu/omr-client':
         specifier: workspace:*
         version: link:../../packages/omr-client
+      '@gakufu/omr-file':
+        specifier: workspace:*
+        version: link:../../packages/omr-file
       fflate:
         specifier: ^0.8.4
         version: 0.8.4

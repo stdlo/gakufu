@@ -1,7 +1,6 @@
 // Works out where each measure of the recognized score stands on the page
 // images.
 
-import { setImmediate as nextTurn } from 'node:timers/promises'
 import { child, childrenNamed, type XmlElement } from '@gakufu/core'
 import type { Layout, PageLayout } from '@gakufu/omr-client'
 import { confidenceAt } from './confidence.ts'
@@ -24,8 +23,8 @@ export async function readLayout(
     const found: { page: PageLayout; measure: ReadMeasure }[] = []
     let numberBefore = 0
     for (const sheet of sheets.filter((s) => numbers.includes(s.number))) {
-      // A sheet takes a noticeable part of a second to read, so other
-      // requests get their turn in between.
+      // A sheet takes a noticeable part of a second to read, so a service's
+      // other requests, or a page's clicks, get their turn in between.
       await nextTurn()
       const content = readSheet(omrFile, sheet.number)
       const page = emptyPage(content)
@@ -62,6 +61,19 @@ export async function readLayout(
         pages.get(number) ?? emptyPage(readSheet(omrFile, number)),
     ),
   }
+}
+
+// Resolves once the work already waiting has run. A message does that in
+// browsers and in Node alike, without a timer's delay.
+function nextTurn(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(undefined)
+  })
 }
 
 function emptyPage(sheet: XmlElement): PageLayout {

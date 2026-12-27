@@ -5,6 +5,10 @@
 import { child, childrenNamed, parseXml, type XmlElement } from '@gakufu/core'
 import { unzipSync } from 'fflate'
 
+// Unzipped, a dense page takes some megabytes. A small archive can claim to
+// hold far more than memory does.
+const LARGEST_ENTRY = 200_000_000
+
 export type SheetInfo = {
   number: number
   // The engine opened the sheet and kept its page image.
@@ -14,6 +18,11 @@ export type SheetInfo = {
   // For each page of a recognized sheet, how far it moves the measure
   // numbers of the pages after it.
   measureNumberSteps: number[]
+}
+
+// The PDF or image the engine read, as the path it had then.
+export function readInputPath(omrFile: Uint8Array): string | undefined {
+  return readXml(omrFile, 'book.xml').attributes.path
 }
 
 export function readSheetList(omrFile: Uint8Array): SheetInfo[] {
@@ -69,9 +78,15 @@ function readXml(omrFile: Uint8Array, name: string): XmlElement {
 }
 
 function readEntry(omrFile: Uint8Array, name: string): Uint8Array {
-  const entry = unzipSync(omrFile, { filter: (file) => file.name === name })[
-    name
-  ]
+  const entry = unzipSync(omrFile, {
+    filter: (file) => {
+      if (file.name !== name) return false
+      if (file.originalSize > LARGEST_ENTRY) {
+        throw new Error(`${name} in the project file is too large`)
+      }
+      return true
+    },
+  })[name]
   if (!entry) throw new Error(`The project file has no ${name}`)
   return entry
 }

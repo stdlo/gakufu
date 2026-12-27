@@ -8,7 +8,10 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 
-const fixtures = join(import.meta.dirname, 'fixtures')
+const fixtures = join(
+  import.meta.dirname,
+  '../../../packages/omr-file/test/fixtures',
+)
 const minuetScore = join(fixtures, 'minuet.mxl')
 const minuetProject = join(fixtures, 'minuet.omr')
 
@@ -20,9 +23,17 @@ const name = basename(file, extname(file))
 if (args[0] === '-version') {
   console.log('Audiveris\n- Version:      5.11.0')
 } else if (extname(file) === '.omr') {
-  copyFileSync(minuetScore, join(folder, `${name}.mvtnull.mxl`))
+  if (hasMusic(file)) {
+    copyFileSync(minuetScore, join(folder, `${name}.mvtnull.mxl`))
+  }
 } else {
   readUpload(readFileSync(file, 'utf8'))
+}
+
+// Whether any sheet of a project file was read through to the last step.
+function hasMusic(project: string): boolean {
+  const book = unzipSync(readFileSync(project))['book.xml']
+  return book !== undefined && strFromU8(book).includes('PAGE')
 }
 
 function readUpload(upload: string): void {

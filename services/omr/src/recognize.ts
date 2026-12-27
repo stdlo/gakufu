@@ -11,10 +11,14 @@ import {
   type XmlElement,
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
+import {
+  readLayout,
+  readSheetList,
+  type SheetInfo,
+  type Stretch,
+} from '@gakufu/omr-file'
 import { runEngine } from './engine.ts'
 import { joinScores } from './joinScores.ts'
-import { readLayout, type Stretch } from './layout.ts'
-import { readSheetList, type SheetInfo } from './omrFile.ts'
 import { explainFailure } from './recognitionError.ts'
 
 export type RecognitionRequest = {

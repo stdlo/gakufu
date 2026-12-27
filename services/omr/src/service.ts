@@ -10,10 +10,10 @@ import {
   type ServerResponse,
 } from 'node:http'
 import type { Health } from '@gakufu/omr-client'
+import { readSheetImage } from '@gakufu/omr-file'
 import { readEngineVersion } from './engine.ts'
 import { fileKind } from './fileKind.ts'
 import { Jobs } from './jobs.ts'
-import { readSheetImage } from './omrFile.ts'
 import type { Recognition } from './recognize.ts'
 import type { Settings } from './settings.ts'
 import { readWebFile } from './webRoot.ts'

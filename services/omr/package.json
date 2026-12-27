@@ -10,6 +10,7 @@
   "dependencies": {
     "@gakufu/core": "workspace:*",
     "@gakufu/omr-client": "workspace:*",
+    "@gakufu/omr-file": "workspace:*",
     "fflate": "^0.8.4"
   }
 }

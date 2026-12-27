@@ -7,6 +7,7 @@ RUN npm install --global pnpm@12.9.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core packages/core
 COPY packages/omr-client packages/omr-client
+COPY packages/omr-file packages/omr-file
 COPY services/omr/package.json services/omr/audiveris.sh services/omr/
 COPY services/omr/src services/omr/src
 RUN pnpm install --frozen-lockfile --prod --filter "@gakufu/omr-service..."
