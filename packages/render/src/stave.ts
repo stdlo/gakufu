@@ -45,6 +45,7 @@ export function dressStave(
   // The line the top of tempo marks and ending brackets sits on, for the
   // staff that carries them.
   marksLine: number | undefined,
+  measureNumbers: boolean,
 ): void {
   const meta = score.measures[index]
   if (!meta) return
@@ -70,7 +71,7 @@ export function dressStave(
   if (meta.repeatEnd) stave.setEndBarType(Barline.type.REPEAT_END)
   else if (!after) stave.setEndBarType(Barline.type.END)
   if (marksLine === undefined) return
-  if (isSystemStart && index > 0) stave.setMeasure(index + 1)
+  if (measureNumbers && isSystemStart && index > 0) stave.setMeasure(index + 1)
   const marksTop = stave.getYForLine(marksLine)
   if (meta.tempo !== undefined) {
     stave.setTempo(

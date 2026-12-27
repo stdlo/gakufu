@@ -151,6 +151,7 @@ export function measureWidth(score: Score, index: number): number {
       { now: measure.clef, before: measures[index - 1]?.clef ?? measure.clef },
       false,
       undefined,
+      false,
     )
     modifiers = Math.max(modifiers, stave.getNoteStartX())
   }
@@ -162,6 +163,7 @@ export function drawSystem(
   ctx: RenderContext,
   score: Score,
   plan: SystemPlan,
+  measureNumbers: boolean,
 ): SystemGeometry {
   const slots = staffSlots(score)
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
@@ -193,6 +195,7 @@ export function drawSystem(
         { now: measure.clef, before: measures[index - 1]?.clef },
         offset === 0,
         k === 0 ? row.text.marks : undefined,
+        measureNumbers,
       )
       const part = partOf(score, slot)
       const engraved = engraveStaff(measure, meta, part, row.text)

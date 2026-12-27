@@ -1,1 +1,1 @@
-export { loadFonts, ScoreView, type Box, type Hit } from './view.ts'
+export { loadFonts, ScoreView, type Box, type Hit, type Look } from './view.ts'

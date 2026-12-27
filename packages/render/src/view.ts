@@ -22,6 +22,13 @@ import {
   type SystemPlan,
 } from './system.ts'
 
+// How the score is drawn, as the owner has set it.
+export type Look = {
+  // 1 is the plain size; 1.2 draws everything a fifth larger.
+  scale: number
+  measureNumbers: boolean
+}
+
 // A rectangle in the view's own coordinates, from its top left corner.
 export type Box = { left: number; top: number; width: number; height: number }
 
@@ -74,6 +81,7 @@ export class ScoreView {
   private score: Score | undefined
   private systems: System[] = []
   private width = 0
+  private look: Look = { scale: 1, measureNumbers: true }
   // Each measure's width, kept while everything that decides it is the
   // same objects. It is kept under the measure's own notes, so measures
   // that only moved along the score keep theirs.
@@ -142,14 +150,18 @@ export class ScoreView {
   }
 
   // Shows a score at a width in CSS pixels.
-  update(score: Score, width: number): void {
+  update(score: Score, width: number, look: Look): void {
     this.score = score
-    const lineWidth = width - SYSTEM_INDENT - 2
+    const { scale } = look
+    const lineWidth = width / scale - SYSTEM_INDENT - 2
     const widths = score.measures.map((_, index) => this.widthOf(score, index))
     // At the same width, lines that still fit stay as they are.
     const keep =
-      width === this.width ? this.systems.map(({ plan }) => plan.line) : []
+      width === this.width && scale === this.look.scale
+        ? this.systems.map(({ plan }) => plan.line)
+        : []
     this.width = width
+    this.look = look
     const lines = breakLines(
       widths,
       lineWidth,
@@ -170,6 +182,8 @@ export class ScoreView {
       )
       const inputs = [
         width,
+        scale,
+        look.measureNumbers,
         line.first,
         line.count,
         n === lines.length - 1,
@@ -181,7 +195,7 @@ export class ScoreView {
       ]
       const kept = this.systems[n]
       const element = kept?.element ?? this.addSystemElement()
-      element.style.height = `${plan.height}px`
+      element.style.height = `${plan.height * scale}px`
       return {
         element,
         plan,
@@ -217,8 +231,16 @@ export class ScoreView {
     if (!this.score || sameInputs(system.drawnFrom, system.inputs)) return false
     system.element.replaceChildren()
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
-    renderer.resize(this.root.clientWidth, system.plan.height)
-    system.geometry = drawSystem(renderer.getContext(), this.score, system.plan)
+    const { scale, measureNumbers } = this.look
+    renderer.resize(this.root.clientWidth, system.plan.height * scale)
+    const context = renderer.getContext()
+    context.scale(scale, scale)
+    system.geometry = drawSystem(
+      context,
+      this.score,
+      system.plan,
+      measureNumbers,
+    )
     system.drawnFrom = system.inputs
     return true
   }
@@ -257,18 +279,36 @@ export class ScoreView {
     return measure && staff ? { system, measure, staff } : undefined
   }
 
+  // A rectangle of a system's drawing, in the view's coordinates.
+  private box(
+    system: System,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+  ): Box {
+    const { scale } = this.look
+    return {
+      left: left * scale + system.element.offsetLeft,
+      top: top * scale + system.element.offsetTop,
+      width: width * scale,
+      height: height * scale,
+    }
+  }
+
   // The box around an event's note, for showing it selected. With
   // `onlyIfDrawn`, an event whose system is not drawn has none.
   eventBox(ref: EventRef, onlyIfDrawn = false): Box | undefined {
     const found = this.staffAt(ref, onlyIfDrawn)
     const event = found?.staff.voices[ref.voice]?.[ref.event]
     if (!found || !event) return undefined
-    return {
-      left: event.left + found.system.element.offsetLeft,
-      top: event.top + found.system.element.offsetTop,
-      width: event.right - event.left,
-      height: event.bottom - event.top,
-    }
+    return this.box(
+      found.system,
+      event.left,
+      event.top,
+      event.right - event.left,
+      event.bottom - event.top,
+    )
   }
 
   // The place of a cursor: a column with no width where the next note
@@ -289,12 +329,13 @@ export class ScoreView {
     const x =
       drawn?.x ??
       noteStart + (Math.min(cursor.tick, whole) / whole) * (noteEnd - noteStart)
-    return {
-      left: x + found.system.element.offsetLeft,
-      top: found.staff.top + found.system.element.offsetTop,
-      width: 0,
-      height: found.staff.spacing * 4,
-    }
+    return this.box(
+      found.system,
+      x,
+      found.staff.top,
+      0,
+      found.staff.spacing * 4,
+    )
   }
 
   // The box of one measure across one staff. With `onlyIfDrawn`, a
@@ -302,12 +343,13 @@ export class ScoreView {
   measureBox(ref: MeasureRef, onlyIfDrawn = false): Box | undefined {
     const found = this.staffAt(ref, onlyIfDrawn)
     if (!found) return undefined
-    return {
-      left: found.measure.left + found.system.element.offsetLeft,
-      top: found.staff.top + found.system.element.offsetTop,
-      width: found.measure.right - found.measure.left,
-      height: found.staff.spacing * 4,
-    }
+    return this.box(
+      found.system,
+      found.measure.left,
+      found.staff.top,
+      found.measure.right - found.measure.left,
+      found.staff.spacing * 4,
+    )
   }
 
   // The y in the view of a place on a staff, counted in half spaces
@@ -315,11 +357,8 @@ export class ScoreView {
   staffLineY(ref: MeasureRef, staffLine: number): number | undefined {
     const found = this.staffAt(ref)
     if (!found) return undefined
-    return (
-      found.staff.top +
-      (staffLine * found.staff.spacing) / 2 +
-      found.system.element.offsetTop
-    )
+    const y = found.staff.top + (staffLine * found.staff.spacing) / 2
+    return y * this.look.scale + found.system.element.offsetTop
   }
 
   // What is under a point given in the view's own coordinates.
@@ -331,8 +370,8 @@ export class ScoreView {
     )
     if (!system) return undefined
     this.draw(system)
-    const localX = x - system.element.offsetLeft
-    const localY = y - system.element.offsetTop
+    const localX = (x - system.element.offsetLeft) / this.look.scale
+    const localY = (y - system.element.offsetTop) / this.look.scale
     const measures = system.geometry?.measures ?? []
     const measure =
       measures.find((m) => localX >= m.left && localX < m.right) ??

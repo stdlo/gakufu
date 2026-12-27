@@ -6,6 +6,7 @@ import {
   keyAlter,
   midiNumber,
   nearestOctave,
+  pitchFromMidi,
   stepInKey,
   transposeChordSymbol,
   transposeKey,
@@ -149,4 +150,12 @@ test('a key with sharps moved down a semitone stays in sharps', () => {
     steps: -1,
     semitones: -1,
   })
+})
+
+test('a MIDI note is spelled with a sharp in sharp keys and a flat otherwise', () => {
+  assert.deepEqual(pitchFromMidi(60, C_MAJOR), pitch('C', 0, 4))
+  assert.deepEqual(pitchFromMidi(66, D_MAJOR), pitch('F', 1, 4))
+  assert.deepEqual(pitchFromMidi(66, E_FLAT_MAJOR), pitch('G', -1, 4))
+  assert.deepEqual(pitchFromMidi(70, C_MAJOR), pitch('B', -1, 4))
+  assert.deepEqual(pitchFromMidi(40, C_MAJOR), pitch('E', 0, 2))
 })
