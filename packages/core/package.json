@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "immer": "^11.2.26"
+    "fflate": "^0.8.4",
+    "immer": "^11.2.26",
+    "saxes": "^6.0.0"
   }
 }
