@@ -40,6 +40,14 @@ test('a soprano recorder score keeps its octave clef and its recorder', () => {
   assert.deepEqual(opened, tune)
 })
 
+test('a score of sixteen parts, as an import can make, is saved and opened', () => {
+  const study = guitarStudy()
+  const [part] = study.parts
+  assert.ok(part)
+  const band = { ...study, parts: Array.from({ length: 16 }, () => part) }
+  assert.deepEqual(scoreFromFile(scoreToFile(band), band.id), band)
+})
+
 test('a guitar score keeps its tuning, its tablature, and every fret', () => {
   const study = guitarStudy()
   const opened = scoreFromFile(scoreToFile(study), study.id)

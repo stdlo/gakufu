@@ -60,7 +60,9 @@ function isWithin(
 
 const MOST = {
   measures: 10_000,
-  parts: 8,
+  // An imported orchestral score or a MIDI file of many tracks has more
+  // parts than anyone writes here, and must still save and open.
+  parts: 64,
   staves: 2,
   voices: 2,
   events: 256,
