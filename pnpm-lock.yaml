@@ -225,6 +225,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
 
+  packages/omr-client: {}
+
   packages/playback:
     dependencies:
       '@gakufu/core':
@@ -246,6 +248,18 @@ importers:
       vexflow:
         specifier: ^5.12.0
         version: 5.12.0
+
+  services/omr:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@gakufu/omr-client':
+        specifier: workspace:*
+        version: link:../../packages/omr-client
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
 
 packages:
 

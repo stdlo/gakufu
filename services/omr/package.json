@@ -1,0 +1,15 @@
+{
+  "name": "@gakufu/omr-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*",
+    "@gakufu/omr-client": "workspace:*",
+    "fflate": "^0.8.4"
+  }
+}
