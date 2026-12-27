@@ -25,7 +25,7 @@ function progress(status: JobStatus | undefined): string {
   return `Reading the music: page ${status.pagesDone + 1}${of}…`
 }
 
-// The two ways to turn a PDF into a score: a script that runs on her own
+// The two ways to turn a PDF into a score: a script that runs on one's own
 // computer, which works wherever the app is served from, and the import
 // service, for someone who runs one.
 export function ImportPdf(props: {

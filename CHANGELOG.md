@@ -7,6 +7,8 @@
 - Transposing the whole score with its key signatures, or the selected notes.
 - Importing MusicXML (`.musicxml` and `.mxl`) with a report of what was dropped or changed, and exporting it.
 - Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
+- Turning a PDF into a score on your own computer, with a script for Windows, Mac, Linux, or WSL that "Import PDF" links to.
+- Opening an `.mxl` file together with its `.omr` file shows the original pages beside the score, with the unsure measures tinted.
 - A mark over every measure whose notes don't add up to its time signature.
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.

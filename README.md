@@ -2,7 +2,7 @@
 
 A sheet music editor for one person who plays piano, recorder, and guitar. Gakufu (楽譜) is Japanese for sheet music.
 
-It writes new scores from the keyboard, imports MusicXML and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else, the import service in `services/omr`.
+It writes new scores from the keyboard, imports MusicXML and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else: a script from `tools/pdf-to-score` run on your own computer, or the import service in `services/omr`.
 
 ## Working on it
 
@@ -32,7 +32,7 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 
 Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. `Ctrl+S` saves a copy of the open score as a Gakufu file, which "Open a file" in the library opens again, there or in another browser; the same button opens MusicXML from another program.
 
-Every push to `main` publishes the app with GitHub Pages, where it runs like anywhere else, except that reading a PDF needs the import service reachable over HTTPS.
+Every push to `main` publishes the app with GitHub Pages, where it runs like anywhere else. Reading a PDF there takes the script that "Import PDF" links to: it writes an `.mxl` file and an `.omr` file beside the PDF, and "Open a file" takes both at once.
 
 ## Layout
 
@@ -41,8 +41,10 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API.
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
+- `packages/omr-file` reads Audiveris's project files: the page images, and where each measure is on them.
 - `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
+- `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
 
 Packages export their TypeScript source directly; nothing is built before it is used.
