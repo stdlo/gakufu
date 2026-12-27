@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  durationTicks,
+  eventStarts,
+  guitarStudy,
+  isSupportedTuplet,
+  measureMetaAt,
+  measureTicks,
+  odeToJoy,
+  splitSpan,
+  voiceFullness,
+  type Event,
+  type Score,
+  type Voice,
+} from '../src/index.ts'
+
+test('a note value lasts a whole number of ticks, dotted or not', () => {
+  assert.equal(durationTicks({ base: 'quarter', dots: 0 }), 6720)
+  assert.equal(durationTicks({ base: 'quarter', dots: 1 }), 10080)
+  assert.equal(durationTicks({ base: 'half', dots: 2 }), 23520)
+  assert.equal(durationTicks({ base: '64th', dots: 2 }), 735)
+})
+
+test('three triplet eighths last exactly one quarter', () => {
+  const triplet = { actual: 3, normal: 2 }
+  const eighth = durationTicks({ base: 'eighth', dots: 0, tuplet: triplet })
+  assert.equal(eighth, 2240)
+  assert.equal(eighth * 3, 6720)
+})
+
+test('a septuplet of double-dotted 64ths still counts in whole ticks', () => {
+  const ticks = durationTicks({
+    base: '64th',
+    dots: 2,
+    tuplet: { actual: 7, normal: 4 },
+  })
+  assert.equal(ticks, 420)
+})
+
+test('a tuplet that would need a fraction of a tick is refused', () => {
+  assert.equal(isSupportedTuplet({ actual: 9, normal: 8 }), false)
+  assert.throws(
+    () =>
+      durationTicks({
+        base: 'eighth',
+        dots: 0,
+        tuplet: { actual: 9, normal: 8 },
+      }),
+    RangeError,
+  )
+})
+
+test('a measure lasts what its time signature says', () => {
+  assert.equal(measureTicks({ beats: 4, beatType: 4 }), 26880)
+  assert.equal(measureTicks({ beats: 6, beatType: 8 }), 20160)
+  assert.equal(measureTicks({ beats: 2, beatType: 2 }), 26880)
+})
+
+test('each event starts where the one before it ends', () => {
+  const voice: Voice = {
+    events: [
+      { duration: { base: 'quarter', dots: 1 }, notes: [] },
+      { duration: { base: 'eighth', dots: 0 }, notes: [] },
+      { duration: { base: 'half', dots: 0 }, notes: [] },
+    ],
+  }
+  assert.deepEqual(eventStarts(voice), [0, 10080, 13440, 26880])
+})
+
+test('a span is filled with note values that start on their own beat', () => {
+  assert.deepEqual(splitSpan(6720, 20160), {
+    durations: [
+      { base: 'quarter', dots: 0 },
+      { base: 'half', dots: 0 },
+    ],
+    remainder: 0,
+  })
+  assert.deepEqual(splitSpan(3360, 6720), {
+    durations: [
+      { base: 'eighth', dots: 0 },
+      { base: 'eighth', dots: 0 },
+    ],
+    remainder: 0,
+  })
+})
+
+test('ticks no note value fits are left over, not rounded away', () => {
+  assert.deepEqual(splitSpan(0, 2240), {
+    durations: [
+      { base: '16th', dots: 0 },
+      { base: '64th', dots: 0 },
+    ],
+    remainder: 140,
+  })
+})
+
+test('a voice is under, over, or exactly its measure', () => {
+  const time = { beats: 3, beatType: 4 }
+  const half: Event = { duration: { base: 'half', dots: 0 }, notes: [] }
+  const quarter: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [],
+  }
+  assert.equal(voiceFullness({ events: [half] }, time), 'under')
+  assert.equal(voiceFullness({ events: [half, quarter] }, time), 'full')
+  assert.equal(voiceFullness({ events: [half, half] }, time), 'over')
+  assert.equal(voiceFullness({ events: [] }, time), 'full')
+})
+
+function everyVoiceIsFull(score: Score): boolean {
+  return score.parts.every((part) =>
+    part.staves.every((staff) =>
+      staff.measures.every((measure, index) =>
+        measure.voices.every(
+          (voice) =>
+            voiceFullness(voice, measureMetaAt(score, index).time) === 'full',
+        ),
+      ),
+    ),
+  )
+}
+
+test('both sample scores fill every measure of every staff', () => {
+  const ode = odeToJoy()
+  assert.equal(ode.measures.length, 16)
+  assert.equal(ode.parts[0]?.staves.length, 2)
+  assert.equal(everyVoiceIsFull(ode), true)
+
+  const study = guitarStudy()
+  assert.equal(study.measures.length, 8)
+  assert.equal(everyVoiceIsFull(study), true)
+})

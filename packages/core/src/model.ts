@@ -1,0 +1,137 @@
+// The score as Gakufu keeps it: plain JSON, smaller than MusicXML, and
+// addressed by position. A pitch is always the sounding pitch, spelled.
+
+export const SCHEMA_VERSION = 1
+
+export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
+export type Alter = -2 | -1 | 0 | 1 | 2
+export type Pitch = { step: Step; alter: Alter; octave: number }
+
+export type DurationBase =
+  | 'whole'
+  | 'half'
+  | 'quarter'
+  | 'eighth'
+  | '16th'
+  | '32nd'
+  | '64th'
+
+export type Tuplet = { actual: number; normal: number }
+export type Duration = { base: DurationBase; dots: 0 | 1 | 2; tuplet?: Tuplet }
+
+export type Note = Pitch & {
+  tieToNext?: boolean
+  // A guitar note's place on the neck: string 1 is the highest.
+  string?: number
+  fret?: number
+}
+
+export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
+export type Dynamic = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'
+
+export type Lyric = {
+  verse: number
+  text: string
+  // The word goes on in the next syllable, so a hyphen follows this one.
+  hyphenAfter?: boolean
+}
+
+export type Event = {
+  duration: Duration
+  // No notes is a rest; more than one is a chord.
+  notes: Note[]
+  articulations?: Articulation[]
+  dynamic?: Dynamic
+  chordSymbol?: string
+  lyrics?: Lyric[]
+  slurStart?: boolean
+  slurEnd?: boolean
+}
+
+export type Voice = { events: Event[] }
+
+export type Clef = 'treble' | 'bass' | 'treble8vb'
+
+export type StaffMeasure = { clef: Clef; voices: Voice[] }
+export type Staff = { measures: StaffMeasure[] }
+
+export type Instrument = 'piano' | 'recorder' | 'guitar'
+
+export type Part = {
+  instrument: Instrument
+  // A piano has two staves, the others one. Every staff has one measure
+  // for each of the score's measures.
+  staves: Staff[]
+  // Guitar: the MIDI note of each open string, lowest first.
+  tuning?: number[]
+  capo?: number
+  showTab?: boolean
+  recorder?: { size: 'soprano' | 'alto'; system: 'baroque' | 'german' }
+}
+
+export type TimeSignature = { beats: number; beatType: number }
+export type KeySignature = { fifths: number; mode: 'major' | 'minor' }
+
+// What every part shares about one measure. Each measure carries its own
+// time and key, so a measure reads alone; a signature is drawn where it
+// differs from the measure before.
+export type MeasureMeta = {
+  time: TimeSignature
+  key: KeySignature
+  // Quarter notes a minute, on the measure where the tempo is set.
+  tempo?: number
+  // A pickup holds less than its time signature on purpose.
+  pickup?: boolean
+  repeatStart?: boolean
+  repeatEnd?: boolean
+  // The passes through a repeat that play this measure: [1] under a first
+  // ending, [2] under a second.
+  ending?: number[]
+}
+
+export type Score = {
+  id: string
+  schemaVersion: typeof SCHEMA_VERSION
+  title: string
+  composer?: string
+  parts: Part[]
+  measures: MeasureMeta[]
+}
+
+export type MeasureRef = { part: number; staff: number; measure: number }
+export type VoiceRef = MeasureRef & { voice: number }
+export type EventRef = VoiceRef & { event: number }
+
+export function staffMeasureAt(score: Score, ref: MeasureRef): StaffMeasure {
+  const measure =
+    score.parts[ref.part]?.staves[ref.staff]?.measures[ref.measure]
+  if (!measure) {
+    throw new RangeError(
+      `No measure at part ${ref.part}, staff ${ref.staff}, ` +
+        `measure ${ref.measure}`,
+    )
+  }
+  return measure
+}
+
+export function voiceAt(score: Score, ref: VoiceRef): Voice {
+  const voice = staffMeasureAt(score, ref).voices[ref.voice]
+  if (!voice) {
+    throw new RangeError(`No voice ${ref.voice} in measure ${ref.measure}`)
+  }
+  return voice
+}
+
+export function eventAt(score: Score, ref: EventRef): Event {
+  const event = voiceAt(score, ref).events[ref.event]
+  if (!event) {
+    throw new RangeError(`No event ${ref.event} in measure ${ref.measure}`)
+  }
+  return event
+}
+
+export function measureMetaAt(score: Score, measure: number): MeasureMeta {
+  const meta = score.measures[measure]
+  if (!meta) throw new RangeError(`No measure ${measure}`)
+  return meta
+}
