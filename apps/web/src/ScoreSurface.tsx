@@ -7,11 +7,12 @@ import {
   setLyric,
   type EventRef,
 } from '@gakufu/core'
-import { ScoreView, type Box, type Hit } from '@gakufu/render'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { apply, select, selected, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
+import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
 
@@ -99,6 +100,16 @@ export function ScoreSurface(props: {
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   const [width, setWidth] = useState(0)
+  const settings = useSettings()
+  const look = useMemo(
+    (): Look => ({
+      scale: SCORE_SCALE[settings.scoreSize],
+      measureNumbers: settings.measureNumbers === 'shown',
+    }),
+    [settings.scoreSize, settings.measureNumbers],
+  )
+  const title = useEditor((editor) => editor.score.title)
+  const composer = useEditor((editor) => editor.score.composer)
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
@@ -127,19 +138,19 @@ export function ScoreSurface(props: {
   }, [])
 
   useLayoutEffect(() => {
-    if (width > 0) view.current?.update(score, width)
-  }, [score, width])
+    if (width > 0) view.current?.update(score, width, look)
+  }, [score, width, look])
 
   useLayoutEffect(() => {
     if (width > 0 && view.current && overlay.current) {
       drawOverlay(view.current, overlay.current, getEditor(), true)
     }
-  }, [score, width, selection, cursor, mode, source])
+  }, [score, width, look, selection, cursor, mode, source])
 
   useLayoutEffect(() => {
     const at = props.text ? selection?.head : undefined
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
-  }, [props.text, selection, score, width])
+  }, [props.text, selection, score, width, look])
 
   // While the score plays, a line follows the sound across the staff.
   useEffect(() => {
@@ -222,32 +233,38 @@ export function ScoreSurface(props: {
 
   return (
     <div className="sheet" ref={sheet}>
-      <div
-        className={mode === 'entry' ? 'page entry' : 'page'}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerLeave={() => {
-          if (ghost.current) ghost.current.hidden = true
-        }}
-      >
-        <div className="systems" ref={systems} />
-        <div className="overlay" ref={overlay} />
-        <div className="ghost" ref={ghost} hidden />
-        <div className="playhead" ref={playheadMark} hidden />
-        {props.text && head && textBox && (
-          <TextEntry
-            key={`${props.text}-${head.measure}-${head.voice}-${head.event}-${verse}`}
-            kind={props.text}
-            at={head}
-            box={textBox}
-            verse={verse}
-            onVerse={setVerse}
-            onDone={() => {
-              setVerse(1)
-              props.onTextDone()
-            }}
-          />
-        )}
+      <div className="page">
+        <header className="heading">
+          <h2>{title}</h2>
+          {composer && <p>{composer}</p>}
+        </header>
+        <div
+          className={mode === 'entry' ? 'music entry' : 'music'}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => {
+            if (ghost.current) ghost.current.hidden = true
+          }}
+        >
+          <div className="systems" ref={systems} />
+          <div className="overlay" ref={overlay} />
+          <div className="ghost" ref={ghost} hidden />
+          <div className="playhead" ref={playheadMark} hidden />
+          {props.text && head && textBox && (
+            <TextEntry
+              key={`${props.text}-${head.measure}-${head.voice}-${head.event}-${verse}`}
+              kind={props.text}
+              at={head}
+              box={textBox}
+              verse={verse}
+              onVerse={setVerse}
+              onDone={() => {
+                setVerse(1)
+                props.onTextDone()
+              }}
+            />
+          )}
+        </div>
       </div>
     </div>
   )

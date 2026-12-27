@@ -10,11 +10,9 @@
 }
 
 /* Ink is light on a dark page, and a piano's black keys stay black. */
-@media (prefers-color-scheme: dark) {
-  .chord-panel {
-    --key-white: var(--ink);
-    --key-black: var(--paper);
-  }
+:root[data-dark] .chord-panel {
+  --key-white: var(--ink);
+  --key-black: var(--paper);
 }
 
 .chord-panel .controls,

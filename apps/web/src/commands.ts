@@ -31,10 +31,12 @@ import {
 } from './changes.ts'
 import {
   apply,
+  display,
   move,
   moveMeasure,
   moveStaff,
   redo,
+  setEditing,
   setVoice,
   toggleEntry,
   undo,
@@ -57,7 +59,8 @@ export type Shell = {
   openPalette: () => void
   editLyrics: () => void
   editChordSymbol: () => void
-  toggleChordPanel: () => void
+  toggleSidePanel: () => void
+  openOptions: () => void
   print: () => void
   // Goes to the next or previous measure that wants a look.
   goToProblem: (direction: 1 | -1) => void
@@ -70,6 +73,11 @@ export type Shell = {
 }
 
 export type Command = {
+  // A name for the toolbar to find the command by.
+  id?: string
+  // Where the command is offered: while viewing only, in note entry
+  // only, or everywhere. With none, wherever the score can be edited.
+  in?: 'view' | 'entry' | 'any'
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
@@ -151,9 +159,46 @@ function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
   )
 }
 
+// Shows or hides the tablature under every guitar staff of the score.
+function toggleTablature(editor: Editor): Editor {
+  return display(editor, (score) => ({
+    ...score,
+    parts: score.parts.map((part) =>
+      part.instrument === 'guitar' ? { ...part, showTab: !part.showTab } : part,
+    ),
+  }))
+}
+
 export const COMMANDS: Command[] = [
-  { title: 'Note entry: on or off', key: 'N', edit: toggleEntry },
-  ...STEPS.map((step) => ({
+  {
+    id: 'edit',
+    in: 'view',
+    title: 'Edit the score',
+    key: 'E',
+    edit: (editor) => setEditing(editor, true),
+  },
+  {
+    id: 'view',
+    title: 'View only, so nothing can change the score',
+    key: 'V',
+    edit: (editor) => setEditing(editor, false),
+  },
+  {
+    id: 'options',
+    in: 'any',
+    title: 'Options: how the app looks',
+    key: 'Ctrl+,',
+    act: (shell) => shell.openOptions(),
+  },
+  {
+    id: 'tablature',
+    in: 'any',
+    title: 'Guitar tablature under the staff: show or hide',
+    edit: toggleTablature,
+  },
+  { id: 'entry', title: 'Note entry: on or off', key: 'N', edit: toggleEntry },
+  ...STEPS.map((step): Command => ({
+    in: 'entry',
     title: `Note ${step}`,
     key: step,
     edit: (editor: Editor) => typeNote(editor, step),
@@ -163,14 +208,20 @@ export const COMMANDS: Command[] = [
     key: `Shift+${step}`,
     edit: (editor: Editor) => typeChordNote(editor, step),
   })),
-  { title: 'Rest', key: '0', edit: typeRest },
+  { id: 'rest', in: 'entry', title: 'Rest', key: '0', edit: typeRest },
   ...BASES.map((base, index) => ({
+    id: `length-${base}`,
     title: `Length: ${base} note`,
     key: String(index + 1),
     edit: (editor: Editor) => setBase(editor, base),
   })),
-  { title: 'Dot: on or off', key: '.', edit: toggleDot },
-  { title: 'Triplet: on or off', key: 'Ctrl+3', edit: toggleTriplet },
+  { id: 'dot', title: 'Dot: on or off', key: '.', edit: toggleDot },
+  {
+    id: 'triplet',
+    title: 'Triplet: on or off',
+    key: 'Ctrl+3',
+    edit: toggleTriplet,
+  },
   { title: 'Up a step', key: 'ArrowUp', edit: (e) => pitchSteps(e, 1) },
   { title: 'Down a step', key: 'ArrowDown', edit: (e) => pitchSteps(e, -1) },
   {
@@ -183,61 +234,118 @@ export const COMMANDS: Command[] = [
     key: 'Ctrl+ArrowDown',
     edit: (e) => pitchOctave(e, -1),
   },
-  { title: 'Sharpen', key: '+', edit: (e) => pitchAlter(e, 1) },
-  { title: 'Flatten', key: '-', edit: (e) => pitchAlter(e, -1) },
-  { title: 'Tie', key: 'T', edit: tie },
-  { title: 'Slur', key: 'S', edit: slur },
+  { id: 'sharpen', title: 'Sharpen', key: '+', edit: (e) => pitchAlter(e, 1) },
+  { id: 'flatten', title: 'Flatten', key: '-', edit: (e) => pitchAlter(e, -1) },
+  { id: 'tie', title: 'Tie', key: 'T', edit: tie },
+  { id: 'slur', title: 'Slur', key: 'S', edit: slur },
   ...ARTICULATIONS.map(([articulation, key]) => ({
     title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
-  { title: 'Previous note', key: 'ArrowLeft', edit: (e) => move(e, 'left') },
-  { title: 'Next note', key: 'ArrowRight', edit: (e) => move(e, 'right') },
   {
+    in: 'any',
+    title: 'Previous note',
+    key: 'ArrowLeft',
+    edit: (e) => move(e, 'left'),
+  },
+  {
+    in: 'any',
+    title: 'Next note',
+    key: 'ArrowRight',
+    edit: (e) => move(e, 'right'),
+  },
+  {
+    in: 'any',
     title: 'Select back to the previous note',
     key: 'Shift+ArrowLeft',
     edit: (e) => move(e, 'left', true),
   },
   {
+    in: 'any',
     title: 'Select on to the next note',
     key: 'Shift+ArrowRight',
     edit: (e) => move(e, 'right', true),
   },
   {
+    in: 'any',
     title: 'Previous measure',
     key: 'Ctrl+ArrowLeft',
     edit: (e) => moveMeasure(e, -1),
   },
   {
+    in: 'any',
     title: 'Next measure',
     key: 'Ctrl+ArrowRight',
     edit: (e) => moveMeasure(e, 1),
   },
-  { title: 'Voice 1', key: 'Ctrl+Alt+1', edit: (e) => setVoice(e, 0) },
-  { title: 'Voice 2', key: 'Ctrl+Alt+2', edit: (e) => setVoice(e, 1) },
-  { title: 'Staff above', key: 'Alt+ArrowUp', edit: (e) => moveStaff(e, -1) },
-  { title: 'Staff below', key: 'Alt+ArrowDown', edit: (e) => moveStaff(e, 1) },
-  { title: 'Delete', key: 'Backspace', edit: remove },
-  { title: 'Undo', key: 'Ctrl+Z', edit: undo },
-  { title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
-  { title: 'Copy', key: 'Ctrl+C', edit: copy },
-  { title: 'Cut', key: 'Ctrl+X', edit: cut },
-  { title: 'Paste', key: 'Ctrl+V', edit: paste },
-  { title: 'Play or pause', key: ' ', act: (shell) => shell.togglePlayback() },
-  { title: 'Lyrics', key: 'L', act: (shell) => shell.editLyrics() },
-  { title: 'Chord symbol', key: 'K', act: (shell) => shell.editChordSymbol() },
   {
-    title: 'Chord panel: show or hide',
-    key: 'P',
-    act: (shell) => shell.toggleChordPanel(),
+    id: 'voice1',
+    in: 'any',
+    title: 'Voice 1',
+    key: 'Ctrl+Alt+1',
+    edit: (e) => setVoice(e, 0),
   },
   {
+    id: 'voice2',
+    in: 'any',
+    title: 'Voice 2',
+    key: 'Ctrl+Alt+2',
+    edit: (e) => setVoice(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'Staff above',
+    key: 'Alt+ArrowUp',
+    edit: (e) => moveStaff(e, -1),
+  },
+  {
+    in: 'any',
+    title: 'Staff below',
+    key: 'Alt+ArrowDown',
+    edit: (e) => moveStaff(e, 1),
+  },
+  { title: 'Delete', key: 'Backspace', edit: remove },
+  { id: 'undo', title: 'Undo', key: 'Ctrl+Z', edit: undo },
+  { id: 'redo', title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
+  { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
+  { title: 'Cut', key: 'Ctrl+X', edit: cut },
+  { title: 'Paste', key: 'Ctrl+V', edit: paste },
+  {
+    id: 'play',
+    in: 'any',
+    title: 'Play or pause',
+    key: ' ',
+    act: (shell) => shell.togglePlayback(),
+  },
+  {
+    id: 'lyrics',
+    title: 'Lyrics',
+    key: 'L',
+    act: (shell) => shell.editLyrics(),
+  },
+  {
+    id: 'chord',
+    title: 'Chord symbol',
+    key: 'K',
+    act: (shell) => shell.editChordSymbol(),
+  },
+  {
+    id: 'panel',
+    in: 'any',
+    title: 'Fingering and chords: show or hide',
+    key: 'P',
+    act: (shell) => shell.toggleSidePanel(),
+  },
+  {
+    id: 'palette',
+    in: 'any',
     title: 'Every command',
     key: 'Ctrl+K',
     act: (shell) => shell.openPalette(),
   },
   {
+    id: 'addMeasure',
     title: 'Add a measure after this one',
     key: 'Ctrl+B',
     edit: (e) => addMeasure(e, 'after'),
@@ -338,12 +446,19 @@ export const COMMANDS: Command[] = [
         : editor,
   },
   {
+    in: 'any',
     title: 'Print, or save as PDF',
     key: 'Ctrl+P',
     act: (shell) => shell.print(),
   },
-  { title: 'Next problem', key: 'F8', act: (shell) => shell.goToProblem(1) },
   {
+    in: 'any',
+    title: 'Next problem',
+    key: 'F8',
+    act: (shell) => shell.goToProblem(1),
+  },
+  {
+    in: 'any',
     title: 'Previous problem',
     key: 'Shift+F8',
     act: (shell) => shell.goToProblem(-1),
@@ -354,6 +469,7 @@ export const COMMANDS: Command[] = [
     act: (shell) => shell.passMeasure(),
   },
   {
+    in: 'any',
     title: 'Original pages: show or hide',
     act: (shell) => shell.toggleSource(),
   },
@@ -361,8 +477,16 @@ export const COMMANDS: Command[] = [
     title: 'Original pages: remove them from this score',
     act: (shell) => shell.detachSource(),
   },
-  { title: 'Export MusicXML', act: (shell) => shell.exportMusicXml() },
-  { title: 'Back to the library', act: (shell) => shell.closeScore() },
+  {
+    in: 'any',
+    title: 'Export MusicXML',
+    act: (shell) => shell.exportMusicXml(),
+  },
+  {
+    in: 'any',
+    title: 'Back to the library',
+    act: (shell) => shell.closeScore(),
+  },
 ]
 
 // A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
@@ -383,10 +507,28 @@ export function keyOf(event: KeyboardEvent): string {
   )
 }
 
-const BY_KEY = new Map(
-  COMMANDS.flatMap((command) => (command.key ? [[command.key, command]] : [])),
-)
+// Whether a command is offered in a mode of the editor.
+export function isOffered(command: Command, mode: Editor['mode']): boolean {
+  if (command.in === 'any') return true
+  if (command.in === 'view') return mode === 'view'
+  if (command.in === 'entry') return mode === 'entry'
+  return mode !== 'view'
+}
 
-export function commandFor(event: KeyboardEvent): Command | undefined {
-  return BY_KEY.get(keyOf(event))
+// The command a key press runs in a mode, if it runs one.
+export function commandFor(
+  event: KeyboardEvent,
+  mode: Editor['mode'],
+): Command | undefined {
+  const key = keyOf(event)
+  return COMMANDS.find(
+    (command) => command.key === key && isOffered(command, mode),
+  )
+}
+
+// The command the toolbar knows by a name.
+export function commandById(id: string): Command {
+  const command = COMMANDS.find((candidate) => candidate.id === id)
+  if (!command) throw new Error(`No command is named ${id}`)
+  return command
 }

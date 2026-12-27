@@ -1,16 +1,24 @@
-import {
-  exportMusicXml,
-  type DurationBase,
-  type ImportReport,
-} from '@gakufu/core'
+import { exportMusicXml, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
-import { ChordDock } from './ChordDock.tsx'
-import { commandFor, type Command, type Shell } from './commands.ts'
-import { select, toggleEntry } from './editor.ts'
-import { setBase, toggleDot, toggleTriplet, typeRest } from './entry.ts'
+import { EditBar, StatusLine, TopBar } from './Bars.tsx'
+import { Options } from './Options.tsx'
+import { useSettings } from './settings.ts'
+import { SidePanel } from './SidePanel.tsx'
+import {
+  commandById,
+  commandFor,
+  type Command,
+  type Shell,
+} from './commands.ts'
+import {
+  refuseWhileViewing,
+  select,
+  setEditing,
+  toggleEntry,
+} from './editor.ts'
 import { Palette } from './Palette.tsx'
-import { isPlaying, setSpeed, togglePlayback } from './playback.ts'
+import { isPlaying, togglePlayback } from './playback.ts'
 import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'
 import {
   detachSource,
@@ -21,18 +29,6 @@ import {
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
-
-// Each length's note in the music font, shortest first as the number
-// keys have them.
-const LENGTHS: [DurationBase, string, string][] = [
-  ['64th', '\uE1DD', '64th note'],
-  ['32nd', '\uE1DB', '32nd note'],
-  ['16th', '\uE1D9', '16th note'],
-  ['eighth', '\uE1D7', 'Eighth note'],
-  ['quarter', '\uE1D5', 'Quarter note'],
-  ['half', '\uE1D3', 'Half note'],
-  ['whole', '\uE1D2', 'Whole note'],
-]
 
 function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/xml' }))
@@ -84,14 +80,18 @@ export function EditorScreen(props: {
 }) {
   const title = useEditor((editor) => editor.score.title)
   const mode = useEditor((editor) => editor.mode)
-  const duration = useEditor((editor) => editor.duration)
-  const notice = useEditor((editor) => editor.notice)
+  const guitar = useEditor((editor) =>
+    editor.score.parts.find((part) => part.instrument === 'guitar'),
+  )
   const [palette, setPalette] = useState(false)
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
-  const [chords, setChords] = useState(false)
+  // The fingering panel starts open on a guitar score, where it shows
+  // the neck.
+  const [sidePanel, setSidePanel] = useState(guitar !== undefined)
   const source = useSource()
   const unsaved = useUnsaved()
+  const settings = useSettings()
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -112,7 +112,8 @@ export function EditorScreen(props: {
     openPalette: () => setPalette(true),
     editLyrics: () => setText('lyrics'),
     editChordSymbol: () => setText('chord'),
-    toggleChordPanel: () => setChords((shown) => !shown),
+    toggleSidePanel: () => setSidePanel((shown) => !shown),
+    openOptions: () => document.getElementById('options')?.showPopover(),
     print: () => window.print(),
     goToProblem,
     passMeasure: () => {
@@ -144,12 +145,22 @@ export function EditorScreen(props: {
     function onKeyDown(event: KeyboardEvent) {
       if (belongsToControl(event)) return
       if (event.key === 'Escape') {
+        // Escape steps back: from writing notes to editing, and from
+        // editing to viewing.
         update((editor) =>
-          editor.mode === 'entry' ? toggleEntry(editor) : editor,
+          editor.mode === 'entry'
+            ? toggleEntry(editor)
+            : setEditing(editor, false),
         )
         return
       }
-      const command = commandFor(event)
+      const { mode } = getEditor()
+      const command = commandFor(event, mode)
+      // A key that would change the score says why it didn't, while
+      // viewing.
+      if (!command && mode === 'view' && commandFor(event, 'select')) {
+        update(refuseWhileViewing)
+      }
       if (!command || command.ask) return
       event.preventDefault()
       run(command)
@@ -160,98 +171,8 @@ export function EditorScreen(props: {
 
   return (
     <div className="editor">
-      <header className="bar" role="toolbar" aria-label="Score">
-        <a href="#/" aria-label="Back to the library" title="Library">
-          ←
-        </a>
-        <span className="score-title">{title}</span>
-        {notice && (
-          <span className="notice" role="status">
-            {notice}
-          </span>
-        )}
-        {unsaved && (
-          <span className="problem" role="alert">
-            Not saved: the browser refused to store the score.
-          </span>
-        )}
-        <button
-          onClick={shell.togglePlayback}
-          aria-label={playing ? 'Pause' : 'Play'}
-          title="Play or pause (Space)"
-        >
-          {playing ? '❚❚' : '▶'}
-        </button>
-        <select
-          aria-label="Playback speed"
-          defaultValue="1"
-          onChange={(event) => {
-            setSpeed(Number(event.target.value))
-            // The keyboard goes back to the score once a speed is picked.
-            event.target.blur()
-          }}
-        >
-          <option value="0.5">50%</option>
-          <option value="0.75">75%</option>
-          <option value="1">100%</option>
-          <option value="1.25">125%</option>
-        </select>
-        <span className="gap" />
-        <button
-          aria-pressed={mode === 'entry'}
-          onClick={() => update(toggleEntry)}
-          title="Note entry (N)"
-        >
-          Notes
-        </button>
-        {LENGTHS.map(([base, glyph, name], index) => (
-          <button
-            key={base}
-            className="glyph"
-            aria-label={name}
-            aria-pressed={duration.base === base}
-            title={`${name} (${index + 1})`}
-            onClick={() => update((editor) => setBase(editor, base))}
-          >
-            {glyph}
-          </button>
-        ))}
-        <button
-          aria-label="Dotted"
-          aria-pressed={duration.dots > 0}
-          title="Dot (.)"
-          onClick={() => update(toggleDot)}
-        >
-          •
-        </button>
-        <button
-          aria-label="Triplet"
-          aria-pressed={duration.tuplet !== undefined}
-          title="Triplet (Ctrl+3)"
-          onClick={() => update(toggleTriplet)}
-        >
-          3
-        </button>
-        <button
-          className="glyph"
-          aria-label="Rest"
-          title="Rest (0)"
-          onClick={() => update(typeRest)}
-        >
-          {'\uE4E5'}
-        </button>
-        <span className="gap" />
-        <button
-          aria-pressed={chords}
-          onClick={shell.toggleChordPanel}
-          title="Chord panel (P)"
-        >
-          Chords
-        </button>
-        <button onClick={() => setPalette(true)} title="Every command (Ctrl+K)">
-          Commands
-        </button>
-      </header>
+      <TopBar run={run} playing={playing} sidePanel={sidePanel} />
+      {mode !== 'view' && <EditBar run={run} />}
       {props.report && props.report.items.length > 0 && (
         <aside className="report" aria-label="Import report">
           <details>
@@ -275,9 +196,20 @@ export function EditorScreen(props: {
       <div className="work">
         {source?.shown && <SourcePane source={source} />}
         <ScoreSurface text={text} onTextDone={() => setText(undefined)} />
-        {chords && <ChordDock />}
+        {sidePanel && <SidePanel />}
       </div>
-      {palette && <Palette onRun={run} onClose={() => setPalette(false)} />}
+      <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
+      <Options
+        tablature={
+          guitar && {
+            shown: guitar.showTab === true,
+            toggle: () => run(commandById('tablature')),
+          }
+        }
+      />
+      {palette && (
+        <Palette mode={mode} onRun={run} onClose={() => setPalette(false)} />
+      )}
     </div>
   )
 }

@@ -151,9 +151,89 @@ test('an imported file opens with a report of what the import left out', async (
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
   await page.getByLabel('Import report').waitFor()
+  await page
+    .getByRole('heading', { name: 'Auld Lang Syne', level: 1 })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// Opens one of the two sample scores an empty library starts with.
+async function openSample(page: Page, title: string): Promise<void> {
+  await page.getByRole('link', { name: new RegExp(title) }).click()
+  await page.locator('.systems svg').first().waitFor()
+}
+
+test('a score opens for viewing, where typing changes nothing until Edit', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Backspace')
+  await page.getByText('Viewing only: press E to edit.').waitFor()
+  const untouched = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(firstVoice(untouched, 0)?.[0]?.notes, [
+    { step: 'E', alter: 0, octave: 4 },
+  ])
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.keyboard.press('ArrowUp')
+  const edited = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(firstVoice(edited, 0)?.[0]?.notes, [
+    { step: 'F', alter: 0, octave: 4 },
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('the undo button takes back the last change', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const undo = page.getByRole('button', { name: 'Undo' })
+  assert.equal(await undo.isDisabled(), true)
+  await page.keyboard.press('ArrowUp')
+  await undo.click()
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
+    { step: 'E', alter: 0, octave: 4 },
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('an appearance option is applied at once and kept after a reload', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByText('Teal').click()
+  await page.getByText('Dark', { exact: true }).click()
+  const applied = () =>
+    page.evaluate(() => ({
+      accent: document.documentElement.dataset.accent,
+      dark: document.documentElement.hasAttribute('data-dark'),
+    }))
+  assert.deepEqual(await applied(), { accent: 'teal', dark: true })
+  await page.reload()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  assert.deepEqual(await applied(), { accent: 'teal', dark: true })
+  assert.deepEqual(errors, [])
+})
+
+test('a guitar score shows its notes on the neck, and its tablature can be hidden', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  const neck = page.getByRole('img', { name: /^Fretboard/ })
   assert.equal(
-    await page.locator('.score-title').textContent(),
-    'Auld Lang Syne',
+    await neck.getAttribute('aria-label'),
+    'Fretboard: string 5 fret 0',
   )
+  await page.keyboard.press('ArrowRight')
+  assert.equal(
+    await neck.getAttribute('aria-label'),
+    'Fretboard: string 4 fret 2',
+  )
+  const stavesWithTab = await page.locator('.systems svg').first().innerHTML()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByLabel('Tablature under the guitar staff').uncheck()
+  await page.waitForTimeout(200)
+  const stavesWithout = await page.locator('.systems svg').first().innerHTML()
+  // The first system is drawn again without its tablature staff.
+  assert.ok(stavesWithout.length < stavesWithTab.length * 0.8)
   assert.deepEqual(errors, [])
 })

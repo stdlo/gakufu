@@ -7,6 +7,7 @@ import {
   timeOfEvent,
   type Cursor,
   type Instrument,
+  type Note,
   type Performance,
   type Pitch,
   type Score,
@@ -75,7 +76,7 @@ export function playhead(): Cursor | undefined {
 }
 
 // The pitches sounding now, as the score spells them, while it plays.
-export function soundingNotes(): Pitch[] | undefined {
+export function soundingNotes(): Note[] | undefined {
   if (!performance || !player.isPlaying) return undefined
   const position = player.position
   const { score } = getEditor()

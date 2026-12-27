@@ -1,0 +1,243 @@
+import type { DurationBase } from '@gakufu/core'
+import { commandById, type Command } from './commands.ts'
+import { Icon, type IconName } from './icons.tsx'
+import { setSpeed } from './playback.ts'
+import { useEditor } from './store.ts'
+
+// Each length's note in the music font, shortest first as the number
+// keys have them.
+const LENGTHS: [DurationBase, string][] = [
+  ['64th', '\uE1DD'],
+  ['32nd', '\uE1DB'],
+  ['16th', '\uE1D9'],
+  ['eighth', '\uE1D7'],
+  ['quarter', '\uE1D5'],
+  ['half', '\uE1D3'],
+  ['whole', '\uE1D2'],
+]
+
+type Run = (command: Command) => void
+
+function hint(command: Command): string {
+  const key = command.key === ' ' ? 'Space' : command.key
+  return key ? `${command.title} (${key})` : command.title
+}
+
+// A button that runs one command. It takes its name and its key from
+// the command, so the bar and the command list never disagree.
+function Tool(props: {
+  id: string
+  run: Run
+  icon?: IconName
+  // A character of the music font to show.
+  glyph?: string
+  text?: string
+  pressed?: boolean
+  disabled?: boolean
+}) {
+  const command = commandById(props.id)
+  return (
+    <button
+      className={props.glyph ? 'tool glyph' : 'tool'}
+      aria-label={command.title}
+      aria-pressed={props.pressed}
+      disabled={props.disabled}
+      title={hint(command)}
+      onClick={() => props.run(command)}
+    >
+      {props.icon && <Icon name={props.icon} />}
+      {props.glyph}
+      {props.text && <span>{props.text}</span>}
+    </button>
+  )
+}
+
+// The bar every score has: where you are, viewing or editing, playing,
+// and the way to everything else.
+export function TopBar(props: {
+  run: Run
+  playing: boolean
+  sidePanel: boolean
+}) {
+  const { run } = props
+  const title = useEditor((editor) => editor.score.title)
+  const composer = useEditor((editor) => editor.score.composer)
+  const viewing = useEditor((editor) => editor.mode === 'view')
+  return (
+    <header className="bar top">
+      <a
+        className="tool"
+        href="#/"
+        aria-label="Back to the library"
+        title="Library"
+      >
+        <Icon name="back" />
+      </a>
+      <div className="score-name">
+        <h1>{title}</h1>
+        {composer && <span>{composer}</span>}
+      </div>
+      <div className="segmented" role="group" aria-label="Viewing or editing">
+        <button
+          aria-pressed={viewing}
+          title={hint(commandById('view'))}
+          onClick={() => run(commandById('view'))}
+        >
+          <Icon name="eye" />
+          View
+        </button>
+        <button
+          aria-pressed={!viewing}
+          title={hint(commandById('edit'))}
+          onClick={() => run(commandById('edit'))}
+        >
+          <Icon name="pencil" />
+          Edit
+        </button>
+      </div>
+      <span className="gap" />
+      <Tool id="play" run={run} icon={props.playing ? 'pause' : 'play'} />
+      <select
+        aria-label="Playback speed"
+        title="Playback speed"
+        defaultValue="1"
+        onChange={(event) => {
+          setSpeed(Number(event.target.value))
+          // The keyboard goes back to the score once a speed is picked.
+          event.target.blur()
+        }}
+      >
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+        <option value="1.25">125%</option>
+      </select>
+      <Tool
+        id="panel"
+        run={run}
+        icon="panel"
+        text="Fingering"
+        pressed={props.sidePanel}
+      />
+      <button
+        className="tool"
+        popoverTarget="options"
+        aria-label="Options"
+        title={hint(commandById('options'))}
+      >
+        <Icon name="sliders" />
+      </button>
+      <Tool id="palette" run={run} icon="search" text="Commands" />
+    </header>
+  )
+}
+
+// The bar for changing the score, shown only while editing: undo, the
+// length of the next note, and the marks a note can carry.
+export function EditBar(props: { run: Run }) {
+  const { run } = props
+  const entering = useEditor((editor) => editor.mode === 'entry')
+  const duration = useEditor((editor) => editor.duration)
+  const canUndo = useEditor((editor) => editor.past.length > 0)
+  const canRedo = useEditor((editor) => editor.future.length > 0)
+  const voice = useEditor((editor) =>
+    editor.mode === 'entry'
+      ? editor.cursor.voice
+      : (editor.selection?.head.voice ?? 0),
+  )
+  return (
+    <div className="bar edit" role="toolbar" aria-label="Editing">
+      <div className="group">
+        <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
+        <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
+      </div>
+      <div className="group">
+        <Tool
+          id="entry"
+          run={run}
+          icon="pencil"
+          text="Write"
+          pressed={entering}
+        />
+      </div>
+      <div className="group">
+        {LENGTHS.map(([base, glyph]) => (
+          <Tool
+            key={base}
+            id={`length-${base}`}
+            run={run}
+            glyph={glyph}
+            pressed={duration.base === base}
+          />
+        ))}
+        <Tool id="dot" run={run} text="•" pressed={duration.dots > 0} />
+        <Tool
+          id="triplet"
+          run={run}
+          text="3"
+          pressed={duration.tuplet !== undefined}
+        />
+        <Tool id="rest" run={run} glyph={'\uE4E5'} />
+      </div>
+      <div className="group">
+        <Tool id="sharpen" run={run} text="♯" />
+        <Tool id="flatten" run={run} text="♭" />
+        <Tool id="tie" run={run} text="Tie" />
+        <Tool id="slur" run={run} text="Slur" />
+      </div>
+      <div className="group segmented" role="group" aria-label="Voice">
+        <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
+        <Tool id="voice2" run={run} text="2" pressed={voice === 1} />
+      </div>
+      <div className="group">
+        <Tool id="lyrics" run={run} text="Lyrics" />
+        <Tool id="chord" run={run} text="Chord" />
+        <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
+      </div>
+    </div>
+  )
+}
+
+const HINTS = {
+  view: 'Viewing · Space plays from the selected note · E edits',
+  select:
+    'Editing · N writes notes · arrows move and change the selected note · ' +
+    'L lyrics · Ctrl+K every command · Esc back to viewing',
+  entry:
+    'Writing notes · A to G a note · 1 to 7 its length · 0 a rest · ' +
+    'Shift+letter adds to a chord · Esc stops',
+}
+
+// The line at the bottom: what the keys do in this mode, where the
+// selection is, and anything that needs saying.
+export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
+  const mode = useEditor((editor) => editor.mode)
+  const notice = useEditor((editor) => editor.notice)
+  const measure = useEditor((editor) =>
+    editor.mode === 'entry'
+      ? editor.cursor.measure
+      : editor.selection?.head.measure,
+  )
+  const measures = useEditor((editor) => editor.score.measures.length)
+  return (
+    <footer className="status">
+      {props.hints && <span className="hints">{HINTS[mode]}</span>}
+      <span className="gap" />
+      {notice && (
+        <span className="notice" role="status">
+          {notice}
+        </span>
+      )}
+      {props.unsaved && (
+        <span className="problem" role="alert">
+          Not saved: the browser refused to store the score.
+        </span>
+      )}
+      {measure !== undefined && (
+        <span>
+          Measure {measure + 1} of {measures}
+        </span>
+      )}
+    </footer>
+  )
+}

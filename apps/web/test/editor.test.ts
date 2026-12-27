@@ -23,10 +23,12 @@ import {
 } from '../src/changes.ts'
 import {
   apply,
+  display,
   move,
   openScore,
   redo,
   select,
+  setEditing,
   setVoice,
   toggleEntry,
   undo,
@@ -495,4 +497,30 @@ test('the tie key on a note cut by a barline ties its last piece onward', () => 
 test('backspace in an empty second voice does nothing', () => {
   const editor = setVoice(toggleEntry(blank()), 1)
   assert.equal(remove(editor).score, editor.score)
+})
+
+test('a score with notes opens for viewing, and viewing changes nothing', () => {
+  const written = type(toggleEntry(blank()), 'G')
+  const viewing = openScore(written.score)
+  assert.equal(viewing.mode, 'view')
+  const pressed = pitchSteps(viewing, 1)
+  assert.equal(pressed.score, viewing.score)
+  assert.equal(pressed.notice, 'Viewing only: press E to edit.')
+})
+
+test('editing is turned on and off again, and the selection stays', () => {
+  const viewing = openScore(type(toggleEntry(blank()), 'G').score)
+  const editing = setEditing(viewing, true)
+  assert.equal(editing.mode, 'select')
+  assert.deepEqual(editing.selection, viewing.selection)
+  const moved = pitchSteps(editing, 1)
+  assert.notEqual(moved.score, editing.score)
+  assert.equal(setEditing(moved, false).mode, 'view')
+})
+
+test('how a score is shown can change while viewing, outside undo', () => {
+  const viewing = openScore(type(toggleEntry(blank()), 'G').score)
+  const shown = display(viewing, (score) => ({ ...score, title: 'Shown' }))
+  assert.equal(shown.score.title, 'Shown')
+  assert.deepEqual(shown.past, [])
 })

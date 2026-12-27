@@ -9,7 +9,9 @@ import {
 } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { deleteScore, listScores, newId, saveScore, type Stored } from './db.ts'
+import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
+import { Options } from './Options.tsx'
 
 const KEYS = [
   'C♭',
@@ -118,7 +120,11 @@ export function Library(props: {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button onClick={() => setCreating(!creating)} aria-expanded={creating}>
+        <button
+          className="primary"
+          onClick={() => setCreating(!creating)}
+          aria-expanded={creating}
+        >
           New score
         </button>
         <button onClick={() => filePicker.current?.click()}>
@@ -137,7 +143,11 @@ export function Library(props: {
         <button onClick={() => setReading(!reading)} aria-expanded={reading}>
           Import PDF
         </button>
+        <button popoverTarget="options" aria-label="Options" title="Options">
+          <Icon name="sliders" />
+        </button>
       </header>
+      <Options />
       {reading && <ImportPdf onImported={props.onImported} />}
       {problem && (
         <p className="problem" role="alert">
@@ -145,7 +155,7 @@ export function Library(props: {
         </p>
       )}
       {creating && (
-        <form className="new-score" action={create}>
+        <form className="form" action={create}>
           <label>
             Title
             <input name="title" autoFocus />
@@ -180,7 +190,9 @@ export function Library(props: {
             Measures
             <input name="measures" type="number" min="1" defaultValue="16" />
           </label>
-          <button type="submit">Create</button>
+          <button type="submit" className="primary">
+            Create
+          </button>
         </form>
       )}
       <ul>

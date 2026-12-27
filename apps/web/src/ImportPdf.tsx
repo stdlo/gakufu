@@ -139,7 +139,7 @@ export function ImportPdf(props: {
   if (!service) {
     return (
       <form
-        className="new-score"
+        className="form"
         action={(form) => {
           const entered = {
             endpoint: String(form.get('endpoint')).trim().replace(/\/$/, ''),
@@ -173,7 +173,7 @@ export function ImportPdf(props: {
 
   return (
     <form
-      className="new-score"
+      className="form"
       action={(form) => {
         const file = form.get('file')
         if (file instanceof File && file.size > 0) {

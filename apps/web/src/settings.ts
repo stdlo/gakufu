@@ -1,0 +1,114 @@
+// How the app looks, as the owner has set it on this device. Each setting
+// is one choice from a short list, kept in the browser.
+
+import { useSyncExternalStore } from 'react'
+
+export const CHOICES = {
+  theme: ['system', 'light', 'dark'],
+  accent: ['blue', 'teal', 'violet', 'rose', 'amber'],
+  paper: ['white', 'cream'],
+  scoreSize: ['small', 'medium', 'large'],
+  density: ['comfortable', 'compact'],
+  measureNumbers: ['shown', 'hidden'],
+  hints: ['shown', 'hidden'],
+} as const
+
+export type Settings = {
+  [Key in keyof typeof CHOICES]: (typeof CHOICES)[Key][number]
+}
+
+const DEFAULTS: Settings = {
+  theme: 'system',
+  accent: 'blue',
+  paper: 'white',
+  scoreSize: 'medium',
+  density: 'comfortable',
+  measureNumbers: 'shown',
+  hints: 'shown',
+}
+
+// How much larger or smaller each score size draws the music.
+export const SCORE_SCALE: Record<Settings['scoreSize'], number> = {
+  small: 0.85,
+  medium: 1,
+  large: 1.2,
+}
+
+const KEY = 'gakufu.settings'
+const listeners = new Set<() => void>()
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
+
+// The stored value when it is one of the choices, or else the default.
+function pick<Choice extends string>(
+  choices: readonly Choice[],
+  stored: unknown,
+  fallback: Choice,
+): Choice {
+  return choices.find((choice) => choice === stored) ?? fallback
+}
+
+// Settings from stored values, with anything missing or no longer
+// offered replaced by its default.
+function validated(stored: Record<string, unknown>): Settings {
+  return {
+    theme: pick(CHOICES.theme, stored.theme, DEFAULTS.theme),
+    accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
+    paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
+    scoreSize: pick(CHOICES.scoreSize, stored.scoreSize, DEFAULTS.scoreSize),
+    density: pick(CHOICES.density, stored.density, DEFAULTS.density),
+    measureNumbers: pick(
+      CHOICES.measureNumbers,
+      stored.measureNumbers,
+      DEFAULTS.measureNumbers,
+    ),
+    hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
+  }
+}
+
+function load(): Settings {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return validated(parsed && typeof parsed === 'object' ? { ...parsed } : {})
+  } catch {
+    // Stored text that isn't JSON is as good as nothing stored.
+    return DEFAULTS
+  }
+}
+
+let current = load()
+
+// Puts the settings on the page, where the stylesheet reads them. A dark
+// page is marked as such, whether chosen or taken from the system, so
+// the drawn music can be turned over to match.
+function apply(): void {
+  const root = document.documentElement
+  const dark =
+    current.theme === 'dark' ||
+    (current.theme === 'system' && prefersDark.matches)
+  root.style.colorScheme = dark ? 'dark' : 'light'
+  root.toggleAttribute('data-dark', dark)
+  root.dataset.accent = current.accent
+  root.dataset.paper = current.paper
+  root.dataset.density = current.density
+}
+
+prefersDark.addEventListener('change', apply)
+apply()
+
+// Sets one setting to one of its choices; anything else leaves it be.
+export function chooseSetting(key: keyof Settings, choice: string): void {
+  current = validated({ ...current, [key]: choice })
+  localStorage.setItem(KEY, JSON.stringify(current))
+  apply()
+  for (const listener of listeners) listener()
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => current,
+  )
+}

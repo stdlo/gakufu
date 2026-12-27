@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { COMMANDS, type Command } from './commands.ts'
+import { COMMANDS, isOffered, type Command } from './commands.ts'
+import type { Editor } from './editor.ts'
 
 function matches(command: Command, words: string[]): boolean {
   const title = command.title.toLowerCase()
   return words.every((word) => title.includes(word))
 }
 
-// Every command, searched by typing. A command that needs a value asks
+// Every command the current mode offers, searched by typing. A command that needs a value asks
 // for it in the same box.
 export function Palette(props: {
+  mode: Editor['mode']
   onRun: (command: Command, answer: string) => void
   onClose: () => void
 }) {
@@ -16,7 +18,11 @@ export function Palette(props: {
   const [index, setIndex] = useState(0)
   const [asking, setAsking] = useState<Command>()
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = asking ? [] : COMMANDS.filter((c) => matches(c, words))
+  const found = asking
+    ? []
+    : COMMANDS.filter(
+        (command) => isOffered(command, props.mode) && matches(command, words),
+      )
   const chosen = found[Math.min(index, found.length - 1)]
 
   function run(command: Command | undefined) {

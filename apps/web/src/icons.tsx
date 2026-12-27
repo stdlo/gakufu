@@ -1,0 +1,37 @@
+// The few line icons the app's bars use, drawn on a 24 by 24 grid in
+// the colour of the text around them.
+
+const PATHS = {
+  back: 'M15 5l-7 7 7 7',
+  play: 'M8 5v14l11-7z',
+  pause: 'M8 5v14M16 5v14',
+  undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',
+  redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
+  panel: 'M3 5h18v14H3zM15 5v14',
+  pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
+  plus: 'M12 5v14M5 12h14',
+} as const
+
+export type IconName = keyof typeof PATHS
+
+export function Icon(props: { name: IconName }) {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 24 26"
+      width="18"
+      height="18"
+      fill={props.name === 'play' ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={PATHS[props.name]} />
+    </svg>
+  )
+}

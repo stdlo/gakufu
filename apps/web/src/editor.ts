@@ -33,8 +33,9 @@ type Snapshot = {
 }
 
 export type Editor = Snapshot & {
-  // In entry mode, notes typed go in at the cursor.
-  mode: 'select' | 'entry'
+  // In view mode nothing changes the score. In entry mode, notes typed
+  // go in at the cursor.
+  mode: 'view' | 'select' | 'entry'
   // The length the next typed note gets.
   duration: Duration
   // The last pitch typed, which the next one is placed near.
@@ -52,11 +53,25 @@ export function firstEvent(score: Score): EventRef | undefined {
   return has ? first : nextEvent(score, first)
 }
 
+function hasNotes(score: Score): boolean {
+  return score.parts.some((part) =>
+    part.staves.some((staff) =>
+      staff.measures.some((measure) =>
+        measure.voices.some((voice) =>
+          voice.events.some((event) => event.notes.length > 0),
+        ),
+      ),
+    ),
+  )
+}
+
+// A score opens for viewing, so a stray key can't change it. One with no
+// notes yet opens for editing, since that is all there is to do with it.
 export function openScore(score: Score): Editor {
   const first = firstEvent(score)
   return {
     score,
-    mode: 'select',
+    mode: hasNotes(score) ? 'view' : 'select',
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     duration: { base: 'quarter', dots: 0 },
@@ -126,6 +141,7 @@ export function commit(
 ): Editor {
   const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
+  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
   const { score: old, selection, cursor } = editor
@@ -135,6 +151,13 @@ export function commit(
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
+}
+
+const VIEW_ONLY = 'Viewing only: press E to edit.'
+
+// The editor while viewing, saying that a key that edits did nothing.
+export function refuseWhileViewing(editor: Editor): Editor {
+  return refuse(editor, VIEW_ONLY)
 }
 
 // The editor unchanged but for saying why a key press did nothing.
@@ -164,6 +187,21 @@ export function redo(editor: Editor): Editor {
     past: [...editor.past, { score, selection, cursor }],
     future: editor.future.slice(0, -1),
   }
+}
+
+// Goes between viewing and editing. The selection stays.
+export function setEditing(editor: Editor, editing: boolean): Editor {
+  if (!editing) return { ...editor, mode: 'view', notice: undefined }
+  return editor.mode === 'view'
+    ? { ...editor, mode: 'select', notice: undefined }
+    : editor
+}
+
+// Changes how a score is shown, such as whether a guitar has tablature
+// under its staff. It is not an edit of the music: it works while
+// viewing, and undo doesn't step through it.
+export function display(editor: Editor, show: (score: Score) => Score): Editor {
+  return { ...editor, score: show(editor.score) }
 }
 
 // Entry mode starts at the selected event; leaving it keeps the
