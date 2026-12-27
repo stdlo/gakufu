@@ -1,0 +1,268 @@
+// Writing events into a voice, the way notes are typed: what is written
+// takes the place of whatever was there for as long as it lasts, the rest
+// of a shortened event becomes rests, and an event that runs past a
+// barline carries on in the next measure, tied.
+
+import { produce, type Draft } from 'immer'
+import {
+  measureMetaAt,
+  staffMeasureAt,
+  type Duration,
+  type Event,
+  type Score,
+  type StaffMeasure,
+  type TimeSignature,
+  type Tuplet,
+  type Voice,
+  type VoiceRef,
+} from './model.ts'
+import { durationTicks, eventStarts, measureTicks, splitSpan } from './ticks.ts'
+
+// Where the next event will be written: a tick in one voice of one
+// measure. The tick is where an event of that voice starts, or at or
+// past the voice's end.
+export type Cursor = VoiceRef & { tick: number }
+
+export const MAX_VOICES = 2
+
+export function rest(duration: Duration): Event {
+  return { duration, notes: [] }
+}
+
+function restsFor(start: number, length: number): Event[] {
+  return splitSpan(start, length).durations.map(rest)
+}
+
+export function emptyStaffMeasure(
+  clef: StaffMeasure['clef'],
+  time: TimeSignature,
+): StaffMeasure {
+  return { clef, voices: [{ events: restsFor(0, measureTicks(time)) }] }
+}
+
+// Adds a measure at the end that carries on the last one's time, key,
+// and clefs.
+export function appendMeasure(draft: Draft<Score>): void {
+  const last = measureMetaAt(draft, draft.measures.length - 1)
+  draft.measures.push({ time: { ...last.time }, key: { ...last.key } })
+  for (const part of draft.parts) {
+    for (const staff of part.staves) {
+      const clef = staff.measures[staff.measures.length - 1]?.clef ?? 'treble'
+      staff.measures.push(emptyStaffMeasure(clef, last.time))
+    }
+  }
+}
+
+function voiceFor(draft: Draft<Score>, ref: VoiceRef): Draft<Voice> {
+  if (ref.voice < 0 || ref.voice >= MAX_VOICES) {
+    throw new RangeError(`A staff has voices 0 to ${MAX_VOICES - 1}`)
+  }
+  const measure = staffMeasureAt(draft, ref)
+  while (measure.voices.length <= ref.voice) measure.voices.push({ events: [] })
+  const voice = measure.voices[ref.voice]
+  if (!voice) throw new RangeError(`No voice ${ref.voice}`)
+  return voice
+}
+
+// The one tuplet every one of these events is in, if there is one.
+function sharedTuplet(events: Event[]): Tuplet | undefined {
+  const first = events[0]?.duration.tuplet
+  if (!first) return undefined
+  const shared = events.every(
+    (event) =>
+      event.duration.tuplet?.actual === first.actual &&
+      event.duration.tuplet.normal === first.normal,
+  )
+  return shared ? first : undefined
+}
+
+// Rests for what is left of a shortened event. Inside a tuplet they are
+// rests of that tuplet, so the group still adds up.
+function fillerRests(
+  start: number,
+  length: number,
+  tuplet: Tuplet | undefined,
+): { rests: Event[]; remainder: number } {
+  if (tuplet) {
+    const unscaled = (length * tuplet.actual) / tuplet.normal
+    const split = splitSpan(0, unscaled)
+    if (Number.isInteger(unscaled) && split.remainder === 0) {
+      return {
+        rests: split.durations.map((duration) =>
+          rest({ ...duration, tuplet: { ...tuplet } }),
+        ),
+        remainder: 0,
+      }
+    }
+  }
+  const split = splitSpan(start, length)
+  return { rests: split.durations.map(rest), remainder: split.remainder }
+}
+
+// Puts events into a voice from a tick on, in place of what was there.
+// The tick is the start of an event, inside a rest, or at or past the
+// voice's end.
+function overwrite(
+  voice: Draft<Voice>,
+  tick: number,
+  length: number,
+  events: Event[],
+): void {
+  const starts = eventStarts(voice)
+  const startOf = (index: number) => starts[index] ?? 0
+  const end = startOf(voice.events.length)
+  if (tick >= end) {
+    voice.events.push(...restsFor(end, tick - end), ...events)
+    return
+  }
+  // The event the tick is in, and rests for the part of it before the
+  // tick when the tick is not at its start.
+  const first = starts.findLastIndex((start) => start <= tick)
+  const head = splitSpan(startOf(first), tick - startOf(first))
+  const isRest = voice.events[first]?.notes.length === 0
+  if (tick > startOf(first) && (!isRest || head.remainder > 0)) {
+    throw new RangeError(`Tick ${tick} is inside a note of the voice`)
+  }
+  let after = first
+  while (startOf(after) < tick + length && after < voice.events.length) {
+    after += 1
+  }
+  const removed = voice.events.slice(first, after)
+  const tuplet = sharedTuplet([...events, ...removed])
+  // When what is left can't be written as rests (the cut fell inside a
+  // tuplet), take in the events that follow until it can: that dissolves
+  // the tuplet group. If it never can, keep what fits of the first try.
+  const leftover = () => startOf(after) - (tick + length)
+  let filler = fillerRests(tick + length, leftover(), tuplet)
+  const firstTry = { filler, after }
+  while (filler.remainder > 0 && after < voice.events.length) {
+    after += 1
+    filler = fillerRests(tick + length, leftover(), undefined)
+  }
+  if (filler.remainder > 0) ({ filler, after } = firstTry)
+  voice.events.splice(
+    first,
+    after - first,
+    ...head.durations.map(rest),
+    ...events,
+    ...filler.rests,
+  )
+}
+
+// One event cut into the note values that fill a span, tied together.
+// What marks the event's start stays on its first piece, and what marks
+// its end on its last.
+function pieces(
+  event: Event,
+  durations: Duration[],
+  isStart: boolean,
+  isEnd: boolean,
+): Event[] {
+  return durations.map((duration, index) => {
+    const first = isStart && index === 0
+    const last = isEnd && index === durations.length - 1
+    const piece: Event = {
+      duration,
+      notes: event.notes.map((note) =>
+        last ? { ...note } : { ...note, tieToNext: true },
+      ),
+    }
+    if (first) {
+      if (event.articulations) piece.articulations = [...event.articulations]
+      if (event.dynamic) piece.dynamic = event.dynamic
+      if (event.chordSymbol) piece.chordSymbol = event.chordSymbol
+      if (event.lyrics) piece.lyrics = event.lyrics.map((l) => ({ ...l }))
+      if (event.slurStart) piece.slurStart = true
+    }
+    if (last && event.slurEnd) piece.slurEnd = true
+    return piece
+  })
+}
+
+// A cursor at or past the end of its measure moves to the start of the
+// next one. At the end of the score it stays, unless `extend` adds a
+// measure for it to move into.
+function settle(draft: Draft<Score>, cursor: Cursor, extend: boolean): Cursor {
+  const whole = measureTicks(measureMetaAt(draft, cursor.measure).time)
+  const voiceEnd = eventStarts(voiceFor(draft, cursor)).at(-1) ?? 0
+  // Inside an over-full voice the cursor is past the barline and stays.
+  if (cursor.tick < whole || cursor.tick < voiceEnd) return cursor
+  if (cursor.measure === draft.measures.length - 1) {
+    if (!extend) return cursor
+    appendMeasure(draft)
+  }
+  return { ...cursor, measure: cursor.measure + 1, tick: 0 }
+}
+
+function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
+  let remaining = durationTicks(event.duration)
+  let cursor = settle(draft, at, true)
+  let isStart = true
+  while (remaining > 0) {
+    const whole = measureTicks(measureMetaAt(draft, cursor.measure).time)
+    const room = whole - cursor.tick
+    // Past the barline of an over-full measure nothing is carried over.
+    const length = room > 0 ? Math.min(remaining, room) : remaining
+    const isEnd = length === remaining
+    const durations =
+      isStart && isEnd
+        ? [event.duration]
+        : splitSpan(cursor.tick, length).durations
+    overwrite(
+      voiceFor(draft, cursor),
+      cursor.tick,
+      length,
+      pieces(event, durations, isStart, isEnd),
+    )
+    remaining -= length
+    isStart = false
+    cursor = settle(
+      draft,
+      { ...cursor, tick: cursor.tick + length },
+      remaining > 0,
+    )
+  }
+  return cursor
+}
+
+// A run of tuplet events goes in as one piece and is never cut at a
+// barline: only the whole group ends on a tick that rests can follow.
+function writeTupletRun(draft: Draft<Score>, at: Cursor, run: Event[]): Cursor {
+  const cursor = settle(draft, at, true)
+  let length = 0
+  for (const event of run) length += durationTicks(event.duration)
+  overwrite(voiceFor(draft, cursor), cursor.tick, length, run)
+  return settle(draft, { ...cursor, tick: cursor.tick + length }, false)
+}
+
+// Writes events one after another from the cursor, and returns the score
+// with the cursor after the last of them.
+export function writeEvents(
+  score: Score,
+  at: Cursor,
+  events: Event[],
+): { score: Score; cursor: Cursor } {
+  let cursor = at
+  const written = produce(score, (draft) => {
+    let index = 0
+    while (index < events.length) {
+      const event = events[index]
+      if (!event) break
+      if (!event.duration.tuplet) {
+        cursor = writeOne(draft, cursor, event)
+        index += 1
+        continue
+      }
+      let runEnd = index + 1
+      while (
+        runEnd < events.length &&
+        sharedTuplet(events.slice(index, runEnd + 1))
+      ) {
+        runEnd += 1
+      }
+      cursor = writeTupletRun(draft, cursor, events.slice(index, runEnd))
+      index = runEnd
+    }
+  })
+  return { score: written, cursor }
+}

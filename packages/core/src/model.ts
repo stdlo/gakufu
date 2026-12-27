@@ -57,6 +57,10 @@ export type Staff = { measures: StaffMeasure[] }
 
 export type Instrument = 'piano' | 'recorder' | 'guitar'
 
+// The MIDI notes of a guitar's open strings in standard tuning, lowest
+// first.
+export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
+
 export type Part = {
   instrument: Instrument
   // A piano has two staves, the others one. Every staff has one measure

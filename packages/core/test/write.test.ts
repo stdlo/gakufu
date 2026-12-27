@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  newScore,
+  voiceAt,
+  writeEvents,
+  type Cursor,
+  type Duration,
+  type DurationBase,
+  type Event,
+  type Score,
+} from '../src/index.ts'
+
+function emptyScore(measures: number, beats = 4): Score {
+  return newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats, beatType: 4 },
+    measures,
+  })
+}
+
+function note(base: DurationBase, dots: 0 | 1 = 0, step: 'C' | 'G' = 'C') {
+  const event: Event = {
+    duration: { base, dots },
+    notes: [{ step, alter: 0, octave: 4 }],
+  }
+  return event
+}
+
+const START: Cursor = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+
+// 'C:quarter' for a note, 'r:half' for a rest, with '.' for a dot, '~'
+// for a tie to the next note, and '3' for a triplet.
+function describe(score: Score, measure: number, voice = 0): string[] {
+  return voiceAt(score, { ...START, measure, voice }).events.map((event) => {
+    const name = event.notes.map((n) => n.step).join('') || 'r'
+    const tie = event.notes.some((n) => n.tieToNext) ? '~' : ''
+    const triplet = event.duration.tuplet ? '3' : ''
+    const dots = '.'.repeat(event.duration.dots)
+    return `${name}:${event.duration.base}${dots}${triplet}${tie}`
+  })
+}
+
+test('a note written into an empty measure leaves rests for the remainder', () => {
+  const { score, cursor } = writeEvents(emptyScore(1), START, [note('quarter')])
+  assert.deepEqual(describe(score, 0), ['C:quarter', 'r:quarter', 'r:half'])
+  assert.deepEqual(cursor, { ...START, tick: 6720 })
+})
+
+test('notes typed one after another fill the measure in order', () => {
+  const { score, cursor } = writeEvents(emptyScore(2), START, [
+    note('quarter'),
+    note('quarter', 0, 'G'),
+    note('half'),
+  ])
+  assert.deepEqual(describe(score, 0), ['C:quarter', 'G:quarter', 'C:half'])
+  assert.deepEqual(cursor, { ...START, measure: 1, tick: 0 })
+})
+
+test('a note takes the place of what it covers and nothing after it moves', () => {
+  const filled = writeEvents(emptyScore(1), START, [
+    note('quarter'),
+    note('quarter'),
+    note('quarter'),
+    note('quarter', 0, 'G'),
+  ]).score
+  const { score } = writeEvents(filled, START, [note('half', 0, 'G')])
+  assert.deepEqual(describe(score, 0), ['G:half', 'C:quarter', 'G:quarter'])
+})
+
+test('a shorter note leaves a rest where the longer one was', () => {
+  const filled = writeEvents(emptyScore(1), START, [note('half')]).score
+  const { score } = writeEvents(filled, START, [note('eighth', 0, 'G')])
+  assert.deepEqual(describe(score, 0), [
+    'G:eighth',
+    'r:eighth',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a note that runs past the barline carries on in the next measure, tied', () => {
+  const at = { ...START, tick: 20160 }
+  const { score, cursor } = writeEvents(emptyScore(2), at, [note('half')])
+  assert.deepEqual(describe(score, 0), ['r:half', 'r:quarter', 'C:quarter~'])
+  assert.deepEqual(describe(score, 1), ['C:quarter', 'r:quarter', 'r:half'])
+  assert.deepEqual(cursor, { ...START, measure: 1, tick: 6720 })
+})
+
+test('writing past the last measure adds a measure with the same time', () => {
+  const at = { ...START, tick: 13440 }
+  const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])
+  assert.equal(score.measures.length, 2)
+  assert.deepEqual(score.measures[1], score.measures[0])
+  assert.deepEqual(describe(score, 0), ['r:half', 'C:quarter~'])
+  assert.deepEqual(describe(score, 1), ['C:quarter', 'r:quarter', 'r:quarter'])
+})
+
+test('the cursor waits at the end of the last measure without adding one', () => {
+  const { score, cursor } = writeEvents(emptyScore(1), START, [note('whole')])
+  assert.equal(score.measures.length, 1)
+  assert.deepEqual(cursor, { ...START, tick: 26880 })
+})
+
+test('a tied note keeps its lyric on its first piece only', () => {
+  const sung: Event = { ...note('half'), lyrics: [{ verse: 1, text: 'la' }] }
+  const at = { ...START, tick: 20160 }
+  const { score } = writeEvents(emptyScore(2), at, [sung])
+  const first = voiceAt(score, START).events[2]
+  const second = voiceAt(score, { ...START, measure: 1 }).events[0]
+  assert.deepEqual(first?.lyrics, [{ verse: 1, text: 'la' }])
+  assert.equal(second?.lyrics, undefined)
+})
+
+test('a triplet group written whole can have each rest replaced in turn', () => {
+  const triplet: Duration = {
+    base: 'eighth',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  }
+  const group: Event[] = [
+    { duration: triplet, notes: [{ step: 'C', alter: 0, octave: 4 }] },
+    { duration: triplet, notes: [] },
+    { duration: triplet, notes: [] },
+  ]
+  const started = writeEvents(emptyScore(1), START, group).score
+  assert.deepEqual(describe(started, 0), [
+    'C:eighth3',
+    'r:eighth3',
+    'r:eighth3',
+    'r:quarter',
+    'r:half',
+  ])
+  const second = { ...START, tick: 2240 }
+  const { score } = writeEvents(started, second, [
+    { duration: triplet, notes: [{ step: 'G', alter: 0, octave: 4 }] },
+  ])
+  assert.deepEqual(describe(score, 0), [
+    'C:eighth3',
+    'G:eighth3',
+    'r:eighth3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a plain note written over part of a triplet dissolves the triplet', () => {
+  const triplet: Duration = {
+    base: 'eighth',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  }
+  const pitch = { step: 'C', alter: 0, octave: 4 } as const
+  const started = writeEvents(emptyScore(1), START, [
+    { duration: triplet, notes: [pitch] },
+    { duration: triplet, notes: [pitch] },
+    { duration: triplet, notes: [pitch] },
+  ]).score
+  const { score } = writeEvents(started, START, [note('16th', 0, 'G')])
+  assert.deepEqual(describe(score, 0), [
+    'G:16th',
+    'r:16th',
+    'r:eighth',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a second voice starts with rests up to where its first note is typed', () => {
+  const at = { ...START, voice: 1, tick: 13440 }
+  const { score } = writeEvents(emptyScore(1), at, [note('quarter')])
+  assert.deepEqual(describe(score, 0, 1), ['r:half', 'C:quarter'])
+  assert.deepEqual(describe(score, 0, 0), ['r:whole'])
+})
+
+test('a cursor inside a note is refused', () => {
+  const filled = writeEvents(emptyScore(1), START, [note('half')]).score
+  const at = { ...START, tick: 6720 }
+  assert.throws(() => writeEvents(filled, at, [note('quarter')]), {
+    name: 'RangeError',
+  })
+})
+
+test('writing returns a new score and leaves the old one as it was', () => {
+  const before = emptyScore(2)
+  const { score } = writeEvents(before, START, [note('quarter')])
+  assert.deepEqual(describe(before, 0), ['r:whole'])
+  // The untouched measure is the same object, so nothing redraws it.
+  assert.equal(
+    score.parts[0]?.staves[0]?.measures[1],
+    before.parts[0]?.staves[0]?.measures[1],
+  )
+})

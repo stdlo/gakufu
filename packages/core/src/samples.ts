@@ -3,6 +3,7 @@
 
 import {
   SCHEMA_VERSION,
+  STANDARD_GUITAR_TUNING,
   type Duration,
   type DurationBase,
   type Event,
@@ -135,9 +136,6 @@ export function odeToJoy(): Score {
     ),
   }
 }
-
-// The open strings of a guitar in standard tuning, lowest first.
-export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
 
 type Fretted = [name: string, string: number, fret: number]
 
