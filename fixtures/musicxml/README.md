@@ -3,7 +3,7 @@
 Real scores the MusicXML tests import. Each file is as downloaded, under a shorter name.
 
 - CC0-1.0: from the [OpenScore Lieder Corpus](https://github.com/OpenScore/Lieder/blob/main/LICENSE.txt).
-- MIT: from [OpenEWLD](https://github.com/00sapo/OpenEWLD/blob/master/LICENSE).
+- MIT: from [OpenEWLD](https://github.com/00sapo/OpenEWLD/blob/master/LICENSE), whose licence is in `LICENSE-OpenEWLD.txt`.
 
 | File | Piece | Composer | Licence | Source |
 |---|---|---|---|---|
