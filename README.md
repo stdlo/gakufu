@@ -2,7 +2,7 @@
 
 A sheet music editor for one person who plays piano, recorder, and guitar. Gakufu (楽譜) is Japanese for sheet music.
 
-It writes new scores from the keyboard, imports MusicXML and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else: a script from `tools/pdf-to-score` run on your own computer, or the import service in `services/omr`.
+It writes new scores from the keyboard, imports MusicXML, MuseScore files, and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else: a script from `tools/pdf-to-score` run on your own computer, or the import service in `services/omr`.
 
 ## Working on it
 
@@ -32,13 +32,13 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 - `Ctrl+K`, then "Export MusicXML", writes the score for another program. It carries everything but the recorder's fingering system, which MusicXML has no place for.
 - A measure whose notes don't add up to its time signature gets a red bar over it. A pickup may be short, and so may the measure that makes a whole one with it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
 
-Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. `Ctrl+S` saves a copy of the open score as a Gakufu file, which "Open a file" in the library opens again, there or in another browser; the same button opens MusicXML from another program. In the library, the three dots on a score's row change its instrument, save a copy, export MusicXML, or delete it; an instrument change can be taken back from the row until the score is edited.
+Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. `Ctrl+S` saves a copy of the open score as a Gakufu file, which "Open a file" in the library opens again, there or in another browser; the same button opens MusicXML from another program and MuseScore's own `.mscz` and `.mscx` files, saved by MuseScore 3 or 4. An import opens with a report of what it left out or changed. In the library, the three dots on a score's row change its instrument, save a copy, export MusicXML, or delete it; an instrument change can be taken back from the row until the score is edited.
 
 Every push to `main` publishes the app with GitHub Pages, where it runs like anywhere else. Reading a PDF there takes the script that "Import PDF" links to: it writes an `.mxl` file and an `.omr` file beside the PDF, and "Open a file" takes both at once. A browser that has the app keeps its own copy, so a new version shows after one reload: the app says when one is ready.
 
 ## Layout
 
-- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML import and export, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML import and export, MuseScore import, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
 - `packages/render` draws a score with VexFlow, one SVG to a system, and says where each note is on the page. It redraws only the systems whose measures changed.
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API.
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
@@ -48,6 +48,7 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
+- `fixtures/musescore` holds MuseScore files and MuseScore's own MusicXML export of each, which must import as the same score. Its README says where each is from; `tools/verify/musescore.sh` makes them again.
 - `fixtures/expected` holds what MuseScore, music21, and Verovio make of the same scores, which the tests compare Gakufu's reading, playing, transposing, drawing, and chord names with. Its README says where Gakufu differs on purpose and what does not agree yet; `tools/verify` makes it again.
 
 Packages export their TypeScript source directly; nothing is built before it is used.

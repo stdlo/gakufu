@@ -199,6 +199,28 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
+test('a MuseScore file opens with its notes drawn and a report', async () => {
+  const { page, errors } = await openApp()
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musescore/version-4/auld-lang-syne.mscz',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByLabel('Import report').waitFor()
+  await page
+    .getByRole('heading', { name: 'Auld Lang Syne', level: 1 })
+    .waitFor()
+  assert.notEqual(await page.locator('.vf-notehead').count(), 0)
+  const score = await savedScore(page, 'Auld Lang Syne')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
+    { step: 'C', alter: 0, octave: 4 },
+  ])
+  assert.deepEqual(errors, [])
+})
+
 // Opens one of the two sample scores an empty library starts with.
 async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()

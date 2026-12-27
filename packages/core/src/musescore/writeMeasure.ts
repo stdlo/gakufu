@@ -1,0 +1,337 @@
+// Writes one measure of a part as MusicXML: its staves one after another,
+// and in each its voices, going back to where each thing stands.
+
+import { writeHarmony } from '../musicxml/harmony.ts'
+import type { Reporter } from '../musicxml/report.ts'
+import {
+  child,
+  childNumber,
+  childText,
+  descendants,
+  element,
+  type XmlElement,
+} from '../musicxml/xml.ts'
+import { chordSymbol } from './chordSymbol.ts'
+import {
+  chordShift,
+  writtenFifths,
+  type MuseScorePart,
+  type PartStaff,
+} from './part.ts'
+import {
+  isMeasureRepeat,
+  measureEnd,
+  type Placed,
+  type TimedMeasure,
+} from './timeline.ts'
+import {
+  barStyle,
+  plainText,
+  writeClef,
+  writeKey,
+  writeTime,
+} from './values.ts'
+import { writeChord } from './writeChord.ts'
+
+// What stands between the notes and the model has no place for, by the
+// MusicXML name the report knows it under.
+const DROPPED: Record<string, string> = {
+  Breath: 'breath-mark',
+  Capo: 'capo',
+  Expression: 'words',
+  Fermata: 'fermata',
+  FiguredBass: 'figured-bass',
+  PlayTechAnnotation: 'words',
+  RehearsalMark: 'rehearsal',
+  StaffText: 'words',
+  Symbol: 'symbol',
+  SystemText: 'words',
+  // Lines, by the type of their `Spanner`.
+  GradualTempoChange: 'words',
+  HairPin: 'wedge',
+  Ottava: 'octave-shift',
+  Pedal: 'pedal',
+  TextLine: 'dashes',
+  Trill: 'wavy-line',
+}
+
+// What says how a measure is drawn, or is read elsewhere.
+const READ_ELSEWHERE = ['Beam', 'LayoutBreak', 'StaffState', 'Volta']
+
+type Writer = {
+  part: MuseScorePart
+  staff: PartStaff
+  measure: number
+  reporter: Reporter
+  written: XmlElement[]
+  // The time in the measure that the next element written applies at.
+  tick: number
+}
+
+export function writeMeasure(
+  part: MuseScorePart,
+  index: number,
+  reporter: Reporter,
+): XmlElement {
+  const written: XmlElement[] = []
+  const measures = part.staves.flatMap(({ measures: all }) => all[index] ?? [])
+  const said = (name: string) =>
+    measures.flatMap(({ element: measure }) => child(measure, name) ?? [])[0]
+  const startsRepeat = said('startRepeat') !== undefined
+  written.push(...writeLeftBarline(part, index, startsRepeat))
+  let tick = 0
+  for (const staff of part.staves) {
+    const measure = staff.measures[index]
+    if (!measure) continue
+    const writer = { part, staff, measure: index, reporter, written, tick }
+    writeStaff(writer, measure)
+    tick = writer.tick
+  }
+  written.push(...writeRightBarline(part, index, said('endRepeat')))
+  return element(
+    'measure',
+    said('irregular') ? { implicit: 'yes' } : {},
+    written,
+  )
+}
+
+function writeStaff(writer: Writer, measure: TimedMeasure): void {
+  const end = measureEnd(measure)
+  measure.voices.forEach((voice, index) => {
+    for (const placed of voice) {
+      if (isMeasureRepeat(placed.element)) {
+        writer.written.push(measureRepeat())
+      } else if (childText(placed.element, 'durationType')) {
+        moveTo(writer, placed.tick)
+        writer.written.push(...writeChord({ ...writer, voice: index }, placed))
+        writer.tick += placed.ticks
+      } else {
+        writeBetweenNotes(writer, placed, end)
+      }
+    }
+  })
+  writer.written.push(...measure.element.children.flatMap(writeJump))
+}
+
+function moveTo(writer: Writer, tick: number): void {
+  const distance = tick - writer.tick
+  if (distance === 0) return
+  const name = distance > 0 ? 'forward' : 'backup'
+  writer.written.push(
+    element(name, {}, [element('duration', {}, Math.abs(distance))]),
+  )
+  writer.tick = tick
+}
+
+function measureRepeat(): XmlElement {
+  return element('attributes', {}, [
+    element('measure-style', {}, [
+      element('measure-repeat', { type: 'start' }),
+    ]),
+  ])
+}
+
+function writeBetweenNotes(writer: Writer, placed: Placed, end: number): void {
+  const { part, staff, measure } = writer
+  const { element: mark, tick } = placed
+  const point = { measure, tick }
+  const add = (...elements: XmlElement[]) => {
+    moveTo(writer, tick)
+    writer.written.push(...elements)
+  }
+  // Every staff of a part repeats its key and time.
+  const isFirstStaff = staff.number === 1
+  switch (mark.name) {
+    case 'Clef': {
+      // The clef that a line of music starts with is written again where it
+      // does, and there may be out of date.
+      const isRepeated = measure > 0 && childText(mark, 'isHeader') === '1'
+      if (isHidden(mark) || isRepeated) break
+      const name =
+        childText(mark, 'transposingClefType') ??
+        childText(mark, 'concertClefType')
+      add(element('attributes', {}, [writeClef(name ?? 'G', staff.number)]))
+      break
+    }
+    case 'KeySig':
+      if (isFirstStaff) {
+        add(
+          element('attributes', {}, [
+            writeKey(mark, writtenFifths(part, mark, point)),
+          ]),
+        )
+      }
+      break
+    case 'TimeSig':
+      // A staff may count another time than the rest, stretched to fit.
+      if (childText(mark, 'stretchN') !== childText(mark, 'stretchD')) {
+        writer.reporter.dropped('Times that only one staff is in', measure)
+      }
+      if (isFirstStaff) add(element('attributes', {}, [writeTime(mark)]))
+      break
+    case 'BarLine':
+      add(...writeBarStyle(mark, tick > 0 && tick < end - 1))
+      break
+    case 'Tempo':
+      add(...writeTempo(mark, staff.number))
+      break
+    case 'Dynamic':
+      // One that isn't shown is there only for how MuseScore plays it.
+      if (!isHidden(mark)) {
+        add(writeDirection(staff.number, writeDynamic(mark)))
+      }
+      break
+    case 'Harmony':
+      add(
+        writeHarmony(chordSymbol(mark, chordShift(part, point)), staff.number),
+      )
+      break
+    case 'FretDiagram': {
+      const harmony = child(mark, 'Harmony')
+      writer.reporter.dropped('Chord diagrams', measure)
+      if (harmony) {
+        writeBetweenNotes(writer, { ...placed, element: harmony }, end)
+      }
+      break
+    }
+    case 'InstrumentChange':
+      writer.reporter.dropped('Changes of instrument', measure)
+      break
+    case 'Spanner':
+      if (child(mark, 'next')) {
+        add(...droppedMark(writer, mark.attributes['type']))
+      }
+      break
+    default:
+      // The elements of a MuseScore file have a capital, and the settings of
+      // each a small letter.
+      if (/^[A-Z]/.test(mark.name)) add(...droppedMark(writer, mark.name))
+  }
+}
+
+function isHidden(mark: XmlElement): boolean {
+  return childText(mark, 'visible') === '0'
+}
+
+function droppedMark(
+  { staff, reporter, measure }: Writer,
+  name = '',
+): XmlElement[] {
+  if (READ_ELSEWHERE.includes(name)) return []
+  const known = DROPPED[name]
+  if (known) return [writeDirection(staff.number, element(known))]
+  reporter.dropped(`MuseScore "${name}" elements`, measure)
+  return []
+}
+
+function writeDirection(staff: number, mark: XmlElement): XmlElement {
+  return element('direction', {}, [
+    element('direction-type', {}, [mark]),
+    element('staff', {}, staff),
+  ])
+}
+
+// The file gives a tempo in quarter notes a second. Its text is a metronome
+// mark, which says the same again, or words, or both.
+function writeTempo(tempo: XmlElement, staff: number): XmlElement[] {
+  const beats = (childNumber(tempo, 'tempo') ?? 0) * 60
+  const hasWords = /\p{L}/u.test(plainText(child(tempo, 'text')))
+  return [
+    element('sound', { tempo: String(Math.round(beats * 100) / 100) }),
+    ...(hasWords ? [writeDirection(staff, element('words'))] : []),
+  ]
+}
+
+const DYNAMIC =
+  /^(?:p{1,6}|f{1,6}|m[pf]|[rs]f|[rs]fz|sffz|sfpp?|sfzp|fp|fz|pf|n)$/
+
+// The letters a dynamic is drawn with, by their code in the music font and
+// by their name.
+const DYNAMIC_LETTERS: Record<string, string> = {
+  '\ue520': 'p',
+  '\ue521': 'm',
+  '\ue522': 'f',
+  '\ue524': 's',
+  '\ue525': 'z',
+  dynamicPiano: 'p',
+  dynamicMezzo: 'm',
+  dynamicForte: 'f',
+  dynamicSforzando: 's',
+  dynamicZ: 'z',
+}
+
+// A dynamic with words beside it, such as "p espress.", has no name in the
+// file, and is told by the letters in its text.
+function writeDynamic(dynamic: XmlElement): XmlElement {
+  const name = childText(dynamic, 'subtype') ?? ''
+  const text = child(dynamic, 'text')
+  const signs = text
+    ? [...plainText(text), ...descendants(text, 'sym').map((sym) => sym.text)]
+    : []
+  const spelled = signs.map((sign) => DYNAMIC_LETTERS[sign] ?? '').join('')
+  const mark = [name, spelled].find((candidate) => DYNAMIC.test(candidate))
+  return element('dynamics', {}, [element(mark ?? 'other-dynamics')])
+}
+
+function writeBarStyle(barLine: XmlElement, isInside: boolean): XmlElement[] {
+  const style = barStyle(barLine)
+  if (!isInside && !style) return []
+  return [
+    element('barline', { location: isInside ? 'middle' : 'right' }, [
+      ...(style ? [element('bar-style', {}, style)] : []),
+    ]),
+  ]
+}
+
+function writeJump(mark: XmlElement): XmlElement[] {
+  if (mark.name === 'Jump') return [element('sound', { dacapo: 'yes' })]
+  if (mark.name !== 'Marker') return []
+  const label = childText(mark, 'label') ?? ''
+  if (label.includes('segno')) return [writeDirection(1, element('segno'))]
+  // `coda` alone is the place to jump from, which says "To Coda".
+  return /codab|varcoda|codetta/.test(label)
+    ? [writeDirection(1, element('coda'))]
+    : [element('sound', { fine: 'yes' })]
+}
+
+function writeLeftBarline(
+  part: MuseScorePart,
+  index: number,
+  startsRepeat: boolean,
+): XmlElement[] {
+  const ending = part.endings.find(({ from }) => from.measure === index)
+  if (!ending && !startsRepeat) return []
+  const number = childText(ending?.element, 'endings') ?? ''
+  return [
+    element('barline', { location: 'left' }, [
+      ...(ending ? [element('ending', { type: 'start', number })] : []),
+      ...(startsRepeat ? [element('repeat', { direction: 'forward' })] : []),
+    ]),
+  ]
+}
+
+function writeRightBarline(
+  part: MuseScorePart,
+  index: number,
+  endRepeat: XmlElement | undefined,
+): XmlElement[] {
+  // An ending goes on to the start of the measure after its last one, or to
+  // the end of the score.
+  const isEndingOver = part.endings.some(
+    ({ to }) => (to.tick > 0 ? to.measure : to.measure - 1) === index,
+  )
+  if (!isEndingOver && !endRepeat) return []
+  return [
+    element('barline', { location: 'right' }, [
+      ...(isEndingOver ? [element('ending', { type: 'stop' })] : []),
+      ...(endRepeat
+        ? [
+            element('repeat', {
+              direction: 'backward',
+              times: endRepeat.text.trim(),
+            }),
+          ]
+        : []),
+    ]),
+  ]
+}

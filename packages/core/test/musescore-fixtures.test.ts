@@ -1,0 +1,128 @@
+// The MuseScore importer against MuseScore itself: every file in
+// fixtures/musescore must give the score that importing MuseScore's own
+// MusicXML export of the same file gives.
+
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename, extname } from 'node:path'
+import { describe, test } from 'node:test'
+import {
+  importMuseScore,
+  importMusicXml,
+  readMscz,
+  readMxl,
+} from '../src/index.ts'
+
+const FIXTURES = new URL('../../../fixtures/musescore/', import.meta.url)
+
+function importFixture(file: string) {
+  const bytes = readFileSync(new URL(file, FIXTURES))
+  return importMuseScore(
+    extname(file) === '.mscz' ? readMscz(bytes) : { mscx: bytes.toString() },
+    'test',
+  )
+}
+
+function importExport(file: string) {
+  const name = file.replace(/\.msc[xz]$/, '.mxl')
+  return importMusicXml(readMxl(readFileSync(new URL(name, FIXTURES))), 'test')
+}
+
+type Difference = { at: string; file: unknown; musicXml: unknown }
+
+// Every place where two scores differ, down to single values.
+function differences(file: unknown, musicXml: unknown, at = ''): Difference[] {
+  if (!isObject(file) || !isObject(musicXml)) {
+    return Object.is(file, musicXml) ? [] : [{ at, file, musicXml }]
+  }
+  const names = new Set([...Object.keys(file), ...Object.keys(musicXml)])
+  return [...names].flatMap((name) =>
+    differences(file[name], musicXml[name], at ? `${at}.${name}` : name),
+  )
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+// Where the two are not the same, and why. What the MuseScore file gives is
+// right in each but the last.
+const KNOWN: Record<string, Difference[]> = {
+  // MuseScore's kind of chord for a 7sus4 or a 69 is a plainer one with
+  // notes added, which makes another name.
+  'chord-names': [
+    change('parts.0.staves.0.measures.5.voices.0.events.2.chordSymbol', {
+      file: 'C69',
+      musicXml: 'C6add9',
+    }),
+    change('parts.0.staves.0.measures.5.voices.0.events.3.chordSymbol', {
+      file: 'C7sus4',
+      musicXml: 'Csus4add7',
+    }),
+  ],
+  // The name of an Italian sixth chord is left out of the MusicXML.
+  '71b-Chordnames-Kinds': [
+    change('parts.0.staves.0.measures.2.voices.0.events.3.chordSymbol', {
+      file: 'CItalian',
+      musicXml: 'C',
+    }),
+  ],
+  // The strings of a guitar without tablature are left out of the MusicXML.
+  'guitar-in-drop-d': [change('parts.0.tuning.0', { file: 38, musicXml: 40 })],
+  // The MusicXML gives the transposition of a new instrument after its key,
+  // and leaves it out for one that does not transpose, so the flute's notes
+  // and the keys are read as if they were still the clarinet's.
+  'instrument-change': [
+    change(`${lateNotes(2, 0)}.step`, { file: 'C', musicXml: 'A' }),
+    change(`${lateNotes(2, 0)}.octave`, { file: 4, musicXml: 3 }),
+    change(`${lateNotes(2, 1)}.step`, { file: 'D', musicXml: 'B' }),
+    change(`${lateNotes(2, 1)}.octave`, { file: 4, musicXml: 3 }),
+    change(`${lateNotes(3, 0)}.step`, { file: 'F', musicXml: 'D' }),
+    change(`${lateNotes(3, 1)}.step`, { file: 'G', musicXml: 'E' }),
+    change('measures.1.key.fifths', { file: 0, musicXml: -5 }),
+    change('measures.2.key.fifths', { file: 0, musicXml: 3 }),
+    change('measures.3.key.fifths', { file: 1, musicXml: 4 }),
+  ],
+  // This dynamic stands between two notes at the end of a measure, where the
+  // model has no place for it, and the report says so. MuseScore rounds its
+  // place in the MusicXML to the start of the measure.
+  '43e-Multistaff-ClefDynamics': [
+    change('parts.0.staves.0.measures.0.voices.0.events.0.dynamic', {
+      file: undefined,
+      musicXml: 'p',
+    }),
+  ],
+}
+
+function change(at: string, values: Omit<Difference, 'at'>): Difference {
+  return { at, ...values }
+}
+
+function lateNotes(measure: number, event: number): string {
+  return `parts.0.staves.0.measures.${measure}.voices.0.events.${event}.notes.0`
+}
+
+for (const folder of ['version-3', 'version-4', 'downloaded']) {
+  describe(`${folder} files are the score MuseScore exports`, () => {
+    const files = readdirSync(new URL(folder, FIXTURES)).filter((name) =>
+      /\.msc[xz]$/.test(name),
+    )
+    for (const name of files) {
+      const file = `${folder}/${name}`
+      const title = basename(file, extname(file))
+      test(title, () => {
+        const { score, report } = importFixture(file)
+        assert.deepEqual(
+          differences(score, importExport(file).score),
+          KNOWN[title] ?? [],
+        )
+        // The report calls things by what they are, and never by a MusicXML
+        // name, which the file doesn't have.
+        assert.deepEqual(
+          report.items.filter(({ what }) => what.startsWith('MusicXML "')),
+          [],
+        )
+      })
+    }
+  })
+}
