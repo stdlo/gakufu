@@ -6,24 +6,40 @@ export type Line = { first: number; count: number }
 // line is narrower by what it starts with (a clef and a key signature,
 // which depend on its first measure); a measure wider than a whole line
 // gets a line to itself.
+//
+// `keep` is how the score was broken before. A line that still starts at
+// the same measure and still fits keeps its measures, so an edit that
+// narrows or widens one measure doesn't shift every line after it. The
+// last line is always filled afresh, since measures are added there.
 export function breakLines(
   widths: number[],
   lineWidth: number,
   lineStart: (first: number) => number,
+  keep: Line[] = [],
 ): Line[] {
+  const kept = new Map(
+    keep.slice(0, -1).map((line) => [line.first, line.count]),
+  )
+  const widthOf = (first: number, count: number) =>
+    widths.slice(first, first + count).reduce((sum, width) => sum + width, 0)
   const lines: Line[] = []
   let first = 0
-  let used = lineStart(0)
-  widths.forEach((width, index) => {
-    if (index > first && used + width > lineWidth) {
-      lines.push({ first, count: index - first })
-      first = index
-      used = lineStart(index)
+  while (first < widths.length) {
+    const room = lineWidth - lineStart(first)
+    const before = kept.get(first)
+    let count = 1
+    if (before !== undefined && widthOf(first, before) <= room) {
+      count = before
+    } else {
+      while (
+        first + count < widths.length &&
+        widthOf(first, count + 1) <= room
+      ) {
+        count += 1
+      }
     }
-    used += width
-  })
-  if (widths.length > first) {
-    lines.push({ first, count: widths.length - first })
+    lines.push({ first, count })
+    first += count
   }
   return lines
 }

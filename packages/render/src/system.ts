@@ -27,6 +27,7 @@ import {
   type StaveNote,
   type Voice,
 } from 'vexflow/bravura'
+import type { Line } from './breakLines.ts'
 import {
   engraveStaff,
   keyName,
@@ -85,6 +86,8 @@ export type MeasureGeometry = {
 export type SystemGeometry = { height: number; measures: MeasureGeometry[] }
 
 export type SystemPlan = {
+  // The measures on the system, and the width each is drawn at.
+  line: Line
   first: number
   widths: number[]
   rows: StaffRows[]
@@ -138,7 +141,15 @@ export function planSystem(
       tabTops.push(undefined)
     }
   })
-  return { first, widths, rows, tops, tabTops, height: y + SYSTEM_GAP }
+  return {
+    line: { first, count: widths.length },
+    first,
+    widths,
+    rows,
+    tops,
+    tabTops,
+    height: y + SYSTEM_GAP,
+  }
 }
 
 function sameKey(a: MeasureMeta, b: MeasureMeta | undefined): boolean {

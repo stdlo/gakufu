@@ -41,3 +41,26 @@ test('a line that starts with a wide key signature holds fewer measures', () => 
     { first: 4, count: 1 },
   ])
 })
+
+test('lines that still fit keep their measures when one measure changes width', () => {
+  const before = breakLines([200, 200, 200, 200, 200, 200], 500, () => 50)
+  assert.deepEqual(before, [
+    { first: 0, count: 2 },
+    { first: 2, count: 2 },
+    { first: 4, count: 2 },
+  ])
+  // The first measure shrank enough for a third to fit beside it, which
+  // would shift every line: the lines stay as they were.
+  const after = breakLines([40, 200, 200, 200, 200, 200], 500, () => 50, before)
+  assert.deepEqual(after, before)
+})
+
+test('a line that no longer fits is broken again, and the rest follow', () => {
+  const before = breakLines([200, 200, 200, 200], 500, () => 50)
+  const after = breakLines([200, 300, 200, 200], 500, () => 50, before)
+  assert.deepEqual(after, [
+    { first: 0, count: 1 },
+    { first: 1, count: 1 },
+    { first: 2, count: 2 },
+  ])
+})

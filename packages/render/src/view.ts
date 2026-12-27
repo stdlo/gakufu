@@ -71,6 +71,7 @@ export class ScoreView {
   private readonly root: HTMLElement
   private score: Score | undefined
   private systems: System[] = []
+  private width = 0
   // Each measure's width, kept while everything that decides it is the
   // same objects. It is kept under the measure's own notes, so measures
   // that only moved along the score keep theirs.
@@ -143,8 +144,15 @@ export class ScoreView {
     this.score = score
     const lineWidth = width - SYSTEM_INDENT - 2
     const widths = score.measures.map((_, index) => this.widthOf(score, index))
-    const lines = breakLines(widths, lineWidth, (first) =>
-      this.startWidth(score, first),
+    // At the same width, lines that still fit stay as they are.
+    const keep =
+      width === this.width ? this.systems.map(({ plan }) => plan.line) : []
+    this.width = width
+    const lines = breakLines(
+      widths,
+      lineWidth,
+      (first) => this.startWidth(score, first),
+      keep,
     )
     const systems = lines.map((line, n) => {
       const own = widths.slice(line.first, line.first + line.count)
