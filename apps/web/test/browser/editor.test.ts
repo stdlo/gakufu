@@ -516,6 +516,45 @@ test('a whole measure selected with M is fingered note by note for guitar and re
   assert.deepEqual(errors, [])
 })
 
+test('a double click on a note selects its whole measure', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  // The selection's overlay lies over the notes, so the click is made at
+  // the note's place whatever is on top.
+  await page.locator('.systems .vf-notehead').nth(2).dblclick({ force: true })
+  await page
+    .getByRole('img', {
+      name: 'Tablature: string 1 fret 0, string 1 fret 0, string 1 fret 1, string 1 fret 3',
+    })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the speed slider says how fast the score will play', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const speed = page.getByRole('slider', { name: 'Playback speed' })
+  assert.equal(await speed.inputValue(), '1')
+  await speed.fill('0.6')
+  await page.getByText('60%', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the Transpose button moves the whole piece and its key', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await page.getByRole('button', { name: 'Up a tone' }).click()
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
+    { step: 'F', alter: 1, octave: 4 },
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a score saved as a Gakufu file opens again as a second score', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')

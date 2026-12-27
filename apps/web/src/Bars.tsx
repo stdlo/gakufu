@@ -1,4 +1,5 @@
 import { eventAt, measureNumbers, type DurationBase } from '@gakufu/core'
+import { useState } from 'react'
 import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
@@ -72,6 +73,8 @@ export function TopBar(props: {
   playing: boolean
   sidePanel: boolean
 }) {
+  // The speed the slider shows. Each score opens at its own tempo.
+  const [speed, setSpeedShown] = useState(1)
   const { run } = props
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
@@ -119,20 +122,22 @@ export function TopBar(props: {
       />
       <label className="speed" title="How fast the score plays">
         <span>Speed</span>
-        <select
+        <input
+          type="range"
           aria-label="Playback speed"
-          defaultValue="1"
+          min="0.4"
+          max="1.5"
+          step="0.05"
+          value={speed}
           onChange={(event) => {
-            setSpeed(Number(event.target.value))
-            // The keyboard goes back to the score once a speed is picked.
-            event.target.blur()
+            const chosen = Number(event.target.value)
+            setSpeedShown(chosen)
+            setSpeed(chosen)
           }}
-        >
-          <option value="0.5">50%</option>
-          <option value="0.75">75%</option>
-          <option value="1">100%</option>
-          <option value="1.25">125%</option>
-        </select>
+          // The keyboard goes back to the score once a speed is picked.
+          onPointerUp={(event) => event.currentTarget.blur()}
+        />
+        <output>{Math.round(speed * 100)}%</output>
       </label>
       <Tool
         id="panel"
@@ -227,9 +232,39 @@ export function EditBar(props: { run: Run }) {
         <Tool id="chord" run={run} text="Chord" />
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
       </div>
+      <div className="group">
+        <button className="tool" popoverTarget="transpose">
+          Transpose
+        </button>
+      </div>
+      <div id="transpose" popover="auto" className="transpose">
+        <h2>Transpose</h2>
+        <p>
+          The whole piece with its key signatures, or only the selected notes
+          when more than one is selected.
+        </p>
+        {TRANSPOSITIONS.map(([semitones, name]) => (
+          <div key={semitones} className="segmented">
+            <Tool
+              id={`transpose-${semitones}`}
+              run={run}
+              text={`Down ${name}`}
+            />
+            <Tool id={`transpose+${semitones}`} run={run} text={`Up ${name}`} />
+          </div>
+        ))}
+        <p>Other distances are in the command list: type "transpose".</p>
+      </div>
     </div>
   )
 }
+
+// The distances the Transpose button offers, in semitones.
+const TRANSPOSITIONS: [number, string][] = [
+  [1, 'a semitone'],
+  [2, 'a tone'],
+  [12, 'an octave'],
+]
 
 const HINTS = {
   view: 'Viewing · Space plays from the selected note · E edits · ? every key',

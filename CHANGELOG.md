@@ -45,7 +45,10 @@
 - A part's instrument can be changed between piano, recorder, and guitar, from the editor's commands or the library.
 - Each score in the library has a menu: change its instrument, save a copy, export MusicXML or MIDI, or delete it.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
-- The playback speed control says what it is.
+- The playback speed is a slider that says its percentage.
+- A Transpose button while editing, for a semitone, a tone, or an octave up or down.
+- A double click on a note selects its measure.
+- A recorder's notes start with the tongue and leave a breath before the next, where they ran together as one held tone.
 - Keys for writing without the mouse: `H` and `L` go from note to note, `J` and `K` from staff to staff, `Shift+J` and `Shift+K` move a note, `[` and `]` go by measure, `I` starts note entry, `U` undoes, `O` stacks typed, clicked, and picked notes into a chord, `Shift+T` shows a guitar's tablature, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.
 - The app's name in the library turns to 楽譜 and back at a click.
 - A script downloaded from "Import PDF" in the installed app is the script: the app's offline copy used to answer the download with its own page.

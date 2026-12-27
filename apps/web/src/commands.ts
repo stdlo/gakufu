@@ -416,6 +416,7 @@ export const COMMANDS: Command[] = [
   },
   ...[1, 2, 3, 4, 5, 6, 12].flatMap((semitones) =>
     [1, -1].map((direction) => ({
+      id: `transpose${direction > 0 ? '+' : '-'}${semitones}`,
       title:
         semitones === 12
           ? `Transpose ${direction > 0 ? 'up' : 'down'} an octave`

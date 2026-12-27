@@ -9,7 +9,13 @@ import {
 } from '@gakufu/core'
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { apply, select, selected, type Editor } from './editor.ts'
+import {
+  apply,
+  select,
+  selectMeasure,
+  selected,
+  type Editor,
+} from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { SCORE_SCALE, useSettings } from './settings.ts'
@@ -171,7 +177,7 @@ export function ScoreSurface(props: {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  function hitAt(event: React.PointerEvent): Hit | undefined {
+  function hitAt(event: React.MouseEvent): Hit | undefined {
     const root = systems.current
     if (!root) return undefined
     const rect = root.getBoundingClientRect()
@@ -202,6 +208,14 @@ export function ScoreSurface(props: {
     }
     const ref = refAt(hit, undefined)
     if (ref) update((current) => select(current, ref, event.shiftKey))
+  }
+
+  // A double click selects the whole measure of the note under it.
+  function onDoubleClick(event: React.MouseEvent) {
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    if (!ref || getEditor().mode === 'entry') return
+    update((current) => selectMeasure(select(current, ref)))
   }
 
   function onPointerMove(event: React.PointerEvent) {
@@ -242,6 +256,7 @@ export function ScoreSurface(props: {
         <div
           className={mode === 'entry' ? 'music entry' : 'music'}
           onPointerDown={onPointerDown}
+          onDoubleClick={onDoubleClick}
           onPointerMove={onPointerMove}
           onPointerLeave={() => {
             if (ghost.current) ghost.current.hidden = true

@@ -528,7 +528,7 @@ button[aria-pressed='true'] {
   fill: var(--accent-soft);
 }
 
-/* The playback speed, named so its percentages aren't taken for a zoom. */
+/* The playback speed, named so its percentage isn't taken for a zoom. */
 .speed {
   display: flex;
   align-items: center;
@@ -537,9 +537,50 @@ button[aria-pressed='true'] {
   font-size: 0.85rem;
 }
 
-.speed select {
+.speed input {
+  width: 96px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  accent-color: var(--accent);
+}
+
+.speed output {
+  min-width: 3.2em;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Transposing, in a popover under the editing bar. */
+.transpose {
+  position: fixed;
+  inset: auto;
+  top: 98px;
+  right: 10px;
+  width: min(320px, 94vw);
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.transpose p {
+  margin: 6px 0 10px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.transpose .segmented {
+  display: flex;
+  margin-bottom: 6px;
+}
+
+.transpose .segmented .tool {
+  flex: 1;
 }
 
 @media (max-width: 800px) {
@@ -555,8 +596,8 @@ button[aria-pressed='true'] {
     display: none;
   }
 
-  .bar.top select {
-    padding: 0 4px;
+  .speed input {
+    width: 64px;
   }
 
   .source {

@@ -103,6 +103,18 @@ test('playback stops by itself at the end and goes back to the start', async () 
   assert.equal(seen.position, 0)
 })
 
+test('a recorder takes a breath between two notes, and a piano rings on', async (t) => {
+  const { page } = await openPage()
+  const recorder = await page.evaluate(() =>
+    window.playback.renderRun('recorder'),
+  )
+  const piano = await page.evaluate(() => window.playback.renderRun('piano'))
+  t.diagnostic(JSON.stringify({ recorder, piano }))
+  // Just before the second note, the first has all but stopped.
+  assert.ok(recorder.join < recorder.held * 0.25)
+  assert.ok(piano.join > piano.held * 0.5)
+})
+
 for (const instrument of ['piano', 'recorder', 'guitar'] as const) {
   test(`a ${instrument} note holds and is let go without a click`, async (t) => {
     const { page } = await openPage()

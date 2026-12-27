@@ -75,7 +75,28 @@ async function render(instrument: Instrument, midis: number[]) {
   }
 }
 
-const page = { player, observe, render }
+function loudnessOf(samples: Float32Array): number {
+  const squares = samples.reduce((sum, value) => sum + value * value, 0)
+  return Math.sqrt(squares / samples.length)
+}
+
+// Renders two notes of half a second, one straight after the other, and
+// says how loud the first is while it holds and how loud the join is.
+async function renderRun(instrument: Instrument) {
+  const context = new OfflineAudioContext(1, 2 * 44100, 44100)
+  const master = createMaster(context)
+  startVoice(context, master, { instrument, midi: 72, start: 0.1, end: 0.6 })
+  startVoice(context, master, { instrument, midi: 74, start: 0.6, end: 1.1 })
+  const samples = (await context.startRendering()).getChannelData(0)
+  const between = (from: number, to: number) =>
+    samples.subarray(from * 44100, to * 44100)
+  return {
+    held: loudnessOf(between(0.3, 0.5)),
+    join: loudnessOf(between(0.585, 0.6)),
+  }
+}
+
+const page = { player, observe, render, renderRun }
 
 declare global {
   interface Window {

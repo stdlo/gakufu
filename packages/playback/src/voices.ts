@@ -5,8 +5,9 @@ import type { Instrument } from '@gakufu/core'
 
 // A note given to the audio graph.
 export type Voice = {
-  // Lets the note go at a time, in place of the end it had. It has no
-  // effect on a note that has already been let go.
+  // Gives the note a new written end, in place of the one it had. A wind
+  // note is let go a breath before it. It has no effect on a note that
+  // has already been let go.
   releaseAt: (time: number) => void
   // Drops a note that hasn't started.
   cancel: () => void
@@ -17,7 +18,13 @@ type Tone = { sources: AudioScheduledSourceNode[]; output: AudioNode }
 type Timbre = {
   tone: (context: BaseAudioContext, frequency: number, start: number) => Tone
   releaseSeconds: number
+  // How long before its written end a note is let go, at most: the
+  // breath a wind player takes between notes. A string rings on.
+  breathSeconds: number
 }
+
+// A short note gives up no more of its length than this to the breath.
+const MOST_BREATH = 0.2
 
 function gainNode(context: BaseAudioContext, value: number): GainNode {
   return new GainNode(context, { gain: value })
@@ -103,7 +110,26 @@ function breath(context: BaseAudioContext): AudioBufferSourceNode {
   return new AudioBufferSourceNode(context, { buffer, loop: true })
 }
 
-// A nearly pure tone that holds, with a little breath noise around it.
+// A recorder's tone is mostly its fundamental, with a little of the
+// octave and of the twelfth above it.
+const RECORDER_HARMONICS = [0, 1, 0.28, 0.14, 0.04]
+const recorderWaves = new WeakMap<BaseAudioContext, PeriodicWave>()
+
+function recorderWave(context: BaseAudioContext): PeriodicWave {
+  const made =
+    recorderWaves.get(context) ??
+    new PeriodicWave(context, {
+      real: RECORDER_HARMONICS.map(() => 0),
+      imag: RECORDER_HARMONICS,
+    })
+  recorderWaves.set(context, made)
+  return made
+}
+
+// A held tone that the tongue starts: the breath arrives fast and a
+// little too strong, the pitch comes up to the note with it, and a puff
+// of air marks the start, which is most of what tells one note from the
+// next.
 function recorderTone(
   context: BaseAudioContext,
   frequency: number,
@@ -111,21 +137,36 @@ function recorderTone(
 ): Tone {
   const output = gainNode(context, 0)
   output.gain.setValueAtTime(0, start)
-  output.gain.linearRampToValueAtTime(0.2, start + 0.04)
-  const pipe = new OscillatorNode(context, { type: 'triangle', frequency })
+  output.gain.linearRampToValueAtTime(0.24, start + 0.025)
+  output.gain.setTargetAtTime(0.17, start + 0.025, 0.06)
+  const pipe = new OscillatorNode(context, {
+    frequency,
+    periodicWave: recorderWave(context),
+  })
+  pipe.detune.setValueAtTime(-20, start)
+  pipe.detune.setTargetAtTime(0, start, 0.02)
   pipe.connect(output)
+  const puff = gainNode(context, 0)
+  puff.gain.setValueAtTime(0.7, start)
+  puff.gain.setTargetAtTime(0.1, start, 0.03)
   const air = breath(context)
   air
-    .connect(new BiquadFilterNode(context, { type: 'bandpass', frequency }))
-    .connect(gainNode(context, 0.15))
+    .connect(
+      new BiquadFilterNode(context, {
+        type: 'bandpass',
+        frequency: frequency * 2,
+        Q: 2,
+      }),
+    )
+    .connect(puff)
     .connect(output)
   return { sources: [pipe, air], output }
 }
 
 const TIMBRES: Record<Instrument, Timbre> = {
-  piano: { tone: pianoTone, releaseSeconds: 0.15 },
-  recorder: { tone: recorderTone, releaseSeconds: 0.06 },
-  guitar: { tone: guitarTone, releaseSeconds: 0.2 },
+  piano: { tone: pianoTone, releaseSeconds: 0.15, breathSeconds: 0 },
+  recorder: { tone: recorderTone, releaseSeconds: 0.05, breathSeconds: 0.07 },
+  guitar: { tone: guitarTone, releaseSeconds: 0.2, breathSeconds: 0 },
 }
 
 function frequencyOf(midi: number): number {
@@ -137,7 +178,7 @@ export function startVoice(
   destination: AudioNode,
   note: { instrument: Instrument; midi: number; start: number; end: number },
 ): Voice {
-  const { tone, releaseSeconds } = TIMBRES[note.instrument]
+  const { tone, releaseSeconds, breathSeconds } = TIMBRES[note.instrument]
   const { sources, output } = tone(context, frequencyOf(note.midi), note.start)
   // The release has a gain of its own, so it fades from wherever the
   // attack or the decay has got to.
@@ -148,7 +189,8 @@ export function startVoice(
   let end = Infinity
   const releaseAt = (time: number) => {
     if (end <= context.currentTime) return
-    end = time
+    const breath = Math.min(breathSeconds, (time - note.start) * MOST_BREATH)
+    end = time - breath
     release.gain.cancelScheduledValues(0)
     release.gain.setValueAtTime(1, end)
     release.gain.linearRampToValueAtTime(0, end + releaseSeconds)
