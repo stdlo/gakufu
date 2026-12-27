@@ -539,6 +539,74 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   assert.deepEqual(errors, [])
 })
 
+test('a score exported as MIDI, from the library or the editor, opens again as a score', async () => {
+  const { page, errors } = await openApp()
+  const [fromLibrary] = await Promise.all([
+    page.waitForEvent('download'),
+    (async () => {
+      await page
+        .getByRole('button', { name: 'More for Study in A minor' })
+        .click()
+      await page.getByRole('menuitem', { name: 'Export MIDI' }).click()
+    })(),
+  ])
+  assert.equal(fromLibrary.suggestedFilename(), 'Study in A minor.mid')
+
+  await newRecorderScore(page, 'Whistled')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a', '6', 'b']) await page.keyboard.press(key)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('Export MIDI')
+  const [fromEditor] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Enter'),
+  ])
+  assert.equal(fromEditor.suggestedFilename(), 'Whistled.mid')
+
+  // The first is deleted, so the only one of its name is the one opened.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Whistled' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Really delete?' }).click()
+  await page
+    .getByRole('link', { name: /^Whistled/ })
+    .waitFor({ state: 'detached' })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Whistled.mid',
+    mimeType: 'audio/midi',
+    buffer: await readFile(await fromEditor.path()),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const opened = await savedScore(page, 'Whistled')
+  assert.equal(opened.parts[0]?.instrument, 'recorder')
+  assert.deepEqual(
+    firstVoice(opened, 0)?.map((event) => [
+      event.notes.map((note) => `${note.step}${note.octave}`).join(),
+      event.duration.base,
+    ]),
+    [
+      ['G5', 'quarter'],
+      ['A5', 'quarter'],
+      ['B5', 'half'],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI file that was cut off is refused in words', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'half.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd\0\0\0\x06\0\0'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'half.mid could not be opened: The MIDI file stops too early. It may have been cut off.',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('the save key saves a copy while a lyric is being typed', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')

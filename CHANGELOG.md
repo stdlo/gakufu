@@ -7,6 +7,7 @@
 - Transposing the whole score with its key signatures, or the selected notes.
 - Importing MusicXML (`.musicxml` and `.mxl`) with a report of what was dropped or changed, and exporting it.
 - Opening MuseScore's own files (`.mscz` and `.mscx`), saved by MuseScore 3 or 4, with the same report.
+- Exporting a score as a MIDI file, with its repeats written out as they are played.
 - Opening a MIDI file as a score, with a report of how its notes were moved to fit the page and what was dropped.
 - Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
 - Turning a PDF into a score on your own computer, with a script for Windows, Mac, Linux, or WSL that "Import PDF" links to.
@@ -42,7 +43,7 @@
 - An import keeps later notes in time after a whole rest in a short measure, a duplet, or empty time.
 - Chords are named from how their notes are spelled, and maj7#5 is known.
 - A part's instrument can be changed between piano, recorder, and guitar, from the editor's commands or the library.
-- Each score in the library has a menu: change its instrument, save a copy, export MusicXML, or delete it.
+- Each score in the library has a menu: change its instrument, save a copy, export MusicXML or MIDI, or delete it.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
 - The playback speed control says what it is.
 - Keys for writing without the mouse: `H` and `L` go from note to note, `J` and `K` from staff to staff, `Shift+J` and `Shift+K` move a note, `[` and `]` go by measure, `I` starts note entry, `U` undoes, `O` stacks typed, clicked, and picked notes into a chord, `Shift+T` shows a guitar's tablature, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.

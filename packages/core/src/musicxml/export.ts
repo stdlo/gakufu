@@ -68,7 +68,7 @@ function describePart(part: Part, index: number): XmlElement {
 
 // The name, MusicXML sound, and General MIDI program (counted from 1) of
 // a part's instrument.
-function instrumentOf(part: Part): {
+export function instrumentOf(part: Part): {
   name: string
   sound: string
   program: number

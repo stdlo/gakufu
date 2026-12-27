@@ -9,6 +9,7 @@ import {
   ACCIDENTAL_TEXT,
   durationTicks,
   eventStarts,
+  exportMidi,
   importMidi,
   importMusicXml,
   midiNumber,
@@ -23,6 +24,7 @@ import {
   type Note,
   type Score,
 } from '../src/index.ts'
+import { readMidi, type At } from '../src/midi/read.ts'
 
 const FIXTURES = new URL('../../../fixtures/', import.meta.url)
 const EXPECTED = new URL('expected/', FIXTURES)
@@ -241,6 +243,42 @@ describe('every note is played at the pitch, start, and length MuseScore plays i
         extra: [],
         missing: [],
       })
+    })
+  }
+})
+
+// A moment of a MIDI file in seconds, by the file's own tempos.
+function secondsAt(
+  tick: number,
+  tempos: At<{ microseconds: number }>[],
+  ticksPerQuarter: number,
+): number {
+  return tempos.reduce((seconds, { tick: from, microseconds }, index) => {
+    const to = Math.min(tick, tempos[index + 1]?.tick ?? tick)
+    const ticks = Math.max(0, to - from)
+    return seconds + (ticks * microseconds) / 1_000_000 / ticksPerQuarter
+  }, 0)
+}
+
+describe('an exported MIDI file has every note at the time it is played', () => {
+  for (const file of PLAYED) {
+    test(file.name, () => {
+      const { score } = read(file)
+      const { lines, tempos, ticksPerQuarter } = readMidi(exportMidi(score))
+      const inFile = lines.flatMap(({ track, notes }) =>
+        notes.map(({ start, end, midi }) => ({
+          // The first track holds the tempos, and each part has one after it.
+          part: track - 1,
+          start: secondsAt(start, tempos, ticksPerQuarter),
+          end: secondsAt(end, tempos, ticksPerQuarter),
+          midi,
+        })),
+      )
+      const played = differences(inFile, heardFrom(score))
+      assert.deepEqual(played, { extra: [], missing: [] })
+      if (PLAYED_OTHERWISE.includes(file.name)) return
+      const reference = differences(inFile, expectedPlaying(file.name))
+      assert.deepEqual(reference, { extra: [], missing: [] })
     })
   }
 })

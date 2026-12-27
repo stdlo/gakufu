@@ -1,4 +1,5 @@
 import {
+  exportMidi,
   exportMusicXml,
   scoreToFile,
   setInstrument,
@@ -116,6 +117,14 @@ export function ScoreRow(props: {
             exportMusicXml(now),
             'application/xml',
           )
+        }),
+    },
+    {
+      label: 'Export MIDI',
+      run: () =>
+        run(async () => {
+          const now = await fresh(id)
+          download(`${fileName(now.title)}.mid`, exportMidi(now), 'audio/midi')
         }),
     },
     {

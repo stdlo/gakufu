@@ -80,6 +80,7 @@ export type Shell = {
   toggleSource: () => void
   detachSource: () => void
   exportMusicXml: () => void
+  exportMidi: () => void
   saveCopy: () => void
   closeScore: () => void
 }
@@ -556,6 +557,11 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Export MusicXML',
     act: (shell) => shell.exportMusicXml(),
+  },
+  {
+    in: 'any',
+    title: 'Export MIDI',
+    act: (shell) => shell.exportMidi(),
   },
   {
     in: 'any',

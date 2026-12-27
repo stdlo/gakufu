@@ -1,4 +1,5 @@
 import {
+  exportMidi,
   exportMusicXml,
   measureNumbers,
   scoreToFile,
@@ -138,6 +139,10 @@ export function EditorScreen(props: {
         exportMusicXml(score),
         'application/xml',
       )
+    },
+    exportMidi: () => {
+      const { score } = getEditor()
+      download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
     },
     saveCopy: () => {
       const { score } = getEditor()
