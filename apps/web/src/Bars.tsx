@@ -155,8 +155,8 @@ export function EditBar(props: { run: Run }) {
         <Tool
           id="entry"
           run={run}
-          icon="pencil"
-          text="Write"
+          icon="note"
+          text="Write notes"
           pressed={entering}
         />
       </div>

@@ -11,5 +11,8 @@
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.
 - The app can be installed and opens with no network.
+- Scores open for viewing, where nothing changes them, with an Edit switch, undo and redo buttons, and a bar of note lengths and marks while editing.
+- Options for how the app looks: theme, colour, paper, the size of the music and of the buttons, measure numbers, and key hints.
+- On a guitar score, the neck beside the score with each note's string and fret, and tablature under the staff that can be hidden.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

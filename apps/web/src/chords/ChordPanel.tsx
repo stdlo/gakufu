@@ -19,7 +19,8 @@ export type ChordPanelProps = {
   recorder: Recorder
   // A guitar's notes carry their strings and frets.
   onPlay: (notes: Note[], instrument: Instrument) => void
-  onInsert: (notes: Note[], instrument: Instrument) => void
+  // With none, as while the score is only viewed, nothing can be inserted.
+  onInsert?: (notes: Note[], instrument: Instrument) => void
 }
 
 const INSTRUMENTS: { instrument: Instrument; label: string }[] = [

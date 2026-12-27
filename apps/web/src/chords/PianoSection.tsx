@@ -23,7 +23,7 @@ const INVERSIONS = [
 type Props = {
   reading: Reading
   onPlay: (pitches: Pitch[], instrument: Instrument) => void
-  onInsert: (pitches: Pitch[], instrument: Instrument) => void
+  onInsert?: (pitches: Pitch[], instrument: Instrument) => void
 }
 
 // A hand's fingers, after the notes it takes when the hands share a shape.
@@ -64,7 +64,7 @@ export function PianoSection({ reading, onPlay, onInsert }: Props) {
                 name={`${chord.name}, ${inversion}`}
                 details={[keysText(shape.pitches), left, right].join(', ')}
                 onPlay={() => onPlay(shape.pitches, 'piano')}
-                onInsert={() => onInsert(shape.pitches, 'piano')}
+                onInsert={onInsert && (() => onInsert(shape.pitches, 'piano'))}
               >
                 <strong>{inversion}</strong>
                 <PianoKeys pitches={shape.pitches} showNames={showNames} />
@@ -81,7 +81,7 @@ export function PianoSection({ reading, onPlay, onInsert }: Props) {
             name={loose.map(pitchClassName).join(' ')}
             details={keysText(loose)}
             onPlay={() => onPlay(loose, 'piano')}
-            onInsert={() => onInsert(loose, 'piano')}
+            onInsert={onInsert && (() => onInsert(loose, 'piano'))}
           >
             <PianoKeys pitches={loose} showNames={showNames} />
           </Playable>

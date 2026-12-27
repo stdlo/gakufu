@@ -15,7 +15,7 @@ type Props = {
   reading: Reading
   guitar: Guitar
   onPlay: (notes: Note[], instrument: Instrument) => void
-  onInsert: (notes: Note[], instrument: Instrument) => void
+  onInsert?: (notes: Note[], instrument: Instrument) => void
 }
 
 function voicingsOf({ chord, pitches }: Reading, guitar: Guitar): Voicing[] {
@@ -68,7 +68,7 @@ export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
               name={name}
               details={detailsOf(voicing)}
               onPlay={() => onPlay(voicing.notes, 'guitar')}
-              onInsert={() => onInsert(voicing.notes, 'guitar')}
+              onInsert={onInsert && (() => onInsert(voicing.notes, 'guitar'))}
             >
               <GuitarDiagram shape={voicing} />
               {voicing.omits.length > 0 && (

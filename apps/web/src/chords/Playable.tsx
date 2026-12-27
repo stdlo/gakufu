@@ -7,12 +7,13 @@ type Props = {
   // Empty when it says no more.
   details: string
   onPlay: () => void
-  onInsert: () => void
+  // With none, there is no button to put it in the score.
+  onInsert: (() => void) | undefined
   children: ReactNode
 }
 
 // One way to play what is shown: press the drawing to hear it, or the
-// button under it to put it in the score.
+// button under it, when there is one, to put it in the score.
 export function Playable({ name, details, onPlay, onInsert, children }: Props) {
   const drawing = details ? `${name}, ${details}` : name
   return (
@@ -20,9 +21,11 @@ export function Playable({ name, details, onPlay, onInsert, children }: Props) {
       <button className="play" aria-label={`Play ${drawing}`} onClick={onPlay}>
         {children}
       </button>
-      <button aria-label={`Insert ${name}`} onClick={onInsert}>
-        Insert
-      </button>
+      {onInsert && (
+        <button aria-label={`Insert ${name}`} onClick={onInsert}>
+          Insert
+        </button>
+      )}
     </li>
   )
 }

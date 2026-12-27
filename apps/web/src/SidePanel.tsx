@@ -122,8 +122,11 @@ export function SidePanel() {
         guitar={guitar}
         recorder={recorder}
         onPlay={audition}
-        onInsert={(inserted: Note[], instrument: Instrument) =>
-          update((editor) => insertNotes(editor, inserted, instrument))
+        onInsert={
+          editing
+            ? (inserted: Note[], instrument: Instrument) =>
+                update((editor) => insertNotes(editor, inserted, instrument))
+            : undefined
         }
       />
     </aside>
