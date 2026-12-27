@@ -3,7 +3,12 @@
 // and only while they are near the screen.
 
 import type { Cursor, EventRef, MeasureRef, Score } from '@gakufu/core'
-import { eventStarts, measureTicks } from '@gakufu/core'
+import {
+  eventStarts,
+  measureNumbers,
+  measureTicks,
+  pickupAfter,
+} from '@gakufu/core'
 import { Renderer, VexFlow } from 'vexflow/bravura'
 import { breakLines, justify } from './breakLines.ts'
 import type {
@@ -46,6 +51,8 @@ export type Hit = MeasureRef & {
 type System = {
   element: HTMLDivElement
   plan: SystemPlan
+  // The number printed at its start, if one is.
+  number: number | undefined
   // What decides the drawing, and what the drawing on screen was made
   // from: the system is redrawn when the two differ.
   inputs: unknown[]
@@ -120,6 +127,7 @@ export class ScoreView {
       score.measures[index - 1],
       score.measures[index + 1]?.ending,
       score.measures.length === index + 1,
+      pickupAfter(score, index),
     ]
     for (const part of score.parts) {
       inputs.push(part.showTab, part.tuning, part.capo)
@@ -170,7 +178,13 @@ export class ScoreView {
       (first) => this.startWidth(score, first),
       keep,
     )
+    const numbers = measureNumbers(score.measures)
     const systems = lines.map((line, n) => {
+      const isPickup = score.measures[line.first]?.pickup
+      const number =
+        look.measureNumbers && line.first > 0 && !isPickup
+          ? numbers[line.first]
+          : undefined
       const own = widths.slice(line.first, line.first + line.count)
       const plan = planSystem(
         score,
@@ -185,13 +199,13 @@ export class ScoreView {
       const inputs = [
         width,
         scale,
-        look.measureNumbers,
+        number,
         look.octaveMarks,
         line.first,
         line.count,
         n === lines.length - 1,
         // A tie or slur may come in from the measure before the system.
-        ...this.measureInputs(score, line.first - 1).slice(4),
+        ...this.measureInputs(score, line.first - 1).slice(5),
         ...own.flatMap((_, offset) =>
           this.measureInputs(score, line.first + offset),
         ),
@@ -202,6 +216,7 @@ export class ScoreView {
       return {
         element,
         plan,
+        number,
         inputs,
         drawnFrom: kept?.drawnFrom,
         geometry: kept?.geometry,
@@ -238,7 +253,10 @@ export class ScoreView {
     renderer.resize(this.root.clientWidth, system.plan.height * scale)
     const context = renderer.getContext()
     context.scale(scale, scale)
-    system.geometry = drawSystem(context, this.score, system.plan, this.look)
+    system.geometry = drawSystem(context, this.score, system.plan, {
+      number: system.number,
+      octaveMarks: this.look.octaveMarks,
+    })
     system.drawnFrom = system.inputs
     return true
   }

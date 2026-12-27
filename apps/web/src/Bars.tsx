@@ -1,4 +1,4 @@
-import { eventAt, type DurationBase } from '@gakufu/core'
+import { eventAt, measureNumbers, type DurationBase } from '@gakufu/core'
 import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
@@ -252,7 +252,7 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
       ? editor.cursor.measure
       : editor.selection?.head.measure,
   )
-  const measures = useEditor((editor) => editor.score.measures.length)
+  const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   return (
     <footer className="status">
       {props.hints && <span className="hints">{HINTS[mode]}</span>}
@@ -269,7 +269,9 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
       )}
       {measure !== undefined && (
         <span>
-          Measure {measure + 1} of {measures}
+          {numbers[measure] === 0
+            ? 'Pickup measure'
+            : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
         </span>
       )}
     </footer>

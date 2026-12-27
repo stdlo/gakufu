@@ -2,9 +2,10 @@
 // marks, and the lines that join it to the staves around it.
 
 import {
-  voiceFullness,
+  measureFullness,
   type KeySignature,
   type MeasureMeta,
+  type MeasureRef,
   type Part,
   type Score,
   type StaffMeasure,
@@ -19,9 +20,6 @@ import {
 } from 'vexflow/bravura'
 import { keyName, vexClef } from './engrave.ts'
 import { SPACE } from './rows.ts'
-
-// The marks on a stave that the owner can turn off.
-export type StaveMarks = { measureNumbers: boolean; octaveMarks: boolean }
 
 // The small 8 under a guitar's clef and over a soprano recorder's.
 const OCTAVE_MARK: Partial<Record<StaffMeasure['clef'], string>> = {
@@ -54,7 +52,9 @@ export function dressStave(
   // The line the top of tempo marks and ending brackets sits on, for the
   // staff that carries them.
   marksLine: number | undefined,
-  marks: StaveMarks,
+  // The number printed at the start of the system, if one is.
+  measureNumber: number | undefined,
+  hasOctaveMarks: boolean,
 ): void {
   const meta = score.measures[index]
   if (!meta) return
@@ -64,7 +64,7 @@ export function dressStave(
     stave.addClef(
       vexClef(clefs.now),
       'default',
-      marks.octaveMarks ? OCTAVE_MARK[clefs.now] : undefined,
+      hasOctaveMarks ? OCTAVE_MARK[clefs.now] : undefined,
     )
   }
   if (isSystemStart ? meta.key.fifths !== 0 : !sameKey(meta, before)) {
@@ -80,9 +80,7 @@ export function dressStave(
   if (meta.repeatEnd) stave.setEndBarType(Barline.type.REPEAT_END)
   else if (!after) stave.setEndBarType(Barline.type.END)
   if (marksLine === undefined) return
-  if (marks.measureNumbers && isSystemStart && index > 0) {
-    stave.setMeasure(index + 1)
-  }
+  if (measureNumber !== undefined) stave.setMeasure(measureNumber)
   const marksTop = stave.getYForLine(marksLine)
   if (meta.tempo !== undefined) {
     stave.setTempo(
@@ -109,18 +107,15 @@ export function dressStave(
 }
 
 // A bar over a staff's measure whose notes don't add up to its time
-// signature, in a group the page colours: `short` or `long`. A pickup may
-// be short.
+// signature, in a group the page colours: `short` or `long`.
 export function flagFullness(
   ctx: RenderContext,
   stave: Stave,
-  measure: StaffMeasure,
-  meta: MeasureMeta,
+  score: Score,
+  ref: MeasureRef,
 ): void {
-  const fullness = measure.voices
-    .map((voice) => voiceFullness(voice, meta.time))
-    .find((found) => found !== 'full')
-  if (!fullness || (fullness === 'under' && meta.pickup)) return
+  const fullness = measureFullness(score, ref)
+  if (!fullness) return
   ctx.openGroup(fullness === 'under' ? 'short' : 'long')
   ctx.fillRect(
     stave.getX() + 4,

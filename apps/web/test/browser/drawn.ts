@@ -258,3 +258,50 @@ export function drawnVoices(notes: DrawnNote[]): DrawnNote[][] {
   }
   return voices
 }
+
+// One character, text, line, or box of a drawing, and the kinds of the
+// groups it is in, outermost first. Several music characters drawn as one
+// text are one mark.
+export type Mark = {
+  in: string[]
+  text: string
+  x: number
+  y: number
+  width: number
+  height: number
+  // The numbers of a path, in the order it is drawn.
+  path: number[]
+}
+
+// Runs in the page, so it can use nothing from outside itself.
+export function readMarks(svg: Element): Mark[] {
+  return [...svg.querySelectorAll('text, rect, path')]
+    .filter((element) => element.getAttribute('opacity') !== '0')
+    .map((element) => {
+      const groups: string[] = []
+      let group = element.parentElement?.closest('g')
+      while (group) {
+        const kind = group.getAttribute('class')
+        if (kind) groups.unshift(kind.replace('vf-', ''))
+        group = group.parentElement?.closest('g')
+      }
+      const number = (name: string) => Number(element.getAttribute(name))
+      const path = (
+        element.getAttribute('d')?.match(/-?\d+(\.\d+)?/g) ?? []
+      ).map(Number)
+      return {
+        in: groups,
+        text: Array.from(element.textContent, (character) => {
+          const code = character.codePointAt(0) ?? 0
+          return code >= 0xe000 && code <= 0xf8ff
+            ? code.toString(16)
+            : character
+        }).join(''),
+        x: path[0] ?? number('x'),
+        y: path[1] ?? number('y'),
+        width: number('width'),
+        height: number('height'),
+        path,
+      }
+    })
+}

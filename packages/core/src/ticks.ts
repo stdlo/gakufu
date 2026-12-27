@@ -1,10 +1,13 @@
-import type {
-  Duration,
-  DurationBase,
-  Score,
-  TimeSignature,
-  Tuplet,
-  Voice,
+import {
+  measureMetaAt,
+  staffMeasureAt,
+  type Duration,
+  type DurationBase,
+  type MeasureRef,
+  type Score,
+  type TimeSignature,
+  type Tuplet,
+  type Voice,
 } from './model.ts'
 
 // Rhythm is counted in whole ticks, never in fractions. 6,720 a quarter
@@ -120,19 +123,49 @@ export function voiceFullness(voice: Voice, time: TimeSignature): Fullness {
   return ticks < whole ? 'under' : 'over'
 }
 
-// The measures in which some voice doesn't add up to the time signature:
-// the surest sign of a mistake after an import. A pickup may be short.
+// How long the pickup lasts that a measure is shortened by: one in the
+// next measure, or for the last measure, one the score starts with. None
+// lasts no time.
+export function pickupAfter(score: Score, measure: number): number {
+  const next = (measure + 1) % score.measures.length
+  if (next === measure || !score.measures[next]?.pickup) return 0
+  const voices = score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => staff.measures[next]?.voices ?? []),
+  )
+  return Math.max(0, ...voices.map(voiceTicks))
+}
+
+// Whether a staff's measure has a voice that is too short or too long for
+// its time signature. A pickup may be short, and so may the measure that
+// makes a whole one with it.
+export function measureFullness(
+  score: Score,
+  ref: MeasureRef,
+): Exclude<Fullness, 'full'> | undefined {
+  const meta = measureMetaAt(score, ref.measure)
+  const whole = measureTicks(meta.time)
+  for (const voice of staffMeasureAt(score, ref).voices) {
+    const fullness = voiceFullness(voice, meta.time)
+    if (fullness === 'over') return 'over'
+    const isShortened =
+      meta.pickup ||
+      voiceTicks(voice) + pickupAfter(score, ref.measure) === whole
+    if (fullness === 'under' && !isShortened) return 'under'
+  }
+  return undefined
+}
+
+// The measures that don't add up to their time signature on some staff:
+// the surest sign of a mistake after an import.
 export function unevenMeasures(score: Score): number[] {
-  return score.measures.flatMap((meta, index) => {
-    const uneven = score.parts.some((part) =>
-      part.staves.some((staff) =>
-        (staff.measures[index]?.voices ?? []).some((voice) => {
-          const fullness = voiceFullness(voice, meta.time)
-          return fullness === 'over' || (fullness === 'under' && !meta.pickup)
-        }),
+  return score.measures.flatMap((_, measure) => {
+    const isUneven = score.parts.some(({ staves }, part) =>
+      staves.some(
+        (_staff, staff) =>
+          measureFullness(score, { part, staff, measure }) !== undefined,
       ),
     )
-    return uneven ? [index] : []
+    return isUneven ? [measure] : []
   })
 }
 

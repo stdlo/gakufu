@@ -6,6 +6,7 @@ import {
   guitarStudy,
   isSupportedTuplet,
   measureMetaAt,
+  measureNumbers,
   measureTicks,
   odeToJoy,
   splitSpan,
@@ -146,4 +147,32 @@ test('a measure is uneven when a voice is long, or short without being a pickup'
   staff.measures[0] = { clef: 'treble', voices: [{ events: [half] }] }
   score.measures[0] = { ...measureMetaAt(score, 0), pickup: true }
   assert.deepEqual(unevenMeasures(score), [2, 5])
+})
+
+test('a measure may be short by the pickup that follows it', () => {
+  const score = odeToJoy()
+  const staff = score.parts[0]?.staves[0]
+  if (!staff) throw new Error('The sample has no staff')
+  score.parts = [{ instrument: 'recorder', staves: [staff] }]
+  const halves = (count: number): Event[] =>
+    Array.from({ length: count }, () => ({
+      duration: { base: 'half', dots: 0 },
+      notes: [],
+    }))
+  const shorten = (measure: number, count: number) => {
+    staff.measures[measure] = {
+      clef: 'treble',
+      voices: [{ events: halves(count) }],
+    }
+  }
+  for (const measure of [0, 7, 8, 15]) shorten(measure, 1)
+  assert.deepEqual(unevenMeasures(score), [0, 7, 8, 15])
+  for (const measure of [0, 8]) {
+    score.measures[measure] = { ...measureMetaAt(score, measure), pickup: true }
+  }
+  assert.deepEqual(unevenMeasures(score), [])
+  assert.deepEqual(
+    measureNumbers(score.measures),
+    [0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14],
+  )
 })

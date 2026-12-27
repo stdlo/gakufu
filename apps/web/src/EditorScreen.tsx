@@ -1,4 +1,9 @@
-import { exportMusicXml, scoreToFile, type ImportReport } from '@gakufu/core'
+import {
+  exportMusicXml,
+  measureNumbers,
+  scoreToFile,
+  type ImportReport,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, StatusLine, TopBar } from './Bars.tsx'
@@ -73,6 +78,7 @@ export function EditorScreen(props: {
   onReportClosed: () => void
 }) {
   const title = useEditor((editor) => editor.score.title)
+  const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode)
   const guitar = useEditor((editor) =>
     editor.score.parts.find((part) => part.instrument === 'guitar'),
@@ -210,8 +216,10 @@ export function EditorScreen(props: {
               {props.report.items.map((item) => (
                 <li key={`${item.what}-${item.outcome}`}>
                   {item.what}: {item.outcome} {item.count} time
-                  {item.count === 1 ? '' : 's'}, first in measure{' '}
-                  {item.firstMeasure + 1}
+                  {item.count === 1 ? '' : 's'}, first in{' '}
+                  {numbers[item.firstMeasure] === 0
+                    ? 'the pickup measure'
+                    : `measure ${numbers[item.firstMeasure]}`}
                 </li>
               ))}
             </ul>

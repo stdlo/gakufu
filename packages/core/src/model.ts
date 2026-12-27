@@ -146,3 +146,13 @@ export function measureMetaAt(score: Score, measure: number): MeasureMeta {
   if (!meta) throw new RangeError(`No measure ${measure}`)
   return meta
 }
+
+// Each measure's number as it is printed. A pickup is not counted, so it
+// shares the number of the measure before it, or has 0 at the start.
+export function measureNumbers(measures: MeasureMeta[]): number[] {
+  let number = 0
+  return measures.map((meta) => {
+    if (!meta.pickup) number += 1
+    return number
+  })
+}

@@ -19,13 +19,7 @@ import {
   type SystemGeometry,
 } from './geometry.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
-import {
-  connect,
-  dressStave,
-  flagFullness,
-  type PartStaves,
-  type StaveMarks,
-} from './stave.ts'
+import { connect, dressStave, flagFullness, type PartStaves } from './stave.ts'
 
 const STAFF_HEIGHT = 4 * SPACE
 const TAB_GAP = 3 * SPACE
@@ -45,6 +39,10 @@ export function staffSlots(score: Score): StaffSlot[] {
     part.staves.map((_, staff) => ({ part: partIndex, staff })),
   )
 }
+
+// What is drawn on a system besides the music: its first measure's number,
+// if it shows one, and the small 8 on an octave clef.
+export type SystemMarks = { number: number | undefined; octaveMarks: boolean }
 
 export type SystemPlan = {
   // The measures on the system, and the width each is drawn at.
@@ -157,7 +155,8 @@ export function measureWidth(score: Score, index: number): number {
       { now: measure.clef, before: measures[index - 1]?.clef ?? measure.clef },
       false,
       undefined,
-      { measureNumbers: false, octaveMarks: true },
+      undefined,
+      true,
     )
     modifiers = Math.max(modifiers, stave.getNoteStartX())
   }
@@ -169,7 +168,7 @@ export function drawSystem(
   ctx: RenderContext,
   score: Score,
   plan: SystemPlan,
-  marks: StaveMarks,
+  marks: SystemMarks,
 ): SystemGeometry {
   const slots = staffSlots(score)
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
@@ -201,7 +200,8 @@ export function drawSystem(
         { now: measure.clef, before: measures[index - 1]?.clef },
         offset === 0,
         k === 0 ? row.text.marks : undefined,
-        marks,
+        k === 0 && offset === 0 ? marks.number : undefined,
+        marks.octaveMarks,
       )
       const part = partOf(score, slot)
       const engraved = engraveStaff(measure, meta, part, row.text)
@@ -240,8 +240,10 @@ export function drawSystem(
       for (const tuplet of engraved.tuplets) tuplet.setContext(ctx).draw()
     }
     connect(ctx, parts, meta, offset === 0, !score.measures[index + 1])
-    for (const { stave, measure } of drawn)
-      flagFullness(ctx, stave, measure, meta)
+    drawn.forEach(({ stave }, k) => {
+      const slot = slots[k]
+      if (slot) flagFullness(ctx, stave, score, { ...slot, measure: index })
+    })
 
     geometry.measures.push({
       measure: index,
