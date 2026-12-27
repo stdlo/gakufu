@@ -112,28 +112,79 @@ export function eventStarts(voice: Voice): number[] {
   return starts
 }
 
-// The plain note values that fill a span, each starting on a multiple of
-// its own length, as rests and tied notes are written: a span from beat 2
-// to the end of a 4/4 measure is a quarter and then a half. Ticks left
-// over that no note value fits (a span cut inside a tuplet) are returned
-// as `remainder`.
-export function splitSpan(
+// Note values that fill a span, and the ticks left over that none of them
+// fits (in a span cut inside a tuplet).
+type Split = { durations: Duration[]; remainder: number }
+
+// Fills a span with the first of these values, listed longest first, that
+// is no longer than what is left and may start where it would.
+function fillSpan(
   start: number,
   length: number,
-): { durations: Duration[]; remainder: number } {
+  values: NoteValue[],
+  mayStart: (tick: number, value: NoteValue) => boolean,
+): Split {
   const durations: Duration[] = []
   let tick = start
   let left = length
   for (;;) {
-    const base = DURATION_BASES.find(
+    const value = values.find(
       (candidate) =>
-        BASE_TICKS[candidate] <= left && tick % BASE_TICKS[candidate] === 0,
+        durationTicks(candidate) <= left && mayStart(tick, candidate),
     )
-    if (!base) return { durations, remainder: left }
-    durations.push({ base, dots: 0 })
-    tick += BASE_TICKS[base]
-    left -= BASE_TICKS[base]
+    if (!value) return { durations, remainder: left }
+    durations.push({ ...value })
+    tick += durationTicks(value)
+    left -= durationTicks(value)
   }
+}
+
+const PLAIN_VALUES = DURATION_BASES.map((base): NoteValue => ({
+  base,
+  dots: 0,
+}))
+
+// The plain note values that fill a span, each starting on a multiple of
+// its own length, as tied notes are written: a span from beat 2 to the
+// end of a 4/4 measure is a quarter and then a half.
+export function splitSpan(start: number, length: number): Split {
+  return fillSpan(
+    start,
+    length,
+    PLAIN_VALUES,
+    (tick, value) => tick % durationTicks(value) === 0,
+  )
+}
+
+// The rests that fill a span of a measure so that its beats show. A rest
+// of a beat or more starts on a beat, and is one that divides the measure
+// evenly: a half rest in 4/4 but never in 3/4. A shorter one stays inside
+// its beat and starts on a multiple of its own length there, so that in
+// 6/8 a quarter rest only ever starts a beat.
+export function splitRest(
+  start: number,
+  length: number,
+  time: TimeSignature,
+): Split {
+  const beat = beatOf(time)
+  const beatTicks = durationTicks(beat)
+  const whole = measureTicks(time)
+  const values = [
+    ...DURATION_BASES.map((base): NoteValue => ({
+      base,
+      dots: beat.dots,
+    })).filter(
+      (value) =>
+        durationTicks(value) >= beatTicks && whole % durationTicks(value) === 0,
+    ),
+    ...PLAIN_VALUES.filter((value) => durationTicks(value) < beatTicks),
+  ]
+  return fillSpan(start, length, values, (tick, value) => {
+    const ticks = durationTicks(value)
+    if (ticks >= beatTicks) return tick % ticks === 0
+    const inBeat = tick % beatTicks
+    return inBeat % ticks === 0 && inBeat + ticks <= beatTicks
+  })
 }
 
 export type Fullness = 'full' | 'under' | 'over'

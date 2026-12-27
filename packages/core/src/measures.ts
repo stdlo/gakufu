@@ -16,8 +16,8 @@ import {
   type TimeSignature,
 } from './model.ts'
 import { repairAtMeasure } from './repair.ts'
-import { eventStarts, measureTicks, splitSpan } from './ticks.ts'
-import { emptyStaffMeasure, rest } from './write.ts'
+import { eventStarts, measureTicks } from './ticks.ts'
+import { emptyStaffMeasure, restsFor } from './write.ts'
 
 // The clefs a new part for each instrument is written on, a staff each.
 export const HOME_CLEFS: Record<Instrument, Clef[]> = {
@@ -244,10 +244,7 @@ export function setPickup(score: Score, measure: number, on: boolean): Score {
             (_, index) => (starts[index + 1] ?? 0) <= length,
           )
           const end = eventStarts({ events: kept }).at(-1) ?? 0
-          voice.events = [
-            ...kept,
-            ...splitSpan(end, length - end).durations.map(rest),
-          ]
+          voice.events = [...kept, ...restsFor(end, length - end, meta.time)]
         }
       }
     }

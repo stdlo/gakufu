@@ -21,6 +21,7 @@ import {
   durationTicks,
   eventStarts,
   measureTicks,
+  splitRest,
   splitSpan,
   tupletGroups,
 } from './ticks.ts'
@@ -41,15 +42,20 @@ export function rest(duration: Duration): Event {
   return { duration, notes: [] }
 }
 
-function restsFor(start: number, length: number): Event[] {
-  return splitSpan(start, length).durations.map(rest)
+// The rests that fill a span of a measure in this time.
+export function restsFor(
+  start: number,
+  length: number,
+  time: TimeSignature,
+): Event[] {
+  return splitRest(start, length, time).durations.map(rest)
 }
 
 export function emptyStaffMeasure(
   clef: StaffMeasure['clef'],
   time: TimeSignature,
 ): StaffMeasure {
-  return { clef, voices: [{ events: restsFor(0, measureTicks(time)) }] }
+  return { clef, voices: [{ events: restsFor(0, measureTicks(time), time) }] }
 }
 
 // Adds a measure at the end that carries on the last one's time, key,
@@ -93,6 +99,7 @@ function sharedTuplet(events: Event[]): Tuplet | undefined {
 export function fillerRests(
   start: number,
   length: number,
+  time: TimeSignature,
   tuplet: Tuplet | undefined,
 ): { rests: Event[]; remainder: number } {
   if (tuplet) {
@@ -107,8 +114,16 @@ export function fillerRests(
       }
     }
   }
-  const split = splitSpan(start, length)
+  const split = splitRest(start, length, time)
   return { rests: split.durations.map(rest), remainder: split.remainder }
+}
+
+// A rest that carries nothing and is in no tuplet.
+function isPlainRest(event: Event): boolean {
+  const { duration, notes, ...marks } = event
+  return (
+    notes.length === 0 && !duration.tuplet && Object.keys(marks).length === 0
+  )
 }
 
 // Puts events into a voice from a tick on, in place of what was there.
@@ -119,12 +134,13 @@ function overwrite(
   tick: number,
   length: number,
   events: Event[],
+  time: TimeSignature,
 ): void {
   const starts = eventStarts(voice)
   const startOf = (index: number) => starts[index] ?? 0
   const end = startOf(voice.events.length)
   if (tick >= end) {
-    const gap = splitSpan(end, tick - end)
+    const gap = splitRest(end, tick - end, time)
     if (gap.remainder > 0) {
       throw new WriteRefused('The voice ends inside a tuplet')
     }
@@ -134,7 +150,7 @@ function overwrite(
   // The event the tick is in, and rests for the part of it before the
   // tick when the tick is not at its start.
   const first = starts.findLastIndex((start) => start <= tick)
-  const head = splitSpan(startOf(first), tick - startOf(first))
+  const head = splitRest(startOf(first), tick - startOf(first), time)
   const isRest = voice.events[first]?.notes.length === 0
   if (tick > startOf(first) && (!isRest || head.remainder > 0)) {
     throw new RangeError(`Tick ${tick} is inside a note of the voice`)
@@ -145,14 +161,19 @@ function overwrite(
   }
   const removed = voice.events.slice(first, after)
   const tuplet = sharedTuplet([...events, ...removed])
+  // Rests to the end of the voice are only what is still empty, and are
+  // written anew from where the events now end.
+  if (!tuplet && voice.events.slice(after).every(isPlainRest)) {
+    after = voice.events.length
+  }
   // When what is left can't be written as rests (the cut fell inside a
   // tuplet), take in the events that follow until it can: that dissolves
   // the tuplet group.
   const leftover = () => startOf(after) - (tick + length)
-  let filler = fillerRests(tick + length, leftover(), tuplet)
+  let filler = fillerRests(tick + length, leftover(), time, tuplet)
   while (filler.remainder > 0 && after < voice.events.length) {
     after += 1
-    filler = fillerRests(tick + length, leftover(), undefined)
+    filler = fillerRests(tick + length, leftover(), time, undefined)
   }
   if (filler.remainder > 0) {
     throw new WriteRefused('The length does not fit the tuplet it lands in')
@@ -213,9 +234,13 @@ function barTicks(draft: Draft<Score>, cursor: Cursor): number {
 
 // A voice that had nothing gets rests after what was written, to the end
 // of its bar, so a second voice is whole from its first note.
-function fillNewVoice(voice: Draft<Voice>, bar: number): void {
+function fillNewVoice(
+  voice: Draft<Voice>,
+  bar: number,
+  time: TimeSignature,
+): void {
   const end = eventStarts(voice).at(-1) ?? 0
-  voice.events.push(...restsFor(end, Math.max(0, bar - end)))
+  voice.events.push(...restsFor(end, Math.max(0, bar - end), time))
 }
 
 // A cursor at or past the end of its measure moves to the start of the
@@ -250,6 +275,7 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
     if (!(isStart && isEnd) && split.remainder > 0) {
       throw new WriteRefused('The length cannot be cut at the barline')
     }
+    const { time } = measureMetaAt(draft, cursor.measure)
     const voice = voiceFor(draft, cursor)
     const isNewVoice = voice.events.length === 0
     overwrite(
@@ -262,8 +288,9 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
         isStart,
         isEnd,
       ),
+      time,
     )
-    if (isNewVoice) fillNewVoice(voice, barTicks(draft, cursor))
+    if (isNewVoice) fillNewVoice(voice, barTicks(draft, cursor), time)
     remaining -= length
     isStart = false
     cursor = settle(
@@ -287,8 +314,9 @@ function writeTupletRun(draft: Draft<Score>, at: Cursor, run: Event[]): Cursor {
   }
   const voice = voiceFor(draft, cursor)
   const isNewVoice = voice.events.length === 0
-  overwrite(voice, cursor.tick, length, run)
-  if (isNewVoice) fillNewVoice(voice, bar)
+  const { time } = measureMetaAt(draft, cursor.measure)
+  overwrite(voice, cursor.tick, length, run, time)
+  if (isNewVoice) fillNewVoice(voice, bar, time)
   return settle(draft, { ...cursor, tick: cursor.tick + length }, false)
 }
 

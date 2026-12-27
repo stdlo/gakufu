@@ -288,7 +288,7 @@ function fillShortVoices(
       if (length >= target) continue
       const isUnused = voice.events.length === 0
       const tuplet = voice.events.at(-1)?.duration.tuplet
-      const rests = gapRests(length, target - length, tuplet)
+      const rests = gapRests(length, target - length, meta.time, tuplet)
       voice.events.push(...rests)
       if (!isUnused && rests.length > 0) reporter.changed(FILLED_GAPS, index)
     }

@@ -38,7 +38,8 @@ test('a new piano score has two staves of rests that fill each measure', () => {
   assert.deepEqual(
     rests.events.map((event) => [event.duration.base, event.notes.length]),
     [
-      ['half', 0],
+      ['quarter', 0],
+      ['quarter', 0],
       ['quarter', 0],
     ],
   )

@@ -2,7 +2,14 @@
 // to a staff, with no gaps, and dynamics, chord symbols, and slurs on the
 // events they belong to.
 
-import type { Clef, Event, Staff, StaffMeasure, Tuplet } from '../model.ts'
+import type {
+  Clef,
+  Event,
+  Staff,
+  StaffMeasure,
+  TimeSignature,
+  Tuplet,
+} from '../model.ts'
 import { durationTicks } from '../ticks.ts'
 import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
 import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
@@ -29,10 +36,12 @@ export function assembleStaves(
   attachSlurs(part, staffVoices, reporter)
   return staffVoices.map((voices, staff) => {
     let clef: Clef = 'treble'
+    let time: TimeSignature = { beats: 4, beatType: 4 }
     const measures = part.measures.map((measure, index): StaffMeasure => {
       clef = measure.clefs[staff] ?? clef
+      time = measure.meta.time ?? time
       const written = (voices[index] ?? []).map((events) => ({
-        events: writeVoice(events, index, reporter),
+        events: writeVoice(events, index, time, reporter),
       }))
       return { clef, voices: written.length > 0 ? written : [{ events: [] }] }
     })
@@ -180,6 +189,7 @@ function attachSlurs(
 function writeVoice(
   raws: RawEvent[],
   measure: number,
+  time: TimeSignature,
   reporter: Reporter,
 ): Event[] {
   const events: Event[] = []
@@ -187,7 +197,7 @@ function writeVoice(
   let tick = 0
   for (const raw of raws) {
     const tuplet = raw.event.duration.tuplet ?? events.at(-1)?.duration.tuplet
-    const rests = gapRests(tick, Math.round(raw.start - end), tuplet)
+    const rests = gapRests(tick, Math.round(raw.start - end), time, tuplet)
     if (rests.length > 0) reporter.changed(FILLED_GAPS, measure)
     const written = [
       ...rests,
@@ -207,10 +217,11 @@ function writeVoice(
 export function gapRests(
   start: number,
   length: number,
+  time: TimeSignature,
   tuplet: Tuplet | undefined,
 ): Event[] {
-  const plain = fillerRests(start, length, undefined)
+  const plain = fillerRests(start, length, time, undefined)
   return plain.remainder === 0
     ? plain.rests
-    : fillerRests(start, length, tuplet).rests
+    : fillerRests(start, length, time, tuplet).rests
 }

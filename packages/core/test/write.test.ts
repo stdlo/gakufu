@@ -19,13 +19,13 @@ import {
   type Score,
 } from '../src/index.ts'
 
-function emptyScore(measures: number, beats = 4): Score {
+function emptyScore(measures: number, beats = 4, beatType = 4): Score {
   return newScore({
     id: 'test',
     title: 'Test',
     instrument: 'recorder',
     key: { fifths: 0, mode: 'major' },
-    time: { beats, beatType: 4 },
+    time: { beats, beatType },
     measures,
   })
 }
@@ -56,6 +56,102 @@ test('a note written into an empty measure leaves rests for the remainder', () =
   const { score, cursor } = writeEvents(emptyScore(1), START, [note('quarter')])
   assert.deepEqual(describe(score, 0), ['C:quarter', 'r:quarter', 'r:half'])
   assert.deepEqual(cursor, { ...START, tick: 6720 })
+})
+
+// The rests left after an eighth note typed on a tick of an empty measure,
+// before and after it.
+test('the rests around a typed note show the beats of its measure', () => {
+  const around = (time: [number, number], tick: number) =>
+    describe(
+      writeEvents(emptyScore(1, ...time), { ...START, tick }, [note('eighth')])
+        .score,
+      0,
+    ).join(' ')
+  assert.deepEqual(
+    [
+      around([4, 4], 0),
+      around([4, 4], 6720),
+      around([3, 4], 0),
+      around([2, 2], 0),
+      around([3, 8], 0),
+      around([6, 8], 0),
+      around([6, 8], 3360),
+      around([6, 8], 13440),
+      around([9, 8], 0),
+      around([12, 8], 0),
+      around([5, 8], 0),
+    ],
+    [
+      'C:eighth r:eighth r:quarter r:half',
+      'r:quarter C:eighth r:eighth r:half',
+      'C:eighth r:eighth r:quarter r:quarter',
+      'C:eighth r:eighth r:quarter r:half',
+      'C:eighth r:eighth r:eighth',
+      'C:eighth r:eighth r:eighth r:quarter.',
+      'r:eighth C:eighth r:eighth r:quarter.',
+      'r:quarter. r:eighth C:eighth r:eighth',
+      'C:eighth r:eighth r:eighth r:quarter. r:quarter.',
+      'C:eighth r:eighth r:eighth r:quarter. r:half.',
+      'C:eighth r:eighth r:eighth r:eighth r:eighth',
+    ],
+  )
+})
+
+test('rests written before the beats were shown are put right by the next note', () => {
+  const score = emptyScore(1, 6, 8)
+  const part = score.parts[0]
+  if (!part) throw new Error('The score has no part')
+  const rests = (['half', 'quarter'] as const).map((base): Event => ({
+    duration: { base, dots: 0 },
+    notes: [],
+  }))
+  part.staves = [
+    { measures: [{ clef: 'treble', voices: [{ events: rests }] }] },
+  ]
+  const typed = writeEvents(score, START, [note('eighth')]).score
+  assert.deepEqual(describe(typed, 0), [
+    'C:eighth',
+    'r:eighth',
+    'r:eighth',
+    'r:quarter.',
+  ])
+})
+
+test('rests that notes come after stay as they were written', () => {
+  const { score } = writeEvents(emptyScore(1), START, [
+    note('quarter'),
+    { duration: { base: 'eighth', dots: 0 }, notes: [] },
+    { duration: { base: 'eighth', dots: 0 }, notes: [] },
+    note('half'),
+  ])
+  const changed = writeEvents(score, START, [note('quarter', 0, 'G')]).score
+  assert.deepEqual(describe(changed, 0), [
+    'G:quarter',
+    'r:eighth',
+    'r:eighth',
+    'C:half',
+  ])
+})
+
+test('a deleted note leaves as many rests as it takes to show the beats', () => {
+  const started = writeEvents(emptyScore(1, 6, 8), START, [
+    note('eighth'),
+    note('quarter'),
+    note('eighth', 0, 'G'),
+    note('quarter'),
+  ]).score
+  const deleted = deleteEvents(started, [
+    { ...START, event: 1 },
+    { ...START, event: 3 },
+  ])
+  assert.deepEqual(describe(deleted, 0), [
+    'C:eighth',
+    'r:eighth',
+    'r:eighth',
+    'G:eighth',
+    'r:eighth',
+    'r:eighth',
+  ])
 })
 
 test('notes typed one after another fill the measure in order', () => {
@@ -103,7 +199,7 @@ test('writing past the last measure adds a measure with the same time', () => {
   const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])
   assert.equal(score.measures.length, 2)
   assert.deepEqual(score.measures[1], score.measures[0])
-  assert.deepEqual(describe(score, 0), ['r:half', 'C:quarter~'])
+  assert.deepEqual(describe(score, 0), ['r:quarter', 'r:quarter', 'C:quarter~'])
   assert.deepEqual(describe(score, 1), ['C:quarter', 'r:quarter', 'r:quarter'])
 })
 

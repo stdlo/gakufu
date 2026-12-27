@@ -12,6 +12,7 @@
 - A mark over every measure whose notes don't add up to its time signature.
 - Measure numbers leave a pickup out, as print does, and a last measure shortened by the pickup is not marked as short.
 - A tempo is shown and set in the beat of its time signature, such as a dotted quarter in 6/8, or in the note an imported file gives it in.
+- The rests the editor writes show the beats of the measure: a quarter rest in 6/8 only ever starts a beat, and 3/4 has no half rest.
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.
 - The app can be installed and opens with no network.

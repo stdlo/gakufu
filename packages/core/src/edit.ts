@@ -29,7 +29,8 @@ import {
   type Interval,
 } from './pitch.ts'
 import { repairEvents } from './repair.ts'
-import { writeEvents } from './write.ts'
+import { durationTicks } from './ticks.ts'
+import { fillerRests, writeEvents } from './write.ts'
 
 function editEvents(
   score: Score,
@@ -66,8 +67,9 @@ export function sortLowToHigh(notes: Note[]): void {
   )
 }
 
-// Turns events into rests of the same length. A tie into one of them,
-// or a slur that ended or started on one, goes with it.
+// Turns events into rests of the same length, each as many rests as it
+// takes for the beats to show. A tie into one of them, or a slur that
+// ended or started on one, goes with it.
 export function deleteEvents(score: Score, refs: EventRef[]): Score {
   const rested = produce(score, (draft) => {
     for (const ref of refs) {
@@ -78,7 +80,24 @@ export function deleteEvents(score: Score, refs: EventRef[]): Score {
       }
     }
   })
-  return repairEvents(rested, refs)
+  // From the last on, so that one turned into several moves no other.
+  const backwards = refs.toSorted((a, b) => b.event - a.event)
+  return produce(repairEvents(rested, refs), (draft) => {
+    for (const ref of backwards) {
+      const voice = voiceAt(draft, ref)
+      const { duration } = eventAt(draft, ref)
+      if (duration.tuplet) continue
+      const { time } = measureMetaAt(draft, ref.measure)
+      const { tick } = cursorAt(draft, ref)
+      const { rests, remainder } = fillerRests(
+        tick,
+        durationTicks(duration),
+        time,
+        undefined,
+      )
+      if (remainder === 0) voice.events.splice(ref.event, 1, ...rests)
+    }
+  })
 }
 
 // Gives an event a new length, written from where the event starts: a
