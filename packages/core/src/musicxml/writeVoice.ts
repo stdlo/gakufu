@@ -1,0 +1,198 @@
+// The notes of one voice in one measure as MusicXML, with what is
+// attached to them.
+
+import type { Articulation, Event, Note, Tuplet, Voice } from '../model.ts'
+import { midiNumber } from '../pitch.ts'
+import { durationTicks } from '../ticks.ts'
+import { writeHarmony } from './harmony.ts'
+import { element, type XmlElement } from './xml.ts'
+
+// What carries on in a voice from one event to the next, across
+// barlines.
+export type VoiceLine = {
+  // The MIDI numbers tied into the next event.
+  tied: number[]
+  // The verses whose last syllable has a hyphen after it.
+  hyphenated: Set<number>
+}
+
+export function newVoiceLine(): VoiceLine {
+  return { tied: [], hyphenated: new Set() }
+}
+
+// The numbers the file knows a voice and its staff by.
+type VoicePlace = { staff: number; number: number }
+
+const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
+  staccato: 'staccato',
+  accent: 'accent',
+  tenuto: 'tenuto',
+  marcato: 'strong-accent',
+}
+
+export function writeVoice(
+  voice: Voice,
+  line: VoiceLine,
+  place: VoicePlace,
+): XmlElement[] {
+  // A voice that is missing from a measure can't be tied into the next.
+  if (voice.events.length === 0) line.tied = []
+  const marks = tupletMarks(voice.events)
+  return voice.events.flatMap((event, index) => [
+    ...(event.chordSymbol
+      ? [writeHarmony(event.chordSymbol, place.staff)]
+      : []),
+    ...dynamicMark(event, place),
+    ...writeEvent(event, marks[index] ?? [], line, place),
+  ])
+}
+
+function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
+  if (!event.dynamic) return []
+  return [
+    element('direction', { placement: 'below' }, [
+      element('direction-type', {}, [
+        element('dynamics', {}, [element(event.dynamic)]),
+      ]),
+      element('voice', {}, place.number),
+      element('staff', {}, place.staff),
+    ]),
+  ]
+}
+
+function writeEvent(
+  event: Event,
+  tupletTypes: TupletMark[],
+  line: VoiceLine,
+  place: VoicePlace,
+): XmlElement[] {
+  const tiedBefore = line.tied
+  line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  const lyrics = writeLyrics(event, line)
+  // A rest is written as a note too, one with no pitch.
+  const notes = event.notes.length > 0 ? event.notes : [undefined]
+  return notes.map((note, index) => {
+    const isFirst = index === 0
+    const ties = note ? tieTypes(note, tiedBefore) : []
+    const notations = [
+      ...ties.map((type) => element('tied', { type })),
+      ...(isFirst ? eventNotations(event, tupletTypes, place) : []),
+      ...(note ? neckPosition(note) : []),
+    ]
+    return element('note', {}, [
+      ...(isFirst ? [] : [element('chord')]),
+      note ? pitchElement(note) : element('rest'),
+      element('duration', {}, durationTicks(event.duration)),
+      ...ties.map((type) => element('tie', { type })),
+      element('voice', {}, place.number),
+      element('type', {}, event.duration.base),
+      ...Array.from({ length: event.duration.dots }, () => element('dot')),
+      ...timeModification(event.duration.tuplet),
+      element('staff', {}, place.staff),
+      ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
+      ...(isFirst ? lyrics : []),
+    ])
+  })
+}
+
+function pitchElement(note: Note): XmlElement {
+  return element('pitch', {}, [
+    element('step', {}, note.step),
+    ...(note.alter ? [element('alter', {}, note.alter)] : []),
+    element('octave', {}, note.octave),
+  ])
+}
+
+function tieTypes(note: Note, tiedBefore: number[]): string[] {
+  const types: string[] = []
+  if (tiedBefore.includes(midiNumber(note))) types.push('stop')
+  if (note.tieToNext) types.push('start')
+  return types
+}
+
+function timeModification(tuplet: Tuplet | undefined): XmlElement[] {
+  if (!tuplet) return []
+  return [
+    element('time-modification', {}, [
+      element('actual-notes', {}, tuplet.actual),
+      element('normal-notes', {}, tuplet.normal),
+    ]),
+  ]
+}
+
+function eventNotations(
+  event: Event,
+  tupletTypes: TupletMark[],
+  place: VoicePlace,
+): XmlElement[] {
+  // A voice has one slur at a time, so its own number tells its slurs
+  // from those of the other voices.
+  const number = String(place.number)
+  const articulations = (event.articulations ?? []).map((articulation) =>
+    element(ARTICULATION_ELEMENTS[articulation]),
+  )
+  return [
+    ...(event.slurEnd ? [element('slur', { number, type: 'stop' })] : []),
+    ...(event.slurStart ? [element('slur', { number, type: 'start' })] : []),
+    ...tupletTypes.map((type) => element('tuplet', { type })),
+    ...(articulations.length > 0
+      ? [element('articulations', {}, articulations)]
+      : []),
+  ]
+}
+
+function neckPosition(note: Note): XmlElement[] {
+  const marks = [
+    ...(note.string === undefined ? [] : [element('string', {}, note.string)]),
+    ...(note.fret === undefined ? [] : [element('fret', {}, note.fret)]),
+  ]
+  return marks.length > 0 ? [element('technical', {}, marks)] : []
+}
+
+function writeLyrics(event: Event, line: VoiceLine): XmlElement[] {
+  return (event.lyrics ?? []).map(({ verse, text, hyphenAfter }) => {
+    const goesOnFromBefore = line.hyphenated.has(verse)
+    let syllabic = goesOnFromBefore ? 'end' : 'single'
+    if (hyphenAfter) {
+      syllabic = goesOnFromBefore ? 'middle' : 'begin'
+      line.hyphenated.add(verse)
+    } else {
+      line.hyphenated.delete(verse)
+    }
+    return element('lyric', { number: String(verse) }, [
+      element('syllabic', {}, syllabic),
+      element('text', {}, text),
+    ])
+  })
+}
+
+type TupletMark = 'start' | 'stop'
+
+// Where each tuplet's bracket starts and stops. A group is complete once
+// it holds as many of its shortest note value as the tuplet's number, or
+// a multiple of that.
+function tupletMarks(events: Event[]): TupletMark[][] {
+  const marks: TupletMark[][] = events.map(() => [])
+  let written = 0
+  let shortest = Infinity
+  events.forEach(({ duration }, index) => {
+    const { tuplet } = duration
+    if (!tuplet) return
+    if (written === 0) marks[index]?.push('start')
+    const ticks = durationTicks({ base: duration.base, dots: duration.dots })
+    written += ticks
+    shortest = Math.min(
+      shortest,
+      durationTicks({ base: duration.base, dots: 0 }),
+    )
+    const next = events[index + 1]?.duration.tuplet
+    const isCutShort =
+      next?.actual !== tuplet.actual || next.normal !== tuplet.normal
+    if (written % (shortest * tuplet.actual) === 0 || isCutShort) {
+      marks[index]?.push('stop')
+      written = 0
+      shortest = Infinity
+    }
+  })
+  return marks
+}

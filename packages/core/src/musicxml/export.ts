@@ -1,0 +1,295 @@
+// A score as a MusicXML 4.0 document.
+
+import type {
+  Clef,
+  KeySignature,
+  MeasureMeta,
+  Part,
+  Score,
+  TimeSignature,
+} from '../model.ts'
+import { TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
+import { MAX_VOICES } from '../write.ts'
+import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
+import { element, formatXml, type XmlElement } from './xml.ts'
+
+const HEADING =
+  '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  '<!DOCTYPE score-partwise PUBLIC ' +
+  '"-//Recordare//DTD MusicXML 4.0 Partwise//EN" ' +
+  '"http://www.musicxml.org/dtds/partwise.dtd">\n'
+
+export function exportMusicXml(score: Score): string {
+  const identification = [
+    ...(score.composer
+      ? [element('creator', { type: 'composer' }, score.composer)]
+      : []),
+    element('encoding', {}, [element('software', {}, 'Gakufu')]),
+  ]
+  const root = element('score-partwise', { version: '4.0' }, [
+    element('work', {}, [element('work-title', {}, score.title)]),
+    element('identification', {}, identification),
+    element('part-list', {}, score.parts.map(describePart)),
+    ...score.parts.map((part, index) => writePart(score, part, index)),
+  ])
+  return HEADING + formatXml(root)
+}
+
+function partId(index: number): string {
+  return `P${index + 1}`
+}
+
+function describePart(part: Part, index: number): XmlElement {
+  const { name, sound, program } = instrumentOf(part)
+  const instrument = { id: `${partId(index)}-I1` }
+  return element('score-part', { id: partId(index) }, [
+    element('part-name', {}, name),
+    element('score-instrument', instrument, [
+      element('instrument-name', {}, name),
+      element('instrument-sound', {}, sound),
+    ]),
+    element('midi-instrument', instrument, [
+      element('midi-program', {}, program),
+    ]),
+  ])
+}
+
+// The name, MusicXML sound, and General MIDI program (counted from 1) of
+// a part's instrument.
+function instrumentOf(part: Part): {
+  name: string
+  sound: string
+  program: number
+} {
+  if (part.instrument === 'piano') {
+    return { name: 'Piano', sound: 'keyboard.piano', program: 1 }
+  }
+  if (part.instrument === 'guitar') {
+    return { name: 'Guitar', sound: 'pluck.guitar', program: 25 }
+  }
+  return part.recorder?.size === 'alto'
+    ? {
+        name: 'Alto Recorder',
+        sound: 'wind.flutes.recorder.alto',
+        program: 75,
+      }
+    : {
+        name: 'Soprano Recorder',
+        sound: 'wind.flutes.recorder.soprano',
+        program: 75,
+      }
+}
+
+function writePart(score: Score, part: Part, index: number): XmlElement {
+  const lines = part.staves.map(() =>
+    Array.from({ length: MAX_VOICES }, newVoiceLine),
+  )
+  const firstNumber = score.measures[0]?.pickup ? 0 : 1
+  return element(
+    'part',
+    { id: partId(index) },
+    score.measures.map((meta, measure) => {
+      const attributes: Record<string, string> = {
+        number: String(firstNumber + measure),
+      }
+      if (meta.pickup) attributes['implicit'] = 'yes'
+      return element('measure', attributes, [
+        ...startBarline(score, measure),
+        ...measureAttributes(score, part, measure),
+        ...(index === 0 ? tempoMark(meta) : []),
+        ...writeStaves(part, measure, lines),
+        ...endBarline(score, measure),
+      ])
+    }),
+  )
+}
+
+// The staves of a measure one after another, voice by voice, going back
+// to the start of the measure before each voice after the first.
+function writeStaves(
+  part: Part,
+  measure: number,
+  lines: VoiceLine[][],
+): XmlElement[] {
+  const written: XmlElement[] = []
+  let position = 0
+  part.staves.forEach((staff, staffIndex) => {
+    lines[staffIndex]?.forEach((line, voiceIndex) => {
+      const voice = staff.measures[measure]?.voices[voiceIndex] ?? {
+        events: [],
+      }
+      if (position > 0 && voice.events.length > 0) {
+        written.push(element('backup', {}, [element('duration', {}, position)]))
+        position = 0
+      }
+      written.push(
+        ...writeVoice(voice, line, {
+          staff: staffIndex + 1,
+          number: staffIndex * MAX_VOICES + voiceIndex + 1,
+        }),
+      )
+      position += voiceTicks(voice)
+    })
+  })
+  return written
+}
+
+function sameTime(a: TimeSignature, b: TimeSignature | undefined): boolean {
+  return a.beats === b?.beats && a.beatType === b.beatType
+}
+
+function sameKey(a: KeySignature, b: KeySignature | undefined): boolean {
+  return a.fifths === b?.fifths && a.mode === b.mode
+}
+
+function measureAttributes(
+  score: Score,
+  part: Part,
+  measure: number,
+): XmlElement[] {
+  const meta = score.measures[measure]
+  if (!meta) return []
+  const before = score.measures[measure - 1]
+  const isFirst = measure === 0
+  const content: XmlElement[] = []
+  if (isFirst) content.push(element('divisions', {}, TICKS_PER_QUARTER))
+  if (!sameKey(meta.key, before?.key)) {
+    content.push(
+      element('key', {}, [
+        element('fifths', {}, meta.key.fifths),
+        element('mode', {}, meta.key.mode),
+      ]),
+    )
+  }
+  if (!sameTime(meta.time, before?.time)) {
+    content.push(
+      element('time', {}, [
+        element('beats', {}, meta.time.beats),
+        element('beat-type', {}, meta.time.beatType),
+      ]),
+    )
+  }
+  if (isFirst && part.staves.length > 1) {
+    content.push(element('staves', {}, part.staves.length))
+  }
+  part.staves.forEach((staff, index) => {
+    const clef = staff.measures[measure]?.clef
+    if (clef && clef !== staff.measures[measure - 1]?.clef) {
+      content.push(clefElement(clef, index + 1))
+    }
+  })
+  if (isFirst && part.instrument === 'guitar') {
+    content.push(...guitarAttributes(part))
+  }
+  return content.length > 0 ? [element('attributes', {}, content)] : []
+}
+
+function clefElement(clef: Clef, staff: number): XmlElement {
+  const [sign, line] = clef === 'bass' ? ['F', 4] : ['G', 2]
+  return element('clef', { number: String(staff) }, [
+    element('sign', {}, sign),
+    element('line', {}, line),
+    ...(clef === 'treble8vb' ? [element('clef-octave-change', {}, -1)] : []),
+  ])
+}
+
+function guitarAttributes(part: Part): XmlElement[] {
+  const written: XmlElement[] = []
+  const details = [
+    ...(part.tuning ?? []).map((midi, index) => openString(midi, index + 1)),
+    ...(part.capo ? [element('capo', {}, part.capo)] : []),
+  ]
+  if (details.length > 0) written.push(element('staff-details', {}, details))
+  const hasOctaveClef = part.staves.some((staff) =>
+    staff.measures.some((measure) => measure.clef === 'treble8vb'),
+  )
+  if (!hasOctaveClef) {
+    // Guitar notes under a plain clef are taken to sound an octave lower,
+    // so a guitar part with no octave clef says that these don't.
+    written.push(element('transpose', {}, [element('chromatic', {}, 0)]))
+  }
+  return written
+}
+
+const SHARP_NAMES = [
+  ['C', 0],
+  ['C', 1],
+  ['D', 0],
+  ['D', 1],
+  ['E', 0],
+  ['F', 0],
+  ['F', 1],
+  ['G', 0],
+  ['G', 1],
+  ['A', 0],
+  ['A', 1],
+  ['B', 0],
+] as const
+
+function openString(midi: number, line: number): XmlElement {
+  const [step, alter] = SHARP_NAMES[midi % 12] ?? SHARP_NAMES[0]
+  return element('staff-tuning', { line: String(line) }, [
+    element('tuning-step', {}, step),
+    ...(alter ? [element('tuning-alter', {}, alter)] : []),
+    element('tuning-octave', {}, Math.floor(midi / 12) - 1),
+  ])
+}
+
+function tempoMark(meta: MeasureMeta): XmlElement[] {
+  if (meta.tempo === undefined) return []
+  return [
+    element('direction', { placement: 'above' }, [
+      element('direction-type', {}, [
+        element('metronome', {}, [
+          element('beat-unit', {}, 'quarter'),
+          element('per-minute', {}, meta.tempo),
+        ]),
+      ]),
+      element('sound', { tempo: String(meta.tempo) }),
+    ]),
+  ]
+}
+
+// The number of a measure's ending as MusicXML writes it, "1" or "1,2".
+function endingNumber(meta: MeasureMeta | undefined): string {
+  return meta?.ending?.join(',') ?? ''
+}
+
+function startBarline(score: Score, measure: number): XmlElement[] {
+  const meta = score.measures[measure]
+  const ending = endingNumber(meta)
+  const startsEnding =
+    ending !== '' && ending !== endingNumber(score.measures[measure - 1])
+  if (!meta?.repeatStart && !startsEnding) return []
+  return [
+    element('barline', { location: 'left' }, [
+      ...(meta?.repeatStart ? [element('bar-style', {}, 'heavy-light')] : []),
+      ...(startsEnding
+        ? [element('ending', { number: ending, type: 'start' })]
+        : []),
+      ...(meta?.repeatStart
+        ? [element('repeat', { direction: 'forward' })]
+        : []),
+    ]),
+  ]
+}
+
+function endBarline(score: Score, measure: number): XmlElement[] {
+  const meta = score.measures[measure]
+  const ending = endingNumber(meta)
+  const stopsEnding =
+    ending !== '' && ending !== endingNumber(score.measures[measure + 1])
+  const isHeavy = meta?.repeatEnd || measure === score.measures.length - 1
+  if (!isHeavy && !stopsEnding) return []
+  // An ending that goes on into the music after it has no closing hook.
+  const type = isHeavy ? 'stop' : 'discontinue'
+  return [
+    element('barline', { location: 'right' }, [
+      ...(isHeavy ? [element('bar-style', {}, 'light-heavy')] : []),
+      ...(stopsEnding ? [element('ending', { number: ending, type })] : []),
+      ...(meta?.repeatEnd
+        ? [element('repeat', { direction: 'backward' })]
+        : []),
+    ]),
+  ]
+}
