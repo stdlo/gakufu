@@ -35,9 +35,9 @@ function titleOf({ chord, pitches }: Reading): string {
   return pitches.map(pitchClassName).join(' ')
 }
 
-// What was typed into the panel or picked in it belongs to the chord it
-// was done over, and gives way when the score shows another.
-type Choice = { over: string; typed: string; picked: number }
+// Which of the names that fit was picked. It belongs to the notes it was
+// picked for, and gives way when the score shows others.
+type Pick = { over: string; name: number }
 
 // Space and Enter press the focused button, so the editor's own shortcuts
 // on them don't also run.
@@ -51,12 +51,13 @@ function keepButtonKeys(event: KeyboardEvent) {
 export function ChordPanel(props: ChordPanelProps) {
   const { guitar, recorder, onPlay, onInsert } = props
   const over = JSON.stringify(props.shown ?? null)
-  const [choice, setChoice] = useState<Choice>({ over, typed: '', picked: 0 })
+  const [pick, setPick] = useState<Pick>({ over, name: 0 })
+  // A chord looked up stays, whatever the score shows, until it is cleared.
+  const [typed, setTyped] = useState('')
   const [semitones, setSemitones] = useState(0)
   const [hidden, setHidden] = useState<Instrument[]>([])
 
-  const { typed, picked } =
-    choice.over === over ? choice : { typed: '', picked: 0 }
+  const picked = pick.over === over ? pick.name : 0
   const shown = useMemo(
     () => (typed.trim() ? { symbol: typed } : props.shown),
     [typed, props.shown],
@@ -87,9 +88,7 @@ export function ChordPanel(props: ChordPanelProps) {
           autoComplete="off"
           spellCheck={false}
           value={typed}
-          onChange={(event) =>
-            setChoice({ over, typed: event.target.value, picked: 0 })
-          }
+          onChange={(event) => setTyped(event.target.value)}
         />
         <Transpose semitones={semitones} onChange={setSemitones} />
         <div role="group" aria-label="Instruments shown">
@@ -112,7 +111,7 @@ export function ChordPanel(props: ChordPanelProps) {
               <button
                 key={name.name}
                 aria-pressed={name.name === reading.chord?.name}
-                onClick={() => setChoice({ over, typed, picked: i })}
+                onClick={() => setPick({ over, name: i })}
               >
                 {name.name}
               </button>

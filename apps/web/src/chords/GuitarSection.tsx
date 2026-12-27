@@ -31,9 +31,28 @@ function emptyText({ chord, pitches }: Reading): string {
     : 'No chord name fits these notes, so there is no shape to show.'
 }
 
+// "finger 1 on strings 6 2 1", for each finger a voicing uses, and which
+// notes of the chord it goes without.
+function detailsOf({ fingers, omits }: Voicing): string {
+  const held = [1, 2, 3, 4].flatMap((finger) => {
+    const strings = fingers.flatMap((other, i) =>
+      other === finger ? [fingers.length - i] : [],
+    )
+    if (strings.length === 0) return []
+    const noun = strings.length > 1 ? 'strings' : 'string'
+    return [`finger ${finger} on ${noun} ${strings.join(' ')}`]
+  })
+  const missing = omits.length > 0 ? [omitsText(omits)] : []
+  return [...held, ...missing].join(', ')
+}
+
+function omitsText(omits: Voicing['omits']): string {
+  return `without ${omits.map(pitchClassName).join(', ')}`
+}
+
 export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
-  // Working out the shapes for a tuning that isn't standard takes about
-  // 10 ms, too long to repeat each time the panel is drawn.
+  // Working out the shapes for a tuning that isn't standard can take
+  // 20 ms, too long to repeat each time the panel is drawn.
   const voicings = useMemo(() => voicingsOf(reading, guitar), [reading, guitar])
   return (
     <section aria-label="Guitar">
@@ -47,14 +66,13 @@ export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
             <Playable
               key={frets}
               name={name}
+              details={detailsOf(voicing)}
               onPlay={() => onPlay(voicing.notes, 'guitar')}
               onInsert={() => onInsert(voicing.notes, 'guitar')}
             >
               <GuitarDiagram shape={voicing} />
               {voicing.omits.length > 0 && (
-                <small>
-                  without {voicing.omits.map(pitchClassName).join(', ')}
-                </small>
+                <small>{omitsText(voicing.omits)}</small>
               )}
             </Playable>
           )

@@ -33,6 +33,11 @@ function keysFrom(start: number): Key[] {
   })
 }
 
+export function keysText(pitches: Pitch[]): string {
+  const names = pitches.map((pitch) => pitchClassName(pitch) + pitch.octave)
+  return `Keys ${names.join(' ')}`
+}
+
 type Props = {
   // The keys to press, no more than two octaves apart.
   pitches: Pitch[]
@@ -47,9 +52,6 @@ export function PianoKeys({ pitches, showNames }: Props) {
   const keys = keysFrom(keyboardStart(pitches))
   const white = keys.filter(({ whiteName }) => whiteName)
   const black = keys.filter(({ whiteName }) => !whiteName)
-  const label = pitches
-    .map((pitch) => pitchClassName(pitch) + pitch.octave)
-    .join(' ')
   const drawKey = ({ midi, x, whiteName }: Key) => {
     const width = whiteName ? WHITE_WIDTH : BLACK_WIDTH
     const height = whiteName ? WHITE_HEIGHT : BLACK_HEIGHT
@@ -70,7 +72,7 @@ export function PianoKeys({ pitches, showNames }: Props) {
     <svg
       className="piano-keys"
       role="img"
-      aria-label={`Keys ${label}`}
+      aria-label={keysText(pitches)}
       viewBox={`-1 -1 ${WHITE_WIDTH * white.length + 2} ${WHITE_HEIGHT + 2}`}
     >
       {white.map(drawKey)}

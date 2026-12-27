@@ -80,16 +80,56 @@ test('a button in the panel keeps Space from the editor around it', async () => 
   await page.close()
 })
 
-test('a chord typed in is shown until the selection changes', async () => {
+test('a chord is shown and inserted as it is spelled', async () => {
+  const page = await openPanel('G# B# D#')
+  assert.equal(await title(page), 'G#')
+  await page.getByRole('button', { name: 'Insert G#, Root position' }).click()
+  const { inserted } = await page.evaluate(() => window.chordPanel)
+  assert.deepEqual(inserted[0]?.notes, [
+    { step: 'G', alter: 1, octave: 4 },
+    { step: 'B', alter: 1, octave: 4 },
+    { step: 'D', alter: 1, octave: 5 },
+  ])
+  await page.getByLabel('Look up a chord').fill('C#maj7')
+  assert.equal(await title(page), 'C#maj7')
+  await page.close()
+})
+
+test('a button says the fingers, and what a shape leaves out', async () => {
+  const page = await openPanel('Nothing')
+  await page.getByLabel('Look up a chord').fill('C7')
+  await page
+    .getByRole('button', {
+      name:
+        'Play C7, frets x 3 2 3 1 0, finger 1 on string 2, ' +
+        'finger 2 on string 4, finger 3 on string 5, ' +
+        'finger 4 on string 3, without G',
+      exact: true,
+    })
+    .waitFor()
+  await page
+    .getByRole('button', {
+      name:
+        'Play C7, Root position, Keys C4 E4 G4 Bb4, ' +
+        'Left 5 3 2 1, Right 1 2 3 5',
+      exact: true,
+    })
+    .waitFor()
+  await page.close()
+})
+
+test('a chord typed in is shown until it is cleared', async () => {
   const page = await openPanel('Nothing')
   const search = page.getByLabel('Look up a chord')
   await search.fill('Bbmaj7/D')
   assert.equal(await title(page), 'Bbmaj7/D')
   await search.fill('Hello')
   await page.getByText('“Hello” is not a chord Gakufu knows.').waitFor()
+  await search.fill('Bbmaj7/D')
   await select(page, 'F#m7')
+  assert.equal(await title(page), 'Bbmaj7/D')
+  await search.fill('')
   assert.equal(await title(page), 'F#m7')
-  assert.equal(await search.inputValue(), '')
   await page.close()
 })
 

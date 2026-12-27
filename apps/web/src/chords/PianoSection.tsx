@@ -7,7 +7,7 @@ import {
   type PianoShape,
 } from '@gakufu/theory'
 import { useState } from 'react'
-import { PianoKeys } from './PianoKeys.tsx'
+import { keysText, PianoKeys } from './PianoKeys.tsx'
 import { Playable } from './Playable.tsx'
 import type { Reading } from './shown.ts'
 
@@ -17,6 +17,7 @@ const INVERSIONS = [
   '2nd inversion',
   '3rd inversion',
   '4th inversion',
+  '5th inversion',
 ]
 
 type Props = {
@@ -33,14 +34,8 @@ function handText(part: HandPart, hands: PianoShape['hands']): string {
   return `${notes} with ${fingers}`
 }
 
-function Hands({ shape }: { shape: PianoShape }) {
-  return (
-    <small>
-      Left {handText(shape.left, shape.hands)}
-      <br />
-      Right {handText(shape.right, shape.hands)}
-    </small>
-  )
+function handLines({ left, right, hands }: PianoShape): string[] {
+  return [`Left ${handText(left, hands)}`, `Right ${handText(right, hands)}`]
 }
 
 export function PianoSection({ reading, onPlay, onInsert }: Props) {
@@ -62,22 +57,29 @@ export function PianoSection({ reading, onPlay, onInsert }: Props) {
         {chord ? (
           pianoShapes(chord).map((shape) => {
             const inversion = INVERSIONS[shape.inversion]
+            const [left, right] = handLines(shape)
             return (
               <Playable
                 key={shape.inversion}
                 name={`${chord.name}, ${inversion}`}
+                details={[keysText(shape.pitches), left, right].join(', ')}
                 onPlay={() => onPlay(shape.pitches, 'piano')}
                 onInsert={() => onInsert(shape.pitches, 'piano')}
               >
                 <strong>{inversion}</strong>
                 <PianoKeys pitches={shape.pitches} showNames={showNames} />
-                <Hands shape={shape} />
+                <small>
+                  {left}
+                  <br />
+                  {right}
+                </small>
               </Playable>
             )
           })
         ) : (
           <Playable
             name={loose.map(pitchClassName).join(' ')}
+            details={keysText(loose)}
             onPlay={() => onPlay(loose, 'piano')}
             onInsert={() => onInsert(loose, 'piano')}
           >

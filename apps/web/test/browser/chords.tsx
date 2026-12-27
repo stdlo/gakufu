@@ -35,6 +35,16 @@ const SELECTIONS = new Map<string, Shown | undefined>([
   ['A4', { pitches: naturals('A') }],
   ['C E G', { pitches: naturals('C', 'E', 'G') }],
   ['C E G A', { pitches: naturals('C', 'E', 'G', 'A') }],
+  [
+    'G# B# D#',
+    {
+      pitches: [
+        { step: 'G', alter: 1, octave: 4 },
+        { step: 'B', alter: 1, octave: 4 },
+        { step: 'D', alter: 1, octave: 5 },
+      ],
+    },
+  ],
   ['C D E F', { pitches: naturals('C', 'D', 'E', 'F') }],
 ])
 
