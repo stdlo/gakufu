@@ -8,6 +8,7 @@ import {
   newScore,
   scoreToFile,
   setClef,
+  setMeasureMeta,
   setPickup,
   type Alter,
   type DurationBase,
@@ -143,6 +144,11 @@ function numberOf(marks: Mark[] | undefined): string | undefined {
 
 const HALVES = 'C5/h C5/h'
 
+// The characters of a tempo mark.
+const HALF = 'eca3'
+const QUARTER = 'eca5'
+const DOT = 'ecb7'
+
 test('a pickup is not counted in the measure numbers', async () => {
   const score = written([['C5/q', ...Array.from({ length: 23 }, () => HALVES)]])
   const numbers = (systems: Mark[][]) => systems.map(numberOf)
@@ -158,4 +164,20 @@ test('a last measure shortened by the pickup is not marked as short', async () =
   }
   assert.equal(await flags('C5/h.'), 0)
   assert.equal(await flags('C5/h'), 1)
+})
+
+test('a tempo is counted in the beat and stands over the time signature', async () => {
+  const marks = async (time: [number, number], tempo: number) => {
+    const score = setMeasureMeta(written([['r/w']], { time }), 0, { tempo })
+    const [system = []] = await draw(score)
+    const start = system.findIndex(({ text }) => text === '=')
+    const dotted = system[start - 1]?.text === DOT
+    const mark = system.slice(start - (dotted ? 2 : 1), start + 2)
+    const [signature] = marksIn(system, 'timesignature')
+    assert.equal(Math.round(mark[0]?.x ?? 0), Math.round(signature?.x ?? 0))
+    return mark.map(({ text }) => text)
+  }
+  assert.deepEqual(await marks([6, 8], 90), [QUARTER, DOT, '=', '60'])
+  assert.deepEqual(await marks([2, 2], 180), [HALF, '=', '90'])
+  assert.deepEqual(await marks([4, 4], 90), [QUARTER, '=', '90'])
 })

@@ -108,10 +108,13 @@ export function deleteMeasures(
     const first = measureMetaAt(draft, from)
     const kept = { time: { ...first.time }, key: { ...first.key } }
     const gone = draft.measures.splice(from, count)
-    const tempo = gone.findLast((meta) => meta.tempo !== undefined)?.tempo
+    const set = gone.findLast((meta) => meta.tempo !== undefined)
     if (draft.measures.length === 0) draft.measures.push(kept)
     const following = draft.measures[from]
-    if (following && tempo !== undefined) following.tempo ??= tempo
+    if (set && following && following.tempo === undefined) {
+      following.tempo = set.tempo
+      if (set.tempoBeat) following.tempoBeat = set.tempoBeat
+    }
     for (const part of draft.parts) {
       for (const staff of part.staves) {
         const clef = staff.measures[from]?.clef ?? 'treble'
@@ -271,8 +274,10 @@ export function setMeasureMeta(
       else delete meta[flag]
     }
     if ('tempo' in change) {
-      if (change.tempo === undefined) delete meta.tempo
-      else meta.tempo = change.tempo
+      if (change.tempo === undefined) {
+        delete meta.tempo
+        delete meta.tempoBeat
+      } else meta.tempo = change.tempo
     }
     if ('ending' in change) {
       if (change.ending === undefined) delete meta.ending

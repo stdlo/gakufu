@@ -16,8 +16,10 @@ export type DurationBase =
   | '32nd'
   | '64th'
 
+// A plain or dotted note value.
+export type NoteValue = { base: DurationBase; dots: 0 | 1 | 2 }
 export type Tuplet = { actual: number; normal: number }
-export type Duration = { base: DurationBase; dots: 0 | 1 | 2; tuplet?: Tuplet }
+export type Duration = NoteValue & { tuplet?: Tuplet }
 
 export type Note = Pitch & {
   tieToNext?: boolean
@@ -87,6 +89,9 @@ export type MeasureMeta = {
   key: KeySignature
   // Quarter notes a minute, on the measure where the tempo is set.
   tempo?: number
+  // The note the tempo is printed with, when it is not the beat of the
+  // time signature.
+  tempoBeat?: NoteValue
   // A pickup holds less than its time signature on purpose.
   pickup?: boolean
   repeatStart?: boolean

@@ -1,7 +1,7 @@
 // Reads what stands between the notes of a measure: dynamics, tempo, and
 // chord symbols, and the text and lines the model has no place for.
 
-import type { Dynamic } from '../model.ts'
+import type { Dynamic, NoteValue } from '../model.ts'
 import { transposeChordSymbol } from '../pitch.ts'
 import { readHarmony } from './harmony.ts'
 import { staffIndex, type Marking, type MeasureReader } from './rawPart.ts'
@@ -47,18 +47,20 @@ export function readDirection(
   if (!place) return
   const { reporter } = reader.part
   const sound = child(direction, 'sound')
-  if (sound) readSound(reader, sound, place.tick)
-  const hasSoundTempo = sound?.attributes['tempo'] !== undefined
-  for (const mark of childrenNamed(direction, 'direction-type').flatMap(
+  const marks = childrenNamed(direction, 'direction-type').flatMap(
     (type) => type.children,
-  )) {
+  )
+  const metronome = marks.find(({ name }) => name === 'metronome')
+  const written = metronome && readMetronome(metronome)
+  if (sound) readSound(reader, sound, place.tick, written?.beat)
+  const hasSoundTempo = sound?.attributes['tempo'] !== undefined
+  for (const mark of marks) {
     if (mark.name === 'dynamics') {
       readDynamics(reader, mark, place)
     } else if (mark.name === 'metronome') {
       // The tempo in `sound` is the same one, already in quarter notes.
       if (hasSoundTempo) continue
-      const value = readMetronome(mark)
-      if (value) reader.tempos.push({ tick: place.tick, value })
+      if (written) reader.tempos.push({ tick: place.tick, ...written })
       else reporter.dropped('Metronome marks with no number', reader.index)
     } else if (!['stop', 'continue'].includes(mark.attributes['type'] ?? '')) {
       reporter.dropped(elementName(mark.name), reader.index)
@@ -70,9 +72,12 @@ export function readSound(
   reader: MeasureReader,
   sound: XmlElement,
   tick: number,
+  beat?: NoteValue,
 ): void {
   const value = toNumber(sound.attributes['tempo'])
-  if (value !== undefined && value > 0) reader.tempos.push({ tick, value })
+  if (value !== undefined && value > 0) {
+    reader.tempos.push({ tick, value, ...(beat && { beat }) })
+  }
   if (JUMPS.some((jump) => sound.attributes[jump] !== undefined)) {
     reader.part.reporter.dropped(
       'Jumps such as da capo, dal segno, and fine',

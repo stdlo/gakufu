@@ -9,7 +9,13 @@ import {
   type Score,
 } from '../model.ts'
 import { passesThrough } from '../performance.ts'
-import { measureTicks, TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
+import {
+  beatOf,
+  measureTicks,
+  quartersIn,
+  TICKS_PER_QUARTER,
+  voiceTicks,
+} from '../ticks.ts'
 import { assembleStaves, FILLED_GAPS, gapRests } from './assembleStaves.ts'
 import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
@@ -216,9 +222,15 @@ function mergeMetas(
       time: { ...carried.time },
       key: { ...carried.key },
     }
-    const tempo = said.find((one) => one.tempo !== undefined)?.tempo
+    const { tempo, tempoBeat } =
+      said.find((one) => one.tempo !== undefined) ?? {}
     const ending = said.find((one) => one.ending !== undefined)?.ending
     if (tempo !== undefined) meta.tempo = tempo
+    // The time signature's own beat is left unsaid, so that it goes along
+    // when the time signature is changed.
+    if (tempoBeat && quartersIn(tempoBeat) !== quartersIn(beatOf(meta.time))) {
+      meta.tempoBeat = tempoBeat
+    }
     if (ending) meta.ending = [...ending]
     if (said.some((one) => one.pickup)) meta.pickup = true
     if (said.some((one) => one.repeatStart)) meta.repeatStart = true

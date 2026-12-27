@@ -19,7 +19,13 @@ import {
   type SystemGeometry,
 } from './geometry.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
-import { connect, dressStave, flagFullness, type PartStaves } from './stave.ts'
+import {
+  connect,
+  dressStave,
+  flagFullness,
+  placeTempo,
+  type PartStaves,
+} from './stave.ts'
 
 const STAFF_HEIGHT = 4 * SPACE
 const TAB_GAP = 3 * SPACE
@@ -233,7 +239,10 @@ export function drawSystem(
     for (const stave of staves) stave.setNoteStartX(noteStart)
     const noteEnd = Math.min(...staves.map((stave) => stave.getNoteEndX()))
     formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
-    for (const stave of staves) stave.setContext(ctx).draw()
+    for (const stave of staves) {
+      placeTempo(stave)
+      stave.setContext(ctx).draw()
+    }
     for (const voice of voices) voice.draw(ctx)
     for (const { engraved } of drawn) {
       for (const beam of engraved.beams) beam.setContext(ctx).draw()

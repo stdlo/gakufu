@@ -7,11 +7,12 @@ import {
   type Duration,
   type DurationBase,
   type KeySignature,
+  type NoteValue,
   type Pitch,
   type TimeSignature,
 } from '../model.ts'
 import { STEPS } from '../pitch.ts'
-import { DURATION_BASES, durationTicks, TICKS_PER_QUARTER } from '../ticks.ts'
+import { DURATION_BASES, durationTicks, quartersIn } from '../ticks.ts'
 import {
   child,
   childNumber,
@@ -133,15 +134,18 @@ export function readClef(
   }
 }
 
-// Quarter notes a minute from a metronome mark, or undefined when it
-// gives no number.
-export function readMetronome(metronome: XmlElement): number | undefined {
+// The note a metronome mark is given in and how many quarter notes a
+// minute it comes to, or undefined when it gives no number.
+export function readMetronome(
+  metronome: XmlElement,
+): { value: number; beat: NoteValue } | undefined {
   const base = readBase(childText(metronome, 'beat-unit'))
   const dots = readDots(childrenNamed(metronome, 'beat-unit-dot').length)
   const perMinute = /\d+(\.\d+)?/.exec(childText(metronome, 'per-minute') ?? '')
   if (!base || dots === undefined || !perMinute) return undefined
-  const beat = durationTicks({ base, dots }) / TICKS_PER_QUARTER
-  return Number(perMinute[0]) * beat || undefined
+  const beat = { base, dots }
+  const value = Number(perMinute[0]) * quartersIn(beat)
+  return value > 0 ? { value, beat } : undefined
 }
 
 // No repeat is played this often. A number past it is a misreading, and

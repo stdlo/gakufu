@@ -3,6 +3,8 @@
 
 import {
   eventAt,
+  measureMetaAt,
+  quartersIn,
   setClef,
   setDynamic,
   setKey,
@@ -10,6 +12,7 @@ import {
   setPickup,
   setTime,
   STEPS,
+  tempoBeatOf,
   type Articulation,
   type Clef,
   type DurationBase,
@@ -443,12 +446,13 @@ export const COMMANDS: Command[] = [
   })),
   {
     title: 'Tempo here',
-    ask: 'Quarter notes a minute (empty removes the tempo)',
+    ask: 'Beats a minute (empty removes the tempo)',
     edit: (editor, answer) =>
       atMeasure((score, measure) => {
-        const tempo = Number(answer)
+        const beats = Number(answer)
+        const beat = tempoBeatOf(measureMetaAt(score, measure))
         return setMeasureMeta(score, measure, {
-          tempo: tempo > 0 ? tempo : undefined,
+          tempo: beats > 0 ? beats * quartersIn(beat) : undefined,
         })
       })(editor),
   },

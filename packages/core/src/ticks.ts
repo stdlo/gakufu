@@ -3,7 +3,9 @@ import {
   staffMeasureAt,
   type Duration,
   type DurationBase,
+  type MeasureMeta,
   type MeasureRef,
+  type NoteValue,
   type Score,
   type TimeSignature,
   type Tuplet,
@@ -68,6 +70,28 @@ export function durationTicks(duration: Duration): number {
 
 export function measureTicks(time: TimeSignature): number {
   return (time.beats * TICKS_PER_QUARTER * 4) / time.beatType
+}
+
+// The note value that is one beat: a quarter in 4/4, and in the compound
+// times, whose beats divide in three, a dotted one: a dotted quarter in
+// 6/8.
+export function beatOf(time: TimeSignature): NoteValue {
+  const plain = Math.log2(time.beatType)
+  const isCompound = time.beats > 3 && time.beats % 3 === 0
+  const dotted = isCompound ? DURATION_BASES[plain - 1] : undefined
+  return dotted
+    ? { base: dotted, dots: 1 }
+    : { base: DURATION_BASES[plain] ?? 'whole', dots: 0 }
+}
+
+// How many quarter notes a note value lasts.
+export function quartersIn(value: NoteValue): number {
+  return durationTicks(value) / TICKS_PER_QUARTER
+}
+
+// The note a measure's tempo is counted in, whether it sets one or not.
+export function tempoBeatOf(meta: MeasureMeta): NoteValue {
+  return meta.tempoBeat ?? beatOf(meta.time)
 }
 
 export function voiceTicks(voice: Voice): number {

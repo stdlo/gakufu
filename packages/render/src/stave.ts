@@ -3,6 +3,8 @@
 
 import {
   measureFullness,
+  quartersIn,
+  tempoBeatOf,
   type KeySignature,
   type MeasureMeta,
   type MeasureRef,
@@ -14,6 +16,9 @@ import {
   Barline,
   Stave,
   StaveConnector,
+  StaveModifierPosition,
+  StaveTempo,
+  TimeSignature,
   VoltaType,
   type RenderContext,
   type StaveConnectorType,
@@ -83,8 +88,10 @@ export function dressStave(
   if (measureNumber !== undefined) stave.setMeasure(measureNumber)
   const marksTop = stave.getYForLine(marksLine)
   if (meta.tempo !== undefined) {
+    const { base, dots } = tempoBeatOf(meta)
+    const perMinute = meta.tempo / quartersIn({ base, dots })
     stave.setTempo(
-      { bpm: meta.tempo, duration: 'q' },
+      { bpm: Math.round(perMinute * 10) / 10, duration: base, dots },
       marksTop + 1.6 * SPACE - stave.getYForTopText(1),
     )
   }
@@ -104,6 +111,18 @@ export function dressStave(
       marksTop - stave.getYForTopText(stave.getNumLines()),
     )
   }
+}
+
+// Puts a tempo mark over the time signature, where the stave shows one.
+export function placeTempo(stave: Stave): void {
+  const [tempo] = stave.getModifiers(undefined, StaveTempo.CATEGORY)
+  const [time] = stave.getModifiers(
+    StaveModifierPosition.BEGIN,
+    TimeSignature.CATEGORY,
+  )
+  if (!tempo || !time) return
+  const shifted = stave.getX() + stave.getModifierXShift(tempo.getPosition())
+  tempo.setXShift(time.getX() - shifted)
 }
 
 // A bar over a staff's measure whose notes don't add up to its time

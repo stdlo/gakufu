@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { produce } from 'immer'
 import {
   deleteMeasures,
   insertMeasures,
+  measureMetaAt,
   newScore,
   odeToJoy,
   setClef,
@@ -146,4 +148,18 @@ test('a new time signature refills empty measures and leaves notes alone', () =>
 test('deleting the measure that set the tempo keeps the tempo', () => {
   const score = deleteMeasures(odeToJoy(), 0, 1)
   assert.equal(score.measures[0]?.tempo, 108)
+})
+
+test('a tempo that goes takes the note it was counted in along', () => {
+  const inHalves = produce(waltz(2), (draft) => {
+    draft.measures[0] = {
+      ...measureMetaAt(waltz(1), 0),
+      tempo: 120,
+      tempoBeat: { base: 'half', dots: 0 },
+    }
+  })
+  const carried = deleteMeasures(inHalves, 0, 1).measures[0]
+  assert.deepEqual(carried?.tempoBeat, { base: 'half', dots: 0 })
+  const removed = setMeasureMeta(inHalves, 0, { tempo: undefined })
+  assert.deepEqual(removed.measures[0], waltz(1).measures[0])
 })

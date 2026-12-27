@@ -14,6 +14,7 @@ import {
   setChordSymbol,
   setClef,
   setLyric,
+  setMeasureMeta,
   writeEvents,
   writeMxl,
   type Part,
@@ -209,6 +210,37 @@ test('syllables are exported by their place in the word', () => {
     '<syllabic>end',
     '<syllabic>single',
   ])
+})
+
+test('a tempo keeps the note it is counted in through export and import', () => {
+  const jig = newScore({
+    id: 'id',
+    title: 'Jig',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 6, beatType: 8 },
+    measures: 1,
+  })
+  const inBeats = setMeasureMeta(jig, 0, { tempo: 90 })
+  const xml = exportMusicXml(inBeats).replace(/>\s+</g, '><')
+  assert.match(
+    xml,
+    /<beat-unit>quarter<\/beat-unit><beat-unit-dot\/><per-minute>60</,
+  )
+  assert.match(xml, /<sound tempo="90"\/>/)
+  assert.deepEqual(importMusicXml(xml, 'id').score.measures, inBeats.measures)
+
+  const inEighths = {
+    ...inBeats,
+    measures: inBeats.measures.map((meta) => ({
+      ...meta,
+      tempoBeat: { base: 'eighth' as const, dots: 0 as const },
+    })),
+  }
+  assert.deepEqual(
+    importMusicXml(exportMusicXml(inEighths), 'id').score.measures,
+    inEighths.measures,
+  )
 })
 
 describe('.mxl files', () => {

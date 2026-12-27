@@ -12,7 +12,12 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { tabPositions } from '../staff.ts'
-import { TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
+import {
+  quartersIn,
+  tempoBeatOf,
+  TICKS_PER_QUARTER,
+  voiceTicks,
+} from '../ticks.ts'
 import { MAX_VOICES } from '../write.ts'
 import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
 import { element, formatXml, type XmlElement } from './xml.ts'
@@ -286,12 +291,14 @@ function openString(midi: number, line: number): XmlElement {
 
 function tempoMark(meta: MeasureMeta): XmlElement[] {
   if (meta.tempo === undefined) return []
+  const beat = tempoBeatOf(meta)
   return [
     element('direction', { placement: 'above' }, [
       element('direction-type', {}, [
         element('metronome', {}, [
-          element('beat-unit', {}, 'quarter'),
-          element('per-minute', {}, meta.tempo),
+          element('beat-unit', {}, beat.base),
+          ...Array.from({ length: beat.dots }, () => element('beat-unit-dot')),
+          element('per-minute', {}, meta.tempo / quartersIn(beat)),
         ]),
       ]),
       element('sound', { tempo: String(meta.tempo) }),

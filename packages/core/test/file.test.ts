@@ -117,6 +117,10 @@ test('a file with numbers no real score has is refused before it can hang the ed
     { ...score, measures: score.measures.map((m) => ({ ...m, ending: [0] })) },
     {
       ...score,
+      measures: score.measures.map((m) => ({ ...m, tempoBeat: { base: 'q' } })),
+    },
+    {
+      ...score,
       parts: score.parts.map((part) => ({
         ...part,
         staves: part.staves.map((staff) => ({

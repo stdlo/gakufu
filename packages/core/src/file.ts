@@ -197,6 +197,8 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
       (typeof value.tempo === 'number' &&
         value.tempo >= 1 &&
         value.tempo <= MOST.tempo)) &&
+    (value.tempoBeat === undefined ||
+      (isDuration(value.tempoBeat) && value.tempoBeat.tuplet === undefined)) &&
     isOptional(value.pickup, 'boolean') &&
     isOptional(value.repeatStart, 'boolean') &&
     isOptional(value.repeatEnd, 'boolean') &&

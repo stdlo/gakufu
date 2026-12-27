@@ -8,6 +8,7 @@ import type {
   Event,
   KeySignature,
   MeasureMeta,
+  NoteValue,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
@@ -104,7 +105,8 @@ export type MeasureReader = {
   // Where the last note that isn't in a chord with another started.
   lastStart: number
   changes: Change[]
-  tempos: { tick: number; value: number }[]
+  // In quarter notes a minute, with the note the page gives each in.
+  tempos: { tick: number; value: number; beat?: NoteValue }[]
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>

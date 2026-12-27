@@ -215,6 +215,7 @@ function applyTempo(reader: MeasureReader): void {
   const [first, ...later] = reader.tempos.toSorted((a, b) => a.tick - b.tick)
   if (!first) return
   reader.raw.meta.tempo = first.value
+  if (first.beat) reader.raw.meta.tempoBeat = first.beat
   if (first.tick >= 1) {
     shared.changed(
       'Tempo changes inside a measure, now at its start',
