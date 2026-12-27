@@ -8,12 +8,12 @@ import {
   setKey,
   setMeasureMeta,
   setTime,
+  STEPS,
   type Articulation,
   type Clef,
   type DurationBase,
   type Dynamic,
   type Score,
-  type Step,
 } from '@gakufu/core'
 import {
   addMeasure,
@@ -32,6 +32,7 @@ import {
   remove,
   removeMeasures,
   setBase,
+  setVoice,
   slur,
   tie,
   toggleDot,
@@ -52,6 +53,12 @@ export type Shell = {
   editLyrics: () => void
   editChordSymbol: () => void
   print: () => void
+  // Goes to the next or previous measure that wants a look.
+  goToProblem: (direction: 1 | -1) => void
+  // Passes the selected measure as read right, and goes to the next.
+  passMeasure: () => void
+  toggleSource: () => void
+  detachSource: () => void
   exportMusicXml: () => void
   closeScore: () => void
 }
@@ -65,8 +72,6 @@ export type Command = {
   edit?: (editor: Editor, answer: string) => Editor
   act?: (shell: Shell) => void
 }
-
-const STEPS: Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [
@@ -154,7 +159,7 @@ export const COMMANDS: Command[] = [
   })),
   { title: 'Rest', key: '0', edit: typeRest },
   ...BASES.map((base, index) => ({
-    title: `Length: ${base === 'eighth' ? 'eighth' : base} note`,
+    title: `Length: ${base} note`,
     key: String(index + 1),
     edit: (editor: Editor) => setBase(editor, base),
   })),
@@ -203,6 +208,8 @@ export const COMMANDS: Command[] = [
     key: 'Ctrl+ArrowRight',
     edit: (e) => moveMeasure(e, 1),
   },
+  { title: 'Voice 1', key: 'Ctrl+Alt+1', edit: (e) => setVoice(e, 0) },
+  { title: 'Voice 2', key: 'Ctrl+Alt+2', edit: (e) => setVoice(e, 1) },
   { title: 'Staff above', key: 'Alt+ArrowUp', edit: (e) => moveStaff(e, -1) },
   { title: 'Staff below', key: 'Alt+ArrowDown', edit: (e) => moveStaff(e, 1) },
   { title: 'Delete', key: 'Backspace', edit: remove },
@@ -318,6 +325,25 @@ export const COMMANDS: Command[] = [
     title: 'Print, or save as PDF',
     key: 'Ctrl+P',
     act: (shell) => shell.print(),
+  },
+  { title: 'Next problem', key: 'F8', act: (shell) => shell.goToProblem(1) },
+  {
+    title: 'Previous problem',
+    key: 'Shift+F8',
+    act: (shell) => shell.goToProblem(-1),
+  },
+  {
+    title: 'This measure is right: go to the next problem',
+    key: 'Enter',
+    act: (shell) => shell.passMeasure(),
+  },
+  {
+    title: 'Original pages: show or hide',
+    act: (shell) => shell.toggleSource(),
+  },
+  {
+    title: 'Original pages: remove them from this score',
+    act: (shell) => shell.detachSource(),
   },
   { title: 'Export MusicXML', act: (shell) => shell.exportMusicXml() },
   { title: 'Back to the library', act: (shell) => shell.closeScore() },

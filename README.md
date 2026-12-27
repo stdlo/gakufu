@@ -2,17 +2,38 @@
 
 A sheet music editor for one person who plays piano, recorder, and guitar. Gakufu (楽譜) is Japanese for sheet music.
 
+It writes new scores from the keyboard, imports MusicXML and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else, the import service in `services/omr`.
+
 ## Working on it
 
 Node comes from `.node-version` and pnpm from `packageManager` in `package.json`.
 
 - `pnpm install` installs everything.
+- `pnpm --filter @gakufu/web dev` runs the app; `pnpm --filter @gakufu/web build` builds it into `apps/web/dist`.
 - `pnpm test` runs the unit tests with Node's test runner.
+- `pnpm test:browser` runs the tests that drive the app in Chromium; set `CHROMIUM_PATH` to use your own Chromium.
 - `pnpm typecheck` type-checks every package.
 - `pnpm lint` runs oxlint and checks formatting; `pnpm format` formats.
 
+## Using it
+
+Everything is on the keyboard, and `Ctrl+K` lists every command with its key.
+
+- `N` turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
+- `Up` and `Down` move the selected notes a step in the key, with `Ctrl` an octave; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
+- `L` types lyrics under the selected note: a space goes to the next note, a hyphen carries the word on, and `Down` starts the next verse. `K` types a chord symbol.
+- Transposing, keys, times, clefs, tempo, repeats, endings, and dynamics are commands in `Ctrl+K`. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
+- `Space` plays from the selected note.
+- A measure whose notes don't add up to its time signature gets a red bar over it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
+
 ## Layout
 
-- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML import and export, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/render` draws a score with VexFlow, one SVG to a system, and says where each note is on the page. It redraws only the systems whose measures changed.
+- `packages/playback` plays a performance from `packages/core` through the Web Audio API.
+- `packages/omr-client` is what the app calls the import service with, and the types both sides share.
+- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts` holds every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
+- `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
+- `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
 
 Packages export their TypeScript source directly; nothing is built before it is used.

@@ -6,32 +6,46 @@ import {
   timeOfEvent,
   type Cursor,
   type Performance,
+  type Score,
 } from '@gakufu/core'
 import { Player } from '@gakufu/playback'
+import type { Selection } from './editor.ts'
 import { getEditor } from './store.ts'
 
 const player = new Player()
 let performance: Performance | undefined
+// What was playing when it was paused, so the same key carries on from
+// there; anything else starts again from the selected note.
+let paused: { score: Score; selection: Selection | undefined } | undefined
 
 export function isPlaying(): boolean {
   return player.isPlaying
 }
 
-// Plays from the selected note, or pauses.
+// Plays from the selected note, or pauses. After a pause with nothing
+// changed, it carries on from where it stopped.
 export function togglePlayback(): void {
+  const { score, selection } = getEditor()
   if (player.isPlaying) {
     player.pause()
+    paused = { score, selection }
     return
   }
-  const { score, selection } = getEditor()
+  if (paused?.score === score && paused.selection === selection) {
+    void player.play()
+    return
+  }
   performance = performScore(score)
   player.load(performance)
   const from = selection && timeOfEvent(score, performance, selection.head)
   void player.play(from ?? 0)
 }
 
+// Stops, and puts the speed back to what the score says.
 export function stopPlayback(): void {
   player.stop()
+  player.setTempoScale(1)
+  paused = undefined
 }
 
 export function setSpeed(scale: number): void {

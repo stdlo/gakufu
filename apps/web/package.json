@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@gakufu/core": "workspace:*",
+    "@gakufu/omr-client": "workspace:*",
     "@gakufu/playback": "workspace:*",
     "@gakufu/render": "workspace:*",
     "react": "^19.3.1",

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  eventAt,
   newScore,
   voiceAt,
   type EventRef,
@@ -8,15 +9,22 @@ import {
   type Step,
 } from '@gakufu/core'
 import {
+  addMeasure,
+  cut,
   move,
   openScore,
   paste,
   copy,
+  pitchAlter,
+  pitchOctave,
   pitchSteps,
   redo,
   remove,
+  removeMeasures,
   select,
   setBase,
+  setVoice,
+  slur,
   tie,
   toggleDot,
   toggleEntry,
@@ -222,4 +230,158 @@ test('transposing a run of notes moves only that run', () => {
     'r:quarter',
   ])
   assert.equal(editor.score.measures[0]?.key.fifths, 1)
+})
+
+test('a dot goes on the selected note itself, whatever length is chosen', () => {
+  let editor = type(setBase(toggleEntry(blank()), 'half'), 'G')
+  editor = toggleEntry(setBase(editor, 'eighth'))
+  editor = toggleDot(select(editor, eventOf(0, 0)))
+  assert.deepEqual(written(editor.score, 0), ['G4:half.', 'r:quarter'])
+})
+
+test('a plain length typed inside a triplet becomes a note of the triplet', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = type(editor, 'G')
+  editor = type(toggleTriplet(editor), 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:eighth3',
+    'A4:eighth3',
+    'r:eighth3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a length too long for the triplet under the cursor changes nothing', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = type(editor, 'G')
+  const before = editor.score
+  editor = type(setBase(editor, 'half'), 'A')
+  assert.equal(editor.score, before)
+})
+
+test('the second voice is entered beside the first, from the same beat', () => {
+  let editor = type(setBase(toggleEntry(blank()), 'half'), 'G', 'A')
+  editor = setVoice(select(editor, eventOf(0, 1)), 1)
+  editor = type(setBase(editor, 'half'), 'E')
+  const second = editor.score.parts[0]?.staves[0]?.measures[0]?.voices[1]
+  assert.deepEqual(
+    second?.events.map((event) => [
+      event.notes.map((n) => n.step + n.octave).join(),
+      event.duration.base,
+    ]),
+    [
+      ['', 'half'],
+      ['E4', 'half'],
+    ],
+  )
+  assert.deepEqual(written(editor.score, 0), ['G4:half', 'A4:half'])
+})
+
+test('a note cut by a barline moves whole, and stays tied', () => {
+  let editor = type(toggleEntry(blank()), 'G', 'G', 'G')
+  editor = type(setBase(editor, 'half'), 'A')
+  editor = pitchSteps(editor, 1)
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'G4:quarter',
+    'G4:quarter',
+    'B4:quarter~',
+  ])
+  assert.deepEqual(written(editor.score, 1), [
+    'B4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('the tie key writes after the selected note, not over it', () => {
+  let editor = type(setBase(toggleEntry(blank()), 'half'), 'G')
+  editor = move(editor, 'left')
+  editor = tie(setBase(editor, 'quarter'))
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:half~',
+    'G4:quarter',
+    'r:quarter',
+  ])
+})
+
+test('paste in entry mode writes at the cursor', () => {
+  let editor = type(toggleEntry(blank()), 'G', 'A')
+  editor = copy(select(toggleEntry(editor), eventOf(0, 0)))
+  editor = paste({
+    ...toggleEntry(editor),
+    cursor: { ...editor.cursor, tick: 13440 },
+  })
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'A4:quarter',
+    'G4:quarter',
+    'r:quarter',
+  ])
+})
+
+test('a note typed after selecting another staff starts near its middle', () => {
+  const piano = openScore(
+    newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+  )
+  let editor = pitchOctave(type(toggleEntry(piano), 'C'), 1)
+  editor = select(editor, { part: 0, staff: 1, measure: 0, voice: 0, event: 0 })
+  editor = type(editor, 'C')
+  const bass = editor.score.parts[0]?.staves[1]?.measures[0]?.voices[0]
+  assert.deepEqual(bass?.events[0]?.notes, [{ step: 'C', alter: 0, octave: 3 }])
+})
+
+test('sharpening the selected note keeps its place on the staff', () => {
+  const editor = pitchAlter(type(toggleEntry(blank()), 'G'), 1)
+  assert.deepEqual(written(editor.score, 0), [
+    'G#4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('the slur key joins the first and last notes of the selection', () => {
+  let editor = toggleEntry(type(toggleEntry(blank()), 'G', 'A', 'B'))
+  editor = slur(select(select(editor, eventOf(0, 0)), eventOf(0, 2), true))
+  assert.equal(eventAt(editor.score, eventOf(0, 0)).slurStart, true)
+  assert.equal(eventAt(editor.score, eventOf(0, 2)).slurEnd, true)
+})
+
+test('cut leaves rests behind and keeps the notes for pasting', () => {
+  let editor = toggleEntry(type(toggleEntry(blank()), 'G', 'A'))
+  editor = cut(select(select(editor, eventOf(0, 0)), eventOf(0, 1), true))
+  assert.deepEqual(written(editor.score, 0), [
+    'r:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  editor = paste(select(editor, eventOf(1, 0)))
+  assert.deepEqual(written(editor.score, 1), [
+    'G4:quarter',
+    'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('a measure is added after the selected one, and removed again', () => {
+  let editor = toggleEntry(type(toggleEntry(blank()), 'G'))
+  editor = addMeasure(editor, 'after')
+  assert.equal(editor.score.measures.length, 3)
+  assert.deepEqual(written(editor.score, 1), ['r:whole'])
+  editor = removeMeasures(select(editor, eventOf(1, 0)))
+  assert.equal(editor.score.measures.length, 2)
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  assert.deepEqual(editor.selection?.head, eventOf(1, 0))
 })

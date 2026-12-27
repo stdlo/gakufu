@@ -2,5 +2,12 @@
 
 ## Unreleased
 
-- The score model, exact tick arithmetic for rhythm, and two sample scores.
-- Editing a score: typing notes, rests, chords, and tuplets over what is there, changing lengths and pitches, ties, slurs, articulations, dynamics, chord symbols, lyrics in verses, measures, keys, times, clefs, repeats, and transposing a selection or the whole score.
+- Writing a score from the keyboard: notes, rests, chords, and tuplets typed over what is there, lengths, pitches, ties, slurs, articulations, dynamics, chord symbols, measures, keys, times, clefs, repeats, and endings, with undo for every change.
+- Lyrics typed under the notes, in verses.
+- Transposing the whole score with its key signatures, or the selected notes.
+- Importing MusicXML (`.musicxml` and `.mxl`) with a report of what was dropped or changed, and exporting it.
+- Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
+- A mark over every measure whose notes don't add up to its time signature.
+- Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
+- A library of scores kept in the browser, saved as they change, with search.
+- Every command in one searchable list, light and dark themes, and printing.

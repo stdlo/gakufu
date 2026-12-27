@@ -140,8 +140,62 @@ button[aria-pressed='true'] {
   overflow: auto;
 }
 
+/* The original pages, when the score has them, beside the score. */
+.work {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.source {
+  flex: 0 0 42%;
+  overflow: auto;
+  border-right: 1px solid var(--edge);
+  background: var(--chrome);
+  padding: 8px;
+}
+
+.source-page {
+  position: relative;
+  margin-bottom: 8px;
+  background: #fff;
+}
+
+.source-page img {
+  display: block;
+  width: 100%;
+}
+
+.source-page div {
+  position: absolute;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.source-page .unsure,
+.overlay .unsure {
+  background: rgb(230 150 0 / 0.22);
+}
+
+.source-page .current {
+  outline: 2px solid var(--accent);
+}
+
+@media (max-width: 800px) {
+  .work {
+    flex-direction: column;
+  }
+
+  .source {
+    flex: 0 0 38%;
+    border-right: none;
+    border-bottom: 1px solid var(--edge);
+  }
+}
+
 .sheet {
   flex: 1;
+  min-width: 0;
   overflow: auto;
   padding: 16px clamp(8px, 3vw, 40px) 40dvh;
 }
@@ -288,6 +342,11 @@ kbd {
   min-width: 12ch;
 }
 
+.new-score p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .new-score {
   display: flex;
   flex-wrap: wrap;
@@ -343,6 +402,7 @@ kbd {
 @media print {
   .bar,
   .report,
+  .source,
   .overlay,
   .ghost,
   .playhead,

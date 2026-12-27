@@ -7,8 +7,9 @@ import {
   type ImportReport,
   type Instrument,
 } from '@gakufu/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteScore, listScores, newId, saveScore, type Stored } from './db.ts'
+import { ImportPdf } from './ImportPdf.tsx'
 
 const KEYS = [
   'C♭',
@@ -47,8 +48,10 @@ export function Library(props: {
   const [scores, setScores] = useState<Stored[]>()
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
+  const [reading, setReading] = useState(false)
   const [deleting, setDeleting] = useState<string>()
   const [problem, setProblem] = useState<string>()
+  const filePicker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void listScores().then(async (stored) => {
@@ -111,19 +114,24 @@ export function Library(props: {
         <button onClick={() => setCreating(!creating)} aria-expanded={creating}>
           New score
         </button>
-        <label className="button">
+        <button onClick={() => filePicker.current?.click()}>
           Import MusicXML
-          <input
-            type="file"
-            accept=".musicxml,.xml,.mxl"
-            hidden
-            onChange={(event) => {
-              void importFile(event.target.files?.[0])
-              event.target.value = ''
-            }}
-          />
-        </label>
+        </button>
+        <input
+          ref={filePicker}
+          type="file"
+          accept=".musicxml,.xml,.mxl"
+          hidden
+          onChange={(event) => {
+            void importFile(event.target.files?.[0])
+            event.target.value = ''
+          }}
+        />
+        <button onClick={() => setReading(!reading)} aria-expanded={reading}>
+          Import PDF
+        </button>
       </header>
+      {reading && <ImportPdf onImported={props.onImported} />}
       {problem && (
         <p className="problem" role="alert">
           {problem}

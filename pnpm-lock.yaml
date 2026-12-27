@@ -184,6 +184,9 @@ importers:
       '@gakufu/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@gakufu/omr-client':
+        specifier: workspace:*
+        version: link:../../packages/omr-client
       '@gakufu/playback':
         specifier: workspace:*
         version: link:../../packages/playback

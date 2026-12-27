@@ -4,6 +4,7 @@
 
 import {
   addNote,
+  alterNotes,
   cursorAt,
   deleteEvents,
   deleteMeasures,
@@ -30,6 +31,7 @@ import {
   transposeScore,
   voiceAt,
   writeEvents,
+  WriteRefused,
   type Articulation,
   type Clef,
   type Cursor,
@@ -176,26 +178,40 @@ function writtenAt(score: Score, cursor: Cursor): EventRef | undefined {
   )
 }
 
-// A typed event with a tuplet's length goes in as a whole group, the
-// rest of it rests, unless it replaces one note of a group already there.
+// What a typed event becomes where the cursor is. On a note of a tuplet
+// it takes that tuplet's ratio, since only lengths of the tuplet fit
+// there. Elsewhere, an event with a tuplet's length goes in as a whole
+// group, the rest of it rests.
 function eventsToWrite(editor: Editor, event: Event): Event[] {
+  const existing = eventAtCursor(editor.score, editor.cursor)
+  const inTuplet = existing && eventAt(editor.score, existing).duration.tuplet
+  if (inTuplet) {
+    return [{ ...event, duration: { ...event.duration, tuplet: inTuplet } }]
+  }
   const { tuplet } = event.duration
   if (!tuplet) return [event]
-  const existing = eventAtCursor(editor.score, editor.cursor)
-  const replaced = existing && eventAt(editor.score, existing)
-  if (
-    replaced?.duration.tuplet &&
-    durationTicks(replaced.duration) === durationTicks(event.duration)
-  ) {
-    return [event]
-  }
   const rest: Event = { duration: event.duration, notes: [] }
   return [event, ...Array.from({ length: tuplet.actual - 1 }, () => rest)]
 }
 
+// The result of a write, or nothing when the score refuses it.
+function attempt<T>(run: () => T): T | undefined {
+  try {
+    return run()
+  } catch (error) {
+    if (error instanceof WriteRefused) return undefined
+    throw error
+  }
+}
+
+// Writes an event at the cursor. A write the score refuses, such as a
+// length that doesn't fit the tuplet under the cursor, changes nothing.
 function write(editor: Editor, event: Event): Editor {
   const events = eventsToWrite(editor, event)
-  const written = writeEvents(editor.score, editor.cursor, events)
+  const written = attempt(() =>
+    writeEvents(editor.score, editor.cursor, events),
+  )
+  if (!written) return editor
   const at = writtenAt(written.score, editor.cursor)
   const after = at && nextEvent(written.score, at)
   return commit(editor, written.score, {
@@ -249,6 +265,20 @@ export function typeRest(editor: Editor): Editor {
   return write(editor, { duration: editor.duration, notes: [] })
 }
 
+// An event and the events after it that it is tied into: one note that a
+// barline cut into pieces, which is edited as one.
+function tiedChain(score: Score, ref: EventRef): EventRef[] {
+  const chain = [ref]
+  let last = ref
+  while (eventAt(score, last).notes.some((note) => note.tieToNext)) {
+    const next = nextEvent(score, last)
+    if (!next) break
+    chain.push(next)
+    last = next
+  }
+  return chain
+}
+
 // Adds a note by its letter to the selected event, making a chord.
 export function typeChordNote(editor: Editor, step: Step): Editor {
   const head = editor.selection?.head
@@ -259,10 +289,17 @@ export function typeChordNote(editor: Editor, step: Step): Editor {
     editor.lastPitch ??
     MIDDLE[clefAt(editor.score, head)]
   const pitch = nearestOctave(step, keyAlter(key, step), reference)
-  return {
-    ...commit(editor, addNote(editor.score, head, pitch), {}),
-    lastPitch: pitch,
-  }
+  const chain = tiedChain(editor.score, head)
+  const score = chain.reduce(
+    (added, ref, index) =>
+      addNote(
+        added,
+        ref,
+        index < chain.length - 1 ? { ...pitch, tieToNext: true } : pitch,
+      ),
+    editor.score,
+  )
+  return { ...commit(editor, score, {}), lastPitch: pitch }
 }
 
 // Gives the typed length to the selected event when one event is
@@ -271,17 +308,23 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   const refs = selected(editor)
   const only = refs.length === 1 ? refs[0] : undefined
   if (editor.mode === 'entry' || !only) return { ...editor, duration }
-  return commit(editor, setDuration(editor.score, only, duration), {
-    duration,
-  })
+  const score = attempt(() => setDuration(editor.score, only, duration))
+  return score ? commit(editor, score, { duration }) : editor
 }
 
 export function setBase(editor: Editor, base: DurationBase): Editor {
   return withDuration(editor, { base, dots: 0 })
 }
 
+// Dots the selected event when one is selected outside entry mode, and
+// the next typed note otherwise.
 export function toggleDot(editor: Editor): Editor {
-  const { base, dots, tuplet } = editor.duration
+  const refs = selected(editor)
+  const only = refs.length === 1 ? refs[0] : undefined
+  const { base, dots, tuplet } =
+    editor.mode === 'select' && only
+      ? eventAt(editor.score, only).duration
+      : editor.duration
   const next: Duration = { base, dots: dots === 0 ? 1 : 0 }
   return withDuration(editor, tuplet ? { ...next, tuplet } : next)
 }
@@ -355,7 +398,29 @@ export function select(editor: Editor, ref: EventRef, extend = false): Editor {
     ...editor,
     selection: extend && sameVoice ? { anchor, head: ref } : single(ref),
     cursor: cursorAt(editor.score, ref),
+    // The next typed note is placed near the one selected, or near the
+    // middle of its staff when a rest is.
+    lastPitch: eventAt(editor.score, ref).notes.at(-1),
   }
+}
+
+// Moves to a voice of the staff: its event at the cursor's place, or in
+// entry mode the same place in a voice that has nothing there yet.
+export function setVoice(editor: Editor, voice: number): Editor {
+  const { score, cursor, selection, mode } = editor
+  const from =
+    mode === 'entry' ? cursor : selection && cursorAt(score, selection.head)
+  if (!from) return editor
+  const measure = staffMeasureAt(score, from)
+  const starts = eventStarts(measure.voices[voice] ?? { events: [] })
+  const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
+  const { part, staff } = from
+  if (event === -1) {
+    return mode === 'entry'
+      ? { ...editor, cursor: { ...from, voice }, selection: undefined }
+      : editor
+  }
+  return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
 // Moves to the first event of the measure before or after.
@@ -397,8 +462,28 @@ function editSelected(
   })
 }
 
+// Changes the pitch of the selected notes, and of the pieces each is
+// tied into, so a note cut by a barline moves whole.
+function repitchSelected(
+  editor: Editor,
+  edit: (score: Score, refs: EventRef[]) => Score,
+): Editor {
+  return editSelected(editor, (score, refs) => {
+    const seen = new Set<string>()
+    const all = refs
+      .flatMap((ref) => tiedChain(score, ref))
+      .filter((ref) => {
+        const key = `${ref.measure}:${ref.event}`
+        return !seen.has(key) && seen.add(key)
+      })
+    return edit(score, all)
+  })
+}
+
 export function pitchSteps(editor: Editor, steps: number): Editor {
-  return editSelected(editor, (score, refs) => shiftSteps(score, refs, steps))
+  return repitchSelected(editor, (score, refs) =>
+    shiftSteps(score, refs, steps),
+  )
 }
 
 export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
@@ -406,7 +491,7 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
     steps: OCTAVE.steps * by,
     semitones: OCTAVE.semitones * by,
   }
-  return editSelected(editor, (score, refs) =>
+  return repitchSelected(editor, (score, refs) =>
     transposeEvents(score, refs, interval),
   )
 }
@@ -414,9 +499,7 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
 // Sharpens or flattens the selected notes by a semitone, keeping each on
 // its staff line.
 export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
-  return editSelected(editor, (score, refs) =>
-    transposeEvents(score, refs, { steps: 0, semitones: by }),
-  )
+  return repitchSelected(editor, (score, refs) => alterNotes(score, refs, by))
 }
 
 // Moves the selection by semitones when it covers more than one event,
@@ -442,7 +525,7 @@ export function articulate(editor: Editor, articulation: Articulation): Editor {
 }
 
 // Ties the selected note to the next. In entry mode, when the next note
-// isn't the same pitch, the note is typed again at the cursor and tied.
+// isn't the same pitch, the note is typed again right after it and tied.
 export function tie(editor: Editor): Editor {
   const head = editor.selection?.head
   if (!head) return editor
@@ -452,12 +535,18 @@ export function tie(editor: Editor): Editor {
   }
   const source = eventAt(editor.score, head)
   if (source.notes.length === 0) return editor
+  const start = cursorAt(editor.score, head)
+  const after = { ...start, tick: start.tick + durationTicks(source.duration) }
   const notes = source.notes.map(({ step, alter, octave }) => ({
     step,
     alter,
     octave,
   }))
-  const written = write(editor, { duration: editor.duration, notes })
+  const written = write(
+    { ...editor, cursor: after },
+    { duration: editor.duration, notes },
+  )
+  if (written.score === editor.score) return editor
   return { ...written, score: toggleTie(written.score, head) }
 }
 
@@ -500,12 +589,17 @@ export function cut(editor: Editor): Editor {
   return remove({ ...copy(editor), mode: 'select' })
 }
 
-// Writes the copied events from the start of the selection on.
+// Writes the copied events from the cursor on in entry mode, and from
+// the start of the selection otherwise.
 export function paste(editor: Editor): Editor {
   const start = selected(editor)[0]
-  if (!start || editor.clipboard.length === 0) return editor
-  const at = cursorAt(editor.score, start)
-  const written = writeEvents(editor.score, at, editor.clipboard)
+  const at =
+    editor.mode === 'entry'
+      ? editor.cursor
+      : start && cursorAt(editor.score, start)
+  if (!at || editor.clipboard.length === 0) return editor
+  const written = attempt(() => writeEvents(editor.score, at, editor.clipboard))
+  if (!written) return editor
   return commit(editor, written.score, {
     cursor: written.cursor,
     selection: single(writtenAt(written.score, at)),

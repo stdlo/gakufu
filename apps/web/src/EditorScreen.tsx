@@ -4,8 +4,10 @@ import {
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
+import { useUnsaved } from './autosave.ts'
 import { commandFor, type Command, type Shell } from './commands.ts'
 import {
+  select,
   setBase,
   toggleDot,
   toggleEntry,
@@ -15,6 +17,14 @@ import {
 import { Palette } from './Palette.tsx'
 import { isPlaying, setSpeed, togglePlayback } from './playback.ts'
 import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'
+import {
+  detachSource,
+  markChecked,
+  problemMeasures,
+  toggleSourceShown,
+  useSource,
+} from './source.ts'
+import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -38,11 +48,37 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url)
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  return (
+// Selects the first note of the next measure that wants a look, going
+// round from the end to the start.
+function goToProblem(direction: 1 | -1): void {
+  const editor = getEditor()
+  const problems = problemMeasures(editor.score)
+  const from = editor.selection?.head.measure ?? -1
+  const measure =
+    direction === 1
+      ? (problems.find((problem) => problem > from) ?? problems[0])
+      : (problems.findLast((problem) => problem < from) ?? problems.at(-1))
+  if (measure === undefined) return
+  update((current) =>
+    select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
+  )
+}
+
+// Whether a key press belongs to the control that has the focus: text
+// in a field, a choice in a menu, or Space and Enter on a button or link.
+function belongsToControl(event: KeyboardEvent): boolean {
+  const { target, key } = event
+  if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLSelectElement ||
     target instanceof HTMLTextAreaElement
+  ) {
+    return true
+  }
+  const presses = key === ' ' || key === 'Enter'
+  return (
+    presses &&
+    (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement)
   )
 }
 
@@ -56,6 +92,8 @@ export function EditorScreen(props: {
   const [palette, setPalette] = useState(false)
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
+  const source = useSource()
+  const unsaved = useUnsaved()
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -77,6 +115,17 @@ export function EditorScreen(props: {
     editLyrics: () => setText('lyrics'),
     editChordSymbol: () => setText('chord'),
     print: () => window.print(),
+    goToProblem,
+    passMeasure: () => {
+      const { score, selection } = getEditor()
+      const measure = selection?.head.measure
+      const recognized =
+        measure === undefined ? undefined : score.measures[measure]?.recognized
+      if (recognized !== undefined) markChecked(recognized)
+      goToProblem(1)
+    },
+    toggleSource: toggleSourceShown,
+    detachSource: () => void detachSource(),
     exportMusicXml: () => {
       const { score } = getEditor()
       download(`${score.title}.musicxml`, exportMusicXml(score))
@@ -94,7 +143,7 @@ export function EditorScreen(props: {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (isTyping(event.target)) return
+      if (belongsToControl(event)) return
       if (event.key === 'Escape') {
         update((editor) =>
           editor.mode === 'entry' ? toggleEntry(editor) : editor,
@@ -117,6 +166,11 @@ export function EditorScreen(props: {
           ←
         </a>
         <span className="score-title">{title}</span>
+        {unsaved && (
+          <span className="problem" role="alert">
+            Not saved: the browser refused to store the score.
+          </span>
+        )}
         <button
           onClick={shell.togglePlayback}
           aria-label={playing ? 'Pause' : 'Play'}
@@ -127,7 +181,11 @@ export function EditorScreen(props: {
         <select
           aria-label="Playback speed"
           defaultValue="1"
-          onChange={(event) => setSpeed(Number(event.target.value))}
+          onChange={(event) => {
+            setSpeed(Number(event.target.value))
+            // The keyboard goes back to the score once a speed is picked.
+            event.target.blur()
+          }}
         >
           <option value="0.5">50%</option>
           <option value="0.75">75%</option>
@@ -203,11 +261,10 @@ export function EditorScreen(props: {
           <button onClick={props.onReportClosed}>Dismiss</button>
         </aside>
       )}
-      <ScoreSurface
-        scale={1}
-        text={text}
-        onTextDone={() => setText(undefined)}
-      />
+      <div className="work">
+        {source?.shown && <SourcePane source={source} />}
+        <ScoreSurface text={text} onTextDone={() => setText(undefined)} />
+      </div>
       {palette && <Palette onRun={run} onClose={() => setPalette(false)} />}
     </div>
   )

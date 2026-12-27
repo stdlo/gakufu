@@ -1,0 +1,172 @@
+import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
+import type { JobStatus } from '@gakufu/omr-client'
+import { useRef, useState } from 'react'
+import { newId, saveScore, saveSource } from './db.ts'
+import {
+  importClient,
+  importService,
+  setImportService,
+  type ImportService,
+} from './importService.ts'
+
+const POLL_MS = 1000
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
+
+function progress(status: JobStatus | undefined): string {
+  if (!status || status.state === 'queued') return 'Waiting for the service…'
+  const of = status.pages ? ` of ${status.pages}` : ''
+  return `Reading the music: page ${status.pagesDone + 1}${of}…`
+}
+
+// Sends a PDF or a picture of sheet music to the import service, waits
+// for it to be read, and saves the score with the pages it came from.
+export function ImportPdf(props: {
+  onImported: (id: string, report: ImportReport) => void
+}) {
+  const [service, setService] = useState(importService)
+  const [status, setStatus] = useState<JobStatus>()
+  const [running, setRunning] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const cancelled = useRef(false)
+  const job = useRef<{ id: string; service: ImportService }>(undefined)
+
+  async function run(file: File, pages: string) {
+    if (!service) return
+    const client = importClient(service)
+    cancelled.current = false
+    setProblem(undefined)
+    setStatus(undefined)
+    setRunning(true)
+    try {
+      const id = await client.start(file, pages.trim() || undefined)
+      job.current = { id, service }
+      let latest = await client.status(id)
+      while (latest.state === 'queued' || latest.state === 'running') {
+        setStatus(latest)
+        await wait(POLL_MS)
+        if (cancelled.current) return
+        latest = await client.status(id)
+      }
+      if (latest.state === 'failed') {
+        throw new Error(latest.error ?? 'The music could not be read.')
+      }
+      const layout = await client.layout(id)
+      const pageImages = await Promise.all(
+        layout.pages.map((_, page) => client.pageImage(id, page)),
+      )
+      const xml = readMxl(await client.result(id))
+      const { score, report } = importMusicXml(xml, newId())
+      const fallback = file.name.replace(/\.[^.]+$/, '')
+      const recognized = {
+        ...score,
+        title: score.title.trim() || fallback,
+        measures: score.measures.map((meta, index) => ({
+          ...meta,
+          recognized: index,
+        })),
+      }
+      await saveScore(recognized)
+      await saveSource({
+        id: recognized.id,
+        pages: pageImages,
+        layout,
+        checked: [],
+      })
+      // The service holds the upload no longer than it must.
+      await client.cancel(id)
+      props.onImported(recognized.id, report)
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  function cancel() {
+    cancelled.current = true
+    const running = job.current
+    if (running) void importClient(running.service).cancel(running.id)
+    setRunning(false)
+  }
+
+  if (!service) {
+    return (
+      <form
+        className="new-score"
+        action={(form) => {
+          const entered = {
+            endpoint: String(form.get('endpoint')).trim().replace(/\/$/, ''),
+            token: String(form.get('token')).trim(),
+          }
+          setImportService(entered)
+          setService(importService())
+        }}
+      >
+        <p>
+          Reading a PDF needs Gakufu's import service running on your own
+          computer. Enter its address and its token.
+        </p>
+        <label>
+          Address
+          <input
+            name="endpoint"
+            type="url"
+            required
+            defaultValue={location.origin}
+          />
+        </label>
+        <label>
+          Token
+          <input name="token" type="password" required />
+        </label>
+        <button type="submit">Save</button>
+      </form>
+    )
+  }
+
+  return (
+    <form
+      className="new-score"
+      action={(form) => {
+        const file = form.get('file')
+        if (file instanceof File && file.size > 0) {
+          void run(file, String(form.get('pages') ?? ''))
+        }
+      }}
+    >
+      <label>
+        PDF or picture
+        <input
+          name="file"
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"
+          required
+          disabled={running}
+        />
+      </label>
+      <label>
+        Pages (all if empty)
+        <input name="pages" placeholder="2 4-6" disabled={running} />
+      </label>
+      {running ? (
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+      ) : (
+        <button type="submit">Read it</button>
+      )}
+      <button type="button" onClick={() => setService(undefined)}>
+        Change the service
+      </button>
+      {running && <p role="status">{progress(status)}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
+  )
+}

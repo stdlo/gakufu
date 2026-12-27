@@ -1,42 +1,18 @@
 import { type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
-import { loadScore, saveScore } from './db.ts'
+import { autosave } from './autosave.ts'
+import { loadScore } from './db.ts'
 import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
 import { stopPlayback } from './playback.ts'
-import { getEditor, onChange, setEditor } from './store.ts'
-
-const SAVE_DELAY = 400
+import { closeSource, openSource } from './source.ts'
+import { setEditor } from './store.ts'
 
 function openId(): string | undefined {
   return location.hash.startsWith('#/score/')
     ? decodeURIComponent(location.hash.slice('#/score/'.length))
     : undefined
-}
-
-// Saves the open score shortly after each change, and at once when the
-// page is hidden, so no work is lost.
-function autosave(): () => void {
-  let saved = getEditor().score
-  let timer: number | undefined
-  const save = () => {
-    window.clearTimeout(timer)
-    const { score } = getEditor()
-    if (score === saved) return
-    saved = score
-    void saveScore(score)
-  }
-  const stop = onChange(() => {
-    window.clearTimeout(timer)
-    timer = window.setTimeout(save, SAVE_DELAY)
-  })
-  window.addEventListener('pagehide', save)
-  return () => {
-    stop()
-    window.removeEventListener('pagehide', save)
-    save()
-  }
 }
 
 export function App() {
@@ -58,12 +34,13 @@ export function App() {
     if (!id) return
     let stopSaving: (() => void) | undefined
     let cancelled = false
-    void loadScore(id).then((stored) => {
-      if (cancelled) return
+    void loadScore(id).then(async (stored) => {
       if (!stored) {
         location.hash = '#/'
         return
       }
+      await openSource(id)
+      if (cancelled) return
       setEditor(openScore(stored.score))
       stopSaving = autosave()
       setReady(id)
@@ -72,6 +49,7 @@ export function App() {
       cancelled = true
       stopPlayback()
       stopSaving?.()
+      closeSource()
       setReady(undefined)
       setEditor(undefined)
     }
