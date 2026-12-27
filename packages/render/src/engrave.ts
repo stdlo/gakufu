@@ -1,0 +1,377 @@
+// One measure of one staff as VexFlow objects, ready to be formatted and
+// drawn. VexFlow objects can be formatted and drawn only once, so these
+// are built afresh for every measuring and every drawing.
+
+import {
+  durationTicks,
+  midiNumber,
+  tabPositions,
+  type Clef,
+  type Event,
+  type KeySignature,
+  type MeasureMeta,
+  type Part,
+  type StaffMeasure,
+  type Voice as ScoreVoice,
+} from '@gakufu/core'
+import {
+  Accidental,
+  Articulation,
+  Beam,
+  Dot,
+  GhostNote,
+  Modifier,
+  StaveNote,
+  Stem,
+  TabNote,
+  TextDynamics,
+  TextNote,
+  Tuplet,
+  Voice,
+  type Note,
+} from 'vexflow/bravura'
+
+const DURATION = {
+  whole: 'w',
+  half: 'h',
+  quarter: 'q',
+  eighth: '8',
+  '16th': '16',
+  '32nd': '32',
+  '64th': '64',
+} as const
+
+const ACCIDENTAL = { '-2': 'bb', '-1': 'b', '0': '', '1': '#', '2': '##' }
+
+const KEY_NAMES = [
+  'Cb',
+  'Gb',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
+]
+
+const ARTICULATION = {
+  staccato: 'a.',
+  accent: 'a>',
+  tenuto: 'a-',
+  marcato: 'a^',
+} as const
+
+// VexFlow names a key signature by its major key.
+export function keyName(key: KeySignature): string {
+  return KEY_NAMES[key.fifths + 7] ?? 'C'
+}
+
+// A guitar's clef is drawn as a treble clef with an 8 below it.
+export function vexClef(clef: Clef): 'treble' | 'bass' {
+  return clef === 'bass' ? 'bass' : 'treble'
+}
+
+// Where a rest sits: on the middle of the staff, or with two voices,
+// above it for the first and below it for the second.
+function restKey(clef: Clef, voice: number, voices: number): string {
+  const treble = clef !== 'bass'
+  if (voices < 2) return treble ? 'b/4' : 'd/3'
+  if (voice === 0) return treble ? 'f/5' : 'a/3'
+  return treble ? 'e/4' : 'g/2'
+}
+
+// The staff lines the text of one staff sits on: 0 is the top line, 4
+// the bottom, and smaller is higher.
+export type TextRows = {
+  chordSymbols: number
+  // The top of tempo marks and ending brackets.
+  marks: number
+  dynamics: number
+  // The line of the first verse; each further verse is `verseStep` lower.
+  lyrics: number
+  verseStep: number
+}
+
+// VexFlow draws a text note three lines above the line it is given.
+const TEXT_LINE_OFFSET = 3
+
+export type EngravedStaff = {
+  noteVoices: Voice[]
+  // The drawn note of each event of each voice of the measure. A measure
+  // of nothing but rests is drawn as one centred rest and has none here.
+  notes: StaveNote[][]
+  tabVoices: Voice[]
+  textVoices: Voice[]
+  beams: Beam[]
+  tuplets: Tuplet[]
+  isMeasureRest: boolean
+}
+
+type Run = { from: number; to: number; actual: number; normal: number }
+
+// The tuplet groups of a voice: each run of events in one tuplet, closed
+// as soon as it adds up to a whole number of its plain note values.
+function tupletRuns(events: Event[]): Run[] {
+  const runs: Run[] = []
+  let open: (Run & { ticks: number; smallest: number }) | undefined
+  events.forEach((event, index) => {
+    const tuplet = event.duration.tuplet
+    if (
+      open &&
+      (!tuplet ||
+        tuplet.actual !== open.actual ||
+        tuplet.normal !== open.normal)
+    ) {
+      runs.push(open)
+      open = undefined
+    }
+    if (!tuplet) return
+    const plain = durationTicks({ base: event.duration.base, dots: 0 })
+    open ??= { from: index, to: index, ...tuplet, ticks: 0, smallest: plain }
+    open.to = index + 1
+    open.ticks += durationTicks(event.duration)
+    open.smallest = Math.min(open.smallest, plain)
+    if (open.ticks % (open.normal * open.smallest) === 0) {
+      runs.push(open)
+      open = undefined
+    }
+  })
+  if (open) runs.push(open)
+  return runs
+}
+
+function tuplets(notes: Note[], runs: Run[]): Tuplet[] {
+  return runs.map(
+    (run) =>
+      new Tuplet(notes.slice(run.from, run.to), {
+        numNotes: run.actual,
+        notesOccupied: run.normal,
+      }),
+  )
+}
+
+function softVoice(meta: MeasureMeta, notes: Note[]): Voice {
+  return new Voice({
+    numBeats: meta.time.beats,
+    beatValue: meta.time.beatType,
+  })
+    .setMode(Voice.Mode.SOFT)
+    .addTickables(notes)
+}
+
+function struct(event: Event) {
+  return {
+    duration: DURATION[event.duration.base],
+    dots: event.duration.dots,
+  }
+}
+
+function staveNote(
+  event: Event,
+  clef: Clef,
+  voice: number,
+  voices: number,
+): StaveNote {
+  const isRest = event.notes.length === 0
+  const octaveUp = clef === 'treble8vb' ? 1 : 0
+  const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
+  const note = new StaveNote({
+    ...struct(event),
+    duration: DURATION[event.duration.base] + (isRest ? 'r' : ''),
+    keys: isRest
+      ? [restKey(clef, voice, voices)]
+      : sounding.map(
+          (pitch) =>
+            pitch.step.toLowerCase() +
+            ACCIDENTAL[pitch.alter] +
+            '/' +
+            (pitch.octave + octaveUp),
+        ),
+    clef: vexClef(clef),
+    ...(voices > 1
+      ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
+      : { autoStem: true }),
+  })
+  for (let dot = 0; dot < event.duration.dots; dot += 1) {
+    Dot.buildAndAttach([note], { all: true })
+  }
+  for (const articulation of event.articulations ?? []) {
+    note.addModifier(
+      new Articulation(ARTICULATION[articulation]).setPosition(
+        note.getStemDirection() === Stem.UP
+          ? Modifier.Position.BELOW
+          : Modifier.Position.ABOVE,
+      ),
+    )
+  }
+  return note
+}
+
+// A voice of text that keeps time with a voice of notes: one text note
+// under (or over) each event that has text, and an invisible note for
+// each that has none, so the formatter leaves room for the words.
+function textVoice(
+  meta: MeasureMeta,
+  events: Event[],
+  runs: Run[],
+  make: (event: Event) => Note | undefined,
+): Voice | undefined {
+  let any = false
+  const notes = events.map((event) => {
+    const made = make(event)
+    if (made) any = true
+    return made ?? new GhostNote(struct(event))
+  })
+  if (!any) return undefined
+  tuplets(notes, runs)
+  return softVoice(meta, notes)
+}
+
+// "Bb7" and "F#m" with the flat and sharp signs a chord symbol is
+// written with.
+function chordSymbolText(symbol: string): string {
+  return symbol.replace(
+    /(^|\/)([A-G])(#|b)/g,
+    (_, slash: string, letter: string, sign: string) =>
+      slash + letter + (sign === '#' ? '♯' : '♭'),
+  )
+}
+
+function isMeasureRest(measure: StaffMeasure): boolean {
+  const sounding = measure.voices.filter((voice) => voice.events.length > 0)
+  const only = sounding[0]
+  return (
+    sounding.length === 1 &&
+    only !== undefined &&
+    only.events.every(
+      (event) =>
+        event.notes.length === 0 &&
+        !event.chordSymbol &&
+        !event.dynamic &&
+        !event.lyrics,
+    )
+  )
+}
+
+function measureRest(meta: MeasureMeta, clef: Clef): Voice {
+  const rest = new StaveNote({
+    keys: [clef === 'bass' ? 'f/3' : 'd/5'],
+    duration: 'wr',
+    clef: vexClef(clef),
+    alignCenter: true,
+  })
+  return softVoice(meta, [rest])
+}
+
+function tabVoice(
+  meta: MeasureMeta,
+  voice: ScoreVoice,
+  runs: Run[],
+  part: Part,
+): Voice {
+  const notes = voice.events.map((event) => {
+    const positions = tabPositions(event.notes, part.tuning ?? [], part.capo)
+      .filter((position) => position !== undefined)
+      .map((position) => ({ str: position.string, fret: position.fret }))
+    return positions.length > 0
+      ? new TabNote({ ...struct(event), positions })
+      : new GhostNote(struct(event))
+  })
+  tuplets(notes, runs)
+  return softVoice(meta, notes)
+}
+
+export function engraveStaff(
+  measure: StaffMeasure,
+  meta: MeasureMeta,
+  part: Part,
+  rows: TextRows,
+): EngravedStaff {
+  const engraved: EngravedStaff = {
+    noteVoices: [],
+    notes: measure.voices.map(() => []),
+    tabVoices: [],
+    textVoices: [],
+    beams: [],
+    tuplets: [],
+    isMeasureRest: isMeasureRest(measure),
+  }
+  if (engraved.isMeasureRest) {
+    engraved.noteVoices.push(measureRest(meta, measure.clef))
+    return engraved
+  }
+  const sounding = measure.voices.filter((v) => v.events.length > 0).length
+  const beamGroups = Beam.getDefaultBeamGroups(
+    `${meta.time.beats}/${meta.time.beatType}`,
+  )
+  measure.voices.forEach((scoreVoice, index) => {
+    const { events } = scoreVoice
+    if (events.length === 0) return
+    const runs = tupletRuns(events)
+    const notes = events.map((event) =>
+      staveNote(event, measure.clef, index, sounding),
+    )
+    engraved.tuplets.push(...tuplets(notes, runs))
+    engraved.beams.push(
+      ...Beam.generateBeams(notes, {
+        groups: beamGroups,
+        ...(sounding > 1
+          ? { stemDirection: index === 0 ? Stem.UP : Stem.DOWN }
+          : {}),
+      }),
+    )
+    engraved.noteVoices.push(softVoice(meta, notes))
+    engraved.notes[index] = notes
+    if (part.showTab) {
+      engraved.tabVoices.push(tabVoice(meta, scoreVoice, runs, part))
+    }
+
+    const chordSymbols = textVoice(meta, events, runs, (event) =>
+      event.chordSymbol
+        ? new TextNote({
+            ...struct(event),
+            text: chordSymbolText(event.chordSymbol),
+          })
+            .setLine(rows.chordSymbols + TEXT_LINE_OFFSET)
+            .setJustification(TextNote.Justification.LEFT)
+        : undefined,
+    )
+    const dynamics = textVoice(meta, events, runs, (event) =>
+      event.dynamic
+        ? new TextDynamics({ ...struct(event), text: event.dynamic }).setLine(
+            rows.dynamics + TEXT_LINE_OFFSET,
+          )
+        : undefined,
+    )
+    const verses = new Set(
+      events.flatMap((event) => (event.lyrics ?? []).map((l) => l.verse)),
+    )
+    const lyrics = [...verses].map((verse) =>
+      textVoice(meta, events, runs, (event) => {
+        const lyric = event.lyrics?.find((l) => l.verse === verse)
+        return lyric
+          ? new TextNote({
+              ...struct(event),
+              text: lyric.hyphenAfter ? `${lyric.text}-` : lyric.text,
+            })
+              .setLine(
+                rows.lyrics + (verse - 1) * rows.verseStep + TEXT_LINE_OFFSET,
+              )
+              .setJustification(TextNote.Justification.CENTER)
+          : undefined
+      }),
+    )
+    for (const voice of [chordSymbols, dynamics, ...lyrics]) {
+      if (voice) engraved.textVoices.push(voice)
+    }
+  })
+  Accidental.applyAccidentals(engraved.noteVoices, keyName(meta.key))
+  return engraved
+}
