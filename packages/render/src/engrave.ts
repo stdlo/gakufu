@@ -109,9 +109,19 @@ export type EngravedStaff = {
   notes: StaveNote[][]
   tabVoices: Voice[]
   textVoices: Voice[]
+  // Each syllable drawn under the staff, in the order sung.
+  syllables: Syllable[]
   beams: Beam[]
   tuplets: Tuplet[]
   isMeasureRest: boolean
+}
+
+export type Syllable = {
+  note: TextNote
+  verse: number
+  // The staff line its text sits on.
+  line: number
+  hyphenAfter: boolean
 }
 
 type Run = { from: number; to: number; actual: number; normal: number }
@@ -299,6 +309,7 @@ export function engraveStaff(
     notes: measure.voices.map(() => []),
     tabVoices: [],
     textVoices: [],
+    syllables: [],
     beams: [],
     tuplets: [],
     isMeasureRest: isMeasureRest(measure),
@@ -356,16 +367,18 @@ export function engraveStaff(
     const lyrics = [...verses].map((verse) =>
       textVoice(meta, events, runs, (event) => {
         const lyric = event.lyrics?.find((l) => l.verse === verse)
-        return lyric
-          ? new TextNote({
-              ...struct(event),
-              text: lyric.hyphenAfter ? `${lyric.text}-` : lyric.text,
-            })
-              .setLine(
-                rows.lyrics + (verse - 1) * rows.verseStep + TEXT_LINE_OFFSET,
-              )
-              .setJustification(TextNote.Justification.CENTER)
-          : undefined
+        if (!lyric) return undefined
+        const line = rows.lyrics + (verse - 1) * rows.verseStep
+        const note = new TextNote({ ...struct(event), text: lyric.text })
+          .setLine(line + TEXT_LINE_OFFSET)
+          .setJustification(TextNote.Justification.CENTER)
+        engraved.syllables.push({
+          note,
+          verse,
+          line,
+          hyphenAfter: lyric.hyphenAfter === true,
+        })
+        return note
       }),
     )
     for (const voice of [chordSymbols, dynamics, ...lyrics]) {

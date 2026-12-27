@@ -158,11 +158,11 @@ export function transposeScore(score: Score, interval: Interval): Score {
 
 // Adds a note to an event, making a rest a note and a note a chord. A
 // pitch the event already has is not added twice.
-export function addNote(score: Score, ref: EventRef, pitch: Pitch): Score {
+export function addNote(score: Score, ref: EventRef, added: Note): Score {
   return editEvents(score, [ref], (event) => {
-    const has = event.notes.some((note) => samePitch(note, pitch))
+    const has = event.notes.some((note) => samePitch(note, added))
     if (has) return
-    event.notes.push({ ...pitch })
+    event.notes.push({ ...added })
     sortLowToHigh(event.notes)
   })
 }

@@ -7,6 +7,7 @@ import {
   midiNumber,
   voiceFullness,
   type Event,
+  type KeySignature,
   type MeasureMeta,
   type Part,
   type Score,
@@ -31,6 +32,7 @@ import {
   keyName,
   vexClef,
   type EngravedStaff,
+  type Syllable,
 } from './engrave.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
 
@@ -375,14 +377,12 @@ export function measureWidth(score: Score, index: number): number {
   return Math.max(60, notes * 1.15 + modifiers + 2 * NOTE_PADDING)
 }
 
-// What a system adds in front of its first measure: a clef and the key
-// signature.
-export function systemStartWidth(score: Score, first: number): number {
-  const meta = score.measures[first]
-  if (!meta) return 0
+// What a system adds in front of its first measure: a clef and a key
+// signature of so many sharps or flats.
+export function systemStartWidth(key: KeySignature): number {
   const stave = new Stave(0, 0, 400)
   stave.addClef('treble')
-  if (meta.key.fifths !== 0) stave.addKeySignature(keyName(meta.key))
+  if (key.fifths !== 0) stave.addKeySignature(keyName(key))
   return stave.getNoteStartX()
 }
 
@@ -407,6 +407,30 @@ function flagFullness(
     3,
   )
   ctx.closeGroup()
+}
+
+type Sung = Syllable & { stave: Stave }
+
+// The hyphens of words sung over several notes, each drawn midway
+// between its syllable and the next one of the verse. After the last
+// syllable of a system it follows its syllable closely.
+function drawHyphens(ctx: RenderContext, sung: Sung[]): void {
+  const verses = new Set(sung.map((syllable) => syllable.verse))
+  for (const verse of verses) {
+    const line = sung.filter((syllable) => syllable.verse === verse)
+    line.forEach((syllable, index) => {
+      if (!syllable.hyphenAfter) return
+      const box = syllable.note.getBoundingBox()
+      const end = box.getX() + box.getW()
+      const next = line[index + 1]?.note.getBoundingBox()
+      ctx.save()
+      ctx.setFont(syllable.note.fontInfo)
+      const width = ctx.measureText('-').width
+      const x = next ? (end + next.getX() - width) / 2 : end + 2
+      ctx.fillText('-', x, syllable.stave.getYForLine(syllable.line))
+      ctx.restore()
+    })
+  }
 }
 
 type PartStaves = { part: Part; staves: Stave[] }
@@ -452,6 +476,8 @@ export function drawSystem(
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
   // For each staff and voice, the events drawn so far with their notes.
   const played: Played[][][] = slots.map(() => [[], []])
+  // For each staff, its syllables across the system.
+  const sung: Sung[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
     const index = plan.first + offset
@@ -531,7 +557,10 @@ export function drawSystem(
           : engraved.notes.map((notes) => notes.map(eventGeometry)),
       })),
     })
-    drawn.forEach(({ engraved, measure }, k) => {
+    drawn.forEach(({ engraved, stave, measure }, k) => {
+      for (const syllable of engraved.syllables) {
+        sung[k]?.push({ ...syllable, stave })
+      }
       measure.voices.forEach((voice, v) => {
         voice.events.forEach((event, e) => {
           played[k]?.[v]?.push({ event, note: engraved.notes[v]?.[e] })
@@ -540,6 +569,7 @@ export function drawSystem(
     })
     x += width
   })
+  for (const line of sung) drawHyphens(ctx, line)
   slots.forEach((slot, k) => {
     played[k]?.forEach((events, voice) => {
       drawCurves(ctx, events, lastEvent(score, slot, plan.first - 1, voice))

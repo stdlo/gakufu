@@ -1,6 +1,6 @@
 // The drawn score: a column of systems, each its own SVG, kept in step
 // with the score by redrawing only the systems whose measures changed,
-// and only once they are near the screen.
+// and only while they are near the screen.
 
 import type { Cursor, EventRef, MeasureRef, Score } from '@gakufu/core'
 import { eventStarts, measureTicks } from '@gakufu/core'
@@ -13,6 +13,7 @@ import {
   staffSlots,
   SYSTEM_INDENT,
   systemStartWidth,
+  type EventGeometry,
   type MeasureGeometry,
   type StaffGeometry,
   type SystemGeometry,
@@ -24,8 +25,9 @@ export type Box = { left: number; top: number; width: number; height: number }
 
 // Where a pointer is on the score.
 export type Hit = MeasureRef & {
-  // The event of each voice nearest the pointer, if the voice has any.
-  events: (number | undefined)[]
+  // For each voice of the staff, its event nearest the pointer and how
+  // far from the pointer that is; nothing for a voice with no events.
+  events: ({ event: number; distance: number } | undefined)[]
   // How far below the staff's top line, in half spaces.
   staffLine: number
 }
@@ -33,10 +35,13 @@ export type Hit = MeasureRef & {
 type System = {
   element: HTMLDivElement
   plan: SystemPlan
-  // What the drawing was made from: redrawn when any of it changes.
-  drawnFrom: unknown[] | undefined
+  // What decides the drawing, and what the drawing on screen was made
+  // from: the system is redrawn when the two differ.
   inputs: unknown[]
+  drawnFrom: unknown[] | undefined
   geometry: SystemGeometry | undefined
+  // On or near the screen, as the observer last said.
+  near: boolean
 }
 
 const FONTS = ['Bravura', 'Academico']
@@ -56,34 +61,40 @@ function sameInputs(a: unknown[] | undefined, b: unknown[]): boolean {
   )
 }
 
+function distanceTo(event: EventGeometry, x: number, y: number): number {
+  const above = Math.max(event.top - y, 0)
+  const below = Math.max(y - event.bottom, 0)
+  return Math.hypot(event.x - x, above + below)
+}
+
 export class ScoreView {
   private readonly root: HTMLElement
   private score: Score | undefined
-  private scale = 1
   private systems: System[] = []
-  // Each measure's width, kept while the measure's notes are the same
-  // objects.
-  private widths: { inputs: unknown[]; width: number }[] = []
+  // Each measure's width, kept while everything that decides it is the
+  // same objects. It is kept under the measure's own notes, so measures
+  // that only moved along the score keep theirs.
+  private widths = new WeakMap<object, { inputs: unknown[]; width: number }>()
+  private startWidths = new Map<number, number>()
   private readonly observer: IntersectionObserver
 
-  // `onDrawn` is called after systems are drawn as they come near the
-  // screen, so whatever is laid over them can be placed.
-  constructor(root: HTMLElement, onDrawn: () => void) {
+  // `scroller` is the element the score scrolls in. `onDrawn` is called
+  // after systems are drawn as they come near the screen, so whatever is
+  // laid over them can be placed.
+  constructor(root: HTMLElement, scroller: HTMLElement, onDrawn: () => void) {
     this.root = root
     this.observer = new IntersectionObserver(
       (entries) => {
         let drew = false
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue
           const system = this.systems.find((s) => s.element === entry.target)
-          if (system && !sameInputs(system.drawnFrom, system.inputs)) {
-            this.draw(system)
-            drew = true
-          }
+          if (!system) continue
+          system.near = entry.isIntersecting
+          if (system.near && this.draw(system)) drew = true
         }
         if (drew) onDrawn()
       },
-      { rootMargin: '600px 0px' },
+      { root: scroller, rootMargin: '600px 0px' },
     )
   }
 
@@ -106,32 +117,52 @@ export class ScoreView {
     return inputs
   }
 
-  // Shows a score at a width in CSS pixels, drawn at a scale.
-  update(score: Score, width: number, scale: number): void {
+  private widthOf(score: Score, index: number): number {
+    const inputs = this.measureInputs(score, index)
+    const notes = score.parts[0]?.staves[0]?.measures[index]
+    const kept = notes && this.widths.get(notes)
+    if (kept && sameInputs(kept.inputs, inputs)) return kept.width
+    const width = measureWidth(score, index)
+    if (notes) this.widths.set(notes, { inputs, width })
+    return width
+  }
+
+  // What a system that starts at a measure puts before it, which depends
+  // on how many sharps or flats its key has.
+  private startWidth(score: Score, first: number): number {
+    const key = score.measures[first]?.key ?? { fifths: 0, mode: 'major' }
+    const kept = this.startWidths.get(key.fifths)
+    if (kept !== undefined) return kept
+    const width = systemStartWidth(key)
+    this.startWidths.set(key.fifths, width)
+    return width
+  }
+
+  // Shows a score at a width in CSS pixels.
+  update(score: Score, width: number): void {
     this.score = score
-    this.scale = scale
-    const lineWidth = width / scale - SYSTEM_INDENT - 2
-    this.widths = score.measures.map((_, index) => {
-      const inputs = this.measureInputs(score, index)
-      const kept = this.widths[index]
-      if (kept && sameInputs(kept.inputs, inputs)) return kept
-      return { inputs, width: measureWidth(score, index) }
-    })
-    const widths = this.widths.map((entry) => entry.width)
-    const lineStart = systemStartWidth(score, 0)
-    const lines = breakLines(widths, lineWidth, lineStart)
+    const lineWidth = width - SYSTEM_INDENT - 2
+    const widths = score.measures.map((_, index) => this.widthOf(score, index))
+    const lines = breakLines(widths, lineWidth, (first) =>
+      this.startWidth(score, first),
+    )
     const systems = lines.map((line, n) => {
       const own = widths.slice(line.first, line.first + line.count)
       const plan = planSystem(
         score,
         line.first,
-        justify(own, lineWidth, lineStart, n === lines.length - 1),
+        justify(
+          own,
+          lineWidth,
+          this.startWidth(score, line.first),
+          n === lines.length - 1,
+        ),
       )
       const inputs = [
         width,
-        scale,
         line.first,
         line.count,
+        n === lines.length - 1,
         // A tie or slur may come in from the measure before the system.
         ...this.measureInputs(score, line.first - 1).slice(4),
         ...own.flatMap((_, offset) =>
@@ -140,13 +171,14 @@ export class ScoreView {
       ]
       const kept = this.systems[n]
       const element = kept?.element ?? this.addSystemElement()
-      element.style.height = `${plan.height * scale}px`
+      element.style.height = `${plan.height}px`
       return {
         element,
         plan,
         inputs,
         drawnFrom: kept?.drawnFrom,
         geometry: kept?.geometry,
+        near: kept?.near ?? false,
       }
     })
     for (const stale of this.systems.slice(systems.length)) {
@@ -154,11 +186,10 @@ export class ScoreView {
       stale.element.remove()
     }
     this.systems = systems
+    // A system away from the screen keeps its old drawing until it comes
+    // near, however many systems an edit reflows.
     for (const system of systems) {
-      // A system that was drawn is on or near the screen: keep it right.
-      if (system.drawnFrom && !sameInputs(system.drawnFrom, system.inputs)) {
-        this.draw(system)
-      }
+      if (system.near) this.draw(system)
     }
   }
 
@@ -170,16 +201,16 @@ export class ScoreView {
     return element
   }
 
-  private draw(system: System): void {
-    if (!this.score || sameInputs(system.drawnFrom, system.inputs)) return
-    const width = this.root.clientWidth
+  // Draws a system unless its drawing is already up to date, and says
+  // whether it drew.
+  private draw(system: System): boolean {
+    if (!this.score || sameInputs(system.drawnFrom, system.inputs)) return false
     system.element.replaceChildren()
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
-    renderer.resize(width, system.plan.height * this.scale)
-    const ctx = renderer.getContext()
-    ctx.scale(this.scale, this.scale)
-    system.geometry = drawSystem(ctx, this.score, system.plan)
+    renderer.resize(this.root.clientWidth, system.plan.height)
+    system.geometry = drawSystem(renderer.getContext(), this.score, system.plan)
     system.drawnFrom = system.inputs
+    return true
   }
 
   // Draws every system, for printing.
@@ -187,16 +218,8 @@ export class ScoreView {
     for (const system of this.systems) this.draw(system)
   }
 
-  private systemOf(measure: number): System | undefined {
-    return this.systems.find(
-      (system) =>
-        measure >= system.plan.first &&
-        measure < system.plan.first + system.plan.widths.length,
-    )
-  }
-
-  // The drawn staff of a measure. A system that is not drawn yet is
-  // drawn for it, unless `onlyIfDrawn` says to leave it.
+  // The drawn staff of a measure. A system whose drawing is out of date
+  // is drawn for it, unless `onlyIfDrawn` says to leave it.
   private staffAt(
     ref: MeasureRef,
     onlyIfDrawn = false,
@@ -204,9 +227,16 @@ export class ScoreView {
     | { system: System; measure: MeasureGeometry; staff: StaffGeometry }
     | undefined {
     if (!this.score) return undefined
-    const system = this.systemOf(ref.measure)
+    const system = this.systems.find(
+      ({ plan }) =>
+        ref.measure >= plan.first &&
+        ref.measure < plan.first + plan.widths.length,
+    )
     if (!system) return undefined
-    if (!onlyIfDrawn) this.draw(system)
+    if (onlyIfDrawn && !sameInputs(system.drawnFrom, system.inputs)) {
+      return undefined
+    }
+    this.draw(system)
     const slot = staffSlots(this.score).findIndex(
       (s) => s.part === ref.part && s.staff === ref.staff,
     )
@@ -217,29 +247,21 @@ export class ScoreView {
     return measure && staff ? { system, measure, staff } : undefined
   }
 
-  private toView(system: System, x: number, y: number) {
-    return {
-      x: x * this.scale + system.element.offsetLeft,
-      y: y * this.scale + system.element.offsetTop,
-    }
-  }
-
   // The box around an event's note, for showing it selected. With
-  // `onlyIfDrawn`, an event whose system is still off screen has none.
+  // `onlyIfDrawn`, an event whose system is not drawn has none.
   eventBox(ref: EventRef, onlyIfDrawn = false): Box | undefined {
     const found = this.staffAt(ref, onlyIfDrawn)
     const event = found?.staff.voices[ref.voice]?.[ref.event]
     if (!found || !event) return undefined
-    const corner = this.toView(found.system, event.left, event.top)
     return {
-      left: corner.x,
-      top: corner.y,
-      width: (event.right - event.left) * this.scale,
-      height: (event.bottom - event.top) * this.scale,
+      left: event.left + found.system.element.offsetLeft,
+      top: event.top + found.system.element.offsetTop,
+      width: event.right - event.left,
+      height: event.bottom - event.top,
     }
   }
 
-  // The box of the staff at a cursor: a thin column where the next note
+  // The place of a cursor: a column with no width where the next note
   // goes, as tall as the staff.
   cursorBox(cursor: Cursor): Box | undefined {
     const found = this.staffAt(cursor)
@@ -257,29 +279,24 @@ export class ScoreView {
     const x =
       drawn?.x ??
       noteStart + (Math.min(cursor.tick, whole) / whole) * (noteEnd - noteStart)
-    const corner = this.toView(found.system, x, found.staff.top)
     return {
-      left: corner.x,
-      top: corner.y,
+      left: x + found.system.element.offsetLeft,
+      top: found.staff.top + found.system.element.offsetTop,
       width: 0,
-      height: found.staff.spacing * 4 * this.scale,
+      height: found.staff.spacing * 4,
     }
   }
 
-  // The box of one measure across one staff.
-  measureBox(ref: MeasureRef): Box | undefined {
-    const found = this.staffAt(ref)
+  // The box of one measure across one staff. With `onlyIfDrawn`, a
+  // measure whose system is not drawn has none.
+  measureBox(ref: MeasureRef, onlyIfDrawn = false): Box | undefined {
+    const found = this.staffAt(ref, onlyIfDrawn)
     if (!found) return undefined
-    const corner = this.toView(
-      found.system,
-      found.measure.left,
-      found.staff.top,
-    )
     return {
-      left: corner.x,
-      top: corner.y,
-      width: (found.measure.right - found.measure.left) * this.scale,
-      height: found.staff.spacing * 4 * this.scale,
+      left: found.measure.left + found.system.element.offsetLeft,
+      top: found.staff.top + found.system.element.offsetTop,
+      width: found.measure.right - found.measure.left,
+      height: found.staff.spacing * 4,
     }
   }
 
@@ -288,57 +305,48 @@ export class ScoreView {
   staffLineY(ref: MeasureRef, staffLine: number): number | undefined {
     const found = this.staffAt(ref)
     if (!found) return undefined
-    const y = found.staff.top + (staffLine * found.staff.spacing) / 2
-    return this.toView(found.system, 0, y).y
+    return (
+      found.staff.top +
+      (staffLine * found.staff.spacing) / 2 +
+      found.system.element.offsetTop
+    )
   }
 
   // What is under a point given in the view's own coordinates.
   hit(x: number, y: number): Hit | undefined {
     if (!this.score) return undefined
     const system = this.systems.find(
-      (s) =>
-        y >= s.element.offsetTop &&
-        y < s.element.offsetTop + s.element.offsetHeight,
+      ({ element }) =>
+        y >= element.offsetTop && y < element.offsetTop + element.offsetHeight,
     )
     if (!system) return undefined
     this.draw(system)
-    const localX = (x - system.element.offsetLeft) / this.scale
-    const localY = (y - system.element.offsetTop) / this.scale
+    const localX = x - system.element.offsetLeft
+    const localY = y - system.element.offsetTop
     const measures = system.geometry?.measures ?? []
     const measure =
       measures.find((m) => localX >= m.left && localX < m.right) ??
       (localX < (measures[0]?.left ?? 0) ? measures[0] : measures.at(-1))
     if (!measure) return undefined
-    let nearest = 0
-    measure.staves.forEach((staff, index) => {
-      const middle = (s: StaffGeometry) => s.top + s.spacing * 2
-      const best = measure.staves[nearest]
-      if (
-        best &&
-        Math.abs(middle(staff) - localY) < Math.abs(middle(best) - localY)
-      ) {
-        nearest = index
-      }
-    })
-    const staff = measure.staves[nearest]
-    const slot = staffSlots(this.score)[nearest]
+    const offCentre = (staff: StaffGeometry) =>
+      Math.abs(staff.top + staff.spacing * 2 - localY)
+    const staff = measure.staves.toSorted(
+      (a, b) => offCentre(a) - offCentre(b),
+    )[0]
+    const slot = staff && staffSlots(this.score)[measure.staves.indexOf(staff)]
     if (!staff || !slot) return undefined
     return {
       part: slot.part,
       staff: slot.staff,
       measure: measure.measure,
       events: staff.voices.map((events) => {
-        let best: number | undefined
-        events.forEach((event, index) => {
-          const current = best === undefined ? undefined : events[best]
-          if (
-            !current ||
-            Math.abs(event.x - localX) < Math.abs(current.x - localX)
-          ) {
-            best = index
-          }
-        })
-        return best
+        const nearest = events
+          .map((event, index) => ({
+            event: index,
+            distance: distanceTo(event, localX, localY),
+          }))
+          .toSorted((a, b) => a.distance - b.distance)[0]
+        return nearest
       }),
       staffLine: Math.round((localY - staff.top) / (staff.spacing / 2)),
     }
