@@ -88,9 +88,9 @@ test('a melody typed on the keyboard is drawn and saved', async () => {
       event.duration.base,
     ]),
     [
-      ['G4', 'quarter'],
-      ['A4', 'quarter'],
-      ['B4', 'half'],
+      ['G5', 'quarter'],
+      ['A5', 'quarter'],
+      ['B5', 'half'],
     ],
   )
   assert.deepEqual(errors, [])
@@ -135,7 +135,7 @@ test('a command run from the palette transposes the score', async () => {
   const score = await savedScore(page, 'Moved')
   assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })
   assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
-    { step: 'D', alter: 0, octave: 5 },
+    { step: 'D', alter: 0, octave: 6 },
   ])
   assert.deepEqual(errors, [])
 })

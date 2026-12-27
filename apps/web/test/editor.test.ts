@@ -4,6 +4,7 @@ import {
   eventAt,
   newScore,
   setLyric,
+  setRecorder,
   setTime,
   voiceAt,
   type EventRef,
@@ -48,17 +49,18 @@ import {
   typeRest,
 } from '../src/entry.ts'
 
+// An alto recorder score: one staff in a plain treble clef, so a typed
+// note is stored at the pitch its place on the staff reads.
 function blank(measures = 2): Editor {
-  return openScore(
-    newScore({
-      id: 'test',
-      title: 'Test',
-      instrument: 'recorder',
-      key: { fifths: 1, mode: 'major' },
-      time: { beats: 4, beatType: 4 },
-      measures,
-    }),
-  )
+  const score = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'recorder',
+    key: { fifths: 1, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures,
+  })
+  return openScore(setRecorder(score, 0, { size: 'alto', system: 'baroque' }))
 }
 
 // The first voice of a measure as 'G4:quarter' or 'r:half', chords

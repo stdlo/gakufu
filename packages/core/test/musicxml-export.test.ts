@@ -14,6 +14,7 @@ import {
   setChordSymbol,
   setClef,
   setLyric,
+  writeEvents,
   writeMxl,
   type Part,
   type Score,
@@ -159,6 +160,34 @@ test('a recorder keeps its size, and its fingering system is left out', () => {
     size: 'alto',
     system: 'baroque',
   })
+})
+
+test("a soprano recorder's octave clef survives export and import", () => {
+  const score = writeEvents(
+    newScore({
+      id: 'id',
+      title: 'Recorder',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'whole', dots: 0 },
+        notes: [{ step: 'C', alter: 0, octave: 5 }],
+      },
+    ],
+  ).score
+  const xml = exportMusicXml(score)
+  assert.match(
+    xml,
+    /<sign>G<\/sign>\s*<line>2<\/line>\s*<clef-octave-change>1</,
+  )
+  assert.match(xml, /<step>C<\/step>\s*<octave>5<\/octave>/)
+  const again = importMusicXml(xml, score.id).score
+  assert.deepEqual(again.parts[0]?.staves, score.parts[0]?.staves)
 })
 
 test('syllables are exported by their place in the word', () => {

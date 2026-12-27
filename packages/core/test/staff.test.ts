@@ -16,6 +16,7 @@ test('a pitch has its line on each clef, counted down from the top line', () => 
   assert.equal(staffLine('treble', { step: 'C', octave: 4 }), 10)
   assert.equal(staffLine('bass', { step: 'C', octave: 4 }), -2)
   assert.equal(staffLine('treble8vb', { step: 'E', octave: 3 }), 8)
+  assert.equal(staffLine('treble8va', { step: 'E', octave: 5 }), 8)
 })
 
 test('a place on the staff names the pitch its key has there', () => {

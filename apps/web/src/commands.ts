@@ -425,15 +425,15 @@ export const COMMANDS: Command[] = [
     },
   })),
   ...(['soprano', 'alto'] as const).map((size): Command => ({
-    title: `Recorder: this part is for ${size}`,
+    title: `Recorder: this part is for ${size === 'alto' ? 'an alto' : 'a soprano'}`,
     edit: (editor) => {
       const part = editor.selection?.head.part ?? editor.cursor.part
-      const { system } = editor.score.parts[part]?.recorder ?? {
-        system: 'baroque',
-      }
-      return apply(editor, (score) =>
-        setRecorder(score, part, { size, system }),
-      )
+      const recorder = editor.score.parts[part]?.recorder
+      return recorder
+        ? apply(editor, (score) =>
+            setRecorder(score, part, { ...recorder, size }),
+          )
+        : editor
     },
   })),
   ...(['baroque', 'german'] as const).map((system): Command => ({

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parsePitchClass, type Pitch } from '@gakufu/core'
+import { parsePitchClass, type Clef, type Pitch } from '@gakufu/core'
 import {
   parseChord,
   pitchClassName,
   recorderArpeggio,
   recorderNote,
+  soundedOnRecorder,
   type Fingering,
   type Recorder,
 } from '../src/index.ts'
@@ -107,6 +108,14 @@ test('a note off either end gets the nearest octave that is on it', () => {
   assert.deepEqual(offered('D#7', SOPRANO), ['too high', 'D#6'])
   assert.deepEqual(offered('E4', ALTO), ['too low', 'E5'])
   assert.deepEqual(offered('G#6', ALTO), ['too high', 'G#5'])
+})
+
+test('a soprano reads a plain treble staff an octave up, and no other', () => {
+  const sounded = (note: string, recorder: Recorder, clef: Clef) =>
+    name(soundedOnRecorder(pitch(note), recorder, clef))
+  assert.equal(sounded('C4', SOPRANO, 'treble'), 'C5')
+  assert.equal(sounded('C5', SOPRANO, 'treble8va'), 'C5')
+  assert.equal(sounded('F4', ALTO, 'treble'), 'F4')
 })
 
 test('a note the German chart leaves out is not filled in', () => {

@@ -54,6 +54,31 @@ function voicesAt(score: Score, measure: number, staff = 0) {
 
 const FOUR_NOTES = ['C', 'D', 'E', 'F'].map((step) => quarter(step)).join('')
 
+describe('importing a recorder part', () => {
+  test('written an octave below its sound goes on the octave clef', () => {
+    const attributes = PLAIN_ATTRIBUTES.replace(
+      '</attributes>',
+      '<transpose><chromatic>0</chromatic><octave-change>1</octave-change>' +
+        '</transpose></attributes>',
+    )
+    const { score } = importMusicXml(
+      document('Soprano Recorder', attributes + FOUR_NOTES),
+      'id',
+    )
+    assert.equal(score.parts[0]?.staves[0]?.measures[0]?.clef, 'treble8va')
+    assert.deepEqual(voicesAt(score, 0), [['C5', 'D5', 'E5', 'F5']])
+  })
+
+  test('under a plain treble clef is kept as written', () => {
+    const { score } = importMusicXml(
+      document('Soprano Recorder', PLAIN_ATTRIBUTES + FOUR_NOTES),
+      'id',
+    )
+    assert.equal(score.parts[0]?.staves[0]?.measures[0]?.clef, 'treble')
+    assert.deepEqual(voicesAt(score, 0), [['C4', 'D4', 'E4', 'F4']])
+  })
+})
+
 describe('importing a guitar part', () => {
   const fretted = quarter(
     'E',

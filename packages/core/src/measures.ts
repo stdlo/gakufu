@@ -285,7 +285,9 @@ export function setRecorder(
 ): Score {
   return produce(score, (draft) => {
     const part = draft.parts[partIndex]
-    if (!part) throw new RangeError(`No part ${partIndex}`)
+    if (part?.instrument !== 'recorder') {
+      throw new RangeError(`Part ${partIndex} is not a recorder part`)
+    }
     part.recorder = { ...recorder }
     const [from, to, octaves] =
       recorder.size === 'soprano'
