@@ -74,8 +74,10 @@ function misspellings(chord: Chord, notes: PitchClass[]): number {
   return chord.tones.filter((tone) => !spelled.has(pitchClassName(tone))).length
 }
 
-// The names that fit, best first: a chord over its own root comes before
-// an inversion, then one spelled as the notes are, then the commoner kind.
+// The names that fit, best first: one spelled as the notes are comes first,
+// for in a chord of even steps, such as an augmented triad, the spelling is
+// all that tells which note is the root. Then a chord over its own root comes
+// before an inversion, and then the commoner kind.
 // Notes that make no chord together may still be a seventh with no fifth,
 // or a chord over a foreign bass.
 export function nameChords(pitches: Pitch[]): Chord[] {
@@ -90,7 +92,7 @@ export function nameChords(pitches: Pitch[]): Chord[] {
     Number(semitoneOf(root) !== semitoneOf(bass))
   return found.toSorted(
     (a, b) =>
-      isInverted(a) - isInverted(b) ||
-      misspellings(a, notes) - misspellings(b, notes),
+      misspellings(a, notes) - misspellings(b, notes) ||
+      isInverted(a) - isInverted(b),
   )
 }

@@ -78,6 +78,10 @@ export const QUALITIES: Quality[] = [
     degrees: ['1', 'b3', '5', '7'],
   },
   { suffixes: ['aug7', '+7', '7#5'], degrees: ['1', '3', '#5', 'b7'] },
+  {
+    suffixes: ['maj7#5', 'M7#5', 'augmaj7', '+M7'],
+    degrees: ['1', '3', '#5', '7'],
+  },
   { suffixes: ['7b5'], degrees: ['1', '3', 'b5', 'b7'] },
   { suffixes: ['add9'], degrees: ['1', '3', '5', '9'] },
   { suffixes: ['madd9'], degrees: ['1', 'b3', '5', '9'] },
