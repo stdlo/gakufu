@@ -3,7 +3,6 @@
 import {
   intervalForSemitones,
   parsePitchClass,
-  transposeChordSymbol,
   transposePitch,
   type Interval,
   type KeySignature,
@@ -18,6 +17,7 @@ import {
 
 export type Chord = {
   name: string
+  quality: Quality
   root: PitchClass
   // The root, then the rest in the order they stack up from it.
   tones: PitchClass[]
@@ -97,6 +97,7 @@ export function buildChord(
   const isSlash = semitoneOf(bass) !== semitoneOf(root)
   return {
     name: isSlash ? `${name}/${pitchClassName(bass)}` : name,
+    quality,
     root: pitchClassOf(root),
     tones: quality.degrees.map((degree) =>
       pitchClassOf(
@@ -150,12 +151,39 @@ function homeKey({ root, tones }: Chord): KeySignature {
 }
 
 // How a chord moves by a number of semitones to land on the root with the
-// simplest spelling: C up one is Db, and Cm up one is C#m.
+// simplest spelling: C up one is Db, and Cm up one is C#m. One that doesn't
+// move keeps the spelling it has, simplest or not.
 export function chordInterval(chord: Chord, semitones: number): Interval {
-  return intervalForSemitones(semitones, homeKey(chord))
+  return semitones === 0
+    ? { steps: 0, semitones: 0 }
+    : intervalForSemitones(semitones, homeKey(chord))
+}
+
+// The bass of a chord that has moved. A bass that is one of the chord's
+// tones is spelled as that tone, and not by the interval, because the bass
+// may have been spelled apart from the root: the B under Abdim7/B is its
+// Cb, and the interval that takes Ab to C# would make it a D##. Whichever
+// is chosen, a name never has a double sharp or flat for its bass.
+function movedBass(
+  bass: PitchClass,
+  interval: Interval,
+  tones: PitchClass[],
+): PitchClass {
+  const moved = transposePitch({ ...bass, octave: 4 }, interval)
+  const asTone = tones.find((tone) => semitoneOf(tone) === semitoneOf(moved))
+  const spellings = [
+    ...(asTone ? [asTone] : []),
+    moved,
+    transposePitch(moved, { steps: 1, semitones: 0 }),
+    transposePitch(moved, { steps: -1, semitones: 0 }),
+  ]
+  return spellings.find(({ alter }) => Math.abs(alter) < 2) ?? moved
 }
 
 export function transposeChord(chord: Chord, semitones: number): Chord {
+  if (semitones === 0) return chord
   const interval = chordInterval(chord, semitones)
-  return parseChord(transposeChordSymbol(chord.name, interval)) ?? chord
+  const root = transposePitch({ ...chord.root, octave: 4 }, interval)
+  const { tones } = buildChord(root, chord.quality)
+  return buildChord(root, chord.quality, movedBass(chord.bass, interval, tones))
 }

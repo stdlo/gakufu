@@ -142,3 +142,21 @@ test('a chord moves to the root with the simplest spelling', () => {
     assert.equal(transposeChord(parsed(symbol), semitones).name, name)
   }
 })
+
+test('a chord that moves nowhere keeps its spelling', () => {
+  for (const symbol of ['G#', 'C#maj7', 'G#dim7/B', 'Eaug/C']) {
+    assert.equal(transposeChord(parsed(symbol), 0).name, symbol)
+  }
+})
+
+test('a bass is spelled as the tone it is, and never with two accidentals', () => {
+  const moved = [
+    ['Abdim7/B', 5, 'C#dim7/E'],
+    ['G#aug/C', 5, 'Dbaug/F'],
+    ['Fdim7/B', 3, 'G#dim7/D'],
+    ['G#/F', 5, 'Db/Bb'],
+  ] as const
+  for (const [symbol, semitones, name] of moved) {
+    assert.equal(transposeChord(parsed(symbol), semitones).name, name)
+  }
+})
