@@ -146,7 +146,7 @@ test('lyrics typed under a melody move from note to note', async () => {
   await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('l')
+  await page.keyboard.press('w')
   await page.keyboard.type('Glo-ri a')
   await page.keyboard.press('Enter')
 
@@ -222,6 +222,28 @@ test('a score opens for viewing, where typing changes nothing until Edit', async
   assert.deepEqual(firstVoice(edited, 0)?.[0]?.notes, [
     { step: 'F', alter: 0, octave: 4 },
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('H J K L move and change the selected note as the arrow keys do', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('l')
+  await page.keyboard.press('k')
+  await page.keyboard.press('l')
+  await page.keyboard.press('l')
+  await page.keyboard.press('h')
+  await page.keyboard.press('j')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    firstVoice(score, 0)?.map((event) =>
+      event.notes.map((note) => `${note.step}${note.octave}`).join(),
+    ),
+    ['E4', 'F4', 'E4', 'G4'],
+  )
+  await page.keyboard.press('?')
+  await page.getByRole('combobox', { name: 'Search commands' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -439,7 +461,7 @@ test('the save key saves a copy while a lyric is being typed', async () => {
   await page.keyboard.press('n')
   await page.keyboard.press('g')
   await page.keyboard.press('Escape')
-  await page.keyboard.press('l')
+  await page.keyboard.press('w')
   await page.keyboard.type('la')
   const [download] = await Promise.all([
     page.waitForEvent('download'),

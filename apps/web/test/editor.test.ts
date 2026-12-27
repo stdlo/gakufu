@@ -38,12 +38,14 @@ import {
   selectMeasure,
   setEditing,
   setVoice,
+  toggleChordEntry,
   toggleEntry,
   undo,
   type Editor,
 } from '../src/editor.ts'
 import {
   insertNotes,
+  moveOn,
   paste,
   pickOnNeck,
   setBase,
@@ -51,6 +53,7 @@ import {
   toggleDot,
   toggleTriplet,
   typeChordNote,
+  typeLetter,
   typeNote,
   typeRest,
 } from '../src/entry.ts'
@@ -158,6 +161,44 @@ test('shift and a letter stack a note onto the one just typed', () => {
     'r:quarter',
     'r:half',
   ])
+})
+
+test('in chord entry, letters pile up into one chord until the cursor moves on', () => {
+  let editor = toggleChordEntry(toggleEntry(blank()))
+  for (const step of ['G', 'B', 'D'] as const) editor = typeLetter(editor, step)
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4+D5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  editor = moveOn(editor)
+  for (const step of ['A', 'C'] as const) editor = typeLetter(editor, step)
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4+D5:quarter',
+    'A4+C5:quarter',
+    'r:half',
+  ])
+})
+
+test('with chord entry off again, each letter is the next note', () => {
+  let editor = toggleChordEntry(toggleEntry(blank()))
+  editor = typeLetter(typeLetter(editor, 'G'), 'B')
+  editor = toggleChordEntry(editor)
+  editor = typeLetter(typeLetter(editor, 'A'), 'B')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4:quarter',
+    'A4:quarter',
+    'B4:quarter',
+    'r:quarter',
+  ])
+})
+
+test('a chord piled up at the end of the score is followed by a new measure', () => {
+  let editor = setBase(toggleChordEntry(toggleEntry(blank(1))), 'whole')
+  editor = typeLetter(typeLetter(editor, 'G'), 'B')
+  editor = typeLetter(moveOn(editor), 'A')
+  assert.deepEqual(written(editor.score, 0), ['G4+B4:whole'])
+  assert.deepEqual(written(editor.score, 1), ['A4:whole'])
 })
 
 test('a triplet goes in as a group whose rests the next letters fill', () => {

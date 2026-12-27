@@ -42,19 +42,21 @@ import {
   selectMeasure,
   setEditing,
   setVoice,
+  toggleChordEntry,
   toggleEntry,
   undo,
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import {
+  moveOn,
   paste,
   setBase,
   tie,
   toggleDot,
   toggleTriplet,
   typeChordNote,
-  typeNote,
+  typeLetter,
   typeRest,
 } from './entry.ts'
 
@@ -87,6 +89,8 @@ export type Command = {
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
+  // A second key for it: the letters that stand in for the arrow keys.
+  alsoKey?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
   edit?: (editor: Editor, answer: string) => Editor
@@ -209,13 +213,19 @@ export const COMMANDS: Command[] = [
     in: 'entry',
     title: `Note ${step}`,
     key: step,
-    edit: (editor: Editor) => typeNote(editor, step),
+    edit: (editor: Editor) => typeLetter(editor, step),
   })),
   ...STEPS.map((step) => ({
     title: `Add ${step} to the chord`,
     key: `Shift+${step}`,
     edit: (editor: Editor) => typeChordNote(editor, step),
   })),
+  {
+    id: 'chordEntry',
+    title: 'Chord entry, where letters pile up into one chord: on or off',
+    key: 'O',
+    edit: toggleChordEntry,
+  },
   { id: 'rest', in: 'entry', title: 'Rest', key: '0', edit: typeRest },
   ...BASES.map((base, index) => ({
     id: `length-${base}`,
@@ -230,8 +240,18 @@ export const COMMANDS: Command[] = [
     key: 'Ctrl+3',
     edit: toggleTriplet,
   },
-  { title: 'Up a step', key: 'ArrowUp', edit: (e) => pitchSteps(e, 1) },
-  { title: 'Down a step', key: 'ArrowDown', edit: (e) => pitchSteps(e, -1) },
+  {
+    title: 'Up a step',
+    key: 'ArrowUp',
+    alsoKey: 'K',
+    edit: (e) => pitchSteps(e, 1),
+  },
+  {
+    title: 'Down a step',
+    key: 'ArrowDown',
+    alsoKey: 'J',
+    edit: (e) => pitchSteps(e, -1),
+  },
   {
     title: 'Up an octave',
     key: 'Ctrl+ArrowUp',
@@ -255,24 +275,28 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Previous note',
     key: 'ArrowLeft',
+    alsoKey: 'H',
     edit: (e) => move(e, 'left'),
   },
   {
     in: 'any',
     title: 'Next note',
     key: 'ArrowRight',
-    edit: (e) => move(e, 'right'),
+    alsoKey: 'L',
+    edit: moveOn,
   },
   {
     in: 'any',
     title: 'Select back to the previous note',
     key: 'Shift+ArrowLeft',
+    alsoKey: 'Shift+H',
     edit: (e) => move(e, 'left', true),
   },
   {
     in: 'any',
     title: 'Select on to the next note',
     key: 'Shift+ArrowRight',
+    alsoKey: 'Shift+L',
     edit: (e) => move(e, 'right', true),
   },
   {
@@ -285,12 +309,14 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Previous measure',
     key: 'Ctrl+ArrowLeft',
+    alsoKey: '[',
     edit: (e) => moveMeasure(e, -1),
   },
   {
     in: 'any',
     title: 'Next measure',
     key: 'Ctrl+ArrowRight',
+    alsoKey: ']',
     edit: (e) => moveMeasure(e, 1),
   },
   {
@@ -311,12 +337,14 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Staff above',
     key: 'Alt+ArrowUp',
+    alsoKey: 'Shift+K',
     edit: (e) => moveStaff(e, -1),
   },
   {
     in: 'any',
     title: 'Staff below',
     key: 'Alt+ArrowDown',
+    alsoKey: 'Shift+J',
     edit: (e) => moveStaff(e, 1),
   },
   { title: 'Delete', key: 'Backspace', edit: remove },
@@ -334,14 +362,14 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'lyrics',
-    title: 'Lyrics',
-    key: 'L',
+    title: 'Lyrics, the words under the notes',
+    key: 'W',
     act: (shell) => shell.editLyrics(),
   },
   {
     id: 'chord',
     title: 'Chord symbol',
-    key: 'K',
+    key: 'Q',
     act: (shell) => shell.editChordSymbol(),
   },
   {
@@ -354,8 +382,9 @@ export const COMMANDS: Command[] = [
   {
     id: 'palette',
     in: 'any',
-    title: 'Every command',
+    title: 'Every command and its key',
     key: 'Ctrl+K',
+    alsoKey: '?',
     act: (shell) => shell.openPalette(),
   },
   {
@@ -523,6 +552,14 @@ export const COMMANDS: Command[] = [
   },
 ]
 
+// A command's keys as a hint shows them: 'ArrowLeft or H', or nothing.
+export function keysText(command: Command): string | undefined {
+  const keys = [command.key, command.alsoKey].flatMap((key) =>
+    key === undefined ? [] : [key === ' ' ? 'Space' : key],
+  )
+  return keys.length > 0 ? keys.join(' or ') : undefined
+}
+
 // A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
 // Command key on a Mac counts as Ctrl.
 export function keyOf(event: KeyboardEvent): string {
@@ -556,7 +593,9 @@ export function commandFor(
 ): Command | undefined {
   const key = keyOf(event)
   return COMMANDS.find(
-    (command) => command.key === key && isOffered(command, mode),
+    (command) =>
+      (command.key === key || command.alsoKey === key) &&
+      isOffered(command, mode),
   )
 }
 

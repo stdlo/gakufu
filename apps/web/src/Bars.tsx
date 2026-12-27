@@ -1,5 +1,5 @@
 import { eventAt, type DurationBase } from '@gakufu/core'
-import { commandById, type Command } from './commands.ts'
+import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { useEditor } from './store.ts'
@@ -19,8 +19,8 @@ const LENGTHS: [DurationBase, string][] = [
 type Run = (command: Command) => void
 
 function hint(command: Command): string {
-  const key = command.key === ' ' ? 'Space' : command.key
-  return key ? `${command.title} (${key})` : command.title
+  const keys = keysText(command)
+  return keys ? `${command.title} (${keys})` : command.title
 }
 
 // Keeps a click from leaving the focus on a bar's button, where the next
@@ -158,6 +158,7 @@ export function TopBar(props: {
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const entering = useEditor((editor) => editor.mode === 'entry')
+  const chordEntry = useEditor((editor) => editor.chordEntry)
   // The length shown pressed: the selected note's own, or in note entry
   // the one the next note gets.
   const duration = useEditor((editor) => {
@@ -208,6 +209,7 @@ export function EditBar(props: { run: Run }) {
           pressed={duration.tuplet !== undefined}
         />
         <Tool id="rest" run={run} glyph={'\uE4E5'} disabled={!entering} />
+        <Tool id="chordEntry" run={run} text="Stack" pressed={chordEntry} />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} symbol="♯" />
@@ -231,11 +233,12 @@ export function EditBar(props: { run: Run }) {
 const HINTS = {
   view: 'Viewing · Space plays from the selected note · E edits',
   select:
-    'Editing · N writes notes · arrows move and change the selected note · ' +
-    'L lyrics · Ctrl+K every command · Esc back to viewing',
+    'Editing · N writes notes · arrows or H J K L move and change the ' +
+    'selected note · M its measure · W lyrics · ? every key · Esc back to ' +
+    'viewing',
   entry:
     'Writing notes · A to G a note · 1 to 7 its length · 0 a rest · ' +
-    'Shift+letter adds to a chord · Esc stops',
+    'O stacks letters into a chord · H J K L move · ? every key · Esc stops',
 }
 
 // The line at the bottom: what the keys do in this mode, where the

@@ -36,7 +36,14 @@ import {
   type Step,
   type Tuplet,
 } from '@gakufu/core'
-import { commit, refuse, selected, single, type Editor } from './editor.ts'
+import {
+  commit,
+  move,
+  refuse,
+  selected,
+  single,
+  type Editor,
+} from './editor.ts'
 
 const TRIPLET = { actual: 3, normal: 2 }
 
@@ -217,6 +224,39 @@ export function pickOnNeck(
 export function typeRest(editor: Editor): Editor {
   if (editor.mode !== 'entry') return editor
   return write(editor, { duration: editor.duration, notes: [] })
+}
+
+// Types a letter in note entry. It writes the next note, or in chord
+// entry adds to the chord the letters before it started, until another
+// event is selected: moving on is what ends a chord.
+export function typeLetter(editor: Editor, step: Step): Editor {
+  if (isPiling(editor)) return typeChordNote(editor, step)
+  const typed = typeNote(editor, step)
+  return {
+    ...typed,
+    chordAt: editor.chordEntry ? typed.selection?.head : undefined,
+  }
+}
+
+// Goes to the next note. A chord being piled up ends here instead: the
+// cursor is already past it, and stays there for the next one.
+export function moveOn(editor: Editor): Editor {
+  if (!isPiling(editor)) return move(editor, 'right')
+  const next = eventAtCursor(editor.score, editor.cursor)
+  return { ...editor, chordAt: undefined, selection: single(next) }
+}
+
+const EVENT_PLACE = ['part', 'staff', 'measure', 'voice', 'event'] as const
+
+// Whether chord entry has a chord started that is still the one selected.
+function isPiling({ chordEntry, chordAt, selection }: Editor): boolean {
+  const head = selection?.head
+  return (
+    chordEntry &&
+    head !== undefined &&
+    chordAt !== undefined &&
+    EVENT_PLACE.every((field) => head[field] === chordAt[field])
+  )
 }
 
 // Adds a note by its letter to the selected event, making a chord.

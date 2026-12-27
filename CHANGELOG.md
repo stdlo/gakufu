@@ -26,5 +26,6 @@
 - Each score in the library has a menu: change its instrument, save a copy, export MusicXML, or delete it.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
 - The playback speed control says what it is.
+- Keys for writing without the mouse: `H`, `J`, `K`, and `L` move like the arrow keys, `O` piles typed letters into a chord, `[` and `]` go by measure, `Shift+J` and `Shift+K` change staff, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

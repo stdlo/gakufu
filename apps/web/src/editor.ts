@@ -40,6 +40,10 @@ export type Editor = Snapshot & {
   duration: Duration
   // The last pitch typed, which the next one is placed near.
   lastPitch: Pitch | undefined
+  // In chord entry, typed letters pile up into one chord for as long as
+  // it stays selected. `chordAt` is the chord being piled up.
+  chordEntry: boolean
+  chordAt: EventRef | undefined
   clipboard: Event[]
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
@@ -76,6 +80,8 @@ export function openScore(score: Score): Editor {
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     duration: { base: 'quarter', dots: 0 },
     lastPitch: undefined,
+    chordEntry: false,
+    chordAt: undefined,
     clipboard: [],
     notice: undefined,
     past: [],
@@ -317,6 +323,11 @@ export function setVoice(editor: Editor, voice: number): Editor {
       : editor
   }
   return select(editor, { part, staff, measure: from.measure, voice, event })
+}
+
+// Turns chord entry on or off. The next letter typed starts a chord.
+export function toggleChordEntry(editor: Editor): Editor {
+  return { ...editor, chordEntry: !editor.chordEntry, chordAt: undefined }
 }
 
 // Selects the whole measure the selection is in, in its voice.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { COMMANDS, isOffered, type Command } from './commands.ts'
+import { COMMANDS, isOffered, keysText, type Command } from './commands.ts'
 import type { Editor } from './editor.ts'
 
 function matches(command: Command, words: string[]): boolean {
@@ -91,9 +91,7 @@ export function Palette(props: {
           >
             <span>{command.title}</span>
             {isOffered(command, props.mode) ? (
-              command.key && (
-                <kbd>{command.key === ' ' ? 'Space' : command.key}</kbd>
-              )
+              keysText(command) && <kbd>{keysText(command)}</kbd>
             ) : (
               <kbd>while editing</kbd>
             )}
