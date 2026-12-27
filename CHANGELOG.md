@@ -19,5 +19,8 @@
 - Saving a copy of a score as a Gakufu file, and opening one, to back scores up and move them between browsers.
 - The app is published with GitHub Pages on every push to `main`.
 - A recorder score reads as its player reads it: a soprano's music sounds an octave above the page, an alto's where it is written, and commands change a part from one to the other and choose baroque or German fingerings.
+- Notes tied into another voice or staff sound once, and a second ending that starts a new repeat plays on both passes.
+- An import keeps later notes in time after a whole rest in a short measure, a duplet, or empty time.
+- Chords are named from how their notes are spelled, and maj7#5 is known.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

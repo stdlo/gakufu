@@ -46,5 +46,6 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
+- `fixtures/expected` holds what MuseScore, music21, and Verovio make of the same scores, which the tests compare Gakufu's reading, playing, transposing, drawing, and chord names with. Its README says where Gakufu differs on purpose and what does not agree yet; `tools/verify` makes it again.
 
 Packages export their TypeScript source directly; nothing is built before it is used.
