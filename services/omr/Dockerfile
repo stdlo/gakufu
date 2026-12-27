@@ -16,10 +16,11 @@ RUN pnpm install --frozen-lockfile --prod --filter "@gakufu/omr-service..."
 FROM eclipse-temurin:25-jre-noble
 ARG AUDIVERIS=5.11.0
 # Audiveris reads fonts through fontconfig and crashes without one, and its
-# text recognition needs the C++ library. Its package declares neither.
+# text recognition needs the C++ library. Its package declares neither. The
+# Node copied in below needs libatomic1, as its own image installs it.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
-      ca-certificates curl fontconfig fonts-dejavu-core libstdc++6 \
+      ca-certificates curl fontconfig fonts-dejavu-core libatomic1 libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
 # Only the jars are taken from the package: the image has its own Java.
 RUN curl -fsSL -o /tmp/audiveris.deb \
