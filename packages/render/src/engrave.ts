@@ -232,6 +232,11 @@ function staveNote(
   for (let dot = 0; dot < event.duration.dots; dot += 1) {
     Dot.buildAndAttach([note], { all: true })
   }
+  return note
+}
+
+// The articulations of a drawn note, on the side of its heads.
+function addArticulations(note: StaveNote, event: Event): void {
   for (const articulation of event.articulations ?? []) {
     note.addModifier(
       new Articulation(ARTICULATION[articulation]).setPosition(
@@ -241,7 +246,6 @@ function staveNote(
       ),
     )
   }
-  return note
 }
 
 // A voice of text that keeps time with a voice of notes: one text note
@@ -434,6 +438,11 @@ export function engraveStaff(
         }),
       ),
     )
+    // A beam may have turned a stem, so these come after it.
+    events.forEach((event, e) => {
+      const note = notes[e]
+      if (note) addArticulations(note, event)
+    })
     engraved.noteVoices.push(softVoice(meta, notes))
     engraved.notes[voiceIndex] = notes
     if (part.showTab) {

@@ -25,6 +25,7 @@
 - Chord symbols have their flat and sharp signs inside too, as in m7♭5.
 - A slur over notes with stems both ways runs over them all, and one that starts where another ends is drawn whole.
 - A syllable held over several notes has a line to the last of them, and verses are numbered when there are several.
+- An articulation stands at the head of its note when a beam turns the stem.
 - A guitar score says over its first line which capo and tuning it is for.
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.

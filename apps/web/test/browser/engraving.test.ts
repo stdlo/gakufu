@@ -13,6 +13,7 @@ import {
   setKey,
   setLyric,
   setTime,
+  toggleArticulation,
   setMeasureMeta,
   setPickup,
   type Alter,
@@ -562,4 +563,14 @@ test('a guitar score says which tuning and capo it is for', async () => {
     await setupOf({ tuning: [39, 44, 49, 54, 58, 63], capo: 1 }),
     ['Tuning: E♭ A♭ D♭ G♭ B♭ E♭ · Capo 1'],
   )
+})
+
+test('an articulation stands at the head of a note whose stem a beam turned', async () => {
+  // Alone, the A has its stem up. The beam to the F turns it down.
+  const at = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const score = written([['A4/e F5/e r/q r/h']])
+  const [system = []] = await draw(toggleArticulation(score, [at], 'accent'))
+  const accent = system.find(({ text }) => /^e4a[01]$/.test(text))
+  const [head] = marksIn(system, 'notehead')
+  assert.ok((accent?.y ?? Infinity) < (head?.y ?? 0))
 })
