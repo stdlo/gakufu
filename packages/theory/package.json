@@ -1,0 +1,14 @@
+{
+  "name": "@gakufu/theory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*",
+    "@tombatossals/chords-db": "^0.5.1"
+  }
+}

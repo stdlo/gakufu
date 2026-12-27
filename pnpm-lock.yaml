@@ -193,6 +193,9 @@ importers:
       '@gakufu/render':
         specifier: workspace:*
         version: link:../../packages/render
+      '@gakufu/theory':
+        specifier: workspace:*
+        version: link:../../packages/theory
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -251,6 +254,15 @@ importers:
       vexflow:
         specifier: ^5.12.0
         version: 5.12.0
+
+  packages/theory:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tombatossals/chords-db':
+        specifier: ^0.5.1
+        version: 0.5.1
 
   services/omr:
     dependencies:
@@ -616,6 +628,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@tombatossals/chords-db@0.5.1':
+    resolution: {integrity: sha512-5kLLtwOxmnFfpVTYfYiw1Q22NJ8msb5JeyDLre09XnUFx2l6KSeqPtJQPsVPOak4BUenlsv/j2H65KBVhB6qgQ==}
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
@@ -1194,6 +1209,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@tombatossals/chords-db@0.5.1': {}
 
   '@types/node@26.6.12':
     dependencies:
