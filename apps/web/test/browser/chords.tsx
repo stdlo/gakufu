@@ -1,0 +1,71 @@
+// The page the browser test drives: the chord panel with no editor around
+// it, showing the selection picked, and keeping what it plays and inserts.
+
+import {
+  STANDARD_GUITAR_TUNING,
+  type Instrument,
+  type Note,
+  type Pitch,
+} from '@gakufu/core'
+import { useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ChordPanel } from '../../src/chords/ChordPanel.tsx'
+import type { Shown } from '../../src/chords/shown.ts'
+import '../../src/styles.css'
+
+type Sent = { notes: Note[]; instrument: Instrument }
+
+const page: { played: Sent[]; inserted: Sent[] } = { played: [], inserted: [] }
+
+declare global {
+  interface Window {
+    chordPanel: typeof page
+  }
+}
+
+window.chordPanel = page
+
+function naturals(...steps: Pitch['step'][]): Pitch[] {
+  return steps.map((step) => ({ step, alter: 0, octave: 4 }))
+}
+
+const SELECTIONS = new Map<string, Shown | undefined>([
+  ['Nothing', undefined],
+  ['F#m7', { symbol: 'F#m7' }],
+  ['A4', { pitches: naturals('A') }],
+  ['C E G', { pitches: naturals('C', 'E', 'G') }],
+  ['C E G A', { pitches: naturals('C', 'E', 'G', 'A') }],
+  ['C D E F', { pitches: naturals('C', 'D', 'E', 'F') }],
+])
+
+function Page() {
+  const [selection, setSelection] = useState('Nothing')
+  return (
+    <>
+      <label>
+        Selection{' '}
+        <select
+          value={selection}
+          onChange={(event) => setSelection(event.target.value)}
+        >
+          {[...SELECTIONS.keys()].map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <ChordPanel
+        shown={SELECTIONS.get(selection)}
+        guitar={{ tuning: STANDARD_GUITAR_TUNING, capo: 0 }}
+        recorder={{ size: 'soprano', system: 'baroque' }}
+        onPlay={(notes, instrument) => page.played.push({ notes, instrument })}
+        onInsert={(notes, instrument) =>
+          page.inserted.push({ notes, instrument })
+        }
+      />
+    </>
+  )
+}
+
+const root = document.getElementById('root')
+if (!root) throw new Error('The page has no root element')
+createRoot(root).render(<Page />)

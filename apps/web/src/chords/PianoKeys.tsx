@@ -1,0 +1,80 @@
+import { midiNumber, type Pitch } from '@gakufu/core'
+import { keyboardStart, pitchClassName } from '@gakufu/theory'
+
+const KEYS = 24
+const WHITE_WIDTH = 18
+const WHITE_HEIGHT = 74
+const BLACK_WIDTH = 12
+const BLACK_HEIGHT = 46
+
+// The names of the white keys by semitones above C. The rest are black.
+const WHITE_NAMES = new Map([
+  [0, 'C'],
+  [2, 'D'],
+  [4, 'E'],
+  [5, 'F'],
+  [7, 'G'],
+  [9, 'A'],
+  [11, 'B'],
+])
+
+type Key = { midi: number; x: number; whiteName: string | undefined }
+
+// The keys from left to right. A black key sits over the line between the
+// white keys around it.
+function keysFrom(start: number): Key[] {
+  let x = 0
+  return Array.from({ length: KEYS }, (_, i) => {
+    const midi = start + i
+    const whiteName = WHITE_NAMES.get(midi % 12)
+    const key = { midi, whiteName, x: whiteName ? x : x - BLACK_WIDTH / 2 }
+    if (whiteName) x += WHITE_WIDTH
+    return key
+  })
+}
+
+type Props = {
+  // The keys to press, no more than two octaves apart.
+  pitches: Pitch[]
+  showNames: boolean
+}
+
+// A two-octave keyboard with the keys to press filled in.
+export function PianoKeys({ pitches, showNames }: Props) {
+  const pressed = new Map(
+    pitches.map((pitch) => [midiNumber(pitch), pitchClassName(pitch)]),
+  )
+  const keys = keysFrom(keyboardStart(pitches))
+  const white = keys.filter(({ whiteName }) => whiteName)
+  const black = keys.filter(({ whiteName }) => !whiteName)
+  const label = pitches
+    .map((pitch) => pitchClassName(pitch) + pitch.octave)
+    .join(' ')
+  const drawKey = ({ midi, x, whiteName }: Key) => {
+    const width = whiteName ? WHITE_WIDTH : BLACK_WIDTH
+    const height = whiteName ? WHITE_HEIGHT : BLACK_HEIGHT
+    const color = whiteName ? 'white' : 'black'
+    const state = pressed.has(midi) ? 'pressed' : 'idle'
+    return (
+      <g key={midi} className={`${color} ${state}`}>
+        <rect x={x} y={0} width={width} height={height} rx={2} />
+        {showNames && (
+          <text x={x + width / 2} y={height - 9}>
+            {pressed.get(midi) ?? whiteName}
+          </text>
+        )}
+      </g>
+    )
+  }
+  return (
+    <svg
+      className="piano-keys"
+      role="img"
+      aria-label={`Keys ${label}`}
+      viewBox={`-1 -1 ${WHITE_WIDTH * white.length + 2} ${WHITE_HEIGHT + 2}`}
+    >
+      {white.map(drawKey)}
+      {black.map(drawKey)}
+    </svg>
+  )
+}

@@ -1,0 +1,142 @@
+// How to play a chord, or a note, on each of three instruments.
+
+import type { Instrument, Note } from '@gakufu/core'
+import { pitchClassName, type Guitar, type Recorder } from '@gakufu/theory'
+import { useMemo, useState, type KeyboardEvent } from 'react'
+import './chords.css'
+import { GuitarSection } from './GuitarSection.tsx'
+import { PianoSection } from './PianoSection.tsx'
+import { RecorderSection } from './RecorderSection.tsx'
+import { readShown, type Reading, type Shown } from './shown.ts'
+import { Transpose } from './Transpose.tsx'
+
+export type ChordPanelProps = {
+  // The chord or notes to show, or undefined when there are none. Pass the
+  // same object while they are the same, and the same guitar, so shapes are
+  // not worked out again.
+  shown: Shown | undefined
+  guitar: Guitar
+  recorder: Recorder
+  // A guitar's notes carry their strings and frets.
+  onPlay: (notes: Note[], instrument: Instrument) => void
+  onInsert: (notes: Note[], instrument: Instrument) => void
+}
+
+const INSTRUMENTS: { instrument: Instrument; label: string }[] = [
+  { instrument: 'guitar', label: 'Guitar' },
+  { instrument: 'piano', label: 'Piano' },
+  { instrument: 'recorder', label: 'Recorder' },
+]
+
+function titleOf({ chord, pitches }: Reading): string {
+  if (chord) return chord.name
+  const [note, ...others] = pitches
+  if (note && others.length === 0) return pitchClassName(note) + note.octave
+  return pitches.map(pitchClassName).join(' ')
+}
+
+// What was typed into the panel or picked in it belongs to the chord it
+// was done over, and gives way when the score shows another.
+type Choice = { over: string; typed: string; picked: number }
+
+// Space and Enter press the focused button, so the editor's own shortcuts
+// on them don't also run.
+function keepButtonKeys(event: KeyboardEvent) {
+  const isPress = event.key === ' ' || event.key === 'Enter'
+  if (isPress && event.target instanceof HTMLButtonElement) {
+    event.stopPropagation()
+  }
+}
+
+export function ChordPanel(props: ChordPanelProps) {
+  const { guitar, recorder, onPlay, onInsert } = props
+  const over = JSON.stringify(props.shown ?? null)
+  const [choice, setChoice] = useState<Choice>({ over, typed: '', picked: 0 })
+  const [semitones, setSemitones] = useState(0)
+  const [hidden, setHidden] = useState<Instrument[]>([])
+
+  const { typed, picked } =
+    choice.over === over ? choice : { typed: '', picked: 0 }
+  const shown = useMemo(
+    () => (typed.trim() ? { symbol: typed } : props.shown),
+    [typed, props.shown],
+  )
+  const reading = useMemo(
+    () => shown && readShown(shown, picked, semitones),
+    [shown, picked, semitones],
+  )
+  const isShowing = reading && (reading.chord || reading.pitches.length > 0)
+  const toggle = (instrument: Instrument) =>
+    setHidden(
+      hidden.includes(instrument)
+        ? hidden.filter((other) => other !== instrument)
+        : [...hidden, instrument],
+    )
+
+  return (
+    <aside
+      className="chord-panel"
+      aria-label="Chord panel"
+      onKeyDown={keepButtonKeys}
+    >
+      <div className="controls">
+        <input
+          type="search"
+          aria-label="Look up a chord"
+          placeholder="Look up a chord, such as Am7"
+          autoComplete="off"
+          spellCheck={false}
+          value={typed}
+          onChange={(event) =>
+            setChoice({ over, typed: event.target.value, picked: 0 })
+          }
+        />
+        <Transpose semitones={semitones} onChange={setSemitones} />
+        <div role="group" aria-label="Instruments shown">
+          {INSTRUMENTS.map(({ instrument, label }) => (
+            <button
+              key={instrument}
+              aria-pressed={!hidden.includes(instrument)}
+              onClick={() => toggle(instrument)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="names">
+        <h2 aria-live="polite">{reading && isShowing && titleOf(reading)}</h2>
+        {reading && reading.names.length > 1 && (
+          <div role="group" aria-label="Names that fit">
+            {reading.names.map((name, i) => (
+              <button
+                key={name.name}
+                aria-pressed={name.name === reading.chord?.name}
+                onClick={() => setChoice({ over, typed, picked: i })}
+              >
+                {name.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {!shown && <p>Select a note or a chord, or look one up.</p>}
+      {shown && 'symbol' in shown && !isShowing && (
+        <p role="status">“{shown.symbol}” is not a chord Gakufu knows.</p>
+      )}
+      {reading && isShowing && (
+        <div className="instruments">
+          {!hidden.includes('guitar') && (
+            <GuitarSection {...{ reading, guitar, onPlay, onInsert }} />
+          )}
+          {!hidden.includes('piano') && (
+            <PianoSection {...{ reading, onPlay, onInsert }} />
+          )}
+          {!hidden.includes('recorder') && (
+            <RecorderSection reading={reading} recorder={recorder} />
+          )}
+        </div>
+      )}
+    </aside>
+  )
+}

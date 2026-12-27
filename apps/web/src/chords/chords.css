@@ -1,0 +1,210 @@
+/* The chord panel. Its instruments stand side by side where they fit and
+   stack where they don't, whatever holds the panel. */
+
+.chord-panel {
+  --key-white: var(--paper);
+  --key-black: var(--ink);
+  padding: 12px;
+  background: var(--chrome);
+  overflow: auto;
+}
+
+/* Ink is light on a dark page, and a piano's black keys stay black. */
+@media (prefers-color-scheme: dark) {
+  .chord-panel {
+    --key-white: var(--ink);
+    --key-black: var(--paper);
+  }
+}
+
+.chord-panel .controls,
+.chord-panel .controls > div,
+.chord-panel .names,
+.chord-panel .names > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chord-panel .controls {
+  gap: 8px;
+}
+
+.chord-panel input {
+  flex: 1 1 24ch;
+  max-width: 40ch;
+}
+
+.chord-panel button:disabled {
+  color: var(--soft);
+  cursor: default;
+}
+
+.chord-panel .transpose button {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chord-panel .names {
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.chord-panel h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.chord-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.chord-panel small {
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.chord-panel small.problem {
+  color: var(--warn);
+}
+
+.chord-panel .instruments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+/* The headings line up though only the piano's has a button beside it. */
+.chord-panel section > :first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+@media (pointer: coarse) {
+  .chord-panel section > :first-child {
+    min-height: 44px;
+  }
+}
+
+.chord-panel ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chord-panel li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chord-panel .play {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+}
+
+.chord-panel .play:hover {
+  border-color: var(--accent);
+}
+
+.chord-panel .keyboards li {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.chord-panel .fingerings li {
+  align-items: center;
+  width: 76px;
+  text-align: center;
+}
+
+.chord-panel svg text {
+  fill: var(--ink);
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.guitar-diagram :is(.fret, .string) {
+  stroke: var(--soft);
+}
+
+.guitar-diagram .nut {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.guitar-diagram .dot {
+  fill: var(--ink);
+}
+
+.guitar-diagram .barre {
+  stroke: var(--ink);
+  stroke-width: 9;
+}
+
+.chord-panel .guitar-diagram .finger {
+  fill: var(--paper);
+  font-size: 10px;
+}
+
+.piano-keys {
+  width: 100%;
+}
+
+.piano-keys rect {
+  stroke: var(--soft);
+}
+
+.piano-keys .white rect {
+  fill: var(--key-white);
+}
+
+.piano-keys .black rect {
+  fill: var(--key-black);
+}
+
+.piano-keys .pressed rect {
+  fill: var(--accent);
+}
+
+.chord-panel .piano-keys .white text {
+  fill: var(--key-black);
+  font-size: 10px;
+}
+
+.chord-panel .piano-keys .pressed text {
+  fill: var(--paper);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.chord-panel .piano-keys .black text {
+  font-size: 8px;
+}
+
+.recorder-fingering :is(.body, .open) {
+  fill: var(--paper);
+  stroke: var(--ink);
+}
+
+.recorder-fingering .body {
+  stroke: var(--soft);
+}
+
+.recorder-fingering .closed {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
