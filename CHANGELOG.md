@@ -9,5 +9,7 @@
 - Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
 - A mark over every measure whose notes don't add up to its time signature.
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
+- A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.
+- The app can be installed and opens with no network.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

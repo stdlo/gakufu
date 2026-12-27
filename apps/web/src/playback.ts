@@ -2,10 +2,13 @@
 
 import {
   measureTicks,
+  midiNumber,
   performScore,
   timeOfEvent,
   type Cursor,
+  type Instrument,
   type Performance,
+  type Pitch,
   type Score,
 } from '@gakufu/core'
 import { Player } from '@gakufu/playback'
@@ -67,4 +70,41 @@ export function playhead(): Cursor | undefined {
     voice: 0,
     tick: through * measureTicks(meta.time),
   }
+}
+
+// The pitches sounding now, as the score spells them, while it plays.
+export function soundingNotes(): Pitch[] | undefined {
+  if (!performance || !player.isPlaying) return undefined
+  const position = player.position
+  const { score } = getEditor()
+  return performance.notes
+    .filter(
+      (note) => note.start <= position && position < note.start + note.length,
+    )
+    .flatMap((note) => {
+      const { part, staff, measure, voice, event } = note.source
+      const written =
+        score.parts[part]?.staves[staff]?.measures[measure]?.voices[voice]
+          ?.events[event]?.notes ?? []
+      return written.filter((pitch) => midiNumber(pitch) === note.midi)
+    })
+}
+
+const AUDITION_SECONDS = 1.5
+const auditions = new Player()
+
+// Plays a few notes together once, to hear a chord from the chord panel.
+export function audition(notes: Pitch[], instrument: Instrument): void {
+  auditions.load({
+    notes: notes.map((note) => ({
+      start: 0,
+      length: AUDITION_SECONDS,
+      midi: midiNumber(note),
+      instrument,
+      source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
+    })),
+    measures: [],
+    length: AUDITION_SECONDS,
+  })
+  void auditions.play(0)
 }

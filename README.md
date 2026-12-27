@@ -23,6 +23,7 @@ Everything is on the keyboard, and `Ctrl+K` lists every command with its key.
 - `Up` and `Down` move the selected notes a step in the key, with `Ctrl` an octave; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
 - `L` types lyrics under the selected note: a space goes to the next note, a hyphen carries the word on, and `Down` starts the next verse. `K` types a chord symbol.
 - Transposing, keys, times, clefs, tempo, repeats, endings, and dynamics are commands in `Ctrl+K`. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
+- `P` opens the chord panel: the chord symbol at the selection, or the selected notes, as guitar shapes, piano keys, and recorder fingerings, each of which can be heard or put into the score. It follows the music while it plays, and has its own box to look a chord up.
 - `Space` plays from the selected note.
 - A measure whose notes don't add up to its time signature gets a red bar over it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
 
@@ -31,6 +32,7 @@ Everything is on the keyboard, and `Ctrl+K` lists every command with its key.
 - `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML import and export, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
 - `packages/render` draws a score with VexFlow, one SVG to a system, and says where each note is on the page. It redraws only the systems whose measures changed.
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API.
+- `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
 - `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts` holds every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.

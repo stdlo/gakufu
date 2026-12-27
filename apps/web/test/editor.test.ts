@@ -10,6 +10,7 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
+  insertNotes,
   cut,
   move,
   openScore,
@@ -384,4 +385,21 @@ test('a measure is added after the selected one, and removed again', () => {
     'r:half',
   ])
   assert.deepEqual(editor.selection?.head, eventOf(1, 0))
+})
+
+test('a chord from the chord panel goes in at the selected note', () => {
+  const editor = insertNotes(
+    select(blank(), eventOf(0, 0)),
+    [
+      { step: 'G', alter: 0, octave: 4 },
+      { step: 'B', alter: 0, octave: 4 },
+      { step: 'D', alter: 0, octave: 5 },
+    ],
+    'recorder',
+  )
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4+D5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
 })

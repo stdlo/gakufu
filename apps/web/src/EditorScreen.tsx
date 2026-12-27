@@ -5,6 +5,7 @@ import {
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
+import { ChordDock } from './ChordDock.tsx'
 import { commandFor, type Command, type Shell } from './commands.ts'
 import {
   select,
@@ -92,6 +93,7 @@ export function EditorScreen(props: {
   const [palette, setPalette] = useState(false)
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
+  const [chords, setChords] = useState(false)
   const source = useSource()
   const unsaved = useUnsaved()
 
@@ -114,6 +116,7 @@ export function EditorScreen(props: {
     openPalette: () => setPalette(true),
     editLyrics: () => setText('lyrics'),
     editChordSymbol: () => setText('chord'),
+    toggleChordPanel: () => setChords((shown) => !shown),
     print: () => window.print(),
     goToProblem,
     passMeasure: () => {
@@ -237,6 +240,13 @@ export function EditorScreen(props: {
           {'\uE4E5'}
         </button>
         <span className="gap" />
+        <button
+          aria-pressed={chords}
+          onClick={shell.toggleChordPanel}
+          title="Chord panel (P)"
+        >
+          Chords
+        </button>
         <button onClick={() => setPalette(true)} title="Every command (Ctrl+K)">
           Commands
         </button>
@@ -264,6 +274,7 @@ export function EditorScreen(props: {
       <div className="work">
         {source?.shown && <SourcePane source={source} />}
         <ScoreSurface text={text} onTextDone={() => setText(undefined)} />
+        {chords && <ChordDock />}
       </div>
       {palette && <Palette onRun={run} onClose={() => setPalette(false)} />}
     </div>

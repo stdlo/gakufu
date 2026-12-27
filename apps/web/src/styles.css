@@ -181,6 +181,12 @@ button[aria-pressed='true'] {
   outline: 2px solid var(--accent);
 }
 
+/* The chord panel, on the far side of the score from the pages. */
+.work .chord-panel {
+  flex: 0 0 340px;
+  border-left: 1px solid var(--edge);
+}
+
 @media (max-width: 800px) {
   .work {
     flex-direction: column;
@@ -190,6 +196,12 @@ button[aria-pressed='true'] {
     flex: 0 0 38%;
     border-right: none;
     border-bottom: 1px solid var(--edge);
+  }
+
+  .work .chord-panel {
+    flex: 0 0 42%;
+    border-left: none;
+    border-top: 1px solid var(--edge);
   }
 }
 
@@ -403,6 +415,7 @@ kbd {
   .bar,
   .report,
   .source,
+  .chord-panel,
   .overlay,
   .ghost,
   .playhead,

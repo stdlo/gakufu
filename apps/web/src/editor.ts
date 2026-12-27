@@ -39,8 +39,10 @@ import {
   type DurationBase,
   type Event,
   type EventRef,
+  type Instrument,
   type Interval,
   type MeasureRef,
+  type Note,
   type Pitch,
   type Score,
   type Step,
@@ -113,7 +115,9 @@ function hasEvent(score: Score, ref: EventRef): boolean {
 }
 
 // The events a selection covers, in score order.
-export function selected(editor: Editor): EventRef[] {
+export function selected(
+  editor: Pick<Editor, 'score' | 'selection'>,
+): EventRef[] {
   const { selection, score } = editor
   if (!selection) return []
   return eventsBetween(score, selection.anchor, selection.head)
@@ -258,6 +262,35 @@ export function placeNote(
     ),
     lastPitch: pitch,
   }
+}
+
+// Writes notes as one event where the selection or the entry cursor is,
+// on the first staff of the part that plays the instrument when the
+// score has one, and where the cursor is otherwise.
+export function insertNotes(
+  editor: Editor,
+  notes: Note[],
+  instrument: Instrument,
+): Editor {
+  const { score, mode, cursor, selection } = editor
+  const here =
+    mode === 'entry' ? cursor : selection && cursorAt(score, selection.head)
+  if (!here) return editor
+  const part = score.parts.findIndex((p) => p.instrument === instrument)
+  const there =
+    part === -1 || part === here.part
+      ? here
+      : { ...here, part, staff: 0, voice: 0 }
+  // On another staff, the same beat may fall inside a note: the event
+  // that holds it is the place.
+  const starts = eventStarts(
+    staffMeasureAt(score, there).voices[there.voice] ?? { events: [] },
+  )
+  const tick = starts.findLast((start) => start <= there.tick) ?? 0
+  return write(
+    { ...editor, cursor: { ...there, tick } },
+    { duration: editor.duration, notes: notes.map((note) => ({ ...note })) },
+  )
 }
 
 export function typeRest(editor: Editor): Editor {

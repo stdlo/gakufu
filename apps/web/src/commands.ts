@@ -52,6 +52,7 @@ export type Shell = {
   openPalette: () => void
   editLyrics: () => void
   editChordSymbol: () => void
+  toggleChordPanel: () => void
   print: () => void
   // Goes to the next or previous measure that wants a look.
   goToProblem: (direction: 1 | -1) => void
@@ -221,6 +222,11 @@ export const COMMANDS: Command[] = [
   { title: 'Play or pause', key: ' ', act: (shell) => shell.togglePlayback() },
   { title: 'Lyrics', key: 'L', act: (shell) => shell.editLyrics() },
   { title: 'Chord symbol', key: 'K', act: (shell) => shell.editChordSymbol() },
+  {
+    title: 'Chord panel: show or hide',
+    key: 'P',
+    act: (shell) => shell.toggleChordPanel(),
+  },
   {
     title: 'Every command',
     key: 'Ctrl+K',
