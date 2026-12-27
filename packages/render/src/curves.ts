@@ -8,6 +8,7 @@ import {
   type RenderContext,
   type Stave,
   type StaveNote,
+  type TextNote,
 } from 'vexflow/bravura'
 import type { Syllable } from './engrave.ts'
 
@@ -85,6 +86,15 @@ export function drawCurves(
 
 export type Sung = Syllable & { stave: Stave }
 
+// Where a centred text note's text starts and ends, which VexFlow works
+// out as it draws: around the middle of the note's place in its beat.
+function textSpan(note: TextNote): { left: number; right: number } {
+  const middle =
+    note.getAbsoluteX() + note.checkTickContext().getMetrics().glyphPx / 2
+  const half = note.getWidth() / 2
+  return { left: middle - half, right: middle + half }
+}
+
 // The hyphens of words sung over several notes, each drawn midway
 // between its syllable and the next one of the verse. After the last
 // syllable of a system it follows its syllable closely.
@@ -94,13 +104,12 @@ export function drawHyphens(ctx: RenderContext, sung: Sung[]): void {
     const line = sung.filter((syllable) => syllable.verse === verse)
     line.forEach((syllable, index) => {
       if (!syllable.hyphenAfter) return
-      const box = syllable.note.getBoundingBox()
-      const end = box.getX() + box.getW()
-      const next = line[index + 1]?.note.getBoundingBox()
+      const end = textSpan(syllable.note).right
+      const next = line[index + 1]
       ctx.save()
       ctx.setFont(syllable.note.fontInfo)
       const width = ctx.measureText('-').width
-      const x = next ? (end + next.getX() - width) / 2 : end + 2
+      const x = next ? (end + textSpan(next.note).left - width) / 2 : end + 2
       ctx.fillText('-', x, syllable.stave.getYForLine(syllable.line))
       ctx.restore()
     })

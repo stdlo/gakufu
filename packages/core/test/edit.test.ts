@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   addNote,
   alterNotes,
+  deleteMeasures,
   deleteEvents,
   eventAt,
   eventsBetween,
@@ -14,11 +15,13 @@ import {
   setDuration,
   setLyric,
   shiftSteps,
+  tiedChain,
   toggleArticulation,
   toggleSlur,
   toggleTie,
   transposeEvents,
   transposeScore,
+  transposeScoreBy,
   voiceAt,
   writeEvents,
   type EventRef,
@@ -216,4 +219,48 @@ test('a score with keys far apart is transposed key by key', () => {
   const score = transposeScore(mixed, { steps: 1, semitones: 1 })
   assert.equal(score.measures[0]?.key.fifths, 4)
   assert.equal(score.measures[8]?.key.fifths, 1)
+})
+
+test('a tied note moved off its pitch is no longer tied', () => {
+  const third = { ...FIRST, event: 2 }
+  const tied = toggleTie(melody(), third)
+  const score = shiftSteps(tied, [third], 1)
+  assert.deepEqual(pitches(score, 0), ['D4', 'E4', 'B4', 'A4'])
+  assert.equal(eventAt(score, third).notes[0]?.tieToNext, undefined)
+})
+
+test('a whole score moves by semitones to the simplest key of each stretch', () => {
+  const aMajor = transposeScore(odeToJoy(), { steps: 5, semitones: 9 })
+  const bMajor = { fifths: 5, mode: 'major' } as const
+  const mixed = {
+    ...aMajor,
+    measures: aMajor.measures.map((meta, index) =>
+      index >= 8 ? { ...meta, key: bMajor } : meta,
+    ),
+  }
+  const score = transposeScoreBy(mixed, 2)
+  assert.equal(score.measures[0]?.key.fifths, 5)
+  assert.equal(score.measures[8]?.key.fifths, -5)
+})
+
+test('the pieces of a note cut by a barline are found from any of them', () => {
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 20160 }
+  const half = {
+    duration: { base: 'half' as const, dots: 0 as const },
+    notes: [{ step: 'G' as const, alter: 0 as const, octave: 4 }],
+  }
+  const score = writeEvents(melody(), start, [half]).score
+  const first = { ...FIRST, event: 3 }
+  const second = { ...FIRST, measure: 1, event: 0 }
+  assert.deepEqual(tiedChain(score, second), [first, second])
+  assert.deepEqual(tiedChain(score, first), [first, second])
+  assert.deepEqual(tiedChain(score, FIRST), [FIRST])
+})
+
+test('a slur across a place where a measure is deleted goes with it', () => {
+  const from = { ...FIRST, event: 3 }
+  const to = { ...FIRST, measure: 1, event: 0 }
+  const slurred = toggleSlur(melody(), from, to)
+  const score = deleteMeasures(slurred, 1, 1)
+  assert.equal(eventAt(score, from).slurStart, undefined)
 })

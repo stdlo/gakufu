@@ -3,10 +3,12 @@
 import {
   eventAt,
   voiceAt,
+  type Event,
   type EventRef,
   type Score,
   type VoiceRef,
 } from './model.ts'
+import { midiNumber } from './pitch.ts'
 import { eventStarts } from './ticks.ts'
 import type { Cursor } from './write.ts'
 
@@ -95,16 +97,39 @@ export function eventsBetween(
   return refs
 }
 
-// An event and the events after it that it is tied into: one note that a
-// barline cut into pieces, which is edited as one.
+function samePitches(a: Event, b: Event): boolean {
+  const pitches = (event: Event) =>
+    event.notes.map(midiNumber).toSorted((x, y) => x - y)
+  return pitches(a).join() === pitches(b).join()
+}
+
+function isWholeTie(from: Event, to: Event): boolean {
+  return (
+    from.notes.length > 0 &&
+    from.notes.every((note) => note.tieToNext) &&
+    samePitches(from, to)
+  )
+}
+
+// The pieces of one note that barlines cut: an event with the events
+// before and after it that hold exactly its pitches, every one tied to
+// the next. They are edited as one. A chord tied to a different chord is
+// not a piece of it.
 export function tiedChain(score: Score, ref: EventRef): EventRef[] {
   const chain = [ref]
-  let last = ref
-  while (eventAt(score, last).notes.some((note) => note.tieToNext)) {
-    const next = nextEvent(score, last)
-    if (!next) break
-    chain.push(next)
-    last = next
+  for (;;) {
+    const first = chain[0] ?? ref
+    const before = previousEvent(score, first)
+    if (!before) break
+    if (!isWholeTie(eventAt(score, before), eventAt(score, first))) break
+    chain.unshift(before)
+  }
+  for (;;) {
+    const last = chain.at(-1) ?? ref
+    const after = nextEvent(score, last)
+    if (!after) break
+    if (!isWholeTie(eventAt(score, last), eventAt(score, after))) break
+    chain.push(after)
   }
   return chain
 }

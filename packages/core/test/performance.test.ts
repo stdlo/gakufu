@@ -5,6 +5,7 @@ import {
   odeToJoy,
   performScore,
   setMeasureMeta,
+  setPickup,
   timeOfEvent,
   writeEvents,
   type DurationBase,
@@ -190,12 +191,11 @@ test('a tie at a repeat barline carries on at the start of the repeat', () => {
 })
 
 test('a pickup measure lasts as long as the notes in it', () => {
-  const score = structuredClone(
-    setMeasureMeta(wholeNotes('C', 'D'), 0, { pickup: true }),
-  )
-  score.parts[0]?.staves[0]?.measures[0]?.voices.splice(0, 1, {
-    events: [note('G', 'quarter')],
-  })
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const written = writeEvents(wholeNotes('C', 'D'), start, [
+    note('G', 'quarter'),
+  ]).score
+  const score = setPickup(written, 0, true)
   assert.deepEqual(heard(performScore(score)), [
     [67, 0, 0.5],
     [62, 0.5, 2],

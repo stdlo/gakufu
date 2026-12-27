@@ -135,3 +135,38 @@ export function unevenMeasures(score: Score): number[] {
     return uneven ? [index] : []
   })
 }
+
+// The tuplet groups among some events, as index ranges: each run of
+// events in one tuplet, closed as soon as it adds up to a whole number of
+// its plain note values. A run that ends before it adds up is a group
+// too, an incomplete one.
+export function tupletGroups(
+  events: { duration: Duration }[],
+): { from: number; to: number; tuplet: Tuplet; complete: boolean }[] {
+  const groups: ReturnType<typeof tupletGroups> = []
+  let open:
+    | { from: number; tuplet: Tuplet; ticks: number; smallest: number }
+    | undefined
+  const close = (to: number, complete: boolean) => {
+    if (open)
+      groups.push({ from: open.from, to, tuplet: open.tuplet, complete })
+    open = undefined
+  }
+  events.forEach((event, index) => {
+    const tuplet = event.duration.tuplet
+    const same =
+      tuplet?.actual === open?.tuplet.actual &&
+      tuplet?.normal === open?.tuplet.normal
+    if (open && !same) close(index, false)
+    if (!tuplet) return
+    const plain = BASE_TICKS[event.duration.base]
+    open ??= { from: index, tuplet, ticks: 0, smallest: plain }
+    open.ticks += durationTicks(event.duration)
+    open.smallest = Math.min(open.smallest, plain)
+    if (open.ticks % (tuplet.normal * open.smallest) === 0) {
+      close(index + 1, true)
+    }
+  })
+  close(events.length, false)
+  return groups
+}

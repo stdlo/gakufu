@@ -17,7 +17,13 @@ import {
   type VoiceRef,
 } from './model.ts'
 import { repairVoice } from './repair.ts'
-import { durationTicks, eventStarts, measureTicks, splitSpan } from './ticks.ts'
+import {
+  durationTicks,
+  eventStarts,
+  measureTicks,
+  splitSpan,
+  tupletGroups,
+} from './ticks.ts'
 
 // Where the next event will be written: a tick in one voice of one
 // measure. The tick is where an event of that voice starts, or at or
@@ -191,11 +197,25 @@ export function tiedPieces(
 }
 
 // How long a measure is for a voice being written: what its time
-// signature says, or for a pickup, as long as the voice already is.
+// signature says, or for a pickup, as long as the longest voice of its
+// staff already is.
 function barTicks(draft: Draft<Score>, cursor: Cursor): number {
   const meta = measureMetaAt(draft, cursor.measure)
-  if (!meta.pickup) return measureTicks(meta.time)
-  return eventStarts(voiceFor(draft, cursor)).at(-1) ?? 0
+  const whole = measureTicks(meta.time)
+  if (!meta.pickup) return whole
+  const longest = Math.max(
+    ...staffMeasureAt(draft, cursor).voices.map(
+      (voice) => eventStarts(voice).at(-1) ?? 0,
+    ),
+  )
+  return longest > 0 ? longest : whole
+}
+
+// A voice that had nothing gets rests after what was written, to the end
+// of its bar, so a second voice is whole from its first note.
+function fillNewVoice(voice: Draft<Voice>, bar: number): void {
+  const end = eventStarts(voice).at(-1) ?? 0
+  voice.events.push(...restsFor(end, Math.max(0, bar - end)))
 }
 
 // A cursor at or past the end of its measure moves to the start of the
@@ -226,16 +246,24 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
     const length =
       room > 0 && !isOverFull ? Math.min(remaining, room) : remaining
     const isEnd = length === remaining
-    const durations =
-      isStart && isEnd
-        ? [event.duration]
-        : splitSpan(cursor.tick, length).durations
+    const split = splitSpan(cursor.tick, length)
+    if (!(isStart && isEnd) && split.remainder > 0) {
+      throw new WriteRefused('The length cannot be cut at the barline')
+    }
+    const voice = voiceFor(draft, cursor)
+    const isNewVoice = voice.events.length === 0
     overwrite(
-      voiceFor(draft, cursor),
+      voice,
       cursor.tick,
       length,
-      tiedPieces(event, durations, isStart, isEnd),
+      tiedPieces(
+        event,
+        isStart && isEnd ? [event.duration] : split.durations,
+        isStart,
+        isEnd,
+      ),
     )
+    if (isNewVoice) fillNewVoice(voice, barTicks(draft, cursor))
     remaining -= length
     isStart = false
     cursor = settle(
@@ -253,12 +281,19 @@ function writeTupletRun(draft: Draft<Score>, at: Cursor, run: Event[]): Cursor {
   const cursor = settle(draft, at, true)
   let length = 0
   for (const event of run) length += durationTicks(event.duration)
-  const room = barTicks(draft, cursor) - cursor.tick
-  if (room > 0 && length > room) {
+  const bar = barTicks(draft, cursor)
+  if (cursor.tick < bar && cursor.tick + length > bar) {
     throw new WriteRefused('A tuplet does not cross a barline')
   }
-  overwrite(voiceFor(draft, cursor), cursor.tick, length, run)
+  const voice = voiceFor(draft, cursor)
+  const isNewVoice = voice.events.length === 0
+  overwrite(voice, cursor.tick, length, run)
+  if (isNewVoice) fillNewVoice(voice, bar)
   return settle(draft, { ...cursor, tick: cursor.tick + length }, false)
+}
+
+function isBefore(a: Cursor, b: Cursor): boolean {
+  return a.measure < b.measure || (a.measure === b.measure && a.tick < b.tick)
 }
 
 // Writes events one after another from the cursor, and returns the score
@@ -270,26 +305,26 @@ export function writeEvents(
   events: Event[],
 ): { score: Score; cursor: Cursor } {
   let cursor = at
+  const groups = tupletGroups(events)
   const written = produce(score, (draft) => {
     let index = 0
     while (index < events.length) {
       const event = events[index]
+      const group = groups.find((found) => found.from === index)
       if (!event) break
-      if (!event.duration.tuplet) {
+      if (group) {
+        cursor = writeTupletRun(draft, cursor, events.slice(index, group.to))
+        index = group.to
+      } else {
         cursor = writeOne(draft, cursor, event)
         index += 1
-        continue
       }
-      let runEnd = index + 1
-      while (
-        runEnd < events.length &&
-        sharedTuplet(events.slice(index, runEnd + 1))
-      ) {
-        runEnd += 1
-      }
-      cursor = writeTupletRun(draft, cursor, events.slice(index, runEnd))
-      index = runEnd
     }
   })
-  return { score: repairVoice(written, at), cursor }
+  const end = cursor
+  const repaired = repairVoice(written, at, ({ ref, start }) => {
+    const place = { ...at, measure: ref.measure, tick: start }
+    return !isBefore(place, at) && isBefore(place, end)
+  })
+  return { score: repaired, cursor }
 }

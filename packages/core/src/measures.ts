@@ -15,7 +15,9 @@ import {
   type StaffMeasure,
   type TimeSignature,
 } from './model.ts'
-import { emptyStaffMeasure } from './write.ts'
+import { repairAtMeasure } from './repair.ts'
+import { eventStarts, measureTicks, splitSpan } from './ticks.ts'
+import { emptyStaffMeasure, rest } from './write.ts'
 
 const CLEFS: Record<Instrument, Clef[]> = {
   piano: ['treble', 'bass'],
@@ -62,7 +64,7 @@ export function newScore(options: {
 // `at` is the number of measures), in the time, key, and clefs of the
 // measure they follow.
 export function insertMeasures(score: Score, at: number, count: number): Score {
-  return produce(score, (draft) => {
+  const inserted = produce(score, (draft) => {
     const model = measureMetaAt(draft, Math.max(0, at - 1))
     const metas: MeasureMeta[] = Array.from({ length: count }, () => ({
       time: { ...model.time },
@@ -80,6 +82,8 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
       }
     }
   })
+  // A tie or slur that ran across the place no longer joins anything.
+  return repairAtMeasure(inserted, at)
 }
 
 // Removes measures. A score keeps at least one: when every measure is
@@ -91,11 +95,11 @@ export function deleteMeasures(
   from: number,
   count: number,
 ): Score {
-  return produce(score, (draft) => {
+  const removed = produce(score, (draft) => {
     const first = measureMetaAt(draft, from)
     const kept = { time: { ...first.time }, key: { ...first.key } }
-    const removed = draft.measures.splice(from, count)
-    const tempo = removed.findLast((meta) => meta.tempo !== undefined)?.tempo
+    const gone = draft.measures.splice(from, count)
+    const tempo = gone.findLast((meta) => meta.tempo !== undefined)?.tempo
     if (draft.measures.length === 0) draft.measures.push(kept)
     const following = draft.measures[from]
     if (following && tempo !== undefined) following.tempo ??= tempo
@@ -109,6 +113,7 @@ export function deleteMeasures(
       }
     }
   })
+  return repairAtMeasure(removed, Math.min(from, removed.measures.length - 1))
 }
 
 // How far a change made at a measure reaches: up to the next measure
@@ -138,7 +143,8 @@ function isEmpty(measure: StaffMeasure): boolean {
 
 // Sets the time signature from a measure on, up to the next change. A
 // measure with nothing in it is refilled with rests of the new length;
-// one with notes keeps them, and may end up over or under full.
+// one with notes keeps them, and may end up over or under full. A pickup
+// keeps the length it has.
 export function setTime(
   score: Score,
   from: number,
@@ -155,7 +161,8 @@ export function setTime(
       for (const staff of part.staves) {
         for (let index = from; index < end; index += 1) {
           const measure = staff.measures[index]
-          if (measure && isEmpty(measure)) {
+          const isPickup = draft.measures[index]?.pickup
+          if (measure && isEmpty(measure) && !isPickup) {
             staff.measures[index] = emptyStaffMeasure(measure.clef, time)
           }
         }
@@ -193,15 +200,58 @@ export function setClef(score: Score, from: MeasureRef, clef: Clef): Score {
   })
 }
 
-const FLAGS = ['pickup', 'repeatStart', 'repeatEnd'] as const
+// Makes a measure a pickup, which lasts only as long as its notes: every
+// voice is cut back to where the last note of the measure ends, the rests
+// after it gone. Taking the pickup off fills each voice out with rests
+// again. A measure with no notes at all can't be a pickup.
+export function setPickup(score: Score, measure: number, on: boolean): Score {
+  const meta = measureMetaAt(score, measure)
+  const staffMeasures = score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => staff.measures[measure] ?? []),
+  )
+  const ends = staffMeasures.flatMap((staffMeasure) =>
+    staffMeasure.voices.flatMap((voice) => {
+      const starts = eventStarts(voice)
+      const last = voice.events.findLastIndex((event) => event.notes.length > 0)
+      return last === -1 ? [] : [starts[last + 1] ?? 0]
+    }),
+  )
+  const length = on ? Math.max(0, ...ends) : measureTicks(meta.time)
+  if (length === 0) return score
+  return produce(score, (draft) => {
+    const draftMeta = measureMetaAt(draft, measure)
+    if (on) draftMeta.pickup = true
+    else delete draftMeta.pickup
+    for (const part of draft.parts) {
+      for (const staff of part.staves) {
+        for (const voice of staff.measures[measure]?.voices ?? []) {
+          if (voice.events.length === 0) continue
+          const starts = eventStarts(voice)
+          const kept = voice.events.filter(
+            (_, index) => (starts[index + 1] ?? 0) <= length,
+          )
+          const end = eventStarts({ events: kept }).at(-1) ?? 0
+          voice.events = [
+            ...kept,
+            ...splitSpan(end, length - end).durations.map(rest),
+          ]
+        }
+      }
+    }
+  })
+}
 
-// Changes what the parts share about one measure: its tempo, pickup,
-// repeat barlines, or ending. A value given as undefined or false is
+const FLAGS = ['repeatStart', 'repeatEnd'] as const
+
+// Changes what the parts share about one measure: its tempo, repeat
+// barlines, or ending. A value given as undefined or false is
 // removed; one not given stays.
 export function setMeasureMeta(
   score: Score,
   measure: number,
-  change: Partial<Omit<MeasureMeta, 'time' | 'key'>>,
+  change: Partial<
+    Pick<MeasureMeta, 'tempo' | 'repeatStart' | 'repeatEnd' | 'ending'>
+  >,
 ): Score {
   return produce(score, (draft) => {
     const meta = measureMetaAt(draft, measure)

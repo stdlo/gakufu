@@ -198,7 +198,7 @@ export function parsePitchClass(
 // "(add9)". Text that isn't made of these, such as the "ine" of "Fine",
 // is not a chord.
 const CHORD_QUALITY =
-  /^(maj|min|dim|aug|sus|add|alt|omit|no|[mM+°øoΔ-]|[#b♯♭]|\d|[()/,]|\s)*$/
+  /^(maj|Maj|ma|min|Min|mi|dim|aug|sus|add|alt|omit|no|[mM+°øoΔ-]|[#b♯♭]|\d|[()/,]|\s)*$/
 
 function transposePitchClass(text: string, interval: Interval): string {
   const parsed = parsePitchClass(text)

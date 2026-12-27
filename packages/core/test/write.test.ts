@@ -4,7 +4,8 @@ import {
   deleteEvents,
   eventAt,
   newScore,
-  setMeasureMeta,
+  setDuration,
+  setPickup,
   setTime,
   toggleSlur,
   toggleTie,
@@ -176,10 +177,10 @@ test('a plain note written over part of a triplet dissolves the triplet', () => 
   ])
 })
 
-test('a second voice starts with rests up to where its first note is typed', () => {
+test('a second voice gets rests before and after its first note', () => {
   const at = { ...START, voice: 1, tick: 13440 }
   const { score } = writeEvents(emptyScore(1), at, [note('quarter')])
-  assert.deepEqual(describe(score, 0, 1), ['r:half', 'C:quarter'])
+  assert.deepEqual(describe(score, 0, 1), ['r:half', 'C:quarter', 'r:quarter'])
   assert.deepEqual(describe(score, 0, 0), ['r:whole'])
 })
 
@@ -281,28 +282,79 @@ test('a note written into a voice that runs past its barline is not cut', () => 
   assert.deepEqual(describe(score, 1), ['r:whole'])
 })
 
-test('after a pickup, the next note goes into the following measure', () => {
-  const pickup = writeEvents(emptyScore(2), START, [note('quarter')]).score
-  const trimmed = {
-    ...pickup,
-    parts: pickup.parts.map((part) => ({
-      ...part,
-      staves: part.staves.map((staff) => ({
-        measures: staff.measures.map((measure, index) =>
-          index === 0
-            ? { ...measure, voices: [{ events: [note('quarter')] }] }
-            : measure,
-        ),
-      })),
-    })),
-  }
-  const marked = setMeasureMeta(trimmed, 0, { pickup: true })
-  const { score, cursor } = writeEvents(marked, { ...START, tick: 6720 }, [
+test('a pickup lasts as long as its notes, and the next note follows it', () => {
+  const typed = writeEvents(emptyScore(2), START, [note('quarter')]).score
+  const pickup = setPickup(typed, 0, true)
+  assert.deepEqual(describe(pickup, 0), ['C:quarter'])
+  const { score, cursor } = writeEvents(pickup, { ...START, tick: 6720 }, [
     note('half', 0, 'G'),
   ])
   assert.deepEqual(describe(score, 0), ['C:quarter'])
   assert.deepEqual(describe(score, 1), ['G:half', 'r:half'])
   assert.deepEqual(cursor, { ...START, measure: 1, tick: 13440 })
+})
+
+test('taking the pickup off fills the measure out with rests again', () => {
+  const typed = writeEvents(emptyScore(1), START, [note('quarter')]).score
+  const score = setPickup(setPickup(typed, 0, true), 0, false)
+  assert.deepEqual(describe(score, 0), ['C:quarter', 'r:quarter', 'r:half'])
+  assert.equal(score.measures[0]?.pickup, undefined)
+})
+
+test('a note that could not be cut at the barline is refused', () => {
+  const triplet: Duration = { ...TRIPLET_EIGHTH, base: 'quarter' }
+  const filled = writeEvents(emptyScore(2), { ...START, tick: 13440 }, [
+    { duration: triplet, notes: [{ step: 'C', alter: 0, octave: 4 }] },
+    { duration: triplet, notes: [] },
+    { duration: triplet, notes: [] },
+  ]).score
+  const lastSlot = { ...START, tick: 22400 }
+  assert.throws(
+    () =>
+      writeEvents(filled, lastSlot, [
+        {
+          duration: { base: 'half', dots: 0, tuplet: triplet.tuplet },
+          notes: [],
+        },
+      ]),
+    WriteRefused,
+  )
+})
+
+test('two triplet groups pasted together go in as two groups', () => {
+  const groups = [...tripletGroup(), ...tripletGroup()]
+  const { score } = writeEvents(
+    emptyScore(2),
+    { ...START, tick: 20160 },
+    groups,
+  )
+  assert.deepEqual(describe(score, 0), [
+    'r:half',
+    'r:quarter',
+    'G:eighth3',
+    'r:eighth3',
+    'r:eighth3',
+  ])
+  assert.deepEqual(describe(score, 1), [
+    'G:eighth3',
+    'r:eighth3',
+    'r:eighth3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a tied note made shorter is no longer tied', () => {
+  const two = writeEvents(emptyScore(1), START, [
+    note('half'),
+    note('half'),
+  ]).score
+  const first = { ...START, event: 0 }
+  const shortened = setDuration(toggleTie(two, first), first, {
+    base: 'quarter',
+    dots: 0,
+  })
+  assert.deepEqual(describe(shortened, 0), ['C:quarter', 'r:quarter', 'C:half'])
 })
 
 test('deleting the note a tie led to takes the tie away with it', () => {

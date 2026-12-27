@@ -11,6 +11,7 @@ import {
   type Dynamic,
   type Event,
   type EventRef,
+  type KeySignature,
   type Note,
   type Pitch,
   type Score,
@@ -18,6 +19,7 @@ import {
 import { cursorAt, nextEvent } from './navigate.ts'
 import {
   intervalFittingKeys,
+  intervalForSemitones,
   midiNumber,
   staffPosition,
   stepInKey,
@@ -26,7 +28,7 @@ import {
   transposePitch,
   type Interval,
 } from './pitch.ts'
-import { repairVoice } from './repair.ts'
+import { repairEvents } from './repair.ts'
 import { writeEvents } from './write.ts'
 
 function editEvents(
@@ -37,6 +39,16 @@ function editEvents(
   return produce(score, (draft) => {
     for (const ref of refs) change(eventAt(draft, ref), ref)
   })
+}
+
+// Changes the pitches of events. A tie that no longer joins two notes of
+// one pitch goes.
+function repitchEvents(
+  score: Score,
+  refs: EventRef[],
+  change: (event: Draft<Event>, ref: EventRef) => void,
+): Score {
+  return repairEvents(editEvents(score, refs, change), refs)
 }
 
 // A note at a new pitch. Its place on the guitar's neck no longer holds,
@@ -66,10 +78,7 @@ export function deleteEvents(score: Score, refs: EventRef[]): Score {
       }
     }
   })
-  return refs.reduce(
-    (repaired, ref) => repairVoice(repaired, cursorAt(repaired, ref)),
-    rested,
-  )
+  return repairEvents(rested, refs)
 }
 
 // Gives an event a new length, written from where the event starts: a
@@ -96,7 +105,7 @@ export function shiftSteps(
   refs: EventRef[],
   steps: number,
 ): Score {
-  return editEvents(score, refs, (event, ref) => {
+  return repitchEvents(score, refs, (event, ref) => {
     const key = measureMetaAt(score, ref.measure).key
     const moved = event.notes.map((note) =>
       repitched(note, stepInKey(note, steps, key)),
@@ -111,7 +120,7 @@ export function shiftSteps(
 // Sharpens or flattens notes by semitones, each staying on its staff
 // line. Chord symbols are left alone.
 export function alterNotes(score: Score, refs: EventRef[], by: number): Score {
-  return editEvents(score, refs, (event) => {
+  return repitchEvents(score, refs, (event) => {
     event.notes = event.notes.map((note) =>
       repitched(note, transposePitch(note, { steps: 0, semitones: by })),
     )
@@ -125,7 +134,7 @@ export function transposeEvents(
   refs: EventRef[],
   interval: Interval,
 ): Score {
-  return editEvents(score, refs, (event) => transposeEvent(event, interval))
+  return repitchEvents(score, refs, (event) => transposeEvent(event, interval))
 }
 
 function transposeEvent(event: Draft<Event>, interval: Interval): void {
@@ -137,23 +146,38 @@ function transposeEvent(event: Draft<Event>, interval: Interval): void {
   }
 }
 
-// Moves every note, chord symbol, and key signature of the score by an
-// interval. Where the interval's own spelling would take a measure's key
-// past seven sharps or flats, that measure uses its other spelling.
-export function transposeScore(score: Score, interval: Interval): Score {
+// Moves every note, chord symbol, and key signature of the score, each
+// measure by the interval chosen for its key.
+function transposeMeasures(
+  score: Score,
+  intervalFor: (key: KeySignature) => Interval,
+): Score {
   return produce(score, (draft) => {
     draft.measures.forEach((meta, index) => {
-      const fitting = intervalFittingKeys(interval, [meta.key])
-      meta.key = transposeKey(meta.key, fitting).key
+      const interval = intervalFor(meta.key)
+      meta.key = transposeKey(meta.key, interval).key
       for (const part of draft.parts) {
         for (const staff of part.staves) {
           for (const voice of staff.measures[index]?.voices ?? []) {
-            for (const event of voice.events) transposeEvent(event, fitting)
+            for (const event of voice.events) transposeEvent(event, interval)
           }
         }
       }
     })
   })
+}
+
+// Moves the whole score by an interval. Where the interval's own
+// spelling would take a measure's key past seven sharps or flats, that
+// measure uses its other spelling.
+export function transposeScore(score: Score, interval: Interval): Score {
+  return transposeMeasures(score, (key) => intervalFittingKeys(interval, [key]))
+}
+
+// Moves the whole score by a number of semitones, each stretch of it to
+// the simplest key that many semitones from its own.
+export function transposeScoreBy(score: Score, semitones: number): Score {
+  return transposeMeasures(score, (key) => intervalForSemitones(semitones, key))
 }
 
 // Adds a note to an event, making a rest a note and a note a chord. A

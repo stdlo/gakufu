@@ -128,6 +128,9 @@ test('a chord symbol moves its root and its bass, and keeps the rest', () => {
   assert.equal(transposeChordSymbol('C6/9/E', majorSecond), 'D6/9/F#')
   assert.equal(transposeChordSymbol('C6/9', majorSecond), 'D6/9')
   assert.equal(transposeChordSymbol('B♭7', majorSecond), 'C7')
+  assert.equal(transposeChordSymbol('CMaj7', majorSecond), 'DMaj7')
+  assert.equal(transposeChordSymbol('Cmi7', majorSecond), 'Dmi7')
+  assert.equal(transposeChordSymbol('CmMaj7', majorSecond), 'DmMaj7')
 })
 
 test('text that names no chord is not transposed', () => {

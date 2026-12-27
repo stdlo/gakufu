@@ -1,8 +1,8 @@
 // Ties and slurs join two events, so an edit to one end can leave the
 // other end's mark joined to nothing. After an edit, those loose marks
-// are removed: a tie from the note just before the edit that no longer
+// are removed: a tie out of an edited event, or into one, that no longer
 // has its pitch after it, and a slur's start or end left without its
-// partner.
+// partner. Marks away from the edit are left as they are.
 
 import { produce } from 'immer'
 import {
@@ -19,7 +19,8 @@ type Loose =
   | { ref: EventRef; mark: 'slurStart' | 'slurEnd' }
   | { ref: EventRef; mark: 'tie'; note: number }
 
-type Placed = { ref: EventRef; event: Event; end: number }
+// An event of a voice with where it lies in its measure.
+export type Placed = { ref: EventRef; event: Event; start: number; end: number }
 
 function eventsOf(score: Score, voice: VoiceRef): Placed[] {
   const measures = score.parts[voice.part]?.staves[voice.staff]?.measures ?? []
@@ -30,6 +31,7 @@ function eventsOf(score: Score, voice: VoiceRef): Placed[] {
     return inVoice.events.map((event, index) => ({
       ref: { ...voice, measure: measureIndex, event: index },
       event,
+      start: starts[index] ?? 0,
       end: starts[index + 1] ?? 0,
     }))
   })
@@ -52,35 +54,43 @@ function looseSlurs(events: Placed[]): Loose[] {
   return loose
 }
 
-// The ties of the last event that ends at or before the edit, when the
-// event now after it doesn't have their pitch.
+// The ties of the edited events, and of the event before each, that the
+// event after no longer has the pitch for. A tie out of the last note
+// before a repeat barline is left: it may lead back to the repeat's
+// start. So is a tie with nothing after it in its voice.
 function looseTies(
+  score: Score,
   events: Placed[],
-  edit: VoiceRef & { tick: number },
+  isEdited: (placed: Placed) => boolean,
 ): Loose[] {
-  const before = events.findLastIndex(
-    ({ ref, end }) =>
-      ref.measure < edit.measure ||
-      (ref.measure === edit.measure && end <= edit.tick),
-  )
-  const source = events[before]
-  const after = events[before + 1]?.event.notes.map(midiNumber) ?? []
-  if (!source) return []
-  return source.event.notes.flatMap((note, index): Loose[] =>
-    note.tieToNext && !after.includes(midiNumber(note))
-      ? [{ ref: source.ref, mark: 'tie', note: index }]
-      : [],
-  )
+  const loose: Loose[] = []
+  events.forEach((placed, index) => {
+    const after = events[index + 1]
+    if (!after || (!isEdited(placed) && !isEdited(after))) return
+    const endsRepeat =
+      after.ref.measure !== placed.ref.measure &&
+      score.measures[placed.ref.measure]?.repeatEnd
+    if (endsRepeat) return
+    const held = after.event.notes.map(midiNumber)
+    placed.event.notes.forEach((note, noteIndex) => {
+      if (note.tieToNext && !held.includes(midiNumber(note))) {
+        loose.push({ ref: placed.ref, mark: 'tie', note: noteIndex })
+      }
+    })
+  })
+  return loose
 }
 
-// The score without the marks an edit at a place in a voice left joined
-// to nothing. A score with none is returned as it is.
+// The score without the marks an edit left joined to nothing in one
+// voice. `isEdited` says which of the voice's events the edit changed or
+// wrote. A score with no loose mark is returned as it is.
 export function repairVoice(
   score: Score,
-  edit: VoiceRef & { tick: number },
+  voice: VoiceRef,
+  isEdited: (placed: Placed) => boolean,
 ): Score {
-  const events = eventsOf(score, edit)
-  const loose = [...looseSlurs(events), ...looseTies(events, edit)]
+  const events = eventsOf(score, voice)
+  const loose = [...looseSlurs(events), ...looseTies(score, events, isEdited)]
   if (loose.length === 0) return score
   return produce(score, (draft) => {
     for (const found of loose) {
@@ -89,4 +99,44 @@ export function repairVoice(
       else delete event[found.mark]
     }
   })
+}
+
+// The same after an edit to these events, whichever voices they are in.
+export function repairEvents(score: Score, refs: EventRef[]): Score {
+  const voices = new Map<string, { voice: VoiceRef; edited: Set<string> }>()
+  for (const ref of refs) {
+    const key = `${ref.part}:${ref.staff}:${ref.voice}`
+    const entry = voices.get(key) ?? { voice: ref, edited: new Set<string>() }
+    entry.edited.add(`${ref.measure}:${ref.event}`)
+    voices.set(key, entry)
+  }
+  let repaired = score
+  for (const { voice, edited } of voices.values()) {
+    repaired = repairVoice(repaired, voice, ({ ref }) =>
+      edited.has(`${ref.measure}:${ref.event}`),
+    )
+  }
+  return repaired
+}
+
+// The same after measures were added or removed at an index: in every
+// voice, what now meets across that place is checked.
+export function repairAtMeasure(score: Score, measure: number): Score {
+  let repaired = score
+  score.parts.forEach((part, partIndex) => {
+    part.staves.forEach((staff, staffIndex) => {
+      const voices = Math.max(
+        ...staff.measures.map((staffMeasure) => staffMeasure.voices.length),
+      )
+      for (let voice = 0; voice < voices; voice += 1) {
+        const ref = { part: partIndex, staff: staffIndex, measure, voice }
+        repaired = repairVoice(
+          repaired,
+          ref,
+          (placed) => placed.ref.measure === measure && placed.ref.event === 0,
+        )
+      }
+    })
+  })
+  return repaired
 }
