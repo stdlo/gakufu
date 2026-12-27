@@ -408,7 +408,11 @@ function readLyrics(
 ): void {
   const { reporter } = reader.part
   childrenNamed(note, 'lyric').forEach((lyric, index) => {
-    if (hasChild(lyric, 'extend')) {
+    // The line is drawn along the notes that a tie or slur joins.
+    const isJoined =
+      reader.part.openSlurs.size > 0 ||
+      event.notes.some(({ tieToNext }) => tieToNext)
+    if (hasChild(lyric, 'extend') && !isJoined) {
       reporter.dropped('Lines after a syllable held over notes', reader.index)
     }
     // Two syllables sung on one note are joined by what an elision holds.

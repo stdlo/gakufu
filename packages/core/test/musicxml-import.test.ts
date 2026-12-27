@@ -424,6 +424,20 @@ test('a note with no length and no type is reported', () => {
   ])
 })
 
+test('a line after a syllable is missed only where nothing joins its notes', () => {
+  const sung = '<lyric><text>oh</text><extend/></lyric>'
+  const slur = '<notations><slur type="start"/></notations>'
+  const missed = (after: string) => {
+    const [, ...others] = ['C', 'D', 'E', 'F'].map((step) => quarter(step))
+    const measure = quarter('C', after) + others.join('')
+    const file = document('Recorder', PLAIN_ATTRIBUTES + measure)
+    return importMusicXml(file, 'id').report.items.map(({ what }) => what)
+  }
+  const line = 'Lines after a syllable held over notes'
+  assert.ok(missed(sung).includes(line))
+  assert.ok(!missed(slur + sung).includes(line))
+})
+
 describe('a repeat with a number of times', () => {
   const FIRST_AND_SECOND =
     '<barline location="left"><ending number="1,2" type="start"/></barline>'
