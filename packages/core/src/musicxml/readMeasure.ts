@@ -52,6 +52,7 @@ export function readMeasure(
   if (part.ending) raw.meta.ending = part.ending
   if (measure.attributes['implicit'] === 'yes') raw.meta.pickup = true
   for (const element of measure.children) readElement(reader, element)
+  raw.end = reader.end
   applyChanges(reader)
   applyTempo(reader)
 }
@@ -268,6 +269,7 @@ export function emptyRawMeasure(staves: number): RawMeasure {
     fretted: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},
+    end: 0,
     repeatTimes: undefined,
   }
 }

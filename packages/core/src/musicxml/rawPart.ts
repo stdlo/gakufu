@@ -50,6 +50,8 @@ export type RawMeasure = {
   clefs: (Clef | undefined)[]
   // What this part says about the measure for every part.
   meta: Partial<MeasureMeta>
+  // The latest time the file reaches in it, in empty time or in notes.
+  end: number
   // How often the repeat that ends here says it is played.
   repeatTimes: number | undefined
 }

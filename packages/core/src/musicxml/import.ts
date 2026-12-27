@@ -83,7 +83,15 @@ export function importMusicXml(
     parts: read.map(({ part }) => part),
     measures,
   }
-  fillShortVoices(score, reporter)
+  fillShortVoices(
+    score,
+    measures.map((_, index) =>
+      read
+        .map((part) => part.measures[index]?.end ?? 0)
+        .reduce((latest, end) => Math.max(latest, end), 0),
+    ),
+    reporter,
+  )
   return { score, report: reporter.report }
 }
 
@@ -221,7 +229,7 @@ function mergeMetas(
 }
 
 // The model plays a repeat as often as its endings say, and one with no
-// endings twice. A file may ask for more.
+// endings twice. A file may ask for more, or for none.
 function reportRepeats(
   parts: RawMeasure[][],
   measures: MeasureMeta[],
@@ -229,11 +237,13 @@ function reportRepeats(
 ): void {
   for (const part of parts) {
     for (const [index, { repeatTimes }] of part.entries()) {
-      if (repeatTimes === undefined || repeatTimes <= 2) continue
+      if (repeatTimes === undefined || repeatTimes === 2) continue
       const passes = passesThrough(measures, index)
-      if (repeatTimes > passes) {
+      if (repeatTimes > passes || repeatTimes === 1) {
         reporter.shared.changed(
-          `Repeats to be played ${repeatTimes} times, now ${passes}`,
+          repeatTimes === 1
+            ? `Repeats to be played once, now ${passes} times`
+            : `Repeats to be played ${repeatTimes} times, now ${passes}`,
           index,
         )
       }
@@ -241,10 +251,14 @@ function reportRepeats(
   }
 }
 
-// A voice that stops before the others is filled up with rests as far as
-// the longest one goes, at most to the barline. A measure that is short in
-// every voice stays short.
-function fillShortVoices(score: Score, reporter: Reporter): void {
+// A voice that stops early is filled up with rests as far as the file goes in
+// its measure, in any voice or in empty time, at most to the barline. A
+// measure the file leaves short stays short.
+function fillShortVoices(
+  score: Score,
+  ends: number[],
+  reporter: Reporter,
+): void {
   score.measures.forEach((meta, index) => {
     const voices = score.parts.flatMap((part) =>
       part.staves.flatMap((staff) => staff.measures[index]?.voices ?? []),
@@ -252,7 +266,10 @@ function fillShortVoices(score: Score, reporter: Reporter): void {
     const whole = measureTicks(meta.time)
     const longest = voices
       .map(voiceTicks)
-      .reduce((most, ticks) => Math.max(most, ticks), 0)
+      .reduce(
+        (most, ticks) => Math.max(most, ticks),
+        Math.round(ends[index] ?? 0),
+      )
     const target = longest === 0 ? whole : Math.min(whole, longest)
     for (const voice of voices) {
       const length = voiceTicks(voice)

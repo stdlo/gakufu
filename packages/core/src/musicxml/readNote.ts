@@ -69,27 +69,69 @@ function readLength(
   reader: MeasureReader,
   note: XmlElement,
 ): { ticks: number; durations: Duration[] } {
-  const { reporter, ticksPerDivision } = reader.part
+  const { ticksPerDivision } = reader.part
   const divisions = childNumber(note, 'duration')
   const given =
     divisions === undefined ? undefined : divisions * ticksPerDivision
-  const typeName = childText(note, 'type')
-  const base = readBase(typeName)
-  const dots = readDots(childrenNamed(note, 'dot').length)
+  const written = readWritten(reader, note)
+  // A length is counted in whole divisions, so one that is off by less than
+  // a division is only rounded.
+  const isOff =
+    written !== undefined &&
+    given !== undefined &&
+    Math.abs(given - durationTicks(written)) >= ticksPerDivision
   const rest = child(note, 'rest')
-  const fillsMeasure = rest?.attributes['measure'] === 'yes'
-  if (base && dots !== undefined && !fillsMeasure) {
-    const duration: Duration = { base, dots }
-    const tuplet = readTuplet(note)
-    if (tuplet && isSupportedTuplet(tuplet)) duration.tuplet = tuplet
-    else if (tuplet) {
-      reporter.changed(
-        `Notes in ${tuplet.actual}:${tuplet.normal} tuplets, now plain notes`,
+  // A whole rest stands for an empty measure of any length.
+  const fillsMeasure =
+    rest?.attributes['measure'] === 'yes' ||
+    (rest !== undefined && isOff && written.base === 'whole')
+  if (written && !fillsMeasure) {
+    if (isOff) {
+      reader.part.reporter.changed(
+        'Notes whose value and length disagree, now as long as their value',
         reader.index,
       )
     }
-    return { ticks: given ?? durationTicks(duration), durations: [duration] }
+    return { ticks: given ?? durationTicks(written), durations: [written] }
   }
+  return {
+    ticks: given ?? 0,
+    durations: fillLength(reader, note, given ?? 0, fillsMeasure),
+  }
+}
+
+// The value a note is written with, or undefined when it is one the model
+// has no place for.
+function readWritten(
+  { part, index }: MeasureReader,
+  note: XmlElement,
+): Duration | undefined {
+  const base = readBase(childText(note, 'type'))
+  const dots = readDots(childrenNamed(note, 'dot').length)
+  if (!base || dots === undefined) return undefined
+  const plain: Duration = { base, dots }
+  const tuplet = readTuplet(note)
+  if (!tuplet) return plain
+  if (isSupportedTuplet(tuplet)) return { ...plain, tuplet }
+  const { actual, normal } = tuplet
+  const same = valueLasting((durationTicks(plain) * normal) / actual)
+  part.reporter.changed(
+    `Notes in ${actual}:${normal} tuplets, now plain notes` +
+      (same ? ' of the same length' : ''),
+    index,
+  )
+  return same ?? plain
+}
+
+// The note values that fill a length no single written value gives.
+function fillLength(
+  reader: MeasureReader,
+  note: XmlElement,
+  given: number,
+  fillsMeasure: boolean,
+): Duration[] {
+  const { reporter } = reader.part
+  const typeName = childText(note, 'type')
   if (typeName && !fillsMeasure) {
     reporter.changed(
       'Note values longer than a whole, shorter than a 64th, or with ' +
@@ -97,10 +139,10 @@ function readLength(
       reader.index,
     )
   }
-  const length = Math.round(given ?? 0)
+  const length = Math.round(given)
   checkMeasureLength(length, reader.index)
   reader.part.length.add(length)
-  const single = rest ? undefined : valueLasting(length)
+  const single = hasChild(note, 'rest') ? undefined : valueLasting(length)
   const durations = single
     ? [single]
     : splitSpan(Math.round(reader.position), length).durations
@@ -113,7 +155,7 @@ function readLength(
       )
     }
   }
-  return { ticks: given ?? 0, durations }
+  return durations
 }
 
 function readTuplet(note: XmlElement): Tuplet | undefined {
