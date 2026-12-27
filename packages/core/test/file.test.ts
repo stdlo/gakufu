@@ -75,3 +75,65 @@ test('a file whose score would break the editor is refused as damaged', () => {
     })
   }
 })
+
+test('a file with numbers no real score has is refused before it can hang the editor', () => {
+  const score = odeToJoy()
+  const withFirstNote = (change: object) => ({
+    ...score,
+    parts: score.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        measures: staff.measures.map((measure) => ({
+          ...measure,
+          voices: measure.voices.map((voice) => ({
+            events: voice.events.map((event) => ({
+              ...event,
+              notes: event.notes.map((note) => ({ ...note, ...change })),
+            })),
+          })),
+        })),
+      })),
+    })),
+  })
+  const absurd = [
+    withFirstNote({ octave: 1_000_000_000 }),
+    withFirstNote({ fret: 1_000_000_000 }),
+    { ...score, measures: score.measures.map((m) => ({ ...m, tempo: 1e308 })) },
+    { ...score, measures: score.measures.map((m) => ({ ...m, ending: [0] })) },
+    {
+      ...score,
+      parts: score.parts.map((part) => ({
+        ...part,
+        staves: part.staves.map((staff) => ({
+          measures: staff.measures.map((m) => ({ ...m, voices: [] })),
+        })),
+      })),
+    },
+  ]
+  for (const broken of absurd) {
+    const text = JSON.stringify({ format: 'gakufu', score: broken })
+    assert.throws(() => scoreFromFile(text, 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
+})
+
+test('a score in 3/64 time, which MusicXML import allows, is saved and opened', () => {
+  const score = odeToJoy()
+  const odd = {
+    ...score,
+    measures: score.measures.map((meta) => ({
+      ...meta,
+      time: { beats: 3, beatType: 64 },
+    })),
+  }
+  assert.deepEqual(scoreFromFile(scoreToFile(odd), odd.id), odd)
+})
+
+test('a file with no version is damaged, not from a newer Gakufu', () => {
+  const { schemaVersion: _, ...unversioned } = odeToJoy()
+  const text = JSON.stringify({ format: 'gakufu', score: unversioned })
+  assert.throws(() => scoreFromFile(text, 'id'), {
+    message: 'This Gakufu file is damaged.',
+  })
+})

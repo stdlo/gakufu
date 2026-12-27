@@ -42,8 +42,37 @@ function isOptional(value: unknown, type: 'string' | 'number' | 'boolean') {
   return value === undefined || typeof value === type
 }
 
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+// A whole number within limits. The limits below are far past any real
+// score, and keep a file from asking the editor to draw or play
+// something that would hang it.
+function isWithin(
+  value: unknown,
+  least: number,
+  most: number,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= least &&
+    value <= most
+  )
+}
+
+const MOST = {
+  measures: 10_000,
+  parts: 8,
+  staves: 2,
+  voices: 2,
+  events: 256,
+  notes: 12,
+  strings: 12,
+  fret: 36,
+  capo: 24,
+  verse: 20,
+  ending: 99,
+  beats: 64,
+  tempo: 1000,
+  tupletNotes: 64,
 }
 
 const CLEFS = ['treble', 'bass', 'treble8vb']
@@ -56,8 +85,8 @@ function isDuration(value: unknown): value is Duration {
   const tupletFits =
     tuplet === undefined ||
     (isObject(tuplet) &&
-      isCount(tuplet.actual) &&
-      isCount(tuplet.normal) &&
+      isWithin(tuplet.actual, 1, MOST.tupletNotes) &&
+      isWithin(tuplet.normal, 1, MOST.tupletNotes) &&
       isSupportedTuplet({ actual: tuplet.actual, normal: tuplet.normal }))
   return (
     isOneOf(value.base, DURATION_BASES) &&
@@ -71,11 +100,10 @@ function isNote(value: unknown): value is Note {
     isObject(value) &&
     isOneOf(value.step, STEPS) &&
     isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
-    typeof value.octave === 'number' &&
-    Number.isInteger(value.octave) &&
+    isWithin(value.octave, 0, 9) &&
     isOptional(value.tieToNext, 'boolean') &&
-    (value.string === undefined || isCount(value.string)) &&
-    (value.fret === undefined || isCount(value.fret))
+    (value.string === undefined || isWithin(value.string, 1, MOST.strings)) &&
+    (value.fret === undefined || isWithin(value.fret, 0, MOST.fret))
   )
 }
 
@@ -85,6 +113,7 @@ function isEvent(value: unknown): value is Event {
   return (
     isDuration(value.duration) &&
     Array.isArray(notes) &&
+    notes.length <= MOST.notes &&
     notes.every(isNote) &&
     (articulations === undefined ||
       (Array.isArray(articulations) &&
@@ -96,7 +125,7 @@ function isEvent(value: unknown): value is Event {
         lyrics.every(
           (lyric) =>
             isObject(lyric) &&
-            isCount(lyric.verse) &&
+            isWithin(lyric.verse, 1, MOST.verse) &&
             typeof lyric.text === 'string' &&
             isOptional(lyric.hyphenAfter, 'boolean'),
         ))) &&
@@ -105,17 +134,24 @@ function isEvent(value: unknown): value is Event {
   )
 }
 
+// A staff's measure with one or two voices, the first of which is never
+// empty: the editor always leaves rests there.
 function isStaffMeasure(value: unknown): value is StaffMeasure {
+  if (!isObject(value) || !Array.isArray(value.voices)) return false
+  const [first] = value.voices
   return (
-    isObject(value) &&
     isOneOf(value.clef, CLEFS) &&
-    Array.isArray(value.voices) &&
+    isWithin(value.voices.length, 1, MOST.voices) &&
     value.voices.every(
       (voice) =>
         isObject(voice) &&
         Array.isArray(voice.events) &&
+        voice.events.length <= MOST.events &&
         voice.events.every(isEvent),
-    )
+    ) &&
+    isObject(first) &&
+    Array.isArray(first.events) &&
+    first.events.length > 0
   )
 }
 
@@ -126,7 +162,7 @@ function isPart(value: unknown, measures: number): value is Part {
   return (
     isOneOf(value.instrument, ['piano', 'recorder', 'guitar']) &&
     Array.isArray(staves) &&
-    staves.length > 0 &&
+    isWithin(staves.length, 1, MOST.staves) &&
     staves.every(
       (staff) =>
         isObject(staff) &&
@@ -135,8 +171,10 @@ function isPart(value: unknown, measures: number): value is Part {
         staff.measures.every(isStaffMeasure),
     ) &&
     (tuning === undefined ||
-      (Array.isArray(tuning) && tuning.length > 0 && tuning.every(isCount))) &&
-    (value.capo === undefined || isCount(value.capo)) &&
+      (Array.isArray(tuning) &&
+        isWithin(tuning.length, 1, MOST.strings) &&
+        tuning.every((open) => isWithin(open, 0, 127)))) &&
+    (value.capo === undefined || isWithin(value.capo, 0, MOST.capo)) &&
     isOptional(value.showTab, 'boolean') &&
     (recorder === undefined ||
       (isObject(recorder) &&
@@ -150,22 +188,23 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
   const { time, key, ending } = value
   return (
     isObject(time) &&
-    isCount(time.beats) &&
-    time.beats > 0 &&
-    isOneOf(time.beatType, [1, 2, 4, 8, 16, 32]) &&
+    isWithin(time.beats, 1, MOST.beats) &&
+    isOneOf(time.beatType, [1, 2, 4, 8, 16, 32, 64]) &&
     isObject(key) &&
-    typeof key.fifths === 'number' &&
-    Number.isInteger(key.fifths) &&
-    Math.abs(key.fifths) <= 7 &&
+    isWithin(key.fifths, -7, 7) &&
     isOneOf(key.mode, ['major', 'minor']) &&
     (value.tempo === undefined ||
-      (typeof value.tempo === 'number' && value.tempo > 0)) &&
+      (typeof value.tempo === 'number' &&
+        value.tempo >= 1 &&
+        value.tempo <= MOST.tempo)) &&
     isOptional(value.pickup, 'boolean') &&
     isOptional(value.repeatStart, 'boolean') &&
     isOptional(value.repeatEnd, 'boolean') &&
     (ending === undefined ||
-      (Array.isArray(ending) && ending.every(isCount))) &&
-    (value.recognized === undefined || isCount(value.recognized))
+      (Array.isArray(ending) &&
+        ending.every((pass) => isWithin(pass, 1, MOST.ending)))) &&
+    (value.recognized === undefined ||
+      isWithin(value.recognized, 0, MOST.measures))
   )
 }
 
@@ -177,10 +216,10 @@ function isScore(value: unknown): value is Score {
     typeof value.title === 'string' &&
     isOptional(value.composer, 'string') &&
     Array.isArray(measures) &&
-    measures.length > 0 &&
+    isWithin(measures.length, 1, MOST.measures) &&
     measures.every(isMeasureMeta) &&
     Array.isArray(parts) &&
-    parts.length > 0 &&
+    isWithin(parts.length, 1, MOST.parts) &&
     parts.every((part) => isPart(part, measures.length))
   )
 }
@@ -198,12 +237,13 @@ export function scoreFromFile(text: string, id: string): Score {
     throw new ScoreFileError('This is not a Gakufu file.')
   }
   const { score } = file
-  if (score.schemaVersion !== SCHEMA_VERSION) {
+  const version = score.schemaVersion
+  if (typeof version === 'number' && version > SCHEMA_VERSION) {
     throw new ScoreFileError(
       'This file was saved by a newer Gakufu than this one can open.',
     )
   }
-  if (!isScore(score)) {
+  if (version !== SCHEMA_VERSION || !isScore(score)) {
     throw new ScoreFileError('This Gakufu file is damaged.')
   }
   return { ...score, id }

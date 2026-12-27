@@ -6,7 +6,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.addAll(FILES))
+      // Each file is fetched afresh, past the browser's own cache, so a
+      // new version never keeps an old page that names files now gone.
+      .then((cache) =>
+        cache.addAll(
+          FILES.map((file) => new Request(file, { cache: 'reload' })),
+        ),
+      )
       .then(() => self.skipWaiting()),
   )
 })
@@ -18,7 +24,9 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name !== VERSION)
+            // Only Gakufu's own earlier versions: other apps on the same
+            // address keep theirs.
+            .filter((name) => name.startsWith('gakufu-') && name !== VERSION)
             .map((name) => caches.delete(name)),
         ),
       )

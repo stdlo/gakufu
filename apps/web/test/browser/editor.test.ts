@@ -336,3 +336,19 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   assert.equal(await kept.count(), 2)
   assert.deepEqual(errors, [])
 })
+
+test('the save key saves a copy while a lyric is being typed', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Sung twice')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('l')
+  await page.keyboard.type('la')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ])
+  assert.equal(download.suggestedFilename(), 'Sung twice.gakufu')
+  assert.deepEqual(errors, [])
+})

@@ -9,6 +9,7 @@ import {
   commandById,
   commandFor,
   isOffered,
+  keyOf,
   type Command,
   type Shell,
 } from './commands.ts'
@@ -30,6 +31,11 @@ import {
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
+
+// A file's name from a score's title, which may be empty.
+function fileName(title: string): string {
+  return title.trim() || 'Untitled'
+}
 
 function download(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }))
@@ -134,14 +140,18 @@ export function EditorScreen(props: {
     exportMusicXml: () => {
       const { score } = getEditor()
       download(
-        `${score.title}.musicxml`,
+        `${fileName(score.title)}.musicxml`,
         exportMusicXml(score),
         'application/xml',
       )
     },
     saveCopy: () => {
       const { score } = getEditor()
-      download(`${score.title}.gakufu`, scoreToFile(score), 'application/json')
+      download(
+        `${fileName(score.title)}.gakufu`,
+        scoreToFile(score),
+        'application/json',
+      )
     },
     closeScore: () => {
       location.hash = '#/'
@@ -161,6 +171,14 @@ export function EditorScreen(props: {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // Saving a copy works wherever the keys are going, a text box
+      // included, in place of the browser saving the page.
+      const save = commandById('saveCopy')
+      if (keyOf(event) === save.key) {
+        event.preventDefault()
+        run(save)
+        return
+      }
       if (belongsToControl(event)) return
       // An open popover has the keyboard: the browser closes it on
       // Escape, and no key reaches the score behind it.

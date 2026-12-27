@@ -39,17 +39,25 @@ function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
+// The largest file opened. A long score is well under a megabyte.
+const MOST_BYTES = 20 * 1024 * 1024
+
 // What a chosen file holds: a Gakufu file is JSON, a compressed
-// MusicXML file is a zip archive, which starts with "PK", and anything
-// else is read as MusicXML.
+// MusicXML file is a zip archive, which starts with "PK", and MusicXML
+// is XML.
 function readScore(bytes: Uint8Array): {
   score: Score
   report: ImportReport | undefined
 } {
+  if (bytes.length > MOST_BYTES) throw new Error('The file is too large.')
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
   const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
-  if (!zipped && text.trimStart().startsWith('{')) {
+  const start = text.trimStart()
+  if (!zipped && start.startsWith('{')) {
     return { score: scoreFromFile(text, newId()), report: undefined }
+  }
+  if (!start.startsWith('<')) {
+    throw new Error('It is neither a Gakufu file nor MusicXML.')
   }
   return importMusicXml(text, newId())
 }

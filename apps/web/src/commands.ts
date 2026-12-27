@@ -480,6 +480,7 @@ export const COMMANDS: Command[] = [
     act: (shell) => shell.detachSource(),
   },
   {
+    id: 'saveCopy',
     in: 'any',
     title: 'Save a copy as a Gakufu file',
     key: 'Ctrl+S',
