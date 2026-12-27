@@ -1,0 +1,186 @@
+// Changes to what is already written: pitch, transposing, articulations,
+// slurs, deleting, copying, and adding and removing measures.
+
+import {
+  alterNotes,
+  cursorAt,
+  deleteEvents,
+  deleteMeasures,
+  eventAt,
+  eventAtCursor,
+  insertMeasures,
+  intervalForSemitones,
+  measureMetaAt,
+  nextEvent,
+  previousEvent,
+  shiftSteps,
+  toggleArticulation,
+  toggleSlur,
+  transposeEvents,
+  transposeScore,
+  type Articulation,
+  type EventRef,
+  type Interval,
+  type Score,
+  tiedChain,
+} from '@gakufu/core'
+import {
+  commit,
+  firstEvent,
+  hasEvent,
+  lastEventOf,
+  selected,
+  single,
+  type Editor,
+} from './editor.ts'
+
+const OCTAVE: Interval = { steps: 7, semitones: 12 }
+
+function editSelected(
+  editor: Editor,
+  edit: (score: Score, refs: EventRef[]) => Score,
+): Editor {
+  const refs = selected(editor)
+  if (refs.length === 0) return editor
+  const score = edit(editor.score, refs)
+  const head = editor.selection?.head
+  const lastPitch = head ? eventAt(score, head).notes.at(-1) : undefined
+  return commit(editor, score, {
+    lastPitch: lastPitch ?? editor.lastPitch,
+  })
+}
+
+// Changes the pitch of the selected notes, and of the pieces each is
+// tied into, so a note cut by a barline moves whole.
+function repitchSelected(
+  editor: Editor,
+  edit: (score: Score, refs: EventRef[]) => Score,
+): Editor {
+  return editSelected(editor, (score, refs) => {
+    const seen = new Set<string>()
+    const all = refs
+      .flatMap((ref) => tiedChain(score, ref))
+      .filter((ref) => {
+        const key = `${ref.measure}:${ref.event}`
+        return !seen.has(key) && seen.add(key)
+      })
+    return edit(score, all)
+  })
+}
+
+export function pitchSteps(editor: Editor, steps: number): Editor {
+  return repitchSelected(editor, (score, refs) =>
+    shiftSteps(score, refs, steps),
+  )
+}
+
+export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
+  const interval = {
+    steps: OCTAVE.steps * by,
+    semitones: OCTAVE.semitones * by,
+  }
+  return repitchSelected(editor, (score, refs) =>
+    transposeEvents(score, refs, interval),
+  )
+}
+
+// Sharpens or flattens the selected notes by a semitone, keeping each on
+// its staff line.
+export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
+  return repitchSelected(editor, (score, refs) => alterNotes(score, refs, by))
+}
+
+// Moves the selection by semitones when it covers more than one event,
+// and the whole score, key signatures included, when it doesn't.
+export function transpose(editor: Editor, semitones: number): Editor {
+  const refs = selected(editor)
+  const measure = refs[0]?.measure ?? 0
+  const key = measureMetaAt(editor.score, measure).key
+  const interval = intervalForSemitones(semitones, key)
+  return commit(
+    editor,
+    refs.length > 1
+      ? transposeEvents(editor.score, refs, interval)
+      : transposeScore(editor.score, interval),
+    {},
+  )
+}
+
+export function articulate(editor: Editor, articulation: Articulation): Editor {
+  return editSelected(editor, (score, refs) =>
+    toggleArticulation(score, refs, articulation),
+  )
+}
+
+// Slurs the selection from its first event to its last; a single
+// selected event is slurred to the one after it.
+export function slur(editor: Editor): Editor {
+  const refs = selected(editor)
+  const first = refs[0]
+  const last =
+    refs.length > 1 ? refs.at(-1) : first && nextEvent(editor.score, first)
+  if (!first || !last) return editor
+  return commit(editor, toggleSlur(editor.score, first, last), {})
+}
+
+// Turns the selection into rests. In entry mode it takes back the event
+// before the cursor instead, and the cursor returns to it.
+export function remove(editor: Editor): Editor {
+  if (editor.mode === 'entry') {
+    const at = eventAtCursor(editor.score, editor.cursor)
+    const before = at
+      ? previousEvent(editor.score, at)
+      : lastEventOf(editor.score, editor.cursor)
+    if (!before) return editor
+    return commit(editor, deleteEvents(editor.score, [before]), {
+      cursor: cursorAt(editor.score, before),
+      selection: single(before),
+    })
+  }
+  return editSelected(editor, deleteEvents)
+}
+
+export function copy(editor: Editor): Editor {
+  return {
+    ...editor,
+    clipboard: selected(editor).map((ref) => eventAt(editor.score, ref)),
+  }
+}
+
+export function cut(editor: Editor): Editor {
+  return remove({ ...copy(editor), mode: 'select' })
+}
+
+// Adds an empty measure before the selected one, or after it.
+export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
+  const measure = editor.selection?.head.measure ?? 0
+  const at = where === 'before' ? measure : measure + 1
+  const score = insertMeasures(editor.score, at, 1)
+  const head = editor.selection?.head
+  return commit(editor, score, {
+    selection:
+      head && where === 'before'
+        ? single({ ...head, measure: head.measure + 1 })
+        : editor.selection,
+  })
+}
+
+// Removes the measures the selection touches.
+export function removeMeasures(editor: Editor): Editor {
+  const refs = selected(editor)
+  const first = refs[0]
+  if (!first) return editor
+  const last = refs.at(-1)?.measure ?? first.measure
+  const score = deleteMeasures(
+    editor.score,
+    first.measure,
+    last - first.measure + 1,
+  )
+  const { part, staff } = first
+  const measure = Math.min(first.measure, score.measures.length - 1)
+  const head = { part, staff, measure, voice: 0, event: 0 }
+  return commit(editor, score, {
+    selection: single(hasEvent(score, head) ? head : firstEvent(score)),
+    cursor: { part, staff, measure, voice: 0, tick: 0 },
+  })
+}

@@ -34,7 +34,7 @@ Everything is on the keyboard, and `Ctrl+K` lists every command with its key.
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API.
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
-- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts` holds every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
+- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
 

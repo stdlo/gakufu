@@ -7,14 +7,8 @@ import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { ChordDock } from './ChordDock.tsx'
 import { commandFor, type Command, type Shell } from './commands.ts'
-import {
-  select,
-  setBase,
-  toggleDot,
-  toggleEntry,
-  toggleTriplet,
-  typeRest,
-} from './editor.ts'
+import { select, toggleEntry } from './editor.ts'
+import { setBase, toggleDot, toggleTriplet, typeRest } from './entry.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, setSpeed, togglePlayback } from './playback.ts'
 import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'

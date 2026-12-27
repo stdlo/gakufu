@@ -1,0 +1,271 @@
+// Typing into the score: notes, rests, chords, lengths, ties, and pasting,
+// each written where the cursor is.
+
+import {
+  addNote,
+  cursorAt,
+  durationTicks,
+  eventAt,
+  eventAtCursor,
+  eventStarts,
+  keyAlter,
+  measureMetaAt,
+  nearestOctave,
+  nextEvent,
+  pitchAtStaffLine,
+  setDuration,
+  staffMeasureAt,
+  toggleTie,
+  writeEvents,
+  WriteRefused,
+  type Clef,
+  type Cursor,
+  type Duration,
+  type DurationBase,
+  type Event,
+  type EventRef,
+  type Instrument,
+  type MeasureRef,
+  type Note,
+  type Pitch,
+  type Score,
+  type Step,
+  tiedChain,
+} from '@gakufu/core'
+import { commit, selected, single, type Editor } from './editor.ts'
+
+const TRIPLET = { actual: 3, normal: 2 }
+
+// A pitch in the middle of each clef's staff, to place the first typed
+// note near.
+const MIDDLE: Record<Clef, Pitch> = {
+  treble: { step: 'B', alter: 0, octave: 4 },
+  bass: { step: 'D', alter: 0, octave: 3 },
+  treble8vb: { step: 'B', alter: 0, octave: 3 },
+}
+
+// Where an event written at a cursor starts: at the cursor, or at the
+// start of the next measure when the cursor was at the end of a full one.
+function writtenAt(score: Score, cursor: Cursor): EventRef | undefined {
+  return (
+    eventAtCursor(score, cursor) ??
+    eventAtCursor(score, { ...cursor, measure: cursor.measure + 1, tick: 0 })
+  )
+}
+
+// What a typed event becomes where the cursor is. On a note of a tuplet
+// it takes that tuplet's ratio, since only lengths of the tuplet fit
+// there. Elsewhere, an event with a tuplet's length goes in as a whole
+// group, the rest of it rests.
+function eventsToWrite(editor: Editor, event: Event): Event[] {
+  const existing = eventAtCursor(editor.score, editor.cursor)
+  const inTuplet = existing && eventAt(editor.score, existing).duration.tuplet
+  if (inTuplet) {
+    return [{ ...event, duration: { ...event.duration, tuplet: inTuplet } }]
+  }
+  const { tuplet } = event.duration
+  if (!tuplet) return [event]
+  const rest: Event = { duration: event.duration, notes: [] }
+  return [event, ...Array.from({ length: tuplet.actual - 1 }, () => rest)]
+}
+
+// The result of a write, or nothing when the score refuses it.
+function attempt<T>(run: () => T): T | undefined {
+  try {
+    return run()
+  } catch (error) {
+    if (error instanceof WriteRefused) return undefined
+    throw error
+  }
+}
+
+// Writes an event at the cursor. A write the score refuses, such as a
+// length that doesn't fit the tuplet under the cursor, changes nothing.
+function write(editor: Editor, event: Event): Editor {
+  const events = eventsToWrite(editor, event)
+  const written = attempt(() =>
+    writeEvents(editor.score, editor.cursor, events),
+  )
+  if (!written) return editor
+  const at = writtenAt(written.score, editor.cursor)
+  const after = at && nextEvent(written.score, at)
+  return commit(editor, written.score, {
+    selection: single(at),
+    // After a group, the cursor waits on its second note.
+    cursor:
+      events.length > 1 && after
+        ? cursorAt(written.score, after)
+        : written.cursor,
+  })
+}
+
+function clefAt(score: Score, ref: MeasureRef): Clef {
+  return staffMeasureAt(score, ref).clef
+}
+
+// Types a note by its letter, at the octave nearest the note before.
+export function typeNote(editor: Editor, step: Step): Editor {
+  if (editor.mode !== 'entry') return editor
+  const { score, cursor } = editor
+  const measure = Math.min(cursor.measure, score.measures.length - 1)
+  const key = measureMetaAt(score, measure).key
+  const reference =
+    editor.lastPitch ?? MIDDLE[clefAt(score, { ...cursor, measure })]
+  const pitch = nearestOctave(step, keyAlter(key, step), reference)
+  return {
+    ...write(editor, { duration: editor.duration, notes: [pitch] }),
+    lastPitch: pitch,
+  }
+}
+
+// Places a note where a staff was clicked.
+export function placeNote(
+  editor: Editor,
+  at: Cursor,
+  staffLine: number,
+): Editor {
+  const key = measureMetaAt(editor.score, at.measure).key
+  const pitch = pitchAtStaffLine(clefAt(editor.score, at), staffLine, key)
+  return {
+    ...write(
+      { ...editor, cursor: at },
+      { duration: editor.duration, notes: [pitch] },
+    ),
+    lastPitch: pitch,
+  }
+}
+
+// Writes notes as one event where the selection or the entry cursor is,
+// on the first staff of the part that plays the instrument when the
+// score has one, and where the cursor is otherwise.
+export function insertNotes(
+  editor: Editor,
+  notes: Note[],
+  instrument: Instrument,
+): Editor {
+  const { score, mode, cursor, selection } = editor
+  const here =
+    mode === 'entry' ? cursor : selection && cursorAt(score, selection.head)
+  if (!here) return editor
+  const part = score.parts.findIndex((p) => p.instrument === instrument)
+  const there =
+    part === -1 || part === here.part
+      ? here
+      : { ...here, part, staff: 0, voice: 0 }
+  // On another staff, the same beat may fall inside a note: the event
+  // that holds it is the place.
+  const starts = eventStarts(
+    staffMeasureAt(score, there).voices[there.voice] ?? { events: [] },
+  )
+  const tick = starts.findLast((start) => start <= there.tick) ?? 0
+  return write(
+    { ...editor, cursor: { ...there, tick } },
+    { duration: editor.duration, notes: notes.map((note) => ({ ...note })) },
+  )
+}
+
+export function typeRest(editor: Editor): Editor {
+  if (editor.mode !== 'entry') return editor
+  return write(editor, { duration: editor.duration, notes: [] })
+}
+
+// Adds a note by its letter to the selected event, making a chord.
+export function typeChordNote(editor: Editor, step: Step): Editor {
+  const head = editor.selection?.head
+  if (!head) return editor
+  const key = measureMetaAt(editor.score, head.measure).key
+  const reference =
+    eventAt(editor.score, head).notes.at(-1) ??
+    editor.lastPitch ??
+    MIDDLE[clefAt(editor.score, head)]
+  const pitch = nearestOctave(step, keyAlter(key, step), reference)
+  const chain = tiedChain(editor.score, head)
+  const score = chain.reduce(
+    (added, ref, index) =>
+      addNote(
+        added,
+        ref,
+        index < chain.length - 1 ? { ...pitch, tieToNext: true } : pitch,
+      ),
+    editor.score,
+  )
+  return { ...commit(editor, score, {}), lastPitch: pitch }
+}
+
+// Gives the typed length to the selected event when one event is
+// selected outside entry mode, and to the next typed note either way.
+function withDuration(editor: Editor, duration: Duration): Editor {
+  const refs = selected(editor)
+  const only = refs.length === 1 ? refs[0] : undefined
+  if (editor.mode === 'entry' || !only) return { ...editor, duration }
+  const score = attempt(() => setDuration(editor.score, only, duration))
+  return score ? commit(editor, score, { duration }) : editor
+}
+
+export function setBase(editor: Editor, base: DurationBase): Editor {
+  return withDuration(editor, { base, dots: 0 })
+}
+
+// Dots the selected event when one is selected outside entry mode, and
+// the next typed note otherwise.
+export function toggleDot(editor: Editor): Editor {
+  const refs = selected(editor)
+  const only = refs.length === 1 ? refs[0] : undefined
+  const { base, dots, tuplet } =
+    editor.mode === 'select' && only
+      ? eventAt(editor.score, only).duration
+      : editor.duration
+  const next: Duration = { base, dots: dots === 0 ? 1 : 0 }
+  return withDuration(editor, tuplet ? { ...next, tuplet } : next)
+}
+
+export function toggleTriplet(editor: Editor): Editor {
+  const { base, dots, tuplet } = editor.duration
+  return {
+    ...editor,
+    duration: tuplet ? { base, dots } : { base, dots, tuplet: TRIPLET },
+  }
+}
+
+// Ties the selected note to the next. In entry mode, when the next note
+// isn't the same pitch, the note is typed again right after it and tied.
+export function tie(editor: Editor): Editor {
+  const head = editor.selection?.head
+  if (!head) return editor
+  const tied = toggleTie(editor.score, head)
+  if (tied !== editor.score || editor.mode !== 'entry') {
+    return commit(editor, tied, {})
+  }
+  const source = eventAt(editor.score, head)
+  if (source.notes.length === 0) return editor
+  const start = cursorAt(editor.score, head)
+  const after = { ...start, tick: start.tick + durationTicks(source.duration) }
+  const notes = source.notes.map(({ step, alter, octave }) => ({
+    step,
+    alter,
+    octave,
+  }))
+  const written = write(
+    { ...editor, cursor: after },
+    { duration: editor.duration, notes },
+  )
+  if (written.score === editor.score) return editor
+  return { ...written, score: toggleTie(written.score, head) }
+}
+
+// Writes the copied events from the cursor on in entry mode, and from
+// the start of the selection otherwise.
+export function paste(editor: Editor): Editor {
+  const start = selected(editor)[0]
+  const at =
+    editor.mode === 'entry'
+      ? editor.cursor
+      : start && cursorAt(editor.score, start)
+  if (!at || editor.clipboard.length === 0) return editor
+  const written = attempt(() => writeEvents(editor.score, at, editor.clipboard))
+  if (!written) return editor
+  return commit(editor, written.score, {
+    cursor: written.cursor,
+    selection: single(writtenAt(written.score, at)),
+  })
+}

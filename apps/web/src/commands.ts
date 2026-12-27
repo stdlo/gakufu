@@ -17,34 +17,38 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
-  apply,
   articulate,
   copy,
   cut,
-  move,
-  moveMeasure,
-  moveStaff,
-  paste,
   pitchAlter,
   pitchOctave,
   pitchSteps,
-  redo,
   remove,
   removeMeasures,
-  setBase,
-  setVoice,
   slur,
-  tie,
-  toggleDot,
-  toggleEntry,
-  toggleTriplet,
   transpose,
-  typeChordNote,
-  typeNote,
-  typeRest,
+} from './changes.ts'
+import {
+  apply,
+  move,
+  moveMeasure,
+  moveStaff,
+  redo,
+  setVoice,
+  toggleEntry,
   undo,
   type Editor,
 } from './editor.ts'
+import {
+  paste,
+  setBase,
+  tie,
+  toggleDot,
+  toggleTriplet,
+  typeChordNote,
+  typeNote,
+  typeRest,
+} from './entry.ts'
 
 // What a command can do besides change the editor.
 export type Shell = {

@@ -94,3 +94,17 @@ export function eventsBetween(
   }
   return refs
 }
+
+// An event and the events after it that it is tied into: one note that a
+// barline cut into pieces, which is edited as one.
+export function tiedChain(score: Score, ref: EventRef): EventRef[] {
+  const chain = [ref]
+  let last = ref
+  while (eventAt(score, last).notes.some((note) => note.tieToNext)) {
+    const next = nextEvent(score, last)
+    if (!next) break
+    chain.push(next)
+    last = next
+  }
+  return chain
+}

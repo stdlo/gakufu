@@ -10,33 +10,37 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
-  insertNotes,
   cut,
-  move,
-  openScore,
-  paste,
   copy,
   pitchAlter,
   pitchOctave,
   pitchSteps,
-  redo,
   remove,
   removeMeasures,
-  select,
-  setBase,
-  setVoice,
   slur,
-  tie,
-  toggleDot,
-  toggleEntry,
-  toggleTriplet,
   transpose,
-  typeChordNote,
-  typeNote,
-  typeRest,
+} from '../src/changes.ts'
+import {
+  move,
+  openScore,
+  redo,
+  select,
+  setVoice,
+  toggleEntry,
   undo,
   type Editor,
 } from '../src/editor.ts'
+import {
+  insertNotes,
+  paste,
+  setBase,
+  tie,
+  toggleDot,
+  toggleTriplet,
+  typeChordNote,
+  typeNote,
+  typeRest,
+} from '../src/entry.ts'
 
 function blank(measures = 2): Editor {
   return openScore(

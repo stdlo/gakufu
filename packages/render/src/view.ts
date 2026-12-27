@@ -6,17 +6,19 @@ import type { Cursor, EventRef, MeasureRef, Score } from '@gakufu/core'
 import { eventStarts, measureTicks } from '@gakufu/core'
 import { Renderer, VexFlow } from 'vexflow/bravura'
 import { breakLines, justify } from './breakLines.ts'
+import type {
+  EventGeometry,
+  MeasureGeometry,
+  StaffGeometry,
+  SystemGeometry,
+} from './geometry.ts'
+import { systemStartWidth } from './stave.ts'
 import {
   drawSystem,
   measureWidth,
   planSystem,
   staffSlots,
   SYSTEM_INDENT,
-  systemStartWidth,
-  type EventGeometry,
-  type MeasureGeometry,
-  type StaffGeometry,
-  type SystemGeometry,
   type SystemPlan,
 } from './system.ts'
 
