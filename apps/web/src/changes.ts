@@ -13,6 +13,8 @@ import {
   measureMetaAt,
   nextEvent,
   previousEvent,
+  setRecorderSize,
+  setRecorderSystem,
   shiftSteps,
   tiedChain,
   toggleArticulation,
@@ -22,13 +24,16 @@ import {
   type Articulation,
   type EventRef,
   type Interval,
+  type Part,
   type Score,
 } from '@gakufu/core'
 import {
   commit,
+  display,
   firstEvent,
   hasEvent,
   lastEventOf,
+  refuse,
   selected,
   single,
   type Editor,
@@ -182,4 +187,47 @@ export function removeMeasures(editor: Editor): Editor {
     selection: single(hasEvent(score, head) ? head : firstEvent(score)),
     cursor: { part, staff, measure, voice: 0, tick: 0 },
   })
+}
+
+type RecorderOf = NonNullable<Part['recorder']>
+
+// The part the selection is in, or the cursor's when nothing is selected.
+function partAtSelection(editor: Editor): number {
+  return editor.selection?.head.part ?? editor.cursor.part
+}
+
+const NOT_A_RECORDER = 'This part is not a recorder part.'
+
+// Changes which recorder the part at the selection is for.
+export function changeRecorderSize(
+  editor: Editor,
+  size: RecorderOf['size'],
+): Editor {
+  const part = partAtSelection(editor)
+  if (!editor.score.parts[part]?.recorder) {
+    return refuse(editor, NOT_A_RECORDER)
+  }
+  const score = setRecorderSize(editor.score, part, size)
+  if (!score) {
+    return refuse(
+      editor,
+      'This part changes clef along the way. Give it one clef first.',
+    )
+  }
+  // The notes have moved an octave, so the one typed last no longer says
+  // where the next goes.
+  return { ...commit(editor, score, {}), lastPitch: undefined }
+}
+
+// Changes how the part at the selection is fingered, which is how its
+// score is shown and no edit of the music.
+export function showRecorderSystem(
+  editor: Editor,
+  system: RecorderOf['system'],
+): Editor {
+  const part = partAtSelection(editor)
+  if (!editor.score.parts[part]?.recorder) {
+    return refuse(editor, NOT_A_RECORDER)
+  }
+  return display(editor, (score) => setRecorderSystem(score, part, system))
 }

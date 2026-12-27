@@ -69,6 +69,21 @@ describe('importing a recorder part', () => {
     assert.deepEqual(voicesAt(score, 0), [['C5', 'D5', 'E5', 'F5']])
   })
 
+  test('under a C clef still sits an octave below its sound', () => {
+    const attributes = PLAIN_ATTRIBUTES.replace(
+      '<clef><sign>G</sign><line>2</line></clef></attributes>',
+      '<clef><sign>C</sign><line>1</line></clef>' +
+        '<transpose><chromatic>0</chromatic><octave-change>1</octave-change>' +
+        '</transpose></attributes>',
+    )
+    const { score } = importMusicXml(
+      document('Soprano Recorder', attributes + FOUR_NOTES),
+      'id',
+    )
+    assert.equal(score.parts[0]?.staves[0]?.measures[0]?.clef, 'treble8va')
+    assert.deepEqual(voicesAt(score, 0), [['C5', 'D5', 'E5', 'F5']])
+  })
+
   test('under a plain treble clef is kept as written', () => {
     const { score } = importMusicXml(
       document('Soprano Recorder', PLAIN_ATTRIBUTES + FOUR_NOTES),

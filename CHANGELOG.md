@@ -16,6 +16,6 @@
 - On a guitar score, the neck beside the score with each note's string and fret, and tablature under the staff that can be hidden.
 - Saving a copy of a score as a Gakufu file, and opening one, to back scores up and move them between browsers.
 - The app is published with GitHub Pages on every push to `main`.
-- A recorder score reads as its player reads it: a soprano's music sounds an octave above the page, an alto's where it is written, and a command changes a part from one to the other.
+- A recorder score reads as its player reads it: a soprano's music sounds an octave above the page, an alto's where it is written, and commands change a part from one to the other and choose baroque or German fingerings.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

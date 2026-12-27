@@ -5,6 +5,7 @@ import {
   midiNumber,
   performScore,
   timeOfEvent,
+  type Clef,
   type Cursor,
   type Instrument,
   type Note,
@@ -75,23 +76,29 @@ export function playhead(): Cursor | undefined {
   }
 }
 
+// The notes of one event, with the part it is in and the clef of its
+// staff there.
+export type NoteGroup = { part: number; clef: Clef; notes: Note[] }
+
 // The notes sounding now while the score plays, as the score writes
-// them, each event's notes together with the part it is in.
-export function soundingEvents():
-  | { part: number; notes: Note[] }[]
-  | undefined {
+// them, each event's notes together.
+export function soundingEvents(): NoteGroup[] | undefined {
   if (!performance || !player.isPlaying) return undefined
   const position = player.position
   const { score } = getEditor()
-  const events = new Map<string, { part: number; notes: Note[] }>()
+  const events = new Map<string, NoteGroup>()
   for (const note of performance.notes) {
     if (note.start > position || position >= note.start + note.length) continue
     const { part, staff, measure, voice, event } = note.source
-    const written =
-      score.parts[part]?.staves[staff]?.measures[measure]?.voices[voice]
-        ?.events[event]?.notes ?? []
+    const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
+    if (!staffMeasure) continue
+    const written = staffMeasure.voices[voice]?.events[event]?.notes ?? []
     const key = `${part}:${staff}:${measure}:${voice}:${event}`
-    const entry = events.get(key) ?? { part, notes: [] }
+    const entry = events.get(key) ?? {
+      part,
+      clef: staffMeasure.clef,
+      notes: [],
+    }
     entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))
     events.set(key, entry)
   }

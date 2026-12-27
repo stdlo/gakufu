@@ -96,6 +96,46 @@ test('a melody typed on the keyboard is drawn and saved', async () => {
   assert.deepEqual(errors, [])
 })
 
+// How far under the staff's bottom line the first note is drawn, in the
+// spaces between two lines.
+function spacesUnderStaff(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const lines = [...document.querySelectorAll('.systems .vf-stave path')]
+      .slice(0, 5)
+      .map((line) => Number(line.getAttribute('d')?.split(/[ L]/)[1]))
+    const head = document.querySelector('.systems .vf-notehead text')
+    const [top = 0, second = 0] = lines
+    const bottom = lines[4] ?? 0
+    const under = Number(head?.getAttribute('y')) - bottom
+    return Math.round(under / (second - top))
+  })
+}
+
+test("a soprano recorder's low C is drawn under the staff and fingered as its lowest note", async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Low C')
+  await page.keyboard.press('n')
+  await page.keyboard.press('c')
+  await page.keyboard.press('Control+ArrowDown')
+  assert.equal(await spacesUnderStaff(page), 1)
+
+  await page.getByRole('button', { name: 'Fingering' }).click()
+  const recorder = page.getByRole('region', { name: 'Recorder' })
+  await recorder.getByText('C5', { exact: true }).waitFor()
+  assert.equal(await recorder.getByText('too low').count(), 0)
+  await recorder
+    .getByRole('img', {
+      name: 'Thumb closed, holes 1 closed, 2 closed, 3 closed, 4 closed, 5 closed, 6 closed, 7 closed',
+    })
+    .waitFor()
+
+  const score = await savedScore(page, 'Low C')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
+    { step: 'C', alter: 0, octave: 5 },
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('lyrics typed under a melody move from note to note', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung')

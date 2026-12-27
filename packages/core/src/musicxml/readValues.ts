@@ -93,6 +93,13 @@ export function readTime(time: XmlElement): TimeSignature | undefined {
   return isUsable ? { beats, beatType } : undefined
 }
 
+// The treble clef whose notes sound that many octaves from where a plain
+// one would put them.
+function trebleSounding(octaves: number): Clef {
+  if (octaves === -1) return 'treble8vb'
+  return octaves === 1 ? 'treble8va' : 'treble'
+}
+
 // The nearest clef the model has, and whether it is the file's own.
 // `soundsOctaves` is how the part sounds against how it is written, when
 // the file says so by transposing it: -1 for a guitar, 1 for a soprano
@@ -104,15 +111,13 @@ export function readClef(
 ): { clef: Clef; isExact: boolean } {
   const sign = childText(clef, 'sign')
   const octaveChange = childNumber(clef, 'clef-octave-change') ?? 0
-  const soundsOctaveDown = soundsOctaves === -1
   if (sign === 'G') {
     const line = childNumber(clef, 'line') ?? 2
     const octaves = octaveChange === 0 ? soundsOctaves : octaveChange
-    const isOctaveDown = octaves === -1
-    const isOctaveUp = octaves === 1
+    const treble = trebleSounding(octaves)
     return {
-      clef: isOctaveDown ? 'treble8vb' : isOctaveUp ? 'treble8va' : 'treble',
-      isExact: line === 2 && (isOctaveDown || isOctaveUp || octaveChange === 0),
+      clef: treble,
+      isExact: line === 2 && (treble !== 'treble' || octaveChange === 0),
     }
   }
   if (sign === 'F') {
@@ -123,7 +128,7 @@ export function readClef(
   // tenor clef) nearer bass.
   const isHighLine = sign === 'C' && (childNumber(clef, 'line') ?? 3) > 3
   return {
-    clef: isHighLine ? 'bass' : soundsOctaveDown ? 'treble8vb' : 'treble',
+    clef: isHighLine ? 'bass' : trebleSounding(soundsOctaves),
     isExact: false,
   }
 }

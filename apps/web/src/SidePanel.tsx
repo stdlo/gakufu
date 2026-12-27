@@ -2,6 +2,7 @@ import {
   eventAt,
   measureMetaAt,
   pitchFromMidi,
+  staffMeasureAt,
   STANDARD_GUITAR_TUNING,
   tabPositions,
   type Instrument,
@@ -15,15 +16,16 @@ import type { Shown } from './chords/shown.ts'
 import { selected, type Editor } from './editor.ts'
 import { insertNotes, pickOnNeck } from './entry.ts'
 import { Fretboard } from './Fretboard.tsx'
-import { audition, soundingEvents } from './playback.ts'
+import { audition, soundingEvents, type NoteGroup } from './playback.ts'
 import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 const FOLLOW_MS = 150
 
-type Group = { part: number; notes: Note[] }
-
-function sameGroups(a: Group[] | undefined, b: Group[] | undefined): boolean {
+function sameGroups(
+  a: NoteGroup[] | undefined,
+  b: NoteGroup[] | undefined,
+): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
@@ -48,7 +50,7 @@ export function SidePanel() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
   const editing = useEditor((editor) => editor.mode !== 'view')
-  const [sounding, setSounding] = useState<Group[]>()
+  const [sounding, setSounding] = useState<NoteGroup[]>()
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -61,10 +63,11 @@ export function SidePanel() {
   // What is shown: each event sounding, or else each selected event,
   // with the part it belongs to.
   const groups = useMemo(
-    (): Group[] =>
+    (): NoteGroup[] =>
       sounding ??
       selected({ score, selection }).map((ref) => ({
         part: ref.part,
+        clef: staffMeasureAt(score, ref).clef,
         notes: eventAt(score, ref).notes,
       })),
     [score, selection, sounding],
@@ -88,13 +91,17 @@ export function SidePanel() {
     }),
     [guitarPart],
   )
+  // The recorder fingered is the one the shown notes are written for, or
+  // else the score's first. Its own notes are read from their staff as
+  // its player reads them; another instrument's are fingered where they
+  // sound.
+  const first = groups[0]
+  const own = first && score.parts[first.part]?.recorder
   const recorder =
-    score.parts.find((part) => part.recorder)?.recorder ?? SOPRANO_BAROQUE
-  // The staff the selection is on, when it is the selection being shown.
-  const head = sounding ? undefined : selection?.head
-  const clef =
-    head &&
-    score.parts[head.part]?.staves[head.staff]?.measures[head.measure]?.clef
+    own ??
+    score.parts.find((part) => part.recorder)?.recorder ??
+    SOPRANO_BAROQUE
+  const clef = own ? first.clef : undefined
   // The guitar's own notes on its neck, each event fingered by itself as
   // the tablature under the staff has it.
   const positions = useMemo(

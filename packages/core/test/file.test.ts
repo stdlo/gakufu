@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   guitarStudy,
+  newScore,
   odeToJoy,
   scoreFromFile,
   ScoreFileError,
@@ -23,6 +24,20 @@ test('a score saved to a file opens the same, under the id it is given', () => {
   )
   const opened = scoreFromFile(scoreToFile(marked), 'a-new-id')
   assert.deepEqual(opened, { ...marked, id: 'a-new-id' })
+})
+
+test('a soprano recorder score keeps its octave clef and its recorder', () => {
+  const tune = newScore({
+    id: 'tune',
+    title: 'Tune',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const opened = scoreFromFile(scoreToFile(tune), tune.id)
+  assert.equal(opened.parts[0]?.staves[0]?.measures[0]?.clef, 'treble8va')
+  assert.deepEqual(opened, tune)
 })
 
 test('a guitar score keeps its tuning, its tablature, and every fret', () => {

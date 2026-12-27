@@ -273,29 +273,54 @@ export function setMeasureMeta(
   })
 }
 
-// Says which recorder a part is for and how it is fingered. A soprano's
-// music is written an octave below where it sounds and an alto's where
-// it sounds, so changing the size moves every note an octave and changes
-// the clef with it: the page reads the same, and it sounds as that
-// recorder does.
-export function setRecorder(
+type RecorderOf = NonNullable<Part['recorder']>
+
+// Says how a recorder part is fingered. A part that is not a recorder's
+// is left as it is.
+export function setRecorderSystem(
   score: Score,
   partIndex: number,
-  recorder: NonNullable<Part['recorder']>,
+  system: RecorderOf['system'],
 ): Score {
   return produce(score, (draft) => {
-    const part = draft.parts[partIndex]
-    if (part?.instrument !== 'recorder') {
-      throw new RangeError(`Part ${partIndex} is not a recorder part`)
-    }
-    part.recorder = { ...recorder }
-    const [from, to, octaves] =
-      recorder.size === 'soprano'
-        ? (['treble', 'treble8va', 1] as const)
-        : (['treble8va', 'treble', -1] as const)
-    for (const staff of part.staves) {
+    const recorder = draft.parts[partIndex]?.recorder
+    if (recorder) recorder.system = system
+  })
+}
+
+// Changes which recorder a part is for. A soprano's music is written an
+// octave below where it sounds and an alto's where it sounds, so the
+// whole part moves an octave and its clef changes with it: the page
+// reads the same, and it sounds as that recorder does. A soprano part
+// under a plain treble clef, as an import leaves one, is taken as
+// written and moved up to where it sounds. Undefined for a part that is
+// not all under one of those two clefs, whose notes have no one octave
+// to move by.
+export function setRecorderSize(
+  score: Score,
+  partIndex: number,
+  size: RecorderOf['size'],
+): Score | undefined {
+  const part = score.parts[partIndex]
+  if (!part?.recorder) {
+    throw new RangeError(`Part ${partIndex} is not a recorder part`)
+  }
+  const clefs = new Set(
+    part.staves.flatMap((staff) => staff.measures.map(({ clef }) => clef)),
+  )
+  const [from] = clefs
+  if (clefs.size !== 1 || (from !== 'treble' && from !== 'treble8va')) {
+    return undefined
+  }
+  const to = size === 'soprano' ? 'treble8va' : 'treble'
+  const octaves = from === to ? 0 : size === 'soprano' ? 1 : -1
+  return produce(score, (draft) => {
+    const changed = draft.parts[partIndex]
+    if (!changed?.recorder) return
+    changed.recorder.size = size
+    if (octaves === 0) return
+    for (const staff of changed.staves) {
       for (const measure of staff.measures) {
-        if (measure.clef !== from) continue
         measure.clef = to
         for (const voice of measure.voices) {
           for (const event of voice.events) {

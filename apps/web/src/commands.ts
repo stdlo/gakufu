@@ -8,7 +8,6 @@ import {
   setKey,
   setMeasureMeta,
   setPickup,
-  setRecorder,
   setTime,
   STEPS,
   type Articulation,
@@ -20,6 +19,7 @@ import {
 import {
   addMeasure,
   articulate,
+  changeRecorderSize,
   copy,
   cut,
   pitchAlter,
@@ -27,6 +27,7 @@ import {
   pitchSteps,
   remove,
   removeMeasures,
+  showRecorderSystem,
   slur,
   transpose,
 } from './changes.ts'
@@ -426,28 +427,12 @@ export const COMMANDS: Command[] = [
   })),
   ...(['soprano', 'alto'] as const).map((size): Command => ({
     title: `Recorder: this part is for ${size === 'alto' ? 'an alto' : 'a soprano'}`,
-    edit: (editor) => {
-      const part = editor.selection?.head.part ?? editor.cursor.part
-      const recorder = editor.score.parts[part]?.recorder
-      return recorder
-        ? apply(editor, (score) =>
-            setRecorder(score, part, { ...recorder, size }),
-          )
-        : editor
-    },
+    edit: (editor) => changeRecorderSize(editor, size),
   })),
   ...(['baroque', 'german'] as const).map((system): Command => ({
     in: 'any',
     title: `Recorder fingering: ${system === 'baroque' ? 'baroque (English)' : 'German'}`,
-    edit: (editor) => {
-      const part = editor.selection?.head.part ?? editor.cursor.part
-      const recorder = editor.score.parts[part]?.recorder
-      return recorder
-        ? display(editor, (score) =>
-            setRecorder(score, part, { ...recorder, system }),
-          )
-        : editor
-    },
+    edit: (editor) => showRecorderSystem(editor, system),
   })),
   { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },
   { title: 'Repeat ends here: on or off', edit: toggleMeta('repeatEnd') },

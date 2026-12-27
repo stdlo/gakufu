@@ -1,5 +1,4 @@
-import type { Clef } from '@gakufu/core'
-import type { Pitch } from '@gakufu/core'
+import type { Clef, Pitch } from '@gakufu/core'
 import {
   pitchClassName,
   recorderArpeggio,

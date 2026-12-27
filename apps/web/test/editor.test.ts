@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import {
   eventAt,
   newScore,
+  odeToJoy,
+  setClef,
   setLyric,
-  setRecorder,
+  setRecorderSize,
   setTime,
   voiceAt,
   type EventRef,
@@ -13,6 +15,7 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
+  changeRecorderSize,
   cut,
   copy,
   pitchAlter,
@@ -20,6 +23,7 @@ import {
   pitchSteps,
   remove,
   removeMeasures,
+  showRecorderSystem,
   slur,
   transpose,
 } from '../src/changes.ts'
@@ -49,10 +53,9 @@ import {
   typeRest,
 } from '../src/entry.ts'
 
-// An alto recorder score: one staff in a plain treble clef, so a typed
-// note is stored at the pitch its place on the staff reads.
-function blank(measures = 2): Editor {
-  const score = newScore({
+// A new score for a soprano recorder, in G.
+function sopranoScore(measures: number): Score {
+  return newScore({
     id: 'test',
     title: 'Test',
     instrument: 'recorder',
@@ -60,7 +63,14 @@ function blank(measures = 2): Editor {
     time: { beats: 4, beatType: 4 },
     measures,
   })
-  return openScore(setRecorder(score, 0, { size: 'alto', system: 'baroque' }))
+}
+
+// An alto recorder score: one staff in a plain treble clef, so a typed
+// note is stored at the pitch its place on the staff reads.
+function blank(measures = 2): Editor {
+  const alto = setRecorderSize(sopranoScore(measures), 0, 'alto')
+  assert.ok(alto)
+  return openScore(alto)
 }
 
 // The first voice of a measure as 'G4:quarter' or 'r:half', chords
@@ -520,6 +530,77 @@ test('editing is turned on and off again, and the selection stays', () => {
   const moved = pitchSteps(editing, 1)
   assert.notEqual(moved.score, editing.score)
   assert.equal(setEditing(moved, false).mode, 'view')
+})
+
+test('a part changed to an alto in note entry takes the next note beside the moved one', () => {
+  let editor = type(toggleEntry(openScore(sopranoScore(1))), 'G')
+  assert.deepEqual(written(editor.score, 0), [
+    'G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  editor = type(changeRecorderSize(editor, 'alto'), 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'A4:quarter',
+    'r:half',
+  ])
+  assert.deepEqual(written(undo(undo(editor)).score, 0), [
+    'G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a fingering system chosen while viewing moves no note and keeps undo whole', () => {
+  let editor = type(toggleEntry(openScore(sopranoScore(1))), 'G')
+  editor = changeRecorderSize(editor, 'alto')
+  editor = showRecorderSystem(setEditing(editor, false), 'german')
+  assert.deepEqual(editor.score.parts[0]?.recorder, {
+    size: 'alto',
+    system: 'german',
+  })
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  const undone = undo(setEditing(editor, true))
+  assert.deepEqual(undone.score.parts[0]?.recorder, {
+    size: 'soprano',
+    system: 'german',
+  })
+  assert.deepEqual(written(undone.score, 0), [
+    'G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a recorder command on another instrument says why it does nothing', () => {
+  const piano = setEditing(openScore(odeToJoy()), true)
+  const refused = changeRecorderSize(piano, 'alto')
+  assert.equal(refused.score, piano.score)
+  assert.equal(refused.notice, 'This part is not a recorder part.')
+  assert.equal(
+    showRecorderSystem(piano, 'german').notice,
+    'This part is not a recorder part.',
+  )
+})
+
+test('a recorder part that changes clef says why it cannot change recorder', () => {
+  const mixed = setClef(
+    sopranoScore(2),
+    { part: 0, staff: 0, measure: 1 },
+    'treble',
+  )
+  const editor = setEditing(openScore(mixed), true)
+  const refused = changeRecorderSize(editor, 'alto')
+  assert.equal(refused.score, editor.score)
+  assert.equal(
+    refused.notice,
+    'This part changes clef along the way. Give it one clef first.',
+  )
 })
 
 test('how a score is shown changes while viewing, and undo does not bring the old look back', () => {
