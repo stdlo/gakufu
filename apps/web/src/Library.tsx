@@ -9,11 +9,20 @@ import {
   type Instrument,
   type Score,
 } from '@gakufu/core'
+import { readPages } from '@gakufu/omr-file'
 import { useEffect, useRef, useState } from 'react'
-import { deleteScore, listScores, newId, saveScore, type Stored } from './db.ts'
+import {
+  deleteScore,
+  listScores,
+  newId,
+  saveScore,
+  saveSource,
+  type Stored,
+} from './db.ts'
 import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { Options } from './Options.tsx'
+import { tiedToPages } from './source.ts'
 
 const KEYS = [
   'C♭',
@@ -39,27 +48,74 @@ function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
-// The largest file opened. A long score is well under a megabyte.
-const MOST_BYTES = 20 * 1024 * 1024
+const MEGABYTE = 1024 * 1024
+// The largest files opened. A long score is well under a megabyte, and a
+// page's image in an .omr file somewhat over one at most.
+const MOST_SCORE_BYTES = 20 * MEGABYTE
+const MOST_PAGES_BYTES = 500 * MEGABYTE
+
+async function readBytes(file: File, most: number): Promise<Uint8Array> {
+  if (file.size > most) throw new Error('The file is too large.')
+  return new Uint8Array(await file.arrayBuffer())
+}
 
 // What a chosen file holds: a Gakufu file is JSON, a compressed
 // MusicXML file is a zip archive, which starts with "PK", and MusicXML
 // is XML.
 function readScore(bytes: Uint8Array): {
   score: Score
-  report: ImportReport | undefined
+  // Only a score from MusicXML has these.
+  report?: ImportReport
+  musicXml?: string
 } {
-  if (bytes.length > MOST_BYTES) throw new Error('The file is too large.')
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
   const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
   const start = text.trimStart()
   if (!zipped && start.startsWith('{')) {
-    return { score: scoreFromFile(text, newId()), report: undefined }
+    return { score: scoreFromFile(text, newId()) }
+  }
+  if (start.startsWith('%PDF')) {
+    throw new Error('Press "Import PDF" to see how to turn it into a score.')
   }
   if (!start.startsWith('<')) {
     throw new Error('It is neither a Gakufu file nor MusicXML.')
   }
-  return importMusicXml(text, newId())
+  return { ...importMusicXml(text, newId()), musicXml: text }
+}
+
+// Audiveris's project file, which holds the pages a score was read from.
+function isProjectFile(file: File): boolean {
+  return /\.omr$/i.test(file.name)
+}
+
+// Saves the score in `file`, and with a project file the pages beside it.
+async function saveOpened(file: File, project: File | undefined) {
+  const { score, report, musicXml } = readScore(
+    await readBytes(file, MOST_SCORE_BYTES),
+  )
+  const fallback = file.name.replace(/\.[^.]+$/, '')
+  const titled = score.title.trim() ? score : { ...score, title: fallback }
+  if (!project) {
+    await saveScore(titled)
+    return { id: titled.id, report }
+  }
+  if (!musicXml) {
+    throw new Error('An .omr file goes with the .mxl file made with it.')
+  }
+  const { images, layout } = await readPages(
+    await readBytes(project, MOST_PAGES_BYTES),
+    musicXml,
+  )
+  // The pages first: they are what may not fit in the browser's storage.
+  await saveSource({
+    id: titled.id,
+    pages: images.map(
+      (image) => new Blob([new Uint8Array(image)], { type: 'image/png' }),
+    ),
+    layout,
+  })
+  await saveScore(tiedToPages(titled))
+  return { id: titled.id, report }
 }
 
 export function Library(props: {
@@ -90,16 +146,28 @@ export function Library(props: {
       )
   }, [])
 
-  async function openFile(file: File | undefined) {
-    if (!file) return
+  // Opens one score. An .mxl file may come with the .omr file made with it.
+  async function openFiles(files: File[]) {
+    if (files.length === 0) return
+    setProblem(undefined)
+    const projects = files.filter(isProjectFile)
+    const [file, ...others] = files.filter((chosen) => !isProjectFile(chosen))
+    if (!file) {
+      return setProblem(
+        'An .omr file holds only the pages. Its .mxl file, which holds the ' +
+          'music, is needed too: choose both at once.',
+      )
+    }
+    if (others.length > 0 || projects.length > 1) {
+      return setProblem(
+        'Open one score at a time: one file, or an .mxl file and its .omr ' +
+          'file.',
+      )
+    }
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const { score, report } = readScore(bytes)
-      const fallback = file.name.replace(/\.[^.]+$/, '')
-      const titled = score.title.trim() ? score : { ...score, title: fallback }
-      await saveScore(titled)
-      if (report) props.onImported(titled.id, report)
-      else open(titled.id)
+      const { id, report } = await saveOpened(file, projects[0])
+      if (report) props.onImported(id, report)
+      else open(id)
     } catch (error) {
       setProblem(
         `${file.name} could not be opened: ` +
@@ -107,6 +175,26 @@ export function Library(props: {
       )
     }
   }
+
+  // Files may be dropped anywhere on the page, where the browser would
+  // otherwise leave the app to show or download them.
+  useEffect(() => {
+    const allow = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+    }
+    const drop = (event: DragEvent) => {
+      const files = [...(event.dataTransfer?.files ?? [])]
+      if (files.length === 0) return
+      event.preventDefault()
+      void openFiles(files)
+    }
+    window.addEventListener('dragover', allow)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', allow)
+      window.removeEventListener('drop', drop)
+    }
+  })
 
   async function create(form: FormData) {
     const [beats, beatType] = String(form.get('time')).split('/').map(Number)
@@ -149,17 +237,18 @@ export function Library(props: {
         </button>
         <button
           onClick={() => filePicker.current?.click()}
-          title="A Gakufu file, or MusicXML from another program"
+          title="A Gakufu file, MusicXML from another program, or the .mxl and .omr files made from a PDF"
         >
           Open a file
         </button>
         <input
           ref={filePicker}
           type="file"
-          accept=".gakufu,.musicxml,.xml,.mxl"
+          accept=".gakufu,.musicxml,.xml,.mxl,.omr"
+          multiple
           hidden
           onChange={(event) => {
-            void openFile(event.target.files?.[0])
+            void openFiles([...(event.target.files ?? [])])
             event.target.value = ''
           }}
         />
@@ -171,7 +260,12 @@ export function Library(props: {
         </button>
       </header>
       <Options />
-      {reading && <ImportPdf onImported={props.onImported} />}
+      {reading && (
+        <ImportPdf
+          onImported={props.onImported}
+          onChooseFiles={() => filePicker.current?.click()}
+        />
+      )}
       {problem && (
         <p className="problem" role="alert">
           {problem}

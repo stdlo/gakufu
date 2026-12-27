@@ -738,6 +738,66 @@ kbd {
   font-weight: 600;
 }
 
+/* How to import a PDF. Its steps are plain list items with links in the
+   text, not cards like the library's scores. */
+.import-pdf {
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.import-pdf > p {
+  margin: 0;
+}
+
+.import-pdf ol {
+  margin: 12px 0;
+  padding-left: 1.5em;
+}
+
+.library .import-pdf li {
+  display: list-item;
+  padding: 0 0 12px 4px;
+  background: none;
+  border: none;
+}
+
+.library .import-pdf a {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.import-pdf dl {
+  margin: 8px 0;
+}
+
+.import-pdf dt {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.import-pdf dd {
+  margin: 2px 0 8px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  background: var(--desk);
+  border-radius: 8px;
+}
+
+.import-pdf code {
+  display: block;
+  white-space: nowrap;
+}
+
+.import-pdf summary {
+  color: var(--soft);
+  cursor: pointer;
+}
+
 @media print {
   .bar,
   .status,

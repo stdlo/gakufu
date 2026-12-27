@@ -7,7 +7,9 @@
 - For x86_64, the engine read a PDF and Node started, both under an emulator.
 - `compose.yaml` was only checked for errors.
 
-A small HTTP service that turns a PDF or a picture of printed sheet music into MusicXML with [Audiveris](https://github.com/Audiveris/audiveris). The app calls it through `packages/omr-client`, whose `contract.ts` holds what it answers.
+A small HTTP service that turns a PDF or a picture of printed sheet music into MusicXML with [Audiveris](https://github.com/Audiveris/audiveris). The app calls it through `packages/omr-client`, whose `contract.ts` holds what it answers, and `packages/omr-file` reads Audiveris's project files for both.
+
+Most people don't need it: the scripts in `tools/pdf-to-score` turn a PDF into a score on any computer, with no service. The service is for importing without a terminal, from any device on a home network.
 
 ## Run it on a home PC
 
@@ -76,7 +78,7 @@ After a new build of the image, `sudo systemctl restart podman-gakufu-omr` start
 
 ## Point the app at it
 
-The app needs the service's address and the token. Open the app from the service itself, at `http://<the PC's name>:8717`, and the address is that same one. A browser won't let an app opened over HTTPS call a service over plain HTTP, so an app served from elsewhere needs the service behind HTTPS, and its own origin in `OMR_ALLOWED_ORIGIN`.
+The app asks for the service's address and the token under "Import PDF", in "Use an import service instead". Open the app from the service itself, at `http://<the PC's name>:8717`, and the address is that same one. A browser won't let an app opened over HTTPS call a service over plain HTTP, so an app served from elsewhere needs the service behind HTTPS, and its own origin in `OMR_ALLOWED_ORIGIN`.
 
 The token travels as it is over plain HTTP. Keep the service on the home network or a private VPN.
 

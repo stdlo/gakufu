@@ -12,6 +12,7 @@
   "dependencies": {
     "@gakufu/core": "workspace:*",
     "@gakufu/omr-client": "workspace:*",
+    "@gakufu/omr-file": "workspace:*",
     "@gakufu/playback": "workspace:*",
     "@gakufu/render": "workspace:*",
     "@gakufu/theory": "workspace:*",

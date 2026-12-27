@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { Score } from '@gakufu/core'
@@ -390,5 +392,97 @@ test('the save key saves a copy while a lyric is being typed', async () => {
     page.keyboard.press('Control+s'),
   ])
   assert.equal(download.suggestedFilename(), 'Sung twice.gakufu')
+  assert.deepEqual(errors, [])
+})
+
+const minuetScore = fixture('minuet.mxl')
+const minuetPages = fixture('minuet.omr')
+
+function fixture(name: string): string {
+  return fileURLToPath(
+    new URL(
+      `../../../../packages/omr-file/test/fixtures/${name}`,
+      import.meta.url,
+    ),
+  )
+}
+
+// Resolves once the score is open with the page it was read from.
+async function assertPageShown(page: Page): Promise<void> {
+  await page.locator('.systems svg').first().waitFor()
+  const original = page.getByRole('img', { name: 'Original page 1' })
+  await original.waitFor()
+  assert.equal(
+    await original.evaluate(async (image: HTMLImageElement) => {
+      await image.decode()
+      return image.naturalWidth
+    }),
+    2550,
+  )
+  assert.equal(await page.locator('.source-page > div').count(), 30)
+  assert.equal(await page.locator('.source-page > .unsure').count(), 1)
+}
+
+test('an .mxl file opened with its .omr file has its page beside it', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('the two files can be dropped on the library together', async () => {
+  const { page, errors } = await openApp()
+  const files = await Promise.all(
+    [minuetScore, minuetPages].map(async (path) => ({
+      name: basename(path),
+      content: await readFile(path, 'base64'),
+    })),
+  )
+  const dropped = await page.evaluateHandle((contents) => {
+    const transfer = new DataTransfer()
+    for (const { name, content } of contents) {
+      const bytes = Uint8Array.from(atob(content), (letter) =>
+        letter.charCodeAt(0),
+      )
+      transfer.items.add(new File([bytes], name))
+    }
+    return transfer
+  }, files)
+  await page.dispatchEvent('body', 'drop', { dataTransfer: dropped })
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('an .omr file alone is told to need its .mxl file', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(minuetPages)
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'An .omr file holds only the pages. Its .mxl file, which holds the music, is needed too: choose both at once.',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('importing a PDF offers the scripts, and asks for a service only when unfolded', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  for (const [link, name, firstLine] of [
+    ['for Windows', 'convert.ps1', '<#'],
+    ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],
+  ] as const) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: link }).click(),
+    ])
+    assert.equal(download.suggestedFilename(), name)
+    const content = await readFile(await download.path(), 'utf8')
+    assert.equal(content.split('\n')[0], firstLine)
+  }
+  const address = page.getByLabel('Address')
+  assert.equal(await address.isVisible(), false)
+  await page.getByText('Use an import service instead').click()
+  assert.equal(await address.isVisible(), true)
   assert.deepEqual(errors, [])
 })

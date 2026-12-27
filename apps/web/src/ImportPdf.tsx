@@ -1,6 +1,8 @@
 import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
 import type { JobStatus, OmrClient } from '@gakufu/omr-client'
 import { useEffect, useRef, useState } from 'react'
+import convertPs1 from '../../../tools/pdf-to-score/convert.ps1?url&no-inline'
+import convertSh from '../../../tools/pdf-to-score/convert.sh?url&no-inline'
 import { newId, saveScore, saveSource } from './db.ts'
 import {
   importClient,
@@ -8,6 +10,7 @@ import {
   setImportService,
   type ImportService,
 } from './importService.ts'
+import { tiedToPages } from './source.ts'
 
 const POLL_MS = 1000
 const POLL_RETRIES = 5
@@ -22,9 +25,69 @@ function progress(status: JobStatus | undefined): string {
   return `Reading the music: page ${status.pagesDone + 1}${of}…`
 }
 
+// The two ways to turn a PDF into a score: a script that runs on her own
+// computer, which works wherever the app is served from, and the import
+// service, for someone who runs one.
+export function ImportPdf(props: {
+  onImported: (id: string, report: ImportReport) => void
+  onChooseFiles: () => void
+}) {
+  return (
+    <section className="import-pdf" aria-label="Import a PDF">
+      <p>
+        Your own computer turns the PDF into a score, with a script that runs
+        Audiveris, a free program that reads printed music. The PDF isn't sent
+        anywhere.
+      </p>
+      <ol>
+        <li>
+          Download the script:{' '}
+          <a href={convertPs1} download="convert.ps1">
+            for Windows
+          </a>{' '}
+          or{' '}
+          <a href={convertSh} download="convert.sh">
+            for Mac, Linux, or WSL
+          </a>
+          .
+        </li>
+        <li>
+          Run it on your PDF. With both in Downloads, and a PDF named song.pdf:
+          <dl>
+            <dt>Windows, in PowerShell</dt>
+            <dd>
+              <code>cd ~\Downloads</code>
+              <code>
+                powershell -ExecutionPolicy Bypass -File convert.ps1 song.pdf
+              </code>
+            </dd>
+            <dt>Mac, Linux, or WSL, in a terminal</dt>
+            <dd>
+              <code>cd ~/Downloads</code>
+              <code>sh convert.sh song.pdf</code>
+            </dd>
+          </dl>
+          The first time, it downloads Audiveris: 100 to 165 MB in all.
+        </li>
+        <li>
+          It leaves song.mxl and song.omr beside the PDF.{' '}
+          <button type="button" onClick={props.onChooseFiles}>
+            Open both files
+          </button>{' '}
+          at once, or drop them on this page.
+        </li>
+      </ol>
+      <details>
+        <summary>Use an import service instead</summary>
+        <ServiceImport onImported={props.onImported} />
+      </details>
+    </section>
+  )
+}
+
 // Sends a PDF or a picture of sheet music to the import service, waits
 // for it to be read, and saves the score with the pages it came from.
-export function ImportPdf(props: {
+function ServiceImport(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [service, setService] = useState(importService)
@@ -95,14 +158,10 @@ export function ImportPdf(props: {
       const xml = readMxl(await client.result(id))
       const { score, report } = importMusicXml(xml, newId())
       const fallback = file.name.replace(/\.[^.]+$/, '')
-      const recognized = {
+      const recognized = tiedToPages({
         ...score,
         title: score.title.trim() || fallback,
-        measures: score.measures.map((meta, index) => ({
-          ...meta,
-          recognized: index,
-        })),
-      }
+      })
       await saveScore(recognized)
       await keepPages(client, id, recognized.id)
       if (cancelled.current) return
@@ -150,8 +209,7 @@ export function ImportPdf(props: {
         }}
       >
         <p>
-          Reading a PDF needs Gakufu's import service running on your own
-          computer. Enter its address and its token.
+          If you run Gakufu's import service, enter its address and its token.
         </p>
         <label>
           Address

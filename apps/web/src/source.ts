@@ -84,6 +84,18 @@ export function markChecked(recognized: number): void {
   saveChecked(current.id, checked).catch(saveFailed)
 }
 
+// A score just read from pages, with each measure tied to its place on
+// them, which it keeps when measures are added or removed around it.
+export function tiedToPages(score: Score): Score {
+  return {
+    ...score,
+    measures: score.measures.map((meta, index) => ({
+      ...meta,
+      recognized: index,
+    })),
+  }
+}
+
 export function boxesOf(source: Source): MeasureBox[] {
   return source.layout.pages.flatMap((page) => page.measures)
 }
