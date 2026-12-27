@@ -41,6 +41,9 @@ export type PartSetup = {
   part: Part
   // The numbers in the file of the staves that are kept, top first.
   staffNumbers: number[]
+  // Those of its tablature staves, when it is a guitar part with a staff of
+  // notation too.
+  tabStaffNumbers: number[]
   // How far notes sound from where they are written, until a `transpose`
   // element says otherwise.
   transposition: Interval
@@ -137,13 +140,7 @@ export function setUpPart(
     reporter.changed(`The part ${shown}, now a ${instrument} part`, 0)
   }
 
-  // The tablature is lost unless the notation carries it too.
-  const hasFrets = descendants(part, 'note').some(
-    (note) =>
-      staffNumbers.includes(childNumber(note, 'staff') ?? 1) &&
-      descendants(note, 'fret').length > 0,
-  )
-  if (tabStaves.size > 0 && !hasFrets) {
+  if (tabStaves.size > 0 && instrument !== 'guitar') {
     reporter.dropped('Tablature staves', 0, tabStaves.size)
   }
 
@@ -157,6 +154,8 @@ export function setUpPart(
   const setup: PartSetup = {
     part: { instrument, staves: [] },
     staffNumbers,
+    tabStaffNumbers:
+      instrument === 'guitar' && !isOnlyTab ? [...tabStaves] : [],
     transposition: isOctaveUnsaid ? OCTAVE_DOWN : AS_WRITTEN,
     writtenKeys: descendants(part, 'key').flatMap((key) => {
       const signature = readKey(key)
@@ -169,6 +168,7 @@ export function setUpPart(
       .map((element) => toNumber(element.text))
       .find((fret) => fret !== undefined)
     if (capo) setup.part.capo = capo
+    if (tabStaves.size > 0) setup.part.showTab = true
   }
   if (instrument === 'recorder') {
     const sounds = description

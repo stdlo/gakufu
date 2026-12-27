@@ -15,6 +15,8 @@ import {
   setClef,
   setLyric,
   writeMxl,
+  type Part,
+  type Score,
 } from '../src/index.ts'
 
 const FIRST = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
@@ -79,6 +81,84 @@ test('a guitar part under a plain treble clef is not moved', () => {
   )
   const again = importMusicXml(exportMusicXml(score), score.id).score
   assert.deepEqual(again.parts[0]?.staves, score.parts[0]?.staves)
+})
+
+describe('a guitar part survives export and import', () => {
+  const study = guitarStudy()
+  const setGuitar = (settings: Partial<Part>): Score => ({
+    ...study,
+    parts: study.parts.map((part) => ({ ...part, ...settings })),
+  })
+  const bareNotes = guitarStudy()
+  for (const { staves } of bareNotes.parts) {
+    for (const { measures } of staves) {
+      for (const event of measures.flatMap((m) => m.voices[0]?.events ?? [])) {
+        event.notes = event.notes.map(({ step, alter, octave }) => ({
+          step,
+          alter,
+          octave,
+        }))
+      }
+    }
+  }
+  const DROP_D = [38, 45, 50, 55, 59, 64]
+  for (const [name, score] of [
+    ['with tablature', study],
+    ['with tablature and no places on the neck of its own', bareNotes],
+    ['with a capo', setGuitar({ capo: 3 })],
+    ['in drop D', setGuitar({ tuning: DROP_D })],
+    ['with four strings', setGuitar({ tuning: [28, 33, 38, 43] })],
+  ] as const) {
+    test(name, () => {
+      const again = importMusicXml(exportMusicXml(score), score.id)
+      assert.deepEqual(again.score, score)
+      assert.deepEqual(again.report.items, [])
+    })
+  }
+})
+
+test('tablature is exported as a staff with its strings and frets', () => {
+  const compact = exportMusicXml(guitarStudy()).replace(/>\s+</g, '><')
+  assert.match(compact, /<staves>2<\/staves>/)
+  assert.match(
+    compact,
+    /<clef number="2"><sign>TAB<\/sign><line>5<\/line><\/clef>/,
+  )
+  assert.match(
+    compact,
+    /<staff-details number="2"><staff-lines>6<\/staff-lines><staff-tuning/,
+  )
+  assert.match(
+    compact,
+    new RegExp(
+      '<voice>3</voice><type>eighth</type><staff>2</staff><notations>' +
+        '<technical><string>5</string><fret>0</fret></technical></notations>',
+    ),
+  )
+})
+
+test('a recorder keeps its size, and its fingering system is left out', () => {
+  const score = newScore({
+    id: 'id',
+    title: 'Recorder',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const german: Score = {
+    ...score,
+    parts: score.parts.map((part) => ({
+      ...part,
+      recorder: { size: 'alto', system: 'german' },
+    })),
+  }
+  const xml = exportMusicXml(german)
+  assert.doesNotMatch(xml, /german/i)
+  assert.deepEqual(importMusicXml(xml, 'id').score.parts[0]?.recorder, {
+    size: 'alto',
+    system: 'baroque',
+  })
 })
 
 test('syllables are exported by their place in the word', () => {

@@ -10,6 +10,7 @@ import type {
   MeasureMeta,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
+import type { TabPosition } from '../staff.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
 import type { Reporter } from './report.ts'
 
@@ -36,10 +37,15 @@ export type Marking = {
   | { field: 'chordSymbol'; value: string }
 )
 
+// Where a tablature staff has a note, at its sounding pitch.
+export type FrettedNote = TabPosition & { start: number; midi: number }
+
 export type RawMeasure = {
   // The events of each kept staff, all its voices together.
   staves: RawEvent[][]
   markings: Marking[]
+  // The notes of the part's tablature staves.
+  fretted: FrettedNote[]
   // Each staff's clef, where it is set.
   clefs: (Clef | undefined)[]
   // What this part says about the measure for every part.
@@ -67,6 +73,8 @@ export type PartReader = RawPart & {
   length: ScoreLength
   isGuitar: boolean
   staffNumbers: number[]
+  // The tablature staves, which are not kept as staves of their own.
+  tabStaffNumbers: number[]
   writtenKeys: KeySignature[]
   transposition: Interval
   ticksPerDivision: number

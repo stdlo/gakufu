@@ -1,13 +1,17 @@
 // A score as a MusicXML 4.0 document.
 
-import type {
-  Clef,
-  KeySignature,
-  MeasureMeta,
-  Part,
-  Score,
-  TimeSignature,
+import {
+  STANDARD_GUITAR_TUNING,
+  type Clef,
+  type Event,
+  type KeySignature,
+  type MeasureMeta,
+  type Part,
+  type Score,
+  type Staff,
+  type TimeSignature,
 } from '../model.ts'
+import { tabPositions } from '../staff.ts'
 import { TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
 import { MAX_VOICES } from '../write.ts'
 import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
@@ -39,6 +43,9 @@ function partId(index: number): string {
   return `P${index + 1}`
 }
 
+// A recorder's size is in its name and sound. Whether it is fingered the
+// baroque or the German way is left out: MusicXML has no place for it, and
+// an import takes a recorder for a baroque one.
 function describePart(part: Part, index: number): XmlElement {
   const { name, sound, program } = instrumentOf(part)
   const instrument = { id: `${partId(index)}-I1` }
@@ -81,7 +88,8 @@ function instrumentOf(part: Part): {
 }
 
 function writePart(score: Score, part: Part, index: number): XmlElement {
-  const lines = part.staves.map(() =>
+  const staves = [...part.staves, ...tabStaves(part)]
+  const lines = staves.map(() =>
     Array.from({ length: MAX_VOICES }, newVoiceLine),
   )
   const firstNumber = score.measures[0]?.pickup ? 0 : 1
@@ -97,7 +105,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
         ...(index === 0 ? tempoMark(meta) : []),
-        ...writeStaves(part, measure, lines),
+        ...writeStaves(staves, measure, lines),
         ...endBarline(score, measure),
       ])
     }),
@@ -107,13 +115,13 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
 // The staves of a measure one after another, voice by voice, going back
 // to the start of the measure before each voice after the first.
 function writeStaves(
-  part: Part,
+  staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
 ): XmlElement[] {
   const written: XmlElement[] = []
   let position = 0
-  part.staves.forEach((staff, staffIndex) => {
+  staves.forEach((staff, staffIndex) => {
     lines[staffIndex]?.forEach((line, voiceIndex) => {
       const voice = staff.measures[measure]?.voices[voiceIndex] ?? {
         events: [],
@@ -169,8 +177,9 @@ function measureAttributes(
       ]),
     )
   }
-  if (isFirst && part.staves.length > 1) {
-    content.push(element('staves', {}, part.staves.length))
+  const staffCount = part.staves.length + (hasTabStaff(part) ? 1 : 0)
+  if (isFirst && staffCount > 1) {
+    content.push(element('staves', {}, staffCount))
   }
   part.staves.forEach((staff, index) => {
     const clef = staff.measures[measure]?.clef
@@ -179,7 +188,8 @@ function measureAttributes(
     }
   })
   if (isFirst && part.instrument === 'guitar') {
-    content.push(...guitarAttributes(part))
+    if (hasTabStaff(part)) content.push(tabClef(staffCount))
+    content.push(...guitarAttributes(part, staffCount))
   }
   return content.length > 0 ? [element('attributes', {}, content)] : []
 }
@@ -193,13 +203,51 @@ function clefElement(clef: Clef, staff: number): XmlElement {
   ])
 }
 
-function guitarAttributes(part: Part): XmlElement[] {
+function hasTabStaff(part: Part): boolean {
+  return part.instrument === 'guitar' && part.showTab === true
+}
+
+// A guitar's tablature as one more staff, with the same notes and where
+// each is played: MusicXML has no setting for it, and other programs show
+// it so. What is written around the notes stays on the staff above.
+function tabStaves(part: Part): Staff[] {
+  if (!hasTabStaff(part)) return []
+  const { tuning = STANDARD_GUITAR_TUNING, capo } = part
+  const onNeck = ({ duration, notes }: Event): Event => {
+    const positions = tabPositions(notes, tuning, capo)
+    return {
+      duration,
+      notes: notes.map((note, i) => ({ ...note, ...positions[i] })),
+    }
+  }
+  return part.staves.map(({ measures }) => ({
+    measures: measures.map(({ clef, voices }) => ({
+      clef,
+      voices: voices.map(({ events }) => ({ events: events.map(onNeck) })),
+    })),
+  }))
+}
+
+function tabClef(staff: number): XmlElement {
+  return element('clef', { number: String(staff) }, [
+    element('sign', {}, 'TAB'),
+    element('line', {}, 5),
+  ])
+}
+
+function guitarAttributes(part: Part, staff: number): XmlElement[] {
   const written: XmlElement[] = []
+  const strings = part.tuning ?? STANDARD_GUITAR_TUNING
   const details = [
+    ...(hasTabStaff(part) ? [element('staff-lines', {}, strings.length)] : []),
     ...(part.tuning ?? []).map((midi, index) => openString(midi, index + 1)),
     ...(part.capo ? [element('capo', {}, part.capo)] : []),
   ]
-  if (details.length > 0) written.push(element('staff-details', {}, details))
+  if (details.length > 0) {
+    // These belong to the last staff, which is the tablature if there is one.
+    const number = String(staff)
+    written.push(element('staff-details', { number }, details))
+  }
   const hasOctaveClef = part.staves.some((staff) =>
     staff.measures.some((measure) => measure.clef === 'treble8vb'),
   )

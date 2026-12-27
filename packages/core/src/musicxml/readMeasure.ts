@@ -264,6 +264,7 @@ export function emptyRawMeasure(staves: number): RawMeasure {
   return {
     staves: Array.from({ length: staves }, () => []),
     markings: [],
+    fretted: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},
     repeatTimes: undefined,

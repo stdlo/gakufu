@@ -16,6 +16,7 @@ import { setUpPart } from './partSetup.ts'
 import type { PartReader, RawMeasure } from './rawPart.ts'
 import { emptyRawMeasure, readMeasure } from './readMeasure.ts'
 import { createReporter, type ImportReport, type Reporter } from './report.ts'
+import { applyTablature } from './tablature.ts'
 import {
   child,
   childrenNamed,
@@ -100,6 +101,7 @@ function importPart(
     length,
     isGuitar: setup.part.instrument === 'guitar',
     staffNumbers: setup.staffNumbers,
+    tabStaffNumbers: setup.tabStaffNumbers,
     writtenKeys: setup.writtenKeys,
     transposition: setup.transposition,
     ticksPerDivision: TICKS_PER_QUARTER,
@@ -113,6 +115,9 @@ function importPart(
   childrenNamed(element, 'measure').forEach((measure, index) => {
     readMeasure(reader, measure, index)
   })
+  if (setup.tabStaffNumbers.length > 0) {
+    applyTablature(setup.part, reader.measures, reporter)
+  }
   return {
     part: {
       ...setup.part,

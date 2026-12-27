@@ -111,28 +111,57 @@ describe('importing a guitar part', () => {
     assert.deepEqual(importMusicXml(exportMusicXml(score), 'id').score, score)
   })
 
-  test('leaves out a tablature staff that doubles the notes', () => {
+  // A quarter note C on the staff, and what the tablature staff has.
+  function withTablature(onTab: string): string {
     const attributes = PLAIN_ATTRIBUTES.replace(
       '</attributes>',
       '<staves>2</staves><clef number="2"><sign>TAB</sign><line>5</line>' +
         '</clef></attributes>',
     )
-    const onTab = '<staff>2</staff>'
+    return document(
+      'Guitar',
+      attributes +
+        quarter('C') +
+        '<backup><duration>4</duration></backup>' +
+        onTab,
+    )
+  }
+
+  function onTab(step: string, string: number, fret: number): string {
+    return quarter(
+      step,
+      '<staff>2</staff><notations><technical>' +
+        `<string>${string}</string><fret>${fret}</fret>` +
+        '</technical></notations>',
+      '5',
+    )
+  }
+
+  test('shows tablature for a tablature staff, its notes read once', () => {
     const { score, report } = importMusicXml(
-      document(
-        'Guitar',
-        attributes +
-          quarter('C') +
-          '<backup><duration>4</duration></backup>' +
-          quarter('C', onTab, '5'),
-      ),
+      withTablature(onTab('C', 5, 3)),
       'id',
     )
     assert.equal(score.parts[0]?.staves.length, 1)
-    assert.deepEqual(voicesAt(score, 0), [['C3']])
+    assert.equal(score.parts[0]?.showTab, true)
+    assert.deepEqual(eventAt(score, FIRST).notes, [
+      { step: 'C', alter: 0, octave: 3 },
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test('takes a place on the neck from the tablature staff', () => {
+    const { score } = importMusicXml(withTablature(onTab('C', 6, 8)), 'id')
+    assert.deepEqual(eventAt(score, FIRST).notes, [
+      { step: 'C', alter: 0, octave: 3, string: 6, fret: 8 },
+    ])
+  })
+
+  test('reports tablature the staff above does not have', () => {
+    const { report } = importMusicXml(withTablature(onTab('D', 4, 0)), 'id')
     assert.deepEqual(report.items, [
       {
-        what: 'Tablature staves',
+        what: 'Tablature that is not on the staff above it',
         outcome: 'dropped',
         count: 1,
         firstMeasure: 0,

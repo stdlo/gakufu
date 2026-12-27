@@ -1,6 +1,13 @@
 // Reads one `note` element into the measure being read.
 
-import type { Articulation, Duration, Event, Note, Tuplet } from '../model.ts'
+import type {
+  Articulation,
+  Duration,
+  Event,
+  Note,
+  Pitch,
+  Tuplet,
+} from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
 import { midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
@@ -18,6 +25,7 @@ import {
   readDots,
   readPitch,
   valueLasting,
+  wholeAlter,
 } from './readValues.ts'
 import { elementName } from './report.ts'
 import {
@@ -128,9 +136,15 @@ function placeNote(
   durations: Duration[],
 ): RawEvent | undefined {
   const { reporter } = reader.part
-  const staff = staffIndex(reader.part, childNumber(element, 'staff'))
+  const staffNumber = childNumber(element, 'staff')
+  const staff = staffIndex(reader.part, staffNumber)
   const events = staff === undefined ? undefined : reader.raw.staves[staff]
-  if (!events) return undefined
+  if (!events) {
+    if (reader.part.tabStaffNumbers.includes(staffNumber ?? 1)) {
+      readFrettedNote(reader, element)
+    }
+    return undefined
+  }
   if (hasChild(element, 'cue')) {
     reporter.dropped('Cue notes', reader.index)
     return undefined
@@ -169,6 +183,18 @@ function placeNote(
   return raw
 }
 
+function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
+  const pitch = readSoundingPitch(reader, element)
+  const { string, fret } = readNeckPosition(element)
+  if (!pitch || string === undefined || fret === undefined) return
+  reader.raw.fretted.push({
+    start: reader.lastStart,
+    midi: midiNumber(pitch),
+    string,
+    fret,
+  })
+}
+
 function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {
   for (const note of notes) {
     const isDouble = event.notes.some(
@@ -191,17 +217,17 @@ function readPitchedNote(
   reader: MeasureReader,
   element: XmlElement,
 ): Note | undefined {
-  const { reporter, transposition, isGuitar } = reader.part
-  const pitchElement = child(element, 'pitch')
-  const written = pitchElement && readPitch(pitchElement)
-  if (!written) return undefined
-  if ((childNumber(pitchElement, 'alter') ?? 0) !== written.alter) {
+  const { reporter, isGuitar } = reader.part
+  const pitch = readSoundingPitch(reader, element)
+  if (!pitch) return undefined
+  const alter = childNumber(child(element, 'pitch'), 'alter') ?? 0
+  if (alter !== wholeAlter(alter)) {
     reporter.changed(
       'Quarter tones and triple accidentals, now the nearest note',
       reader.index,
     )
   }
-  const note: Note = transposePitch(written, transposition)
+  const note: Note = pitch
   const notations = childrenNamed(element, 'notations')
   const ties = [
     ...childrenNamed(element, 'tie'),
@@ -210,22 +236,39 @@ function readPitchedNote(
   if (ties.some((tie) => tie.attributes['type'] === 'start')) {
     note.tieToNext = true
   }
-  const technical = notations.flatMap((notation) =>
-    childrenNamed(notation, 'technical'),
-  )
-  for (const mark of technical) {
-    const string = childNumber(mark, 'string')
-    const fret = childNumber(mark, 'fret')
-    if (!isGuitar) {
-      if (string !== undefined || fret !== undefined) {
-        reporter.dropped('String and fret numbers', reader.index)
-      }
-      continue
-    }
+  const { string, fret } = readNeckPosition(element)
+  if (isGuitar) {
     if (string !== undefined) note.string = string
     if (fret !== undefined) note.fret = fret
+  } else if (string !== undefined || fret !== undefined) {
+    reporter.dropped('String and fret numbers', reader.index)
   }
   return note
+}
+
+// The pitch a note sounds at, or undefined when it has none that an
+// instrument can play.
+function readSoundingPitch(
+  { part }: MeasureReader,
+  element: XmlElement,
+): Pitch | undefined {
+  const pitchElement = child(element, 'pitch')
+  const written = pitchElement && readPitch(pitchElement)
+  return written && transposePitch(written, part.transposition)
+}
+
+function readNeckPosition(element: XmlElement): {
+  string: number | undefined
+  fret: number | undefined
+} {
+  const technical = childrenNamed(element, 'notations').flatMap((notation) =>
+    childrenNamed(notation, 'technical'),
+  )
+  const last = (name: string) =>
+    technical
+      .map((mark) => childNumber(mark, name))
+      .findLast((number) => number !== undefined)
+  return { string: last('string'), fret: last('fret') }
 }
 
 // Slurs are paired by their number, in the order of the file: a slur that
