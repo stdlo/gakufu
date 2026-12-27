@@ -1,28 +1,78 @@
 # The import service
 
-**The Dockerfile has never been built.** There was no container runtime where it was written, so its steps were only tried one by one outside a container. The service itself ran there against the real Audiveris 5.11.0.
+**The Dockerfile has never been built whole, and nothing here has run under Podman or Docker.** What has been tried, on an aarch64 machine:
+
+- Every step but `apt-get` was built with Buildah. That machine's network blocks `apt-get`, so the build borrowed a `curl`, and took `libatomic1` from the Node image.
+- That image's start command, run as the image's user with only `/work`, `/tmp`, and its home writable, imported two PDFs. The machine can't give a file to another user, so whether the build leaves `/work` to the image's user is untested.
+- For x86_64, the engine read a PDF and Node started, both under an emulator.
+- `compose.yaml` was only checked for errors.
 
 A small HTTP service that turns a PDF or a picture of printed sheet music into MusicXML with [Audiveris](https://github.com/Audiveris/audiveris). The app calls it through `packages/omr-client`, whose `contract.ts` holds what it answers.
 
 ## Run it on a home PC
 
-From the repo's root, on an x86_64 PC with Docker:
+It needs Podman with a compose provider, or Docker, on an x86_64 or aarch64 PC, and Node 26 and pnpm to build the web app. From the repo's root:
 
 ```sh
-docker build -f services/omr/Dockerfile -t gakufu-omr .
+pnpm install --frozen-lockfile
 pnpm --filter @gakufu/web build
-docker run -d --name gakufu-omr --restart unless-stopped \
-  -p 8717:8717 \
-  -e OMR_TOKEN="$(cat omr-token.txt)" \
-  -e OMR_WEB_ROOT=/web -v "$PWD/apps/web/dist:/web:ro" \
-  gakufu-omr
+echo "OMR_TOKEN=$(openssl rand -hex 32)" > services/omr/.env
+chmod 600 services/omr/.env
+podman compose -f services/omr/compose.yaml up --build -d
 ```
 
-`omr-token.txt` stands for wherever you keep a long random text of your own, such as `openssl rand -hex 32` prints. Keep it out of the repo.
+With Docker, the last line starts with `docker` instead. Git and the image build both ignore `services/omr/.env`; the token in it is the one to give the app.
 
-Give the container about 5 GB of memory: the engine may take 4.
+Then `curl http://localhost:8717/health` answers with the engine's version, and the app is at `http://<the PC's name>:8717`.
+
+The container may use 5 GB of memory, of which the engine may take 4. On a Mac, the Podman machine must have that much: `podman machine set --memory 6144`, while it is stopped.
 
 One import runs at a time, and one that takes longer than 30 minutes is stopped.
+
+### On NixOS
+
+This module has been evaluated, but never run. It runs the image as a system service, so root's Podman has to hold the image. Build the web app and write the token's file as above, then, from the repo's root:
+
+```sh
+sudo podman build -f services/omr/Dockerfile -t gakufu-omr .
+cp services/omr/.env ~/.gakufu-omr.env
+```
+
+Add this beside the other containers, with the server's own address on the home network in place of `192.168.1.10`, and the paths of the token's file and of this repo in place of those under `/home/lo`:
+
+```nix
+{ pkgs, lib, config, ... }:
+{
+  imports = [
+    ./podman.nix
+  ];
+  virtualisation.oci-containers.containers."gakufu-omr" = {
+    image = "localhost/gakufu-omr:latest";
+    pull = "never";
+    # In quotes, so that Nix never copies the token into its store.
+    environmentFiles = [
+      "/home/lo/.gakufu-omr.env"
+    ];
+    environment = {
+      "OMR_WEB_ROOT" = "/web";
+    };
+    volumes = [
+      "/home/lo/git/gakufu/apps/web/dist:/web:ro"
+    ];
+    # The NixOS firewall doesn't filter what Podman forwards to a container, so
+    # the address is what keeps this port on the home network.
+    ports = [
+      "192.168.1.10:8717:8717/tcp"
+    ];
+    log-driver = "journald";
+    extraOptions = [
+      "--memory=5g"
+    ];
+  };
+}
+```
+
+After a new build of the image, `sudo systemctl restart podman-gakufu-omr` starts it.
 
 ## Point the app at it
 

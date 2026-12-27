@@ -1,0 +1,18 @@
+# Builds and runs the import service, and serves the built web app from it.
+services:
+  gakufu-omr:
+    build:
+      context: ../..
+      dockerfile: services/omr/Dockerfile
+    image: gakufu-omr
+    # Holds OMR_TOKEN.
+    env_file: .env
+    environment:
+      OMR_WEB_ROOT: /web
+    ports:
+      - '8717:8717'
+    volumes:
+      - ../../apps/web/dist:/web:ro
+    # The engine may take 4 GB.
+    mem_limit: 5g
+    restart: unless-stopped
