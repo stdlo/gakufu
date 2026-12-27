@@ -1,6 +1,7 @@
 import type {
   Duration,
   DurationBase,
+  Score,
   TimeSignature,
   Tuplet,
   Voice,
@@ -117,4 +118,20 @@ export function voiceFullness(voice: Voice, time: TimeSignature): Fullness {
   const whole = measureTicks(time)
   if (ticks === whole) return 'full'
   return ticks < whole ? 'under' : 'over'
+}
+
+// The measures in which some voice doesn't add up to the time signature:
+// the surest sign of a mistake after an import. A pickup may be short.
+export function unevenMeasures(score: Score): number[] {
+  return score.measures.flatMap((meta, index) => {
+    const uneven = score.parts.some((part) =>
+      part.staves.some((staff) =>
+        (staff.measures[index]?.voices ?? []).some((voice) => {
+          const fullness = voiceFullness(voice, meta.time)
+          return fullness === 'over' || (fullness === 'under' && !meta.pickup)
+        }),
+      ),
+    )
+    return uneven ? [index] : []
+  })
 }

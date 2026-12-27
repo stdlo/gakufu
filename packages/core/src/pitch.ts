@@ -109,8 +109,9 @@ function respelled(interval: Interval, direction: 1 | -1): Interval {
 
 // The interval that moves a key by a number of semitones and lands on the
 // key with the fewest sharps or flats: C major up one semitone goes to D
-// flat (five flats), not C sharp (seven sharps). A tie goes to sharps on
-// the way up and flats on the way down.
+// flat (five flats), not C sharp (seven sharps). A tie stays on the
+// key's own side, sharps or flats; from a key with neither it goes to
+// sharps on the way up and flats on the way down.
 export function intervalForSemitones(
   semitones: number,
   key: KeySignature,
@@ -120,7 +121,7 @@ export function intervalForSemitones(
     steps: candidate,
     semitones,
   }))
-  const preferSharps = semitones >= 0
+  const preferSharps = key.fifths === 0 ? semitones >= 0 : key.fifths > 0
   let best: Interval | undefined
   let bestFifths = Infinity
   for (const candidate of candidates) {
@@ -170,20 +171,34 @@ export const ACCIDENTAL_TEXT: Record<Alter, string> = {
   '2': '##',
 }
 
-// The note a text such as "F#m7" starts with, in octave 4, and how many
-// characters name it.
+const ACCIDENTALS: [string, Alter][] = [
+  ['##', 2],
+  ['bb', -2],
+  ['#', 1],
+  ['b', -1],
+  ['♯', 1],
+  ['♭', -1],
+]
+
+// The note name a text starts with, such as the "F#" of "F#m7", as a
+// pitch in octave 4, and how many characters it took.
 export function parsePitchClass(
   text: string,
 ): { pitch: Pitch; length: number } | undefined {
-  const match = /^([A-G])(##|bb|#|b)?/.exec(text)
-  const step = STEPS.find((candidate) => candidate === match?.[1])
-  if (!match || !step) return undefined
-  const alter =
-    ([-2, -1, 0, 1, 2] as const).find(
-      (candidate) => ACCIDENTAL_TEXT[candidate] === (match[2] ?? ''),
-    ) ?? 0
-  return { pitch: { step, alter, octave: 4 }, length: match[0].length }
+  const step = STEPS.find((candidate) => text.startsWith(candidate))
+  if (!step) return undefined
+  const sign = ACCIDENTALS.find(([symbol]) => text.startsWith(symbol, 1))
+  return {
+    pitch: { step, alter: sign?.[1] ?? 0, octave: 4 },
+    length: 1 + (sign?.[0].length ?? 0),
+  }
 }
+
+// What may follow a chord's root: "m7", "maj7", "sus4", "7b9", "6/9",
+// "(add9)". Text that isn't made of these, such as the "ine" of "Fine",
+// is not a chord.
+const CHORD_QUALITY =
+  /^(maj|min|dim|aug|sus|add|alt|omit|no|[mM+°øoΔ\-]|[#b♯♭]|\d|[()/,]|\s)*$/
 
 function transposePitchClass(text: string, interval: Interval): string {
   const parsed = parsePitchClass(text)
@@ -198,9 +213,14 @@ export function transposeChordSymbol(
   symbol: string,
   interval: Interval,
 ): string {
-  const [chord = '', bass] = symbol.split('/')
+  // The part after the last slash is a bass note when it is a note name
+  // and nothing else; in "C6/9" it is part of the chord.
+  const slash = symbol.lastIndexOf('/')
+  const bassText = slash === -1 ? '' : symbol.slice(slash + 1)
+  const hasBass = parsePitchClass(bassText)?.length === bassText.length
+  const chord = hasBass ? symbol.slice(0, slash) : symbol
+  const root = parsePitchClass(chord)
+  if (!root || !CHORD_QUALITY.test(chord.slice(root.length))) return symbol
   const moved = transposePitchClass(chord, interval)
-  return bass === undefined
-    ? moved
-    : `${moved}/${transposePitchClass(bass, interval)}`
+  return hasBass ? `${moved}/${transposePitchClass(bassText, interval)}` : moved
 }

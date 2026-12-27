@@ -16,6 +16,7 @@ import {
   type Voice,
   type VoiceRef,
 } from './model.ts'
+import { repairVoice } from './repair.ts'
 import { durationTicks, eventStarts, measureTicks, splitSpan } from './ticks.ts'
 
 // Where the next event will be written: a tick in one voice of one
@@ -24,6 +25,11 @@ import { durationTicks, eventStarts, measureTicks, splitSpan } from './ticks.ts'
 export type Cursor = VoiceRef & { tick: number }
 
 export const MAX_VOICES = 2
+
+// Thrown when what is asked can't be written without moving the notes
+// after it: a length that doesn't fit the tuplet it lands in, or a
+// tuplet that would cross a barline. The score is left as it was.
+export class WriteRefused extends Error {}
 
 export function rest(duration: Duration): Event {
   return { duration, notes: [] }
@@ -101,7 +107,7 @@ export function fillerRests(
 
 // Puts events into a voice from a tick on, in place of what was there.
 // The tick is the start of an event, inside a rest, or at or past the
-// voice's end.
+// voice's end. Every event after what is replaced keeps its place.
 function overwrite(
   voice: Draft<Voice>,
   tick: number,
@@ -112,7 +118,11 @@ function overwrite(
   const startOf = (index: number) => starts[index] ?? 0
   const end = startOf(voice.events.length)
   if (tick >= end) {
-    voice.events.push(...restsFor(end, tick - end), ...events)
+    const gap = splitSpan(end, tick - end)
+    if (gap.remainder > 0) {
+      throw new WriteRefused('The voice ends inside a tuplet')
+    }
+    voice.events.push(...gap.durations.map(rest), ...events)
     return
   }
   // The event the tick is in, and rests for the part of it before the
@@ -131,15 +141,16 @@ function overwrite(
   const tuplet = sharedTuplet([...events, ...removed])
   // When what is left can't be written as rests (the cut fell inside a
   // tuplet), take in the events that follow until it can: that dissolves
-  // the tuplet group. If it never can, keep what fits of the first try.
+  // the tuplet group.
   const leftover = () => startOf(after) - (tick + length)
   let filler = fillerRests(tick + length, leftover(), tuplet)
-  const firstTry = { filler, after }
   while (filler.remainder > 0 && after < voice.events.length) {
     after += 1
     filler = fillerRests(tick + length, leftover(), undefined)
   }
-  if (filler.remainder > 0) ({ filler, after } = firstTry)
+  if (filler.remainder > 0) {
+    throw new WriteRefused('The length does not fit the tuplet it lands in')
+  }
   voice.events.splice(
     first,
     after - first,
@@ -179,11 +190,19 @@ export function tiedPieces(
   })
 }
 
+// How long a measure is for a voice being written: what its time
+// signature says, or for a pickup, as long as the voice already is.
+function barTicks(draft: Draft<Score>, cursor: Cursor): number {
+  const meta = measureMetaAt(draft, cursor.measure)
+  if (!meta.pickup) return measureTicks(meta.time)
+  return eventStarts(voiceFor(draft, cursor)).at(-1) ?? 0
+}
+
 // A cursor at or past the end of its measure moves to the start of the
 // next one. At the end of the score it stays, unless `extend` adds a
 // measure for it to move into.
 function settle(draft: Draft<Score>, cursor: Cursor, extend: boolean): Cursor {
-  const whole = measureTicks(measureMetaAt(draft, cursor.measure).time)
+  const whole = barTicks(draft, cursor)
   const voiceEnd = eventStarts(voiceFor(draft, cursor)).at(-1) ?? 0
   // Inside an over-full voice the cursor is past the barline and stays.
   if (cursor.tick < whole || cursor.tick < voiceEnd) return cursor
@@ -199,10 +218,13 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
   let cursor = settle(draft, at, true)
   let isStart = true
   while (remaining > 0) {
-    const whole = measureTicks(measureMetaAt(draft, cursor.measure).time)
-    const room = whole - cursor.tick
-    // Past the barline of an over-full measure nothing is carried over.
-    const length = room > 0 ? Math.min(remaining, room) : remaining
+    const room = barTicks(draft, cursor) - cursor.tick
+    const voiceEnd = eventStarts(voiceFor(draft, cursor)).at(-1) ?? 0
+    // A voice that already runs past its barline has no barline to cut
+    // at: what is written into it stays in one piece.
+    const isOverFull = voiceEnd > cursor.tick + room
+    const length =
+      room > 0 && !isOverFull ? Math.min(remaining, room) : remaining
     const isEnd = length === remaining
     const durations =
       isStart && isEnd
@@ -231,12 +253,17 @@ function writeTupletRun(draft: Draft<Score>, at: Cursor, run: Event[]): Cursor {
   const cursor = settle(draft, at, true)
   let length = 0
   for (const event of run) length += durationTicks(event.duration)
+  const room = barTicks(draft, cursor) - cursor.tick
+  if (room > 0 && length > room) {
+    throw new WriteRefused('A tuplet does not cross a barline')
+  }
   overwrite(voiceFor(draft, cursor), cursor.tick, length, run)
   return settle(draft, { ...cursor, tick: cursor.tick + length }, false)
 }
 
 // Writes events one after another from the cursor, and returns the score
-// with the cursor after the last of them.
+// with the cursor after the last of them. Throws `WriteRefused`, leaving
+// the score as it was, when they can't go in without moving later notes.
 export function writeEvents(
   score: Score,
   at: Cursor,
@@ -264,5 +291,5 @@ export function writeEvents(
       index = runEnd
     }
   })
-  return { score: written, cursor }
+  return { score: repairVoice(written, at), cursor }
 }

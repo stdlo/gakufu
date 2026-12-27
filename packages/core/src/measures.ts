@@ -12,6 +12,7 @@ import {
   type MeasureRef,
   type Part,
   type Score,
+  type StaffMeasure,
   type TimeSignature,
 } from './model.ts'
 import { emptyStaffMeasure } from './write.ts'
@@ -83,7 +84,8 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
 
 // Removes measures. A score keeps at least one: when every measure is
 // removed, one empty measure is left in the first one's time, key, and
-// clefs.
+// clefs. A tempo set in a removed measure carries on from the measure
+// that follows, unless that one sets its own.
 export function deleteMeasures(
   score: Score,
   from: number,
@@ -92,8 +94,11 @@ export function deleteMeasures(
   return produce(score, (draft) => {
     const first = measureMetaAt(draft, from)
     const kept = { time: { ...first.time }, key: { ...first.key } }
-    draft.measures.splice(from, count)
+    const removed = draft.measures.splice(from, count)
+    const tempo = removed.findLast((meta) => meta.tempo !== undefined)?.tempo
     if (draft.measures.length === 0) draft.measures.push(kept)
+    const following = draft.measures[from]
+    if (following && tempo !== undefined) following.tempo ??= tempo
     for (const part of draft.parts) {
       for (const staff of part.staves) {
         const clef = staff.measures[from]?.clef ?? 'treble'
@@ -119,8 +124,21 @@ function reach<T>(values: T[], from: number, same: (a: T, b: T) => boolean) {
   return end
 }
 
-// Sets the time signature from a measure on, up to the next change. The
-// notes stay as they are, so a measure may end up over or under full.
+function isEmpty(measure: StaffMeasure): boolean {
+  return measure.voices.every((voice) =>
+    voice.events.every(
+      (event) =>
+        event.notes.length === 0 &&
+        !event.chordSymbol &&
+        !event.dynamic &&
+        !event.lyrics,
+    ),
+  )
+}
+
+// Sets the time signature from a measure on, up to the next change. A
+// measure with nothing in it is refilled with rests of the new length;
+// one with notes keeps them, and may end up over or under full.
 export function setTime(
   score: Score,
   from: number,
@@ -133,6 +151,16 @@ export function setTime(
       (a, b) => a.beats === b.beats && a.beatType === b.beatType,
     )
     for (const meta of draft.measures.slice(from, end)) meta.time = { ...time }
+    for (const part of draft.parts) {
+      for (const staff of part.staves) {
+        for (let index = from; index < end; index += 1) {
+          const measure = staff.measures[index]
+          if (measure && isEmpty(measure)) {
+            staff.measures[index] = emptyStaffMeasure(measure.clef, time)
+          }
+        }
+      }
+    }
   })
 }
 

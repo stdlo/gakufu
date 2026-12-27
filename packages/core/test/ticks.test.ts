@@ -9,6 +9,7 @@ import {
   measureTicks,
   odeToJoy,
   splitSpan,
+  unevenMeasures,
   voiceFullness,
   type Event,
   type Score,
@@ -130,4 +131,19 @@ test('both sample scores fill every measure of every staff', () => {
   const study = guitarStudy()
   assert.equal(study.measures.length, 8)
   assert.equal(everyVoiceIsFull(study), true)
+})
+
+test('a measure is uneven when a voice is long, or short without being a pickup', () => {
+  const score = odeToJoy()
+  const staff = score.parts[0]?.staves[0]
+  const half: Event = { duration: { base: 'half', dots: 0 }, notes: [] }
+  if (!staff) throw new Error('The sample has no staff')
+  staff.measures[2] = { clef: 'treble', voices: [{ events: [half] }] }
+  staff.measures[5] = {
+    clef: 'treble',
+    voices: [{ events: [half, half, half] }],
+  }
+  staff.measures[0] = { clef: 'treble', voices: [{ events: [half] }] }
+  score.measures[0] = { ...measureMetaAt(score, 0), pickup: true }
+  assert.deepEqual(unevenMeasures(score), [2, 5])
 })

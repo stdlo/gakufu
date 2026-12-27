@@ -125,5 +125,25 @@ test('a chord symbol moves its root and its bass, and keeps the rest', () => {
   assert.equal(transposeChordSymbol('Am7', majorSecond), 'Bm7')
   assert.equal(transposeChordSymbol('F#m7/C#', majorSecond), 'G#m7/D#')
   assert.equal(transposeChordSymbol('Bbmaj7', majorSecond), 'Cmaj7')
+  assert.equal(transposeChordSymbol('C6/9/E', majorSecond), 'D6/9/F#')
+  assert.equal(transposeChordSymbol('C6/9', majorSecond), 'D6/9')
+  assert.equal(transposeChordSymbol('B♭7', majorSecond), 'C7')
+})
+
+test('text that names no chord is not transposed', () => {
+  const majorSecond = { steps: 1, semitones: 2 }
   assert.equal(transposeChordSymbol('N.C.', majorSecond), 'N.C.')
+  assert.equal(transposeChordSymbol('Fine', majorSecond), 'Fine')
+  assert.equal(
+    transposeChordSymbol('D.C. al Fine', majorSecond),
+    'D.C. al Fine',
+  )
+})
+
+test('a key with sharps moved down a semitone stays in sharps', () => {
+  const gMajor: KeySignature = { fifths: 1, mode: 'major' }
+  assert.deepEqual(intervalForSemitones(-1, gMajor), {
+    steps: -1,
+    semitones: -1,
+  })
 })

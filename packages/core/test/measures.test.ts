@@ -10,6 +10,7 @@ import {
   setMeasureMeta,
   setTime,
   voiceAt,
+  writeEvents,
   type Score,
 } from '../src/index.ts'
 
@@ -104,4 +105,29 @@ test('a repeat, an ending, and a tempo are set on a measure and removed', () => 
     key: { fifths: -1, mode: 'major' },
     tempo: 90,
   })
+})
+
+test('a new time signature refills empty measures and leaves notes alone', () => {
+  const withNote = writeEvents(
+    waltz(2),
+    { part: 0, staff: 0, measure: 1, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [{ step: 'C', alter: 0, octave: 5 }],
+      },
+    ],
+  ).score
+  const score = setTime(withNote, 0, { beats: 4, beatType: 4 })
+  const lengths = (measure: number) =>
+    voiceAt(score, { part: 0, staff: 0, measure, voice: 0 }).events.map(
+      (event) => event.duration.base,
+    )
+  assert.deepEqual(lengths(0), ['whole'])
+  assert.deepEqual(lengths(1), ['half', 'quarter'])
+})
+
+test('deleting the measure that set the tempo keeps the tempo', () => {
+  const score = deleteMeasures(odeToJoy(), 0, 1)
+  assert.equal(score.measures[0]?.tempo, 108)
 })

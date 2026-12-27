@@ -91,6 +91,10 @@ export type MeasureMeta = {
   // The passes through a repeat that play this measure: [1] under a first
   // ending, [2] under a second.
   ending?: number[]
+  // For a score recognized from a page: which measure of the recognition
+  // this one was, so it can still be found on the page after measures
+  // are added or removed around it.
+  recognized?: number
 }
 
 export type Score = {

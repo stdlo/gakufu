@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  deleteEvents,
+  eventAt,
   newScore,
+  setMeasureMeta,
+  setTime,
+  toggleSlur,
+  toggleTie,
   voiceAt,
   writeEvents,
+  WriteRefused,
   type Cursor,
   type Duration,
   type DurationBase,
@@ -193,4 +200,143 @@ test('writing returns a new score and leaves the old one as it was', () => {
     score.parts[0]?.staves[0]?.measures[1],
     before.parts[0]?.staves[0]?.measures[1],
   )
+})
+
+const TRIPLET_EIGHTH: Duration = {
+  base: 'eighth',
+  dots: 0,
+  tuplet: { actual: 3, normal: 2 },
+}
+
+function tripletGroup(): Event[] {
+  return [
+    { duration: TRIPLET_EIGHTH, notes: [{ step: 'G', alter: 0, octave: 4 }] },
+    { duration: TRIPLET_EIGHTH, notes: [] },
+    { duration: TRIPLET_EIGHTH, notes: [] },
+  ]
+}
+
+test('a length that does not fit its tuplet is refused, and nothing moves', () => {
+  const started = writeEvents(emptyScore(1), START, [
+    ...tripletGroup(),
+    note('quarter'),
+  ]).score
+  const secondSlot = { ...START, tick: 2240 }
+  assert.throws(
+    () => writeEvents(started, secondSlot, [note('eighth')]),
+    WriteRefused,
+  )
+  assert.deepEqual(describe(started, 0), [
+    'G:eighth3',
+    'r:eighth3',
+    'r:eighth3',
+    'C:quarter',
+    'r:half',
+  ])
+})
+
+test('a longer tuplet note takes two slots of its group exactly', () => {
+  const started = writeEvents(emptyScore(1), START, tripletGroup()).score
+  const tripletQuarter: Event = {
+    duration: { ...TRIPLET_EIGHTH, base: 'quarter' },
+    notes: [{ step: 'C', alter: 0, octave: 4 }],
+  }
+  const { score } = writeEvents(started, { ...START, tick: 2240 }, [
+    tripletQuarter,
+  ])
+  assert.deepEqual(describe(score, 0), [
+    'G:eighth3',
+    'C:quarter3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a tuplet group that would cross the barline is refused', () => {
+  const at = { ...START, tick: 23520 }
+  assert.throws(
+    () => writeEvents(emptyScore(2), at, tripletGroup()),
+    WriteRefused,
+  )
+})
+
+test('a note written into a voice that runs past its barline is not cut', () => {
+  const fiveFour = writeEvents(emptyScore(2, 5), START, [
+    note('quarter'),
+    note('quarter'),
+    note('quarter'),
+    note('quarter'),
+    note('quarter'),
+  ]).score
+  const overFull = setTime(fiveFour, 0, { beats: 4, beatType: 4 })
+  const { score } = writeEvents(overFull, { ...START, tick: 20160 }, [
+    note('half', 0, 'G'),
+  ])
+  assert.deepEqual(describe(score, 0), [
+    'C:quarter',
+    'C:quarter',
+    'C:quarter',
+    'G:half',
+  ])
+  assert.deepEqual(describe(score, 1), ['r:whole'])
+})
+
+test('after a pickup, the next note goes into the following measure', () => {
+  const pickup = writeEvents(emptyScore(2), START, [note('quarter')]).score
+  const trimmed = {
+    ...pickup,
+    parts: pickup.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        measures: staff.measures.map((measure, index) =>
+          index === 0
+            ? { ...measure, voices: [{ events: [note('quarter')] }] }
+            : measure,
+        ),
+      })),
+    })),
+  }
+  const marked = setMeasureMeta(trimmed, 0, { pickup: true })
+  const { score, cursor } = writeEvents(marked, { ...START, tick: 6720 }, [
+    note('half', 0, 'G'),
+  ])
+  assert.deepEqual(describe(score, 0), ['C:quarter'])
+  assert.deepEqual(describe(score, 1), ['G:half', 'r:half'])
+  assert.deepEqual(cursor, { ...START, measure: 1, tick: 13440 })
+})
+
+test('deleting the note a tie led to takes the tie away with it', () => {
+  const two = writeEvents(emptyScore(1), START, [
+    note('quarter'),
+    note('quarter'),
+  ]).score
+  const first = { ...START, event: 0 }
+  const tied = toggleTie(two, first)
+  assert.equal(eventAt(tied, first).notes[0]?.tieToNext, true)
+  const deleted = deleteEvents(tied, [{ ...START, event: 1 }])
+  assert.equal(eventAt(deleted, first).notes[0]?.tieToNext, undefined)
+})
+
+test('deleting the note a slur ended on takes the slur away with it', () => {
+  const three = writeEvents(emptyScore(1), START, [
+    note('quarter'),
+    note('quarter'),
+    note('quarter'),
+  ]).score
+  const first = { ...START, event: 0 }
+  const last = { ...START, event: 2 }
+  const deleted = deleteEvents(toggleSlur(three, first, last), [last])
+  assert.equal(eventAt(deleted, first).slurStart, undefined)
+})
+
+test('a note typed over the end of a tie is no longer tied to', () => {
+  const two = writeEvents(emptyScore(1), START, [
+    note('quarter'),
+    note('quarter'),
+  ]).score
+  const tied = toggleTie(two, { ...START, event: 0 })
+  const { score } = writeEvents(tied, { ...START, tick: 6720 }, [
+    note('quarter', 0, 'G'),
+  ])
+  assert.deepEqual(describe(score, 0), ['C:quarter', 'G:quarter', 'r:half'])
 })

@@ -26,6 +26,7 @@ import {
   transposePitch,
   type Interval,
 } from './pitch.ts'
+import { repairVoice } from './repair.ts'
 import { writeEvents } from './write.ts'
 
 function editEvents(
@@ -53,9 +54,10 @@ export function sortLowToHigh(notes: Note[]): void {
   )
 }
 
-// Turns events into rests of the same length.
+// Turns events into rests of the same length. A tie into one of them,
+// or a slur that ended or started on one, goes with it.
 export function deleteEvents(score: Score, refs: EventRef[]): Score {
-  return produce(score, (draft) => {
+  const rested = produce(score, (draft) => {
     for (const ref of refs) {
       const voice = voiceAt(draft, ref)
       voice.events[ref.event] = {
@@ -64,6 +66,10 @@ export function deleteEvents(score: Score, refs: EventRef[]): Score {
       }
     }
   })
+  return refs.reduce(
+    (repaired, ref) => repairVoice(repaired, cursorAt(repaired, ref)),
+    rested,
+  )
 }
 
 // Gives an event a new length, written from where the event starts: a
@@ -79,7 +85,12 @@ export function setDuration(
     .score
 }
 
+function samePitch(a: Pitch, b: Pitch): boolean {
+  return a.step === b.step && a.alter === b.alter && a.octave === b.octave
+}
+
 // Moves notes up or down the staff by steps, onto the notes of the key.
+// Two notes of a chord that land on one pitch become one note.
 export function shiftSteps(
   score: Score,
   refs: EventRef[],
@@ -87,8 +98,22 @@ export function shiftSteps(
 ): Score {
   return editEvents(score, refs, (event, ref) => {
     const key = measureMetaAt(score, ref.measure).key
-    event.notes = event.notes.map((note) =>
+    const moved = event.notes.map((note) =>
       repitched(note, stepInKey(note, steps, key)),
+    )
+    event.notes = moved.filter(
+      (note, index) =>
+        moved.findIndex((other) => samePitch(other, note)) === index,
+    )
+  })
+}
+
+// Sharpens or flattens notes by semitones, each staying on its staff
+// line. Chord symbols are left alone.
+export function alterNotes(score: Score, refs: EventRef[], by: number): Score {
+  return editEvents(score, refs, (event) => {
+    event.notes = event.notes.map((note) =>
+      repitched(note, transposePitch(note, { steps: 0, semitones: by })),
     )
   })
 }
@@ -113,26 +138,21 @@ function transposeEvent(event: Draft<Event>, interval: Interval): void {
 }
 
 // Moves every note, chord symbol, and key signature of the score by an
-// interval. Where the interval's own spelling would take a key past
-// seven sharps or flats, its other spelling is used.
+// interval. Where the interval's own spelling would take a measure's key
+// past seven sharps or flats, that measure uses its other spelling.
 export function transposeScore(score: Score, interval: Interval): Score {
-  const fitting = intervalFittingKeys(
-    interval,
-    score.measures.map((meta) => meta.key),
-  )
   return produce(score, (draft) => {
-    for (const meta of draft.measures) {
+    draft.measures.forEach((meta, index) => {
+      const fitting = intervalFittingKeys(interval, [meta.key])
       meta.key = transposeKey(meta.key, fitting).key
-    }
-    for (const part of draft.parts) {
-      for (const staff of part.staves) {
-        for (const measure of staff.measures) {
-          for (const voice of measure.voices) {
+      for (const part of draft.parts) {
+        for (const staff of part.staves) {
+          for (const voice of staff.measures[index]?.voices ?? []) {
             for (const event of voice.events) transposeEvent(event, fitting)
           }
         }
       }
-    }
+    })
   })
 }
 
@@ -140,12 +160,7 @@ export function transposeScore(score: Score, interval: Interval): Score {
 // pitch the event already has is not added twice.
 export function addNote(score: Score, ref: EventRef, pitch: Pitch): Score {
   return editEvents(score, [ref], (event) => {
-    const has = event.notes.some(
-      (note) =>
-        note.step === pitch.step &&
-        note.alter === pitch.alter &&
-        note.octave === pitch.octave,
-    )
+    const has = event.notes.some((note) => samePitch(note, pitch))
     if (has) return
     event.notes.push({ ...pitch })
     sortLowToHigh(event.notes)

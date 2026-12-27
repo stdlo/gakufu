@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   addNote,
+  alterNotes,
   deleteEvents,
   eventAt,
   eventsBetween,
@@ -185,4 +186,34 @@ test('a range runs in score order whichever end it is given first', () => {
     end,
   ])
   assert.deepEqual(backward, forward)
+})
+
+test('sharpening a note leaves the chord symbol over it alone', () => {
+  const labelled = setChordSymbol(melody(), FIRST, 'D')
+  const score = alterNotes(labelled, [FIRST], 1)
+  assert.deepEqual(pitches(score, 0), ['D#4', 'E4', 'A4', 'A4'])
+  assert.equal(eventAt(score, FIRST).chordSymbol, 'D')
+})
+
+test('two notes of a chord moved onto one pitch become one note', () => {
+  const c4 = { step: 'C', alter: 0, octave: 4 } as const
+  const cSharp4 = { step: 'C', alter: 1, octave: 4 } as const
+  const cluster = addNote(addNote(melody(), FIRST, c4), FIRST, cSharp4)
+  assert.deepEqual(pitches(cluster, 0), ['C4+C#4+D4', 'E4', 'A4', 'A4'])
+  const score = shiftSteps(cluster, [FIRST], 1)
+  assert.deepEqual(pitches(score, 0), ['D4+E4', 'E4', 'A4', 'A4'])
+})
+
+test('a score with keys far apart is transposed key by key', () => {
+  const flats = transposeScore(odeToJoy(), { steps: 2, semitones: 3 })
+  const sixSharps = { fifths: 6, mode: 'major' } as const
+  const mixed = {
+    ...flats,
+    measures: flats.measures.map((meta, index) =>
+      index >= 8 ? { ...meta, key: sixSharps } : meta,
+    ),
+  }
+  const score = transposeScore(mixed, { steps: 1, semitones: 1 })
+  assert.equal(score.measures[0]?.key.fifths, 4)
+  assert.equal(score.measures[8]?.key.fifths, 1)
 })
