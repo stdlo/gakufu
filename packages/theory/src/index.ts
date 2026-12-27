@@ -1,3 +1,5 @@
 export * from './pitchClass.ts'
 export * from './chord.ts'
 export * from './nameChords.ts'
+export * from './voicing.ts'
+export * from './guitar.ts'
