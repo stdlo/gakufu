@@ -172,7 +172,13 @@ function sound(run: Run, note: PerformedNote): void {
   const start = Math.max(timeAt(run.anchor, note.start), earliest)
   const end = timeAt(run.anchor, note.start + note.length)
   if (end <= start) return
-  const { instrument, midi } = note
-  const voice = startVoice(context, run.mix, { instrument, midi, start, end })
+  const { instrument, midi, slur } = note
+  const voice = startVoice(context, run.mix, {
+    instrument,
+    midi,
+    start,
+    end,
+    ...(slur ? { slur } : {}),
+  })
   run.voices.push({ note, voice })
 }

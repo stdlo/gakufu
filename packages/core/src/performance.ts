@@ -30,6 +30,10 @@ export type PerformedNote = {
   instrument: Instrument
   // The event the note is written in: the first one, when it is tied.
   source: EventRef
+  // For a note under a slur: whether the slur joins it to the note
+  // before it in its voice, and to the note after. A wind player tongues
+  // only the first note of a slur and breathes only after the last.
+  slur?: { fromBefore: boolean; toNext: boolean }
 }
 
 // One playing of a measure. A repeated measure has one for each pass.
@@ -237,8 +241,16 @@ function performPart(
   const performed: PerformedNote[] = []
   const events = playedEvents(part, index, measures)
   let tied: Tie[] = []
+  // The voices that are inside a slur as the events go by.
+  const slurring = new Set<string>()
   for (const played of events) {
     const { event, source, start, end } = played
+    const voice = `${source.staff}:${source.voice}`
+    const fromBefore = slurring.has(voice)
+    if (event.slurEnd) slurring.delete(voice)
+    if (event.slurStart) slurring.add(voice)
+    const toNext = slurring.has(voice)
+    const slur = fromBefore || toNext ? { fromBefore, toNext } : undefined
     for (const written of event.notes) {
       const midi = midiNumber(written)
       // A tie goes to the note of the same sound that starts as it ends:
@@ -260,10 +272,18 @@ function performPart(
       let note = tie?.note
       if (note) {
         note.length = Math.max(note.length, end - note.start)
+        // A tied note leaves its slur where its last piece does.
+        if (note.slur ?? slur) {
+          note.slur = {
+            fromBefore: note.slur?.fromBefore ?? false,
+            toNext,
+          }
+        }
         tied = tied.filter((other) => other !== tie)
       } else {
         const { instrument } = part
         note = { start, length: end - start, midi, instrument, source }
+        if (slur) note.slur = slur
         performed.push(note)
       }
       if (written.tieToNext) tied.push({ note, from: played })

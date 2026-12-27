@@ -68,9 +68,11 @@ async function render(instrument: Instrument, midis: number[]) {
   return {
     before: peakOf(samples.subarray(...between(0, 0.1))),
     peak: peakOf(samples),
-    // The largest step from one sample to the next, which a click raises.
-    holdingJump: peakOf(jumps.subarray(...between(0.9, 1.09))),
-    releaseJump: peakOf(jumps.subarray(...between(1.09, 1.5))),
+    // The largest step from one sample to the next, which a click raises:
+    // while the note holds, and from before any instrument's release
+    // starts until all have ended.
+    holdingJump: peakOf(jumps.subarray(...between(0.9, 1.0))),
+    releaseJump: peakOf(jumps.subarray(...between(1.02, 1.5))),
     after: peakOf(samples.subarray(...between(1.4, 2))),
   }
 }
@@ -80,19 +82,37 @@ function loudnessOf(samples: Float32Array): number {
   return Math.sqrt(squares / samples.length)
 }
 
-// Renders two notes of half a second, one straight after the other, and
-// says how loud the first is while it holds and how loud the join is.
-async function renderRun(instrument: Instrument) {
+// Renders two notes of one length, one straight after the other, slurred
+// together or not, and says how loud the first is while it holds and how
+// loud the last moments before the second are.
+async function renderRun(
+  instrument: Instrument,
+  seconds: number,
+  isSlurred: boolean,
+) {
   const context = new OfflineAudioContext(1, 2 * 44100, 44100)
   const master = createMaster(context)
-  startVoice(context, master, { instrument, midi: 72, start: 0.1, end: 0.6 })
-  startVoice(context, master, { instrument, midi: 74, start: 0.6, end: 1.1 })
+  const join = 0.1 + seconds
+  startVoice(context, master, {
+    instrument,
+    midi: 72,
+    start: 0.1,
+    end: join,
+    ...(isSlurred ? { slur: { fromBefore: false, toNext: true } } : {}),
+  })
+  startVoice(context, master, {
+    instrument,
+    midi: 74,
+    start: join,
+    end: join + seconds,
+    ...(isSlurred ? { slur: { fromBefore: true, toNext: false } } : {}),
+  })
   const samples = (await context.startRendering()).getChannelData(0)
   const between = (from: number, to: number) =>
-    samples.subarray(from * 44100, to * 44100)
+    samples.subarray(Math.round(from * 44100), Math.round(to * 44100))
   return {
-    held: loudnessOf(between(0.3, 0.5)),
-    join: loudnessOf(between(0.585, 0.6)),
+    held: loudnessOf(between(0.1 + seconds * 0.4, 0.1 + seconds * 0.7)),
+    join: loudnessOf(between(join - 0.006, join)),
   }
 }
 

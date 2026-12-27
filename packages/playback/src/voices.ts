@@ -16,7 +16,13 @@ export type Voice = {
 type Tone = { sources: AudioScheduledSourceNode[]; output: AudioNode }
 
 type Timbre = {
-  tone: (context: BaseAudioContext, frequency: number, start: number) => Tone
+  // `isTongued` is false for a note a slur joins to the one before it.
+  tone: (
+    context: BaseAudioContext,
+    frequency: number,
+    start: number,
+    isTongued: boolean,
+  ) => Tone
   releaseSeconds: number
   // How long before its written end a note is let go, at most: the
   // breath a wind player takes between notes. A string rings on.
@@ -129,25 +135,28 @@ function recorderWave(context: BaseAudioContext): PeriodicWave {
 // A held tone that the tongue starts: the breath arrives fast and a
 // little too strong, the pitch comes up to the note with it, and a puff
 // of air marks the start, which is most of what tells one note from the
-// next.
+// next. Under a slur the breath never stopped, so the note only begins.
 function recorderTone(
   context: BaseAudioContext,
   frequency: number,
   start: number,
+  isTongued: boolean,
 ): Tone {
   const output = gainNode(context, 0)
   output.gain.setValueAtTime(0, start)
-  output.gain.linearRampToValueAtTime(0.24, start + 0.025)
+  output.gain.linearRampToValueAtTime(isTongued ? 0.24 : 0.17, start + 0.025)
   output.gain.setTargetAtTime(0.17, start + 0.025, 0.06)
   const pipe = new OscillatorNode(context, {
     frequency,
     periodicWave: recorderWave(context),
   })
-  pipe.detune.setValueAtTime(-20, start)
-  pipe.detune.setTargetAtTime(0, start, 0.02)
+  if (isTongued) {
+    pipe.detune.setValueAtTime(-20, start)
+    pipe.detune.setTargetAtTime(0, start, 0.02)
+  }
   pipe.connect(output)
   const puff = gainNode(context, 0)
-  puff.gain.setValueAtTime(0.7, start)
+  puff.gain.setValueAtTime(isTongued ? 0.7 : 0.1, start)
   puff.gain.setTargetAtTime(0.1, start, 0.03)
   const air = breath(context)
   air
@@ -176,10 +185,22 @@ function frequencyOf(midi: number): number {
 export function startVoice(
   context: BaseAudioContext,
   destination: AudioNode,
-  note: { instrument: Instrument; midi: number; start: number; end: number },
+  note: {
+    instrument: Instrument
+    midi: number
+    start: number
+    end: number
+    // How a slur joins the note to its neighbours, when one does.
+    slur?: { fromBefore: boolean; toNext: boolean }
+  },
 ): Voice {
   const { tone, releaseSeconds, breathSeconds } = TIMBRES[note.instrument]
-  const { sources, output } = tone(context, frequencyOf(note.midi), note.start)
+  const { sources, output } = tone(
+    context,
+    frequencyOf(note.midi),
+    note.start,
+    !note.slur?.fromBefore,
+  )
   // The release has a gain of its own, so it fades from wherever the
   // attack or the decay has got to.
   const release = gainNode(context, 1)
@@ -189,12 +210,22 @@ export function startVoice(
   let end = Infinity
   const releaseAt = (time: number) => {
     if (end <= context.currentTime) return
-    const breath = Math.min(breathSeconds, (time - note.start) * MOST_BREATH)
-    end = time - breath
+    // No breath is taken inside a slur, nor out of a note that has not
+    // begun. A short note gives up only part of itself, and fades in what
+    // it gave up, so there is still a gap before the next.
+    const sounded = Math.max(0, time - note.start)
+    const pause = note.slur?.toNext
+      ? 0
+      : Math.min(breathSeconds, sounded * MOST_BREATH)
+    const fade =
+      pause > 0 ? Math.min(releaseSeconds, pause * 0.8) : releaseSeconds
+    // An end that has already passed is moved to now, which would cut the
+    // fade short: the note is let go no earlier than a moment from now.
+    end = Math.max(time - pause, Math.min(time, context.currentTime + SOONEST))
     release.gain.cancelScheduledValues(0)
     release.gain.setValueAtTime(1, end)
-    release.gain.linearRampToValueAtTime(0, end + releaseSeconds)
-    for (const source of sources) source.stop(end + releaseSeconds)
+    release.gain.linearRampToValueAtTime(0, end + fade)
+    for (const source of sources) source.stop(end + fade)
   }
   releaseAt(note.end)
 
@@ -206,6 +237,10 @@ export function startVoice(
     },
   }
 }
+
+// How far ahead of the audio clock a change is scheduled, so that it is
+// still in the future when the audio thread reads it.
+const SOONEST = 0.01
 
 // Where every voice is mixed. The compressor holds down the peaks of a
 // full chord, which would clip if they were only added up.

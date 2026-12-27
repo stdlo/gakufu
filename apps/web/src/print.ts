@@ -15,3 +15,9 @@ export function takePrintRequest(id: string): boolean {
   wanted = undefined
   return isWanted
 }
+
+// Forgets a request whose score never opened, so that opening it later
+// in the ordinary way prints nothing.
+export function dropPrintRequest(): void {
+  wanted = undefined
+}

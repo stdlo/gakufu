@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { saveNow } from './autosave.ts'
 
 let isReady = false
 const listeners = new Set<() => void>()
@@ -8,12 +9,15 @@ const listeners = new Set<() => void>()
 // loaded from. The page keeps running the old one until it is reloaded.
 export function watchForUpdates(): void {
   const { serviceWorker } = navigator
-  // The worker a page gets on its first visit is not an update.
-  const hadWorker = serviceWorker.controller !== null
+  // The worker a page gets on its first visit is not an update. Every
+  // one after it is.
+  let hadWorker = serviceWorker.controller !== null
   serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadWorker) return
-    isReady = true
-    for (const listener of listeners) listener()
+    if (hadWorker) {
+      isReady = true
+      for (const listener of listeners) listener()
+    }
+    hadWorker = true
   })
   void serviceWorker.register('./sw.js').then((registration) => {
     // A browser asks for a newer build only when a page loads, so a tab
@@ -32,15 +36,28 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-// Says that a newer Gakufu is ready, with the reload that shows it.
-// Scores are saved as they change, so a reload loses nothing.
+// Says that a newer Gakufu is ready, with the reload that shows it. The
+// open score's last changes are stored first, and when they can't be the
+// page stays as it is and says so.
 export function UpdateNotice() {
   const ready = useSyncExternalStore(subscribe, () => isReady)
+  const [isRefused, setRefused] = useState(false)
   if (!ready) return null
   return (
     <p className="update" role="status">
-      A newer Gakufu is ready.{' '}
-      <button onClick={() => location.reload()}>Reload</button>
+      {isRefused
+        ? 'The score could not be saved, so the page was not reloaded.'
+        : 'A newer Gakufu is ready.'}{' '}
+      <button
+        onClick={() =>
+          saveNow().then(
+            () => location.reload(),
+            () => setRefused(true),
+          )
+        }
+      >
+        Reload
+      </button>
     </p>
   )
 }

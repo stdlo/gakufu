@@ -10,6 +10,14 @@ const SAVE_DELAY = 400
 
 let unsaved = false
 const listeners = new Set<() => void>()
+// Saves the open score now, while one is open.
+let saveOpenScore: (() => Promise<void>) | undefined
+
+// Stores what has changed in the open score, before something that would
+// lose it, such as a reload. It rejects when the browser refuses.
+export function saveNow(): Promise<void> {
+  return saveOpenScore?.() ?? Promise.resolve()
+}
 
 function setUnsaved(value: boolean): void {
   if (value === unsaved) return
@@ -39,18 +47,22 @@ export function useUnsaved(): boolean {
 export function autosave(): () => void {
   let saved: Score = getEditor().score
   let timer: number | undefined
-  const save = () => {
+  const store = async () => {
     window.clearTimeout(timer)
     const { score } = getEditor()
     if (score === saved) return
-    saveScore(score).then(
-      () => {
-        saved = score
-        setUnsaved(false)
-      },
-      () => setUnsaved(true),
-    )
+    try {
+      await saveScore(score)
+      saved = score
+      setUnsaved(false)
+    } catch (error) {
+      setUnsaved(true)
+      throw error
+    }
   }
+  // A save nobody waits for shows its failure through `useUnsaved`.
+  const save = () => void store().catch(() => undefined)
+  saveOpenScore = store
   const stop = onChange(() => {
     window.clearTimeout(timer)
     timer = window.setTimeout(save, SAVE_DELAY)
@@ -60,6 +72,7 @@ export function autosave(): () => void {
     stop()
     window.removeEventListener('pagehide', save)
     save()
+    saveOpenScore = undefined
     setUnsaved(false)
   }
 }

@@ -112,13 +112,33 @@ test('playback stops by itself at the end and goes back to the start', async () 
 test('a recorder takes a breath between two notes, and a piano rings on', async (t) => {
   const { page } = await openPage()
   const recorder = await page.evaluate(() =>
-    window.playback.renderRun('recorder'),
+    window.playback.renderRun('recorder', 0.5, false),
   )
-  const piano = await page.evaluate(() => window.playback.renderRun('piano'))
+  const piano = await page.evaluate(() =>
+    window.playback.renderRun('piano', 0.5, false),
+  )
   t.diagnostic(JSON.stringify({ recorder, piano }))
   // Just before the second note, the first has all but stopped.
   assert.ok(recorder.join < recorder.held * 0.25)
   assert.ok(piano.join > piano.held * 0.5)
+})
+
+test('short recorder notes still have a gap between them', async (t) => {
+  const { page } = await openPage()
+  const eighths = await page.evaluate(() =>
+    window.playback.renderRun('recorder', 0.2, false),
+  )
+  t.diagnostic(JSON.stringify(eighths))
+  assert.ok(eighths.join < eighths.held * 0.25)
+})
+
+test('recorder notes under a slur run into each other with no breath', async (t) => {
+  const { page } = await openPage()
+  const slurred = await page.evaluate(() =>
+    window.playback.renderRun('recorder', 0.5, true),
+  )
+  t.diagnostic(JSON.stringify(slurred))
+  assert.ok(slurred.join > slurred.held * 0.7)
 })
 
 for (const instrument of ['piano', 'recorder', 'guitar'] as const) {

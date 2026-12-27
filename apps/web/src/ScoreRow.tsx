@@ -128,7 +128,14 @@ export function ScoreRow(props: {
           download(`${fileName(now.title)}.mid`, exportMidi(now), 'audio/midi')
         }),
     },
-    { label: 'Export PDF', run: () => printWhenOpen(id) },
+    {
+      label: 'Export PDF',
+      run: () =>
+        run(async () => {
+          await fresh(id)
+          printWhenOpen(id)
+        }),
+    },
     {
       label: 'Delete',
       confirm: 'Really delete?',

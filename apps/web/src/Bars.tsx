@@ -129,6 +129,7 @@ export function TopBar(props: {
           max="1.5"
           step="0.05"
           value={speed}
+          aria-valuetext={`${Math.round(speed * 100)}%`}
           onChange={(event) => {
             const chosen = Number(event.target.value)
             setSpeedShown(chosen)
@@ -137,7 +138,7 @@ export function TopBar(props: {
           // The keyboard goes back to the score once a speed is picked.
           onPointerUp={(event) => event.currentTarget.blur()}
         />
-        <output>{Math.round(speed * 100)}%</output>
+        <output aria-live="off">{Math.round(speed * 100)}%</output>
       </label>
       <Tool
         id="panel"
@@ -233,7 +234,11 @@ export function EditBar(props: { run: Run }) {
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
       </div>
       <div className="group">
-        <button className="tool" popoverTarget="transpose">
+        <button
+          className="tool"
+          popoverTarget="transpose"
+          onPointerDown={keepFocus}
+        >
           Transpose
         </button>
       </div>
@@ -266,15 +271,17 @@ const TRANSPOSITIONS: [number, string][] = [
   [12, 'an octave'],
 ]
 
+// The keys worth knowing first, with the way to all the others and the
+// way out at the front, where a narrow window still shows them.
 const HINTS = {
-  view: 'Viewing · Space plays from the selected note · E edits · ? every key',
+  view: 'Viewing · E edits · ? every key · Space plays from the selected note',
   select:
-    'Editing · N writes notes · H L or the arrows go from note to note · ' +
-    'up and down change it · J K change staff · M its measure · W lyrics · ' +
-    '? every key · Esc back to viewing',
+    'Editing · ? every key · Esc back to viewing · N writes notes · ' +
+    'H L or the arrows go from note to note · up and down change it · ' +
+    'J K change staff · M its measure · W lyrics',
   entry:
-    'Writing notes · A to G a note · 1 to 7 its length · 0 a rest · ' +
-    'O stacks notes into a chord · L goes on · ? every key · Esc stops',
+    'Writing notes · ? every key · Esc stops · A to G a note · ' +
+    '1 to 7 its length · 0 a rest · O stacks notes into a chord · L goes on',
 }
 
 // The line at the bottom: what the keys do in this mode, where the

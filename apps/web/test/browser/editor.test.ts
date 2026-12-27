@@ -555,6 +555,11 @@ test('the speed slider says how fast the score will play', async () => {
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
   await page.getByText('60%', { exact: true }).waitFor()
+  assert.equal(await speed.getAttribute('aria-valuetext'), '60%')
+  // With the slider still holding the keyboard, the score's keys work.
+  await speed.focus()
+  await page.keyboard.press('e')
+  await page.getByText(/^Editing/).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -569,21 +574,50 @@ test('the Transpose button moves the whole piece and its key', async () => {
   assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
     { step: 'F', alter: 1, octave: 4 },
   ])
+  // Undo works with the popover still open.
+  await page.keyboard.press('Control+z')
+  const undone = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(undone.measures[0]?.key, { fifths: 0, mode: 'major' })
   assert.deepEqual(errors, [])
 })
 
-test("Export PDF in a score's menu opens the score and prints it", async () => {
+test("Export PDF in a score's menu prints the score with every line drawn", async () => {
   const { page, errors } = await openApp()
-  // The print window can't be driven, so the test stands in for it.
+  // The print window can't be driven, so the test stands in for it: it
+  // tells the page it is about to print, as a browser does, and counts
+  // the lines of music on it.
   await page.evaluate(() => {
     window.print = () => {
-      document.title = 'printed'
+      window.dispatchEvent(new Event('beforeprint'))
+      const lines = document.querySelectorAll('.systems svg').length
+      document.title = `printed ${lines} lines`
     }
   })
+  await page.setViewportSize({ width: 1280, height: 400 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.getByRole('menuitem', { name: 'Export PDF' }).click()
-  await page.locator('.systems svg').first().waitFor()
-  await page.waitForFunction(() => document.title === 'printed')
+  await page.waitForFunction(() => document.title.startsWith('printed'))
+  assert.equal(await page.title(), 'printed 3 lines')
+  assert.deepEqual(errors, [])
+})
+
+test("on paper, the look's marks, grain, and tinted ground are gone", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.emulateMedia({ media: 'print' })
+  const printed = await page.evaluate(() => {
+    const sheet = document.querySelector('.page')
+    return {
+      mark: sheet && getComputedStyle(sheet, '::before').content,
+      grain: getComputedStyle(document.body).backgroundImage,
+      paper: sheet && getComputedStyle(sheet).backgroundColor,
+    }
+  })
+  assert.deepEqual(printed, {
+    mark: 'none',
+    grain: 'none',
+    paper: 'rgb(255, 255, 255)',
+  })
   assert.deepEqual(errors, [])
 })
 

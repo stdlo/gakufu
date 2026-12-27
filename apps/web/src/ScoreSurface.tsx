@@ -18,6 +18,7 @@ import {
 } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
+import { takePrintRequest } from './print.ts'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -147,6 +148,12 @@ export function ScoreSurface(props: {
   useLayoutEffect(() => {
     if (width > 0) view.current?.update(score, width, look)
   }, [score, width, look])
+
+  // A score opened by the library's "Export PDF" is printed once it has
+  // been laid out, which is when there is something to print.
+  useEffect(() => {
+    if (width > 0 && takePrintRequest(score.id)) window.print()
+  }, [width, score.id])
 
   useLayoutEffect(() => {
     if (width > 0 && view.current && overlay.current) {

@@ -19,18 +19,32 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 }
 
+// Two builds of the app, and the one the server hands out now.
 let dist: string
+let newer: string
+let served: string
 let server: Server
 let browser: Browser
 let address: string
 
 before(async () => {
   dist = await mkdtemp(join(tmpdir(), 'gakufu-built-'))
+  newer = await mkdtemp(join(tmpdir(), 'gakufu-newer-'))
+  const root = fileURLToPath(new URL('../..', import.meta.url))
   await build({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
+    root,
     logLevel: 'silent',
     build: { outDir: dist, emptyOutDir: true },
   })
+  // The build names itself after the commit GitHub gives it.
+  process.env.GITHUB_SHA = 'newer00'
+  await build({
+    root,
+    logLevel: 'silent',
+    build: { outDir: newer, emptyOutDir: true },
+  })
+  delete process.env.GITHUB_SHA
+  served = dist
   server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost')
     const file = normalize(pathname.replace(/^\/gakufu\//, '') || 'index.html')
@@ -38,7 +52,7 @@ before(async () => {
       response.writeHead(404).end()
       return
     }
-    readFile(join(dist, file)).then(
+    readFile(join(served, file)).then(
       (body) =>
         response
           .writeHead(200, {
@@ -61,6 +75,7 @@ after(async () => {
   await browser.close()
   server.close()
   await rm(dist, { recursive: true })
+  await rm(newer, { recursive: true })
 })
 
 // A page of the built app that its service worker controls.
@@ -96,5 +111,21 @@ test('a script downloaded from Import PDF is the script, not the page', async ()
     const text = await readFile(await download.path(), 'utf8')
     assert.equal(text.slice(0, start.length), start)
   }
+  await page.context().close()
+})
+
+test('a tab is told when a newer build is published, and reloads into it', async () => {
+  const page = await openControlled()
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await page.getByText('Pressing dev').waitFor()
+  served = newer
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    await registration?.update()
+  })
+  await page.getByText('A newer Gakufu is ready.').waitFor()
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await page.getByText('Pressing newer00').waitFor()
+  served = dist
   await page.context().close()
 })

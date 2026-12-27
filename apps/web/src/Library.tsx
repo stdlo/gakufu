@@ -21,6 +21,7 @@ import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { INSTRUMENTS } from './instrument.ts'
 import { Options } from './Options.tsx'
+import { dropPrintRequest } from './print.ts'
 import { ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
@@ -133,6 +134,9 @@ export function Library(props: {
   const [problem, setProblem] = useState<string>()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
+  // A score that was to be printed and never opened is not printed the
+  // next time it is opened.
+  useEffect(dropPrintRequest, [])
 
   useEffect(() => {
     listScores()

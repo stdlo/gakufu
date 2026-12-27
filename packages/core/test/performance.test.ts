@@ -7,6 +7,7 @@ import {
   setMeasureMeta,
   setPickup,
   timeOfEvent,
+  toggleSlur,
   writeEvents,
   type DurationBase,
   type Event,
@@ -99,6 +100,22 @@ test('a tie across a barline into a new tempo sounds once', () => {
     [67, 3, 1],
   ])
   assert.deepEqual(performance.notes[1]?.source, { ...FIRST, event: 1 })
+})
+
+test('notes under a slur say which neighbours the slur joins them to', () => {
+  const quarters = (['C', 'D', 'E', 'F'] as const).map((step) =>
+    note(step, 'quarter'),
+  )
+  const slurred = toggleSlur(melody(1, quarters), FIRST, { ...FIRST, event: 2 })
+  assert.deepEqual(
+    performScore(slurred).notes.map(({ slur }) => slur),
+    [
+      { fromBefore: false, toNext: true },
+      { fromBefore: true, toNext: true },
+      { fromBefore: true, toNext: false },
+      undefined,
+    ],
+  )
 })
 
 test('a tie to a different note leaves both sounding', () => {

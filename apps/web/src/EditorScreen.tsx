@@ -29,7 +29,6 @@ import {
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
-import { takePrintRequest } from './print.ts'
 import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'
 import {
   detachSource,
@@ -57,10 +56,26 @@ function goToProblem(direction: 1 | -1): void {
   )
 }
 
+const SLIDER_KEYS = [
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]
+
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.
 function belongsToControl(event: KeyboardEvent): boolean {
   const { target, key } = event
+  // A slider takes only the keys that move it, so the score keeps its
+  // own while the slider has the focus.
+  if (target instanceof HTMLInputElement && target.type === 'range') {
+    return SLIDER_KEYS.includes(key)
+  }
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLSelectElement ||
@@ -95,13 +110,6 @@ export function EditorScreen(props: {
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
-
-  // A score opened from the library's "Export PDF" is printed once it has
-  // been drawn, which takes a frame or two after it is on the page.
-  useEffect(() => {
-    if (!takePrintRequest(getEditor().score.id)) return
-    requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
-  }, [])
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -188,8 +196,10 @@ export function EditorScreen(props: {
       }
       if (belongsToControl(event)) return
       // An open popover has the keyboard: the browser closes it on
-      // Escape, and no key reaches the score behind it.
-      if (document.querySelector(':popover-open')) return
+      // Escape, and no key reaches the score behind it. The one for
+      // transposing holds only buttons that change the score, so undo
+      // and the other keys still work under it.
+      if (document.querySelector(':popover-open:not(.transpose-menu)')) return
       if (event.key === 'Escape') {
         // Escape steps back: from writing notes to editing, and from
         // editing to viewing.
