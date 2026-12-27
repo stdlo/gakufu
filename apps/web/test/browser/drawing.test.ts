@@ -11,6 +11,7 @@ import { createServer, type ViteDevServer } from 'vite'
 import {
   clefName,
   drawnVoices,
+  isHead,
   keySigns,
   noteName,
   readSystem,
@@ -26,6 +27,7 @@ const SCORES = [
   'every-key-in-bass',
   'accidentals',
   'accidentals-in-a-key',
+  'tied-accidentals',
   'two-voices',
   'values',
   'triplets',
@@ -33,6 +35,7 @@ const SCORES = [
   'beams-in-three-four',
   'beams-in-four-four',
   'beams-in-two-two',
+  'beams-after-a-quarter-in-two-two',
   'beams-in-three-eight',
   'beams-in-six-eight',
   'beams-in-nine-eight',
@@ -146,6 +149,27 @@ function assertNotes(
   })
 }
 
+// How many ties end at a note of each measure.
+function tiesInto({ measures, ties }: DrawnSystem): number[] {
+  const arrivals = ties.flatMap(({ to }) => {
+    const near = measures.flatMap(({ notes }, measure) =>
+      notes
+        .flatMap(({ glyphs }) => glyphs)
+        .filter(({ code }) => isHead(code))
+        .map(({ x, y }) => ({
+          measure,
+          across: Math.abs(x - to.x),
+          along: Math.abs(y - to.y),
+        }))
+        .filter(({ across, along }) => across < 16 && along < 16),
+    )
+    return near.toSorted((a, b) => a.along - b.along)[0]?.measure ?? []
+  })
+  return measures.map(
+    (_, measure) => arrivals.filter((arrival) => arrival === measure).length,
+  )
+}
+
 // A clef, key, or time is shown where it changes, and a clef and a key at
 // the start of every system too.
 function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
@@ -191,6 +215,20 @@ describe('every note is drawn on its line with its accidental, value, dots, and 
     test(name, async () => {
       const drawing = await drawingOf(path)
       assertNotes(drawing, expected(`drawing/${name}`), withoutRests)
+    })
+  }
+})
+
+describe('every tie is drawn to the note it leads to', () => {
+  for (const { name, path } of [...SCORES, ...SONGS]) {
+    const staves: ExpectedMeasure[][] = expected(`drawing/${name}`)
+    const written = (staves[0] ?? []).map((_, index) => {
+      const notes = staves.flatMap((staff) => staff[index]?.voices.flat() ?? [])
+      return notes.join(' ').split('~').length - 1
+    })
+    if (written.every((count) => count === 0)) continue
+    test(name, async () => {
+      assert.deepEqual((await drawingOf(path)).flatMap(tiesInto), written)
     })
   }
 })

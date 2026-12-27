@@ -4,21 +4,25 @@
 
 import {
   durationTicks,
+  measureMetaAt,
   midiNumber,
+  staffMeasureAt,
   tabPositions,
   type Clef,
   type Event,
   type KeySignature,
   type MeasureMeta,
   type Part,
+  type Score,
   type StaffMeasure,
   type Voice as ScoreVoice,
 } from '@gakufu/core'
 import {
-  Accidental,
+  Accidental as AccidentalSign,
   Articulation,
   Beam,
   Dot,
+  Fraction,
   GhostNote,
   Modifier,
   StaveNote,
@@ -30,6 +34,9 @@ import {
   Voice,
   type Note,
 } from 'vexflow/bravura'
+import { accidentalsOf, type Accidental } from './accidentals.ts'
+import { beamRuns } from './beams.ts'
+import { partOf, type StaffSlot } from './staff.ts'
 
 const DURATION = {
   whole: 'w',
@@ -123,6 +130,10 @@ export type Syllable = {
   line: number
   hyphenAfter: boolean
 }
+
+// VexFlow breaks beams at every stretch of this length, longer than any
+// measure's run of notes: where beams break is decided in `beams.ts`.
+const ONE_BEAM = new Fraction(1000, 1)
 
 type Run = { from: number; to: number; actual: number; normal: number }
 
@@ -299,12 +310,45 @@ function tabVoice(
   return softVoice(meta, notes)
 }
 
+// The index of each note of an event among its noteheads, lowest first,
+// which is how VexFlow numbers them.
+export function headIndexes(event: Event): number[] {
+  const order = event.notes
+    .map((note, index) => ({ midi: midiNumber(note), index }))
+    .toSorted((a, b) => a.midi - b.midi)
+  const indexes: number[] = []
+  order.forEach((entry, head) => {
+    indexes[entry.index] = head
+  })
+  return indexes
+}
+
+// The signs before the heads of a drawn note. VexFlow numbers the heads
+// from the lowest up.
+function addAccidentals(
+  drawn: StaveNote,
+  event: Event,
+  accidentals: Accidental[],
+): void {
+  const heads = headIndexes(event)
+  event.notes.forEach(({ alter }, index) => {
+    const accidental = accidentals[index]
+    if (!accidental) return
+    const sign = new AccidentalSign(ACCIDENTAL[alter] || 'n')
+    if (accidental === 'courtesy') sign.setAsCautionary()
+    drawn.addModifier(sign, heads[index])
+  })
+}
+
 export function engraveStaff(
-  measure: StaffMeasure,
-  meta: MeasureMeta,
-  part: Part,
+  score: Score,
+  slot: StaffSlot,
+  index: number,
   rows: TextRows,
 ): EngravedStaff {
+  const measure = staffMeasureAt(score, { ...slot, measure: index })
+  const meta = measureMetaAt(score, index)
+  const part = partOf(score, slot)
   const engraved: EngravedStaff = {
     noteVoices: [],
     notes: measure.voices.map(() => []),
@@ -320,27 +364,29 @@ export function engraveStaff(
     return engraved
   }
   const sounding = measure.voices.filter((v) => v.events.length > 0).length
-  const beamGroups = Beam.getDefaultBeamGroups(
-    `${meta.time.beats}/${meta.time.beatType}`,
-  )
-  measure.voices.forEach((scoreVoice, index) => {
+  const accidentals = accidentalsOf(score, slot, index, meta.key)
+  measure.voices.forEach((scoreVoice, voiceIndex) => {
     const { events } = scoreVoice
     if (events.length === 0) return
     const runs = tupletRuns(events)
-    const notes = events.map((event) =>
-      staveNote(event, measure.clef, index, sounding),
-    )
+    const notes = events.map((event, e) => {
+      const note = staveNote(event, measure.clef, voiceIndex, sounding)
+      addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
+      return note
+    })
     engraved.tuplets.push(...tuplets(notes, runs))
     engraved.beams.push(
-      ...Beam.generateBeams(notes, {
-        groups: beamGroups,
-        ...(sounding > 1
-          ? { stemDirection: index === 0 ? Stem.UP : Stem.DOWN }
-          : {}),
-      }),
+      ...beamRuns(scoreVoice, meta.time).flatMap(({ from, to }) =>
+        Beam.generateBeams(notes.slice(from, to), {
+          groups: [ONE_BEAM],
+          ...(sounding > 1
+            ? { stemDirection: voiceIndex === 0 ? Stem.UP : Stem.DOWN }
+            : {}),
+        }),
+      ),
     )
     engraved.noteVoices.push(softVoice(meta, notes))
-    engraved.notes[index] = notes
+    engraved.notes[voiceIndex] = notes
     if (part.showTab) {
       engraved.tabVoices.push(tabVoice(meta, scoreVoice, runs, part))
     }
@@ -386,6 +432,5 @@ export function engraveStaff(
       if (voice) engraved.textVoices.push(voice)
     }
   })
-  Accidental.applyAccidentals(engraved.noteVoices, keyName(meta.key))
   return engraved
 }

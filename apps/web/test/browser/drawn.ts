@@ -114,6 +114,9 @@ const ACCIDENTALS: Record<string, string> = {
   e263: '##',
   e264: 'bb',
 }
+// A sign in parentheses only recalls that an accidental no longer holds.
+// It is Gakufu's own help, which the reference answers have none of.
+const PARENTHESIS = 'e26a'
 const HEADS: Record<string, string> = {
   e0a2: 'whole',
   e0a3: 'half',
@@ -139,6 +142,10 @@ const BLACK = ['quarter', 'eighth', '16th', '32nd', '64th']
 // The flag characters go up and down in turn from the eighth's.
 const FLAGS = ['e240', 'e242', 'e244', 'e246']
 const FLAGS_DOWN = ['e241', 'e243', 'e245', 'e247']
+
+export function isHead(code: string): boolean {
+  return code in HEADS
+}
 
 // How many half spaces a y is above the staff's bottom line.
 export function lineAt(staff: DrawnStaff, y: number): number {
@@ -219,9 +226,10 @@ export function noteName(
   const hasStem = note.stem !== undefined || beamed !== undefined
   const lines = heads
     .map(({ y }) => {
-      const sign = glyphs.find(
-        (glyph) => glyph.code in ACCIDENTALS && Math.abs(glyph.y - y) < 0.01,
-      )
+      const beside = glyphs.filter((glyph) => Math.abs(glyph.y - y) < 0.01)
+      const sign = beside.some(({ code }) => code === PARENTHESIS)
+        ? undefined
+        : beside.find(({ code }) => code in ACCIDENTALS)
       return { line: lineAt(staff, y), sign: ACCIDENTALS[sign?.code ?? ''] }
     })
     .toSorted((a, b) => a.line - b.line)

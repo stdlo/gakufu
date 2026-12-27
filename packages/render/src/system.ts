@@ -1,17 +1,24 @@
 // One system: a line of measures across every staff of the score, laid
 // out, drawn, and measured so clicks and cursors can be placed on it.
 
-import type { Event, Part, Score, StaffMeasure } from '@gakufu/core'
+import type { Score, StaffMeasure } from '@gakufu/core'
 import {
   Barline,
   Formatter,
   Stave,
   TabStave,
   type RenderContext,
+  type StaveNote,
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
-import { drawCurves, drawHyphens, type Played, type Sung } from './curves.ts'
+import {
+  drawHyphens,
+  drawSlurs,
+  drawTies,
+  type Played,
+  type Sung,
+} from './curves.ts'
 import { engraveStaff, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
@@ -19,6 +26,7 @@ import {
   type SystemGeometry,
 } from './geometry.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
+import { measuresOf, partOf, staffSlots } from './staff.ts'
 import {
   connect,
   dressStave,
@@ -37,15 +45,6 @@ const SYSTEM_GAP = 2.5 * SPACE
 export const SYSTEM_INDENT = 26
 const NOTE_PADDING = 12
 
-// One staff of the score, counted through all its parts.
-export type StaffSlot = { part: number; staff: number }
-
-export function staffSlots(score: Score): StaffSlot[] {
-  return score.parts.flatMap((part, partIndex) =>
-    part.staves.map((_, staff) => ({ part: partIndex, staff })),
-  )
-}
-
 // What is drawn on a system besides the music: its first measure's number,
 // if it shows one, and the small 8 on an octave clef.
 export type SystemMarks = { number: number | undefined; octaveMarks: boolean }
@@ -60,16 +59,6 @@ export type SystemPlan = {
   tops: number[]
   tabTops: (number | undefined)[]
   height: number
-}
-
-function measuresOf(score: Score, slot: StaffSlot): StaffMeasure[] {
-  return score.parts[slot.part]?.staves[slot.staff]?.measures ?? []
-}
-
-function partOf(score: Score, slot: StaffSlot): Part {
-  const part = score.parts[slot.part]
-  if (!part) throw new RangeError(`No part ${slot.part}`)
-  return part
 }
 
 // Where each staff of a system goes and how tall the system is, from the
@@ -123,15 +112,6 @@ type Drawn = {
   measure: StaffMeasure
 }
 
-function lastEvent(
-  score: Score,
-  slot: StaffSlot,
-  measure: number,
-  voice: number,
-): Event | undefined {
-  return measuresOf(score, slot)[measure]?.voices[voice]?.events.at(-1)
-}
-
 // The widths a measure's notes need at least, and how much its clef and
 // signatures add in front of them.
 export function measureWidth(score: Score, index: number): number {
@@ -145,7 +125,7 @@ export function measureWidth(score: Score, index: number): number {
     const measures = measuresOf(score, slot)
     const measure = measures[index]
     if (!measure) continue
-    const engraved = engraveStaff(measure, meta, partOf(score, slot), rows.text)
+    const engraved = engraveStaff(score, slot, index, rows.text)
     const group = [...engraved.noteVoices, ...engraved.textVoices]
     formatter.joinVoices(group)
     voices.push(...group)
@@ -180,6 +160,8 @@ export function drawSystem(
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
   // For each staff and voice, the events drawn so far with their notes.
   const played: Played[][][] = slots.map(() => [[], []])
+  // For each measure and staff, the drawn notes of each voice.
+  const notes: StaveNote[][][][] = []
   // For each staff, its syllables across the system.
   const sung: Sung[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
@@ -210,7 +192,7 @@ export function drawSystem(
         marks.octaveMarks,
       )
       const part = partOf(score, slot)
-      const engraved = engraveStaff(measure, meta, part, row.text)
+      const engraved = engraveStaff(score, slot, index, row.text)
       const group = [...engraved.noteVoices, ...engraved.textVoices]
       for (const voice of group) voice.setStave(stave)
       formatter.joinVoices(group)
@@ -268,6 +250,7 @@ export function drawSystem(
           : engraved.notes.map((notes) => notes.map(eventGeometry)),
       })),
     })
+    notes.push(drawn.map(({ engraved }) => engraved.notes))
     drawn.forEach(({ engraved, stave, measure }, k) => {
       for (const syllable of engraved.syllables) {
         sung[k]?.push({ ...syllable, stave })
@@ -281,10 +264,12 @@ export function drawSystem(
     x += width
   })
   for (const line of sung) drawHyphens(ctx, line)
-  slots.forEach((slot, k) => {
-    played[k]?.forEach((events, voice) => {
-      drawCurves(ctx, events, lastEvent(score, slot, plan.first - 1, voice))
-    })
+  for (const events of played.flat()) drawSlurs(ctx, events)
+  score.parts.forEach((part, partIndex) => {
+    const own = notes.map((staves) =>
+      staves.filter((_, k) => slots[k]?.part === partIndex),
+    )
+    drawTies(ctx, part, plan.first, own)
   })
   return geometry
 }

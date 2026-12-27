@@ -1,7 +1,7 @@
 // What is drawn from one note to another along a voice: ties, slurs, and
 // the hyphens of sung words.
 
-import { midiNumber, type Event } from '@gakufu/core'
+import type { Event, Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
@@ -10,69 +10,18 @@ import {
   type StaveNote,
   type TextNote,
 } from 'vexflow/bravura'
-import type { Syllable } from './engrave.ts'
-
-// The index of each note of an event among its noteheads, lowest first,
-// which is how VexFlow numbers them.
-export function headIndexes(event: Event): number[] {
-  const order = event.notes
-    .map((note, index) => ({ midi: midiNumber(note), index }))
-    .toSorted((a, b) => a.midi - b.midi)
-  const indexes: number[] = []
-  order.forEach((entry, head) => {
-    indexes[entry.index] = head
-  })
-  return indexes
-}
+import { headIndexes, type Syllable } from './engrave.ts'
+import { tiesFrom, type NotePlace } from './ties.ts'
 
 export type Played = { event: Event; note: StaveNote | undefined }
 
-// Ties and slurs along one voice of one staff, across the system's
-// measures. One that leaves or enters the system is drawn to its edge.
-export function drawCurves(
-  ctx: RenderContext,
-  played: Played[],
-  before: Event | undefined,
-): void {
+// The slurs along one voice of one staff, across the system's measures. One
+// that leaves or enters the system is drawn to its edge.
+export function drawSlurs(ctx: RenderContext, played: Played[]): void {
   let slurFrom: StaveNote | undefined
   let slurOpen = false
-  played.forEach(({ event, note }, position) => {
-    if (!note) return
-    const earlier = position === 0 ? before : played[position - 1]?.event
-    const earlierNote = position === 0 ? undefined : played[position - 1]?.note
-    const heads = headIndexes(event)
-    event.notes.forEach((pitch, index) => {
-      const tiedFrom = earlier?.notes.findIndex(
-        (other) => other.tieToNext && midiNumber(other) === midiNumber(pitch),
-      )
-      if (earlier && tiedFrom !== undefined && tiedFrom >= 0) {
-        const head = heads[index] ?? 0
-        new StaveTie({
-          firstNote: earlierNote ?? null,
-          lastNote: note,
-          firstIndexes: [headIndexes(earlier)[tiedFrom] ?? 0],
-          lastIndexes: [head],
-        })
-          .setContext(ctx)
-          .draw()
-      }
-      const isLast = position === played.length - 1
-      if (pitch.tieToNext && isLast) {
-        const head = heads[index] ?? 0
-        new StaveTie({
-          firstNote: note,
-          lastNote: null,
-          firstIndexes: [head],
-          lastIndexes: [head],
-        })
-          .setContext(ctx)
-          .draw()
-      }
-    })
-    if (event.slurStart) {
-      slurFrom = note
-      slurOpen = true
-    }
+  for (const { event, note } of played) {
+    if (!note) continue
     if (event.slurEnd) {
       new Curve(slurOpen ? slurFrom : undefined, note, {})
         .setContext(ctx)
@@ -80,8 +29,50 @@ export function drawCurves(
       slurOpen = false
       slurFrom = undefined
     }
-  })
+    if (event.slurStart) {
+      slurFrom = note
+      slurOpen = true
+    }
+  }
   if (slurOpen) new Curve(slurFrom, undefined, {}).setContext(ctx).draw()
+}
+
+// The ties of one part across a system that starts at measure `first`.
+// `notes` holds the drawn notes of each of its measures: each staff, each
+// voice, each event. A tie that leaves or enters the system is drawn to its
+// edge.
+export function drawTies(
+  ctx: RenderContext,
+  part: Part,
+  first: number,
+  notes: StaveNote[][][][],
+): void {
+  // The drawn note at a place, and which of its heads the place is.
+  const headAt = (offset: number, place: NotePlace | undefined) => {
+    if (!place) return undefined
+    const { staff, voice, event } = place
+    const note = notes[offset]?.[staff]?.[voice]?.[event]
+    const written =
+      part.staves[staff]?.measures[first + offset]?.voices[voice]?.events[event]
+    if (!note || !written) return undefined
+    return { note, head: headIndexes(written)[place.note] ?? 0 }
+  }
+  for (let offset = -1; offset < notes.length; offset += 1) {
+    for (const { from, to } of tiesFrom(part, first + offset)) {
+      const start = headAt(offset, from)
+      const end = headAt(offset + (to?.isInNext ? 1 : 0), to)
+      const leaves = start && !end && offset === notes.length - 1
+      if (!end && !leaves) continue
+      new StaveTie({
+        firstNote: start?.note ?? null,
+        lastNote: end?.note ?? null,
+        firstIndexes: [start?.head ?? end?.head ?? 0],
+        lastIndexes: [end?.head ?? start?.head ?? 0],
+      })
+        .setContext(ctx)
+        .draw()
+    }
+  }
 }
 
 export type Sung = Syllable & { stave: Stave }

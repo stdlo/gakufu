@@ -22,10 +22,10 @@ import {
   drawSystem,
   measureWidth,
   planSystem,
-  staffSlots,
   SYSTEM_INDENT,
   type SystemPlan,
 } from './system.ts'
+import { staffSlots } from './staff.ts'
 
 // How the score is drawn, as the owner has set it.
 export type Look = {
@@ -132,7 +132,9 @@ export class ScoreView {
     for (const part of score.parts) {
       inputs.push(part.showTab, part.tuning, part.capo)
       for (const staff of part.staves) {
-        inputs.push(staff.measures[index], staff.measures[index - 1]?.clef)
+        // A tie comes in from the measure before, and an accidental there is
+        // recalled in this one.
+        inputs.push(staff.measures[index], staff.measures[index - 1])
       }
     }
     return inputs
@@ -204,8 +206,6 @@ export class ScoreView {
         line.first,
         line.count,
         n === lines.length - 1,
-        // A tie or slur may come in from the measure before the system.
-        ...this.measureInputs(score, line.first - 1).slice(5),
         ...own.flatMap((_, offset) =>
           this.measureInputs(score, line.first + offset),
         ),

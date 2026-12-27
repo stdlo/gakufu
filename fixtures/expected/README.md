@@ -28,10 +28,9 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 - `brahms-scheiden-und-meiden` is played otherwise: MuseScore holds a tie from a first ending into the second, which is not what is played next.
 - `puget-adieu-cousine` and `zumsteeg-sehnsucht` have repeats played three and four times. Gakufu plays them twice, and the import's report says so.
 - The accidentals are MuseScore's and not those of music21's `makeAccidentals`, which lets a natural in one octave stand for one in another.
+- A note back in the key after a measure that altered it is drawn with an accidental in parentheses, which MuseScore leaves out. The drawing test passes over these.
 
 ## What does not agree yet
 
 - A tie that skips over other notes to a later one, as in a chord built up note by note, is struck again and not held. `kralik-einleitung` and `quilter-prelude` have some, so their playing is not compared.
 - A key signature that changes in the middle of a line is drawn in a bass staff where it would stand in the treble clef. `every-key-in-bass` shows it.
-- A tied note gets its accidental again after a barline. `tied-accidentals` shows it.
-- In 2/2, eighths that follow a quarter are drawn without a beam. `beams-after-a-quarter-in-two-two` shows it.
