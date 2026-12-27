@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, afterEach, before, test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
@@ -24,6 +24,12 @@ before(async () => {
 after(async () => {
   await browser?.close()
   await server?.close()
+})
+
+// A test's pages are closed when it ends, so the next has the browser to
+// itself: every page left open keeps running the app.
+afterEach(async () => {
+  await Promise.all(browser.contexts().map((context) => context.close()))
 })
 
 async function openPage(): Promise<{ page: Page; errors: string[] }> {

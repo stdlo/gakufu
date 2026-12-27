@@ -285,6 +285,14 @@ export function Library(props: {
           <Icon name="sliders" />
         </button>
       </header>
+      <aside className="sticker" aria-label="This copy of Gakufu">
+        <svg viewBox={KANJI_BOX} aria-hidden="true">
+          <path d={KANJI_PATH} />
+        </svg>
+        <span>Gakufu sheet music</span>
+        <span>Piano · recorder · guitar</span>
+        <span>Pressing {__BUILD__}</span>
+      </aside>
       <Options />
       {reading && (
         <ImportPdf

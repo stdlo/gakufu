@@ -45,5 +45,9 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   // Relative addresses, so the build works from any folder of a server.
   base: './',
+  // GitHub's workflow names the commit it builds.
+  define: {
+    __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
+  },
   plugins: [react(), serviceWorker()],
 })

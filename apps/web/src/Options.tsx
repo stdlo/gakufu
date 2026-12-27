@@ -10,11 +10,12 @@ type Setting = { key: keyof Settings; label: string; names: string[] }
 // Each setting with its label and the name shown for each of its
 // choices, in the order `CHOICES` lists them.
 const APPEARANCE: Setting[] = [
+  { key: 'look', label: 'Style', names: ['Label', 'Plain'] },
   { key: 'theme', label: 'Theme', names: ['System', 'Light', 'Dark'] },
   {
     key: 'accent',
     label: 'Colour',
-    names: ['Blue', 'Teal', 'Violet', 'Rose', 'Amber'],
+    names: ['Vermilion', 'Blue', 'Teal', 'Violet', 'Rose', 'Amber'],
   },
   { key: 'paper', label: 'Paper', names: ['White', 'Cream'] },
   {

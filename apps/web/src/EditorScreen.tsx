@@ -29,6 +29,7 @@ import {
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
+import { takePrintRequest } from './print.ts'
 import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'
 import {
   detachSource,
@@ -94,6 +95,13 @@ export function EditorScreen(props: {
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
+
+  // A score opened from the library's "Export PDF" is printed once it has
+  // been drawn, which takes a frame or two after it is on the page.
+  useEffect(() => {
+    if (!takePrintRequest(getEditor().score.id)) return
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+  }, [])
 
   useEffect(() => {
     document.title = `${title} · Gakufu`

@@ -4,8 +4,10 @@
 import { useSyncExternalStore } from 'react'
 
 export const CHOICES = {
+  // The whole look: a printed label's, or the plain one.
+  look: ['label', 'plain'],
   theme: ['system', 'light', 'dark'],
-  accent: ['blue', 'teal', 'violet', 'rose', 'amber'],
+  accent: ['vermilion', 'blue', 'teal', 'violet', 'rose', 'amber'],
   paper: ['white', 'cream'],
   scoreSize: ['small', 'medium', 'large'],
   density: ['comfortable', 'compact'],
@@ -21,8 +23,9 @@ export type Settings = {
 }
 
 const DEFAULTS: Settings = {
+  look: 'label',
   theme: 'system',
-  accent: 'blue',
+  accent: 'vermilion',
   paper: 'white',
   scoreSize: 'medium',
   density: 'comfortable',
@@ -56,6 +59,7 @@ function pick<Choice extends string>(
 // offered replaced by its default.
 function validated(stored: Record<string, unknown>): Settings {
   return {
+    look: pick(CHOICES.look, stored.look, DEFAULTS.look),
     theme: pick(CHOICES.theme, stored.theme, DEFAULTS.theme),
     accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
     paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
@@ -98,6 +102,7 @@ function apply(): void {
     (current.theme === 'system' && prefersDark.matches)
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.toggleAttribute('data-dark', dark)
+  root.dataset.look = current.look
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
   root.dataset.density = current.density

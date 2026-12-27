@@ -17,6 +17,7 @@ import {
 import { download, fileName } from './download.ts'
 import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
+import { printWhenOpen } from './print.ts'
 
 const GONE = 'It is no longer in the library.'
 
@@ -127,6 +128,7 @@ export function ScoreRow(props: {
           download(`${fileName(now.title)}.mid`, exportMidi(now), 'audio/midi')
         }),
     },
+    { label: 'Export PDF', run: () => printWhenOpen(id) },
     {
       label: 'Delete',
       confirm: 'Really delete?',

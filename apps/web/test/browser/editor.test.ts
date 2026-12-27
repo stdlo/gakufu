@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { after, before, test } from 'node:test'
+import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { guitarStudy, odeToJoy, type Score } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
@@ -24,6 +24,12 @@ before(async () => {
 after(async () => {
   await browser?.close()
   await server?.close()
+})
+
+// A test's pages are closed when it ends, so the next has the browser to
+// itself: every page left open keeps running the app.
+afterEach(async () => {
+  await Promise.all(browser.contexts().map((context) => context.close()))
 })
 
 // A fresh browser profile, so each test starts with an empty library.
@@ -326,15 +332,18 @@ test('an appearance option is applied at once and kept after a reload', async ()
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByText('Teal').click()
   await page.getByText('Dark', { exact: true }).click()
+  await page.getByText('Plain', { exact: true }).click()
   const applied = () =>
     page.evaluate(() => ({
+      look: document.documentElement.dataset.look,
       accent: document.documentElement.dataset.accent,
       dark: document.documentElement.hasAttribute('data-dark'),
     }))
-  assert.deepEqual(await applied(), { accent: 'teal', dark: true })
+  const chosen = { look: 'plain', accent: 'teal', dark: true }
+  assert.deepEqual(await applied(), chosen)
   await page.reload()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
-  assert.deepEqual(await applied(), { accent: 'teal', dark: true })
+  assert.deepEqual(await applied(), chosen)
   assert.deepEqual(errors, [])
 })
 
@@ -438,7 +447,7 @@ test('stored settings that are not choices fall back to the defaults', async () 
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
-    { accent: 'blue', paper: 'white', density: 'compact' },
+    { look: 'label', accent: 'vermilion', paper: 'white', density: 'compact' },
   )
   assert.deepEqual(errors, [])
 })
@@ -513,6 +522,14 @@ test('a whole measure selected with M is fingered note by note for guitar and re
     'G5',
   ])
   assert.equal(await recorder.getByText('too low').count(), 0)
+  // The panel's own transposing control stays in the panel, whatever
+  // else on the page is named for transposing.
+  assert.equal(
+    await page
+      .getByRole('group', { name: 'Transpose' })
+      .evaluate((control) => getComputedStyle(control).position),
+    'static',
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -552,6 +569,21 @@ test('the Transpose button moves the whole piece and its key', async () => {
   assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
     { step: 'F', alter: 1, octave: 4 },
   ])
+  assert.deepEqual(errors, [])
+})
+
+test("Export PDF in a score's menu opens the score and prints it", async () => {
+  const { page, errors } = await openApp()
+  // The print window can't be driven, so the test stands in for it.
+  await page.evaluate(() => {
+    window.print = () => {
+      document.title = 'printed'
+    }
+  })
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Export PDF' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.waitForFunction(() => document.title === 'printed')
   assert.deepEqual(errors, [])
 })
 

@@ -237,7 +237,7 @@ export function EditBar(props: { run: Run }) {
           Transpose
         </button>
       </div>
-      <div id="transpose" popover="auto" className="transpose">
+      <div id="transpose" popover="auto" className="transpose-menu">
         <h2>Transpose</h2>
         <p>
           The whole piece with its key signatures, or only the selected notes

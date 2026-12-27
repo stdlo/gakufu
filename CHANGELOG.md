@@ -45,6 +45,8 @@
 - A part's instrument can be changed between piano, recorder, and guitar, from the editor's commands or the library.
 - Each score in the library has a menu: change its instrument, save a copy, export MusicXML or MIDI, or delete it.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
+- A new look, after a record's printed label: a black or pale ground with one colour, square corners, small print in capitals, and a round label that names the build. Options has Style to go back to the plain one.
+- "Export PDF" in a score's menu in the library, through the browser's print window.
 - The playback speed is a slider that says its percentage.
 - A Transpose button while editing, for a semitone, a tone, or an octave up or down.
 - A double click on a note selects its measure.
