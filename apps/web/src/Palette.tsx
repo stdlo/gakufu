@@ -19,15 +19,12 @@ export function Palette(props: {
   const [index, setIndex] = useState(0)
   const [asking, setAsking] = useState<Command>()
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  // While viewing, the commands that edit are listed too, so a search for
-  // one finds it and says what it needs.
+  // Every command is listed in every mode, with its keys, so the list is
+  // also where the keys are looked up. One the mode doesn't offer says
+  // when it is.
   const found = asking
     ? []
-    : COMMANDS.filter(
-        (command) =>
-          (isOffered(command, props.mode) || command.in === undefined) &&
-          matches(command, words),
-      )
+    : COMMANDS.filter((command) => matches(command, words))
   const chosen = found[Math.min(index, found.length - 1)]
 
   function run(command: Command | undefined) {
@@ -90,11 +87,12 @@ export function Palette(props: {
             onClick={() => run(command)}
           >
             <span>{command.title}</span>
-            {isOffered(command, props.mode) ? (
-              keysText(command) && <kbd>{keysText(command)}</kbd>
-            ) : (
-              <kbd>while editing</kbd>
+            {!isOffered(command, props.mode) && (
+              <small>
+                {command.in === 'entry' ? 'in note entry' : 'while editing'}
+              </small>
             )}
+            {keysText(command) && <kbd>{keysText(command)}</kbd>}
           </li>
         ))}
       </ul>

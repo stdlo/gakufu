@@ -43,6 +43,9 @@
 - Each score in the library has a menu: change its instrument, save a copy, export MusicXML, or delete it.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
 - The playback speed control says what it is.
-- Keys for writing without the mouse: `H`, `J`, `K`, and `L` move like the arrow keys, `O` piles typed letters into a chord, `[` and `]` go by measure, `Shift+J` and `Shift+K` change staff, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.
+- Keys for writing without the mouse: `H` and `L` go from note to note, `J` and `K` from staff to staff, `Shift+J` and `Shift+K` move a note, `[` and `]` go by measure, `I` starts note entry, `U` undoes, `O` stacks typed, clicked, and picked notes into a chord, `Shift+T` shows a guitar's tablature, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.
+- The app's name in the library turns to 楽譜 and back at a click.
+- A script downloaded from "Import PDF" in the installed app is the script: the app's offline copy used to answer the download with its own page.
+- The app says when a newer version is ready and offers the reload that shows it, and an open tab looks for one each time it is looked at.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

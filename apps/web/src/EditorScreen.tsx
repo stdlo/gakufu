@@ -16,6 +16,7 @@ import {
   commandFor,
   isOffered,
   keyOf,
+  refuseUnoffered,
   type Command,
   type Shell,
 } from './commands.ts'
@@ -152,9 +153,9 @@ export function EditorScreen(props: {
   }
 
   function run(command: Command, answer = '') {
-    // A command that edits, chosen while viewing, says why it did nothing.
+    // A command the mode doesn't offer says why it did nothing.
     if (!isOffered(command, getEditor().mode)) {
-      update(refuseWhileViewing)
+      update((editor) => refuseUnoffered(command, editor))
       return
     }
     const { edit, act } = command

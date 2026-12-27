@@ -16,6 +16,8 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { INSTRUMENTS } from './instrument.ts'
 import { Options } from './Options.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
+import { chooseSetting, useSettings } from './settings.ts'
+import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 import { tiedToPages } from './source.ts'
 
 const KEYS = [
@@ -120,6 +122,7 @@ export function Library(props: {
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState<string>()
   const filePicker = useRef<HTMLInputElement>(null)
+  const { wordmark } = useSettings()
 
   useEffect(() => {
     listScores()
@@ -212,7 +215,28 @@ export function Library(props: {
   return (
     <main className="library">
       <header>
-        <h1>Gakufu</h1>
+        <h1>
+          <button
+            className="wordmark"
+            lang={wordmark === '楽譜' ? 'ja' : undefined}
+            title={
+              wordmark === '楽譜'
+                ? 'Gakufu, sheet music. Click for Latin letters.'
+                : 'Click for the name in Japanese.'
+            }
+            onClick={() =>
+              chooseSetting('wordmark', wordmark === '楽譜' ? 'Gakufu' : '楽譜')
+            }
+          >
+            {wordmark === '楽譜' ? (
+              <svg viewBox={KANJI_BOX} role="img" aria-label="楽譜">
+                <path d={KANJI_PATH} />
+              </svg>
+            ) : (
+              wordmark
+            )}
+          </button>
+        </h1>
         <input
           type="search"
           aria-label="Search scores"

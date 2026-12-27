@@ -12,6 +12,8 @@ export const CHOICES = {
   measureNumbers: ['shown', 'hidden'],
   octaveMarks: ['shown', 'hidden'],
   hints: ['shown', 'hidden'],
+  // The app's name over the library, in Latin letters or in kanji.
+  wordmark: ['Gakufu', '楽譜'],
 } as const
 
 export type Settings = {
@@ -27,6 +29,7 @@ const DEFAULTS: Settings = {
   measureNumbers: 'shown',
   octaveMarks: 'shown',
   hints: 'shown',
+  wordmark: 'Gakufu',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -69,6 +72,7 @@ function validated(stored: Record<string, unknown>): Settings {
       DEFAULTS.octaveMarks,
     ),
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
+    wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
   }
 }
 

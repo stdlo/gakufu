@@ -232,14 +232,14 @@ export function EditBar(props: { run: Run }) {
 }
 
 const HINTS = {
-  view: 'Viewing · Space plays from the selected note · E edits',
+  view: 'Viewing · Space plays from the selected note · E edits · ? every key',
   select:
-    'Editing · N writes notes · arrows or H J K L move and change the ' +
-    'selected note · M its measure · W lyrics · ? every key · Esc back to ' +
-    'viewing',
+    'Editing · N writes notes · H L or the arrows go from note to note · ' +
+    'up and down change it · J K change staff · M its measure · W lyrics · ' +
+    '? every key · Esc back to viewing',
   entry:
     'Writing notes · A to G a note · 1 to 7 its length · 0 a rest · ' +
-    'O stacks letters into a chord · H J K L move · ? every key · Esc stops',
+    'O stacks notes into a chord · L goes on · ? every key · Esc stops',
 }
 
 // The line at the bottom: what the keys do in this mode, where the

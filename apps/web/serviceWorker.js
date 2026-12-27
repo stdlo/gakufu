@@ -41,7 +41,14 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  const wanted = request.mode === 'navigate' ? './' : request
+  // The page is kept as './', whatever address opened it. A link that
+  // downloads one of the app's files is a navigation too, and must get
+  // that file, not the page.
+  const page = new URL('./', self.location).pathname
+  const isPage =
+    request.mode === 'navigate' &&
+    (url.pathname === page || url.pathname === `${page}index.html`)
+  const wanted = isPage ? './' : request
   event.respondWith(
     caches
       .open(VERSION)

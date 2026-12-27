@@ -2,6 +2,7 @@ import { loadFonts } from '@gakufu/render'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
 
 const root = document.getElementById('root')
@@ -10,12 +11,11 @@ if (!root) throw new Error('The page has no root element')
 await loadFonts()
 // A browser offers a service worker only on HTTPS or localhost; without
 // one the app still runs, it just needs its server to open.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('./sw.js')
-}
+if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 createRoot(root).render(
   <StrictMode>
     <App />
+    <UpdateNotice />
   </StrictMode>,
 )

@@ -42,6 +42,8 @@ import {
   moveMeasure,
   moveStaff,
   redo,
+  refuse,
+  refuseWhileViewing,
   selectMeasure,
   setEditing,
   setVoice,
@@ -52,7 +54,6 @@ import {
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import {
-  moveOn,
   paste,
   setBase,
   tie,
@@ -92,7 +93,7 @@ export type Command = {
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
-  // A second key for it: the letters that stand in for the arrow keys.
+  // A second key for it, nearer the hand than the first.
   alsoKey?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
@@ -209,9 +210,16 @@ export const COMMANDS: Command[] = [
     id: 'tablature',
     in: 'any',
     title: 'Guitar tablature under the staff: show or hide',
+    key: 'Shift+T',
     edit: toggleTablature,
   },
-  { id: 'entry', title: 'Note entry: on or off', key: 'N', edit: toggleEntry },
+  {
+    id: 'entry',
+    title: 'Note entry: on or off',
+    key: 'N',
+    alsoKey: 'I',
+    edit: toggleEntry,
+  },
   ...STEPS.map((step): Command => ({
     in: 'entry',
     title: `Note ${step}`,
@@ -225,7 +233,7 @@ export const COMMANDS: Command[] = [
   })),
   {
     id: 'chordEntry',
-    title: 'Chord entry, where letters pile up into one chord: on or off',
+    title: 'Chord entry, where notes stack into one chord: on or off',
     key: 'O',
     edit: toggleChordEntry,
   },
@@ -246,13 +254,13 @@ export const COMMANDS: Command[] = [
   {
     title: 'Up a step',
     key: 'ArrowUp',
-    alsoKey: 'K',
+    alsoKey: 'Shift+K',
     edit: (e) => pitchSteps(e, 1),
   },
   {
     title: 'Down a step',
     key: 'ArrowDown',
-    alsoKey: 'J',
+    alsoKey: 'Shift+J',
     edit: (e) => pitchSteps(e, -1),
   },
   {
@@ -286,7 +294,7 @@ export const COMMANDS: Command[] = [
     title: 'Next note',
     key: 'ArrowRight',
     alsoKey: 'L',
-    edit: moveOn,
+    edit: (e) => move(e, 'right'),
   },
   {
     in: 'any',
@@ -340,18 +348,18 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Staff above',
     key: 'Alt+ArrowUp',
-    alsoKey: 'Shift+K',
+    alsoKey: 'K',
     edit: (e) => moveStaff(e, -1),
   },
   {
     in: 'any',
     title: 'Staff below',
     key: 'Alt+ArrowDown',
-    alsoKey: 'Shift+J',
+    alsoKey: 'J',
     edit: (e) => moveStaff(e, 1),
   },
   { title: 'Delete', key: 'Backspace', edit: remove },
-  { id: 'undo', title: 'Undo', key: 'Ctrl+Z', edit: undo },
+  { id: 'undo', title: 'Undo', key: 'Ctrl+Z', alsoKey: 'U', edit: undo },
   { id: 'redo', title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
   { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
   { title: 'Cut', key: 'Ctrl+X', edit: cut },
@@ -566,20 +574,47 @@ export function keysText(command: Command): string | undefined {
 
 // A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
 // Command key on a Mac counts as Ctrl.
-export function keyOf(event: KeyboardEvent): string {
-  // With Alt held, a Mac types another character for a digit, so the
-  // digit is read from the key's place on the keyboard.
-  const digit = event.altKey ? /^Digit(\d)$/.exec(event.code)?.[1] : undefined
+export function keyOf(event: KeyPress): string {
+  // AltGr types a character of its own, and some browsers report it as
+  // Ctrl and Alt held together.
+  const isAltGraph = event.getModifierState('AltGraph')
+  const ctrl = (event.ctrlKey || event.metaKey) && !isAltGraph
+  // With Ctrl and Alt held, a Mac types another character for a digit,
+  // so the digit is read from the key's place on the keyboard.
+  const digit =
+    ctrl && event.altKey ? /^Digit(\d)$/.exec(event.code)?.[1] : undefined
   const typed = event.key.length === 1 ? event.key.toUpperCase() : event.key
   const key = digit ?? typed
-  // A character typed with Shift, such as '+', already says so itself.
+  // A sign that some keyboards reach only with Alt or Shift, such as '['
+  // or '+', says so itself.
+  const isSign = key.length === 1 && !/[A-Z0-9 ]/.test(key)
+  const alt = event.altKey && !isAltGraph && !isSign
   const shift = event.shiftKey && (key.length > 1 || /[A-Z]/.test(key))
   return (
-    (event.ctrlKey || event.metaKey ? 'Ctrl+' : '') +
-    (event.altKey ? 'Alt+' : '') +
+    (ctrl ? 'Ctrl+' : '') +
+    (alt ? 'Alt+' : '') +
     (shift ? 'Shift+' : '') +
     (key === 'Delete' ? 'Backspace' : key)
   )
+}
+
+// What of a key press says which key it was.
+export type KeyPress = Pick<
+  KeyboardEvent,
+  | 'key'
+  | 'code'
+  | 'altKey'
+  | 'ctrlKey'
+  | 'metaKey'
+  | 'shiftKey'
+  | 'getModifierState'
+>
+
+// The editor saying why a command its mode doesn't offer did nothing.
+export function refuseUnoffered(command: Command, editor: Editor): Editor {
+  return command.in === 'entry' && editor.mode !== 'view'
+    ? refuse(editor, 'Press N to write notes first.')
+    : refuseWhileViewing(editor)
 }
 
 // Whether a command is offered in a mode of the editor.
@@ -592,7 +627,7 @@ export function isOffered(command: Command, mode: Editor['mode']): boolean {
 
 // The command a key press runs in a mode, if it runs one.
 export function commandFor(
-  event: KeyboardEvent,
+  event: KeyPress,
   mode: Editor['mode'],
 ): Command | undefined {
   const key = keyOf(event)

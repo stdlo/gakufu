@@ -40,10 +40,12 @@ export type Editor = Snapshot & {
   duration: Duration
   // The last pitch typed, which the next one is placed near.
   lastPitch: Pitch | undefined
-  // In chord entry, typed letters pile up into one chord for as long as
-  // it stays selected. `chordAt` is the chord being piled up.
+  // In chord entry, notes typed, clicked, or picked stack into one chord
+  // until the cursor is moved on.
   chordEntry: boolean
-  chordAt: EventRef | undefined
+  // The chord being stacked, and where writing it left the cursor. It is
+  // the chord only while it is selected with the cursor still there.
+  chord: { at: EventRef; after: Cursor } | undefined
   clipboard: Event[]
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
@@ -81,12 +83,29 @@ export function openScore(score: Score): Editor {
     duration: { base: 'quarter', dots: 0 },
     lastPitch: undefined,
     chordEntry: false,
-    chordAt: undefined,
+    chord: undefined,
     clipboard: [],
     notice: undefined,
     past: [],
     future: [],
   }
+}
+
+const EVENT_PLACE = ['part', 'staff', 'measure', 'voice', 'event'] as const
+
+export function sameEvent(a: EventRef, b: EventRef): boolean {
+  return EVENT_PLACE.every((field) => a[field] === b[field])
+}
+
+// The event the keys that go somewhere start from: the selected one, or
+// with none selected the one at or before the cursor.
+function here(editor: Editor): EventRef | undefined {
+  const { score, selection, cursor } = editor
+  return (
+    selection?.head ??
+    eventAtCursor(score, cursor) ??
+    lastEventOf(score, cursor)
+  )
 }
 
 export function single(ref: EventRef | undefined): Selection | undefined {
@@ -247,7 +266,11 @@ export function move(
   if (mode === 'entry') {
     const at = eventAtCursor(score, cursor)
     if (direction === 'right') {
-      if (!at) return editor
+      // After a note is written it stays selected and the cursor waits
+      // past it. Going on first selects what is at the cursor, so a beat
+      // is skipped only by going on again.
+      const isAtCursor = selection && at && sameEvent(selection.head, at)
+      if (!isAtCursor) return { ...editor, selection: single(at) }
       const after = nextEvent(score, at)
       const end = eventStarts(voiceAt(score, at)).at(-1) ?? 0
       return after
@@ -325,14 +348,14 @@ export function setVoice(editor: Editor, voice: number): Editor {
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
-// Turns chord entry on or off. The next letter typed starts a chord.
+// Turns chord entry on or off. The next note starts a chord.
 export function toggleChordEntry(editor: Editor): Editor {
-  return { ...editor, chordEntry: !editor.chordEntry, chordAt: undefined }
+  return { ...editor, chordEntry: !editor.chordEntry, chord: undefined }
 }
 
 // Selects the whole measure the selection is in, in its voice.
 export function selectMeasure(editor: Editor): Editor {
-  const head = editor.selection?.head
+  const head = here(editor)
   if (!head) return editor
   const last = voiceAt(editor.score, head).events.length - 1
   const first = select(editor, { ...head, event: 0 })
@@ -343,7 +366,7 @@ export function selectMeasure(editor: Editor): Editor {
 
 // Moves to the first event of the measure before or after.
 export function moveMeasure(editor: Editor, by: 1 | -1): Editor {
-  const head = editor.selection?.head
+  const head = here(editor)
   if (!head) return editor
   const measure = head.measure + by
   if (measure < 0 || measure >= editor.score.measures.length) return editor
@@ -351,11 +374,12 @@ export function moveMeasure(editor: Editor, by: 1 | -1): Editor {
   return hasEvent(editor.score, target) ? select(editor, target) : editor
 }
 
-// Moves to the staff above or below, at the same measure.
+// Moves to the staff above or below, to what is on the same beat there.
 export function moveStaff(editor: Editor, by: 1 | -1): Editor {
-  const head = editor.selection?.head
+  const head = here(editor)
   if (!head) return editor
-  const staves = editor.score.parts.flatMap((part, partIndex) =>
+  const { score } = editor
+  const staves = score.parts.flatMap((part, partIndex) =>
     part.staves.map((_, staff) => ({ part: partIndex, staff })),
   )
   const index = staves.findIndex(
@@ -363,7 +387,12 @@ export function moveStaff(editor: Editor, by: 1 | -1): Editor {
   )
   const slot = staves[index + by]
   if (!slot) return editor
-  return select(editor, { ...head, ...slot, voice: 0, event: 0 })
+  const there = { ...head, ...slot, voice: 0 }
+  const { tick } = cursorAt(score, head)
+  const event = eventStarts(voiceAt(score, there)).findLastIndex(
+    (start, at, starts) => start <= tick && at < starts.length - 1,
+  )
+  return select(editor, { ...there, event: Math.max(0, event) })
 }
 
 // Applies a change of the score that leaves the selection where it is:

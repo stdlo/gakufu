@@ -32,6 +32,8 @@ import {
   apply,
   display,
   move,
+  moveMeasure,
+  moveStaff,
   openScore,
   redo,
   select,
@@ -45,18 +47,24 @@ import {
 } from '../src/editor.ts'
 import {
   insertNotes,
-  moveOn,
   paste,
   pickOnNeck,
+  placeNote,
   setBase,
   tie,
   toggleDot,
   toggleTriplet,
   typeChordNote,
   typeLetter,
-  typeNote,
   typeRest,
 } from '../src/entry.ts'
+import {
+  COMMANDS,
+  commandFor,
+  isOffered,
+  keyOf,
+  type KeyPress,
+} from '../src/commands.ts'
 
 // A new score for a soprano recorder, in G.
 function sopranoScore(measures: number): Score {
@@ -95,7 +103,7 @@ function written(score: Score, measure: number): string[] {
 
 function type(editor: Editor, ...steps: Step[]): Editor {
   let next = editor
-  for (const step of steps) next = typeNote(next, step)
+  for (const step of steps) next = typeLetter(next, step)
   return next
 }
 
@@ -126,7 +134,7 @@ test('a typed letter takes the sharp its key signature gives it', () => {
 
 test('letters do nothing outside entry mode', () => {
   const before = blank()
-  assert.equal(typeNote(before, 'G'), before)
+  assert.equal(typeLetter(before, 'G').score, before.score)
 })
 
 test('a length chosen first applies to the notes typed after it', () => {
@@ -163,16 +171,19 @@ test('shift and a letter stack a note onto the one just typed', () => {
   ])
 })
 
-test('in chord entry, letters pile up into one chord until the cursor moves on', () => {
-  let editor = toggleChordEntry(toggleEntry(blank()))
-  for (const step of ['G', 'B', 'D'] as const) editor = typeLetter(editor, step)
+// Note entry with chord entry on, and these letters typed.
+function stacked(measures: number, ...steps: Step[]): Editor {
+  return type(toggleChordEntry(toggleEntry(blank(measures))), ...steps)
+}
+
+test('in chord entry, letters stack into one chord until the cursor goes on', () => {
+  let editor = stacked(2, 'G', 'B', 'D')
   assert.deepEqual(written(editor.score, 0), [
     'G4+B4+D5:quarter',
     'r:quarter',
     'r:half',
   ])
-  editor = moveOn(editor)
-  for (const step of ['A', 'C'] as const) editor = typeLetter(editor, step)
+  editor = type(move(editor, 'right'), 'A', 'C')
   assert.deepEqual(written(editor.score, 0), [
     'G4+B4+D5:quarter',
     'A4+C5:quarter',
@@ -180,11 +191,17 @@ test('in chord entry, letters pile up into one chord until the cursor moves on',
   ])
 })
 
+test('a stacked letter goes above the chord, and the same letter is its octave', () => {
+  const editor = stacked(2, 'C', 'G', 'C')
+  assert.deepEqual(written(editor.score, 0), [
+    'C5+G5+C6:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
 test('with chord entry off again, each letter is the next note', () => {
-  let editor = toggleChordEntry(toggleEntry(blank()))
-  editor = typeLetter(typeLetter(editor, 'G'), 'B')
-  editor = toggleChordEntry(editor)
-  editor = typeLetter(typeLetter(editor, 'A'), 'B')
+  const editor = type(toggleChordEntry(stacked(2, 'G', 'B')), 'A', 'B')
   assert.deepEqual(written(editor.score, 0), [
     'G4+B4:quarter',
     'A4:quarter',
@@ -193,12 +210,217 @@ test('with chord entry off again, each letter is the next note', () => {
   ])
 })
 
-test('a chord piled up at the end of the score is followed by a new measure', () => {
+test('a chord stacked at the end of the score is followed by a new measure', () => {
   let editor = setBase(toggleChordEntry(toggleEntry(blank(1))), 'whole')
-  editor = typeLetter(typeLetter(editor, 'G'), 'B')
-  editor = typeLetter(moveOn(editor), 'A')
+  editor = type(move(type(editor, 'G', 'B'), 'right'), 'A')
   assert.deepEqual(written(editor.score, 0), ['G4+B4:whole'])
   assert.deepEqual(written(editor.score, 1), ['A4:whole'])
+})
+
+test('stepping back onto a finished chord and on again leaves it whole', () => {
+  let editor = move(move(stacked(2, 'G', 'B'), 'left'), 'right')
+  editor = type(editor, 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4:quarter',
+    'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('a note typed after a chord was taken back has the length chosen for it', () => {
+  let editor = setBase(remove(stacked(2, 'G', 'B')), 'half')
+  editor = type(editor, 'A')
+  assert.deepEqual(written(editor.score, 0), ['A4:half', 'r:half'])
+})
+
+test('a note typed after undoing a chord is written afresh, not stacked', () => {
+  const editor = type(undo(undo(stacked(2, 'G', 'B'))), 'A', 'C')
+  assert.deepEqual(written(editor.score, 0), [
+    'A4+C5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('leaving note entry ends the chord, and going on from it skips nothing', () => {
+  let editor = toggleEntry(toggleEntry(stacked(2, 'G', 'B')))
+  editor = type(move(editor, 'right'), 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4:quarter',
+    'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('going on after a typed rest lands on the next beat, not the one after', () => {
+  let editor = typeRest(move(stacked(2, 'G', 'B'), 'right'))
+  editor = type(move(editor, 'right'), 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4+B4:quarter',
+    'r:quarter',
+    'A4:quarter',
+    'r:quarter',
+  ])
+})
+
+test('a length that does not fit starts no chord', () => {
+  const triplets = toggleTriplet(
+    setBase(toggleChordEntry(toggleEntry(blank())), 'eighth'),
+  )
+  // A half note does not fit the second place of a triplet of eighths.
+  const editor = setBase(move(type(triplets, 'G'), 'right'), 'half')
+  const refused = type(editor, 'A')
+  assert.equal(refused.score, editor.score)
+  assert.equal(refused.chord, undefined)
+})
+
+test('a click on the chord being stacked adds to it, and one elsewhere starts another', () => {
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  let editor = placeNote(toggleChordEntry(toggleEntry(blank())), start, 8)
+  editor = placeNote(editor, start, 6)
+  assert.deepEqual(written(editor.score, 0), [
+    'E4+G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  editor = type(placeNote(editor, { ...start, tick: 13440 }, 6), 'B')
+  assert.deepEqual(written(editor.score, 0), [
+    'E4+G4:quarter',
+    'r:quarter',
+    'G4+B4:quarter',
+    'r:quarter',
+  ])
+})
+
+test('the staff keys go to what is on the same beat of the other staff', () => {
+  const piano = openScore(
+    newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+  )
+  let editor = type(toggleEntry(piano), 'G', 'A', 'B', 'C')
+  editor = select(editor, { part: 0, staff: 1, measure: 0, voice: 0, event: 0 })
+  editor = toggleEntry(type(setBase(editor, 'half'), 'C', 'E'))
+  const upper = (event: number) => eventOf(0, event)
+  const lower = (event: number) => ({ ...eventOf(0, event), staff: 1 })
+  assert.deepEqual(
+    moveStaff(select(editor, upper(2)), 1).selection?.head,
+    lower(1),
+  )
+  assert.deepEqual(
+    moveStaff(select(editor, upper(1)), 1).selection?.head,
+    lower(0),
+  )
+  assert.deepEqual(
+    moveStaff(select(editor, lower(1)), -1).selection?.head,
+    upper(2),
+  )
+})
+
+test('with nothing selected, the measure and staff keys start from the cursor', () => {
+  let editor = setBase(toggleEntry(blank(2)), 'whole')
+  editor = move(type(editor, 'G', 'A'), 'right')
+  assert.equal(editor.selection, undefined)
+  assert.deepEqual(moveMeasure(editor, -1).selection?.head, eventOf(0, 0))
+  assert.deepEqual(selectMeasure(editor).selection?.head, eventOf(1, 0))
+})
+
+// A key press as a browser reports it.
+function press(
+  key: string,
+  held: {
+    code?: string
+    alt?: true
+    ctrl?: true
+    shift?: true
+    altGraph?: true
+  } = {},
+): KeyPress {
+  return {
+    key,
+    code: held.code ?? '',
+    altKey: held.alt ?? false,
+    ctrlKey: held.ctrl ?? false,
+    metaKey: false,
+    shiftKey: held.shift ?? false,
+    getModifierState: (name) => name === 'AltGraph' && held.altGraph === true,
+  }
+}
+
+test('a key is named by what it types, however the keyboard reaches it', () => {
+  assert.equal(keyOf(press('h', { shift: true })), 'Shift+H')
+  assert.equal(keyOf(press('?', { shift: true })), '?')
+  assert.equal(keyOf(press('ArrowUp', { alt: true })), 'Alt+ArrowUp')
+  // A German Mac types a bracket with Option and a digit key.
+  assert.equal(keyOf(press('[', { alt: true, code: 'Digit5' })), '[')
+  // Windows reports AltGr as Ctrl and Alt together.
+  assert.equal(
+    keyOf(press(']', { ctrl: true, alt: true, altGraph: true })),
+    ']',
+  )
+  // With Ctrl and Option a Mac types a sign where the digit is meant.
+  assert.equal(
+    keyOf(press('€', { ctrl: true, alt: true, code: 'Digit2' })),
+    'Ctrl+Alt+2',
+  )
+})
+
+test('each letter key runs what it stands for', () => {
+  const titleFor = (key: string, shift?: true) =>
+    commandFor(press(key, shift ? { shift } : {}), 'select')?.title
+  assert.deepEqual(
+    [
+      titleFor('h'),
+      titleFor('l'),
+      titleFor('j'),
+      titleFor('k'),
+      titleFor('j', true),
+      titleFor('k', true),
+      titleFor('['),
+      titleFor(']'),
+      titleFor('m'),
+      titleFor('i'),
+      titleFor('u'),
+      titleFor('o'),
+      titleFor('w'),
+      titleFor('q'),
+      titleFor('t', true),
+      titleFor('?', true),
+    ],
+    [
+      'Previous note',
+      'Next note',
+      'Staff below',
+      'Staff above',
+      'Down a step',
+      'Up a step',
+      'Previous measure',
+      'Next measure',
+      'Select this measure',
+      'Note entry: on or off',
+      'Undo',
+      'Chord entry, where notes stack into one chord: on or off',
+      'Lyrics, the words under the notes',
+      'Chord symbol',
+      'Guitar tablature under the staff: show or hide',
+      'Every command and its key',
+    ],
+  )
+})
+
+test('no key runs two commands in one mode', () => {
+  for (const mode of ['view', 'select', 'entry'] as const) {
+    const keys = COMMANDS.filter((command) => isOffered(command, mode)).flatMap(
+      (command) => [command.key, command.alsoKey].filter(Boolean),
+    )
+    const twice = keys.filter((key, index) => keys.indexOf(key) !== index)
+    assert.deepEqual(twice, [], `in ${mode} mode`)
+  }
 })
 
 test('a triplet goes in as a group whose rests the next letters fill', () => {

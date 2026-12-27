@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { guitarStudy, type Score } from '@gakufu/core'
+import { guitarStudy, odeToJoy, type Score } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 
@@ -225,15 +225,17 @@ test('a score opens for viewing, where typing changes nothing until Edit', async
   assert.deepEqual(errors, [])
 })
 
-test('H J K L move and change the selected note as the arrow keys do', async () => {
+test('H and L go from note to note, and Shift with J or K changes the note', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('l')
-  await page.keyboard.press('k')
+  await page.keyboard.press('Shift+K')
   await page.keyboard.press('l')
   await page.keyboard.press('l')
   await page.keyboard.press('h')
+  await page.keyboard.press('Shift+J')
+  // J alone goes to the lower staff and changes nothing.
   await page.keyboard.press('j')
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
@@ -242,8 +244,43 @@ test('H J K L move and change the selected note as the arrow keys do', async () 
     ),
     ['E4', 'F4', 'E4', 'G4'],
   )
+  assert.deepEqual(
+    score.parts[0]?.staves[1]?.measures[0],
+    odeToJoy().parts[0]?.staves[1]?.measures[0],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('the question mark lists every command with its key, whatever the mode', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
   await page.keyboard.press('?')
-  await page.getByRole('combobox', { name: 'Search commands' }).waitFor()
+  await page.getByRole('combobox', { name: 'Search commands' }).fill('stack')
+  const stack = page.getByRole('option', { name: /Chord entry/ })
+  assert.equal(
+    await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
+    'Chord entry, where notes stack into one chord: on or off while editing O',
+  )
+  await page.getByRole('combobox', { name: 'Search commands' }).fill('note g')
+  const letter = page.getByRole('option', { name: /^Note G/ })
+  assert.equal(
+    await letter.innerText().then((text) => text.replace(/\s+/g, ' ')),
+    'Note G in note entry G',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test("the app's name turns to kanji at a click, and stays so", async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Gakufu' }).click()
+  const name = page.getByRole('heading', { level: 1 })
+  await name.getByRole('img', { name: '楽譜' }).waitFor()
+  assert.equal(await name.getByRole('button').getAttribute('lang'), 'ja')
+  // It is a drawing with a size, on a device with no Japanese font too.
+  const box = await name.locator('svg path').boundingBox()
+  assert.ok(box && box.width > 30 && box.height > 15)
+  await page.reload()
+  await page.getByRole('heading', { level: 1 }).getByRole('img').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -299,6 +336,12 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   const stavesWithout = await page.locator('.systems svg').first().innerHTML()
   // The first system is drawn again without its tablature staff.
   assert.ok(stavesWithout.length < stavesWithTab.length * 0.8)
+  // Its key brings the tablature back.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Shift+T')
+  await page.waitForTimeout(200)
+  const stavesAgain = await page.locator('.systems svg').first().innerHTML()
+  assert.equal(stavesAgain.length, stavesWithTab.length)
   assert.deepEqual(errors, [])
 })
 
