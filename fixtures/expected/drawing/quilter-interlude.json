@@ -1,0 +1,280 @@
+[
+[
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"quarter. 7",
+"eighth 5",
+"eighth -1 4 [",
+"eighth -2 3 ]",
+"eighth 2 [",
+"16th 0 -",
+"16th 2 ]"
+],
+[
+"half 0",
+"quarter 0",
+"quarter -1"
+]
+]
+},
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"half -2# 0 3",
+"rest quarter",
+"eighth -4 [",
+"eighth 0 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"half 4",
+"half 1"
+],
+[
+"quarter. 1",
+"eighth -1",
+"quarter -2",
+"quarter -3"
+]
+]
+},
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"half 3 4n",
+"quarter. 1# 3 5",
+"eighth 1 3"
+],
+[
+"quarter. 1",
+"eighth -1"
+]
+]
+},
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"quarter 0 2#",
+"eighth. -3 [",
+"16th 0 2 ]",
+"half 0 2"
+],
+[
+"quarter -3n",
+"quarter -3",
+"half -3~"
+]
+]
+},
+{
+"clef": "treble",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"quarter -3n 0 2",
+"eighth -3 [",
+"eighth 0 2 ]",
+"quarter -3 -1 2",
+"eighth -5 [",
+"eighth -3 -2# ]"
+],
+[
+"quarter -5"
+]
+]
+},
+{
+"clef": "treble",
+"key": 2,
+"time": "3/4",
+"voices": [
+[
+"rest eighth",
+"quarter 8",
+"eighth 6#",
+"eighth 5 [",
+"eighth 3 ]"
+],
+[
+"quarter. 3#",
+"eighth 2# [",
+"eighth 1 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 2,
+"time": "3/4",
+"voices": [
+[
+"rest eighth",
+"quarter 3 5",
+"eighth 3",
+"eighth 2# [",
+"eighth 1 ]"
+],
+[
+"quarter. -2",
+"eighth -2 [",
+"eighth -4 ]"
+]
+]
+}
+],
+[
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"quarter 6#",
+"eighth 7# [",
+"eighth 8 ]",
+"quarter 9n"
+],
+[
+"half -2~ 5 8 10",
+"half 5~"
+]
+]
+},
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5 7",
+"eighth -2 [",
+"eighth 1 ]",
+"eighth 3# [",
+"eighth 7 ]",
+"rest quarter"
+]
+]
+},
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"eighth -3 [",
+"eighth 4 6 9 ]",
+"rest eighth",
+"eighth 4 6 9",
+"rest eighth",
+"eighth 4 6",
+"rest eighth",
+"eighth 4 6"
+]
+]
+},
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"eighth -3 [",
+"eighth 4 6 8 9n ]",
+"rest eighth",
+"eighth 4 6 8 9",
+"eighth -3# [",
+"eighth 4# 6# 8 10 ]",
+"rest eighth",
+"eighth 4 6 8 10"
+]
+]
+},
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"eighth -2 [",
+"eighth 2n 7# ]",
+"rest eighth",
+"eighth 2 7",
+"rest eighth",
+"eighth 2",
+"rest eighth",
+"eighth 2"
+]
+]
+},
+{
+"clef": "bass",
+"key": -1,
+"time": "4/4",
+"voices": [
+[
+"eighth -2 [",
+"eighth 2n 7 ]",
+"rest eighth",
+"eighth 2",
+"eighth -2#",
+"quarter 4",
+"eighth 3#"
+],
+[
+"half -2#"
+]
+]
+},
+{
+"clef": "bass",
+"key": 2,
+"time": "3/4",
+"voices": [
+[
+"eighth -1 [",
+"16th 3 -",
+"16th 6 ]",
+"eighth 8#",
+"rest eighth",
+"rest quarter"
+]
+]
+},
+{
+"clef": "bass",
+"key": 2,
+"time": "3/4",
+"voices": [
+[
+"eighth -1 [",
+"16th 3 -",
+"16th 6 ]",
+"eighth 8",
+"rest eighth",
+"rest quarter"
+]
+]
+}
+]
+]

@@ -1,0 +1,31 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "2/4",
+"voices": [
+[
+"eighth 5 [",
+"eighth 6 ]",
+"eighth 7 [",
+"eighth 8 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "2/4",
+"voices": [
+[
+"16th 5 [",
+"16th 6 -",
+"eighth 7 ]",
+"eighth 8 [",
+"eighth 7 ]"
+]
+]
+}
+]
+]

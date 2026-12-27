@@ -1,0 +1,214 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -2",
+"quarter -1",
+"quarter 0",
+"quarter 1"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 2",
+"quarter 3",
+"quarter 4",
+"quarter 5"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"quarter 7",
+"quarter 8",
+"quarter 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 10",
+"quarter 11",
+"quarter 12",
+"quarter 13"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 14",
+"quarter 15",
+"quarter 16",
+"quarter 17"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 18",
+"quarter 19",
+"quarter 20",
+"quarter 21"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 22",
+"quarter 23",
+"quarter 24",
+"quarter 25"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 26",
+"rest quarter",
+"rest quarter",
+"rest quarter"
+]
+]
+}
+],
+[
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -13",
+"quarter -12",
+"quarter -11",
+"quarter -10"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -9",
+"quarter -8",
+"quarter -7",
+"quarter -6"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -5",
+"quarter -4",
+"quarter -3",
+"quarter -2"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -1",
+"quarter 0",
+"quarter 1",
+"quarter 2"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"quarter 4",
+"quarter 5",
+"quarter 6"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 7",
+"quarter 8",
+"quarter 9",
+"quarter 10"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 11",
+"quarter 12",
+"quarter 13",
+"quarter 14"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 15",
+"quarter 16",
+"quarter 17",
+"rest quarter"
+]
+]
+}
+]
+]

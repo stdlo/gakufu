@@ -1,0 +1,95 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1#",
+"quarter 2",
+"quarter 1",
+"quarter 1n"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1",
+"quarter 1#",
+"quarter 1",
+"quarter 2"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1",
+"quarter 4b",
+"quarter 4",
+"quarter 4n"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"quarter 5",
+"quarter 5#",
+"quarter -2#"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1#",
+"quarter 8",
+"quarter 8#",
+"quarter 1n"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1##",
+"quarter 1#",
+"quarter 2bb",
+"quarter 2b"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 0#",
+"quarter 1",
+"quarter -2b",
+"quarter -3"
+]
+]
+}
+]
+]

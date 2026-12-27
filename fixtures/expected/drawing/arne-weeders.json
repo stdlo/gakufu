@@ -1,0 +1,914 @@
+[
+[
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 2",
+"eighth. 2 [",
+"16th 3 ]",
+"quarter 4",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"eighth. 3 [",
+"16th 4 ]",
+"quarter 5",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 4 [",
+"16th 5 ]",
+"quarter 6",
+"eighth. 5 [",
+"16th 4 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"eighth. 3 [",
+"16th 3 ]",
+"quarter 3",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth 6 [",
+"eighth 3 ]",
+"quarter 4",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth 7 [",
+"eighth 6 ]",
+"quarter 5#",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth 6 [",
+"eighth 7 ]",
+"quarter 8",
+"eighth 7 [",
+"eighth 6 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth 5# [",
+"eighth 5 ]",
+"half 6"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"eighth. 5 [",
+"16th 5 ]",
+"quarter 4",
+"eighth 6 [",
+"eighth 6 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth 5 [",
+"eighth 4 ]",
+"quarter 3",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"eighth. 5 [",
+"16th 5 ]",
+"quarter 4",
+"eighth 6 [",
+"eighth 6 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth. 5 [",
+"16th 4 ]",
+"quarter 3",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"eighth. 9 [",
+"16th 6 ]",
+"16th 7 [",
+"eighth. 7 ]",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 10",
+"eighth. 10 [",
+"16th 7 ]",
+"16th 8 [",
+"eighth. 8 ]",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"eighth. 6 [",
+"16th 6 ]",
+"16th 7 [",
+"eighth. 7 ]",
+"rest eighth",
+"eighth 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth 9 [",
+"eighth 9 ]",
+"quarter 8",
+"half 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"rest half",
+"eighth 6 [",
+"eighth 4 ]",
+"rest eighth",
+"eighth 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"rest quarter",
+"eighth 5 [",
+"eighth 3 ]",
+"rest eighth",
+"eighth 3"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 2 [",
+"16th 3 ]",
+"quarter 4",
+"eighth. 3 [",
+"16th 2 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 1",
+"eighth. 1 [",
+"16th 1 ]",
+"quarter 1",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 1",
+"eighth 1 [",
+"eighth 3 ]",
+"eighth 6 [",
+"eighth 4 ]",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 2",
+"eighth 2 [",
+"eighth 4 ]",
+"eighth 7 [",
+"eighth 5# ]",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 10",
+"eighth 6 [",
+"eighth 5# ]",
+"eighth 6 [",
+"eighth 6 ]",
+"quarter 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 3 [",
+"16th 3 ]",
+"half 3"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth. 3 [",
+"16th 3 ]",
+"quarter 3",
+"eighth 6 [",
+"eighth 2 ]",
+"quarter 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 3 [",
+"16th 2 ]",
+"quarter 1",
+"quarter 2"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth. 3 [",
+"16th 3 ]",
+"quarter 6",
+"eighth 6 [",
+"eighth 2 ]",
+"quarter 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 3 [",
+"16th 2 ]",
+"quarter 1",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"rest quarter",
+"eighth. 9 [",
+"16th 5 ]",
+"quarter 7"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 7",
+"rest quarter",
+"eighth. 10 [",
+"16th 3 ]",
+"quarter 6"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth. 6 [",
+"16th 6 ]",
+"quarter 9",
+"eighth 9 [",
+"eighth 9 ]",
+"quarter 7"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth. 6 [",
+"16th 6 ]",
+"half 6"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"rest half",
+"half 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"half 9~",
+"quarter 8",
+"quarter 8"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"eighth. 9 [",
+"16th 9 ]",
+"quarter 9",
+"eighth 6 [",
+"eighth 6 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"eighth. 6 [",
+"16th 6 ]",
+"half 6"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"rest quarter",
+"rest eighth",
+"eighth 6",
+"quarter 6",
+"eighth. 9 [",
+"16th 6 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 7",
+"rest quarter",
+"rest quarter",
+"eighth. 10 [",
+"16th 7 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 8",
+"eighth. 8 [",
+"16th 9 ]",
+"quarter 10",
+"eighth 9 [",
+"eighth 8 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth 7 [",
+"eighth 7 ]",
+"quarter 7",
+"quarter 8",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 8",
+"eighth. 8 [",
+"16th 8 ]",
+"eighth 9 [",
+"eighth 6 ]",
+"rest eighth",
+"eighth 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"eighth 8 [",
+"eighth 9 ]",
+"quarter 6",
+"rest quarter"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 8",
+"eighth 8 [",
+"eighth 8 ]",
+"eighth 9 [",
+"eighth 6 ]",
+"rest eighth",
+"eighth 9"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"eighth 8 [",
+"eighth 9 ]",
+"quarter 6",
+"quarter 3"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth. 4 [",
+"16th 4 ]",
+"quarter 5",
+"eighth 5 [",
+"eighth 5 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5#",
+"eighth 5 [",
+"eighth 5 ]",
+"quarter 6",
+"rest eighth",
+"eighth 3"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth 4 [",
+"eighth 4 ]",
+"quarter 5",
+"eighth 5 [",
+"eighth 5 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth 4 [",
+"eighth 4 ]",
+"quarter 3",
+"half 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 4",
+"eighth 4 [",
+"eighth 3 ]",
+"quarter 2",
+"quarter 2"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"eighth 5 [",
+"eighth 4 ]",
+"quarter 3",
+"eighth 3 [",
+"eighth 3 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 6",
+"quarter -1",
+"rest quarter",
+"quarter -1"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"half. -1",
+"eighth. -1 [",
+"16th -1 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"rest eighth",
+"eighth 1",
+"quarter 2",
+"quarter 4"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"rest quarter",
+"quarter 4",
+"quarter 3",
+"quarter 3"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"eighth. 3 [",
+"16th 2 ]",
+"quarter 1",
+"eighth 2 [",
+"eighth 2 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"eighth. 3 [",
+"16th 3 ]",
+"half -1"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"whole -1~"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"half -1~",
+"rest eighth",
+"eighth 6",
+"eighth 4 [",
+"eighth 2 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter -1",
+"eighth. -1 [",
+"16th -1 ]",
+"quarter -1",
+"eighth -1 [",
+"eighth -1 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter -1",
+"eighth. -1 [",
+"16th -1 ]",
+"eighth -1 [",
+"eighth -1 ]",
+"eighth 1 [",
+"eighth -1 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 2",
+"eighth. 2 [",
+"16th 2 ]",
+"eighth -2 [",
+"eighth -2 ]",
+"rest eighth",
+"eighth 0"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"eighth 3 [",
+"eighth 3 ]",
+"quarter -1",
+"rest eighth",
+"eighth 1"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"eighth 2 [",
+"eighth 2 ]",
+"quarter 2",
+"quarter -2",
+"eighth -2 [",
+"eighth -2 ]"
+]
+]
+},
+{
+"clef": "treble",
+"key": 1,
+"time": "4/4",
+"voices": [
+[
+"quarter -1",
+"eighth. -1 [",
+"16th -1 ]",
+"half 2"
+]
+]
+}
+]
+]

@@ -1,0 +1,50 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"eighth 5 [",
+"eighth 6 -",
+"eighth 7 ]",
+"quarter 8",
+"quarter 7",
+"quarter 6",
+"quarter 5"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"eighth 5",
+"rest eighth",
+"eighth 7",
+"rest eighth",
+"eighth 7 [",
+"eighth 6 ]",
+"quarter 5",
+"eighth 6",
+"quarter 5"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"half 5",
+"half 6",
+"half 7"
+]
+]
+}
+]
+]

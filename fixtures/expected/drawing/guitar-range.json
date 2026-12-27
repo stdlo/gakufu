@@ -1,0 +1,82 @@
+[
+[
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -7",
+"quarter -6",
+"quarter -5",
+"quarter -4"
+]
+]
+},
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -3",
+"quarter -2",
+"quarter -1",
+"quarter 0"
+]
+]
+},
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 1",
+"quarter 2",
+"quarter 3",
+"quarter 4"
+]
+]
+},
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"quarter 6",
+"quarter 7",
+"quarter 8"
+]
+]
+},
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 9",
+"quarter 10",
+"quarter 11",
+"quarter 12"
+]
+]
+},
+{
+"clef": "treble8vb",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 13",
+"quarter 14",
+"rest quarter",
+"rest quarter"
+]
+]
+}
+]
+]

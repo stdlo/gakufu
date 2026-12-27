@@ -1,0 +1,30 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter -4",
+"quarter -3",
+"quarter -2",
+"quarter -1"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 0",
+"quarter 1",
+"quarter 2",
+"rest quarter"
+]
+]
+}
+]
+]
