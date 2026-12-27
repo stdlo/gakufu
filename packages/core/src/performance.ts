@@ -10,6 +10,7 @@ import {
   type Score,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
+import { MAX_VOICES } from './write.ts'
 import {
   eventStarts,
   measureTicks,
@@ -63,11 +64,14 @@ function sectionEnd(measures: MeasureMeta[], start: number): number {
   return after === -1 ? measures.length : after
 }
 
-// The measures in the order they are played. A repeat barline with no
-// start of its own goes back to the end of the repeat before it, or to
-// the start of the score.
-function playedOrder(measures: MeasureMeta[]): number[] {
-  const order: number[] = []
+// Measures from `start` up to but not including `end`, played this many
+// times.
+type Section = { start: number; end: number; passes: number }
+
+// A repeat barline with no start of its own goes back to the end of the
+// repeat before it, or to the start of the score.
+function sections(measures: MeasureMeta[]): Section[] {
+  const found: Section[] = []
   let start = 0
   while (start < measures.length) {
     const end = sectionEnd(measures, start)
@@ -76,16 +80,37 @@ function playedOrder(measures: MeasureMeta[]): number[] {
     const passes = section.some((meta) => meta.repeatEnd)
       ? Math.max(2, ...endings)
       : 1
-    for (let pass = 1; pass <= passes; pass += 1) {
-      for (const [index, meta] of section.entries()) {
-        if (!meta.ending || meta.ending.includes(pass)) {
-          order.push(start + index)
-        }
-      }
-    }
+    found.push({ start, end, passes })
     start = end
   }
-  return order
+  return found
+}
+
+// How many times the section a measure is in is played.
+export function passesThrough(
+  measures: MeasureMeta[],
+  measure: number,
+): number {
+  return sections(measures).find(({ end }) => measure < end)?.passes ?? 1
+}
+
+// The measures in the order they are played. Endings with no repeat
+// barline to go back from are all played, one after another: recognition
+// can miss the barline, and leaving out music would hide that.
+function playedOrder(measures: MeasureMeta[]): number[] {
+  return sections(measures).flatMap(({ start, end, passes }) => {
+    const section = measures
+      .slice(start, end)
+      .map(({ ending }, index) => ({ ending, measure: start + index }))
+    return Array.from({ length: passes }, (_, index) => index + 1).flatMap(
+      (pass) =>
+        section
+          .filter(
+            ({ ending }) => passes === 1 || !ending || ending.includes(pass),
+          )
+          .map(({ measure }) => measure),
+    )
+  })
 }
 
 // A measure lasts as long as its longest voice, so a pickup and a measure
@@ -95,7 +120,9 @@ function playedTicks(score: Score, measure: number): number {
   const voices = score.parts.flatMap((part) =>
     part.staves.flatMap((staff) => staff.measures[measure]?.voices ?? []),
   )
-  const longest = Math.max(0, ...voices.map(voiceTicks))
+  const longest = voices
+    .map(voiceTicks)
+    .reduce((most, ticks) => Math.max(most, ticks), 0)
   return longest > 0
     ? longest
     : measureTicks(measureMetaAt(score, measure).time)
@@ -139,7 +166,11 @@ function performVoice(
   let tied = new Map<number, PerformedNote>()
   for (const played of measures) {
     const voice = staff?.measures[played.measure]?.voices[place.voice]
-    if (!voice) continue
+    if (!voice || voice.events.length === 0) {
+      // A tie holds only into the voice's next event, and here is none.
+      tied = new Map()
+      continue
+    }
     const starts = eventStarts(voice)
     for (const [index, event] of voice.events.entries()) {
       const start = secondsAt(played, starts[index] ?? 0)
@@ -166,23 +197,21 @@ function performVoice(
 // `tempoScale` multiplies every tempo: 0.5 is half speed.
 export function performScore(score: Score, tempoScale = 1): Performance {
   const measures = performMeasures(score, tempoScale)
-  const notes: PerformedNote[] = []
-  for (const [partIndex, part] of score.parts.entries()) {
-    for (const [staffIndex, staff] of part.staves.entries()) {
-      const voices = Math.max(0, ...staff.measures.map((m) => m.voices.length))
-      for (let voice = 0; voice < voices; voice += 1) {
-        const place = { part: partIndex, staff: staffIndex, voice }
-        notes.push(...performVoice(score, measures, place, part.instrument))
-      }
-    }
-  }
-  notes.sort((a, b) => a.start - b.start)
+  const notes = score.parts
+    .flatMap(({ staves, instrument }, part) =>
+      staves.flatMap((_, staff) =>
+        Array.from({ length: MAX_VOICES }, (_voice, voice) =>
+          performVoice(score, measures, { part, staff, voice }, instrument),
+        ).flat(),
+      ),
+    )
+    .toSorted((a, b) => a.start - b.start)
   const last = measures.at(-1)
   return { notes, measures, length: last ? last.start + last.length : 0 }
 }
 
-// When an event, a rest included, is first played. An event in an ending
-// that no pass reaches never is.
+// When an event, a rest included, is first played. Undefined for one in a
+// measure the performance doesn't have, such as one added since.
 export function timeOfEvent(
   score: Score,
   performance: Performance,

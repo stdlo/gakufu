@@ -140,6 +140,18 @@ test('an ending for two passes and one for a third make three passes', () => {
   ])
 })
 
+test('endings with no repeat barline are each played once', () => {
+  let score = wholeNotes('C', 'D', 'E', 'F')
+  score = setMeasureMeta(score, 1, { ending: [1] })
+  score = setMeasureMeta(score, 2, { ending: [2] })
+  assert.deepEqual(order(score), [
+    [0, 0],
+    [1, 2],
+    [2, 4],
+    [3, 6],
+  ])
+})
+
 test('a repeat with no start goes back to the last repeat or the top', () => {
   let score = wholeNotes('C', 'D', 'E')
   score = setMeasureMeta(score, 0, { repeatEnd: true })
@@ -190,6 +202,24 @@ test('a tie at a repeat barline carries on at the start of the repeat', () => {
   ])
 })
 
+test('a tie ends where its voice has nothing in the next measure', () => {
+  for (const nothing of [[], [{ events: [] }]]) {
+    const score = structuredClone(wholeNotes('C', 'D', 'E'))
+    const measures = score.parts[0]?.staves[0]?.measures ?? []
+    measures[0]?.voices.push({ events: [note('G', 'whole', true)] })
+    measures[1]?.voices.push(...nothing)
+    measures[2]?.voices.push({ events: [note('G', 'whole')] })
+    const second = performScore(score).notes.filter(({ midi }) => midi === 67)
+    assert.deepEqual(
+      second.map(({ start, length }) => [start, length]),
+      [
+        [0, 2],
+        [4, 2],
+      ],
+    )
+  }
+})
+
 test('a pickup measure lasts as long as the notes in it', () => {
   const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
   const written = writeEvents(wholeNotes('C', 'D'), start, [
@@ -235,8 +265,9 @@ test('an event is found at the time it is first played', () => {
   assert.equal(timeOfEvent(score, performScore(score), rest), 2.5)
 })
 
-test('an event in an ending no pass reaches has no time', () => {
-  const score = setMeasureMeta(wholeNotes('C', 'D'), 1, { ending: [2] })
-  const unreached: EventRef = { ...FIRST, measure: 1 }
-  assert.equal(timeOfEvent(score, performScore(score), unreached), undefined)
+test('an event in a measure added since the performance has no time', () => {
+  const performance = performScore(wholeNotes('C'))
+  const added: EventRef = { ...FIRST, measure: 1 }
+  const now = wholeNotes('C', 'D')
+  assert.equal(timeOfEvent(now, performance, added), undefined)
 })
