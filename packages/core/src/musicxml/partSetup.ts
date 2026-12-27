@@ -30,11 +30,12 @@ export const MAX_STAVES = 2
 const OCTAVE_DOWN: Interval = { steps: -7, semitones: -12 }
 const AS_WRITTEN: Interval = { steps: 0, semitones: 0 }
 
-const INSTRUMENT_NAMES: Record<Instrument, RegExp> = {
+export const INSTRUMENT_NAMES: Record<Instrument, RegExp> = {
   piano: /pian|klavier/i,
   recorder: /recorder|blockfl/i,
   guitar: /guitar|gitar|gitaar|chitarr/i,
 }
+export const ALTO_RECORDER_NAME = /\b(alto|treble) recorder/i
 
 export type PartSetup = {
   // The part with its staves still to be filled.
@@ -175,7 +176,7 @@ export function setUpPart(
       ? descendants(description, 'instrument-sound')
       : []
     const isAlto =
-      /\b(alto|treble) recorder/i.test(partName) ||
+      ALTO_RECORDER_NAME.test(partName) ||
       sounds.some((sound) => sound.text.includes('recorder.alto'))
     setup.part.recorder = {
       size: isAlto ? 'alto' : 'soprano',

@@ -1,7 +1,9 @@
 import {
   guitarStudy,
+  importMidi,
   importMuseScore,
   importMusicXml,
+  isMidi,
   isMscx,
   isMscz,
   newScore,
@@ -58,9 +60,9 @@ async function readBytes(file: File, most: number): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer())
 }
 
-// What a chosen file holds: a Gakufu file is JSON, and MusicXML and
-// MuseScore's files are XML, or a zip archive with the XML inside, which
-// starts with "PK".
+// What a chosen file holds: a Gakufu file is JSON, a MIDI file starts
+// with "MThd", and MusicXML and MuseScore's files are XML, or a zip
+// archive with the XML inside, which starts with "PK".
 function readScore(bytes: Uint8Array): {
   score: Score
   // Only a score from another program has this.
@@ -68,6 +70,7 @@ function readScore(bytes: Uint8Array): {
   // Only a score from MusicXML has this.
   musicXml?: string
 } {
+  if (isMidi(bytes)) return importMidi(bytes, newId())
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
   if (zipped && isMscz(bytes)) return importMuseScore(readMscz(bytes), newId())
   const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
@@ -79,7 +82,7 @@ function readScore(bytes: Uint8Array): {
     throw new Error('Press "Import PDF" to see how to turn it into a score.')
   }
   if (!start.startsWith('<')) {
-    throw new Error('It is not a Gakufu, MusicXML, or MuseScore file.')
+    throw new Error('It is not a Gakufu, MusicXML, MuseScore, or MIDI file.')
   }
   if (isMscx(text)) return importMuseScore({ mscx: text }, newId())
   return { ...importMusicXml(text, newId()), musicXml: text }
@@ -260,14 +263,14 @@ export function Library(props: {
         </button>
         <button
           onClick={() => filePicker.current?.click()}
-          title="A Gakufu file, a MuseScore file, MusicXML from another program, or the .mxl and .omr files made from a PDF"
+          title="A Gakufu file, a MuseScore or MIDI file, MusicXML from another program, or the .mxl and .omr files made from a PDF"
         >
           Open a file
         </button>
         <input
           ref={filePicker}
           type="file"
-          accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.omr"
+          accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
           multiple
           hidden
           onChange={(event) => {

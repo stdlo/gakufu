@@ -13,7 +13,7 @@ fixtures=$(cd "$tools/../../fixtures" && pwd)
 expected=$fixtures/expected
 mkdir -p "$work"/plain "$work"/midi "$work"/unsigned "$work"/signed \
   "$expected"/scores "$expected"/reading "$expected"/playing \
-  "$expected"/drawing
+  "$expected"/drawing "$expected"/midi "$expected"/midi-with-instruments
 
 # MuseScore converts every file of folder $1 into folder $2, to format $3. It
 # crashes on some of the test suite's tremolos, which then have no answer.
@@ -35,6 +35,9 @@ set -- "$fixtures"/musicxml/*.mxl "$expected"/suite/*.musicxml \
 
 "$python" "$tools/plain.py" "$work/plain" "$@"
 convert "$work/plain" "$work/midi" mid
+cp "$work"/midi/*.mid "$expected/midi/"
+"$mscore" -o "$expected/midi-with-instruments/hensel-bitte.mid" \
+  "$fixtures/musicxml/hensel-bitte.mxl"
 "$python" "$tools/playing.py" "$expected/playing" "$work"/midi/*.mid
 
 "$python" "$tools/unsigned.py" "$work/unsigned" \

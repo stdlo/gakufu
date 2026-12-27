@@ -6,6 +6,8 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 |---|---|---|---|
 | `reading/` | Every note's start, length, spelling, and MIDI number, by staff and measure | music21 10.5.3 | `packages/core/test/reference.test.ts` |
 | `playing/` | Every note played: start, length (both in seconds), and MIDI number | MuseScore 4.7.7, through MIDI | `packages/core/test/reference.test.ts` |
+| `midi/` | The MIDI files `playing/` is read from, for the import of MIDI | MuseScore 4.7.7 | `packages/core/test/reference.test.ts` |
+| `midi-with-instruments/` | A MIDI file with its instruments named, which MuseScore gives notes let go a little early | MuseScore 4.7.7 | `packages/core/test/reference.test.ts` |
 | `transposing.json` | Each key signature and note of the fixtures moved by ten intervals, and by ten numbers of semitones to the simplest key | music21 10.5.3 | `packages/core/test/reference.test.ts` |
 | `drawing/` | What each staff must show: clef, key, time, and for each note its line, accidental, value, dots, and beam | MuseScore 4.7.7 for the accidentals, music21 10.5.3 for the rest | `apps/web/test/browser/drawing.test.ts` |
 | `key-signatures.json` | Where the signs of each key signature stand in each clef | Verovio 6.5.0 | `apps/web/test/browser/drawing.test.ts` |
@@ -17,6 +19,8 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 - `suite/` holds files from the [MusicXML test suite](https://github.com/cuthbertLab/musicxmlTestSuite) at commit `0618bdee`, under the MIT licence in `suite/LICENSE`. Those that `tools/verify/audible.py` names in `make.sh` are changed: each has notes where the suite has rests, so the order of its measures can be heard.
 - `scores/` holds scores made for the drawing check by `tools/verify/drawing_scores.py`, and `whole-rest-in-three-four.musicxml`, written by hand.
 
+- `midi/` holds what `mscore -o NAME.mid NAME.musicxml` makes of each score after `tools/verify/plain.py` has taken out what Gakufu doesn't play. `midi-with-instruments/hensel-bitte.mid` is made straight from `fixtures/musicxml/hensel-bitte.mxl`.
+
 ## Making them again
 
 `tools/verify/make.sh` makes everything here but the copied files of `suite/`; its first lines say what it needs. MuseScore needs a display, which `xvfb-run` gives it.
@@ -25,6 +29,7 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 
 - An import keeps two voices to a staff and no cue notes, and its report says so. The test lists each note this leaves out.
 - No note is given three sharps or flats: music21's B triple flat is written as the A flat it sounds like.
+- An imported MIDI file keeps two voices to a staff. Where its notes need three, in `kralik-einleitung`, `quilter-interlude`, and `quilter-prelude`, each keeps its start and pitch but some get another length, which the import's report counts. The test lists each.
 - `brahms-scheiden-und-meiden` is played otherwise: MuseScore holds a tie from a first ending into the second, which is not what is played next.
 - `puget-adieu-cousine` and `zumsteeg-sehnsucht` have repeats played three and four times. Gakufu plays them twice, and the import's report says so.
 - The accidentals are MuseScore's and not those of music21's `makeAccidentals`, which lets a natural in one octave stand for one in another.

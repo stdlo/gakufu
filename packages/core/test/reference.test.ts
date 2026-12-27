@@ -1,4 +1,4 @@
-// Reading, playing, transposing, and tablature against what music21 and
+// Reading, playing, transposing, tablature, and MIDI files against what music21 and
 // MuseScore make of the same files. fixtures/expected/README.md says how
 // their answers were made.
 
@@ -9,6 +9,7 @@ import {
   ACCIDENTAL_TEXT,
   durationTicks,
   eventStarts,
+  importMidi,
   importMusicXml,
   midiNumber,
   performScore,
@@ -17,6 +18,7 @@ import {
   TICKS_PER_QUARTER,
   transposeScore,
   transposeScoreBy,
+  unevenMeasures,
   type Interval,
   type Note,
   type Score,
@@ -190,43 +192,143 @@ function asOnKeys(notes: Heard[]): Heard[] {
     })
 }
 
-describe('every note is played at the pitch, start, and length MuseScore plays it', () => {
-  const played = FILES.filter(
-    ({ name }) =>
-      !PLAYED_OTHERWISE.includes(name) &&
-      existsSync(new URL(`playing/${name}.json`, EXPECTED)),
+// What a score sounds, as one keyboard to a part can play it.
+function heardFrom(score: Score): Heard[] {
+  return asOnKeys(
+    performScore(score).notes.map(({ start, length, midi, source }) => ({
+      part: source.part,
+      start,
+      end: start + length,
+      midi,
+    })),
   )
-  for (const file of played) {
+}
+
+// The notes that are only in one of two performances. MuseScore's files count
+// time in 480ths of a quarter note, which is as near as they can agree.
+function differences(heard: Heard[], reference: Omit<Heard, 'part'>[]) {
+  const missing = [...reference]
+  const extra = heard.filter((note) => {
+    const index = missing.findIndex(
+      ({ start, end, midi }) =>
+        midi === note.midi &&
+        Math.abs(start - note.start) < 0.006 &&
+        Math.abs(end - start - (note.end - note.start)) < 0.006,
+    )
+    if (index >= 0) missing.splice(index, 1)
+    return index < 0
+  })
+  return { extra, missing }
+}
+
+function expectedPlaying(name: string): Omit<Heard, 'part'>[] {
+  return expected(`playing/${name}.json`).map((note: string) => {
+    const [start = NaN, length = NaN, midi = NaN] = note.split(' ').map(Number)
+    return { start, end: start + length, midi }
+  })
+}
+
+const PLAYED = FILES.filter(({ name }) =>
+  existsSync(new URL(`playing/${name}.json`, EXPECTED)),
+)
+
+describe('every note is played at the pitch, start, and length MuseScore plays it', () => {
+  for (const file of PLAYED) {
+    if (PLAYED_OTHERWISE.includes(file.name)) continue
     test(file.name, () => {
-      const { notes } = performScore(read(file).score)
-      const heard = asOnKeys(
-        notes.map(({ start, length, midi, source }) => ({
-          part: source.part,
-          start,
-          end: start + length,
-          midi,
-        })),
-      ).map(({ start, end, midi }) => [start, end - start, midi])
-      const reference: number[][] = expected(`playing/${file.name}.json`).map(
-        (note: string) => note.split(' ').map(Number),
-      )
-      const extra = heard.filter((note) => {
-        // MuseScore's file counts time in 480ths of a quarter note.
-        const index = reference.findIndex(
-          ([start = NaN, length = NaN, midi]) =>
-            midi === note[2] &&
-            Math.abs(start - (note[0] ?? NaN)) < 0.006 &&
-            Math.abs(length - (note[1] ?? NaN)) < 0.006,
-        )
-        if (index >= 0) reference.splice(index, 1)
-        return index < 0
+      const heard = heardFrom(read(file).score)
+      assert.deepEqual(differences(heard, expectedPlaying(file.name)), {
+        extra: [],
+        missing: [],
       })
-      assert.deepEqual(
-        { extra, missing: reference },
-        { extra: [], missing: [] },
-      )
     })
   }
+})
+
+// Notes an import gives another length: what sounds at once there on one staff
+// has three lengths, and Gakufu keeps two voices to a staff.
+// "START MIDI: LENGTH, played LENGTH", in seconds.
+const LENGTHS_CHANGED: Record<string, string[]> = {
+  'kralik-einleitung': [
+    '10.769 54: 0.769, played 1.538',
+    '106.154 72: 1.795, played 2.053',
+    '107.692 64: 0.769, played 0.256',
+    '134.367 71: 0.129, played 0.259',
+    '138.505 59: 0.129, played 0.259',
+    '179.237 40: 0.776, played 2.069',
+    '179.496 47: 0.259, played 1.293',
+    '183.634 59: 0.259, played 1.293',
+    '675.031 83: 1.795, played 2.566',
+    '675.031 75: 1.538, played 2.053',
+    '675.031 78: 1.538, played 2.309',
+    '677.082 75: 0.256, played 1.026',
+    '677.338 78: 0.256, played 0.769',
+    '677.595 83: 0.256, played 0.513',
+    '678.108 90: 2.051, played 2.822',
+    '678.108 75: 1.538, played 1.796',
+    '678.108 83: 1.538, played 2.309',
+    '678.108 87: 1.538, played 2.566',
+    '680.415 83: 0.256, played 0.769',
+    '680.672 87: 0.256, played 0.513',
+  ],
+  'quilter-interlude': [
+    '0.000 40: 0.870, played 1.739',
+    '0.000 57: 0.870, played 1.739',
+    '0.000 60: 0.870, played 1.739',
+  ],
+  'quilter-prelude': [
+    '4.348 63: 1.304, played 2.609',
+    '26.087 49: 3.043, played 2.609',
+  ],
+}
+
+function importedMidi(path: string) {
+  return importMidi(readFileSync(new URL(path, EXPECTED)), 'midi')
+}
+
+describe('a MIDI file MuseScore made is imported as the notes MuseScore plays', () => {
+  for (const { name } of PLAYED) {
+    test(name, () => {
+      const { score, report } = importedMidi(`midi/${name}.mid`)
+      assert.deepEqual(unevenMeasures(score), [])
+      const { extra, missing } = differences(
+        heardFrom(score),
+        expectedPlaying(name),
+      )
+      const changed = extra.map((note) => {
+        const index = missing.findIndex(
+          ({ start, midi }) =>
+            midi === note.midi && Math.abs(start - note.start) < 0.006,
+        )
+        const [played] = index >= 0 ? missing.splice(index, 1) : []
+        assert.ok(played, `MuseScore has no ${note.midi} at ${note.start}`)
+        const length = (note.end - note.start).toFixed(3)
+        const wanted = (played.end - played.start).toFixed(3)
+        return `${note.start.toFixed(3)} ${note.midi}: ${length}, played ${wanted}`
+      })
+      assert.deepEqual(missing, [])
+      assert.deepEqual(changed, LENGTHS_CHANGED[name] ?? [])
+      const isReported = report.items.some(({ what }) =>
+        what.startsWith('Notes that need a third voice'),
+      )
+      assert.equal(isReported, changed.length > 0)
+    })
+  }
+})
+
+test('a MIDI file whose notes are all let go early is imported at their written lengths', () => {
+  const { score } = importedMidi('midi-with-instruments/hensel-bitte.mid')
+  assert.deepEqual(
+    differences(heardFrom(score), expectedPlaying('hensel-bitte')),
+    { extra: [], missing: [] },
+  )
+  assert.deepEqual(
+    score.parts.map(({ instrument, staves }) => [instrument, staves.length]),
+    [
+      ['recorder', 1],
+      ['piano', 2],
+    ],
+  )
 })
 
 const INTERVALS: Record<string, Interval> = {
