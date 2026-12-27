@@ -1,0 +1,178 @@
+import type { Performance, PerformedNote } from '@gakufu/core'
+import {
+  notesStarting,
+  notesUnderWay,
+  positionAt,
+  timeAt,
+  type Anchor,
+} from './schedule.ts'
+import { createMaster, startVoice, type Voice } from './voices.ts'
+
+// Notes go to the audio clock this many seconds ahead, so a busy main
+// thread doesn't hold them up. A background tab's timers fire only once a
+// second, and this outlasts that.
+const LOOK_AHEAD = 1.5
+const TICK_MILLISECONDS = 100
+// Time to get the first notes into the audio graph before they are due.
+const START_DELAY = 0.05
+// A fade this short is heard as a stop, but without a click. It starts as
+// long after the call, because the clock moves on before the audio thread
+// learns of it.
+const FADE_SECONDS = 0.02
+
+const NOTHING: Performance = { notes: [], measures: [], length: 0 }
+
+type Output = { context: AudioContext; master: AudioNode }
+
+// One run of playback, from play to pause, stop, or the end.
+type Run = {
+  output: Output
+  // What this run's notes go through, so they can be faded out together.
+  mix: GainNode
+  anchor: Anchor
+  // Every note that starts before this position has been scheduled.
+  scheduledTo: number
+  voices: { note: PerformedNote; voice: Voice }[]
+  timer: ReturnType<typeof setInterval>
+}
+
+// Plays a performance. Positions are seconds into the performance as it
+// was loaded, whatever the tempo scale, so they compare directly with the
+// times of its notes and measures.
+export class Player {
+  #performance = NOTHING
+  #tempoScale = 1
+  #output: Output | undefined
+  #run: Run | undefined
+  // Where playback goes on from when nothing is playing.
+  #restingPosition = 0
+
+  // Stops, and goes back to the start.
+  load(performance: Performance): void {
+    this.stop()
+    this.#performance = performance
+  }
+
+  get isPlaying(): boolean {
+    return this.#run !== undefined
+  }
+
+  get position(): number {
+    if (!this.#run) return this.#restingPosition
+    const { anchor, output } = this.#run
+    return Math.min(
+      positionAt(anchor, output.context.currentTime),
+      this.#performance.length,
+    )
+  }
+
+  // Plays from a position, or from where it was paused. The first call has
+  // to come from a click or a key press, or the browser keeps the sound
+  // off; the promise settles once the sound is on.
+  play(from = this.position): Promise<void> {
+    this.#silence()
+    this.#output ??= openOutput()
+    const { context, master } = this.#output
+    const mix = new GainNode(context)
+    mix.connect(master)
+    const run: Run = {
+      output: this.#output,
+      mix,
+      anchor: {
+        position: from,
+        time: context.currentTime + START_DELAY,
+        tempoScale: this.#tempoScale,
+      },
+      scheduledTo: from,
+      voices: [],
+      timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
+    }
+    this.#run = run
+    for (const note of notesUnderWay(this.#performance, from)) sound(run, note)
+    this.#tick(run)
+    return context.resume()
+  }
+
+  pause(): void {
+    this.#restingPosition = this.position
+    this.#silence()
+  }
+
+  stop(): void {
+    this.#silence()
+    this.#restingPosition = 0
+  }
+
+  // 0.5 is half speed. A note that is sounding goes on, and ends when the
+  // new speed says.
+  setTempoScale(tempoScale: number): void {
+    if (!(tempoScale > 0)) {
+      throw new RangeError(`A tempo scale is above 0, not ${tempoScale}`)
+    }
+    this.#tempoScale = tempoScale
+    const run = this.#run
+    if (!run) return
+    const position = this.position
+    const time = Math.max(run.output.context.currentTime, run.anchor.time)
+    run.anchor = { position, time, tempoScale }
+    const started = run.voices.filter(({ note }) => note.start < position)
+    const waiting = run.voices.filter(({ note }) => note.start >= position)
+    for (const { voice } of waiting) voice.cancel()
+    for (const { note, voice } of started) {
+      voice.releaseAt(timeAt(run.anchor, note.start + note.length))
+    }
+    run.voices = started
+    run.scheduledTo = position
+    this.#tick(run)
+  }
+
+  #tick(run: Run): void {
+    const now = run.output.context.currentTime
+    const position = positionAt(run.anchor, now)
+    if (position >= this.#performance.length) {
+      // The last notes are left to ring.
+      clearInterval(run.timer)
+      this.#run = undefined
+      this.#restingPosition = 0
+      return
+    }
+    run.voices = run.voices.filter(
+      ({ note }) => note.start + note.length > position,
+    )
+    const to = positionAt(run.anchor, now + LOOK_AHEAD)
+    for (const note of notesStarting(this.#performance, run.scheduledTo, to)) {
+      sound(run, note)
+    }
+    run.scheduledTo = to
+  }
+
+  #silence(): void {
+    if (!this.#run) return
+    const { timer, mix, voices, output } = this.#run
+    clearInterval(timer)
+    const fadeStart = output.context.currentTime + FADE_SECONDS
+    const fadeEnd = fadeStart + FADE_SECONDS
+    mix.gain.setValueAtTime(1, fadeStart)
+    mix.gain.linearRampToValueAtTime(0, fadeEnd)
+    for (const { voice } of voices) voice.releaseAt(fadeEnd)
+    this.#run = undefined
+  }
+}
+
+function openOutput(): Output {
+  const context = new AudioContext()
+  return { context, master: createMaster(context) }
+}
+
+// Gives a note to the audio clock. One that should have started already
+// starts now, for what is left of it.
+function sound(run: Run, note: PerformedNote): void {
+  const { context } = run.output
+  const earliest = Math.max(context.currentTime, run.anchor.time)
+  const start = Math.max(timeAt(run.anchor, note.start), earliest)
+  const end = timeAt(run.anchor, note.start + note.length)
+  if (end <= start) return
+  const { instrument, midi } = note
+  const voice = startVoice(context, run.mix, { instrument, midi, start, end })
+  run.voices.push({ note, voice })
+}

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { performScore, odeToJoy, type PerformedNote } from '@gakufu/core'
+import {
+  notesStarting,
+  notesUnderWay,
+  positionAt,
+  timeAt,
+  type Anchor,
+} from '../src/schedule.ts'
+
+// Ode to Joy at 120: a melody note every half second over a chord that
+// lasts two.
+const score = odeToJoy()
+delete score.measures[0]?.tempo
+const ode = performScore(score)
+
+function heard(notes: PerformedNote[]): number[][] {
+  return notes.map((n) => [n.midi, n.start])
+}
+
+test('a window takes the notes at its start and leaves those at its end', () => {
+  assert.deepEqual(heard(notesStarting(ode, 0.5, 1.5)), [
+    [64, 0.5],
+    [65, 1],
+  ])
+})
+
+test('windows side by side take every note once', () => {
+  const first = notesStarting(ode, 0, 16)
+  const second = notesStarting(ode, 16, 32)
+  assert.equal(first.length, 57)
+  assert.equal(second.length, 59)
+  assert.equal(ode.notes.length, 116)
+})
+
+test('playing from inside a chord picks up the notes it still holds', () => {
+  assert.deepEqual(heard(notesUnderWay(ode, 1)), [
+    [48, 0],
+    [52, 0],
+    [55, 0],
+  ])
+})
+
+test('a note that ends where playing starts is not picked up', () => {
+  assert.deepEqual(notesUnderWay(ode, 2), [])
+  assert.deepEqual(notesUnderWay(ode, 1.999), [])
+})
+
+test('at half speed the position moves half as fast as the clock', () => {
+  const anchor: Anchor = { position: 4, time: 10, tempoScale: 0.5 }
+  assert.equal(positionAt(anchor, 12), 5)
+  assert.equal(timeAt(anchor, 5), 12)
+})
+
+test('the position waits until playback begins', () => {
+  const anchor: Anchor = { position: 4, time: 10, tempoScale: 1 }
+  assert.equal(positionAt(anchor, 9), 4)
+})
