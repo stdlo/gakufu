@@ -8,10 +8,12 @@ import {
   type Part,
   type Score,
 } from '../model.ts'
+import { passesThrough } from '../performance.ts'
 import { measureTicks, TICKS_PER_QUARTER, voiceTicks } from '../ticks.ts'
 import { assembleStaves, FILLED_GAPS, gapRests } from './assembleStaves.ts'
+import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
-import type { PartReader } from './rawPart.ts'
+import type { PartReader, RawMeasure } from './rawPart.ts'
 import { emptyRawMeasure, readMeasure } from './readMeasure.ts'
 import { createReporter, type ImportReport, type Reporter } from './report.ts'
 import {
@@ -38,15 +40,16 @@ export function importMusicXml(
     throw new MusicXmlError('The file is not a MusicXML score')
   }
   const partElements = childrenNamed(root, 'part')
-  const measureCount = Math.max(
-    0,
-    ...partElements.map((part) => childrenNamed(part, 'measure').length),
-  )
+  const measureCount = partElements
+    .map((part) => childrenNamed(part, 'measure').length)
+    .reduce((most, count) => Math.max(most, count), 0)
   if (measureCount === 0) {
     throw new MusicXmlError('The MusicXML file has no measures')
   }
+  checkMeasureCount(partElements.length, measureCount)
 
   const reporter = createReporter()
+  const length = new ScoreLength()
   const partList = child(root, 'part-list')
   const descriptions = partList ? childrenNamed(partList, 'score-part') : []
   const read = partElements.map((element) =>
@@ -58,18 +61,26 @@ export function importMusicXml(
       ),
       measureCount,
       reporter,
+      length,
     ),
+  )
+  const measures = mergeMetas(
+    read.map((part) => part.measures.map(({ meta }) => meta)),
+    measureCount,
+    reporter,
+  )
+  for (const { time } of measures) length.add(measureTicks(time) * read.length)
+  reportRepeats(
+    read.map((part) => part.measures),
+    measures,
+    reporter,
   )
   const score: Score = {
     id,
     schemaVersion: SCHEMA_VERSION,
     ...readHeader(root, reporter),
     parts: read.map(({ part }) => part),
-    measures: mergeMetas(
-      read.map(({ metas }) => metas),
-      measureCount,
-      reporter,
-    ),
+    measures,
   }
   fillShortVoices(score, reporter)
   return { score, report: reporter.report }
@@ -80,11 +91,13 @@ function importPart(
   description: XmlElement | undefined,
   measureCount: number,
   reporter: Reporter,
-): { part: Part; metas: Partial<MeasureMeta>[] } {
+  length: ScoreLength,
+): { part: Part; measures: RawMeasure[] } {
   const setup = setUpPart(element, description, reporter)
   const staffCount = setup.staffNumbers.length
   const reader: PartReader = {
     reporter,
+    length,
     isGuitar: setup.part.instrument === 'guitar',
     staffNumbers: setup.staffNumbers,
     writtenKeys: setup.writtenKeys,
@@ -105,7 +118,7 @@ function importPart(
       ...setup.part,
       staves: assembleStaves(reader, staffCount, reporter),
     },
-    metas: reader.measures.map((measure) => measure.meta),
+    measures: reader.measures,
   }
 }
 
@@ -202,6 +215,27 @@ function mergeMetas(
   return metas
 }
 
+// The model plays a repeat as often as its endings say, and one with no
+// endings twice. A file may ask for more.
+function reportRepeats(
+  parts: RawMeasure[][],
+  measures: MeasureMeta[],
+  reporter: Reporter,
+): void {
+  for (const part of parts) {
+    for (const [index, { repeatTimes }] of part.entries()) {
+      if (repeatTimes === undefined || repeatTimes <= 2) continue
+      const passes = passesThrough(measures, index)
+      if (repeatTimes > passes) {
+        reporter.shared.changed(
+          `Repeats to be played ${repeatTimes} times, now ${passes}`,
+          index,
+        )
+      }
+    }
+  }
+}
+
 // A voice that stops before the others is filled up with rests as far as
 // the longest one goes, at most to the barline. A measure that is short in
 // every voice stays short.
@@ -211,7 +245,9 @@ function fillShortVoices(score: Score, reporter: Reporter): void {
       part.staves.flatMap((staff) => staff.measures[index]?.voices ?? []),
     )
     const whole = measureTicks(meta.time)
-    const longest = Math.max(...voices.map(voiceTicks))
+    const longest = voices
+      .map(voiceTicks)
+      .reduce((most, ticks) => Math.max(most, ticks), 0)
     const target = longest === 0 ? whole : Math.min(whole, longest)
     for (const voice of voices) {
       const length = voiceTicks(voice)

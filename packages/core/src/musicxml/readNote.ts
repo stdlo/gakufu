@@ -4,8 +4,14 @@ import type { Articulation, Duration, Event, Note, Tuplet } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
 import { midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
+import { checkMeasureLength } from './limits.ts'
 import { readDynamics } from './readDirection.ts'
-import { staffIndex, type MeasureReader, type RawEvent } from './rawPart.ts'
+import {
+  moveTo,
+  staffIndex,
+  type MeasureReader,
+  type RawEvent,
+} from './rawPart.ts'
 import {
   hasChild,
   readBase,
@@ -41,8 +47,7 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
   const { ticks, durations } = readLength(reader, note)
   if (!hasChild(note, 'chord')) {
     reader.lastStart = reader.position
-    reader.position += ticks
-    reader.end = Math.max(reader.end, reader.position)
+    moveTo(reader, reader.position + ticks)
   }
   const raw = placeNote(reader, note, ticks, durations)
   trackSlurs(reader, note, raw)
@@ -85,11 +90,21 @@ function readLength(
     )
   }
   const length = Math.round(given ?? 0)
+  checkMeasureLength(length, reader.index)
+  reader.part.length.add(length)
   const single = rest ? undefined : valueLasting(length)
   const durations = single
     ? [single]
     : splitSpan(Math.round(reader.position), length).durations
-  if (durations.length === 0) durations.push({ base: '64th', dots: 0 })
+  if (durations.length === 0) {
+    durations.push({ base: '64th', dots: 0 })
+    if (!typeName) {
+      reporter.changed(
+        'Notes and rests with no length, or too short to write, now 64ths',
+        reader.index,
+      )
+    }
+  }
   return { ticks: given ?? 0, durations }
 }
 

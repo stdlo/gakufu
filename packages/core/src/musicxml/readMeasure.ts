@@ -2,9 +2,11 @@
 // `backup` and `forward` move the time at which the next element applies.
 
 import { transposeKey } from '../pitch.ts'
-import { TICKS_PER_QUARTER } from '../ticks.ts'
+import { measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
+import { checkMeasureLength } from './limits.ts'
 import { readTransposition, staffNumberOf } from './partSetup.ts'
 import {
+  moveTo,
   staffIndex,
   type MeasureReader,
   type PartReader,
@@ -19,6 +21,7 @@ import {
   childNumber,
   childrenNamed,
   childText,
+  toNumber,
   type XmlElement,
 } from './xml.ts'
 
@@ -61,11 +64,10 @@ function readElement(reader: MeasureReader, element: XmlElement): void {
       readNote(reader, element)
       break
     case 'backup':
-      reader.position = Math.max(0, reader.position - ticks)
+      moveTo(reader, reader.position - ticks)
       break
     case 'forward':
-      reader.position += ticks
-      reader.end = Math.max(reader.end, reader.position)
+      moveTo(reader, reader.position + ticks)
       break
     case 'attributes':
       readAttributes(reader, element)
@@ -146,6 +148,7 @@ function readTimeChange(reader: MeasureReader, attributes: XmlElement): void {
     shared.dropped('Time signatures with no fixed length', index)
     return
   }
+  checkMeasureLength(measureTicks(time), index)
   const isAdded =
     childrenNamed(element, 'beats').length > 1 ||
     childText(element, 'beats')?.includes('+')
@@ -234,20 +237,21 @@ function readBarline(reader: MeasureReader, barline: XmlElement): void {
   }
   for (const ending of childrenNamed(barline, 'ending')) {
     const passes = readPasses(ending)
-    if (ending.attributes['type'] === 'start' && passes.length > 0) {
+    if (ending.attributes['type'] !== 'start') {
+      part.ending = undefined
+    } else if (passes.length > 0) {
       meta.ending = passes
       part.ending = passes
     } else {
       part.ending = undefined
+      shared.dropped('Endings with no usable number', index)
     }
   }
   const repeat = child(barline, 'repeat')
   if (repeat?.attributes['direction'] === 'forward') meta.repeatStart = true
   if (repeat?.attributes['direction'] === 'backward') {
     meta.repeatEnd = true
-    if (Number(repeat.attributes['times'] ?? 2) > 2) {
-      shared.changed('Repeats played more than twice, now twice', index)
-    }
+    reader.raw.repeatTimes = toNumber(repeat.attributes['times'])
   }
   for (const mark of barline.children) {
     if (['segno', 'coda', 'fermata', 'wavy-line'].includes(mark.name)) {
@@ -262,5 +266,6 @@ export function emptyRawMeasure(staves: number): RawMeasure {
     markings: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},
+    repeatTimes: undefined,
   }
 }

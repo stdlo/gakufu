@@ -107,6 +107,24 @@ describe('.mxl files', () => {
     assert.equal(readMxl(writeMxl('<a>楽譜</a>')), '<a>楽譜</a>')
   })
 
+  test('that would unzip to more than memory holds are refused', () => {
+    const archive = writeMxl('<a/>')
+    // Each record of the archive's directory starts with these four bytes.
+    // It has how the entry is packed at byte 10, where 0 is not at all, and
+    // its size unzipped at byte 24.
+    const directory = new DataView(archive.buffer, archive.byteOffset)
+    for (let at = 0; at < archive.length - 28; at += 1) {
+      if (directory.getUint32(at) === 0x504b0102) {
+        directory.setUint16(at + 10, 0)
+        directory.setUint32(at + 24, 4_000_000_000, true)
+      }
+    }
+    assert.throws(() => readMxl(archive), {
+      name: 'MusicXmlError',
+      message: 'The score in the .mxl archive is too large',
+    })
+  })
+
   test('that are no archive, or name no score, are refused', () => {
     assert.throws(() => readMxl(strToU8('not a zip')), {
       name: 'MusicXmlError',

@@ -14,6 +14,7 @@ import {
   midiNumber,
   type Interval,
 } from '../pitch.ts'
+import { checkStaffCount, checkTransposition } from './limits.ts'
 import { readKey, readPitch } from './readValues.ts'
 import type { Reporter } from './report.ts'
 import {
@@ -77,7 +78,9 @@ function staffCount(part: XmlElement): number {
       ),
     ),
   ].map((counted) => toNumber(counted.text) ?? 1)
-  return numbers.reduce((most, number) => Math.max(most, number), 1)
+  const count = numbers.reduce((most, number) => Math.max(most, number), 1)
+  checkStaffCount(count)
+  return count
 }
 
 export function staffNumberOf(clef: XmlElement): number {
@@ -190,14 +193,20 @@ export function readTransposition(
 ): Interval {
   const chromatic = Math.round(childNumber(transpose, 'chromatic') ?? 0)
   const octaves = Math.round(childNumber(transpose, 'octave-change') ?? 0)
+  const semitones = chromatic + octaves * 12
+  checkTransposition(semitones)
   const key = writtenKeys[0] ?? { fifths: 0, mode: 'major' }
+  const diatonic = childNumber(transpose, 'diatonic')
+  // Steps that don't go with the semitones name an interval that can't be
+  // written, and are worked out from the semitones instead.
   const steps =
-    childNumber(transpose, 'diatonic') ??
-    intervalForSemitones(chromatic, key).steps
+    diatonic !== undefined && Math.abs(diatonic - (chromatic * 7) / 12) < 1.5
+      ? diatonic
+      : intervalForSemitones(chromatic, key).steps
   return intervalFittingKeys(
     {
       steps: Math.round(steps) + octaves * 7,
-      semitones: chromatic + octaves * 12,
+      semitones,
     },
     writtenKeys,
   )

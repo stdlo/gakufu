@@ -15,11 +15,19 @@ export class MusicXmlError extends Error {
   override name = 'MusicXmlError'
 }
 
+// MusicXML nests about ten deep, and the engine's own files little more.
+const DEEPEST_NESTING = 100
+
 export function parseXml(source: string): XmlElement {
   const document = element('')
   const open = [document]
   const parser = new SaxesParser()
   parser.on('opentag', (tag) => {
+    if (open.length > DEEPEST_NESTING) {
+      throw new MusicXmlError(
+        'The elements of the XML file are nested too deeply to read',
+      )
+    }
     const opened = element(tag.name, tag.attributes)
     open.at(-1)?.children.push(opened)
     open.push(opened)
@@ -36,6 +44,7 @@ export function parseXml(source: string): XmlElement {
   try {
     parser.write(source).close()
   } catch (error) {
+    if (error instanceof MusicXmlError) throw error
     throw new MusicXmlError('The file is not well-formed XML', { cause: error })
   }
   const root = document.children[0]
@@ -86,12 +95,10 @@ export function toNumber(text: string | undefined): number | undefined {
 }
 
 export function descendants(parent: XmlElement, name: string): XmlElement[] {
-  const found: XmlElement[] = []
-  for (const candidate of parent.children) {
-    if (candidate.name === name) found.push(candidate)
-    found.push(...descendants(candidate, name))
-  }
-  return found
+  return parent.children.flatMap((candidate) => {
+    const inside = descendants(candidate, name)
+    return candidate.name === name ? [candidate, ...inside] : inside
+  })
 }
 
 const ESCAPES: Record<string, string> = {

@@ -7,9 +7,12 @@ import {
   eventAt,
   exportMusicXml,
   importMusicXml,
+  performScore,
   staffMeasureAt,
   type Score,
 } from '../src/index.ts'
+
+const FIRST = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
 
 const PLAIN_ATTRIBUTES =
   '<attributes><divisions>4</divisions>' +
@@ -102,8 +105,7 @@ describe('importing a guitar part', () => {
     )
     assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
     assert.equal(score.parts[0]?.capo, 2)
-    const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
-    assert.deepEqual(eventAt(score, first).notes, [
+    assert.deepEqual(eventAt(score, FIRST).notes, [
       { step: 'E', alter: 0, octave: 3, string: 1, fret: 0 },
     ])
     assert.deepEqual(importMusicXml(exportMusicXml(score), 'id').score, score)
@@ -168,8 +170,7 @@ test('a transposing part is imported as it sounds, key and chords too', () => {
     ),
     'id',
   )
-  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
-  const event = eventAt(score, first)
+  const event = eventAt(score, FIRST)
   assert.deepEqual(event.notes, [{ step: 'B', alter: -1, octave: 3 }])
   assert.equal(event.chordSymbol, 'Cm7')
   assert.deepEqual(score.measures[0]?.key, { fifths: -2, mode: 'major' })
@@ -332,6 +333,178 @@ test('an element nobody knows is reported, and the notes are kept', () => {
       firstMeasure: 0,
     },
   ])
+})
+
+test('a note with no length and no type is reported', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      `${PLAIN_ATTRIBUTES}<note><pitch><step>C</step><octave>4</octave>` +
+        `</pitch></note>${quarter('D')}`,
+    ),
+    'id',
+  )
+  assert.deepEqual(voicesAt(score, 0), [['C4', 'D4']])
+  assert.deepEqual(report.items, [
+    {
+      what: 'Notes and rests with no length, or too short to write, now 64ths',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+})
+
+describe('a repeat with a number of times', () => {
+  const FIRST_AND_SECOND =
+    '<barline location="left"><ending number="1,2" type="start"/></barline>'
+  const back = (times: number, ending = '') =>
+    `<barline location="right">${ending}` +
+    `<repeat direction="backward" times="${times}"/></barline>`
+  const stop = '<ending number="1,2" type="stop"/>'
+  const THIRD =
+    '<barline location="left"><ending number="3" type="start"/></barline>'
+
+  test('loses nothing when its endings give it that many', () => {
+    const { score, report } = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + FOUR_NOTES,
+        FIRST_AND_SECOND + FOUR_NOTES + back(3, stop),
+        THIRD + FOUR_NOTES,
+      ),
+      'id',
+    )
+    assert.deepEqual(
+      performScore(score).measures.map(({ measure }) => measure),
+      [0, 1, 0, 1, 0, 2],
+    )
+    assert.deepEqual(report.items, [])
+  })
+
+  test('is reported when it is played less often', () => {
+    const { report } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + FOUR_NOTES + back(4)),
+      'id',
+    )
+    assert.deepEqual(report.items, [
+      {
+        what: 'Repeats to be played 4 times, now 2',
+        outcome: 'changed',
+        count: 1,
+        firstMeasure: 0,
+      },
+    ])
+  })
+})
+
+test('an ending for a pass no repeat reaches is dropped', () => {
+  const ending =
+    '<barline location="left"><ending number="999999999" type="start"/>' +
+    '</barline>'
+  const { score, report } = importMusicXml(
+    document('Recorder', PLAIN_ATTRIBUTES + ending + FOUR_NOTES),
+    'id',
+  )
+  assert.equal(score.measures[0]?.ending, undefined)
+  assert.equal(report.items[0]?.what, 'Endings with no usable number')
+})
+
+test('a transposition whose steps and semitones disagree is still read', () => {
+  const attributes = PLAIN_ATTRIBUTES.replace(
+    '</attributes>',
+    '<transpose><diatonic>40</diatonic><chromatic>-2</chromatic></transpose>' +
+      '</attributes>',
+  )
+  const { score } = importMusicXml(
+    document('Clarinet in Bb', attributes + quarter('C')),
+    'id',
+  )
+  assert.deepEqual(voicesAt(score, 0), [['B3']])
+})
+
+describe('a file larger than any real score is refused', () => {
+  const damaged = 'The file may be damaged'
+  const longMeasure =
+    'Measure 1 of the MusicXML file is longer than any real measure. ' + damaged
+  for (const [name, inside, message] of [
+    [
+      'by its staves',
+      quarter('C', '<staff>200000000</staff>'),
+      'A part of the MusicXML file has 200000000 staves, more than any real ' +
+        `score has. ${damaged}`,
+    ],
+    [
+      'by the length of a note',
+      '<note><rest/><duration>40000000</duration></note>',
+      longMeasure,
+    ],
+    [
+      'by a move forward in time',
+      `<forward><duration>40000000</duration></forward>${quarter('C')}`,
+      longMeasure,
+    ],
+    [
+      'by the beats of a measure',
+      '<attributes><time><beats>4000000</beats><beat-type>4</beat-type>' +
+        '</time></attributes>',
+      longMeasure,
+    ],
+    [
+      'by how far it transposes',
+      '<attributes><transpose><chromatic>0</chromatic>' +
+        '<octave-change>1000</octave-change></transpose></attributes>',
+      'A part of the MusicXML file sounds 12000 semitones from where it is ' +
+        `written, further than any real part. ${damaged}`,
+    ],
+  ] as const) {
+    test(name, () => {
+      const xml = document('Recorder', PLAIN_ATTRIBUTES + inside)
+      assert.throws(() => importMusicXml(xml, 'id'), {
+        name: 'MusicXmlError',
+        message,
+      })
+    })
+  }
+
+  test('by how deep its elements are nested', () => {
+    const deep = '<a>'.repeat(20_000) + '</a>'.repeat(20_000)
+    assert.throws(() => importMusicXml(document('Recorder', deep), 'id'), {
+      name: 'MusicXmlError',
+      message: 'The elements of the XML file are nested too deeply to read',
+    })
+  })
+
+  test('by its number of measures', () => {
+    const xml =
+      `<score-partwise><part>${'<measure/>'.repeat(1001)}</part>` +
+      `${'<part/>'.repeat(199)}</score-partwise>`
+    assert.throws(() => importMusicXml(xml, 'id'), {
+      name: 'MusicXmlError',
+      message: 'The score is too large to import: 200 parts of 1001 measures',
+    })
+  })
+
+  test('by its number of parts', () => {
+    const xml =
+      '<score-partwise><part><measure/></part>' +
+      `${'<part/>'.repeat(500)}</score-partwise>`
+    assert.throws(() => importMusicXml(xml, 'id'), {
+      name: 'MusicXmlError',
+      message: 'The score is too large to import: 501 parts of 1 measures',
+    })
+  })
+
+  test('by many measures that are each only just short enough', () => {
+    const time =
+      '<attributes><time><beats>4000</beats><beat-type>4</beat-type></time>' +
+      '</attributes>'
+    const empty = Array.from({ length: 2000 }, () => '')
+    assert.throws(
+      () => importMusicXml(document('Recorder', time, ...empty), 'id'),
+      { name: 'MusicXmlError', message: 'The score is too long to import' },
+    )
+  })
 })
 
 describe('a file that is no usable score is refused', () => {

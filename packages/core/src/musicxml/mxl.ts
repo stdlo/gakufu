@@ -16,11 +16,24 @@ const SCORE_PATH = 'score.musicxml'
 const MXL_TYPE = 'application/vnd.recordare.musicxml'
 const SCORE_TYPE = 'application/vnd.recordare.musicxml+xml'
 
+// Unzipped, the longest scores take some tens of megabytes. A small archive
+// can claim to hold far more than memory does.
+const LARGEST_FILE = 200_000_000
+
 function extract(archive: Uint8Array, path: string): string {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(archive, { filter: (file) => file.name === path })
+    files = unzipSync(archive, {
+      filter: ({ name, originalSize }) => {
+        if (name !== path) return false
+        if (originalSize > LARGEST_FILE) {
+          throw new MusicXmlError('The score in the .mxl archive is too large')
+        }
+        return true
+      },
+    })
   } catch (error) {
+    if (error instanceof MusicXmlError) throw error
     throw new MusicXmlError('The file is not a readable .mxl archive', {
       cause: error,
     })

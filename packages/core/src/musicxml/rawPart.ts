@@ -10,6 +10,7 @@ import type {
   MeasureMeta,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
+import { checkMeasureLength, type ScoreLength } from './limits.ts'
 import type { Reporter } from './report.ts'
 
 // One note, chord, or rest of the file. Ticks are counted from the start
@@ -43,6 +44,8 @@ export type RawMeasure = {
   clefs: (Clef | undefined)[]
   // What this part says about the measure for every part.
   meta: Partial<MeasureMeta>
+  // How often the repeat that ends here says it is played.
+  repeatTimes: number | undefined
 }
 
 // A slur's ends are undefined where they are on a note that was dropped,
@@ -61,6 +64,7 @@ export type RawPart = {
 // Where reading stands in a part.
 export type PartReader = RawPart & {
   reporter: Reporter
+  length: ScoreLength
   isGuitar: boolean
   staffNumbers: number[]
   writtenKeys: KeySignature[]
@@ -94,6 +98,14 @@ export type MeasureReader = {
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>
+}
+
+// Moves the time at which the next element applies.
+export function moveTo(reader: MeasureReader, position: number): void {
+  checkMeasureLength(position, reader.index)
+  reader.part.length.add(Math.max(0, position - reader.position))
+  reader.position = Math.max(0, position)
+  reader.end = Math.max(reader.end, reader.position)
 }
 
 // The kept staff an element belongs to, or undefined when its staff is

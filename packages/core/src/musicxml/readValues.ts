@@ -21,6 +21,7 @@ import {
 } from './xml.ts'
 
 const DOT_COUNTS = [0, 1, 2] as const
+const OCTAVES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 const ALTERS = [-2, -1, 0, 1, 2] as const
 
 export function readBase(name: string | undefined): DurationBase | undefined {
@@ -53,7 +54,8 @@ export function readPitch(
   const stepName = childText(parent, `${prefix}step`)
   const step = STEPS.find((candidate) => candidate === stepName)
   const octave = childNumber(parent, `${prefix}octave`)
-  if (!step || octave === undefined || !Number.isInteger(octave)) {
+  // MusicXML counts octaves from 0 to 9, further than any instrument goes.
+  if (!step || octave === undefined || !OCTAVES.includes(octave)) {
     return undefined
   }
   const alter = wholeAlter(childNumber(parent, `${prefix}alter`) ?? 0)
@@ -131,10 +133,14 @@ export function readMetronome(metronome: XmlElement): number | undefined {
   return Number(perMinute[0]) * beat || undefined
 }
 
+// No repeat is played this often. A number past it is a misreading, and
+// would have the score played that many times.
+const MOST_PASSES = 99
+
 // The passes an `ending` is for, from a number such as "1, 2".
 export function readPasses(ending: XmlElement): number[] {
   const numbers = ending.attributes['number']?.match(/\d+/g) ?? []
-  return numbers.map(Number)
+  return numbers.map(Number).filter((pass) => pass >= 1 && pass <= MOST_PASSES)
 }
 
 export function hasChild(parent: XmlElement, name: string): boolean {
