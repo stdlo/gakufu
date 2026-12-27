@@ -66,15 +66,22 @@ export class ScoreView {
   private widths: { inputs: unknown[]; width: number }[] = []
   private readonly observer: IntersectionObserver
 
-  constructor(root: HTMLElement) {
+  // `onDrawn` is called after systems are drawn as they come near the
+  // screen, so whatever is laid over them can be placed.
+  constructor(root: HTMLElement, onDrawn: () => void) {
     this.root = root
     this.observer = new IntersectionObserver(
       (entries) => {
+        let drew = false
         for (const entry of entries) {
           if (!entry.isIntersecting) continue
           const system = this.systems.find((s) => s.element === entry.target)
-          if (system) this.draw(system)
+          if (system && !sameInputs(system.drawnFrom, system.inputs)) {
+            this.draw(system)
+            drew = true
+          }
         }
+        if (drew) onDrawn()
       },
       { rootMargin: '600px 0px' },
     )
@@ -188,15 +195,18 @@ export class ScoreView {
     )
   }
 
+  // The drawn staff of a measure. A system that is not drawn yet is
+  // drawn for it, unless `onlyIfDrawn` says to leave it.
   private staffAt(
     ref: MeasureRef,
+    onlyIfDrawn = false,
   ):
     | { system: System; measure: MeasureGeometry; staff: StaffGeometry }
     | undefined {
     if (!this.score) return undefined
     const system = this.systemOf(ref.measure)
     if (!system) return undefined
-    this.draw(system)
+    if (!onlyIfDrawn) this.draw(system)
     const slot = staffSlots(this.score).findIndex(
       (s) => s.part === ref.part && s.staff === ref.staff,
     )
@@ -214,9 +224,10 @@ export class ScoreView {
     }
   }
 
-  // The box around an event's note, for showing it selected.
-  eventBox(ref: EventRef): Box | undefined {
-    const found = this.staffAt(ref)
+  // The box around an event's note, for showing it selected. With
+  // `onlyIfDrawn`, an event whose system is still off screen has none.
+  eventBox(ref: EventRef, onlyIfDrawn = false): Box | undefined {
+    const found = this.staffAt(ref, onlyIfDrawn)
     const event = found?.staff.voices[ref.voice]?.[ref.event]
     if (!found || !event) return undefined
     const corner = this.toView(found.system, event.left, event.top)

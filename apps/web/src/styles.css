@@ -1,0 +1,368 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #1a1a1a;
+  --chrome: #f4f4f2;
+  --edge: #d9d9d4;
+  --soft: #666;
+  --accent: #1f6feb;
+  --accent-soft: rgb(31 111 235 / 0.16);
+  --warn: #c4321c;
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #17181a;
+    --ink: #e8e8e6;
+    --chrome: #202124;
+    --edge: #3a3b3f;
+    --soft: #a0a0a0;
+    --accent: #6ea8fe;
+    --accent-soft: rgb(110 168 254 / 0.22);
+    --warn: #ff8a75;
+  }
+
+  /* VexFlow draws in black: turn the drawing over for a dark page. */
+  .systems svg {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button,
+select,
+input,
+.button {
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 4px 10px;
+  min-height: 32px;
+}
+
+button,
+.button {
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  button,
+  select,
+  input,
+  .button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* The editor: one thin bar, and the score fills the rest. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+  overflow-x: auto;
+  flex: none;
+}
+
+.bar a {
+  color: inherit;
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.score-title {
+  font-weight: 600;
+  margin: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
+}
+
+.gap {
+  flex: 1;
+}
+
+/* A note from the music font, which sits on its text baseline. */
+.glyph {
+  font-family: Bravura, system-ui;
+  font-size: 22px;
+  line-height: 1;
+  width: 34px;
+  padding: 14px 0 0;
+  height: 32px;
+  overflow: hidden;
+}
+
+.report {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+  max-height: 30dvh;
+  overflow: auto;
+}
+
+.sheet {
+  flex: 1;
+  overflow: auto;
+  padding: 16px clamp(8px, 3vw, 40px) 40dvh;
+}
+
+.page {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  touch-action: pan-y;
+}
+
+.page.entry {
+  cursor: crosshair;
+}
+
+.systems {
+  position: relative;
+}
+
+.systems svg {
+  display: block;
+}
+
+/* A measure whose notes don't add up to its time signature. */
+.systems .vf-short,
+.systems .vf-long {
+  fill: var(--warn);
+}
+
+.overlay,
+.ghost,
+.playhead {
+  position: absolute;
+  pointer-events: none;
+}
+
+.overlay {
+  inset: 0;
+}
+
+.overlay div {
+  position: absolute;
+}
+
+.selected {
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+
+.cursor {
+  border-left: 2px solid var(--accent);
+  margin-left: 6px;
+}
+
+.ghost {
+  width: 13px;
+  height: 9px;
+  margin: -4.5px 0 0 -6.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.5;
+  transform: rotate(-20deg);
+}
+
+.playhead {
+  border-left: 2px solid var(--warn);
+  margin-left: 8px;
+}
+
+.text-entry {
+  position: absolute;
+  width: 9ch;
+  min-height: 0;
+  padding: 1px 4px;
+  z-index: 2;
+}
+
+.palette {
+  position: fixed;
+  top: 12dvh;
+  left: 50%;
+  translate: -50%;
+  width: min(560px, 92vw);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  padding: 8px;
+  z-index: 3;
+}
+
+.palette input {
+  width: 100%;
+}
+
+.palette ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 50dvh;
+  overflow: auto;
+}
+
+.palette li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.palette li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+kbd {
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--soft);
+}
+
+/* The library: a plain list of scores. */
+
+.library {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.library header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.library h1 {
+  font-size: 1.3rem;
+  margin: 0 8px 0 0;
+}
+
+.library input[type='search'] {
+  flex: 1;
+  min-width: 12ch;
+}
+
+.new-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--chrome);
+  border-radius: 8px;
+}
+
+.new-score label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: var(--soft);
+}
+
+.new-score input[type='number'] {
+  width: 8ch;
+}
+
+.library ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.library li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.library li a {
+  flex: 1;
+  display: grid;
+  padding: 10px 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.library .detail {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.problem {
+  color: var(--warn);
+}
+
+@media print {
+  .bar,
+  .report,
+  .overlay,
+  .ghost,
+  .playhead,
+  .palette {
+    display: none;
+  }
+
+  .editor,
+  .sheet {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .systems .system {
+    break-inside: avoid;
+  }
+
+  .systems svg {
+    filter: none;
+  }
+}

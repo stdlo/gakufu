@@ -1,0 +1,314 @@
+import {
+  cursorAt,
+  eventAt,
+  nextEvent,
+  previousEvent,
+  setChordSymbol,
+  setLyric,
+  type EventRef,
+} from '@gakufu/core'
+import { ScoreView, type Box, type Hit } from '@gakufu/render'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { apply, placeNote, select, selected, type Editor } from './editor.ts'
+import { isPlaying, playhead } from './playback.ts'
+import { getEditor, update, useEditor } from './store.ts'
+
+export type TextKind = 'lyrics' | 'chord'
+
+function place(element: HTMLElement, box: Box, pad = 0): void {
+  element.style.left = `${box.left - pad}px`
+  element.style.top = `${box.top - pad}px`
+  element.style.width = `${box.width + 2 * pad}px`
+  element.style.height = `${box.height + 2 * pad}px`
+}
+
+function marker(className: string, box: Box, pad = 0): HTMLDivElement {
+  const element = document.createElement('div')
+  element.className = className
+  place(element, box, pad)
+  return element
+}
+
+// Lays the selection and the entry cursor over the drawn score. The
+// notation itself is not touched, so moving through a score draws
+// nothing but these boxes.
+function drawOverlay(
+  view: ScoreView,
+  overlay: HTMLElement,
+  editor: Editor,
+  reveal: boolean,
+): void {
+  const marks: HTMLElement[] = []
+  const head = editor.selection?.head
+  let focus: HTMLElement | undefined
+  for (const ref of selected(editor)) {
+    const isHead = ref.measure === head?.measure && ref.event === head.event
+    const box = view.eventBox(ref, !isHead)
+    if (!box) continue
+    const mark = marker('selected', box, 3)
+    if (isHead) focus = mark
+    marks.push(mark)
+  }
+  if (editor.mode === 'entry') {
+    const box = view.cursorBox(editor.cursor)
+    if (box) {
+      focus = marker('cursor', box, 6)
+      marks.push(focus)
+    }
+  }
+  overlay.replaceChildren(...marks)
+  if (reveal) focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+function refAt(hit: Hit, voice: number): EventRef | undefined {
+  const event = hit.events[voice] ?? hit.events[0]
+  if (event === undefined) return undefined
+  const { part, staff, measure } = hit
+  const inVoice = hit.events[voice] === undefined ? 0 : voice
+  return { part, staff, measure, voice: inVoice, event }
+}
+
+export function ScoreSurface(props: {
+  scale: number
+  text: TextKind | undefined
+  onTextDone: () => void
+}) {
+  const score = useEditor((editor) => editor.score)
+  const selection = useEditor((editor) => editor.selection)
+  const cursor = useEditor((editor) => editor.cursor)
+  const mode = useEditor((editor) => editor.mode)
+  const systems = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
+  const ghost = useRef<HTMLDivElement>(null)
+  const playheadMark = useRef<HTMLDivElement>(null)
+  const view = useRef<ScoreView>(undefined)
+  const [width, setWidth] = useState(0)
+  // Where the lyric or chord symbol box goes: the selected note's place,
+  // read after the score is drawn.
+  const [textBox, setTextBox] = useState<Box>()
+
+  useLayoutEffect(() => {
+    const root = systems.current
+    if (!root) return
+    const created = new ScoreView(root, () => {
+      if (overlay.current) {
+        drawOverlay(created, overlay.current, getEditor(), false)
+      }
+    })
+    view.current = created
+    const observer = new ResizeObserver(() => setWidth(root.clientWidth))
+    observer.observe(root)
+    const beforePrint = () => created.drawAll()
+    window.addEventListener('beforeprint', beforePrint)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('beforeprint', beforePrint)
+      created.destroy()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (width > 0) view.current?.update(score, width, props.scale)
+  }, [score, width, props.scale])
+
+  useLayoutEffect(() => {
+    if (width > 0 && view.current && overlay.current) {
+      drawOverlay(view.current, overlay.current, getEditor(), true)
+    }
+  }, [score, width, props.scale, selection, cursor, mode])
+
+  useLayoutEffect(() => {
+    const at = props.text ? selection?.head : undefined
+    setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
+  }, [props.text, selection, score, width, props.scale])
+
+  // While the score plays, a line follows the sound across the staff.
+  useEffect(() => {
+    let frame = requestAnimationFrame(function follow() {
+      const mark = playheadMark.current
+      const at = isPlaying() ? playhead() : undefined
+      const box = at && view.current?.cursorBox(at)
+      if (mark) {
+        mark.hidden = !box
+        if (box) {
+          place(mark, box, 8)
+          mark.scrollIntoView({ block: 'nearest' })
+        }
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  function hitAt(event: React.PointerEvent): Hit | undefined {
+    const root = systems.current
+    if (!root) return undefined
+    const rect = root.getBoundingClientRect()
+    return view.current?.hit(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+    )
+  }
+
+  function onPointerDown(event: React.PointerEvent) {
+    if (event.button !== 0) return
+    const hit = hitAt(event)
+    if (!hit) return
+    const editor = getEditor()
+    const ref = refAt(hit, editor.cursor.voice)
+    if (editor.mode === 'entry') {
+      const { part, staff, measure } = hit
+      const at = ref
+        ? cursorAt(editor.score, ref)
+        : { part, staff, measure, voice: 0, tick: 0 }
+      update((current) => placeNote(current, at, hit.staffLine))
+    } else if (ref) {
+      update((current) => select(current, ref, event.shiftKey))
+    }
+  }
+
+  function onPointerMove(event: React.PointerEvent) {
+    const editor = getEditor()
+    const mark = ghost.current
+    if (!mark) return
+    const hit = editor.mode === 'entry' ? hitAt(event) : undefined
+    const ref = hit && refAt(hit, editor.cursor.voice)
+    const box = ref && view.current?.eventBox(ref)
+    const y = hit && view.current?.staffLineY(hit, hit.staffLine)
+    mark.hidden = !box || y === undefined
+    if (box && y !== undefined) {
+      mark.style.left = `${box.left + box.width / 2}px`
+      mark.style.top = `${y}px`
+    }
+    // Dragging with the button down selects a run of notes.
+    if (editor.mode === 'select' && event.buttons === 1) {
+      const dragged = hitAt(event)
+      const to = dragged && refAt(dragged, editor.selection?.head.voice ?? 0)
+      if (to) update((current) => select(current, to, true))
+    }
+  }
+
+  const head = selection?.head
+
+  return (
+    <div className="sheet">
+      <div
+        className={mode === 'entry' ? 'page entry' : 'page'}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerLeave={() => {
+          if (ghost.current) ghost.current.hidden = true
+        }}
+      >
+        <div className="systems" ref={systems} />
+        <div className="overlay" ref={overlay} />
+        <div className="ghost" ref={ghost} hidden />
+        <div className="playhead" ref={playheadMark} hidden />
+        {props.text && head && textBox && (
+          <TextEntry
+            key={`${props.text}-${head.measure}-${head.voice}-${head.event}`}
+            kind={props.text}
+            at={head}
+            box={textBox}
+            onDone={props.onTextDone}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+// The next or previous event that has notes, which is where a syllable
+// or a chord symbol goes.
+function soundingNeighbour(
+  editor: Editor,
+  from: EventRef,
+  direction: 1 | -1,
+): EventRef | undefined {
+  const step = direction === 1 ? nextEvent : previousEvent
+  let ref = step(editor.score, from)
+  while (ref && eventAt(editor.score, ref).notes.length === 0) {
+    ref = step(editor.score, ref)
+  }
+  return ref
+}
+
+// A small box under a note for its lyric, or over it for its chord
+// symbol. Space or a hyphen moves on to the next note, as words are
+// typed under a melody.
+function TextEntry(props: {
+  kind: TextKind
+  at: EventRef
+  box: Box
+  onDone: () => void
+}) {
+  const [verse, setVerse] = useState(1)
+  const event = eventAt(getEditor().score, props.at)
+  const lyric = event.lyrics?.find((l) => l.verse === verse)
+  const existing =
+    props.kind === 'chord'
+      ? (event.chordSymbol ?? '')
+      : lyric
+        ? lyric.text + (lyric.hyphenAfter ? '-' : '')
+        : ''
+
+  function commit(text: string, go: 1 | -1 | 0) {
+    update((editor) => {
+      const written = apply(editor, (score) =>
+        props.kind === 'chord'
+          ? setChordSymbol(score, props.at, text)
+          : setLyric(score, props.at, verse, text),
+      )
+      const to = go === 0 ? undefined : soundingNeighbour(written, props.at, go)
+      return to ? select(written, to) : written
+    })
+    if (go === 0) props.onDone()
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const moveOn =
+      event.key === 'Tab' ||
+      (event.key === ' ' && props.kind === 'lyrics') ||
+      (event.key === ' ' && input.value.trim() === '')
+    if (moveOn) {
+      event.preventDefault()
+      commit(input.value, event.shiftKey ? -1 : 1)
+    } else if (event.key === '-' && props.kind === 'lyrics') {
+      event.preventDefault()
+      commit(`${input.value}-`, 1)
+    } else if (event.key === 'Enter') {
+      commit(input.value, 0)
+    } else if (event.key === 'Escape') {
+      props.onDone()
+    } else if (event.key === 'Backspace' && input.value === '') {
+      event.preventDefault()
+      commit('', -1)
+    } else if (event.key === 'ArrowDown' && props.kind === 'lyrics') {
+      event.preventDefault()
+      commit(input.value, 0)
+      setVerse(verse + 1)
+    } else if (event.key === 'ArrowUp' && props.kind === 'lyrics') {
+      event.preventDefault()
+      setVerse(Math.max(1, verse - 1))
+    }
+  }
+
+  const above = props.kind === 'chord'
+  return (
+    <input
+      className="text-entry"
+      aria-label={above ? 'Chord symbol' : `Lyric, verse ${verse}`}
+      placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
+      defaultValue={existing}
+      key={verse}
+      autoFocus
+      onKeyDown={onKeyDown}
+      onBlur={props.onDone}
+      style={{
+        left: props.box.left - 6,
+        top: above ? props.box.top - 34 : props.box.top + props.box.height + 8,
+      }}
+    />
+  )
+}

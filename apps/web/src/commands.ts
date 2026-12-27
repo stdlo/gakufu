@@ -1,0 +1,346 @@
+// Every action the editor has, in one list: the keyboard and the command
+// palette both run commands from here, so each thing is done one way.
+
+import {
+  eventAt,
+  setClef,
+  setDynamic,
+  setKey,
+  setMeasureMeta,
+  setTime,
+  type Articulation,
+  type Clef,
+  type DurationBase,
+  type Dynamic,
+  type Score,
+  type Step,
+} from '@gakufu/core'
+import {
+  addMeasure,
+  apply,
+  articulate,
+  copy,
+  cut,
+  move,
+  moveMeasure,
+  moveStaff,
+  paste,
+  pitchAlter,
+  pitchOctave,
+  pitchSteps,
+  redo,
+  remove,
+  removeMeasures,
+  setBase,
+  slur,
+  tie,
+  toggleDot,
+  toggleEntry,
+  toggleTriplet,
+  transpose,
+  typeChordNote,
+  typeNote,
+  typeRest,
+  undo,
+  type Editor,
+} from './editor.ts'
+
+// What a command can do besides change the editor.
+export type Shell = {
+  togglePlayback: () => void
+  openPalette: () => void
+  editLyrics: () => void
+  editChordSymbol: () => void
+  print: () => void
+  exportMusicXml: () => void
+  closeScore: () => void
+}
+
+export type Command = {
+  title: string
+  // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
+  key?: string
+  // The question to ask before running, when the command needs a value.
+  ask?: string
+  edit?: (editor: Editor, answer: string) => Editor
+  act?: (shell: Shell) => void
+}
+
+const STEPS: Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+
+// The number keys, shortest note first, as notation programs have them.
+const BASES: DurationBase[] = [
+  '64th',
+  '32nd',
+  '16th',
+  'eighth',
+  'quarter',
+  'half',
+  'whole',
+]
+
+const KEY_NAMES = [
+  'C♭ major, A♭ minor',
+  'G♭ major, E♭ minor',
+  'D♭ major, B♭ minor',
+  'A♭ major, F minor',
+  'E♭ major, C minor',
+  'B♭ major, G minor',
+  'F major, D minor',
+  'C major, A minor',
+  'G major, E minor',
+  'D major, B minor',
+  'A major, F♯ minor',
+  'E major, C♯ minor',
+  'B major, G♯ minor',
+  'F♯ major, D♯ minor',
+  'C♯ major, A♯ minor',
+]
+
+const TIMES = [
+  '2/4',
+  '3/4',
+  '4/4',
+  '5/4',
+  '6/4',
+  '2/2',
+  '3/8',
+  '6/8',
+  '9/8',
+  '12/8',
+]
+const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+const CLEFS: [Clef, string][] = [
+  ['treble', 'treble'],
+  ['bass', 'bass'],
+  ['treble8vb', 'treble, an octave lower (guitar)'],
+]
+const ARTICULATIONS: [Articulation, string][] = [
+  ['staccato', 'Shift+S'],
+  ['accent', 'Shift+V'],
+  ['tenuto', 'Shift+N'],
+  ['marcato', 'Shift+O'],
+]
+
+// Changes the score at the measure of the selection.
+function atMeasure(
+  change: (score: Score, measure: number, editor: Editor) => Score,
+): (editor: Editor) => Editor {
+  return (editor) => {
+    const measure = editor.selection?.head.measure ?? editor.cursor.measure
+    return apply(editor, (score) => change(score, measure, editor))
+  }
+}
+
+function toggleMeta(flag: 'repeatStart' | 'repeatEnd' | 'pickup') {
+  return atMeasure((score, measure) =>
+    setMeasureMeta(score, measure, {
+      [flag]: !score.measures[measure]?.[flag],
+    }),
+  )
+}
+
+export const COMMANDS: Command[] = [
+  { title: 'Note entry: on or off', key: 'N', edit: toggleEntry },
+  ...STEPS.map((step) => ({
+    title: `Note ${step}`,
+    key: step,
+    edit: (editor: Editor) => typeNote(editor, step),
+  })),
+  ...STEPS.map((step) => ({
+    title: `Add ${step} to the chord`,
+    key: `Shift+${step}`,
+    edit: (editor: Editor) => typeChordNote(editor, step),
+  })),
+  { title: 'Rest', key: '0', edit: typeRest },
+  ...BASES.map((base, index) => ({
+    title: `Length: ${base === 'eighth' ? 'eighth' : base} note`,
+    key: String(index + 1),
+    edit: (editor: Editor) => setBase(editor, base),
+  })),
+  { title: 'Dot: on or off', key: '.', edit: toggleDot },
+  { title: 'Triplet: on or off', key: 'Ctrl+3', edit: toggleTriplet },
+  { title: 'Up a step', key: 'ArrowUp', edit: (e) => pitchSteps(e, 1) },
+  { title: 'Down a step', key: 'ArrowDown', edit: (e) => pitchSteps(e, -1) },
+  {
+    title: 'Up an octave',
+    key: 'Ctrl+ArrowUp',
+    edit: (e) => pitchOctave(e, 1),
+  },
+  {
+    title: 'Down an octave',
+    key: 'Ctrl+ArrowDown',
+    edit: (e) => pitchOctave(e, -1),
+  },
+  { title: 'Sharpen', key: '+', edit: (e) => pitchAlter(e, 1) },
+  { title: 'Flatten', key: '-', edit: (e) => pitchAlter(e, -1) },
+  { title: 'Tie', key: 'T', edit: tie },
+  { title: 'Slur', key: 'S', edit: slur },
+  ...ARTICULATIONS.map(([articulation, key]) => ({
+    title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
+    key,
+    edit: (editor: Editor) => articulate(editor, articulation),
+  })),
+  { title: 'Previous note', key: 'ArrowLeft', edit: (e) => move(e, 'left') },
+  { title: 'Next note', key: 'ArrowRight', edit: (e) => move(e, 'right') },
+  {
+    title: 'Select back to the previous note',
+    key: 'Shift+ArrowLeft',
+    edit: (e) => move(e, 'left', true),
+  },
+  {
+    title: 'Select on to the next note',
+    key: 'Shift+ArrowRight',
+    edit: (e) => move(e, 'right', true),
+  },
+  {
+    title: 'Previous measure',
+    key: 'Ctrl+ArrowLeft',
+    edit: (e) => moveMeasure(e, -1),
+  },
+  {
+    title: 'Next measure',
+    key: 'Ctrl+ArrowRight',
+    edit: (e) => moveMeasure(e, 1),
+  },
+  { title: 'Staff above', key: 'Alt+ArrowUp', edit: (e) => moveStaff(e, -1) },
+  { title: 'Staff below', key: 'Alt+ArrowDown', edit: (e) => moveStaff(e, 1) },
+  { title: 'Delete', key: 'Backspace', edit: remove },
+  { title: 'Undo', key: 'Ctrl+Z', edit: undo },
+  { title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
+  { title: 'Copy', key: 'Ctrl+C', edit: copy },
+  { title: 'Cut', key: 'Ctrl+X', edit: cut },
+  { title: 'Paste', key: 'Ctrl+V', edit: paste },
+  { title: 'Play or pause', key: ' ', act: (shell) => shell.togglePlayback() },
+  { title: 'Lyrics', key: 'L', act: (shell) => shell.editLyrics() },
+  { title: 'Chord symbol', key: 'K', act: (shell) => shell.editChordSymbol() },
+  {
+    title: 'Every command',
+    key: 'Ctrl+K',
+    act: (shell) => shell.openPalette(),
+  },
+  {
+    title: 'Add a measure after this one',
+    key: 'Ctrl+B',
+    edit: (e) => addMeasure(e, 'after'),
+  },
+  {
+    title: 'Add a measure before this one',
+    edit: (e) => addMeasure(e, 'before'),
+  },
+  {
+    title: 'Delete the selected measures',
+    key: 'Ctrl+Backspace',
+    edit: removeMeasures,
+  },
+  ...[1, 2, 3, 4, 5, 6, 12].flatMap((semitones) =>
+    [1, -1].map((direction) => ({
+      title:
+        semitones === 12
+          ? `Transpose ${direction > 0 ? 'up' : 'down'} an octave`
+          : `Transpose ${direction > 0 ? 'up' : 'down'} ${semitones} ` +
+            `semitone${semitones > 1 ? 's' : ''}`,
+      edit: (editor: Editor) => transpose(editor, semitones * direction),
+    })),
+  ),
+  ...KEY_NAMES.map((name, index) => ({
+    title: `Key from here: ${name}`,
+    edit: atMeasure((score, measure) =>
+      setKey(score, measure, {
+        fifths: index - 7,
+        mode: score.measures[measure]?.key.mode ?? 'major',
+      }),
+    ),
+  })),
+  ...TIMES.map((time) => ({
+    title: `Time from here: ${time}`,
+    edit: atMeasure((score, measure) => {
+      const [beats, beatType] = time.split('/').map(Number)
+      return beats && beatType
+        ? setTime(score, measure, { beats, beatType })
+        : score
+    }),
+  })),
+  ...CLEFS.map(([clef, name]) => ({
+    title: `Clef from here: ${name}`,
+    edit: atMeasure((score, measure, editor) => {
+      const head = editor.selection?.head ?? editor.cursor
+      return setClef(
+        score,
+        { part: head.part, staff: head.staff, measure },
+        clef,
+      )
+    }),
+  })),
+  {
+    title: 'Tempo here',
+    ask: 'Quarter notes a minute (empty removes the tempo)',
+    edit: (editor, answer) =>
+      atMeasure((score, measure) => {
+        const tempo = Number(answer)
+        return setMeasureMeta(score, measure, {
+          tempo: tempo > 0 ? tempo : undefined,
+        })
+      })(editor),
+  },
+  ...DYNAMICS.map((dynamic) => ({
+    title: `Dynamic: ${dynamic}`,
+    edit: (editor: Editor) => {
+      const head = editor.selection?.head
+      if (!head) return editor
+      const has = eventAt(editor.score, head).dynamic === dynamic
+      return apply(editor, (score) =>
+        setDynamic(score, head, has ? undefined : dynamic),
+      )
+    },
+  })),
+  { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },
+  { title: 'Repeat ends here: on or off', edit: toggleMeta('repeatEnd') },
+  { title: 'Pickup measure: on or off', edit: toggleMeta('pickup') },
+  ...[1, 2].map((pass) => ({
+    title: `Ending ${pass} on this measure: on or off`,
+    edit: atMeasure((score, measure) => {
+      const has = score.measures[measure]?.ending?.includes(pass)
+      return setMeasureMeta(score, measure, {
+        ending: has ? undefined : [pass],
+      })
+    }),
+  })),
+  {
+    title: 'Rename the score',
+    ask: 'Title',
+    edit: (editor, answer) =>
+      answer.trim()
+        ? apply(editor, (score) => ({ ...score, title: answer.trim() }))
+        : editor,
+  },
+  {
+    title: 'Print, or save as PDF',
+    key: 'Ctrl+P',
+    act: (shell) => shell.print(),
+  },
+  { title: 'Export MusicXML', act: (shell) => shell.exportMusicXml() },
+  { title: 'Back to the library', act: (shell) => shell.closeScore() },
+]
+
+// A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
+// Command key on a Mac counts as Ctrl.
+export function keyOf(event: KeyboardEvent): string {
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  // A character typed with Shift, such as '+', already says so itself.
+  const shift = event.shiftKey && (key.length > 1 || /[A-Z]/.test(key))
+  return (
+    (event.ctrlKey || event.metaKey ? 'Ctrl+' : '') +
+    (event.altKey ? 'Alt+' : '') +
+    (shift ? 'Shift+' : '') +
+    (key === 'Delete' ? 'Backspace' : key)
+  )
+}
+
+const BY_KEY = new Map(
+  COMMANDS.flatMap((command) => (command.key ? [[command.key, command]] : [])),
+)
+
+export function commandFor(event: KeyboardEvent): Command | undefined {
+  return BY_KEY.get(keyOf(event))
+}

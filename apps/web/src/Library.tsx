@@ -1,0 +1,200 @@
+import {
+  guitarStudy,
+  importMusicXml,
+  newScore,
+  odeToJoy,
+  readMxl,
+  type ImportReport,
+  type Instrument,
+} from '@gakufu/core'
+import { useEffect, useState } from 'react'
+import { deleteScore, listScores, newId, saveScore, type Stored } from './db.ts'
+
+const KEYS = [
+  'C♭',
+  'G♭',
+  'D♭',
+  'A♭',
+  'E♭',
+  'B♭',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F♯',
+  'C♯',
+]
+const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
+const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
+
+function open(id: string): void {
+  location.hash = `#/score/${encodeURIComponent(id)}`
+}
+
+async function readFile(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  // A compressed file is a zip archive, which starts with "PK".
+  const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
+  return zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
+}
+
+export function Library(props: {
+  onImported: (id: string, report: ImportReport) => void
+}) {
+  const [scores, setScores] = useState<Stored[]>()
+  const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<string>()
+  const [problem, setProblem] = useState<string>()
+
+  useEffect(() => {
+    void listScores().then(async (stored) => {
+      if (stored.length > 0) return setScores(stored)
+      // An empty library opens with the two sample scores.
+      await saveScore(odeToJoy())
+      await saveScore(guitarStudy())
+      setScores(await listScores())
+    })
+  }, [])
+
+  async function importFile(file: File | undefined) {
+    if (!file) return
+    try {
+      const { score, report } = importMusicXml(await readFile(file), newId())
+      const fallback = file.name.replace(/\.[^.]+$/, '')
+      const titled = score.title.trim() ? score : { ...score, title: fallback }
+      await saveScore(titled)
+      props.onImported(titled.id, report)
+    } catch (error) {
+      setProblem(
+        `${file.name} could not be imported: ` +
+          (error instanceof Error ? error.message : String(error)),
+      )
+    }
+  }
+
+  async function create(form: FormData) {
+    const [beats, beatType] = String(form.get('time')).split('/').map(Number)
+    const score = newScore({
+      id: newId(),
+      title: String(form.get('title')).trim() || 'Untitled',
+      instrument:
+        INSTRUMENTS.find((name) => name === form.get('instrument')) ?? 'piano',
+      key: { fifths: Number(form.get('key')), mode: 'major' },
+      time: { beats: beats ?? 4, beatType: beatType ?? 4 },
+      measures: Number(form.get('measures')) || 16,
+    })
+    await saveScore(score)
+    open(score.id)
+  }
+
+  const shown = (scores ?? [])
+    .filter((stored) =>
+      stored.title.toLowerCase().includes(search.trim().toLowerCase()),
+    )
+    .toSorted((a, b) => b.updated - a.updated)
+
+  return (
+    <main className="library">
+      <header>
+        <h1>Gakufu</h1>
+        <input
+          type="search"
+          aria-label="Search scores"
+          placeholder="Search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <button onClick={() => setCreating(!creating)} aria-expanded={creating}>
+          New score
+        </button>
+        <label className="button">
+          Import MusicXML
+          <input
+            type="file"
+            accept=".musicxml,.xml,.mxl"
+            hidden
+            onChange={(event) => {
+              void importFile(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+        </label>
+      </header>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {creating && (
+        <form className="new-score" action={create}>
+          <label>
+            Title
+            <input name="title" autoFocus />
+          </label>
+          <label>
+            Instrument
+            <select name="instrument" defaultValue="piano">
+              <option value="piano">Piano</option>
+              <option value="recorder">Recorder</option>
+              <option value="guitar">Guitar</option>
+            </select>
+          </label>
+          <label>
+            Key
+            <select name="key" defaultValue="0">
+              {KEYS.map((name, index) => (
+                <option key={name} value={index - 7}>
+                  {name} major
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Time
+            <select name="time" defaultValue="4/4">
+              {TIMES.map((time) => (
+                <option key={time}>{time}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Measures
+            <input name="measures" type="number" min="1" defaultValue="16" />
+          </label>
+          <button type="submit">Create</button>
+        </form>
+      )}
+      <ul>
+        {shown.map((stored) => (
+          <li key={stored.id}>
+            <a href={`#/score/${encodeURIComponent(stored.id)}`}>
+              <span className="title">{stored.title}</span>
+              <span className="detail">
+                {stored.score.parts.map((part) => part.instrument).join(', ')}
+                {' · '}
+                {stored.score.measures.length} measures
+                {' · '}
+                {new Date(stored.updated).toLocaleDateString()}
+              </span>
+            </a>
+            <button
+              onClick={async () => {
+                if (deleting !== stored.id) return setDeleting(stored.id)
+                await deleteScore(stored.id)
+                setScores(await listScores())
+              }}
+              onBlur={() => setDeleting(undefined)}
+            >
+              {deleting === stored.id ? 'Really delete?' : 'Delete'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {scores && shown.length === 0 && <p>No score matches.</p>}
+    </main>
+  )
+}

@@ -1,0 +1,90 @@
+import { useState } from 'react'
+import { COMMANDS, type Command } from './commands.ts'
+
+function matches(command: Command, words: string[]): boolean {
+  const title = command.title.toLowerCase()
+  return words.every((word) => title.includes(word))
+}
+
+// Every command, searched by typing. A command that needs a value asks
+// for it in the same box.
+export function Palette(props: {
+  onRun: (command: Command, answer: string) => void
+  onClose: () => void
+}) {
+  const [text, setText] = useState('')
+  const [index, setIndex] = useState(0)
+  const [asking, setAsking] = useState<Command>()
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = asking ? [] : COMMANDS.filter((c) => matches(c, words))
+  const chosen = found[Math.min(index, found.length - 1)]
+
+  function run(command: Command | undefined) {
+    if (!command) return
+    if (command.ask && !asking) {
+      setAsking(command)
+      setText('')
+      return
+    }
+    props.onRun(command, text)
+    props.onClose()
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === 'Escape') props.onClose()
+    else if (event.key === 'Enter') run(asking ?? chosen)
+    else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setIndex(Math.min(index + 1, found.length - 1))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setIndex(Math.max(index - 1, 0))
+    }
+  }
+
+  return (
+    <div className="palette" role="dialog" aria-label="Commands">
+      <input
+        autoFocus
+        role="combobox"
+        aria-expanded={!asking}
+        aria-controls="palette-list"
+        aria-activedescendant={
+          chosen ? `command-${found.indexOf(chosen)}` : undefined
+        }
+        aria-label={asking ? asking.ask : 'Search commands'}
+        placeholder={asking ? asking.ask : 'Type a command'}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+          setIndex(0)
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={props.onClose}
+      />
+      <ul id="palette-list" role="listbox">
+        {found.map((command, position) => (
+          <li
+            key={command.title}
+            id={`command-${position}`}
+            role="option"
+            aria-selected={command === chosen}
+            ref={(element) => {
+              if (command === chosen)
+                element?.scrollIntoView({ block: 'nearest' })
+            }}
+            // The input must keep the focus, or its blur closes the list
+            // before the click lands.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => run(command)}
+          >
+            <span>{command.title}</span>
+            {command.key && (
+              <kbd>{command.key === ' ' ? 'Space' : command.key}</kbd>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
