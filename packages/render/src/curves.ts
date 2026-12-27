@@ -1,40 +1,88 @@
-// What is drawn from one note to another along a voice: ties, slurs, and
-// the hyphens of sung words.
+// What is drawn from one note to another: ties and slurs.
 
 import type { Event, Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
+  type CurveOptions,
   type RenderContext,
-  type Stave,
   type StaveNote,
-  type TextNote,
 } from 'vexflow/bravura'
-import { headIndexes, type Syllable } from './engrave.ts'
+import { headIndexes } from './engrave.ts'
 import { tiesFrom, type NotePlace } from './ties.ts'
 
 export type Played = { event: Event; note: StaveNote | undefined }
 
+// How far a slur's control points stand over its ends in VexFlow.
+const SLUR_RISE = 10
+
+function topOf(note: StaveNote): number {
+  const { topY, baseY } = note.getStemExtents()
+  return Math.min(topY, baseY, ...note.getYs())
+}
+
+// How high a slur has to rise over its ends to clear the notes between
+// them.
+function riseOver(notes: StaveNote[]): number {
+  const [first, last] = [notes[0], notes.at(-1)]
+  if (!first || !last) return SLUR_RISE
+  const left = first.getTieRightX()
+  const right = last.getTieLeftX()
+  const rises = notes.slice(1, -1).map((note) => {
+    const along = (note.getAbsoluteX() - left) / (right - left)
+    const chord = topOf(first) + along * (topOf(last) - topOf(first))
+    // A cubic curve rises this much of its control points' height there.
+    const share = 3 * along * (1 - along)
+    return (chord - topOf(note)) / Math.max(share, 0.3)
+  })
+  return Math.max(SLUR_RISE, ...rises.map((rise) => rise + SLUR_RISE))
+}
+
+// A slur lies along the heads when all its stems go one way, and over the
+// notes when they are mixed.
+function drawSlur(
+  ctx: RenderContext,
+  from: StaveNote | undefined,
+  to: StaveNote | undefined,
+  under: StaveNote[],
+): void {
+  const directions = new Set(under.map((note) => note.getStemDirection()))
+  const rise = riseOver(under)
+  const options: CurveOptions =
+    directions.size > 1
+      ? // Down is the way a slur over the notes opens.
+        {
+          openingDirection: 'down',
+          cps: [
+            { x: 0, y: rise },
+            { x: 0, y: rise },
+          ],
+        }
+      : {}
+  ctx.openGroup('slur')
+  new Curve(from, to, options).setContext(ctx).draw()
+  ctx.closeGroup()
+}
+
 // The slurs along one voice of one staff, across the system's measures. One
 // that leaves or enters the system is drawn to its edge.
 export function drawSlurs(ctx: RenderContext, played: Played[]): void {
-  let slurFrom: StaveNote | undefined
-  let slurOpen = false
+  let from: StaveNote | undefined
+  // The notes since the slur started, or since the system did.
+  let under: StaveNote[] = []
   for (const { event, note } of played) {
     if (!note) continue
+    if (event.notes.length > 0) under.push(note)
     if (event.slurEnd) {
-      new Curve(slurOpen ? slurFrom : undefined, note, {})
-        .setContext(ctx)
-        .draw()
-      slurOpen = false
-      slurFrom = undefined
+      drawSlur(ctx, from, note, under)
+      from = undefined
     }
     if (event.slurStart) {
-      slurFrom = note
-      slurOpen = true
+      from = note
+      under = [note]
     }
   }
-  if (slurOpen) new Curve(slurFrom, undefined, {}).setContext(ctx).draw()
+  if (from) drawSlur(ctx, from, undefined, under)
 }
 
 // The ties of one part across a system that starts at measure `first`.
@@ -72,37 +120,5 @@ export function drawTies(
         .setContext(ctx)
         .draw()
     }
-  }
-}
-
-export type Sung = Syllable & { stave: Stave }
-
-// Where a centred text note's text starts and ends, which VexFlow works
-// out as it draws: around the middle of the note's place in its beat.
-function textSpan(note: TextNote): { left: number; right: number } {
-  const middle =
-    note.getAbsoluteX() + note.checkTickContext().getMetrics().glyphPx / 2
-  const half = note.getWidth() / 2
-  return { left: middle - half, right: middle + half }
-}
-
-// The hyphens of words sung over several notes, each drawn midway
-// between its syllable and the next one of the verse. After the last
-// syllable of a system it follows its syllable closely.
-export function drawHyphens(ctx: RenderContext, sung: Sung[]): void {
-  const verses = new Set(sung.map((syllable) => syllable.verse))
-  for (const verse of verses) {
-    const line = sung.filter((syllable) => syllable.verse === verse)
-    line.forEach((syllable, index) => {
-      if (!syllable.hyphenAfter) return
-      const end = textSpan(syllable.note).right
-      const next = line[index + 1]
-      ctx.save()
-      ctx.setFont(syllable.note.fontInfo)
-      const width = ctx.measureText('-').width
-      const x = next ? (end + textSpan(next.note).left - width) / 2 : end + 2
-      ctx.fillText('-', x, syllable.stave.getYForLine(syllable.line))
-      ctx.restore()
-    })
   }
 }

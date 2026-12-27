@@ -20,6 +20,12 @@
 - A thin double barline stands before a new key, a second ending is open where the music goes on, and a single staff has no line at its left edge.
 - A repeat from the very beginning has no sign, and on a piano score the sign's lines run through both staves where it stands.
 - A new key in the middle of a line is drawn for the clef of its staff, on a bass staff too.
+- A whole rest hangs from the fourth line wherever it stands, and a measure of rest is one centred whole rest under a chord symbol too.
+- Dynamics stand between the staves of a piano, and over sung notes.
+- Chord symbols have their flat and sharp signs inside too, as in m7♭5.
+- A slur over notes with stems both ways runs over them all, and one that starts where another ends is drawn whole.
+- A syllable held over several notes has a line to the last of them, and verses are numbered when there are several.
+- A guitar score says over its first line which capo and tuning it is for.
 - Playback: hear a score with its repeats, ties, and tempo, from any note and at any speed, offline.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.
 - The app can be installed and opens with no network.

@@ -226,6 +226,7 @@ export class ScoreView {
         width,
         scale,
         number,
+        plan.heldVerses.flat().join('|'),
         look.octaveMarks,
         line.first,
         line.count,

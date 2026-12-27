@@ -1,9 +1,10 @@
 // One system: a line of measures across every staff of the score, laid
 // out, drawn, and measured so clicks and cursors can be placed on it.
 
-import type { Score, StaffMeasure } from '@gakufu/core'
+import { MAX_VOICES, type Score, type StaffMeasure } from '@gakufu/core'
 import {
   Barline,
+  Element,
   Formatter,
   Stave,
   TabStave,
@@ -12,21 +13,24 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
-import {
-  drawHyphens,
-  drawSlurs,
-  drawTies,
-  type Played,
-  type Sung,
-} from './curves.ts'
-import { engraveStaff, type EngravedStaff } from './engrave.ts'
+import { drawSlurs, drawTies } from './curves.ts'
+import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
   spreadGeometry,
   type SystemGeometry,
 } from './geometry.ts'
+import { setupText } from './guitar.ts'
+import {
+  drawExtenders,
+  drawHyphens,
+  drawVerseNumbers,
+  versesHeldInto,
+  type Sung,
+  type SungOver,
+} from './lyrics.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
-import { measuresOf, partOf, staffSlots } from './staff.ts'
+import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
 import {
   connect,
   dressedStave,
@@ -64,6 +68,24 @@ export type SystemPlan = {
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
   warningWidth: number
+  // For each staff and voice, the verses whose last syllable is held over
+  // from the system before.
+  heldVerses: number[][][]
+}
+
+// For each voice of a staff, the verses still held over from the system
+// before.
+function versesHeld(
+  score: Score,
+  slot: StaffSlot,
+  first: number,
+  count: number,
+): number[][] {
+  const measures = measuresOf(score, slot).slice(first, first + count)
+  return Array.from({ length: MAX_VOICES }, (_, voice) => {
+    const events = measures.flatMap(({ voices }) => voices[voice]?.events ?? [])
+    return versesHeldInto(score, slot, voice, first, events)
+  })
 }
 
 // Where each staff of a system goes and how tall the system is, from the
@@ -80,8 +102,15 @@ export function planSystem(
     staffRows(
       measuresOf(score, slot).slice(first, first + widths.length),
       metas,
-      index === 0,
+      {
+        isTop: index === 0,
+        isLower: slot.staff > 0,
+        hasSetup: first === 0 && setupText(partOf(score, slot)) !== '',
+      },
     ),
+  )
+  const heldVerses = slots.map((slot, index) =>
+    rows[index]?.verses ? versesHeld(score, slot, first, widths.length) : [],
   )
   const tops: number[] = []
   const tabTops: (number | undefined)[] = []
@@ -110,6 +139,7 @@ export function planSystem(
     tabTops,
     height: y + SYSTEM_GAP,
     warningWidth,
+    heldVerses,
   }
 }
 
@@ -124,7 +154,11 @@ type Drawn = {
 export function measureWidth(score: Score, index: number): number {
   const meta = score.measures[index]
   if (!meta) return 0
-  const rows = staffRows([], [], false)
+  const rows = staffRows([], [], {
+    isTop: false,
+    isLower: false,
+    hasSetup: false,
+  })
   const voices: Voice[] = []
   const formatter = new Formatter()
   for (const slot of staffSlots(score)) {
@@ -142,6 +176,18 @@ export function measureWidth(score: Score, index: number): number {
     60,
     notes * 1.15 + signsWidth(score, index) + 2 * NOTE_PADDING,
   )
+}
+
+// Each guitar's tuning and capo, over the left end of its staff.
+function drawSetups(ctx: RenderContext, score: Score, plan: SystemPlan): void {
+  staffSlots(score).forEach((slot, k) => {
+    const top = plan.tops[k]
+    const line = plan.rows[k]?.text.setup
+    const text = new Element('TextNote.text')
+    text.setText(setupText(partOf(score, slot)))
+    if (top === undefined || line === undefined || !text.getText()) return
+    text.renderText(ctx, SYSTEM_INDENT, top + line * SPACE)
+  })
 }
 
 // The warning at the end of a line, on every staff.
@@ -180,7 +226,7 @@ export function drawSystem(
   const slots = staffSlots(score)
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
   // For each staff and voice, the events drawn so far with their notes.
-  const played: Played[][][] = slots.map(() => [[], []])
+  const played: SungOver[][][] = slots.map(() => [[], []])
   // For each measure and staff, the drawn notes of each voice.
   const notes: StaveNote[][][][] = []
   // For each staff, its syllables across the system.
@@ -271,19 +317,33 @@ export function drawSystem(
     })
     notes.push(drawn.map(({ engraved }) => engraved.notes))
     drawn.forEach(({ engraved, stave, measure }, k) => {
-      for (const syllable of engraved.syllables) {
+      for (const syllable of engraved.syllables.flat(2)) {
         sung[k]?.push({ ...syllable, stave })
       }
       measure.voices.forEach((voice, v) => {
         voice.events.forEach((event, e) => {
-          played[k]?.[v]?.push({ event, note: engraved.notes[v]?.[e] })
+          const syllables = engraved.syllables[v]?.[e] ?? []
+          const note = engraved.notes[v]?.[e]
+          played[k]?.[v]?.push({ event, note, stave, syllables })
         })
       })
     })
     x += width
   })
   drawWarnings(ctx, score, plan, x)
-  for (const line of sung) drawHyphens(ctx, line)
+  for (const line of sung) {
+    drawHyphens(ctx, line)
+    drawVerseNumbers(ctx, line)
+  }
+  played.forEach((voices, k) => {
+    const rows = plan.rows[k]
+    if (!rows) return
+    voices.forEach((events, v) => {
+      const held = plan.heldVerses[k]?.[v] ?? []
+      drawExtenders(ctx, events, held, (verse) => lyricLine(rows.text, verse))
+    })
+  })
+  if (plan.first === 0) drawSetups(ctx, score, plan)
   for (const events of played.flat()) drawSlurs(ctx, events)
   score.parts.forEach((part, partIndex) => {
     const own = notes.map((staves) =>

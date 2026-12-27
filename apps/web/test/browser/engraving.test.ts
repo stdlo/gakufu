@@ -7,8 +7,11 @@ import { fileURLToPath } from 'node:url'
 import {
   newScore,
   scoreToFile,
+  setChordSymbol,
   setClef,
+  setDynamic,
   setKey,
+  setLyric,
   setTime,
   setMeasureMeta,
   setPickup,
@@ -16,6 +19,7 @@ import {
   type DurationBase,
   type Event,
   type Instrument,
+  type Part,
   type Score,
   type Step,
 } from '@gakufu/core'
@@ -137,6 +141,18 @@ function written(staves: string[][], options: Written = {}): Score {
 
 function marksIn(marks: Mark[], kind: string): Mark[] {
   return marks.filter((mark) => mark.in.includes(kind))
+}
+
+// The y of the lines of each staff of a system, from the top one down.
+function staffLines(marks: Mark[]): number[][] {
+  const lines = [...new Set(marksIn(marks, 'stave').map(({ y }) => y))]
+  const staves: number[][] = []
+  for (const y of lines.toSorted((a, b) => a - b)) {
+    const staff = staves.at(-1)
+    if (staff && y - (staff.at(-1) ?? 0) < 20 && staff.length < 5) staff.push(y)
+    else staves.push([y])
+  }
+  return staves
 }
 
 function numberOf(marks: Mark[] | undefined): string | undefined {
@@ -327,4 +343,223 @@ test('a second ending is open where the music goes on, and closed at its end', a
   // The first ending has two, and the second one or two.
   assert.equal(await hooks(4), 3)
   assert.equal(await hooks(2), 4)
+})
+
+const WHOLE_REST = 'e4e3'
+const HALF_REST = 'e4e4'
+
+// Where a mark is on the first staff of a system: how many half spaces it
+// is below the top line.
+function placeOf(marks: Mark[], mark: Mark | undefined, staff = 0): number {
+  const [top = 0, second = 0] = staffLines(marks)[staff] ?? []
+  return Math.round((((mark?.y ?? NaN) - top) * 2) / (second - top))
+}
+
+test('a whole rest hangs from the fourth line, and centred for a whole measure', async () => {
+  const sixFour = written([['r/w C5/h', 'r/h C5/w']], { time: [6, 4] })
+  const [long = []] = await draw(sixFour)
+  const rest = (marks: Mark[], glyph: string) =>
+    marks.find(({ text }) => text === glyph)
+  assert.equal(placeOf(long, rest(long, WHOLE_REST)), 2)
+  assert.equal(placeOf(long, rest(long, HALF_REST)), 4)
+
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const silent = written([['r/q r/q r/q', 'C5/h.']], { time: [3, 4] })
+  const [marked = []] = await draw(
+    setDynamic(setChordSymbol(silent, first, 'Am'), first, 'p'),
+  )
+  const whole = rest(marked, WHOLE_REST)
+  assert.equal(placeOf(marked, whole), 2)
+  assert.equal(marked.filter(({ text }) => text.startsWith('e4e')).length, 1)
+  assert.ok(marked.some(({ text }) => text === 'Am'))
+  // Midway between the time signature and the barline, but for the half of
+  // its own width.
+  const signature = marksIn(marked, 'timesignature')[0]?.x ?? 0
+  const barline = barlines(marked)[0]?.x ?? 0
+  const middle = (signature + 15 + barline) / 2
+  assert.ok(Math.abs((whole?.x ?? 0) + 6 - middle) < 12)
+})
+
+test('dynamics stand between piano staves, over sung notes, and under others', async () => {
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const placeOfDynamic = async (score: Score, staff = 0) => {
+    const [system = []] = await draw(
+      setDynamic(score, { ...first, staff }, 'f'),
+    )
+    const mark = system.find(({ text }) => text === 'e522')
+    const [upper = [], lower = []] = staffLines(system)
+    const y = mark?.y ?? NaN
+    if (y < (upper[0] ?? 0)) return 'over'
+    if (lower.length === 0) return y > (upper[4] ?? 0) ? 'under' : 'on'
+    return y > (upper[4] ?? 0) && y < (lower[0] ?? 0) ? 'between' : 'under'
+  }
+  const melody = written([[HALVES]])
+  assert.equal(await placeOfDynamic(melody), 'under')
+  assert.equal(await placeOfDynamic(setLyric(melody, first, 1, 'la')), 'over')
+  const piano = written([[HALVES], ['C3/w']], { instrument: 'piano' })
+  assert.equal(await placeOfDynamic(piano, 0), 'between')
+  assert.equal(await placeOfDynamic(piano, 1), 'between')
+})
+
+test('a chord symbol has its flat and sharp signs, inside it too', async () => {
+  const symbols = ['F#m7b5', 'Bb7#9', 'Ebmaj7/Bb', 'C7b9#11', 'Abb', 'sub']
+  let score = written([symbols.map(() => 'C5/w')])
+  symbols.forEach((symbol, measure) => {
+    const at = { part: 0, staff: 0, measure, voice: 0, event: 0 }
+    score = setChordSymbol(score, at, symbol)
+  })
+  const [system = []] = await draw(score)
+  assert.deepEqual(
+    system
+      .filter(({ in: groups, text }) => groups.length === 0 && text)
+      .map(({ text }) => text)
+      .filter((text) => /[A-Zsub]/.test(text)),
+    ['F♯m7♭5', 'B♭7♯9', 'E♭maj7/B♭', 'C7♭9♯11', 'A♭♭', 'sub'],
+  )
+})
+
+// The path of each slur of a system. One is drawn as an outline and again
+// filled in.
+function slurPaths(marks: Mark[]): number[][] {
+  return marksIn(marks, 'slur')
+    .filter((_, index) => index % 2 === 0)
+    .map(({ path }) => path)
+}
+
+test('a slur over mixed stems runs over the group, clear of its notes', async () => {
+  const slurOf = async (notes: string) => {
+    const [system = []] = await draw(written([[notes]]))
+    const curves = slurPaths(system)
+    const heads = marksIn(system, 'notehead').map(({ y }) => y)
+    return { curves, highest: Math.min(...heads), lowest: Math.max(...heads) }
+  }
+  const mixed = await slurOf('(G4/q C5/q E5/q A4/q)')
+  const [, startY = NaN, , controlY = NaN, , , , endY = NaN] =
+    mixed.curves[0] ?? []
+  assert.equal(mixed.curves.length, 1)
+  // The top of the curve is three quarters of the way to its controls.
+  const top = (startY + endY) / 8 + (controlY * 3) / 4
+  assert.ok(top < mixed.highest - 5)
+  assert.ok(controlY < startY && controlY < endY)
+
+  const allUp = await slurOf('(F4/q G4/q A4/q G4/q)')
+  assert.ok((allUp.curves[0]?.[1] ?? 0) > allUp.lowest - 5)
+  const allDown = await slurOf('(D5/q E5/q F5/q D5/q)')
+  assert.ok((allDown.curves[0]?.[1] ?? Infinity) < allDown.highest + 15)
+  assert.ok((allDown.curves[0]?.[3] ?? Infinity) < allDown.highest)
+})
+
+test('a slur that starts where another ends is drawn from there', async () => {
+  const [system = []] = await draw(written([['(D5/q E5/q ()F5/q D5/q)']]))
+  const heads = marksIn(system, 'notehead').map(({ x }) => x)
+  const spans = slurPaths(system).map((path) => [
+    heads.findLastIndex((x) => x < (path[0] ?? 0)),
+    heads.findIndex((x) => x > (path[6] ?? 0) - 5),
+  ])
+  assert.deepEqual(spans, [
+    [0, 2],
+    [2, 3],
+  ])
+})
+
+// A score with each syllable of a verse set on a note of its first staff,
+// given as the measure and event it goes on.
+function sung(
+  score: Score,
+  verse: number,
+  syllables: [measure: number, event: number, typed: string][],
+): Score {
+  return syllables.reduce(
+    (set, [measure, event, typed]) =>
+      setLyric(
+        set,
+        { part: 0, staff: 0, measure, voice: 0, event },
+        verse,
+        typed,
+      ),
+    score,
+  )
+}
+
+test('a syllable held over slurred or tied notes has a line to the last of them', async () => {
+  const notes = written([['(C5/q D5/q E5/q) F5/q', 'G5/h~ G5/q r/q', HALVES]])
+  const [system = []] = await draw(
+    sung(notes, 1, [
+      [0, 0, 'oh'],
+      [0, 3, 'my'],
+      [1, 0, 'love'],
+      [2, 0, 'sing-'],
+      [2, 1, 'ing'],
+    ]),
+  )
+  const heads = marksIn(system, 'notehead')
+  const words = system.filter(({ text }) => /^[a-z]+$/.test(text) && text)
+  const lines = marksIn(system, 'extender')
+  assert.equal(lines.length, 2)
+  const [oh, , love] = words.filter(({ size }) => size > 0)
+  for (const [line, word, last] of [
+    [lines[0], oh, heads[2]],
+    [lines[1], love, heads[5]],
+  ] as const) {
+    assert.equal(line?.y, word?.y)
+    assert.ok((line?.x ?? 0) > (word?.x ?? Infinity))
+    const end = (line?.x ?? 0) + (line?.width ?? 0)
+    assert.ok(end > (last?.x ?? Infinity) && end < (last?.x ?? 0) + 15)
+  }
+})
+
+test('a syllable held into the next line goes on there', async () => {
+  const measures = Array.from({ length: 6 }, () => 'C5/w')
+  const tune = written([measures.with(3, 'C5/w~')])
+  const [first = [], second = []] = await draw(
+    sung(tune, 1, [
+      [3, 0, 'long'],
+      [5, 0, 'word'],
+    ]),
+    400,
+  )
+  assert.equal(numberOf(second), '5')
+  const [leaving] = marksIn(first, 'extender')
+  const [arriving] = marksIn(second, 'extender')
+  const [clef] = marksIn(second, 'clef')
+  const [head] = marksIn(second, 'notehead')
+  assert.ok(leaving)
+  assert.ok((arriving?.x ?? 0) > (clef?.x ?? Infinity))
+  const end = (arriving?.x ?? 0) + (arriving?.width ?? 0)
+  assert.ok(end > (head?.x ?? Infinity) && end < (head?.x ?? 0) + 20)
+})
+
+test('verses are numbered where there are several', async () => {
+  const numbersOf = async (score: Score) => {
+    const [system = []] = await draw(score)
+    return marksIn(system, 'verse-number').map(({ text }) => text)
+  }
+  const one = sung(written([[HALVES]]), 1, [
+    [0, 0, 'one'],
+    [0, 1, 'verse'],
+  ])
+  assert.deepEqual(await numbersOf(one), [])
+  assert.deepEqual(await numbersOf(sung(one, 2, [[0, 0, 'two']])), ['1.', '2.'])
+  assert.deepEqual(await numbersOf(sung(one, 2, [[0, 0, '2. two']])), ['1.'])
+})
+
+test('a guitar score says which tuning and capo it is for', async () => {
+  const score = written([['E3/w', 'E3/w']], { instrument: 'guitar' })
+  const setupOf = async (change: Partial<Part>) => {
+    const parts = score.parts.map((part) => ({ ...part, ...change }))
+    const [system = []] = await draw({ ...score, parts })
+    const top = staffLines(system)[0]?.[0] ?? 0
+    return system
+      .filter(({ text }) => /Capo|Tuning/.test(text))
+      .map(({ text, y }) => (y < top ? text : 'not over the staff'))
+  }
+  assert.deepEqual(await setupOf({}), [])
+  assert.deepEqual(await setupOf({ capo: 2 }), ['Capo 2'])
+  assert.deepEqual(await setupOf({ tuning: [38, 45, 50, 55, 59, 64] }), [
+    'Tuning: D A D G B E',
+  ])
+  assert.deepEqual(
+    await setupOf({ tuning: [39, 44, 49, 54, 58, 63], capo: 1 }),
+    ['Tuning: E♭ A♭ D♭ G♭ B♭ E♭ · Capo 1'],
+  )
 })
