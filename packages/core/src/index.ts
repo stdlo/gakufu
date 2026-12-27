@@ -1,6 +1,7 @@
 export * from './model.ts'
 export * from './ticks.ts'
 export * from './pitch.ts'
+export * from './staff.ts'
 export * from './write.ts'
 export * from './navigate.ts'
 export * from './edit.ts'

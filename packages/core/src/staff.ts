@@ -1,0 +1,67 @@
+// Where pitches sit on a staff, and where notes sit on a guitar's neck.
+
+import type { Clef, KeySignature, Note, Pitch } from './model.ts'
+import { keyAlter, midiNumber, staffPosition, STEPS } from './pitch.ts'
+
+// The staff position of each clef's top line. A guitar's clef sounds an
+// octave below the treble clef.
+const TOP_LINE: Record<Clef, number> = {
+  treble: staffPosition({ step: 'F', octave: 5 }),
+  bass: staffPosition({ step: 'A', octave: 3 }),
+  treble8vb: staffPosition({ step: 'F', octave: 4 }),
+}
+
+// How far below a staff's top line a pitch is drawn, in half spaces: 0 is
+// the top line, 8 the bottom line, and a negative number is above the
+// staff.
+export function staffLine(
+  clef: Clef,
+  pitch: Pick<Pitch, 'step' | 'octave'>,
+): number {
+  return TOP_LINE[clef] - staffPosition(pitch)
+}
+
+// The pitch drawn that many half spaces below a staff's top line, with
+// the sharp or flat its key gives it.
+export function pitchAtStaffLine(
+  clef: Clef,
+  halfSpaces: number,
+  key: KeySignature,
+): Pitch {
+  const position = TOP_LINE[clef] - halfSpaces
+  const step = STEPS[((position % 7) + 7) % 7]
+  if (!step) throw new RangeError(`No step at staff position ${position}`)
+  return { step, alter: keyAlter(key, step), octave: Math.floor(position / 7) }
+}
+
+export type TabPosition = { string: number; fret: number }
+
+// Where each note of an event is played on the neck: the place the note
+// carries, or else the free string that gives it the lowest fret. String
+// 1 is the highest. A note no free string can reach gets no place.
+export function tabPositions(
+  notes: Note[],
+  tuning: number[],
+  capo = 0,
+): (TabPosition | undefined)[] {
+  const taken = new Set<number>()
+  for (const note of notes) {
+    if (note.string !== undefined && note.fret !== undefined) {
+      taken.add(note.string)
+    }
+  }
+  return notes.map((note) => {
+    if (note.string !== undefined && note.fret !== undefined) {
+      return { string: note.string, fret: note.fret }
+    }
+    let best: TabPosition | undefined
+    tuning.forEach((open, index) => {
+      const string = tuning.length - index
+      const fret = midiNumber(note) - open - capo
+      if (fret < 0 || taken.has(string)) return
+      if (!best || fret < best.fret) best = { string, fret }
+    })
+    if (best) taken.add(best.string)
+    return best
+  })
+}
