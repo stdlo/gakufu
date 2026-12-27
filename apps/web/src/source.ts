@@ -4,7 +4,14 @@
 import { unevenMeasures, type Score } from '@gakufu/core'
 import type { MeasureBox } from '@gakufu/omr-client'
 import { useSyncExternalStore } from 'react'
-import { deleteSource, loadSource, saveSource, type Source } from './db.ts'
+import { saveFailed } from './autosave.ts'
+import {
+  deleteSource,
+  loadChecked,
+  loadSource,
+  saveChecked,
+  type Source,
+} from './db.ts'
 
 // At or below this, the engine was unsure enough of a measure to show
 // it. On the scores the service was tried with, nearly every measure at
@@ -12,6 +19,8 @@ import { deleteSource, loadSource, saveSource, type Source } from './db.ts'
 const UNSURE = 0.6
 
 export type OpenSource = Source & {
+  // The recognized measures the owner has looked at and passed.
+  checked: number[]
   // An address for each page's image, to draw it from.
   urls: string[]
   shown: boolean
@@ -44,6 +53,7 @@ export async function openSource(id: string): Promise<void> {
   set(
     source && {
       ...source,
+      checked: await loadChecked(id),
       urls: source.pages.map((page) => URL.createObjectURL(page)),
       shown: true,
     },
@@ -69,10 +79,9 @@ export async function detachSource(): Promise<void> {
 // Records that a recognized measure has been looked at and is right.
 export function markChecked(recognized: number): void {
   if (!current || current.checked.includes(recognized)) return
-  const { urls, shown, ...stored } = current
-  const source = { ...stored, checked: [...stored.checked, recognized] }
-  set({ ...source, urls, shown })
-  void saveSource(source)
+  const checked = [...current.checked, recognized]
+  set({ ...current, checked })
+  saveChecked(current.id, checked).catch(saveFailed)
 }
 
 export function boxesOf(source: Source): MeasureBox[] {
@@ -80,7 +89,7 @@ export function boxesOf(source: Source): MeasureBox[] {
 }
 
 // The score's measures the engine was unsure of and nobody has passed.
-export function unsureMeasures(score: Score, source: Source): number[] {
+export function unsureMeasures(score: Score, source: OpenSource): number[] {
   const unsure = new Set(
     boxesOf(source)
       .filter(

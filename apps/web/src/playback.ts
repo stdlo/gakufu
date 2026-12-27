@@ -34,10 +34,12 @@ export function togglePlayback(): void {
     paused = { score, selection }
     return
   }
-  if (paused?.score === score && paused.selection === selection) {
+  const hasMore = performance && player.position < performance.length
+  if (paused?.score === score && paused.selection === selection && hasMore) {
     void player.play()
     return
   }
+  paused = undefined
   performance = performScore(score)
   player.load(performance)
   const from = selection && timeOfEvent(score, performance, selection.head)

@@ -12,31 +12,46 @@ export type Stored = {
 }
 
 // The pages a score was recognized from, under the score's id.
-export type Source = {
-  id: string
-  pages: Blob[]
-  layout: Layout
-  // The recognized measures the owner has looked at and passed.
-  checked: number[]
-}
+export type Source = { id: string; pages: Blob[]; layout: Layout }
 
-type StoreName = 'scores' | 'sources'
+// The recognized measures of a score the owner has looked at and passed.
+// They are kept apart from the pages, which are large and never change.
+type Checked = { id: string; measures: number[] }
+
+const STORES = ['scores', 'sources', 'checked'] as const
+type StoreName = (typeof STORES)[number]
 
 let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
-  opened ??= new Promise((resolve, reject) => {
+  opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('gakufu', 2)
     request.onupgradeneeded = () => {
       const names = request.result.objectStoreNames
-      for (const name of ['scores', 'sources']) {
+      for (const name of STORES) {
         if (!names.contains(name)) {
           request.result.createObjectStore(name, { keyPath: 'id' })
         }
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      // Another tab with a newer Gakufu may need to upgrade the
+      // database, which it can't while this one holds it open.
+      request.result.onversionchange = () => request.result.close()
+      resolve(request.result)
+    }
     request.onerror = () => reject(request.error)
+    request.onblocked = () =>
+      reject(
+        new Error(
+          'Gakufu is open in another tab from before an update. ' +
+            'Close or reload that tab, then reload this one.',
+        ),
+      )
+  })
+  // A failed open is tried again the next time the library is read.
+  opened.catch(() => {
+    opened = undefined
   })
   return opened
 }
@@ -93,6 +108,24 @@ export async function saveSource(source: Source): Promise<void> {
 
 export async function deleteSource(id: string): Promise<void> {
   await run('sources', 'readwrite', (store) => store.delete(id))
+  await run('checked', 'readwrite', (store) => store.delete(id))
+}
+
+export async function loadChecked(id: string): Promise<number[]> {
+  const checked = await run<Checked | undefined>(
+    'checked',
+    'readonly',
+    (store) => store.get(id),
+  )
+  return checked?.measures ?? []
+}
+
+export async function saveChecked(
+  id: string,
+  measures: number[],
+): Promise<void> {
+  const checked: Checked = { id, measures }
+  await run('checked', 'readwrite', (store) => store.put(checked))
 }
 
 // An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is

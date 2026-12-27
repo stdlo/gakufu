@@ -15,7 +15,10 @@ import {
   pitchAtStaffLine,
   setDuration,
   staffMeasureAt,
+  tiedChain,
   toggleTie,
+  tupletGroups,
+  voiceAt,
   writeEvents,
   WriteRefused,
   type Clef,
@@ -30,9 +33,9 @@ import {
   type Pitch,
   type Score,
   type Step,
-  tiedChain,
+  type Tuplet,
 } from '@gakufu/core'
-import { commit, selected, single, type Editor } from './editor.ts'
+import { commit, refuse, selected, single, type Editor } from './editor.ts'
 
 const TRIPLET = { actual: 3, normal: 2 }
 
@@ -53,21 +56,47 @@ function writtenAt(score: Score, cursor: Cursor): EventRef | undefined {
   )
 }
 
+// The tuplet group under the cursor, and the ticks from the cursor to the
+// group's end, when the cursor is on a note of a tuplet.
+function groupAtCursor(
+  editor: Editor,
+): { tuplet: Tuplet; isStart: boolean; ticksLeft: number } | undefined {
+  const at = eventAtCursor(editor.score, editor.cursor)
+  if (!at) return undefined
+  const { events } = voiceAt(editor.score, at)
+  const group = tupletGroups(events).find(
+    (found) => found.from <= at.event && at.event < found.to,
+  )
+  if (!group) return undefined
+  let ticksLeft = 0
+  for (const event of events.slice(at.event, group.to)) {
+    ticksLeft += durationTicks(event.duration)
+  }
+  return { tuplet: group.tuplet, isStart: group.from === at.event, ticksLeft }
+}
+
 // What a typed event becomes where the cursor is. On a note of a tuplet
 // it takes that tuplet's ratio, since only lengths of the tuplet fit
-// there. Elsewhere, an event with a tuplet's length goes in as a whole
-// group, the rest of it rests.
+// there; but a plain length typed on a tuplet's first note that covers
+// the whole group replaces the group. Elsewhere, an event with a
+// tuplet's length goes in as a whole group, the rest of it rests.
 function eventsToWrite(editor: Editor, event: Event): Event[] {
-  const existing = eventAtCursor(editor.score, editor.cursor)
-  const inTuplet = existing && eventAt(editor.score, existing).duration.tuplet
-  if (inTuplet) {
-    return [{ ...event, duration: { ...event.duration, tuplet: inTuplet } }]
-  }
   const { tuplet } = event.duration
+  const under = groupAtCursor(editor)
+  if (under) {
+    const replacesGroup =
+      !tuplet &&
+      under.isStart &&
+      durationTicks(event.duration) >= under.ticksLeft
+    if (replacesGroup) return [event]
+    return [{ ...event, duration: { ...event.duration, tuplet: under.tuplet } }]
+  }
   if (!tuplet) return [event]
   const rest: Event = { duration: event.duration, notes: [] }
   return [event, ...Array.from({ length: tuplet.actual - 1 }, () => rest)]
 }
+
+const DOES_NOT_FIT = "That length doesn't fit here."
 
 // The result of a write, or nothing when the score refuses it.
 function attempt<T>(run: () => T): T | undefined {
@@ -86,7 +115,7 @@ function write(editor: Editor, event: Event): Editor {
   const written = attempt(() =>
     writeEvents(editor.score, editor.cursor, events),
   )
-  if (!written) return editor
+  if (!written) return refuse(editor, DOES_NOT_FIT)
   const at = writtenAt(written.score, editor.cursor)
   const after = at && nextEvent(written.score, at)
   return commit(editor, written.score, {
@@ -198,8 +227,13 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   const refs = selected(editor)
   const only = refs.length === 1 ? refs[0] : undefined
   if (editor.mode === 'entry' || !only) return { ...editor, duration }
-  const score = attempt(() => setDuration(editor.score, only, duration))
-  return score ? commit(editor, score, { duration }) : editor
+  // A note of a tuplet keeps its tuplet, as a note typed onto it would.
+  const { tuplet } = eventAt(editor.score, only).duration
+  const fitted = tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
+  const score = attempt(() => setDuration(editor.score, only, fitted))
+  return score
+    ? commit(editor, score, { duration })
+    : refuse(editor, DOES_NOT_FIT)
 }
 
 export function setBase(editor: Editor, base: DurationBase): Editor {
@@ -230,8 +264,10 @@ export function toggleTriplet(editor: Editor): Editor {
 // Ties the selected note to the next. In entry mode, when the next note
 // isn't the same pitch, the note is typed again right after it and tied.
 export function tie(editor: Editor): Editor {
-  const head = editor.selection?.head
-  if (!head) return editor
+  const selectedHead = editor.selection?.head
+  if (!selectedHead) return editor
+  // A note cut by a barline is one note: its tie is its last piece's.
+  const head = tiedChain(editor.score, selectedHead).at(-1) ?? selectedHead
   const tied = toggleTie(editor.score, head)
   if (tied !== editor.score || editor.mode !== 'entry') {
     return commit(editor, tied, {})
@@ -249,8 +285,25 @@ export function tie(editor: Editor): Editor {
     { ...editor, cursor: after },
     { duration: editor.duration, notes },
   )
-  if (written.score === editor.score) return editor
+  if (written.score === editor.score) return written
   return { ...written, score: toggleTie(written.score, head) }
+}
+
+// Copied tuplet notes that are not a whole group, with the rests that
+// make them one, since only a whole group can be written where there is
+// no tuplet yet.
+function withWholeTuplets(events: Event[]): Event[] {
+  const whole = [...events]
+  for (const group of tupletGroups(events).toReversed()) {
+    if (group.complete) continue
+    const last = events[group.to - 1]
+    if (!last) continue
+    const rest: Event = { duration: last.duration, notes: [] }
+    const missing =
+      group.tuplet.actual - ((group.to - group.from) % group.tuplet.actual)
+    whole.splice(group.to, 0, ...Array.from({ length: missing }, () => rest))
+  }
+  return whole
 }
 
 // Writes the copied events from the cursor on in entry mode, and from
@@ -262,8 +315,13 @@ export function paste(editor: Editor): Editor {
       ? editor.cursor
       : start && cursorAt(editor.score, start)
   if (!at || editor.clipboard.length === 0) return editor
-  const written = attempt(() => writeEvents(editor.score, at, editor.clipboard))
-  if (!written) return editor
+  const fitting = eventAtCursor(editor.score, at)
+  const events =
+    fitting && eventAt(editor.score, fitting).duration.tuplet
+      ? editor.clipboard
+      : withWholeTuplets(editor.clipboard)
+  const written = attempt(() => writeEvents(editor.score, at, events))
+  if (!written) return refuse(editor, DOES_NOT_FIT)
   return commit(editor, written.score, {
     cursor: written.cursor,
     selection: single(writtenAt(written.score, at)),

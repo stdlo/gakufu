@@ -54,13 +54,20 @@ export function Library(props: {
   const filePicker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    void listScores().then(async (stored) => {
-      if (stored.length > 0) return setScores(stored)
-      // An empty library opens with the two sample scores.
-      await saveScore(odeToJoy())
-      await saveScore(guitarStudy())
-      setScores(await listScores())
-    })
+    listScores()
+      .then(async (stored) => {
+        if (stored.length > 0) return setScores(stored)
+        // An empty library opens with the two sample scores.
+        await saveScore(odeToJoy())
+        await saveScore(guitarStudy())
+        setScores(await listScores())
+      })
+      .catch((error: unknown) =>
+        setProblem(
+          'The library could not be opened. ' +
+            (error instanceof Error ? error.message : String(error)),
+        ),
+      )
   }, [])
 
   async function importFile(file: File | undefined) {

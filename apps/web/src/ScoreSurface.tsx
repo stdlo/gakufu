@@ -171,6 +171,11 @@ export function ScoreSurface(props: {
 
   function onPointerDown(event: React.PointerEvent) {
     if (event.button !== 0) return
+    // A lyric or chord symbol being typed is kept before the click moves
+    // the selection away from its note.
+    if (document.activeElement instanceof HTMLInputElement) {
+      document.activeElement.blur()
+    }
     const hit = hitAt(event)
     if (!hit) return
     const editor = getEditor()
@@ -290,13 +295,19 @@ function TextEntry(props: {
 
   function save(text: string, go: 1 | -1 | 0) {
     settled.current = true
+    const to =
+      go === 0 ? undefined : soundingNeighbour(getEditor(), props.at, go)
+    // Text left as it was is not a change to undo.
+    if (text.trim() === existing) {
+      if (to) update((editor) => select(editor, to))
+      return
+    }
     update((editor) => {
       const written = apply(editor, (score) =>
         props.kind === 'chord'
           ? setChordSymbol(score, props.at, text)
           : setLyric(score, props.at, verse, text),
       )
-      const to = go === 0 ? undefined : soundingNeighbour(written, props.at, go)
       return to ? select(written, to) : written
     })
   }
@@ -341,6 +352,10 @@ function TextEntry(props: {
       defaultValue={existing}
       autoFocus
       onKeyDown={onKeyDown}
+      // The box stays open after some keys; what is typed next is new.
+      onInput={() => {
+        settled.current = false
+      }}
       onBlur={(event) => {
         if (settled.current) return
         save(event.currentTarget.value, 0)

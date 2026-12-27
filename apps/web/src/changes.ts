@@ -14,15 +14,15 @@ import {
   nextEvent,
   previousEvent,
   shiftSteps,
+  tiedChain,
   toggleArticulation,
   toggleSlur,
   transposeEvents,
-  transposeScore,
+  transposeScoreBy,
   type Articulation,
   type EventRef,
   type Interval,
   type Score,
-  tiedChain,
 } from '@gakufu/core'
 import {
   commit,
@@ -94,16 +94,12 @@ export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
 // and the whole score, key signatures included, when it doesn't.
 export function transpose(editor: Editor, semitones: number): Editor {
   const refs = selected(editor)
-  const measure = refs[0]?.measure ?? 0
-  const key = measureMetaAt(editor.score, measure).key
+  if (refs.length <= 1) {
+    return commit(editor, transposeScoreBy(editor.score, semitones), {})
+  }
+  const key = measureMetaAt(editor.score, refs[0]?.measure ?? 0).key
   const interval = intervalForSemitones(semitones, key)
-  return commit(
-    editor,
-    refs.length > 1
-      ? transposeEvents(editor.score, refs, interval)
-      : transposeScore(editor.score, interval),
-    {},
-  )
+  return commit(editor, transposeEvents(editor.score, refs, interval), {})
 }
 
 export function articulate(editor: Editor, articulation: Articulation): Editor {

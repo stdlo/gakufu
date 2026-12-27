@@ -17,6 +17,11 @@ function setUnsaved(value: boolean): void {
   for (const listener of listeners) listener()
 }
 
+// Says that something could not be stored, for whatever shows it.
+export function saveFailed(): void {
+  setUnsaved(true)
+}
+
 // Whether the last save failed, so the changes since are only in memory.
 export function useUnsaved(): boolean {
   return useSyncExternalStore(

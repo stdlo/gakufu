@@ -1,6 +1,6 @@
 import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
-import type { JobStatus } from '@gakufu/omr-client'
-import { useRef, useState } from 'react'
+import type { JobStatus, OmrClient } from '@gakufu/omr-client'
+import { useEffect, useRef, useState } from 'react'
 import { newId, saveScore, saveSource } from './db.ts'
 import {
   importClient,
@@ -10,6 +10,7 @@ import {
 } from './importService.ts'
 
 const POLL_MS = 1000
+const POLL_RETRIES = 5
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -33,6 +34,42 @@ export function ImportPdf(props: {
   const cancelled = useRef(false)
   const job = useRef<{ id: string; service: ImportService }>(undefined)
 
+  // Leaving the library stops an import in progress: its result would
+  // otherwise open over whatever she has gone on to.
+  useEffect(() => stop, [])
+
+  // Asks how the job is doing. The service may be slow to answer while
+  // the engine runs, so a few failed asks in a row are let pass.
+  async function poll(client: OmrClient, id: string): Promise<JobStatus> {
+    let failures = 0
+    for (;;) {
+      try {
+        return await client.status(id)
+      } catch (error) {
+        failures += 1
+        if (failures > POLL_RETRIES) throw error
+        await wait(POLL_MS)
+      }
+    }
+  }
+
+  // The pages the score was read from, for showing beside it. The score
+  // is whole without them, so failing to fetch them only loses the view.
+  async function keepPages(client: OmrClient, id: string, scoreId: string) {
+    try {
+      const layout = await client.layout(id)
+      const pages = await Promise.all(
+        layout.pages.map((_, page) => client.pageImage(id, page)),
+      )
+      await saveSource({ id: scoreId, pages, layout })
+    } catch {
+      setProblem(
+        'The score was read, but its pages could not be fetched, ' +
+          'so it opens without them.',
+      )
+    }
+  }
+
   async function run(file: File, pages: string) {
     if (!service) return
     const client = importClient(service)
@@ -43,20 +80,18 @@ export function ImportPdf(props: {
     try {
       const id = await client.start(file, pages.trim() || undefined)
       job.current = { id, service }
-      let latest = await client.status(id)
+      // A cancel that came while the file was still going up.
+      if (cancelled.current) return stop()
+      let latest = await poll(client, id)
       while (latest.state === 'queued' || latest.state === 'running') {
         setStatus(latest)
         await wait(POLL_MS)
         if (cancelled.current) return
-        latest = await client.status(id)
+        latest = await poll(client, id)
       }
       if (latest.state === 'failed') {
         throw new Error(latest.error ?? 'The music could not be read.')
       }
-      const layout = await client.layout(id)
-      const pageImages = await Promise.all(
-        layout.pages.map((_, page) => client.pageImage(id, page)),
-      )
       const xml = readMxl(await client.result(id))
       const { score, report } = importMusicXml(xml, newId())
       const fallback = file.name.replace(/\.[^.]+$/, '')
@@ -69,26 +104,35 @@ export function ImportPdf(props: {
         })),
       }
       await saveScore(recognized)
-      await saveSource({
-        id: recognized.id,
-        pages: pageImages,
-        layout,
-        checked: [],
-      })
-      // The service holds the upload no longer than it must.
-      await client.cancel(id)
+      await keepPages(client, id, recognized.id)
+      if (cancelled.current) return
+      stop()
       props.onImported(recognized.id, report)
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      stop()
+      if (!cancelled.current) {
+        setProblem(error instanceof Error ? error.message : String(error))
+      }
     } finally {
       setRunning(false)
     }
   }
 
+  // Ends the job on the service, which then holds the upload no longer.
+  // The job is already over, or never began, when this fails.
+  function stop() {
+    const running = job.current
+    job.current = undefined
+    if (running) {
+      importClient(running.service)
+        .cancel(running.id)
+        .catch(() => undefined)
+    }
+  }
+
   function cancel() {
     cancelled.current = true
-    const running = job.current
-    if (running) void importClient(running.service).cancel(running.id)
+    stop()
     setRunning(false)
   }
 

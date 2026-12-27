@@ -7,6 +7,7 @@ import {
   setDynamic,
   setKey,
   setMeasureMeta,
+  setPickup,
   setTime,
   STEPS,
   type Articulation,
@@ -142,7 +143,7 @@ function atMeasure(
   }
 }
 
-function toggleMeta(flag: 'repeatStart' | 'repeatEnd' | 'pickup') {
+function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
   return atMeasure((score, measure) =>
     setMeasureMeta(score, measure, {
       [flag]: !score.measures[measure]?.[flag],
@@ -313,7 +314,12 @@ export const COMMANDS: Command[] = [
   })),
   { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },
   { title: 'Repeat ends here: on or off', edit: toggleMeta('repeatEnd') },
-  { title: 'Pickup measure: on or off', edit: toggleMeta('pickup') },
+  {
+    title: 'Pickup measure, as long as its notes: on or off',
+    edit: atMeasure((score, measure) =>
+      setPickup(score, measure, !score.measures[measure]?.pickup),
+    ),
+  },
   ...[1, 2].map((pass) => ({
     title: `Ending ${pass} on this measure: on or off`,
     edit: atMeasure((score, measure) => {
@@ -362,7 +368,11 @@ export const COMMANDS: Command[] = [
 // A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
 // Command key on a Mac counts as Ctrl.
 export function keyOf(event: KeyboardEvent): string {
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  // With Alt held, a Mac types another character for a digit, so the
+  // digit is read from the key's place on the keyboard.
+  const digit = event.altKey ? /^Digit(\d)$/.exec(event.code)?.[1] : undefined
+  const typed = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  const key = digit ?? typed
   // A character typed with Shift, such as '+', already says so itself.
   const shift = event.shiftKey && (key.length > 1 || /[A-Z]/.test(key))
   return (

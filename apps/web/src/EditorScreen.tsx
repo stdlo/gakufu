@@ -73,7 +73,8 @@ function belongsToControl(event: KeyboardEvent): boolean {
   const presses = key === ' ' || key === 'Enter'
   return (
     presses &&
-    (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement)
+    target instanceof Element &&
+    target.closest('button, a, summary') !== null
   )
 }
 
@@ -84,6 +85,7 @@ export function EditorScreen(props: {
   const title = useEditor((editor) => editor.score.title)
   const mode = useEditor((editor) => editor.mode)
   const duration = useEditor((editor) => editor.duration)
+  const notice = useEditor((editor) => editor.notice)
   const [palette, setPalette] = useState(false)
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
@@ -163,6 +165,11 @@ export function EditorScreen(props: {
           ←
         </a>
         <span className="score-title">{title}</span>
+        {notice && (
+          <span className="notice" role="status">
+            {notice}
+          </span>
+        )}
         {unsaved && (
           <span className="problem" role="alert">
             Not saved: the browser refused to store the score.

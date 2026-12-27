@@ -40,6 +40,8 @@ export type Editor = Snapshot & {
   // The last pitch typed, which the next one is placed near.
   lastPitch: Pitch | undefined
   clipboard: Event[]
+  // Why the last key press did nothing, when the score refused it.
+  notice: string | undefined
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -60,6 +62,7 @@ export function openScore(score: Score): Editor {
     duration: { base: 'quarter', dots: 0 },
     lastPitch: undefined,
     clipboard: [],
+    notice: undefined,
     past: [],
     future: [],
   }
@@ -83,24 +86,60 @@ export function selected(
 ): EventRef[] {
   const { selection, score } = editor
   if (!selection) return []
+  // A selection is kept in step with the score by `commit`; one that
+  // isn't names no events.
+  if (!hasEvent(score, selection.anchor) || !hasEvent(score, selection.head)) {
+    return []
+  }
   return eventsBetween(score, selection.anchor, selection.head)
 }
 
+// The nearest event to a place that an edit removed: the last event of
+// the same voice at or before it.
+function nearest(score: Score, ref: EventRef): EventRef | undefined {
+  if (hasEvent(score, ref)) return ref
+  const { part, staff, voice } = ref
+  const measure = Math.min(ref.measure, score.measures.length - 1)
+  const events =
+    score.parts[part]?.staves[staff]?.measures[measure]?.voices[voice]?.events
+      .length ?? 0
+  if (events > 0) {
+    return {
+      part,
+      staff,
+      measure,
+      voice,
+      event: Math.min(ref.event, events - 1),
+    }
+  }
+  return firstEvent(score)
+}
+
 // Takes a new score into the editor and remembers the old one for undo.
-// A change that left the score as it was is not remembered.
+// A change that left the score as it was is not remembered. An edit can
+// change how many events a measure has, so the selection is moved onto
+// events the new score has.
 export function commit(
   editor: Editor,
   score: Score,
   change: Partial<Editor>,
 ): Editor {
-  const next = { ...editor, ...change, score }
+  const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
+  const head = next.selection && nearest(score, next.selection.head)
+  const anchor = next.selection && nearest(score, next.selection.anchor)
   const { score: old, selection, cursor } = editor
   return {
     ...next,
+    selection: head && anchor && { anchor, head },
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
+}
+
+// The editor unchanged but for saying why a key press did nothing.
+export function refuse(editor: Editor, notice: string): Editor {
+  return { ...editor, notice }
 }
 
 export function undo(editor: Editor): Editor {
@@ -186,7 +225,7 @@ export function lastEventOf(
   cursor: Cursor,
 ): EventRef | undefined {
   const { part, staff, measure, voice } = cursor
-  const event = voiceAt(score, cursor).events.length
+  const event = staffMeasureAt(score, cursor).voices[voice]?.events.length ?? 0
   return previousEvent(score, { part, staff, measure, voice, event })
 }
 

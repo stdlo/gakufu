@@ -119,7 +119,12 @@ button[aria-pressed='true'] {
   max-width: 28ch;
 }
 
-.bar .gap {
+.bar .notice {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.gap {
   flex: 1 0 8px;
 }
 

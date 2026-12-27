@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   eventAt,
   newScore,
+  setTime,
   voiceAt,
   type EventRef,
   type Score,
@@ -21,6 +22,7 @@ import {
   transpose,
 } from '../src/changes.ts'
 import {
+  apply,
   move,
   openScore,
   redo,
@@ -406,4 +408,91 @@ test('a chord from the chord panel goes in at the selected note', () => {
     'r:quarter',
     'r:half',
   ])
+})
+
+test('a selected note that an edit removes leaves the selection on a real one', () => {
+  const waltz = openScore(
+    newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 3, beatType: 4 },
+      measures: 1,
+    }),
+  )
+  const onSecondRest = select(waltz, eventOf(0, 1))
+  const editor = apply(onSecondRest, (score) =>
+    setTime(score, 0, { beats: 4, beatType: 4 }),
+  )
+  assert.deepEqual(written(editor.score, 0), ['r:whole'])
+  assert.deepEqual(editor.selection?.head, eventOf(0, 0))
+})
+
+test('a key press the score refuses says why, and the next change clears it', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = type(editor, 'G')
+  editor = type(setBase(editor, 'half'), 'A')
+  assert.equal(editor.notice, "That length doesn't fit here.")
+  editor = type(setBase(editor, 'eighth'), 'A')
+  assert.equal(editor.notice, undefined)
+})
+
+test('a plain note as long as a triplet, typed on its first note, replaces it', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = type(editor, 'G')
+  editor = { ...editor, cursor: { ...editor.cursor, tick: 0 } }
+  editor = type(setBase(editor, 'quarter'), 'A')
+  assert.deepEqual(written(editor.score, 0), [
+    'A4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('a length key on a selected triplet note keeps it in its triplet', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = toggleEntry(type(editor, 'G'))
+  editor = setBase(select(editor, eventOf(0, 1)), 'quarter')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:eighth3',
+    'r:quarter3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('one copied triplet note is pasted as a whole triplet', () => {
+  let editor = toggleTriplet(setBase(toggleEntry(blank()), 'eighth'))
+  editor = copy(select(toggleEntry(type(editor, 'G')), eventOf(0, 0)))
+  editor = paste(select(editor, eventOf(1, 0)))
+  assert.deepEqual(written(editor.score, 1), [
+    'G4:eighth3',
+    'r:eighth3',
+    'r:eighth3',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('the tie key on a note cut by a barline ties its last piece onward', () => {
+  let editor = type(toggleEntry(blank()), 'G', 'G', 'G')
+  editor = type(setBase(editor, 'half'), 'A')
+  editor = tie(setBase(editor, 'quarter'))
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'G4:quarter',
+    'G4:quarter',
+    'A4:quarter~',
+  ])
+  assert.deepEqual(written(editor.score, 1), [
+    'A4:quarter~',
+    'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('backspace in an empty second voice does nothing', () => {
+  const editor = setVoice(toggleEntry(blank()), 1)
+  assert.equal(remove(editor).score, editor.score)
 })
