@@ -4,13 +4,14 @@
 import {
   measureMetaAt,
   voiceAt,
+  type Event,
   type EventRef,
   type Instrument,
   type MeasureMeta,
+  type Part,
   type Score,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
-import { MAX_VOICES } from './write.ts'
 import {
   eventStarts,
   measureTicks,
@@ -65,8 +66,33 @@ function sectionEnd(measures: MeasureMeta[], start: number): number {
 }
 
 // Measures from `start` up to but not including `end`, played this many
-// times.
-type Section = { start: number; end: number; passes: number }
+// times, and for each of them the passes it is played on when not on all.
+type Section = {
+  start: number
+  end: number
+  passes: number
+  endings: (number[] | undefined)[]
+}
+
+// Each measure's ending, as far as it is one of this section's own. The last
+// ending of a repeat may hold the start of the next one, whose passes it says
+// nothing about.
+function ownEndings(
+  measures: MeasureMeta[],
+  start: number,
+  end: number,
+): (number[] | undefined)[] {
+  const written = measures.slice(start, end).map(({ ending }) => ending)
+  const [first] = written
+  if (!measures[start - 1]?.repeatEnd || !first || first.includes(1)) {
+    return written
+  }
+  const after = written.findIndex((ending) => ending?.join() !== first.join())
+  const carriedOver = after === -1 ? written.length : after
+  return written.map((ending, index) =>
+    index < carriedOver ? undefined : ending,
+  )
+}
 
 // A repeat barline with no start of its own goes back to the end of the
 // repeat before it, or to the start of the score.
@@ -76,11 +102,11 @@ function sections(measures: MeasureMeta[]): Section[] {
   while (start < measures.length) {
     const end = sectionEnd(measures, start)
     const section = measures.slice(start, end)
-    const endings = section.flatMap((meta) => meta.ending ?? [])
+    const endings = ownEndings(measures, start, end)
     const passes = section.some((meta) => meta.repeatEnd)
-      ? Math.max(2, ...endings)
+      ? Math.max(2, ...endings.flatMap((ending) => ending ?? []))
       : 1
-    found.push({ start, end, passes })
+    found.push({ start, end, passes, endings })
     start = end
   }
   return found
@@ -98,10 +124,11 @@ export function passesThrough(
 // barline to go back from are all played, one after another: recognition
 // can miss the barline, and leaving out music would hide that.
 function playedOrder(measures: MeasureMeta[]): number[] {
-  return sections(measures).flatMap(({ start, end, passes }) => {
-    const section = measures
-      .slice(start, end)
-      .map(({ ending }, index) => ({ ending, measure: start + index }))
+  return sections(measures).flatMap(({ start, passes, endings }) => {
+    const section = endings.map((ending, index) => ({
+      ending,
+      measure: start + index,
+    }))
     return Array.from({ length: passes }, (_, index) => index + 1).flatMap(
       (pass) =>
         section
@@ -153,43 +180,95 @@ function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
   })
 }
 
-// The notes of one voice of a staff through the whole performance.
-function performVoice(
-  score: Score,
+// An event of a part as it is played: once for each pass through it.
+type Played = { event: Event; source: EventRef; start: number; end: number }
+
+// A part's events through the whole performance, in the order they start.
+function playedEvents(
+  { staves }: Part,
+  part: number,
   measures: PerformedMeasure[],
-  place: { part: number; staff: number; voice: number },
-  instrument: Instrument,
+): Played[] {
+  return measures
+    .flatMap((played) =>
+      staves.flatMap(({ measures: staffMeasures }, staff) =>
+        (staffMeasures[played.measure]?.voices ?? []).flatMap((voice, v) => {
+          const starts = eventStarts(voice)
+          return voice.events.map((event, index) => ({
+            event,
+            source: {
+              part,
+              staff,
+              measure: played.measure,
+              voice: v,
+              event: index,
+            },
+            start: secondsAt(played, starts[index] ?? 0),
+            end: secondsAt(played, starts[index + 1] ?? 0),
+          }))
+        }),
+      ),
+    )
+    .toSorted((a, b) => a.start - b.start)
+}
+
+// Far shorter than any note: it only forgives rounding.
+const SAME_TIME = 1e-6
+
+// A note tied to one that is still to come, and the event the tie leaves.
+type Tie = { note: PerformedNote; from: Played }
+
+function isSameVoice(a: EventRef, b: EventRef): boolean {
+  return a.staff === b.staff && a.voice === b.voice
+}
+
+function isArrival({ from }: Tie, played: Played, midi: number): boolean {
+  return (
+    Math.abs(from.end - played.start) < SAME_TIME &&
+    played.event.notes.some((note) => midiNumber(note) === midi)
+  )
+}
+
+function performPart(
+  part: Part,
+  index: number,
+  measures: PerformedMeasure[],
 ): PerformedNote[] {
-  const staff = score.parts[place.part]?.staves[place.staff]
   const performed: PerformedNote[] = []
-  // The notes of the event before that are tied to this one, by MIDI note.
-  let tied = new Map<number, PerformedNote>()
-  for (const played of measures) {
-    const voice = staff?.measures[played.measure]?.voices[place.voice]
-    if (!voice || voice.events.length === 0) {
-      // A tie holds only into the voice's next event, and here is none.
-      tied = new Map()
-      continue
-    }
-    const starts = eventStarts(voice)
-    for (const [index, event] of voice.events.entries()) {
-      const start = secondsAt(played, starts[index] ?? 0)
-      const end = secondsAt(played, starts[index + 1] ?? 0)
-      const tiedOn = new Map<number, PerformedNote>()
-      for (const note of event.notes) {
-        const midi = midiNumber(note)
-        let sounding = tied.get(midi)
-        if (sounding) {
-          sounding.length = end - sounding.start
-        } else {
-          const source = { ...place, measure: played.measure, event: index }
-          sounding = { start, length: end - start, midi, instrument, source }
-          performed.push(sounding)
-        }
-        if (note.tieToNext) tiedOn.set(midi, sounding)
+  const events = playedEvents(part, index, measures)
+  let tied: Tie[] = []
+  for (const played of events) {
+    const { event, source, start, end } = played
+    for (const written of event.notes) {
+      const midi = midiNumber(written)
+      // A tie goes to the note of the same sound that starts as it ends:
+      // the one in its own voice, or if there is none, one in another voice
+      // or staff.
+      const arriving = tied.filter(
+        (one) => one.note.midi === midi && isArrival(one, played, midi),
+      )
+      const tie =
+        arriving.find(({ from }) => isSameVoice(from.source, source)) ??
+        arriving.find(
+          (one) =>
+            !events.some(
+              (other) =>
+                isSameVoice(one.from.source, other.source) &&
+                isArrival(one, other, midi),
+            ),
+        )
+      let note = tie?.note
+      if (note) {
+        note.length = Math.max(note.length, end - note.start)
+        tied = tied.filter((other) => other !== tie)
+      } else {
+        const { instrument } = part
+        note = { start, length: end - start, midi, instrument, source }
+        performed.push(note)
       }
-      tied = tiedOn
+      if (written.tieToNext) tied.push({ note, from: played })
     }
+    tied = tied.filter(({ from }) => from.end > start - SAME_TIME)
   }
   return performed
 }
@@ -198,13 +277,7 @@ function performVoice(
 export function performScore(score: Score, tempoScale = 1): Performance {
   const measures = performMeasures(score, tempoScale)
   const notes = score.parts
-    .flatMap(({ staves, instrument }, part) =>
-      staves.flatMap((_, staff) =>
-        Array.from({ length: MAX_VOICES }, (_voice, voice) =>
-          performVoice(score, measures, { part, staff, voice }, instrument),
-        ).flat(),
-      ),
-    )
+    .flatMap((part, index) => performPart(part, index, measures))
     .toSorted((a, b) => a.start - b.start)
   const last = measures.at(-1)
   return { notes, measures, length: last ? last.start + last.length : 0 }
