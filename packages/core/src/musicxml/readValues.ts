@@ -94,19 +94,25 @@ export function readTime(time: XmlElement): TimeSignature | undefined {
 }
 
 // The nearest clef the model has, and whether it is the file's own.
+// `soundsOctaves` is how the part sounds against how it is written, when
+// the file says so by transposing it: -1 for a guitar, 1 for a soprano
+// recorder. A plain G clef on such a part is the octave clef that keeps
+// the notes on the staff lines they were written on.
 export function readClef(
   clef: XmlElement,
-  soundsOctaveDown: boolean,
+  soundsOctaves: -1 | 0 | 1,
 ): { clef: Clef; isExact: boolean } {
   const sign = childText(clef, 'sign')
   const octaveChange = childNumber(clef, 'clef-octave-change') ?? 0
+  const soundsOctaveDown = soundsOctaves === -1
   if (sign === 'G') {
     const line = childNumber(clef, 'line') ?? 2
-    const isOctaveDown =
-      octaveChange === -1 || (octaveChange === 0 && soundsOctaveDown)
+    const octaves = octaveChange === 0 ? soundsOctaves : octaveChange
+    const isOctaveDown = octaves === -1
+    const isOctaveUp = octaves === 1
     return {
-      clef: isOctaveDown ? 'treble8vb' : 'treble',
-      isExact: line === 2 && (isOctaveDown || octaveChange === 0),
+      clef: isOctaveDown ? 'treble8vb' : isOctaveUp ? 'treble8va' : 'treble',
+      isExact: line === 2 && (isOctaveDown || isOctaveUp || octaveChange === 0),
     }
   }
   if (sign === 'F') {

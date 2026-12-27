@@ -46,6 +46,7 @@ const MIDDLE: Record<Clef, Pitch> = {
   treble: { step: 'B', alter: 0, octave: 4 },
   bass: { step: 'D', alter: 0, octave: 3 },
   treble8vb: { step: 'B', alter: 0, octave: 3 },
+  treble8va: { step: 'B', alter: 0, octave: 5 },
 }
 
 // Where an event written at a cursor starts: at the cursor, or at the

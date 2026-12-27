@@ -1,6 +1,6 @@
 // How to play a chord, or a note, on each of three instruments.
 
-import type { Instrument, Note } from '@gakufu/core'
+import type { Clef, Instrument, Note } from '@gakufu/core'
 import { pitchClassName, type Guitar, type Recorder } from '@gakufu/theory'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import './chords.css'
@@ -17,6 +17,9 @@ export type ChordPanelProps = {
   shown: Shown | undefined
   guitar: Guitar
   recorder: Recorder
+  // The clef of the staff the shown notes are on, which says how a
+  // recorder player reads them. With none, they are taken as sounding.
+  clef?: Clef
   // A guitar's notes carry their strings and frets.
   onPlay: (notes: Note[], instrument: Instrument) => void
   // With none, as while the score is only viewed, nothing can be inserted.
@@ -133,7 +136,11 @@ export function ChordPanel(props: ChordPanelProps) {
             <PianoSection {...{ reading, onPlay, onInsert }} />
           )}
           {!hidden.includes('recorder') && (
-            <RecorderSection reading={reading} recorder={recorder} />
+            <RecorderSection
+              reading={reading}
+              recorder={recorder}
+              clef={props.clef}
+            />
           )}
         </div>
       )}

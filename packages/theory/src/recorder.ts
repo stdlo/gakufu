@@ -1,6 +1,11 @@
 // Which holes to cover for a note on a recorder.
 
-import { midiNumber, parsePitchClass, type Pitch } from '@gakufu/core'
+import {
+  midiNumber,
+  parsePitchClass,
+  type Clef,
+  type Pitch,
+} from '@gakufu/core'
 import type { Chord } from './chord.ts'
 import { pianoShapes } from './piano.ts'
 import {
@@ -122,4 +127,18 @@ export function recorderArpeggio(chord: Chord, { size }: Recorder): Pitch[] {
   if (!bass) return []
   const start = pitchAtOrAbove(bass, LOWEST_NOTE[size])
   return pitches.map((pitch) => moveOctaves(pitch, start.octave - bass.octave))
+}
+
+// The pitch a recorder sounds for a note read from a staff. A soprano
+// sounds an octave above written music, so on a plain treble staff the
+// note it plays is an octave above the one stored. On a staff with the
+// soprano's own octave clef the stored pitch already is the sounding
+// one, and an alto plays what is written.
+export function soundedOnRecorder(
+  pitch: Pitch,
+  recorder: Recorder,
+  clef: Clef,
+): Pitch {
+  const readsOctaveUp = recorder.size === 'soprano' && clef === 'treble'
+  return readsOctaveUp ? { ...pitch, octave: pitch.octave + 1 } : pitch
 }

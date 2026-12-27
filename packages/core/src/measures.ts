@@ -21,7 +21,9 @@ import { emptyStaffMeasure, rest } from './write.ts'
 
 const CLEFS: Record<Instrument, Clef[]> = {
   piano: ['treble', 'bass'],
-  recorder: ['treble'],
+  // A new recorder score is for a soprano, whose music sounds an octave
+  // above where it is written.
+  recorder: ['treble8va'],
   guitar: ['treble8vb'],
 }
 
@@ -267,6 +269,38 @@ export function setMeasureMeta(
     if ('ending' in change) {
       if (change.ending === undefined) delete meta.ending
       else meta.ending = [...change.ending]
+    }
+  })
+}
+
+// Says which recorder a part is for and how it is fingered. A soprano's
+// music is written an octave below where it sounds and an alto's where
+// it sounds, so changing the size moves every note an octave and changes
+// the clef with it: the page reads the same, and it sounds as that
+// recorder does.
+export function setRecorder(
+  score: Score,
+  partIndex: number,
+  recorder: NonNullable<Part['recorder']>,
+): Score {
+  return produce(score, (draft) => {
+    const part = draft.parts[partIndex]
+    if (!part) throw new RangeError(`No part ${partIndex}`)
+    part.recorder = { ...recorder }
+    const [from, to, octaves] =
+      recorder.size === 'soprano'
+        ? (['treble', 'treble8va', 1] as const)
+        : (['treble8va', 'treble', -1] as const)
+    for (const staff of part.staves) {
+      for (const measure of staff.measures) {
+        if (measure.clef !== from) continue
+        measure.clef = to
+        for (const voice of measure.voices) {
+          for (const event of voice.events) {
+            for (const note of event.notes) note.octave += octaves
+          }
+        }
+      }
     }
   })
 }

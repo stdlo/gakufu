@@ -90,6 +90,11 @@ export function SidePanel() {
   )
   const recorder =
     score.parts.find((part) => part.recorder)?.recorder ?? SOPRANO_BAROQUE
+  // The staff the selection is on, when it is the selection being shown.
+  const head = sounding ? undefined : selection?.head
+  const clef =
+    head &&
+    score.parts[head.part]?.staves[head.staff]?.measures[head.measure]?.clef
   // The guitar's own notes on its neck, each event fingered by itself as
   // the tablature under the staff has it.
   const positions = useMemo(
@@ -138,6 +143,7 @@ export function SidePanel() {
         shown={shown}
         guitar={guitar}
         recorder={recorder}
+        clef={clef}
         onPlay={audition}
         onInsert={
           editing

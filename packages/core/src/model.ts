@@ -50,7 +50,10 @@ export type Event = {
 
 export type Voice = { events: Event[] }
 
-export type Clef = 'treble' | 'bass' | 'treble8vb'
+// `treble8vb` is the guitar's clef, which sounds an octave below the
+// treble clef. `treble8va` is the soprano recorder's, which sounds an
+// octave above it: its music is written an octave lower than it sounds.
+export type Clef = 'treble' | 'bass' | 'treble8vb' | 'treble8va'
 
 export type StaffMeasure = { clef: Clef; voices: Voice[] }
 export type Staff = { measures: StaffMeasure[] }

@@ -171,9 +171,10 @@ function readClefs(reader: MeasureReader, attributes: XmlElement): void {
     if (staff === undefined) continue
     // Tablature that is read as notation gets the guitar's usual clef.
     const isTab = childText(element, 'sign') === 'TAB'
+    const { semitones } = part.transposition
     const { clef, isExact } = readClef(
       element,
-      isTab || part.transposition.semitones === -12,
+      isTab || semitones === -12 ? -1 : semitones === 12 ? 1 : 0,
     )
     if (!isExact && !isTab) {
       part.reporter.changed(

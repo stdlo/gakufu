@@ -3,12 +3,14 @@
 import type { Clef, KeySignature, Note, Pitch } from './model.ts'
 import { keyAlter, midiNumber, staffPosition, STEPS } from './pitch.ts'
 
-// The staff position of each clef's top line. A guitar's clef sounds an
-// octave below the treble clef.
+// The staff position of each clef's top line, by the pitch that sounds
+// there. A guitar's clef sounds an octave below the treble clef, and a
+// soprano recorder's an octave above it.
 const TOP_LINE: Record<Clef, number> = {
   treble: staffPosition({ step: 'F', octave: 5 }),
   bass: staffPosition({ step: 'A', octave: 3 }),
   treble8vb: staffPosition({ step: 'F', octave: 4 }),
+  treble8va: staffPosition({ step: 'F', octave: 6 }),
 }
 
 // How far below a staff's top line a pitch is drawn, in half spaces: 0 is

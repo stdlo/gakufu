@@ -19,7 +19,13 @@ import {
   type SystemGeometry,
 } from './geometry.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
-import { connect, dressStave, flagFullness, type PartStaves } from './stave.ts'
+import {
+  connect,
+  dressStave,
+  flagFullness,
+  type PartStaves,
+  type StaveMarks,
+} from './stave.ts'
 
 const STAFF_HEIGHT = 4 * SPACE
 const TAB_GAP = 3 * SPACE
@@ -151,7 +157,7 @@ export function measureWidth(score: Score, index: number): number {
       { now: measure.clef, before: measures[index - 1]?.clef ?? measure.clef },
       false,
       undefined,
-      false,
+      { measureNumbers: false, octaveMarks: true },
     )
     modifiers = Math.max(modifiers, stave.getNoteStartX())
   }
@@ -163,7 +169,7 @@ export function drawSystem(
   ctx: RenderContext,
   score: Score,
   plan: SystemPlan,
-  measureNumbers: boolean,
+  marks: StaveMarks,
 ): SystemGeometry {
   const slots = staffSlots(score)
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
@@ -195,7 +201,7 @@ export function drawSystem(
         { now: measure.clef, before: measures[index - 1]?.clef },
         offset === 0,
         k === 0 ? row.text.marks : undefined,
-        measureNumbers,
+        marks,
       )
       const part = partOf(score, slot)
       const engraved = engraveStaff(measure, meta, part, row.text)

@@ -29,6 +29,11 @@ const APPEARANCE: Setting[] = [
     names: ['Shown', 'Hidden'],
   },
   {
+    key: 'octaveMarks',
+    label: 'The 8 on a guitar or recorder clef',
+    names: ['Shown', 'Hidden'],
+  },
+  {
     key: 'hints',
     label: 'Key hints at the bottom',
     names: ['Shown', 'Hidden'],

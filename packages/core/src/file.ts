@@ -75,7 +75,7 @@ const MOST = {
   tupletNotes: 64,
 }
 
-const CLEFS = ['treble', 'bass', 'treble8vb']
+const CLEFS = ['treble', 'bass', 'treble8vb', 'treble8va']
 const ARTICULATIONS = ['staccato', 'accent', 'tenuto', 'marcato']
 const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
 

@@ -200,6 +200,7 @@ function clefElement(clef: Clef, staff: number): XmlElement {
     element('sign', {}, sign),
     element('line', {}, line),
     ...(clef === 'treble8vb' ? [element('clef-octave-change', {}, -1)] : []),
+    ...(clef === 'treble8va' ? [element('clef-octave-change', {}, 1)] : []),
   ])
 }
 

@@ -73,7 +73,7 @@ export function keyName(key: KeySignature): string {
   return KEY_NAMES[key.fifths + 7] ?? 'C'
 }
 
-// A guitar's clef is drawn as a treble clef with an 8 below it.
+// An octave clef is drawn as a treble clef, with or without its 8.
 export function vexClef(clef: Clef): 'treble' | 'bass' {
   return clef === 'bass' ? 'bass' : 'treble'
 }
@@ -190,7 +190,8 @@ function staveNote(
   voices: number,
 ): StaveNote {
   const isRest = event.notes.length === 0
-  const octaveUp = clef === 'treble8vb' ? 1 : 0
+  // An octave clef draws its notes an octave from where they sound.
+  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
   const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
   const note = new StaveNote({
     ...struct(event),

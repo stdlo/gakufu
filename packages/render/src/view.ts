@@ -27,6 +27,8 @@ export type Look = {
   // 1 is the plain size; 1.2 draws everything a fifth larger.
   scale: number
   measureNumbers: boolean
+  // The small 8 on a guitar's and a soprano recorder's clef.
+  octaveMarks: boolean
 }
 
 // A rectangle in the view's own coordinates, from its top left corner.
@@ -81,7 +83,7 @@ export class ScoreView {
   private score: Score | undefined
   private systems: System[] = []
   private width = 0
-  private look: Look = { scale: 1, measureNumbers: true }
+  private look: Look = { scale: 1, measureNumbers: true, octaveMarks: true }
   // Each measure's width, kept while everything that decides it is the
   // same objects. It is kept under the measure's own notes, so measures
   // that only moved along the score keep theirs.
@@ -184,6 +186,7 @@ export class ScoreView {
         width,
         scale,
         look.measureNumbers,
+        look.octaveMarks,
         line.first,
         line.count,
         n === lines.length - 1,
@@ -231,16 +234,11 @@ export class ScoreView {
     if (!this.score || sameInputs(system.drawnFrom, system.inputs)) return false
     system.element.replaceChildren()
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
-    const { scale, measureNumbers } = this.look
+    const { scale } = this.look
     renderer.resize(this.root.clientWidth, system.plan.height * scale)
     const context = renderer.getContext()
     context.scale(scale, scale)
-    system.geometry = drawSystem(
-      context,
-      this.score,
-      system.plan,
-      measureNumbers,
-    )
+    system.geometry = drawSystem(context, this.score, system.plan, this.look)
     system.drawnFrom = system.inputs
     return true
   }

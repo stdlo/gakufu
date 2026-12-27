@@ -1,8 +1,10 @@
+import type { Clef } from '@gakufu/core'
 import type { Pitch } from '@gakufu/core'
 import {
   pitchClassName,
   recorderArpeggio,
   recorderNote,
+  soundedOnRecorder,
   type Recorder,
   type RecorderNote,
 } from '@gakufu/theory'
@@ -42,14 +44,19 @@ function NoteFingerings({ note, withAlternatives }: NoteProps) {
   ))
 }
 
-type Props = { reading: Reading; recorder: Recorder }
+type Props = { reading: Reading; recorder: Recorder; clef: Clef | undefined }
 
 // A recorder plays one note at a time, so a chord is its notes in turn,
 // low to high.
-export function RecorderSection({ reading, recorder }: Props) {
+export function RecorderSection({ reading, recorder, clef }: Props) {
   const { chord, pitches } = reading
+  // Notes from a staff are fingered as a recorder player reads them
+  // there; a chord looked up by name is set in the recorder's range.
+  const read = clef
+    ? pitches.map((pitch) => soundedOnRecorder(pitch, recorder, clef))
+    : pitches
   const played =
-    pitches.length > 0 || !chord ? pitches : recorderArpeggio(chord, recorder)
+    pitches.length > 0 || !chord ? read : recorderArpeggio(chord, recorder)
   const notes = played.map((pitch) => recorderNote(pitch, recorder))
   return (
     <section aria-label="Recorder">

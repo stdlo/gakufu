@@ -8,6 +8,7 @@ import {
   setKey,
   setMeasureMeta,
   setPickup,
+  setRecorder,
   setTime,
   STEPS,
   type Articulation,
@@ -134,6 +135,7 @@ const CLEFS: [Clef, string][] = [
   ['treble', 'treble'],
   ['bass', 'bass'],
   ['treble8vb', 'treble, an octave lower (guitar)'],
+  ['treble8va', 'treble, an octave higher (soprano recorder)'],
 ]
 const ARTICULATIONS: [Articulation, string][] = [
   ['staccato', 'Shift+S'],
@@ -420,6 +422,31 @@ export const COMMANDS: Command[] = [
       return apply(editor, (score) =>
         setDynamic(score, head, has ? undefined : dynamic),
       )
+    },
+  })),
+  ...(['soprano', 'alto'] as const).map((size): Command => ({
+    title: `Recorder: this part is for ${size}`,
+    edit: (editor) => {
+      const part = editor.selection?.head.part ?? editor.cursor.part
+      const { system } = editor.score.parts[part]?.recorder ?? {
+        system: 'baroque',
+      }
+      return apply(editor, (score) =>
+        setRecorder(score, part, { size, system }),
+      )
+    },
+  })),
+  ...(['baroque', 'german'] as const).map((system): Command => ({
+    in: 'any',
+    title: `Recorder fingering: ${system === 'baroque' ? 'baroque (English)' : 'German'}`,
+    edit: (editor) => {
+      const part = editor.selection?.head.part ?? editor.cursor.part
+      const recorder = editor.score.parts[part]?.recorder
+      return recorder
+        ? display(editor, (score) =>
+            setRecorder(score, part, { ...recorder, system }),
+          )
+        : editor
     },
   })),
   { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },

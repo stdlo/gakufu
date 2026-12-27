@@ -10,6 +10,7 @@ export const CHOICES = {
   scoreSize: ['small', 'medium', 'large'],
   density: ['comfortable', 'compact'],
   measureNumbers: ['shown', 'hidden'],
+  octaveMarks: ['shown', 'hidden'],
   hints: ['shown', 'hidden'],
 } as const
 
@@ -24,6 +25,7 @@ const DEFAULTS: Settings = {
   scoreSize: 'medium',
   density: 'comfortable',
   measureNumbers: 'shown',
+  octaveMarks: 'shown',
   hints: 'shown',
 }
 
@@ -60,6 +62,11 @@ function validated(stored: Record<string, unknown>): Settings {
       CHOICES.measureNumbers,
       stored.measureNumbers,
       DEFAULTS.measureNumbers,
+    ),
+    octaveMarks: pick(
+      CHOICES.octaveMarks,
+      stored.octaveMarks,
+      DEFAULTS.octaveMarks,
     ),
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
   }

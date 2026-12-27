@@ -20,6 +20,15 @@ import {
 import { keyName, vexClef } from './engrave.ts'
 import { SPACE } from './rows.ts'
 
+// The marks on a stave that the owner can turn off.
+export type StaveMarks = { measureNumbers: boolean; octaveMarks: boolean }
+
+// The small 8 under a guitar's clef and over a soprano recorder's.
+const OCTAVE_MARK: Partial<Record<StaffMeasure['clef'], string>> = {
+  treble8vb: '8vb',
+  treble8va: '8va',
+}
+
 function sameKey(a: MeasureMeta, b: MeasureMeta | undefined): boolean {
   return a.key.fifths === b?.key.fifths
 }
@@ -45,7 +54,7 @@ export function dressStave(
   // The line the top of tempo marks and ending brackets sits on, for the
   // staff that carries them.
   marksLine: number | undefined,
-  measureNumbers: boolean,
+  marks: StaveMarks,
 ): void {
   const meta = score.measures[index]
   if (!meta) return
@@ -55,7 +64,7 @@ export function dressStave(
     stave.addClef(
       vexClef(clefs.now),
       'default',
-      clefs.now === 'treble8vb' ? '8vb' : undefined,
+      marks.octaveMarks ? OCTAVE_MARK[clefs.now] : undefined,
     )
   }
   if (isSystemStart ? meta.key.fifths !== 0 : !sameKey(meta, before)) {
@@ -71,7 +80,9 @@ export function dressStave(
   if (meta.repeatEnd) stave.setEndBarType(Barline.type.REPEAT_END)
   else if (!after) stave.setEndBarType(Barline.type.END)
   if (marksLine === undefined) return
-  if (measureNumbers && isSystemStart && index > 0) stave.setMeasure(index + 1)
+  if (marks.measureNumbers && isSystemStart && index > 0) {
+    stave.setMeasure(index + 1)
+  }
   const marksTop = stave.getYForLine(marksLine)
   if (meta.tempo !== undefined) {
     stave.setTempo(

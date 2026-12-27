@@ -105,8 +105,9 @@ export function ScoreSurface(props: {
     (): Look => ({
       scale: SCORE_SCALE[settings.scoreSize],
       measureNumbers: settings.measureNumbers === 'shown',
+      octaveMarks: settings.octaveMarks === 'shown',
     }),
-    [settings.scoreSize, settings.measureNumbers],
+    [settings.scoreSize, settings.measureNumbers, settings.octaveMarks],
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
