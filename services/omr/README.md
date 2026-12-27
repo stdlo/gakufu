@@ -38,7 +38,7 @@ sudo podman build -f services/omr/Dockerfile -t gakufu-omr .
 cp services/omr/.env ~/.gakufu-omr.env
 ```
 
-Add this beside the other containers, with the server's own address on the home network in place of `192.168.1.10`, and the paths of the token's file and of this repo in place of those under `/home/lo`:
+Add this beside the other containers, with the server's own address on the home network in place of `192.168.1.10`, and the paths of the token's file and of this repo in place of those under `/home/you`:
 
 ```nix
 { pkgs, lib, config, ... }:
@@ -51,13 +51,13 @@ Add this beside the other containers, with the server's own address on the home 
     pull = "never";
     # In quotes, so that Nix never copies the token into its store.
     environmentFiles = [
-      "/home/lo/.gakufu-omr.env"
+      "/home/you/.gakufu-omr.env"
     ];
     environment = {
       "OMR_WEB_ROOT" = "/web";
     };
     volumes = [
-      "/home/lo/git/gakufu/apps/web/dist:/web:ro"
+      "/home/you/gakufu/apps/web/dist:/web:ro"
     ];
     # The NixOS firewall doesn't filter what Podman forwards to a container, so
     # the address is what keeps this port on the home network.
