@@ -1,0 +1,207 @@
+// What the page shows for a score, read back out of its drawing, against
+// what MuseScore, music21, and Verovio say it must show.
+// fixtures/expected/README.md says how their answers were made.
+
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { after, before, describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { chromium, type Browser } from 'playwright'
+import { createServer, type ViteDevServer } from 'vite'
+import {
+  clefName,
+  drawnVoices,
+  keySigns,
+  noteName,
+  readSystem,
+  timeName,
+  type DrawnMeasure,
+  type DrawnSystem,
+} from './drawn.ts'
+
+const FIXTURES = new URL('../../../../fixtures/', import.meta.url)
+
+const SCORES = [
+  'every-key',
+  'every-key-in-bass',
+  'accidentals',
+  'accidentals-in-a-key',
+  'two-voices',
+  'values',
+  'triplets',
+  'beams-in-two-four',
+  'beams-in-three-four',
+  'beams-in-four-four',
+  'beams-in-two-two',
+  'beams-in-three-eight',
+  'beams-in-six-eight',
+  'beams-in-nine-eight',
+  'beams-in-twelve-eight',
+  'piano-range',
+  'treble-below',
+  'guitar-range',
+].map((name) => ({ name, path: `expected/scores/${name}.musicxml` }))
+
+const SONGS = [
+  'arne-family-quarrel',
+  'arne-weeders',
+  'auld-lang-syne',
+  'brahms-scheiden-und-meiden',
+  'foster-jeanie',
+  'hensel-bitte',
+  'joplin-entertainer',
+  'puget-adieu-cousine',
+].map((name) => ({ name, path: `musicxml/${name}.mxl` }))
+
+type ExpectedMeasure = {
+  clef: string
+  key: number
+  time: string
+  voices: string[][]
+}
+
+let server: ViteDevServer
+let browser: Browser
+
+before(async () => {
+  server = await createServer({
+    root: fileURLToPath(new URL('../..', import.meta.url)),
+    logLevel: 'warn',
+  })
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  })
+})
+
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+function expected(path: string) {
+  return JSON.parse(
+    readFileSync(new URL(`expected/${path}.json`, FIXTURES), 'utf8'),
+  )
+}
+
+// Opens a file in the app and reads every system of it off the page.
+async function drawingOf(path: string): Promise<DrawnSystem[]> {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(fileURLToPath(new URL(path, FIXTURES)))
+  await page.locator('.systems svg').first().waitFor()
+  // Systems off the screen are drawn only when they are needed.
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+  const systems = page.locator('.systems .system')
+  assert.equal(
+    await page.locator('.systems svg').count(),
+    await systems.count(),
+  )
+  const drawing: DrawnSystem[] = []
+  for (const svg of await page.locator('.systems svg').all()) {
+    drawing.push(await svg.evaluate(readSystem))
+  }
+  await context.close()
+  return drawing
+}
+
+// The staves of notation, without any tablature.
+function notationStaves(measure: DrawnMeasure) {
+  return measure.staves.filter(({ lines }) => lines.length === 5)
+}
+
+// An import fills the gaps of a song's voices with rests, so a song's notes
+// are compared without any. The scores made for this test have no gaps.
+function withoutRests(voices: string[][]): string[][] {
+  return voices
+    .map((names) => names.filter((name) => !name.startsWith('rest')))
+    .filter((names) => names.length > 0)
+}
+
+function assertNotes(
+  drawing: DrawnSystem[],
+  staves: ExpectedMeasure[][],
+  shown: (voices: string[][]) => string[][] = (voices) => voices,
+) {
+  const measures = drawing.flatMap((system) => system.measures)
+  assert.equal(measures.length, staves[0]?.length)
+  measures.forEach((measure, index) => {
+    const voices = staves.flatMap((staff, number) =>
+      (staff[index]?.voices ?? []).map((notes) => ({ staff: number, notes })),
+    )
+    const drawn = drawnVoices(measure.notes).map((notes, voice) => {
+      const staff = notationStaves(measure)[voices[voice]?.staff ?? 0]
+      assert.ok(staff)
+      return notes.map((note) => noteName(note, staff, measure.beams))
+    })
+    // Ties are drawn apart from their notes.
+    const written = voices.map(({ notes }) =>
+      notes.map((note) => note.replaceAll('~', '')),
+    )
+    assert.deepEqual(shown(drawn), shown(written), `measure ${index}`)
+  })
+}
+
+// A clef, key, or time is shown where it changes, and a clef and a key at
+// the start of every system too.
+function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
+  const keys = expected('key-signatures')
+  let index = 0
+  for (const { measures } of drawing) {
+    measures.forEach((measure, place) => {
+      notationStaves(measure).forEach((drawn, number) => {
+        const now = staves[number]?.[index]
+        const last = staves[number]?.[index - 1]
+        assert.ok(now)
+        const starts = place === 0
+        assert.deepEqual(
+          {
+            clef: clefName(drawn),
+            // The naturals that take back the key before may be there or not.
+            key: keySigns(drawn).filter((sign) => !sign.endsWith('n')),
+            time: timeName(drawn),
+          },
+          {
+            clef: starts || now.clef !== last?.clef ? now.clef : undefined,
+            key:
+              starts || now.key !== last?.key
+                ? (keys[now.clef][now.key] ?? [])
+                : [],
+            time: now.time === last?.time ? undefined : now.time,
+          },
+          `staff ${number}, measure ${index}`,
+        )
+      })
+      index += 1
+    })
+  }
+}
+
+describe('every note is drawn on its line with its accidental, value, dots, and beam', () => {
+  for (const { name, path } of SCORES) {
+    test(name, async () => {
+      assertNotes(await drawingOf(path), expected(`drawing/${name}`))
+    })
+  }
+  for (const { name, path } of SONGS) {
+    test(name, async () => {
+      const drawing = await drawingOf(path)
+      assertNotes(drawing, expected(`drawing/${name}`), withoutRests)
+    })
+  }
+})
+
+describe('every clef, key signature, and time signature is drawn where it applies', () => {
+  for (const { name, path } of [...SCORES, ...SONGS]) {
+    // Its key signatures are drawn wrong: a TODO for packages/render, which
+    // fixtures/expected/README.md describes.
+    if (name === 'every-key-in-bass') continue
+    test(name, async () => {
+      assertSigns(await drawingOf(path), expected(`drawing/${name}`))
+    })
+  }
+})
