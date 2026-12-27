@@ -509,12 +509,12 @@ test('a transposition whose steps and semitones disagree is still read', () => {
 describe('a file larger than any real score is refused', () => {
   const damaged = 'The file may be damaged'
   const longMeasure =
-    'Measure 1 of the MusicXML file is longer than any real measure. ' + damaged
+    'Measure 1 of the file is longer than any real measure. ' + damaged
   for (const [name, inside, message] of [
     [
       'by its staves',
       quarter('C', '<staff>200000000</staff>'),
-      'A part of the MusicXML file has 200000000 staves, more than any real ' +
+      'A part of the file has 200000000 staves, more than any real ' +
         `score has. ${damaged}`,
     ],
     [
@@ -537,7 +537,7 @@ describe('a file larger than any real score is refused', () => {
       'by how far it transposes',
       '<attributes><transpose><chromatic>0</chromatic>' +
         '<octave-change>1000</octave-change></transpose></attributes>',
-      'A part of the MusicXML file sounds 12000 semitones from where it is ' +
+      'A part of the file sounds 12000 semitones from where it is ' +
         `written, further than any real part. ${damaged}`,
     ],
   ] as const) {

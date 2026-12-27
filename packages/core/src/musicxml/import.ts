@@ -36,7 +36,16 @@ export function importMusicXml(
   xml: string,
   id: string,
 ): { score: Score; report: ImportReport } {
-  const root = parseXml(xml)
+  return importScoreElement(parseXml(xml), id, createReporter())
+}
+
+// The same from an XML tree that is already read. `reporter` may hold what
+// was dropped on the way to it.
+export function importScoreElement(
+  root: XmlElement,
+  id: string,
+  reporter: Reporter,
+): { score: Score; report: ImportReport } {
   if (root.name === 'score-timewise') {
     throw new MusicXmlError(
       'This MusicXML file is arranged by measure (score-timewise). Only ' +
@@ -55,7 +64,6 @@ export function importMusicXml(
   }
   checkMeasureCount(partElements.length, measureCount)
 
-  const reporter = createReporter()
   const length = new ScoreLength()
   const partList = child(root, 'part-list')
   const descriptions = partList ? childrenNamed(partList, 'score-part') : []

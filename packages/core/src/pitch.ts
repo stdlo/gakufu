@@ -10,7 +10,7 @@ const STEP_SEMITONES: Record<Step, number> = {
   A: 9,
   B: 11,
 }
-const SHARP_ORDER: Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
+export const SHARP_ORDER: Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
 const FLAT_ORDER: Step[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
 
 // Middle C, C4, is MIDI note 60.

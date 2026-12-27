@@ -8,6 +8,8 @@ export type XmlElement = {
   attributes: Record<string, string>
   children: XmlElement[]
   text: string
+  // How many characters of its parent's text come before it.
+  textBefore: number
 }
 
 // A file that can't be imported at all, with a message for the user.
@@ -28,8 +30,12 @@ export function parseXml(source: string): XmlElement {
         'The elements of the XML file are nested too deeply to read',
       )
     }
-    const opened = element(tag.name, tag.attributes)
-    open.at(-1)?.children.push(opened)
+    const parent = open.at(-1)
+    const opened = {
+      ...element(tag.name, tag.attributes),
+      textBefore: parent?.text.length ?? 0,
+    }
+    parent?.children.push(opened)
     open.push(opened)
   })
   const addText = (text: string) => {
@@ -58,8 +64,8 @@ export function element(
   content: string | number | XmlElement[] = [],
 ): XmlElement {
   return Array.isArray(content)
-    ? { name, attributes, children: content, text: '' }
-    : { name, attributes, children: [], text: String(content) }
+    ? { name, attributes, children: content, text: '', textBefore: 0 }
+    : { name, attributes, children: [], text: String(content), textBefore: 0 }
 }
 
 export function childrenNamed(parent: XmlElement, name: string): XmlElement[] {

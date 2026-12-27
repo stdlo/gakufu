@@ -160,7 +160,9 @@ function attachSlurs(
   const lastEnd = new Map<string, number>()
   const placeOf = (raw: RawEvent | undefined) => raw && places.get(raw)
   const slurs = part.slurs.toSorted(
-    (a, b) => (placeOf(a.from)?.index ?? 0) - (placeOf(b.from)?.index ?? 0),
+    (a, b) =>
+      (placeOf(a.from)?.index ?? 0) - (placeOf(b.from)?.index ?? 0) ||
+      (placeOf(a.to)?.index ?? 0) - (placeOf(b.to)?.index ?? 0),
   )
   for (const slur of slurs) {
     const from = placeOf(slur.from)

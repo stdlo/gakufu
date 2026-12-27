@@ -22,8 +22,8 @@ const FURTHEST_TRANSPOSITION = 60
 export function checkStaffCount(staves: number): void {
   if (staves > MOST_STAVES) {
     throw new MusicXmlError(
-      `A part of the MusicXML file has ${staves} staves, more than any real ` +
-        'score has. The file may be damaged',
+      `A part of the file has ${staves} staves, more than any real score ` +
+        'has. The file may be damaged',
     )
   }
 }
@@ -40,8 +40,8 @@ export function checkMeasureCount(parts: number, measures: number): void {
 export function checkMeasureLength(ticks: number, index: number): void {
   if (ticks > LONGEST_MEASURE) {
     throw new MusicXmlError(
-      `Measure ${index + 1} of the MusicXML file is longer than any real ` +
-        'measure. The file may be damaged',
+      `Measure ${index + 1} of the file is longer than any real measure. ` +
+        'The file may be damaged',
     )
   }
 }
@@ -49,9 +49,9 @@ export function checkMeasureLength(ticks: number, index: number): void {
 export function checkTransposition(semitones: number): void {
   if (Math.abs(semitones) > FURTHEST_TRANSPOSITION) {
     throw new MusicXmlError(
-      `A part of the MusicXML file sounds ${Math.abs(semitones)} semitones ` +
-        'from where it is written, further than any real part. The file may ' +
-        'be damaged',
+      `A part of the file sounds ${Math.abs(semitones)} semitones from ` +
+        'where it is written, further than any real part. The file may be ' +
+        'damaged',
     )
   }
 }
