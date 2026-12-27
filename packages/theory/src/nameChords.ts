@@ -1,7 +1,7 @@
 // The names that fit a set of notes.
 
 import type { Pitch } from '@gakufu/core'
-import { buildChord, QUALITIES, type Chord } from './chord.ts'
+import { buildChord, QUALITIES, spareTone, type Chord } from './chord.ts'
 import {
   lowToHigh,
   pitchClassName,
@@ -19,29 +19,53 @@ function distinct(pitches: Pitch[]): PitchClass[] {
   return [...bySound.values()]
 }
 
-// Every chord made of exactly these notes, over the bass given. A ninth
-// lies above the rest, so a chord with its ninth in the bass is not one:
-// it is named without it, as a chord over that bass.
-function chordsOf(notes: PitchClass[], bass: PitchClass): Chord[] {
+// A ninth, eleventh, or thirteenth lies above the rest of its chord, so a
+// chord with one in the bass is not that chord: it is named without it, as
+// a chord over that bass.
+function hasExtensionInBass({ quality, tones, bass }: Chord): boolean {
+  return tones.some(
+    (tone, i) =>
+      /(9|11|13)$/.test(quality.degrees[i] ?? '') &&
+      semitoneOf(tone) === semitoneOf(bass),
+  )
+}
+
+// Every kind of chord on each of these notes, over the bass given.
+function candidatesOn(notes: PitchClass[], bass: PitchClass): Chord[] {
+  return QUALITIES.flatMap((quality) =>
+    notes.map((root) => buildChord(root, quality, bass)),
+  ).filter((chord) => !hasExtensionInBass(chord))
+}
+
+function isMadeOf(tones: PitchClass[], notes: PitchClass[]): boolean {
   const sounds = new Set(notes.map(semitoneOf))
-  return QUALITIES.filter(({ degrees }) => degrees.length === sounds.size)
-    .flatMap((quality) =>
-      notes.map((root) => ({
-        quality,
-        chord: buildChord(root, quality, bass),
-      })),
+  return (
+    tones.length === sounds.size &&
+    tones.every((tone) => sounds.has(semitoneOf(tone)))
+  )
+}
+
+// Every chord made of exactly these notes.
+function chordsOf(notes: PitchClass[], bass: PitchClass): Chord[] {
+  return candidatesOn(notes, bass).filter(({ tones }) => isMadeOf(tones, notes))
+}
+
+// Every seventh chord that these notes make when it goes without its
+// fifth. A sixth or a ninth is too easily another chord to be told without
+// it: C, D, E, and F would be a Dm9.
+function seventhsWithNoFifth(notes: PitchClass[], bass: PitchClass): Chord[] {
+  return candidatesOn(notes, bass).filter((chord) => {
+    const spare = spareTone(chord)
+    return (
+      spare !== undefined &&
+      chord.tones.length === 4 &&
+      chord.quality.degrees.some((degree) => degree.endsWith('7')) &&
+      isMadeOf(
+        chord.tones.filter((tone) => tone !== spare),
+        notes,
+      )
     )
-    .filter(({ quality, chord }) =>
-      chord.tones.every(
-        (tone, i) =>
-          sounds.has(semitoneOf(tone)) &&
-          !(
-            quality.degrees[i]?.endsWith('9') &&
-            semitoneOf(tone) === semitoneOf(bass)
-          ),
-      ),
-    )
-    .map(({ chord }) => chord)
+  })
 }
 
 // How many of a chord's tones the notes spell another way.
@@ -52,14 +76,16 @@ function misspellings(chord: Chord, notes: PitchClass[]): number {
 
 // The names that fit, best first: a chord over its own root comes before
 // an inversion, then one spelled as the notes are, then the commoner kind.
-// Notes that make no chord together may still be one over a foreign bass.
+// Notes that make no chord together may still be a seventh with no fifth,
+// or a chord over a foreign bass.
 export function nameChords(pitches: Pitch[]): Chord[] {
   const notes = distinct(pitches)
   const [bass, ...upper] = notes
   if (!bass) return []
-  const whole = chordsOf(notes, bass)
   const found =
-    whole.length > 0 || upper.length < 3 ? whole : chordsOf(upper, bass)
+    [chordsOf(notes, bass), seventhsWithNoFifth(notes, bass)].find(
+      (chords) => chords.length > 0,
+    ) ?? (upper.length < 3 ? [] : chordsOf(upper, bass))
   const isInverted = ({ root }: Chord) =>
     Number(semitoneOf(root) !== semitoneOf(bass))
   return found.toSorted(

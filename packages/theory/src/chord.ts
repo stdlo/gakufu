@@ -41,6 +41,8 @@ const DEGREES = {
   b9: { steps: 8, semitones: 13 },
   '9': { steps: 8, semitones: 14 },
   '#9': { steps: 8, semitones: 15 },
+  '11': { steps: 10, semitones: 17 },
+  '13': { steps: 12, semitones: 21 },
 } satisfies Record<string, Interval>
 
 export type Degree = keyof typeof DEGREES
@@ -51,19 +53,20 @@ export type Quality = { suffixes: string[]; degrees: Degree[] }
 
 // The commonest first, which is the order names are offered in when
 // several fit. A symbol is read with its parentheses taken out, so
-// "m(maj7)" is found as "mmaj7".
+// "m(maj7)" is found as "mmaj7". A thirteenth has no eleventh, which
+// players leave out of it.
 export const QUALITIES: Quality[] = [
   { suffixes: ['', 'maj', 'M'], degrees: ['1', '3', '5'] },
   { suffixes: ['m', 'min', '-'], degrees: ['1', 'b3', '5'] },
   { suffixes: ['7'], degrees: ['1', '3', '5', 'b7'] },
   { suffixes: ['m7', 'min7', '-7'], degrees: ['1', 'b3', '5', 'b7'] },
-  { suffixes: ['maj7', 'M7'], degrees: ['1', '3', '5', '7'] },
-  { suffixes: ['dim', '°', 'mb5'], degrees: ['1', 'b3', 'b5'] },
+  { suffixes: ['maj7', 'M7', 'Δ', 'Δ7'], degrees: ['1', '3', '5', '7'] },
+  { suffixes: ['dim', '°', 'o', 'mb5'], degrees: ['1', 'b3', 'b5'] },
   {
     suffixes: ['m7b5', 'min7b5', '-7b5', 'ø', 'ø7'],
     degrees: ['1', 'b3', 'b5', 'b7'],
   },
-  { suffixes: ['dim7', '°7'], degrees: ['1', 'b3', 'b5', 'bb7'] },
+  { suffixes: ['dim7', '°7', 'o7'], degrees: ['1', 'b3', 'b5', 'bb7'] },
   { suffixes: ['aug', '+'], degrees: ['1', '3', '#5'] },
   { suffixes: ['sus4', 'sus'], degrees: ['1', '4', '5'] },
   { suffixes: ['sus2'], degrees: ['1', '2', '5'] },
@@ -84,8 +87,27 @@ export const QUALITIES: Quality[] = [
   { suffixes: ['7b9'], degrees: ['1', '3', '5', 'b7', 'b9'] },
   { suffixes: ['7#9'], degrees: ['1', '3', '5', 'b7', '#9'] },
   { suffixes: ['6/9', '69'], degrees: ['1', '3', '5', '6', '9'] },
+  { suffixes: ['11'], degrees: ['1', '3', '5', 'b7', '9', '11'] },
+  {
+    suffixes: ['m11', 'min11', '-11'],
+    degrees: ['1', 'b3', '5', 'b7', '9', '11'],
+  },
+  { suffixes: ['maj11', 'M11'], degrees: ['1', '3', '5', '7', '9', '11'] },
+  { suffixes: ['13'], degrees: ['1', '3', '5', 'b7', '9', '13'] },
+  {
+    suffixes: ['m13', 'min13', '-13'],
+    degrees: ['1', 'b3', '5', 'b7', '9', '13'],
+  },
+  { suffixes: ['maj13', 'M13'], degrees: ['1', '3', '5', '7', '9', '13'] },
   { suffixes: ['5'], degrees: ['1', '5'] },
 ]
+
+// The tone a chord may be played without and still be itself: the plain
+// fifth of a chord of four notes or more, which is the first note a player
+// gives up. Undefined when the chord needs every tone it has.
+export function spareTone({ quality, tones }: Chord): PitchClass | undefined {
+  return tones.length > 3 ? tones[quality.degrees.indexOf('5')] : undefined
+}
 
 export function buildChord(
   root: PitchClass,

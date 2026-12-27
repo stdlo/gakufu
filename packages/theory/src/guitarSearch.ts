@@ -16,6 +16,8 @@ export type Search = {
   // The notes to sound, and the lowest of them, as semitones above C.
   wanted: Set<number>
   bass: number
+  // The one of them a shape may leave out, when there is one.
+  spare: number | undefined
 }
 
 function fretsInReach(
@@ -37,7 +39,17 @@ function combinations(choices: Frets[]): Frets[] {
   )
 }
 
-function soundsChord(frets: Frets, { open, wanted, bass }: Search): boolean {
+function missingNotes(frets: Frets, { open, wanted }: Search): number[] {
+  const sounding = new Set(
+    frets.map((fret, i) =>
+      fret === undefined ? undefined : ((open[i] ?? 0) + fret) % 12,
+    ),
+  )
+  return [...wanted].filter((note) => !sounding.has(note))
+}
+
+function soundsChord(frets: Frets, search: Search): boolean {
+  const { open, wanted, bass, spare } = search
   const first = frets.findIndex((fret) => fret !== undefined)
   const last = frets.findLastIndex((fret) => fret !== undefined)
   // One string more than the chord has notes, up to four, so that a shape
@@ -52,7 +64,7 @@ function soundsChord(frets: Frets, { open, wanted, bass }: Search): boolean {
   )
   return (
     Math.min(...sounding) % 12 === bass &&
-    new Set(sounding.map((midi) => midi % 12)).size === wanted.size
+    missingNotes(frets, search).every((note) => note === spare)
   )
 }
 
@@ -95,10 +107,12 @@ function stringsSounding({ frets }: Shape): number {
   return frets.filter((fret) => fret !== undefined).length
 }
 
-// Orders shapes at one position: more strings first, then fewer to press
-// down, then the shorter stretch.
-function fullerThenEasier(a: Shape, b: Shape): number {
+// Orders shapes at one position: one with every note first, then more
+// strings, then fewer to press down, then the shorter stretch.
+function fullerThenEasier(a: Shape, b: Shape, search: Search): number {
   return (
+    missingNotes(a.frets, search).length -
+      missingNotes(b.frets, search).length ||
     stringsSounding(b) - stringsSounding(a) ||
     frettedFrets(a).length - frettedFrets(b).length ||
     Math.max(...frettedFrets(a)) - Math.max(...frettedFrets(b))
@@ -121,7 +135,7 @@ export function searchShapes(search: Search): Shape[] {
         })
         .filter((frets) => soundsChord(frets, search))
         .flatMap((frets) => withFingers(frets) ?? [])
-        .toSorted(fullerThenEasier)
+        .toSorted((a, b) => fullerThenEasier(a, b, search))
       return best ? [best] : []
     })
     .slice(0, MOST_SHAPES)

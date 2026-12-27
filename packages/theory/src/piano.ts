@@ -68,7 +68,8 @@ function span(pitches: Pitch[]): number {
 }
 
 // Either hand plays a shape no wider than an octave. In a wider one the
-// left hand takes the lowest note and the right hand the rest.
+// left hand takes the lowest note, and more when the rest is still too
+// wide for the right hand.
 function pianoHands(
   pitches: Pitch[],
 ): Pick<PianoShape, 'left' | 'right' | 'hands'> {
@@ -80,9 +81,13 @@ function pianoHands(
       hands: 'either',
     }
   }
-  const upper = pitches.slice(1)
+  const split = pitches.findIndex(
+    (_, i) => i > 0 && span(pitches.slice(i)) <= 12,
+  )
+  const lower = pitches.slice(0, split)
+  const upper = pitches.slice(split)
   return {
-    left: withFingers(pitches.slice(0, 1), [5]),
+    left: withFingers(lower, lower.length > 1 ? fingersFor(lower).left : [5]),
     right: withFingers(upper, fingersFor(upper).right),
     hands: 'both',
   }

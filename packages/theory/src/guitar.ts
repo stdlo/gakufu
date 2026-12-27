@@ -2,7 +2,7 @@
 
 import { midiNumber, STANDARD_GUITAR_TUNING, type Pitch } from '@gakufu/core'
 import guitarChords from '@tombatossals/chords-db/lib/guitar.json' with { type: 'json' }
-import { chordSemitones, parseChord, type Chord } from './chord.ts'
+import { chordSemitones, parseChord, spareTone, type Chord } from './chord.ts'
 import { searchShapes } from './guitarSearch.ts'
 import { modulo, semitoneOf, type PitchClass } from './pitchClass.ts'
 import {
@@ -90,16 +90,15 @@ function noteNames({ tones, bass }: Chord): PitchClass[] {
     : [bass, ...tones]
 }
 
-// Whether a voicing is the chord: its bass at the bottom and nothing
-// missing. A chord of four notes or more may lose its plain fifth, which
-// is the first note a guitarist gives up.
+// Whether a voicing is the chord: its bass at the bottom, and nothing
+// missing but what the chord can spare.
 function isChord({ notes, omits }: Voicing, chord: Chord): boolean {
   const lowest = Math.min(...notes.map(midiNumber))
-  const fifth = modulo(semitoneOf(chord.root) + 7, 12)
+  const spare = spareTone(chord)
   return (
     notes.length >= FEWEST_STRINGS &&
     modulo(lowest, 12) === semitoneOf(chord.bass) &&
-    omits.every((tone) => chord.tones.length > 3 && semitoneOf(tone) === fifth)
+    omits.every((tone) => tone === spare)
   )
 }
 
@@ -170,10 +169,13 @@ export function guitarVoicings(chord: Chord, guitar: Guitar): Voicing[] {
       return voicings.toSorted((a, b) => position(a) - position(b))
     }
   }
-  const wanted = chordSemitones(chord)
-  return searchShapes({ open, wanted, bass: semitoneOf(chord.bass) }).map(
-    (shape) => toVoicing(shape, guitar, noteNames(chord)),
-  )
+  const spare = spareTone(chord)
+  return searchShapes({
+    open,
+    wanted: chordSemitones(chord),
+    spare: spare && semitoneOf(spare),
+    bass: semitoneOf(chord.bass),
+  }).map((shape) => toVoicing(shape, guitar, noteNames(chord)))
 }
 
 // Every place on the neck that sounds a pitch, nearest the nut first.

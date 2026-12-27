@@ -51,6 +51,12 @@ test('each kind of chord is read into its notes, spelled for its root', () => {
     ['E7#9', 'E G# B D F##'],
     ['Db6/9', 'Db F Ab Bb Eb'],
     ['A5', 'A E'],
+    ['C11', 'C E G Bb D F'],
+    ['Cm11', 'C Eb G Bb D F'],
+    ['Cmaj11', 'C E G B D F'],
+    ['C13', 'C E G Bb D A'],
+    ['Cm13', 'C Eb G Bb D A'],
+    ['Cmaj13', 'C E G B D A'],
   ] as const
   for (const [symbol, notes] of chords) {
     const { tones } = parsed(symbol)
@@ -66,6 +72,8 @@ test('other ways to write a chord read as the same chord', () => {
     ['Bm7(b5)', 'Bm7b5'],
     ['G+', 'Gaug'],
     ['F♯°7', 'F#dim7'],
+    ['Co7', 'Cdim7'],
+    ['CΔ7', 'Cmaj7'],
     ['B♭sus', 'Bbsus4'],
     [' Am ', 'Am'],
   ] as const
@@ -121,6 +129,19 @@ test('the spelling of the notes decides the name', () => {
   assert.deepEqual(names('F#4 A#4 C#5'), ['F#'])
   assert.deepEqual(names('Gb4 Bb4 Db5'), ['Gb'])
   assert.deepEqual(names('C4 E4 G#4'), ['Caug', 'Eaug/C', 'G#aug/C'])
+})
+
+test('a seventh is named without its fifth', () => {
+  assert.deepEqual(names('D4 F#4 C5'), ['D7'])
+  assert.deepEqual(names('C4 E4 Bb4'), ['C7'])
+  assert.deepEqual(names('C4 Eb4 Bb4'), ['Cm7'])
+  assert.deepEqual(names('B3 C4 E4'), ['Cmaj7/B'])
+  assert.deepEqual(names('C4 D4 E4 F4'), [])
+})
+
+test('an eleventh is named, but not with its eleventh in the bass', () => {
+  assert.equal(names('C4 E4 G4 Bb4 D5 F5')[0], 'C11')
+  assert.ok(!names('F3 C4 E4 G4 Bb4 D5').includes('C11/F'))
 })
 
 test('one note, a cluster, or nothing has no name', () => {

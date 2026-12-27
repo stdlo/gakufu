@@ -122,6 +122,13 @@ test('a voicing says which note it leaves out', () => {
   assert.deepEqual(open?.omits, [{ step: 'G', alter: 0 }])
 })
 
+test('a tuning with no recorded shapes may go without the fifth too', () => {
+  const found = voicings('C7b9', DADGAD)
+  const [first] = found
+  assert.equal(first && shape(first), 'x 3 2 3 4 2')
+  assert.deepEqual(first?.omits, [{ step: 'G', alter: 0 }])
+})
+
 test('each note of a voicing has its spelling, string, and fret', () => {
   const [first] = voicings('Bb', DROP_D)
   assert.ok(first)

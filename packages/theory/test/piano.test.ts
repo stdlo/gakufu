@@ -59,6 +59,14 @@ test('a shape wider than an octave is shared between the hands', () => {
   assert.equal(written(first.right.map(({ pitch }) => pitch)), 'C5 E5 G5')
 })
 
+test('a thirteenth is split so that neither hand spans over an octave', () => {
+  const [first] = shapes('C13')
+  assert.ok(first)
+  assert.equal(written(first.left.map(({ pitch }) => pitch)), 'C4 E4 G4')
+  assert.equal(fingers(first.left), '5 3 1')
+  assert.equal(written(first.right.map(({ pitch }) => pitch)), 'Bb4 D5 A5')
+})
+
 test('the keyboard starts at F when two octaves from C are too few', () => {
   const start = (symbol: string) =>
     shapes(symbol).map(({ pitches }) => keyboardStart(pitches))
