@@ -12,6 +12,16 @@ export type EngineRun = {
   signal?: AbortSignal
 }
 
+// The engine reads files a stranger made, so it is given none of the
+// service's own settings, its token above all.
+function engineEnvironment(cacheDir: string | undefined): NodeJS.ProcessEnv {
+  const environment = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('OMR_')),
+  )
+  if (cacheDir) environment.XDG_CACHE_HOME = cacheDir
+  return environment
+}
+
 // Resolves to the exit code, or to null when the engine was killed.
 export function runEngine(run: EngineRun): Promise<number | null> {
   const { command, args, cacheDir, onLine, signal } = run
@@ -22,9 +32,7 @@ export function runEngine(run: EngineRun): Promise<number | null> {
       // group of its own that can be killed whole.
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: cacheDir
-        ? { ...process.env, XDG_CACHE_HOME: cacheDir }
-        : process.env,
+      env: engineEnvironment(cacheDir),
     })
     for (const stream of [engine.stdout, engine.stderr]) {
       createInterface({ input: stream }).on('line', (line) => onLine?.(line))
