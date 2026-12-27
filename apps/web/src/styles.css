@@ -97,6 +97,12 @@ button[aria-pressed='true'] {
   flex: none;
 }
 
+/* On a narrow screen the bar scrolls sideways; its buttons keep their
+   size. */
+.bar > * {
+  flex: none;
+}
+
 .bar a {
   color: inherit;
   text-decoration: none;
@@ -113,8 +119,8 @@ button[aria-pressed='true'] {
   max-width: 28ch;
 }
 
-.gap {
-  flex: 1;
+.bar .gap {
+  flex: 1 0 8px;
 }
 
 /* A note from the music font, which sits on its text baseline. */
