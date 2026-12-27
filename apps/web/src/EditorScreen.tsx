@@ -8,6 +8,7 @@ import { SidePanel } from './SidePanel.tsx'
 import {
   commandById,
   commandFor,
+  isOffered,
   type Command,
   type Shell,
 } from './commands.ts'
@@ -113,7 +114,11 @@ export function EditorScreen(props: {
     editLyrics: () => setText('lyrics'),
     editChordSymbol: () => setText('chord'),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
-    openOptions: () => document.getElementById('options')?.showPopover(),
+    openOptions: () => {
+      const options = document.getElementById('options')
+      options?.showPopover()
+      options?.querySelector('input')?.focus()
+    },
     print: () => window.print(),
     goToProblem,
     passMeasure: () => {
@@ -136,6 +141,11 @@ export function EditorScreen(props: {
   }
 
   function run(command: Command, answer = '') {
+    // A command that edits, chosen while viewing, says why it did nothing.
+    if (!isOffered(command, getEditor().mode)) {
+      update(refuseWhileViewing)
+      return
+    }
     const { edit, act } = command
     if (edit) update((editor) => edit(editor, answer))
     act?.(shell)
@@ -144,6 +154,9 @@ export function EditorScreen(props: {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (belongsToControl(event)) return
+      // An open popover has the keyboard: the browser closes it on
+      // Escape, and no key reaches the score behind it.
+      if (document.querySelector(':popover-open')) return
       if (event.key === 'Escape') {
         // Escape steps back: from writing notes to editing, and from
         // editing to viewing.

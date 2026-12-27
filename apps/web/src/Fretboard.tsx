@@ -1,5 +1,6 @@
 import type { TabPosition } from '@gakufu/core'
 
+// The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
 const INLAYS = [3, 5, 7, 9, 12]
 const NUT = 30
@@ -39,12 +40,14 @@ export function Fretboard(props: {
   const strings = tuning.length
   const height = TOP * 2 + (strings - 1) * STRING_GAP
   const stringY = (string: number) => TOP + (string - 1) * STRING_GAP
-  const held = (string: number, fret: number) =>
-    positions.some((p) => p.string === string && p.fret === fret)
+  // A fret is counted from the capo, and drawn where it is on the neck.
+  const frets = Math.max(FRETS, ...positions.map((p) => p.fret + capo))
+  const heldAt = (string: number, place: number) =>
+    positions.find((p) => p.string === string && p.fret + capo === place)
   return (
     <svg
       className="fretboard"
-      viewBox={`0 0 ${fretX(FRETS) + 8} ${height}`}
+      viewBox={`0 0 ${fretX(frets) + 8} ${height}`}
       role="img"
       aria-label={
         positions.length > 0
@@ -53,7 +56,7 @@ export function Fretboard(props: {
           : 'Fretboard: nothing selected'
       }
     >
-      {INLAYS.map((fret) => (
+      {INLAYS.filter((fret) => fret <= frets).map((fret) => (
         <circle
           key={fret}
           className="inlay"
@@ -62,7 +65,7 @@ export function Fretboard(props: {
           r="3"
         />
       ))}
-      {Array.from({ length: FRETS + 1 }, (_, fret) => (
+      {Array.from({ length: frets + 1 }, (_, fret) => (
         <line
           key={fret}
           className={fret === 0 ? 'nut' : 'fret'}
@@ -90,44 +93,41 @@ export function Fretboard(props: {
             <line
               className="string"
               x1={NUT}
-              x2={fretX(FRETS)}
+              x2={fretX(frets)}
               y1={stringY(string)}
               y2={stringY(string)}
             />
             <text className="open" x="4" y={stringY(string) + 4}>
               {NOTE_NAMES[open % 12]}
             </text>
-            {Array.from({ length: FRETS + 1 }, (_, fret) => (
-              <g key={fret}>
-                {onPick && (
-                  <rect
-                    className="pick"
-                    x={fret === 0 ? NUT - 14 : fretX(fret - 1)}
-                    y={stringY(string) - STRING_GAP / 2}
-                    width={fret === 0 ? 14 : FRET_WIDTH}
-                    height={STRING_GAP}
-                    onClick={() => onPick({ string, fret })}
-                  >
-                    <title>{`String ${string}, fret ${fret}`}</title>
-                  </rect>
-                )}
-                {held(string, fret) && (
-                  <g className="held">
-                    <circle
-                      cx={fret === 0 ? NUT - 7 : fretX(fret) - FRET_WIDTH / 2}
-                      cy={stringY(string)}
-                      r="7.5"
-                    />
-                    <text
-                      x={fret === 0 ? NUT - 7 : fretX(fret) - FRET_WIDTH / 2}
-                      y={stringY(string) + 3.5}
+            {Array.from({ length: frets + 1 }, (_, place) => {
+              const held = heldAt(string, place)
+              const x = place === 0 ? NUT - 7 : fretX(place) - FRET_WIDTH / 2
+              return (
+                <g key={place}>
+                  {onPick && place >= capo && (
+                    <rect
+                      className="pick"
+                      x={place === 0 ? NUT - 14 : fretX(place - 1)}
+                      y={stringY(string) - STRING_GAP / 2}
+                      width={place === 0 ? 14 : FRET_WIDTH}
+                      height={STRING_GAP}
+                      onClick={() => onPick({ string, fret: place - capo })}
                     >
-                      {fret}
-                    </text>
-                  </g>
-                )}
-              </g>
-            ))}
+                      <title>{`String ${string}, fret ${place - capo}`}</title>
+                    </rect>
+                  )}
+                  {held && (
+                    <g className="held">
+                      <circle cx={x} cy={stringY(string)} r="7.5" />
+                      <text x={x} y={stringY(string) + 3.5}>
+                        {held.fret}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )
+            })}
           </g>
         )
       })}

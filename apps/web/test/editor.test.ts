@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   eventAt,
   newScore,
+  setLyric,
   setTime,
   voiceAt,
   type EventRef,
@@ -37,6 +38,7 @@ import {
 import {
   insertNotes,
   paste,
+  pickOnNeck,
   setBase,
   tie,
   toggleDot,
@@ -518,9 +520,89 @@ test('editing is turned on and off again, and the selection stays', () => {
   assert.equal(setEditing(moved, false).mode, 'view')
 })
 
-test('how a score is shown can change while viewing, outside undo', () => {
-  const viewing = openScore(type(toggleEntry(blank()), 'G').score)
-  const shown = display(viewing, (score) => ({ ...score, title: 'Shown' }))
-  assert.equal(shown.score.title, 'Shown')
-  assert.deepEqual(shown.past, [])
+test('how a score is shown changes while viewing, and undo does not bring the old look back', () => {
+  let editor = setEditing(
+    openScore(type(toggleEntry(blank()), 'G').score),
+    true,
+  )
+  editor = pitchSteps(editor, 1)
+  editor = display(setEditing(editor, false), (score) => ({
+    ...score,
+    title: 'Shown',
+  }))
+  assert.equal(editor.score.title, 'Shown')
+  const undone = undo(setEditing(editor, true))
+  assert.deepEqual(written(undone.score, 0), [
+    'G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  assert.equal(undone.score.title, 'Shown')
+})
+
+test('undo and cut change nothing while viewing', () => {
+  let editor = setEditing(
+    openScore(type(toggleEntry(blank()), 'G').score),
+    true,
+  )
+  editor = setEditing(pitchSteps(editor, 1), false)
+  assert.equal(undo(editor).score, editor.score)
+  const copied = cut(editor)
+  assert.equal(copied.score, editor.score)
+  assert.equal(copied.clipboard.length, 1)
+})
+
+const A3_ON_THIRD = {
+  step: 'A',
+  alter: 0,
+  octave: 3,
+  string: 3,
+  fret: 2,
+} as const
+const D4_ON_SECOND = {
+  step: 'D',
+  alter: 0,
+  octave: 4,
+  string: 2,
+  fret: 3,
+} as const
+
+function guitar(): Editor {
+  return openScore(
+    newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'guitar',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+  )
+}
+
+test('a note picked on the neck replaces the note a selected chord has on that string', () => {
+  let editor = insertNotes(
+    setBase(select(guitar(), eventOf(0, 0)), 'whole'),
+    [A3_ON_THIRD, D4_ON_SECOND],
+    'guitar',
+  )
+  editor = apply(editor, (score) => setLyric(score, eventOf(0, 0), 1, 'la'))
+  const c4OnSecond = {
+    step: 'C',
+    alter: 0,
+    octave: 4,
+    string: 2,
+    fret: 1,
+  } as const
+  editor = pickOnNeck(editor, c4OnSecond, (note) => note.string === 2)
+  const event = eventAt(editor.score, eventOf(0, 0))
+  assert.deepEqual(event.notes, [A3_ON_THIRD, c4OnSecond])
+  assert.deepEqual(event.duration, { base: 'whole', dots: 0 })
+  assert.deepEqual(event.lyrics, [{ verse: 1, text: 'la' }])
+})
+
+test('a note picked on the neck in note entry is written at the cursor', () => {
+  const editor = pickOnNeck(toggleEntry(guitar()), A3_ON_THIRD, () => false)
+  assert.deepEqual(eventAt(editor.score, eventOf(0, 0)).notes, [A3_ON_THIRD])
+  assert.equal(editor.cursor.tick, 6720)
 })

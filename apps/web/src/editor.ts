@@ -168,6 +168,7 @@ export function refuse(editor: Editor, notice: string): Editor {
 export function undo(editor: Editor): Editor {
   const snapshot = editor.past.at(-1)
   if (!snapshot) return editor
+  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
   return {
     ...editor,
@@ -180,6 +181,7 @@ export function undo(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   const snapshot = editor.future.at(-1)
   if (!snapshot) return editor
+  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
   return {
     ...editor,
@@ -201,7 +203,18 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
 // under its staff. It is not an edit of the music: it works while
 // viewing, and undo doesn't step through it.
 export function display(editor: Editor, show: (score: Score) => Score): Editor {
-  return { ...editor, score: show(editor.score) }
+  // The scores undo and redo hold are shown the same way, so stepping
+  // through them doesn't bring the old look back.
+  const shown = (snapshot: Snapshot) => ({
+    ...snapshot,
+    score: show(snapshot.score),
+  })
+  return {
+    ...editor,
+    score: show(editor.score),
+    past: editor.past.map(shown),
+    future: editor.future.map(shown),
+  }
 }
 
 // Entry mode starts at the selected event; leaving it keeps the

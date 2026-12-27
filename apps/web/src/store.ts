@@ -24,7 +24,9 @@ export function setEditor(editor: Editor | undefined): void {
 
 // Changes the open editor with one of the functions in `editor.ts`.
 export function update(change: (editor: Editor) => Editor): void {
-  setEditor(change(getEditor()))
+  // What the last key press was told is gone before the next one acts.
+  const editor = getEditor()
+  setEditor(change(editor.notice ? { ...editor, notice: undefined } : editor))
 }
 
 export function onChange(listener: () => void): () => void {

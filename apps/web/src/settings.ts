@@ -97,11 +97,23 @@ apply()
 
 // Sets one setting to one of its choices; anything else leaves it be.
 export function chooseSetting(key: keyof Settings, choice: string): void {
-  current = validated({ ...current, [key]: choice })
+  // Read again first, so a choice made in another tab is kept.
+  current = validated({ ...load(), [key]: choice })
   localStorage.setItem(KEY, JSON.stringify(current))
+  changed()
+}
+
+function changed(): void {
   apply()
   for (const listener of listeners) listener()
 }
+
+// A choice made in another tab shows in this one too.
+window.addEventListener('storage', (event) => {
+  if (event.key !== KEY) return
+  current = load()
+  changed()
+})
 
 export function useSettings(): Settings {
   return useSyncExternalStore(

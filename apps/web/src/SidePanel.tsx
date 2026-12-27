@@ -13,15 +13,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChordPanel } from './chords/ChordPanel.tsx'
 import type { Shown } from './chords/shown.ts'
 import { selected, type Editor } from './editor.ts'
-import { insertNotes } from './entry.ts'
+import { insertNotes, pickOnNeck } from './entry.ts'
 import { Fretboard } from './Fretboard.tsx'
-import { audition, soundingNotes } from './playback.ts'
+import { audition, soundingEvents } from './playback.ts'
 import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 const FOLLOW_MS = 150
 
-function sameNotes(a: Note[] | undefined, b: Note[] | undefined): boolean {
+type Group = { part: number; notes: Note[] }
+
+function sameGroups(a: Group[] | undefined, b: Group[] | undefined): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
@@ -46,31 +48,39 @@ export function SidePanel() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
   const editing = useEditor((editor) => editor.mode !== 'view')
-  const [sounding, setSounding] = useState<Note[]>()
+  const [sounding, setSounding] = useState<Group[]>()
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const now = soundingNotes()
-      setSounding((before) => (sameNotes(before, now) ? before : now))
+      const now = soundingEvents()
+      setSounding((before) => (sameGroups(before, now) ? before : now))
     }, FOLLOW_MS)
     return () => window.clearInterval(timer)
   }, [])
 
-  const events = useMemo(
-    () => selected({ score, selection }).map((ref) => eventAt(score, ref)),
-    [score, selection],
-  )
-  const notes = useMemo(
-    () => sounding ?? events.flatMap((event) => event.notes),
-    [sounding, events],
+  // What is shown: each event sounding, or else each selected event,
+  // with the part it belongs to.
+  const groups = useMemo(
+    (): Group[] =>
+      sounding ??
+      selected({ score, selection }).map((ref) => ({
+        part: ref.part,
+        notes: eventAt(score, ref).notes,
+      })),
+    [score, selection, sounding],
   )
   const shown = useMemo((): Shown | undefined => {
-    const symbol = sounding ? undefined : events[0]?.chordSymbol
+    const head = sounding ? undefined : selection?.head
+    const symbol = head && eventAt(score, head).chordSymbol
     if (symbol) return { symbol }
-    return notes.length > 0 ? { pitches: notes } : undefined
-  }, [sounding, events, notes])
+    const pitches = groups.flatMap((group) => group.notes)
+    return pitches.length > 0 ? { pitches } : undefined
+  }, [score, selection, sounding, groups])
 
-  const guitarPart = score.parts.find((part) => part.instrument === 'guitar')
+  const guitarIndex = score.parts.findIndex(
+    (part) => part.instrument === 'guitar',
+  )
+  const guitarPart = score.parts[guitarIndex]
   const guitar = useMemo(
     (): Guitar => ({
       tuning: guitarPart?.tuning ?? STANDARD_GUITAR_TUNING,
@@ -80,13 +90,31 @@ export function SidePanel() {
   )
   const recorder =
     score.parts.find((part) => part.recorder)?.recorder ?? SOPRANO_BAROQUE
+  // The guitar's own notes on its neck, each event fingered by itself as
+  // the tablature under the staff has it.
   const positions = useMemo(
     () =>
-      tabPositions(notes, guitar.tuning, guitar.capo).filter(
-        (position) => position !== undefined,
-      ),
-    [notes, guitar],
+      groups
+        .filter((group) => group.part === guitarIndex)
+        .flatMap((group) =>
+          tabPositions(group.notes, guitar.tuning, guitar.capo),
+        )
+        .filter((position) => position !== undefined),
+    [groups, guitarIndex, guitar],
   )
+
+  function pick(place: TabPosition) {
+    update((editor) => {
+      const head = editor.selection?.head
+      const notes = head ? eventAt(editor.score, head).notes : []
+      const places = tabPositions(notes, guitar.tuning, guitar.capo)
+      return pickOnNeck(
+        editor,
+        noteAt(editor, guitar, place),
+        (note) => places[notes.indexOf(note)]?.string === place.string,
+      )
+    })
+  }
 
   return (
     <aside className="side" aria-label="Fingering and chords">
@@ -97,23 +125,12 @@ export function SidePanel() {
             tuning={guitar.tuning}
             capo={guitar.capo}
             positions={positions}
-            onPick={
-              editing
-                ? (place) =>
-                    update((editor) =>
-                      insertNotes(
-                        editor,
-                        [noteAt(editor, guitar, place)],
-                        'guitar',
-                      ),
-                    )
-                : undefined
-            }
+            onPick={editing ? pick : undefined}
           />
           <p className="detail">
             {editing
-              ? 'The selected notes. Click a string at a fret to write that note.'
-              : 'The selected notes, or the ones sounding as the score plays.'}
+              ? 'The selected guitar notes. Click a string at a fret to put that note there.'
+              : 'The selected guitar notes, or the ones sounding as the score plays.'}
           </p>
         </section>
       )}

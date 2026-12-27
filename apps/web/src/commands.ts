@@ -179,6 +179,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'view',
+    in: 'any',
     title: 'View only, so nothing can change the score',
     key: 'V',
     edit: (editor) => setEditing(editor, false),

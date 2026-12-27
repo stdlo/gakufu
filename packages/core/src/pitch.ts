@@ -47,33 +47,24 @@ function spell(position: number, midi: number): Pitch {
   throw new RangeError(`MIDI note ${midi} can't be written near ${position}`)
 }
 
-const NATURALS: Step[] = [
-  'C',
-  'C',
-  'D',
-  'D',
-  'E',
-  'F',
-  'F',
-  'G',
-  'G',
-  'A',
-  'A',
-  'B',
-]
-const IS_NATURAL = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1]
-
-// The pitch a MIDI note is written as in a key: a note between two
-// naturals is a sharp in a key with sharps, and a flat otherwise.
+// The pitch a MIDI note is written as in a key: the key's own note for
+// it when it has one (E sharp in F sharp major), a natural when it is
+// one, and otherwise a sharp, or a flat in a key with flats.
 export function pitchFromMidi(midi: number, key: KeySignature): Pitch {
   const pitchClass = ((midi % 12) + 12) % 12
-  const octave = Math.floor(midi / 12) - 1
-  const below = NATURALS[pitchClass]
-  if (!below) throw new RangeError(`No pitch for MIDI note ${midi}`)
-  if (IS_NATURAL[pitchClass]) return { step: below, alter: 0, octave }
-  if (key.fifths > 0) return { step: below, alter: 1, octave }
-  const above = NATURALS[pitchClass + 1] ?? 'C'
-  return { step: above, alter: -1, octave }
+  const spelled = (step: Step, alter: Alter): Pitch | undefined => {
+    const semitones = STEP_SEMITONES[step] + alter
+    if ((((semitones - pitchClass) % 12) + 12) % 12 !== 0) return undefined
+    return { step, alter, octave: (midi - semitones) / 12 - 1 }
+  }
+  const alters: Alter[] = key.fifths < 0 ? [0, -1] : [0, 1]
+  const candidates = [
+    ...STEPS.map((step) => spelled(step, keyAlter(key, step))),
+    ...alters.flatMap((alter) => STEPS.map((step) => spelled(step, alter))),
+  ]
+  const pitch = candidates.find((candidate) => candidate !== undefined)
+  if (!pitch) throw new RangeError(`No pitch for MIDI note ${midi}`)
+  return pitch
 }
 
 // The sharp or flat a key signature puts on a step.

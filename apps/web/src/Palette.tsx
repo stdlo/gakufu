@@ -7,7 +7,8 @@ function matches(command: Command, words: string[]): boolean {
   return words.every((word) => title.includes(word))
 }
 
-// Every command the current mode offers, searched by typing. A command that needs a value asks
+// Every command, searched by typing. One the current mode doesn't offer
+// says so, and choosing it explains instead of running. A command that needs a value asks
 // for it in the same box.
 export function Palette(props: {
   mode: Editor['mode']
@@ -18,10 +19,14 @@ export function Palette(props: {
   const [index, setIndex] = useState(0)
   const [asking, setAsking] = useState<Command>()
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  // While viewing, the commands that edit are listed too, so a search for
+  // one finds it and says what it needs.
   const found = asking
     ? []
     : COMMANDS.filter(
-        (command) => isOffered(command, props.mode) && matches(command, words),
+        (command) =>
+          (isOffered(command, props.mode) || command.in === undefined) &&
+          matches(command, words),
       )
   const chosen = found[Math.min(index, found.length - 1)]
 
@@ -85,8 +90,12 @@ export function Palette(props: {
             onClick={() => run(command)}
           >
             <span>{command.title}</span>
-            {command.key && (
-              <kbd>{command.key === ' ' ? 'Space' : command.key}</kbd>
+            {isOffered(command, props.mode) ? (
+              command.key && (
+                <kbd>{command.key === ' ' ? 'Space' : command.key}</kbd>
+              )
+            ) : (
+              <kbd>while editing</kbd>
             )}
           </li>
         ))}

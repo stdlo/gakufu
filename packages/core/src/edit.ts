@@ -191,6 +191,15 @@ export function addNote(score: Score, ref: EventRef, added: Note): Score {
   })
 }
 
+// Gives an event these notes in place of its own, lowest first. Its
+// length, its lyrics, and its marks stay.
+export function setNotes(score: Score, ref: EventRef, notes: Note[]): Score {
+  return repitchEvents(score, [ref], (event) => {
+    event.notes = notes.map((note) => ({ ...note }))
+    sortLowToHigh(event.notes)
+  })
+}
+
 // Ties each note of an event to the same pitch in the event after it,
 // or unties them when they are tied. Returns the score unchanged when
 // the next event has none of its pitches.

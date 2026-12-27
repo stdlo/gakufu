@@ -1,4 +1,4 @@
-import type { DurationBase } from '@gakufu/core'
+import { eventAt, type DurationBase } from '@gakufu/core'
 import { commandById, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
@@ -23,7 +23,14 @@ function hint(command: Command): string {
   return key ? `${command.title} (${key})` : command.title
 }
 
-// A button that runs one command. It takes its name and its key from
+// Keeps a click from leaving the focus on a bar's button, where the next
+// Space, meant to play, would press the button again. The button is
+// still reached and pressed from the keyboard.
+function keepFocus(event: React.PointerEvent): void {
+  event.preventDefault()
+}
+
+// A button that runs one command. It takes its hint and its key from
 // the command, so the bar and the command list never disagree.
 function Tool(props: {
   id: string
@@ -31,7 +38,11 @@ function Tool(props: {
   icon?: IconName
   // A character of the music font to show.
   glyph?: string
+  // Words on the button, which are then its name.
   text?: string
+  // A symbol on the button, which is named by its command or by `label`.
+  symbol?: string
+  label?: string
   pressed?: boolean
   disabled?: boolean
 }) {
@@ -39,14 +50,16 @@ function Tool(props: {
   return (
     <button
       className={props.glyph ? 'tool glyph' : 'tool'}
-      aria-label={command.title}
+      aria-label={props.text ? undefined : (props.label ?? command.title)}
       aria-pressed={props.pressed}
       disabled={props.disabled}
       title={hint(command)}
+      onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >
       {props.icon && <Icon name={props.icon} />}
       {props.glyph}
+      {props.symbol}
       {props.text && <span>{props.text}</span>}
     </button>
   )
@@ -81,22 +94,29 @@ export function TopBar(props: {
         <button
           aria-pressed={viewing}
           title={hint(commandById('view'))}
+          onPointerDown={keepFocus}
           onClick={() => run(commandById('view'))}
         >
           <Icon name="eye" />
-          View
+          <span>View</span>
         </button>
         <button
           aria-pressed={!viewing}
           title={hint(commandById('edit'))}
-          onClick={() => run(commandById('edit'))}
+          onPointerDown={keepFocus}
+          onClick={() => viewing && run(commandById('edit'))}
         >
           <Icon name="pencil" />
-          Edit
+          <span>Edit</span>
         </button>
       </div>
       <span className="gap" />
-      <Tool id="play" run={run} icon={props.playing ? 'pause' : 'play'} />
+      <Tool
+        id="play"
+        run={run}
+        icon={props.playing ? 'pause' : 'play'}
+        label={props.playing ? 'Pause' : 'Play'}
+      />
       <select
         aria-label="Playback speed"
         title="Playback speed"
@@ -137,7 +157,16 @@ export function TopBar(props: {
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const entering = useEditor((editor) => editor.mode === 'entry')
-  const duration = useEditor((editor) => editor.duration)
+  // The length shown pressed: the selected note's own, or in note entry
+  // the one the next note gets.
+  const duration = useEditor((editor) => {
+    const only =
+      editor.mode === 'select' &&
+      editor.selection?.anchor === editor.selection?.head
+        ? editor.selection?.head
+        : undefined
+    return only ? eventAt(editor.score, only).duration : editor.duration
+  })
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
   const voice = useEditor((editor) =>
@@ -170,24 +199,24 @@ export function EditBar(props: { run: Run }) {
             pressed={duration.base === base}
           />
         ))}
-        <Tool id="dot" run={run} text="•" pressed={duration.dots > 0} />
+        <Tool id="dot" run={run} symbol="•" pressed={duration.dots > 0} />
         <Tool
           id="triplet"
           run={run}
-          text="3"
+          symbol="3"
           pressed={duration.tuplet !== undefined}
         />
-        <Tool id="rest" run={run} glyph={'\uE4E5'} />
+        <Tool id="rest" run={run} glyph={'\uE4E5'} disabled={!entering} />
       </div>
       <div className="group">
-        <Tool id="sharpen" run={run} text="♯" />
-        <Tool id="flatten" run={run} text="♭" />
+        <Tool id="sharpen" run={run} symbol="♯" />
+        <Tool id="flatten" run={run} symbol="♭" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
       </div>
       <div className="group segmented" role="group" aria-label="Voice">
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
-        <Tool id="voice2" run={run} text="2" pressed={voice === 1} />
+        <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
       <div className="group">
         <Tool id="lyrics" run={run} text="Lyrics" />

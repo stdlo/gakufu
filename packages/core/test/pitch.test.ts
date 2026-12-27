@@ -152,10 +152,18 @@ test('a key with sharps moved down a semitone stays in sharps', () => {
   })
 })
 
-test('a MIDI note is spelled with a sharp in sharp keys and a flat otherwise', () => {
+test('a MIDI note is spelled as its key has it, or else sharp, or flat in flat keys', () => {
   assert.deepEqual(pitchFromMidi(60, C_MAJOR), pitch('C', 0, 4))
+  assert.deepEqual(pitchFromMidi(68, C_MAJOR), pitch('G', 1, 4))
   assert.deepEqual(pitchFromMidi(66, D_MAJOR), pitch('F', 1, 4))
   assert.deepEqual(pitchFromMidi(66, E_FLAT_MAJOR), pitch('G', -1, 4))
-  assert.deepEqual(pitchFromMidi(70, C_MAJOR), pitch('B', -1, 4))
+  assert.deepEqual(pitchFromMidi(63, E_FLAT_MAJOR), pitch('E', -1, 4))
   assert.deepEqual(pitchFromMidi(40, C_MAJOR), pitch('E', 0, 2))
+})
+
+test('a key with E sharp or C flat spells those notes its own way', () => {
+  const fSharpMajor: KeySignature = { fifths: 6, mode: 'major' }
+  const gFlatMajor: KeySignature = { fifths: -6, mode: 'major' }
+  assert.deepEqual(pitchFromMidi(65, fSharpMajor), pitch('E', 1, 4))
+  assert.deepEqual(pitchFromMidi(71, gFlatMajor), pitch('C', -1, 5))
 })

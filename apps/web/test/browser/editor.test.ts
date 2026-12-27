@@ -237,3 +237,79 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   assert.ok(stavesWithout.length < stavesWithTab.length * 0.8)
   assert.deepEqual(errors, [])
 })
+
+test('a click on the neck while editing moves the selected note along its string', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  await page.keyboard.press('e')
+  const neck = page.getByRole('img', { name: /^Fretboard/ })
+  await neck.locator('rect.pick:has(title:text-is("String 5, fret 3"))').click()
+  assert.equal(
+    await neck.getAttribute('aria-label'),
+    'Fretboard: string 5 fret 3',
+  )
+  const score = await savedScore(page, 'Study in A minor')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
+    { step: 'C', alter: 0, octave: 3, string: 5, fret: 3 },
+  ])
+  assert.equal(firstVoice(score, 0)?.[0]?.duration.base, 'eighth')
+  assert.deepEqual(errors, [])
+})
+
+test('escape steps from writing notes to editing to viewing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const hints = page.locator('.status .hints')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  assert.match((await hints.textContent()) ?? '', /^Writing notes/)
+  await page.keyboard.press('Escape')
+  assert.match((await hints.textContent()) ?? '', /^Editing/)
+  await page.keyboard.press('Escape')
+  assert.match((await hints.textContent()) ?? '', /^Viewing/)
+  assert.deepEqual(errors, [])
+})
+
+test('space plays after a bar button was clicked, instead of pressing it again', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowUp')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the command list while viewing finds an editing command and says what it needs', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('Control+k')
+  await page
+    .getByRole('combobox', { name: 'Search commands' })
+    .fill('transpose up 2')
+  const option = page.getByRole('option', { name: /Transpose up 2 semitones/ })
+  assert.match((await option.textContent()) ?? '', /while editing$/)
+  await page.keyboard.press('Enter')
+  await page.getByText('Viewing only: press E to edit.').waitFor()
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(score.measures[0]?.key, { fifths: 0, mode: 'major' })
+  assert.deepEqual(errors, [])
+})
+
+test('stored settings that are not choices fall back to the defaults', async () => {
+  const { page, errors } = await openApp()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'gakufu.settings',
+      JSON.stringify({ accent: 'chartreuse', theme: 7, density: 'compact' }),
+    ),
+  )
+  await page.reload()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...document.documentElement.dataset })),
+    { accent: 'blue', paper: 'white', density: 'compact' },
+  )
+  assert.deepEqual(errors, [])
+})

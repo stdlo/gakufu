@@ -237,6 +237,12 @@ button[aria-pressed='true'] {
   white-space: nowrap;
 }
 
+/* The title gives way before the controls do. */
+.bar > .score-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .score-name h1 {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -527,6 +533,17 @@ button[aria-pressed='true'] {
     flex-direction: column;
   }
 
+  /* The top bar keeps to icons, so all of it fits a phone. */
+  .score-name span,
+  .bar.top .tool span,
+  .bar.top .segmented span {
+    display: none;
+  }
+
+  .bar.top select {
+    padding: 0 4px;
+  }
+
   .source {
     flex: 0 0 38%;
     border-right: none;
@@ -735,6 +752,12 @@ kbd {
     display: none;
   }
 
+  /* Paper is white and ink black, whatever the screen's theme. */
+  :root {
+    color-scheme: light !important;
+    --paper: #fff;
+  }
+
   body {
     background: #fff;
   }
@@ -756,7 +779,7 @@ kbd {
     break-inside: avoid;
   }
 
-  .systems svg {
+  :root[data-dark] .systems svg {
     filter: none;
   }
 }

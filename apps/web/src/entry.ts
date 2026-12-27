@@ -14,6 +14,7 @@ import {
   nextEvent,
   pitchAtStaffLine,
   setDuration,
+  setNotes,
   staffMeasureAt,
   tiedChain,
   toggleTie,
@@ -191,6 +192,25 @@ export function insertNotes(
     { ...editor, cursor: { ...there, tick } },
     { duration: editor.duration, notes: notes.map((note) => ({ ...note })) },
   )
+}
+
+// Puts a note picked on a guitar's neck into the score. In note entry
+// it is written at the cursor like a typed note. Otherwise it goes into
+// the selected event, in place of the note that event has on the same
+// string, so a fingering can be changed without retyping the event.
+export function pickOnNeck(
+  editor: Editor,
+  picked: Note,
+  onSameString: (note: Note) => boolean,
+): Editor {
+  const head = editor.selection?.head
+  if (editor.mode === 'entry' || !head) {
+    return insertNotes(editor, [picked], 'guitar')
+  }
+  const kept = eventAt(editor.score, head).notes.filter(
+    (note) => !onSameString(note),
+  )
+  return commit(editor, setNotes(editor.score, head, [...kept, picked]), {})
 }
 
 export function typeRest(editor: Editor): Editor {

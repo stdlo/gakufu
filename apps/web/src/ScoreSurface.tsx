@@ -223,7 +223,7 @@ export function ScoreSurface(props: {
     // Dragging with the button down selects a run of notes in the voice
     // the drag started in.
     const anchor = editor.selection?.anchor
-    if (editor.mode === 'select' && event.buttons === 1 && hit && anchor) {
+    if (editor.mode !== 'entry' && event.buttons === 1 && hit && anchor) {
       const to = refAt(hit, anchor.voice)
       if (to) update((current) => select(current, to, true))
     }

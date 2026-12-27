@@ -144,7 +144,10 @@ export function copy(editor: Editor): Editor {
 }
 
 export function cut(editor: Editor): Editor {
-  return remove({ ...copy(editor), mode: 'select' })
+  // Out of entry mode first, where delete takes back the note before the
+  // cursor instead of the selection. While viewing it only copies.
+  const copied = copy(editor)
+  return editor.mode === 'view' ? copied : remove({ ...copied, mode: 'select' })
 }
 
 // Adds an empty measure before the selected one, or after it.
