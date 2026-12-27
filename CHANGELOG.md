@@ -14,5 +14,7 @@
 - Scores open for viewing, where nothing changes them, with an Edit switch, undo and redo buttons, and a bar of note lengths and marks while editing.
 - Options for how the app looks: theme, colour, paper, the size of the music and of the buttons, measure numbers, and key hints.
 - On a guitar score, the neck beside the score with each note's string and fret, and tablature under the staff that can be hidden.
+- Saving a copy of a score as a Gakufu file, and opening one, to back scores up and move them between browsers.
+- The app is published with GitHub Pages on every push to `main`.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.

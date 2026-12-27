@@ -9,7 +9,7 @@ It writes new scores from the keyboard, imports MusicXML and PDFs of sheet music
 Node comes from `.node-version` and pnpm from `packageManager` in `package.json`.
 
 - `pnpm install` installs everything.
-- `pnpm --filter @gakufu/web dev` runs the app; `pnpm --filter @gakufu/web build` builds it into `apps/web/dist`.
+- `pnpm --filter @gakufu/web dev` runs the app; `pnpm --filter @gakufu/web build` builds it into `apps/web/dist`. The build is plain files with relative addresses, so it runs from any folder of any web server.
 - `pnpm test` runs the unit tests with Node's test runner.
 - `pnpm test:browser` runs the tests that drive the app in Chromium; set `CHROMIUM_PATH` to use your own Chromium.
 - `pnpm typecheck` type-checks every package.
@@ -29,7 +29,9 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 - `Ctrl+K`, then "Export MusicXML", writes the score for another program. It carries everything but the recorder's fingering system, which MusicXML has no place for.
 - A measure whose notes don't add up to its time signature gets a red bar over it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
 
-Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. MusicXML is how a score gets in and out.
+Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. `Ctrl+S` saves a copy of the open score as a Gakufu file, which "Open a file" in the library opens again, there or in another browser; the same button opens MusicXML from another program.
+
+Every push to `main` publishes the app with GitHub Pages, where it runs like anywhere else, except that reading a PDF needs the import service reachable over HTTPS.
 
 ## Layout
 

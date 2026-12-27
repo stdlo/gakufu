@@ -313,3 +313,26 @@ test('stored settings that are not choices fall back to the defaults', async () 
   )
   assert.deepEqual(errors, [])
 })
+
+test('a score saved as a Gakufu file opens again as a second score', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Kept')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a']) await page.keyboard.press(key)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ])
+  assert.equal(download.suggestedFilename(), 'Kept.gakufu')
+  const file = await download.path()
+
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const kept = page.getByRole('link', { name: /^Kept/ })
+  await kept.first().waitFor()
+  assert.equal(await kept.count(), 2)
+  assert.deepEqual(errors, [])
+})

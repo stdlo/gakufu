@@ -4,8 +4,10 @@ import {
   newScore,
   odeToJoy,
   readMxl,
+  scoreFromFile,
   type ImportReport,
   type Instrument,
+  type Score,
 } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { deleteScore, listScores, newId, saveScore, type Stored } from './db.ts'
@@ -37,11 +39,19 @@ function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
-async function readFile(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  // A compressed file is a zip archive, which starts with "PK".
+// What a chosen file holds: a Gakufu file is JSON, a compressed
+// MusicXML file is a zip archive, which starts with "PK", and anything
+// else is read as MusicXML.
+function readScore(bytes: Uint8Array): {
+  score: Score
+  report: ImportReport | undefined
+} {
   const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
-  return zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
+  const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
+  if (!zipped && text.trimStart().startsWith('{')) {
+    return { score: scoreFromFile(text, newId()), report: undefined }
+  }
+  return importMusicXml(text, newId())
 }
 
 export function Library(props: {
@@ -72,17 +82,19 @@ export function Library(props: {
       )
   }, [])
 
-  async function importFile(file: File | undefined) {
+  async function openFile(file: File | undefined) {
     if (!file) return
     try {
-      const { score, report } = importMusicXml(await readFile(file), newId())
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const { score, report } = readScore(bytes)
       const fallback = file.name.replace(/\.[^.]+$/, '')
       const titled = score.title.trim() ? score : { ...score, title: fallback }
       await saveScore(titled)
-      props.onImported(titled.id, report)
+      if (report) props.onImported(titled.id, report)
+      else open(titled.id)
     } catch (error) {
       setProblem(
-        `${file.name} could not be imported: ` +
+        `${file.name} could not be opened: ` +
           (error instanceof Error ? error.message : String(error)),
       )
     }
@@ -127,16 +139,19 @@ export function Library(props: {
         >
           New score
         </button>
-        <button onClick={() => filePicker.current?.click()}>
-          Import MusicXML
+        <button
+          onClick={() => filePicker.current?.click()}
+          title="A Gakufu file, or MusicXML from another program"
+        >
+          Open a file
         </button>
         <input
           ref={filePicker}
           type="file"
-          accept=".musicxml,.xml,.mxl"
+          accept=".gakufu,.musicxml,.xml,.mxl"
           hidden
           onChange={(event) => {
-            void importFile(event.target.files?.[0])
+            void openFile(event.target.files?.[0])
             event.target.value = ''
           }}
         />

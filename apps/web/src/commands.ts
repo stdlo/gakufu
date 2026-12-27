@@ -69,6 +69,7 @@ export type Shell = {
   toggleSource: () => void
   detachSource: () => void
   exportMusicXml: () => void
+  saveCopy: () => void
   closeScore: () => void
 }
 
@@ -477,6 +478,12 @@ export const COMMANDS: Command[] = [
   {
     title: 'Original pages: remove them from this score',
     act: (shell) => shell.detachSource(),
+  },
+  {
+    in: 'any',
+    title: 'Save a copy as a Gakufu file',
+    key: 'Ctrl+S',
+    act: (shell) => shell.saveCopy(),
   },
   {
     in: 'any',

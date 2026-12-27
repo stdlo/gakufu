@@ -1,4 +1,4 @@
-import { exportMusicXml, type ImportReport } from '@gakufu/core'
+import { exportMusicXml, scoreToFile, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, StatusLine, TopBar } from './Bars.tsx'
@@ -31,8 +31,8 @@ import {
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/xml' }))
+function download(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const link = document.createElement('a')
   link.href = url
   link.download = name
@@ -133,7 +133,15 @@ export function EditorScreen(props: {
     detachSource: () => void detachSource(),
     exportMusicXml: () => {
       const { score } = getEditor()
-      download(`${score.title}.musicxml`, exportMusicXml(score))
+      download(
+        `${score.title}.musicxml`,
+        exportMusicXml(score),
+        'application/xml',
+      )
+    },
+    saveCopy: () => {
+      const { score } = getEditor()
+      download(`${score.title}.gakufu`, scoreToFile(score), 'application/json')
     },
     closeScore: () => {
       location.hash = '#/'
