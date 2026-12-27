@@ -22,9 +22,10 @@ Everything is on the keyboard, and `Ctrl+K` lists every command with its key.
 - `N` turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
 - `Up` and `Down` move the selected notes a step in the key, with `Ctrl` an octave; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
 - `L` types lyrics under the selected note: a space goes to the next note, a hyphen carries the word on, and `Down` starts the next verse. `K` types a chord symbol.
-- Transposing, keys, times, clefs, tempo, repeats, endings, and dynamics are commands in `Ctrl+K`. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
+- Transposing, keys, times, clefs, tempo, repeats, endings, a pickup measure, and dynamics are commands in `Ctrl+K`. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
 - `P` opens the chord panel: the chord symbol at the selection, or the selected notes, as guitar shapes, piano keys, and recorder fingerings, each of which can be heard or put into the score. It follows the music while it plays, and has its own box to look a chord up.
 - `Space` plays from the selected note.
+- `Ctrl+K`, then "Export MusicXML", writes the score for another program. It carries everything but the recorder's fingering system, which MusicXML has no place for.
 - A measure whose notes don't add up to its time signature gets a red bar over it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
 
 ## Layout
