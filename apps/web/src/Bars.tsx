@@ -120,6 +120,7 @@ export function TopBar(props: {
       <label className="speed" title="How fast the score plays">
         <span>Speed</span>
         <select
+          aria-label="Playback speed"
           defaultValue="1"
           onChange={(event) => {
             setSpeed(Number(event.target.value))

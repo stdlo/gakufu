@@ -28,6 +28,17 @@ export const HOME_CLEFS: Record<Instrument, Clef[]> = {
   guitar: ['treble8vb'],
 }
 
+// What a new part for an instrument starts with besides its staves: a
+// guitar in standard tuning, a soprano recorder in baroque fingering.
+export function newPartSettings(
+  instrument: Instrument,
+): Pick<Part, 'tuning' | 'recorder'> {
+  if (instrument === 'guitar') return { tuning: [...STANDARD_GUITAR_TUNING] }
+  return instrument === 'recorder'
+    ? { recorder: { size: 'soprano', system: 'baroque' } }
+    : {}
+}
+
 export function newScore(options: {
   id: string
   title: string
@@ -45,12 +56,7 @@ export function newScore(options: {
       ),
     })),
   }
-  if (options.instrument === 'guitar') {
-    part.tuning = [...STANDARD_GUITAR_TUNING]
-  }
-  if (options.instrument === 'recorder') {
-    part.recorder = { size: 'soprano', system: 'baroque' }
-  }
+  Object.assign(part, newPartSettings(options.instrument))
   return {
     id: options.id,
     schemaVersion: SCHEMA_VERSION,
@@ -132,7 +138,8 @@ function reach<T>(values: T[], from: number, same: (a: T, b: T) => boolean) {
   return end
 }
 
-function isEmpty(measure: StaffMeasure): boolean {
+// Whether a staff's measure holds only rests with nothing marked on them.
+export function isEmpty(measure: StaffMeasure): boolean {
   return measure.voices.every((voice) =>
     voice.events.every(
       (event) =>

@@ -2,35 +2,37 @@
 // recorder.
 
 import { produce } from 'immer'
-import { HOME_CLEFS } from './measures.ts'
+import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
-  STANDARD_GUITAR_TUNING,
   type Clef,
   type Instrument,
+  type Note,
   type Part,
   type Score,
   type Staff,
 } from './model.ts'
+import { CLEF_SOUNDS } from './staff.ts'
 import { splitSpan, voiceTicks } from './ticks.ts'
 import { emptyStaffMeasure, rest } from './write.ts'
 
-// How many octaves above a plain treble clef's reading a treble clef's
-// notes sound. Other clefs have no entry.
-const TREBLE_SOUNDS: Partial<Record<Clef, number>> = {
-  treble8vb: -1,
-  treble: 0,
-  treble8va: 1,
-}
-
 // Why a part can't become another instrument's.
-export type InstrumentRefusal = 'lower staff has notes' | 'clef changes'
+export type InstrumentRefusal =
+  | 'lower staff is in use'
+  | 'clef changes'
+  | 'bass clef'
+  | 'out of range'
+
+// The octaves a note can be written in.
+const LOWEST_OCTAVE = 0
+const HIGHEST_OCTAVE = 9
 
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
 // octave below a plain treble clef, a soprano recorder an octave above.
 // A piano part gains an empty lower staff, and gives its lower staff up
-// only when that holds no notes. A part whose staff changes clef along
-// the way has no one octave to move by, and is refused too.
+// only when nothing is written there. A recorder or guitar part is not
+// written in the bass clef, and a part whose staff changes clef along
+// the way has no one octave to move by, so both are refused.
 export function setInstrument(
   score: Score,
   partIndex: number,
@@ -42,39 +44,36 @@ export function setInstrument(
   const [upper, ...lower] = part.staves
   const [home] = HOME_CLEFS[instrument]
   if (!upper || !home) throw new RangeError(`Part ${partIndex} has no staff`)
-  if (instrument !== 'piano' && lower.some(hasNotes)) {
-    return 'lower staff has notes'
+  if (instrument !== 'piano') {
+    const isInUse = lower.some((staff) => !staff.measures.every(isEmpty))
+    if (isInUse) return 'lower staff is in use'
+    if (upper.measures.some(({ clef }) => clef === 'bass')) return 'bass clef'
   }
-  const moves = new Set(upper.measures.map(({ clef }) => octavesTo(home, clef)))
+  const moves = new Set(
+    upper.measures.map(({ clef }) =>
+      clef === 'bass' ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[clef],
+    ),
+  )
   const [octaves = 0] = moves
   if (moves.size > 1) return 'clef changes'
+  if (!staysInRange(upper, octaves)) return 'out of range'
   return produce(score, (draft) => {
     const changed = draft.parts[partIndex]
     const staff = changed?.staves[0]
     if (!changed || !staff) return
-    for (const measure of staff.measures) {
-      if (TREBLE_SOUNDS[measure.clef] !== undefined) measure.clef = home
-      for (const voice of measure.voices) {
-        for (const event of voice.events) {
-          for (const note of event.notes) {
-            note.octave += octaves
-            // A string and fret are a guitar's, and a new guitar part's
-            // are worked out from its tuning.
-            delete note.string
-            delete note.fret
-          }
-        }
-      }
+    moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
+    for (const note of notesOf(staff)) {
+      // A string and fret are a guitar's, and a new guitar part's are
+      // worked out from its tuning.
+      delete note.string
+      delete note.fret
     }
     changed.instrument = instrument
     delete changed.tuning
     delete changed.capo
     delete changed.showTab
     delete changed.recorder
-    if (instrument === 'guitar') changed.tuning = [...STANDARD_GUITAR_TUNING]
-    if (instrument === 'recorder') {
-      changed.recorder = { size: 'soprano', system: 'baroque' }
-    }
+    Object.assign(changed, newPartSettings(instrument))
     changed.staves =
       instrument === 'piano'
         ? [staff, changed.staves[1] ?? emptyBassStaff(draft, staff)]
@@ -82,19 +81,30 @@ export function setInstrument(
   })
 }
 
-function hasNotes(staff: Staff): boolean {
-  return staff.measures.some((measure) =>
-    measure.voices.some((voice) =>
-      voice.events.some((event) => event.notes.length > 0),
+function notesOf(staff: Staff): Note[] {
+  return staff.measures.flatMap((measure) =>
+    measure.voices.flatMap((voice) =>
+      voice.events.flatMap((event) => event.notes),
     ),
   )
 }
 
-// How many octaves the notes under `clef` move for the page to read the
-// same under the treble clef `home`. Notes under another clef stay.
-function octavesTo(home: Clef, clef: Clef): number {
-  const from = TREBLE_SOUNDS[clef]
-  return from === undefined ? 0 : (TREBLE_SOUNDS[home] ?? 0) - from
+function staysInRange(staff: Staff, octaves: number): boolean {
+  return notesOf(staff).every(
+    ({ octave }) =>
+      octave + octaves >= LOWEST_OCTAVE && octave + octaves <= HIGHEST_OCTAVE,
+  )
+}
+
+// Moves every note of a staff by octaves, and gives each measure the
+// clef `clefFor` makes of its own.
+function moveOctaves(
+  staff: Staff,
+  octaves: number,
+  clefFor: (clef: Clef) => Clef,
+): void {
+  for (const measure of staff.measures) measure.clef = clefFor(measure.clef)
+  for (const note of notesOf(staff)) note.octave += octaves
 }
 
 // A staff of rests in the bass clef beside `upper`. A pickup measure is
@@ -159,15 +169,6 @@ export function setRecorderSize(
     if (!changed?.recorder) return
     changed.recorder.size = size
     if (octaves === 0) return
-    for (const staff of changed.staves) {
-      for (const measure of staff.measures) {
-        measure.clef = to
-        for (const voice of measure.voices) {
-          for (const event of voice.events) {
-            for (const note of event.notes) note.octave += octaves
-          }
-        }
-      }
-    }
+    for (const staff of changed.staves) moveOctaves(staff, octaves, () => to)
   })
 }

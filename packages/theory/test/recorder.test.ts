@@ -110,12 +110,18 @@ test('a note off either end gets the nearest octave that is on it', () => {
   assert.deepEqual(offered('G#6', ALTO), ['too high', 'G#5'])
 })
 
-test('a soprano reads a plain treble staff an octave up, and no other', () => {
+test('a recorder plays what its player reads on each staff', () => {
   const sounded = (note: string, recorder: Recorder, clef: Clef) =>
     name(soundedOnRecorder(pitch(note), recorder, clef))
   assert.equal(sounded('C4', SOPRANO, 'treble'), 'C5')
   assert.equal(sounded('C5', SOPRANO, 'treble8va'), 'C5')
   assert.equal(sounded('F4', ALTO, 'treble'), 'F4')
+  // A guitar's staff shows its notes an octave above where they sound.
+  assert.equal(sounded('C4', SOPRANO, 'treble8vb'), 'C6')
+  assert.equal(sounded('C4', ALTO, 'treble8vb'), 'C5')
+  // An alto reading a soprano's page plays an octave below the soprano.
+  assert.equal(sounded('C6', ALTO, 'treble8va'), 'C5')
+  assert.equal(sounded('C3', SOPRANO, 'bass'), 'C3')
 })
 
 test('a note the German chart leaves out is not filled in', () => {

@@ -91,6 +91,47 @@ export async function saveScore(score: Score): Promise<void> {
   await run('scores', 'readwrite', (store) => store.put(stored))
 }
 
+// What a stored score was and what it was changed to.
+export type Change = { before: Score; after: Score }
+
+// Changes a stored score in one transaction, so nothing another tab
+// saved between the read and the write is lost. It resolves with the
+// change, or with undefined when the score is no longer there. When
+// `change` throws, the score is left as it was and the error passed on.
+export async function changeScore(
+  id: string,
+  change: (score: Score) => Score,
+): Promise<Change | undefined> {
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('scores', 'readwrite')
+    const store = transaction.objectStore('scores')
+    const read: IDBRequest<Stored | undefined> = store.get(id)
+    let made: Change | undefined
+    read.onsuccess = () => {
+      const before = read.result?.score
+      if (!before) return
+      try {
+        const after = change(before)
+        const stored: Stored = {
+          id,
+          title: after.title,
+          updated: Date.now(),
+          score: after,
+        }
+        store.put(stored)
+        made = { before, after }
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)))
+        transaction.abort()
+      }
+    }
+    transaction.oncomplete = () => resolve(made)
+    transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 export async function deleteScore(id: string): Promise<void> {
   await run('scores', 'readwrite', (store) => store.delete(id))
   await deleteSource(id)

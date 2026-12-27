@@ -1,6 +1,7 @@
 // Which holes to cover for a note on a recorder.
 
 import {
+  CLEF_SOUNDS,
   midiNumber,
   parsePitchClass,
   type Clef,
@@ -129,16 +130,18 @@ export function recorderArpeggio(chord: Chord, { size }: Recorder): Pitch[] {
   return pitches.map((pitch) => moveOctaves(pitch, start.octave - bass.octave))
 }
 
-// The pitch a recorder sounds for a note read from a staff. A soprano
-// sounds an octave above written music, so on a plain treble staff the
-// note it plays is an octave above the one stored. On a staff with the
-// soprano's own octave clef the stored pitch already is the sounding
-// one, and an alto plays what is written.
+// The pitch a recorder sounds for a note its player reads from a staff.
+// The staff shows a note an octave away from its sound under an octave
+// clef, and a soprano sounds an octave above what it reads, so a soprano
+// plays a plain treble staff an octave up, its own clef as stored, and a
+// guitar's staff two octaves up. Nobody reads a bass staff on these
+// recorders, so its notes stay where they sound.
 export function soundedOnRecorder(
   pitch: Pitch,
   recorder: Recorder,
   clef: Clef,
 ): Pitch {
-  const readsOctaveUp = recorder.size === 'soprano' && clef === 'treble'
-  return readsOctaveUp ? { ...pitch, octave: pitch.octave + 1 } : pitch
+  if (clef === 'bass') return pitch
+  const sounds = recorder.size === 'soprano' ? 1 : 0
+  return { ...pitch, octave: pitch.octave - CLEF_SOUNDS[clef] + sounds }
 }

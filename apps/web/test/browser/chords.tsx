@@ -32,20 +32,24 @@ function naturals(...steps: Pitch['step'][]): Pitch[] {
 const SELECTIONS = new Map<string, Shown | undefined>([
   ['Nothing', undefined],
   ['F#m7', { symbol: 'F#m7' }],
-  ['A4', { pitches: naturals('A') }],
-  ['C E G', { pitches: naturals('C', 'E', 'G') }],
-  ['C E G A', { pitches: naturals('C', 'E', 'G', 'A') }],
+  ['A4', { events: [{ notes: naturals('A') }] }],
+  ['C E G', { events: [{ notes: naturals('C', 'E', 'G') }] }],
+  ['C E G A', { events: [{ notes: naturals('C', 'E', 'G', 'A') }] }],
   [
     'G# B# D#',
     {
-      pitches: [
-        { step: 'G', alter: 1, octave: 4 },
-        { step: 'B', alter: 1, octave: 4 },
-        { step: 'D', alter: 1, octave: 5 },
+      events: [
+        {
+          notes: [
+            { step: 'G', alter: 1, octave: 4 },
+            { step: 'B', alter: 1, octave: 4 },
+            { step: 'D', alter: 1, octave: 5 },
+          ],
+        },
       ],
     },
   ],
-  ['C D E F', { pitches: naturals('C', 'D', 'E', 'F') }],
+  ['C D E F', { events: [{ notes: naturals('C', 'D', 'E', 'F') }] }],
 ])
 
 function Page() {

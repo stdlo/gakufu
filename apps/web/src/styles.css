@@ -528,30 +528,6 @@ button[aria-pressed='true'] {
   fill: var(--accent-soft);
 }
 
-/* A passage as tablature in the fingering panel. A fret's number hides
-   the line of its string behind it. */
-.tab-strip svg {
-  display: block;
-  width: 100%;
-  max-width: 300px;
-  margin-bottom: 6px;
-}
-
-.tab-strip line {
-  stroke: var(--soft);
-}
-
-.tab-strip text {
-  font-size: 11px;
-  font-weight: 600;
-  text-anchor: middle;
-  dominant-baseline: central;
-  fill: var(--ink);
-  paint-order: stroke;
-  stroke: var(--chrome);
-  stroke-width: 5px;
-}
-
 /* The playback speed, named so its percentages aren't taken for a zoom. */
 .speed {
   display: flex;
@@ -779,11 +755,11 @@ kbd {
 
 /* What else is done with a score: a quiet button at the end of its row,
    and its menu under it. */
-.row-menu {
+.menu {
   position: relative;
 }
 
-.row-menu > button {
+.menu > button {
   display: grid;
   place-items: center;
   padding: 0 8px;
@@ -793,11 +769,11 @@ kbd {
 }
 
 /* Three dots drawn at a line's weight would be too faint to find. */
-.row-menu > button .icon {
+.menu > button .icon {
   stroke-width: 3.5;
 }
 
-.row-menu [role='menu'] {
+.menu [role='menu'] {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
@@ -811,13 +787,30 @@ kbd {
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
 }
 
-.row-menu [role='menuitem'] {
+.menu [role='menuitem'] {
   text-align: left;
   border: none;
   border-radius: 6px;
 }
 
-.row-menu .danger {
+.menu .danger {
+  color: var(--warn);
+}
+
+/* What a choice from the menu did, under the score it was made on. */
+.library li {
+  flex-wrap: wrap;
+}
+
+.library .row-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+.library .row-note.problem {
   color: var(--warn);
 }
 

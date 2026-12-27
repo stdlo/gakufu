@@ -1,6 +1,7 @@
 import {
   eventAt,
   measureMetaAt,
+  midiNumber,
   pitchFromMidi,
   staffMeasureAt,
   STANDARD_GUITAR_TUNING,
@@ -21,6 +22,21 @@ import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 const FOLLOW_MS = 150
+
+// A passage's events without the notes that only hold a tie on from the
+// event before, which are not played again.
+function withoutTiedOn(groups: NoteGroup[]): NoteGroup[] {
+  return groups.map((group, index) => {
+    const before = groups[index - 1]?.notes ?? []
+    const held = new Set(
+      before.filter((note) => note.tieToNext).map((note) => midiNumber(note)),
+    )
+    return {
+      ...group,
+      notes: group.notes.filter((note) => !held.has(midiNumber(note))),
+    }
+  })
+}
 
 function sameGroups(
   a: NoteGroup[] | undefined,
@@ -61,36 +77,40 @@ export function SidePanel() {
   }, [])
 
   // What is shown: each event sounding, or else each selected event,
-  // with the part it belongs to.
+  // with the part and the staff it belongs to.
   const groups = useMemo(
     (): NoteGroup[] =>
       sounding ??
       selected({ score, selection }).map((ref) => ({
         part: ref.part,
         clef: staffMeasureAt(score, ref).clef,
+        measure: ref.measure,
         notes: eventAt(score, ref).notes,
       })),
     [score, selection, sounding],
   )
   const shown = useMemo((): Shown | undefined => {
-    const head = sounding ? undefined : selection?.head
-    const symbol = head && eventAt(score, head).chordSymbol
+    // A chord symbol is shown for the one event it stands on.
+    const only = !sounding && groups.length === 1 ? selection?.head : undefined
+    const symbol = only && eventAt(score, only).chordSymbol
     if (symbol) return { symbol }
-    const pitches = groups.flatMap((group) => group.notes)
-    if (pitches.length === 0) return undefined
     // Notes sounding together are a chord; ones selected one after
     // another are a passage.
-    const events = groups.map((group) => group.notes)
-    const played = events.filter((notes) => notes.length > 0)
-    return !sounding && played.length > 1
-      ? { pitches, run: played }
-      : { pitches }
+    const events = (sounding ? groups : withoutTiedOn(groups)).filter(
+      (group) => group.notes.length > 0,
+    )
+    if (events.length === 0) return undefined
+    return { events, isPassage: !sounding && events.length > 1 }
   }, [score, selection, sounding, groups])
 
-  const guitarIndex = score.parts.findIndex(
-    (part) => part.instrument === 'guitar',
-  )
-  const guitarPart = score.parts[guitarIndex]
+  // The guitar and the recorder fingered are the ones the shown notes
+  // are written for, or else the score's first of each.
+  const shownPart = score.parts[groups[0]?.part ?? 0]
+  const guitarPart =
+    shownPart?.instrument === 'guitar'
+      ? shownPart
+      : score.parts.find((part) => part.instrument === 'guitar')
+  const guitarIndex = guitarPart ? score.parts.indexOf(guitarPart) : -1
   const guitar = useMemo(
     (): Guitar => ({
       tuning: guitarPart?.tuning ?? STANDARD_GUITAR_TUNING,
@@ -98,15 +118,10 @@ export function SidePanel() {
     }),
     [guitarPart],
   )
-  // The recorder fingered is the one the shown notes are written for, or
-  // else the score's first. The notes are read from their staff as its
-  // player would read that page, another instrument's too.
-  const first = groups[0]
   const recorder =
-    (first && score.parts[first.part]?.recorder) ??
+    shownPart?.recorder ??
     score.parts.find((part) => part.recorder)?.recorder ??
     SOPRANO_BAROQUE
-  const clef = first?.clef
   // The guitar's own notes on its neck, each event fingered by itself as
   // the tablature under the staff has it.
   const positions = useMemo(
@@ -155,7 +170,6 @@ export function SidePanel() {
         shown={shown}
         guitar={guitar}
         recorder={recorder}
-        clef={clef}
         onPlay={audition}
         onInsert={
           editing

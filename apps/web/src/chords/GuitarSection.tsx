@@ -58,8 +58,10 @@ export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
   return (
     <section aria-label="Guitar">
       <h3>Guitar{guitar.capo > 0 && `, capo ${guitar.capo}`}</h3>
-      {reading.run.length > 0 && <TabStrip run={reading.run} guitar={guitar} />}
-      {voicings.length === 0 && reading.run.length === 0 && (
+      {reading.isPassage && (
+        <TabStrip events={reading.events} guitar={guitar} />
+      )}
+      {voicings.length === 0 && !reading.isPassage && (
         <p>{emptyText(reading)}</p>
       )}
       <ul>

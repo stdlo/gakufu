@@ -272,9 +272,9 @@ export function Library(props: {
           <label>
             Instrument
             <select name="instrument" defaultValue="piano">
-              <option value="piano">Piano</option>
-              <option value="recorder">Recorder</option>
-              <option value="guitar">Guitar</option>
+              {INSTRUMENTS.map((instrument) => (
+                <option key={instrument}>{instrument}</option>
+              ))}
             </select>
           </label>
           <label>
@@ -309,8 +309,7 @@ export function Library(props: {
           <ScoreRow
             key={stored.id}
             stored={stored}
-            onChanged={() => void listScores().then(setScores)}
-            onProblem={setProblem}
+            onChanged={() => listScores().then(setScores)}
           />
         ))}
       </ul>

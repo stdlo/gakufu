@@ -36,6 +36,14 @@ export function pitchAtStaffLine(
   return { step, alter: keyAlter(key, step), octave: Math.floor(position / 7) }
 }
 
+// How many octaves from where its staff shows them a clef's notes sound.
+export const CLEF_SOUNDS: Record<Clef, number> = {
+  treble: 0,
+  bass: 0,
+  treble8vb: -1,
+  treble8va: 1,
+}
+
 export type TabPosition = { string: number; fret: number }
 
 // Where each note of an event is played on the neck: the place the note

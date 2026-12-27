@@ -40,7 +40,7 @@ import {
   single,
   type Editor,
 } from './editor.ts'
-import { INSTRUMENT_REFUSALS } from './instrument.ts'
+import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
@@ -209,18 +209,33 @@ export function changeInstrument(
   if (typeof score === 'string') {
     return refuse(editor, INSTRUMENT_REFUSALS[score])
   }
-  // A piano part made a one-staff part has lost the staff the cursor may
-  // have been on, and its notes have moved an octave, so the one typed
-  // last no longer says where the next goes.
-  const { cursor } = editor
-  const hasStaff = score.parts[part]?.staves[cursor.staff] !== undefined
+  const changed = score.parts[part]
+  if (score === editor.score || !changed) return editor
+  // A piano part made a one-staff part has lost the staff the cursor and
+  // the selection may have been on: both go to the staff that is left,
+  // at the same measure.
+  const { cursor, selection } = editor
+  const head = selection?.head
+  const lostStaff = (staff: number) => changed.staves[staff] === undefined
+  const upper = { staff: 0, voice: 0 }
   return {
     ...commit(editor, score, {
-      cursor: hasStaff ? cursor : { ...cursor, staff: 0, voice: 0, tick: 0 },
+      cursor: lostStaff(cursor.staff)
+        ? { ...cursor, ...upper, tick: 0 }
+        : cursor,
+      selection:
+        head && lostStaff(head.staff)
+          ? single({ ...head, ...upper, event: 0 })
+          : selection,
     }),
-    lastPitch: undefined,
+    ...movedOctave,
+    notice: rangeNotice(changed),
   }
 }
+
+// The notes have moved an octave: the one typed last no longer says
+// where the next goes, and copied notes would be pasted an octave off.
+const movedOctave = { lastPitch: undefined, clipboard: [] }
 
 const NOT_A_RECORDER = 'This part is not a recorder part.'
 
@@ -235,9 +250,7 @@ export function changeRecorderSize(
   }
   const score = setRecorderSize(editor.score, part, size)
   if (!score) return refuse(editor, INSTRUMENT_REFUSALS['clef changes'])
-  // The notes have moved an octave, so the one typed last no longer says
-  // where the next goes.
-  return { ...commit(editor, score, {}), lastPitch: undefined }
+  return { ...commit(editor, score, {}), ...movedOctave }
 }
 
 // Changes how the part at the selection is fingered, which is how its

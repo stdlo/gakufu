@@ -76,6 +76,11 @@ export function PianoSection({ reading, onPlay, onInsert }: Props) {
               </Playable>
             )
           })
+        ) : reading.isPassage ? (
+          // A passage is not played or put in as one handful of keys.
+          <li>
+            <PianoKeys pitches={loose} showNames={showNames} />
+          </li>
         ) : (
           <Playable
             name={loose.map(pitchClassName).join(' ')}

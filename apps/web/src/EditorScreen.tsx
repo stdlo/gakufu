@@ -33,7 +33,6 @@ import {
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
-// A file's name from a score's title, which may be empty.
 // Selects the first note of the next measure that wants a look, going
 // round from the end to the start.
 function goToProblem(direction: 1 | -1): void {

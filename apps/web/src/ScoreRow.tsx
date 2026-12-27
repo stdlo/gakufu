@@ -3,97 +3,135 @@ import {
   scoreToFile,
   setInstrument,
   type Instrument,
+  type Score,
 } from '@gakufu/core'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { deleteScore, saveScore, type Stored } from './db.ts'
+import { useState } from 'react'
+import {
+  changeScore,
+  deleteScore,
+  loadScore,
+  type Change,
+  type Stored,
+} from './db.ts'
 import { download, fileName } from './download.ts'
-import { Icon } from './icons.tsx'
-import { INSTRUMENT_REFUSALS, INSTRUMENTS } from './instrument.ts'
+import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
+import { Menu, type MenuItem } from './Menu.tsx'
 
-// The arrow keys go from one item of a menu to the next, round its ends.
-function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  event.preventDefault()
-  const items = [...event.currentTarget.querySelectorAll('button')]
-  const at = items.findIndex((item) => item === document.activeElement)
-  const step = event.key === 'ArrowDown' ? 1 : -1
-  items[(at + step + items.length) % items.length]?.focus()
+const GONE = 'It is no longer in the library.'
+
+// The score as it is stored now, which another tab may have changed
+// since the library was read.
+async function fresh(id: string): Promise<Score> {
+  const stored = await loadScore(id)
+  if (!stored) throw new Error(GONE)
+  return stored.score
+}
+
+function withInstrument(score: Score, instrument: Instrument): Score {
+  const changed = setInstrument(score, 0, instrument)
+  if (typeof changed === 'string') throw new Error(INSTRUMENT_REFUSALS[changed])
+  return changed
 }
 
 // One score of the library: a link that opens it, and a menu of what
-// else is done with a score from here.
+// else is done with a score from here. What a choice did, or why it did
+// nothing, is said in the row.
 export function ScoreRow(props: {
   stored: Stored
   // The library has changed, and is to be read again.
-  onChanged: () => void
-  onProblem: (problem: string | undefined) => void
+  onChanged: () => Promise<void>
 }) {
-  const { stored, onChanged, onProblem } = props
-  const { score, title } = stored
-  const [open, setOpen] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const menu = useRef<HTMLDivElement>(null)
+  const { stored, onChanged } = props
+  const { id, score, title } = stored
+  const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
+  // The last instrument change, while it can still be taken back.
+  const [change, setChange] = useState<Change>()
 
-  // An open menu takes the keyboard, and closes on Escape or a press
-  // anywhere else.
-  useEffect(() => {
-    if (!open) return
-    menu.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
-    const close = () => setOpen(false)
-    const pressOutside = (event: PointerEvent) => {
-      const inside =
-        event.target instanceof Node && menu.current?.contains(event.target)
-      if (!inside) close()
-    }
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    document.addEventListener('pointerdown', pressOutside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', pressOutside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
-
-  function toggle() {
-    setDeleting(false)
-    setOpen(!open)
+  function run(work: () => Promise<void>) {
+    setNote(undefined)
+    work().catch((error: unknown) =>
+      setNote({
+        text: error instanceof Error ? error.message : String(error),
+        isProblem: true,
+      }),
+    )
   }
 
-  // Runs a menu item's work and closes the menu. What goes wrong is said
-  // above the library.
-  function run(work: () => Promise<void> | void) {
-    setOpen(false)
-    onProblem(undefined)
-    Promise.resolve()
-      .then(work)
-      .catch((error: unknown) =>
-        onProblem(
-          `${title}: ` +
-            (error instanceof Error ? error.message : String(error)),
-        ),
-      )
+  async function changeTo(instrument: Instrument) {
+    const made = await changeScore(id, (now) => withInstrument(now, instrument))
+    if (!made) throw new Error(GONE)
+    setChange(made)
+    const [part] = made.after.parts
+    setNote({
+      text: (part && rangeNotice(part)) ?? `Now a ${instrument} score.`,
+    })
+    await onChanged()
   }
 
-  async function change(instrument: Instrument) {
-    const changed = setInstrument(score, 0, instrument)
-    if (typeof changed === 'string') {
-      throw new Error(INSTRUMENT_REFUSALS[changed])
-    }
-    await saveScore(changed)
-    onChanged()
-  }
-
-  async function remove() {
-    await deleteScore(stored.id)
-    onChanged()
+  // Puts back the score from before the change, unless it has been
+  // edited since.
+  async function undoChange(made: Change) {
+    const wanted = JSON.stringify(made.after)
+    const undone = await changeScore(id, (now) => {
+      if (JSON.stringify(now) !== wanted) {
+        throw new Error('It has been edited since, so it was left as it is.')
+      }
+      return made.before
+    })
+    if (!undone) throw new Error(GONE)
+    setChange(undefined)
+    await onChanged()
   }
 
   const [only, ...others] = score.parts
+  const items: MenuItem[] = [
+    // A score of several parts is changed part by part, in the editor.
+    ...(only && others.length === 0
+      ? INSTRUMENTS.filter((name) => name !== only.instrument).map(
+          (instrument) => ({
+            label: `Change to ${instrument}`,
+            run: () => run(() => changeTo(instrument)),
+          }),
+        )
+      : []),
+    {
+      label: 'Save a copy',
+      run: () =>
+        run(async () => {
+          const now = await fresh(id)
+          download(
+            `${fileName(now.title)}.gakufu`,
+            scoreToFile(now),
+            'application/json',
+          )
+        }),
+    },
+    {
+      label: 'Export MusicXML',
+      run: () =>
+        run(async () => {
+          const now = await fresh(id)
+          download(
+            `${fileName(now.title)}.musicxml`,
+            exportMusicXml(now),
+            'application/xml',
+          )
+        }),
+    },
+    {
+      label: 'Delete',
+      confirm: 'Really delete?',
+      run: () =>
+        run(async () => {
+          await deleteScore(id)
+          await onChanged()
+        }),
+    },
+  ]
+
   return (
     <li>
-      <a href={`#/score/${encodeURIComponent(stored.id)}`}>
+      <a href={`#/score/${encodeURIComponent(id)}`}>
         <span className="title">{title}</span>
         <span className="detail">
           {score.parts.map((part) => part.instrument).join(', ')}
@@ -103,71 +141,18 @@ export function ScoreRow(props: {
           {new Date(stored.updated).toLocaleDateString()}
         </span>
       </a>
-      <div className="row-menu" ref={menu}>
-        <button
-          aria-label={`More for ${title}`}
-          title="More"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={toggle}
+      <Menu label={`More for ${title}`} items={items} />
+      {note && (
+        <p
+          className={note.isProblem ? 'row-note problem' : 'row-note'}
+          role={note.isProblem ? 'alert' : 'status'}
         >
-          <Icon name="more" />
-        </button>
-        {open && (
-          <div role="menu" aria-label={title} onKeyDown={moveFocus}>
-            {/* A score of several parts is changed part by part, in the
-                editor. */}
-            {only &&
-              others.length === 0 &&
-              INSTRUMENTS.filter((name) => name !== only.instrument).map(
-                (instrument) => (
-                  <button
-                    key={instrument}
-                    role="menuitem"
-                    onClick={() => run(() => change(instrument))}
-                  >
-                    Change to {instrument}
-                  </button>
-                ),
-              )}
-            <button
-              role="menuitem"
-              onClick={() =>
-                run(() =>
-                  download(
-                    `${fileName(title)}.gakufu`,
-                    scoreToFile(score),
-                    'application/json',
-                  ),
-                )
-              }
-            >
-              Save a copy
-            </button>
-            <button
-              role="menuitem"
-              onClick={() =>
-                run(() =>
-                  download(
-                    `${fileName(title)}.musicxml`,
-                    exportMusicXml(score),
-                    'application/xml',
-                  ),
-                )
-              }
-            >
-              Export MusicXML
-            </button>
-            <button
-              role="menuitem"
-              className="danger"
-              onClick={() => (deleting ? run(remove) : setDeleting(true))}
-            >
-              {deleting ? 'Really delete?' : 'Delete'}
-            </button>
-          </div>
-        )}
-      </div>
+          {note.text}{' '}
+          {change && !note.isProblem && (
+            <button onClick={() => run(() => undoChange(change))}>Undo</button>
+          )}
+        </p>
+      )}
     </li>
   )
 }

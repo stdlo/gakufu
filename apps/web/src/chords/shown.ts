@@ -5,6 +5,7 @@ import {
   intervalForSemitones,
   midiNumber,
   transposePitch,
+  type Clef,
   type KeySignature,
   type Note,
   type Pitch,
@@ -18,10 +19,16 @@ import {
   type Chord,
 } from '@gakufu/theory'
 
-// A chord symbol's text, or the notes selected or sounding. One note alone
-// is shown as a note. Notes selected one event after another are a
-// passage, and `run` has them event by event.
-export type Shown = { symbol: string } | { pitches: Pitch[]; run?: Note[][] }
+// The notes of one event. One from the score has the clef of its staff
+// and the measure it is in.
+export type ShownEvent = { notes: Note[]; clef?: Clef; measure?: number }
+
+// A chord symbol's text, or events selected or sounding. Events that
+// follow one another are a passage; any others are taken together, as
+// one chord or one note.
+export type Shown =
+  | { symbol: string }
+  | { events: ShownEvent[]; isPassage?: boolean }
 
 export type Reading = {
   // Every name that fits, best first. A symbol has the one it says.
@@ -29,8 +36,9 @@ export type Reading = {
   chord: Chord | undefined
   // The notes as they sound, low to high; none for a symbol.
   pitches: Pitch[]
-  // A passage's notes, one event after another; none for anything else.
-  run: Note[][]
+  // The same notes event by event, in the score's order.
+  events: ShownEvent[]
+  isPassage: boolean
 }
 
 const NO_SHARPS_OR_FLATS: KeySignature = { fifths: 0, mode: 'major' }
@@ -48,9 +56,15 @@ export function readShown(
   if ('symbol' in shown) {
     const chord = parseChord(shown.symbol)
     const names = chord ? [transposeChord(chord, semitones)] : []
-    return { names, chord: names[0], pitches: [], run: [] }
+    return {
+      names,
+      chord: names[0],
+      pitches: [],
+      events: [],
+      isPassage: false,
+    }
   }
-  const written = readPitches(shown.pitches)
+  const written = readPitches(shown.events.flatMap((event) => event.notes))
   const names = nameChords(written)
   const chord = names[picked] ?? names[0]
   const interval = chord
@@ -61,10 +75,13 @@ export function readShown(
     chord: chord && transposeChord(chord, semitones),
     pitches: written.map((pitch) => transposePitch(pitch, interval)),
     // Notes left where they are keep the strings and frets they carry.
-    run: (shown.run ?? []).map((event) =>
+    events:
       semitones === 0
-        ? event
-        : event.map((note) => transposePitch(note, interval)),
-    ),
+        ? shown.events
+        : shown.events.map((event) => ({
+            ...event,
+            notes: event.notes.map((note) => transposePitch(note, interval)),
+          })),
+    isPassage: shown.isPassage ?? false,
   }
 }

@@ -135,6 +135,30 @@
   dominant-baseline: central;
 }
 
+/* A passage as tablature. A fret's number hides the line of its string
+   behind it. */
+.tab-strip svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin-bottom: 6px;
+}
+
+.tab-strip line {
+  stroke: var(--soft);
+}
+
+.tab-strip text {
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--chrome);
+  stroke-width: 5px;
+}
+
+.tab-strip text.off {
+  fill: var(--warn);
+}
+
 .guitar-diagram :is(.fret, .string) {
   stroke: var(--soft);
 }

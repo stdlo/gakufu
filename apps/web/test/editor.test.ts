@@ -627,6 +627,10 @@ test('the measure key selects every note of the measure in its voice', () => {
     anchor: eventOf(0, 0),
     head: eventOf(0, 3),
   })
+  // Note entry writes at one place, so a wider selection leaves it.
+  assert.equal(editor.mode, 'select')
+  const whole = selectMeasure(select(openScore(sopranoScore(1)), eventOf(0, 0)))
+  assert.equal(whole.selection?.anchor, whole.selection?.head)
 })
 
 test('a piano part made a recorder part reads the same, and undo brings the piano back', () => {
@@ -636,11 +640,11 @@ test('a piano part made a recorder part reads the same, and undo brings the pian
     instrument: 'piano',
     key: { fifths: 0, mode: 'major' },
     time: { beats: 4, beatType: 4 },
-    measures: 1,
+    measures: 2,
   })
-  let editor = type(toggleEntry(openScore(piano)), 'G')
+  let editor = copy(type(toggleEntry(openScore(piano)), 'G'))
   // The selection and the cursor are on the lower staff, which goes.
-  editor = select(editor, { part: 0, staff: 1, measure: 0, voice: 0, event: 0 })
+  editor = select(editor, { part: 0, staff: 1, measure: 1, voice: 0, event: 0 })
   editor = changeInstrument(editor, 'recorder')
   assert.equal(editor.score.parts[0]?.staves.length, 1)
   assert.deepEqual(written(editor.score, 0), [
@@ -648,8 +652,12 @@ test('a piano part made a recorder part reads the same, and undo brings the pian
     'r:quarter',
     'r:half',
   ])
-  assert.equal(editor.cursor.staff, 0)
-  assert.equal(editor.selection?.head.staff, 0)
+  assert.deepEqual(editor.selection?.head, eventOf(1, 0))
+  assert.deepEqual(
+    [editor.cursor.staff, editor.cursor.measure, editor.cursor.tick],
+    [0, 1, 0],
+  )
+  assert.deepEqual(editor.clipboard, [])
   const undone = undo(editor)
   assert.equal(undone.score.parts[0]?.instrument, 'piano')
   assert.deepEqual(written(undone.score, 0), [
@@ -659,14 +667,36 @@ test('a piano part made a recorder part reads the same, and undo brings the pian
   ])
 })
 
+test('a part made a recorder part says how many notes the recorder cannot play', () => {
+  const piano = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  let editor = pitchOctave(type(toggleEntry(openScore(piano)), 'A'), -1)
+  editor = changeInstrument(type(editor, 'C'), 'recorder')
+  assert.deepEqual(written(editor.score, 0), [
+    'A4:quarter',
+    'C5:quarter',
+    'r:half',
+  ])
+  assert.equal(
+    editor.notice,
+    'Now a recorder part. 1 note is out of its range.',
+  )
+})
+
 test('a piano part with notes in its lower staff says why it stays a piano part', () => {
   const editor = setEditing(openScore(odeToJoy()), true)
   const refused = changeInstrument(editor, 'guitar')
   assert.equal(refused.score, editor.score)
   assert.equal(
     refused.notice,
-    'The lower staff has notes, and a recorder or guitar part has one ' +
-      'staff. Move or delete them first.',
+    'The lower staff has notes or markings, and a recorder or guitar ' +
+      'part has one staff. Move or delete them first.',
   )
 })
 

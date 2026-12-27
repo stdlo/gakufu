@@ -14,7 +14,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { Player } from '@gakufu/playback'
-import type { Selection } from './editor.ts'
+import { selected, type Selection } from './editor.ts'
 import { getEditor } from './store.ts'
 
 const player = new Player()
@@ -27,7 +27,7 @@ export function isPlaying(): boolean {
   return player.isPlaying
 }
 
-// Plays from the selected note, or pauses. After a pause with nothing
+// Plays from the first selected note, or pauses. After a pause with nothing
 // changed, it carries on from where it stopped.
 export function togglePlayback(): void {
   const { score, selection } = getEditor()
@@ -44,7 +44,8 @@ export function togglePlayback(): void {
   paused = undefined
   performance = performScore(score)
   player.load(performance)
-  const from = selection && timeOfEvent(score, performance, selection.head)
+  const [first] = selected({ score, selection })
+  const from = first && timeOfEvent(score, performance, first)
   void player.play(from ?? 0)
 }
 
@@ -76,9 +77,14 @@ export function playhead(): Cursor | undefined {
   }
 }
 
-// The notes of one event, with the part it is in and the clef of its
-// staff there.
-export type NoteGroup = { part: number; clef: Clef; notes: Note[] }
+// The notes of one event, with the part and the measure it is in and the
+// clef of its staff there.
+export type NoteGroup = {
+  part: number
+  clef: Clef
+  measure: number
+  notes: Note[]
+}
 
 // The notes sounding now while the score plays, as the score writes
 // them, each event's notes together.
@@ -97,6 +103,7 @@ export function soundingEvents(): NoteGroup[] | undefined {
     const entry = events.get(key) ?? {
       part,
       clef: staffMeasure.clef,
+      measure,
       notes: [],
     }
     entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))

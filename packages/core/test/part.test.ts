@@ -5,6 +5,7 @@ import {
   newScore,
   odeToJoy,
   setClef,
+  setDynamic,
   setInstrument,
   setPickup,
   setRecorderSize,
@@ -114,11 +115,61 @@ test('a part an import left under a plain treble clef becomes a piano part unmov
   assert.deepEqual(firstRead(changed(asImported, 'piano')), ['treble', 'G5'])
 })
 
-test('a piano part whose lower staff has notes keeps both staves', () => {
+test('a piano part with anything written on its lower staff keeps both staves', () => {
   assert.equal(
     setInstrument(odeToJoy(), 0, 'recorder'),
-    'lower staff has notes',
+    'lower staff is in use',
   )
+  const marked = setDynamic(
+    tune('piano', 4),
+    { part: 0, staff: 1, measure: 0, voice: 0, event: 0 },
+    'p',
+  )
+  assert.equal(setInstrument(marked, 0, 'guitar'), 'lower staff is in use')
+})
+
+test('a part in the bass clef does not become a recorder or guitar part', () => {
+  const low = setClef(
+    tune('piano', 3),
+    { part: 0, staff: 0, measure: 0 },
+    'bass',
+  )
+  assert.equal(setInstrument(low, 0, 'recorder'), 'bass clef')
+  assert.equal(setInstrument(low, 0, 'guitar'), 'bass clef')
+})
+
+test('a note that would fall below the lowest octave stops the change', () => {
+  assert.equal(setInstrument(tune('piano', 0), 0, 'guitar'), 'out of range')
+})
+
+test('a tied chord keeps its tie, and another part is left as it was', () => {
+  const whole = { base: 'whole', dots: 0 } as const
+  const tied = writeEvents(
+    tune('piano', 4),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      {
+        duration: whole,
+        notes: [
+          { step: 'C', alter: 0, octave: 4, tieToNext: true },
+          { step: 'E', alter: 0, octave: 4 },
+        ],
+      },
+      { duration: whole, notes: [{ step: 'C', alter: 0, octave: 4 }] },
+    ],
+  ).score
+  const duet: Score = { ...tied, parts: [...tied.parts, ...tied.parts] }
+  const result = changed(duet, 'recorder')
+  const firstNotes = (part: number, measure: number) =>
+    result.parts[part]?.staves[0]?.measures[measure]?.voices[0]?.events[0]
+      ?.notes
+  assert.deepEqual(firstNotes(0, 0), [
+    { step: 'C', alter: 0, octave: 5, tieToNext: true },
+    { step: 'E', alter: 0, octave: 5 },
+  ])
+  assert.deepEqual(firstNotes(0, 1), [{ step: 'C', alter: 0, octave: 5 }])
+  assert.equal(result.parts[1]?.instrument, 'piano')
+  assert.deepEqual(firstNotes(1, 1), [{ step: 'C', alter: 0, octave: 4 }])
 })
 
 test('a part that changes clef along the way is not given another instrument', () => {

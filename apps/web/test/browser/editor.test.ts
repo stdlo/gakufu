@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Score } from '@gakufu/core'
+import { guitarStudy, type Score } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 
@@ -390,12 +390,31 @@ test("a score's menu in the library changes its instrument, and deletes it when 
   const changed = await savedScore(page, 'Study in A minor')
   assert.equal(changed.parts[0]?.staves.length, 2)
 
+  // The change is taken back from the row, strings and frets and all.
+  await study.getByRole('status').getByText('Now a piano score.').waitFor()
+  await study.getByRole('button', { name: 'Undo' }).click()
+  await study.getByText('guitar · 8 measures').waitFor()
+  const undone = await savedScore(page, 'Study in A minor')
+  assert.deepEqual(undone.parts[0], guitarStudy().parts[0])
+
+  const ode = page.getByRole('listitem').filter({ hasText: 'Ode to Joy' })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Change to recorder' }).click()
-  await page
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await ode
     .getByRole('alert')
-    .getByText('Ode to Joy: The lower staff has notes')
+    .getByText('The lower staff has notes or markings')
     .waitFor()
+
+  // Escape closes the menu and gives the keyboard back to its button.
+  const more = page.getByRole('button', { name: 'More for Ode to Joy' })
+  await more.click()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.equal(
+    await more.evaluate((button) => button === document.activeElement),
+    true,
+  )
 
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()

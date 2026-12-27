@@ -335,11 +335,10 @@ export function selectMeasure(editor: Editor): Editor {
   const head = editor.selection?.head
   if (!head) return editor
   const last = voiceAt(editor.score, head).events.length - 1
-  return select(
-    select(editor, { ...head, event: 0 }),
-    { ...head, event: last },
-    true,
-  )
+  const first = select(editor, { ...head, event: 0 })
+  // Note entry writes at one place, so selecting more than that leaves it.
+  const mode = editor.mode === 'entry' ? 'select' : editor.mode
+  return { ...select(first, { ...head, event: last }, last > 0), mode }
 }
 
 // Moves to the first event of the measure before or after.
