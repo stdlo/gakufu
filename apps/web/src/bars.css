@@ -280,9 +280,11 @@
   text-overflow: ellipsis;
 }
 
+/* What has to be known of the open score, in a bar across the page: what
+   an import changed, or that the score is not being saved. */
 .report {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 12px;
@@ -290,6 +292,15 @@
   border-bottom: 1px solid var(--edge);
   max-height: 30dvh;
   overflow: auto;
+  flex: none;
+}
+
+.report p {
+  margin: 0;
+}
+
+.report > button {
+  flex: none;
 }
 
 /* The playback speed, named so its percentage isn't taken for a zoom. */

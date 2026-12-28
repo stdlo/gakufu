@@ -1,3 +1,5 @@
+import { scoreToFile, type Score } from '@gakufu/core'
+
 // The name a score's file gets, from its title.
 export function fileName(title: string): string {
   return title.trim() || 'Untitled'
@@ -25,4 +27,13 @@ export function download(
   for (const old of addresses.splice(0, addresses.length - KEPT)) {
     URL.revokeObjectURL(old)
   }
+}
+
+// Saves a score as a Gakufu file, which the library opens again.
+export function saveCopy(score: Score): void {
+  download(
+    `${fileName(score.title)}.gakufu`,
+    scoreToFile(score),
+    'application/json',
+  )
 }

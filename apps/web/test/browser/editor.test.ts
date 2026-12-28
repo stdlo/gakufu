@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { guitarStudy, odeToJoy, type Score } from '@gakufu/core'
-import { chromium, type Browser, type Page } from 'playwright'
+import { guitarStudy, odeToJoy, scoreFromFile, type Score } from '@gakufu/core'
+import { chromium, type Browser, type Download, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { savedScore } from './savedScore.ts'
 
@@ -1468,6 +1468,54 @@ test('a chord sheet pasted on the library page opens as a score with its chord s
     (await report.locator('li').first().textContent()) ?? '',
     /^Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess/,
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a score the browser refuses to store says so across the page, and is saved as a file when it is left', async () => {
+  const { page, errors } = await openApp()
+  const refuseToStore = () =>
+    page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Refused', 'QuotaExceededError')
+      }
+    })
+  const firstNoteOf = async (download: Download) => {
+    const file = scoreFromFile(
+      await readFile(await download.path(), 'utf8'),
+      'copy',
+    )
+    return firstVoice(file, 0)?.[0]?.notes[0]?.step
+  }
+  await openSample(page, 'Ode to Joy')
+  await refuseToStore()
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowUp')
+  const alert = page.getByRole('alert')
+  await alert.getByText('your changes are not saved').waitFor()
+  const [asked] = await Promise.all([
+    page.waitForEvent('download'),
+    alert.getByRole('button', { name: 'Save a copy' }).click(),
+  ])
+  assert.equal(await firstNoteOf(asked), 'F')
+  await page.keyboard.press('ArrowUp')
+  const back = page.getByRole('link', { name: 'Back to the library' })
+  const [left] = await Promise.all([
+    page.waitForEvent('download'),
+    back.click(),
+  ])
+  assert.equal(await firstNoteOf(left), 'G')
+
+  // One left before a change was first refused is saved as a file too.
+  await openSample(page, 'Ode to Joy')
+  await page.waitForTimeout(200)
+  assert.equal(await alert.count(), 0)
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowDown')
+  const [unsaid] = await Promise.all([
+    page.waitForEvent('download'),
+    back.click(),
+  ])
+  assert.equal(await firstNoteOf(unsaid), 'D')
   assert.deepEqual(errors, [])
 })
 

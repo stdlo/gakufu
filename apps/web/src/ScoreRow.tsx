@@ -1,7 +1,6 @@
 import {
   exportMidi,
   exportMusicXml,
-  scoreToFile,
   setInstrument,
   type Instrument,
   type Score,
@@ -14,7 +13,7 @@ import {
   type Deleted,
   type Stored,
 } from './db.ts'
-import { download, fileName } from './download.ts'
+import { download, fileName, saveCopy } from './download.ts'
 import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
@@ -94,14 +93,7 @@ export function ScoreRow(props: {
       : []),
     {
       label: 'Save a copy',
-      run: () =>
-        run(() =>
-          download(
-            `${fileName(title)}.gakufu`,
-            scoreToFile(score),
-            'application/json',
-          ),
-        ),
+      run: () => run(() => saveCopy(score)),
     },
     {
       label: 'Export MusicXML',

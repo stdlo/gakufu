@@ -4,6 +4,7 @@
 import type { Score } from '@gakufu/core'
 import { useSyncExternalStore } from 'react'
 import { saveScore } from './db.ts'
+import { saveCopy } from './download.ts'
 import { getEditor, onChange } from './store.ts'
 
 const SAVE_DELAY = 400
@@ -43,10 +44,13 @@ export function useUnsaved(): boolean {
 
 // Starts saving the open score as it changes, and at once when the page
 // is hidden. A save that fails is tried again with the next change.
-// Returns the function that stops it, after one last save.
+// Returns the function that stops it, after one last save. When the browser
+// refuses that too, the score is handed over as a file.
 export function autosave(): () => void {
   let saved: Score = getEditor().score
   let timer: number | undefined
+  // Once the score is left, how its last save went says nothing of the next.
+  let isLeft = false
   const store = async () => {
     window.clearTimeout(timer)
     const { score } = getEditor()
@@ -54,9 +58,9 @@ export function autosave(): () => void {
     try {
       await saveScore(score)
       saved = score
-      setUnsaved(false)
+      if (!isLeft) setUnsaved(false)
     } catch (error) {
-      setUnsaved(true)
+      if (!isLeft) setUnsaved(true)
       throw error
     }
   }
@@ -67,11 +71,26 @@ export function autosave(): () => void {
     window.clearTimeout(timer)
     timer = window.setTimeout(save, SAVE_DELAY)
   })
+  // Closing the page would lose what is not stored, so the browser asks.
+  const ask = (event: BeforeUnloadEvent) => {
+    if (unsaved) event.preventDefault()
+  }
   window.addEventListener('pagehide', save)
+  window.addEventListener('beforeunload', ask)
   return () => {
     stop()
     window.removeEventListener('pagehide', save)
-    save()
+    window.removeEventListener('beforeunload', ask)
+    isLeft = true
+    const { score } = getEditor()
+    // A phone saves a file only within the press that asked for it, so one
+    // known to be needed is not left until the last save has failed.
+    if (unsaved) {
+      saveCopy(score)
+      save()
+    } else {
+      void store().catch(() => saveCopy(score))
+    }
     saveOpenScore = undefined
     setUnsaved(false)
   }

@@ -2,13 +2,12 @@ import {
   exportMidi,
   exportMusicXml,
   measureNumbers,
-  scoreToFile,
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, StatusLine, TopBar, TouchBar } from './Bars.tsx'
-import { download, fileName } from './download.ts'
+import { download, fileName, saveCopy } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import { SidePanel } from './SidePanel.tsx'
@@ -182,14 +181,7 @@ export function EditorScreen(props: {
       const { score } = getEditor()
       download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
     },
-    saveCopy: () => {
-      const { score } = getEditor()
-      download(
-        `${fileName(score.title)}.gakufu`,
-        scoreToFile(score),
-        'application/json',
-      )
-    },
+    saveCopy: () => saveCopy(getEditor().score),
     closeScore: () => {
       location.hash = '#/'
     },
@@ -283,6 +275,17 @@ export function EditorScreen(props: {
     <div className="editor" data-mode={mode}>
       <TopBar run={run} playing={playing} sidePanel={sidePanel} />
       {mode !== 'view' && <EditBar run={run} />}
+      {unsaved && (
+        <div className="report" role="alert">
+          <p className="problem">
+            The browser refused to store this score, so your changes are not
+            saved. Save a copy to keep them, as leaving the score will.
+          </p>
+          <button onClick={() => saveCopy(getEditor().score)}>
+            Save a copy
+          </button>
+        </div>
+      )}
       {props.report && props.report.items.length > 0 && (
         <aside className="report" aria-label="Import report">
           <details>
@@ -318,7 +321,7 @@ export function EditorScreen(props: {
           onClose={() => setTypedLine(false)}
         />
       )}
-      <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
+      <StatusLine hints={settings.hints === 'shown'} />
       <PlayIn />
       <Options
         rows={[

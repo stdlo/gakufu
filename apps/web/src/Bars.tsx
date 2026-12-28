@@ -396,7 +396,7 @@ function modeDetail(editor: Editor): string | undefined {
 // The line at the bottom: the mode, what its keys do, where the selection
 // is, and anything that needs saying. The mode's word stands in a block of
 // the mode's colour and is no key hint, so hiding the hints leaves it.
-export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
+export function StatusLine(props: { hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const where = { mode, instrument }
@@ -421,11 +421,7 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
           {notice}
         </span>
       )}
-      {props.unsaved && (
-        <span className="problem" role="alert">
-          Not saved: the browser refused to store the score.
-        </span>
-      )}
+
       {measure !== undefined && (
         <span className="place">
           {numbers[measure] === 0
