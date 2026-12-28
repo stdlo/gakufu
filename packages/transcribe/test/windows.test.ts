@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { likelihoodsOf, SAMPLE_RATE } from '../src/index.ts'
+import { likelihoodsOf, notesOf, SAMPLE_RATE } from '../src/index.ts'
 
 const KEYS = 88
 const WINDOW_FRAMES = 172
@@ -47,16 +47,16 @@ test('a recording goes through the model in windows that overlap, each giving up
   // The recording ends before the second window does.
   assert.deepEqual([...(windows[1]?.subarray(33825, 33827) ?? [])], [66150, 0])
 
-  // 86 frames a second: frames 15 to 156 of the first window, then of the
-  // second from its frame 15 on.
+  // 142 frames for every 36,164 samples: frames 15 to 156 of the first
+  // window, then of the second from its frame 15 on.
   const firstOfEachFrame = Array.from(
     { length: sounding.length / KEYS },
     (_, frame) => sounding[frame * KEYS],
   )
-  assert.equal(firstOfEachFrame.length, 258)
+  assert.equal(firstOfEachFrame.length, 259)
   assert.deepEqual(firstOfEachFrame.slice(0, 2), [15, 16])
   assert.deepEqual(firstOfEachFrame.slice(141, 144), [156, 1015, 1016])
-  assert.equal(firstOfEachFrame.at(-1), 1130)
+  assert.equal(firstOfEachFrame.at(-1), 1131)
   assert.deepEqual(progress, [0, 0.5, 1])
 })
 
@@ -69,4 +69,30 @@ test('a recording too short for one frame goes through no window', async () => {
   )
   assert.equal(sounding.length, 0)
   assert.equal(windows.length, 0)
+})
+
+// Stands in for the model: middle C sounds in every frame of the window
+// whose own 256 samples are not silent.
+function hearsAnySound(window: Float32Array) {
+  const sounding = new Float32Array(WINDOW_FRAMES * KEYS)
+  for (let frame = 0; frame < WINDOW_FRAMES; frame += 1) {
+    const isSilent = window
+      .subarray(frame * 256, (frame + 1) * 256)
+      .every((sample) => sample === 0)
+    if (!isSilent) sounding[frame * KEYS + 39] = 0.8
+  }
+  const starting = new Float32Array(WINDOW_FRAMES * KEYS)
+  return Promise.resolve({ sounding, starting })
+}
+
+test('a note at the very end of a five-minute recording is heard to its end', async () => {
+  const audio = new Float32Array(300 * SAMPLE_RATE)
+  // The last note is struck a second before the recording ends.
+  audio.fill(0.5, 299 * SAMPLE_RATE)
+  const heard = notesOf(await likelihoodsOf(audio, hearsAnySound, () => {}))
+  assert.equal(heard.length, 1)
+  const [note] = heard
+  assert.equal(note?.midi, 60)
+  assert.ok(Math.abs((note?.start ?? 0) - 299) < 0.05, `from ${note?.start}`)
+  assert.ok((note?.end ?? 0) > 299.95, `to ${note?.end}`)
 })

@@ -35,7 +35,9 @@ export async function likelihoodsOf(
   hear: Hear,
   onProgress: (share: number) => void,
 ): Promise<Likelihoods> {
-  const frames = Math.floor((audio.length / SAMPLE_RATE) * 86)
+  // As many as the windows keep for its length, so that it is heard to its
+  // very end.
+  const frames = Math.floor((audio.length * KEPT_FRAMES) / STEP_SAMPLES)
   const sounding = new Float32Array(frames * KEYS)
   const starting = new Float32Array(frames * KEYS)
   const windows = Math.ceil(frames / KEPT_FRAMES)
