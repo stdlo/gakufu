@@ -1,5 +1,5 @@
 import { measureNumbers } from '@gakufu/core'
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
@@ -24,7 +24,11 @@ function modeDetail(editor: Editor): string | undefined {
 export function StatusLine(props: { hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
-  const where = { mode, instrument }
+  // Read from the whole table of commands, so only when it can differ.
+  const hints = useMemo(
+    () => (props.hints ? hintsIn({ mode, instrument }) : undefined),
+    [props.hints, mode, instrument],
+  )
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
   // Measures says its measures beside its word.
@@ -38,9 +42,9 @@ export function StatusLine(props: { hints: boolean }) {
     <footer className="status">
       <strong className="mode">{MODE_WORD[mode]}</strong>
       {detail && <span className="mode-detail">{detail}</span>}
-      {props.hints && (
+      {hints && (
         <span className="hints">
-          {hintsIn(where).map(({ keys, does }, index) => (
+          {hints.map(({ keys, does }, index) => (
             <Fragment key={does}>
               {index > 0 && ' · '}
               <kbd>{keys}</kbd> {does}

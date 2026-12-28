@@ -10,6 +10,7 @@ import {
   type MeasureMeta,
   type Side,
   type StaffMeasure,
+  type TimeSignature,
   voicesIn,
 } from '@gakufu/core'
 import { beamRuns } from './beams.ts'
@@ -69,7 +70,7 @@ function lowestStem({ clef, voices }: StaffMeasure): number {
 // spaces out from its top line. The notes under one beam all have their stems
 // the way most of them lie from the middle line, and end at the beam, over
 // the highest of them.
-function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
+function stemsReach(measure: StaffMeasure, time: TimeSignature): number {
   const [voice] = measure.voices
   if (!voice) return 0
   const linesOf = (event: Event) =>
@@ -90,6 +91,21 @@ function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
     })
     .map((lines) => STEM - Math.min(...lines))
   return Math.max(0, ...tops)
+}
+
+// Every system is planned at each change to the score, and nearly all of its
+// measures are the same objects as before, so theirs is not worked out again.
+const reaches = new WeakMap<
+  StaffMeasure,
+  { time: TimeSignature; reach: number }
+>()
+
+function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
+  const kept = reaches.get(measure)
+  if (kept?.time === time) return kept.reach
+  const reach = stemsReach(measure, time)
+  reaches.set(measure, { time, reach })
+  return reach
 }
 
 export function staffRows(
