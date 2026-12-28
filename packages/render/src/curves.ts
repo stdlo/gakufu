@@ -9,7 +9,7 @@ import {
   type RenderContext,
   type StaveNote,
 } from 'vexflow/bravura'
-import { headIndexes } from './engrave.ts'
+import { headIndexes } from './staveNote.ts'
 import { tiesFrom, type NotePlace } from './ties.ts'
 
 export type Played = { event: Event; note: StaveNote | undefined }

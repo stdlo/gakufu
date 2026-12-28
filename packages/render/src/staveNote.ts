@@ -1,0 +1,150 @@
+// One event as VexFlow's note: its heads, rests, dots, and stem, with the
+// signs before its heads and its articulations.
+
+import {
+  midiNumber,
+  type Clef,
+  type DurationBase,
+  type Event,
+} from '@gakufu/core'
+import {
+  Accidental as AccidentalSign,
+  Articulation,
+  Dot,
+  Modifier,
+  StaveNote,
+  Stem,
+} from 'vexflow/bravura'
+import type { Accidental } from './accidentals.ts'
+
+const DURATION = {
+  whole: 'w',
+  half: 'h',
+  quarter: 'q',
+  eighth: '8',
+  '16th': '16',
+  '32nd': '32',
+  '64th': '64',
+} as const
+
+const ACCIDENTAL = { '-2': 'bb', '-1': 'b', '0': '', '1': '#', '2': '##' }
+
+const ARTICULATION = {
+  staccato: 'a.',
+  accent: 'a>',
+  tenuto: 'a-',
+  marcato: 'a^',
+} as const
+
+// An octave clef is drawn as a treble clef, with or without its 8.
+export function vexClef(clef: Clef): 'treble' | 'bass' {
+  return clef === 'bass' ? 'bass' : 'treble'
+}
+
+// Where a rest sits: on the middle of the staff, a whole rest hanging from
+// the line above, or with two voices, above the middle for the first and
+// below it for the second.
+function restKey(
+  clef: Clef,
+  base: DurationBase,
+  voice: number,
+  voices: number,
+): string {
+  const treble = clef !== 'bass'
+  if (voices < 2 && base === 'whole') return treble ? 'd/5' : 'f/3'
+  if (voices < 2) return treble ? 'b/4' : 'd/3'
+  if (voice === 0) return treble ? 'f/5' : 'a/3'
+  return treble ? 'e/4' : 'g/2'
+}
+
+export function struct(event: Event) {
+  return {
+    duration: DURATION[event.duration.base],
+    dots: event.duration.dots,
+  }
+}
+
+export function staveNote(
+  event: Event,
+  clef: Clef,
+  voice: number,
+  voices: number,
+): StaveNote {
+  const isRest = event.notes.length === 0
+  // An octave clef draws its notes an octave from where they sound.
+  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
+  const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
+  const note = new StaveNote({
+    ...struct(event),
+    duration: DURATION[event.duration.base] + (isRest ? 'r' : ''),
+    keys: isRest
+      ? [restKey(clef, event.duration.base, voice, voices)]
+      : sounding.map(
+          (pitch) =>
+            pitch.step.toLowerCase() +
+            ACCIDENTAL[pitch.alter] +
+            '/' +
+            (pitch.octave + octaveUp),
+        ),
+    clef: vexClef(clef),
+    ...(voices > 1
+      ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
+      : { autoStem: true }),
+  })
+  for (let dot = 0; dot < event.duration.dots; dot += 1) {
+    Dot.buildAndAttach([note], { all: true })
+  }
+  return note
+}
+
+// The articulations of a drawn note, on the side of its heads.
+export function addArticulations(note: StaveNote, event: Event): void {
+  for (const articulation of event.articulations ?? []) {
+    note.addModifier(
+      new Articulation(ARTICULATION[articulation]).setPosition(
+        note.getStemDirection() === Stem.UP
+          ? Modifier.Position.BELOW
+          : Modifier.Position.ABOVE,
+      ),
+    )
+  }
+}
+
+export function measureRest(clef: Clef): StaveNote {
+  return new StaveNote({
+    keys: [restKey(clef, 'whole', 0, 1)],
+    duration: 'wr',
+    clef: vexClef(clef),
+    alignCenter: true,
+  })
+}
+
+// The index of each note of an event among its noteheads, lowest first,
+// which is how VexFlow numbers them.
+export function headIndexes(event: Event): number[] {
+  const order = event.notes
+    .map((note, index) => ({ midi: midiNumber(note), index }))
+    .toSorted((a, b) => a.midi - b.midi)
+  const indexes: number[] = []
+  order.forEach((entry, head) => {
+    indexes[entry.index] = head
+  })
+  return indexes
+}
+
+// The signs before the heads of a drawn note. VexFlow numbers the heads
+// from the lowest up.
+export function addAccidentals(
+  drawn: StaveNote,
+  event: Event,
+  accidentals: Accidental[],
+): void {
+  const heads = headIndexes(event)
+  event.notes.forEach(({ alter }, index) => {
+    const accidental = accidentals[index]
+    if (!accidental) return
+    const sign = new AccidentalSign(ACCIDENTAL[alter] || 'n')
+    if (accidental === 'courtesy') sign.setAsCautionary()
+    drawn.addModifier(sign, heads[index])
+  })
+}

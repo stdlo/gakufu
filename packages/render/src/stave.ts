@@ -25,9 +25,32 @@ import {
   type RenderContext,
   type StaveConnectorType,
 } from 'vexflow/bravura'
-import { keyName, vexClef } from './engrave.ts'
 import { SPACE } from './rows.ts'
 import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
+import { vexClef } from './staveNote.ts'
+
+const KEY_NAMES = [
+  'Cb',
+  'Gb',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
+]
+
+// VexFlow names a key signature by its major key.
+function keyName(key: KeySignature): string {
+  return KEY_NAMES[key.fifths + 7] ?? 'C'
+}
 
 // The small 8 under a guitar's clef and over a soprano recorder's.
 const OCTAVE_MARK: Partial<Record<Clef, string>> = {
