@@ -112,14 +112,14 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 10: Chord diagrams',
     'changed 1 from measure 0: The part Piano, now a recorder part',
     'dropped 1 from measure 0: Rehearsal marks',
-    'dropped 1 from measure 0: Fermatas',
     'dropped 1 from measure 0: Breath marks',
     'dropped 1 from measure 0: Segno signs',
     'dropped 1 from measure 1: Pedal marks',
     'dropped 1 from measure 1: Crescendo and diminuendo hairpins',
     'dropped 3 from measure 1: Jumps such as da capo, dal segno, and fine',
     'dropped 1 from measure 2: Arpeggio signs',
-    'dropped 1 from measure 2: Fingerings',
+    'dropped 1 from measure 2: Fingerings on a part that is no piano’s or ' +
+      'guitar’s',
     'dropped 1 from measure 2: Tremolos',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
@@ -141,5 +141,83 @@ test('the report lists every kind of mark that was left out', () => {
   ])
   assert.deepEqual(lines(importReport('capo')), [
     'dropped 1 from measure 0: Capos (the notes keep their pitch)',
+  ])
+})
+
+function wholeNote(pitch: number, tpc: number, marks: string): string {
+  return `<Chord><durationType>whole</durationType>
+    <Note>${marks}<pitch>${pitch}</pitch><tpc>${tpc}</tpc></Note></Chord>`
+}
+
+function fingering(text: string, more = ''): string {
+  return `<Fingering>${more}<text>${text}</text></Fingering>`
+}
+
+test("a piano's fingerings are kept, with the side one is given", () => {
+  const upper = wholeNote(
+    72,
+    14,
+    fingering('3', '<placement>below</placement>'),
+  )
+  const lower = wholeNote(48, 14, fingering('5'))
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><Staff/><trackName>Piano</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>${upper}</voice></Measure></Staff>
+        <Staff id="2"><Measure><voice>${lower}</voice></Measure></Staff>
+        </Score></museScore>`,
+    },
+    'test',
+  )
+  const notes = score.parts[0]?.staves.map(
+    (staff) => staff.measures[0]?.voices[0]?.events[0]?.notes,
+  )
+  assert.deepEqual(notes, [
+    [{ step: 'C', octave: 5, alter: 0, finger: 3, fingerSide: 'below' }],
+    [{ step: 'C', octave: 3, alter: 0, finger: 5 }],
+  ])
+  assert.deepEqual(lines(report), [])
+})
+
+test("a guitar's fretting and plucking fingers are kept, and its string numbers reported", () => {
+  const marks =
+    fingering('1') +
+    fingering('i', '<style>guitar_fingering_rh</style>') +
+    fingering('2', '<style>string_number</style>')
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Guitar</trackName><Instrument>
+          <instrumentId>pluck.guitar.acoustic</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>${wholeNote(64, 18, marks)}</voice>
+        </Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const [note] =
+    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.notes ?? []
+  assert.equal(note?.finger, 1)
+  assert.equal(note?.pluck, 'i')
+  assert.deepEqual(lines(report), ['dropped 1 from measure 0: String numbers'])
+})
+
+test('a fermata goes on the note after it, and one with no note after it is reported', () => {
+  const fermata = '<Fermata><subtype>fermataAbove</subtype></Fermata>'
+  const held = fermata + wholeNote(72, 14, '') + fermata
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>${held}</voice></Measure></Staff>
+        </Score></museScore>`,
+    },
+    'test',
+  )
+  const [event] =
+    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+  assert.equal(event?.fermata, true)
+  assert.deepEqual(lines(report), [
+    'dropped 1 from measure 0: Fermatas on a barline',
   ])
 })

@@ -183,6 +183,11 @@ export function eventAt(score: Score, ref: EventRef): Event {
   return event
 }
 
+// How many voices of a staff's measure have anything written in them.
+export function voicesIn(measure: StaffMeasure): number {
+  return measure.voices.filter(({ events }) => events.length > 0).length
+}
+
 // The side of the staff a mark of a voice is printed on unless it says
 // otherwise: over the notes, and under those of a second voice.
 function voiceSide(voice: number): Side {

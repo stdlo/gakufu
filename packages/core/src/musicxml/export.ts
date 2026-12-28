@@ -2,6 +2,8 @@
 
 import {
   STANDARD_GUITAR_TUNING,
+  unfingered,
+  voicesIn,
   type Clef,
   type Event,
   type KeySignature,
@@ -110,7 +112,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
         ...(index === 0 ? tempoMark(meta) : []),
-        ...writeStaves(staves, measure, lines),
+        ...writeStaves(part, staves, measure, lines),
         ...endBarline(score, measure),
       ])
     }),
@@ -120,6 +122,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
 // The staves of a measure one after another, voice by voice, going back
 // to the start of the measure before each voice after the first.
 function writeStaves(
+  { instrument }: Part,
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
@@ -127,10 +130,10 @@ function writeStaves(
   const written: XmlElement[] = []
   let position = 0
   staves.forEach((staff, staffIndex) => {
+    const staffMeasure = staff.measures[measure]
+    const voices = staffMeasure ? voicesIn(staffMeasure) : 0
     lines[staffIndex]?.forEach((line, voiceIndex) => {
-      const voice = staff.measures[measure]?.voices[voiceIndex] ?? {
-        events: [],
-      }
+      const voice = staffMeasure?.voices[voiceIndex] ?? { events: [] }
       if (position > 0 && voice.events.length > 0) {
         written.push(element('backup', {}, [element('duration', {}, position)]))
         position = 0
@@ -139,6 +142,9 @@ function writeStaves(
         ...writeVoice(voice, line, {
           staff: staffIndex + 1,
           number: staffIndex * MAX_VOICES + voiceIndex + 1,
+          instrument,
+          voice: voiceIndex,
+          voices,
         }),
       )
       position += voiceTicks(voice)
@@ -215,7 +221,8 @@ function hasTabStaff(part: Part): boolean {
 
 // A guitar's tablature as one more staff, with the same notes and where
 // each is played: MusicXML has no setting for it, and other programs show
-// it so. What is written around the notes stays on the staff above.
+// it so. What is written around the notes stays on the staff above, and so
+// do their fingers and fermatas, which are said once.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []
   const { tuning = STANDARD_GUITAR_TUNING, capo } = part
@@ -223,7 +230,7 @@ function tabStaves(part: Part): Staff[] {
     const positions = tabPositions(notes, tuning, capo)
     return {
       duration,
-      notes: notes.map((note, i) => ({ ...note, ...positions[i] })),
+      notes: notes.map((note, i) => ({ ...unfingered(note), ...positions[i] })),
     }
   }
   return part.staves.map(({ measures }) => ({

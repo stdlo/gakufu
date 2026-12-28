@@ -13,8 +13,12 @@ import {
   readMxl,
   setChordSymbol,
   setClef,
+  setFinger,
   setLyric,
   setMeasureMeta,
+  setPluck,
+  staffMeasureAt,
+  toggleFermata,
   writeEvents,
   writeMxl,
   type Part,
@@ -22,6 +26,7 @@ import {
 } from '../src/index.ts'
 
 const FIRST = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+const START = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
 
 describe('chord symbols survive export and import', () => {
   const score = newScore({
@@ -279,4 +284,154 @@ describe('.mxl files', () => {
       },
     )
   })
+})
+
+describe('fingerings and fermatas survive export and import', () => {
+  const quarter = { base: 'quarter', dots: 0 } as const
+  const half = { base: 'half', dots: 0 } as const
+
+  test('a piano keeps each finger, a crossing hand, and each fermata', () => {
+    const piano = newScore({
+      id: 'id',
+      title: 'Hands',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const upper = writeEvents(piano, START, [
+      {
+        duration: quarter,
+        notes: [
+          { step: 'C', alter: 0, octave: 4, finger: 1 },
+          { step: 'E', alter: 0, octave: 4, finger: 3 },
+          { step: 'G', alter: 0, octave: 4, finger: 5 },
+        ],
+      },
+      {
+        duration: quarter,
+        notes: [
+          { step: 'A', alter: 0, octave: 4, finger: 2, fingerSide: 'below' },
+        ],
+      },
+      {
+        duration: quarter,
+        notes: [{ step: 'B', alter: 0, octave: 4 }],
+        fermata: true,
+      },
+      { duration: quarter, notes: [], fermata: true, fermataSide: 'below' },
+    ]).score
+    const score = writeEvents(upper, { ...START, staff: 1 }, [
+      {
+        duration: half,
+        notes: [{ step: 'C', alter: 0, octave: 3, finger: 5 }],
+      },
+      {
+        duration: half,
+        notes: [
+          { step: 'G', alter: 0, octave: 3, finger: 1, fingerSide: 'above' },
+        ],
+        fermata: true,
+      },
+    ]).score
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  })
+
+  test('two voices on a staff keep theirs, each on its own side', () => {
+    const piano = newScore({
+      id: 'id',
+      title: 'Two',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 2, beatType: 4 },
+      measures: 1,
+    })
+    const upper = writeEvents(piano, START, [
+      {
+        duration: half,
+        notes: [{ step: 'G', alter: 0, octave: 4, finger: 5 }],
+        fermata: true,
+      },
+    ]).score
+    const score = writeEvents(upper, { ...START, voice: 1 }, [
+      {
+        duration: quarter,
+        notes: [{ step: 'C', alter: 0, octave: 4, finger: 1 }],
+      },
+      {
+        duration: quarter,
+        notes: [
+          { step: 'D', alter: 0, octave: 4, finger: 2, fingerSide: 'above' },
+        ],
+        fermata: true,
+        fermataSide: 'above',
+      },
+    ]).score
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    const written = { part: 0, staff: 0, measure: 0 }
+    assert.deepEqual(
+      staffMeasureAt(again.score, written),
+      staffMeasureAt(score, written),
+    )
+    assert.deepEqual(again.report.items, [])
+  })
+
+  test('a guitar keeps its fretting and plucking fingers beside its tablature', () => {
+    const second = { ...FIRST, event: 1 }
+    let score = setFinger(guitarStudy(), FIRST, 0, 0)
+    score = setPluck(score, FIRST, 0, 'p')
+    score = setFinger(score, second, 0, 3)
+    score = setPluck(score, { ...FIRST, event: 2 }, 0, 'm')
+    score = toggleFermata(score, [second])
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  })
+})
+
+test('a finger is exported on its note and a fermata on its event', () => {
+  const piano = newScore({
+    id: 'id',
+    title: 'Marks',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 1,
+  })
+  const score = writeEvents(piano, START, [
+    {
+      duration: { base: 'quarter', dots: 0 },
+      notes: [{ step: 'C', alter: 0, octave: 4, finger: 1 }],
+      fermata: true,
+    },
+    {
+      duration: { base: 'quarter', dots: 0 },
+      notes: [
+        { step: 'D', alter: 0, octave: 4, finger: 2, fingerSide: 'below' },
+      ],
+      fermata: true,
+      fermataSide: 'below',
+    },
+  ]).score
+  const compact = exportMusicXml(score).replace(/>\s+</g, '><')
+  assert.deepEqual(compact.match(/<notations>.*?<\/notations>/g), [
+    '<notations><fermata type="upright"/><technical>' +
+      '<fingering placement="above">1</fingering></technical></notations>',
+    '<notations><fermata type="inverted"/><technical>' +
+      '<fingering placement="below">2</fingering></technical></notations>',
+  ])
+})
+
+test("a guitar's fingers are exported on the notes, not again on the tablature", () => {
+  let score = setFinger(guitarStudy(), FIRST, 0, 2)
+  score = setPluck(score, FIRST, 0, 'i')
+  const compact = exportMusicXml(score).replace(/>\s+</g, '><')
+  assert.deepEqual(compact.match(/<fingering.*?<\/fingering>/g), [
+    '<fingering>2</fingering>',
+  ])
+  assert.deepEqual(compact.match(/<pluck.*?<\/pluck>/g), [
+    '<pluck placement="above">i</pluck>',
+  ])
 })

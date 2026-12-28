@@ -6,6 +6,7 @@ import type {
   Duration,
   Dynamic,
   Event,
+  Instrument,
   KeySignature,
   MeasureMeta,
   NoteValue,
@@ -74,7 +75,7 @@ export type RawPart = {
 export type PartReader = RawPart & {
   reporter: Reporter
   length: ScoreLength
-  isGuitar: boolean
+  instrument: Instrument
   staffNumbers: number[]
   // The tablature staves, which are not kept as staves of their own.
   tabStaffNumbers: number[]

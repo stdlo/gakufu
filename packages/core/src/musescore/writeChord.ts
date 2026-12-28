@@ -39,6 +39,11 @@ const ARTICULATIONS: Record<string, string> = {
   Marcato: 'strong-accent',
 }
 
+// The text styles a `Fingering` may have other than a plain finger's, by
+// MuseScore 4's name for each and MuseScore 3's.
+const PLUCKING_FINGER = ['guitar_fingering_rh', 'RH Guitar Fingering']
+const STRING_NUMBER = ['string_number', 'String Number']
+
 const ORNAMENTS: Record<string, string> = {
   ornamentTrill: 'trill-mark',
   ornamentTurn: 'turn',
@@ -54,7 +59,6 @@ const DROPPED: Record<string, string> = {
   Tremolo: 'tremolo',
   TremoloSingleChord: 'tremolo',
   TremoloTwoChord: 'tremolo',
-  Fingering: 'fingering',
   Symbol: 'symbol',
   Glissando: 'glissando',
   ChordLine: 'falloff',
@@ -75,12 +79,17 @@ const READ_ELSEWHERE = [
   'Events',
 ]
 
-export function writeChord(place: ChordPlace, placed: Placed): XmlElement[] {
+// `fermata` is the `Fermata` that stands before the chord in its voice.
+export function writeChord(
+  place: ChordPlace,
+  placed: Placed,
+  fermata?: XmlElement,
+): XmlElement[] {
   const { element: chord, tick } = placed
   const { part, staff } = place
   const lead = placed.grace === undefined ? [] : [element('grace')]
   const written = writeLength(place, placed)
-  const marks = writeMarks(place, placed)
+  const marks = writeMarks(place, placed, fermata)
   if (chord.name !== 'Chord') {
     const fillsMeasure = placed.value === undefined
     const rest = element('rest', fillsMeasure ? { measure: 'yes' } : {})
@@ -151,26 +160,70 @@ function writeNoteMarks(place: ChordPlace, note: XmlElement): XmlElement[] {
   // instrument. Only a tablature staff shows them.
   const hasPosition =
     place.staff.isTablature && fret !== undefined && string !== undefined
+  const technical = [
+    ...(hasPosition
+      ? [element('string', {}, string + 1), element('fret', {}, fret)]
+      : []),
+    ...childrenNamed(note, 'Fingering').flatMap((mark) =>
+      writeFingering(place, mark),
+    ),
+  ]
   return [
     ...(isTied ? [element('tie', { type: 'start' })] : []),
     element('notations', {}, [
-      ...(hasPosition
-        ? [
-            element('technical', {}, [
-              element('string', {}, string + 1),
-              element('fret', {}, fret),
-            ]),
-          ]
-        : []),
+      ...(technical.length > 0 ? [element('technical', {}, technical)] : []),
       ...droppedMarks(place, note),
     ]),
   ]
 }
 
-function writeMarks(place: ChordPlace, placed: Placed): XmlElement[] {
+// A finger is written as MuseScore exports it: a plucking finger by its
+// style, or by its letter under the plain style.
+function writeFingering(
+  { reporter, measure }: ChordPlace,
+  mark: XmlElement,
+): XmlElement[] {
+  const style = childText(mark, 'style') ?? ''
+  if (STRING_NUMBER.includes(style)) {
+    reporter.dropped('String numbers', measure)
+    return []
+  }
+  const text = plainText(child(mark, 'text'))
+  const isPlucking =
+    PLUCKING_FINGER.includes(style) ||
+    (style === '' && ['p', 'i', 'm', 'a', 'c'].includes(text))
+  const placement = childText(mark, 'placement')
+  return [
+    element(
+      isPlucking ? 'pluck' : 'fingering',
+      placement ? { placement } : {},
+      text,
+    ),
+  ]
+}
+
+// A fermata is under its note where the file says so, and where it says
+// nothing under a second or fourth voice, as MuseScore draws it.
+function writeFermata({ voice }: ChordPlace, fermata: XmlElement): XmlElement {
+  const placement =
+    childText(fermata, 'placement') ?? (voice % 2 === 1 ? 'below' : 'above')
+  const type = placement === 'below' ? 'inverted' : 'upright'
+  const shape = childText(fermata, 'subtype') ?? ''
+  // Any shape but the plain one is one the model has not: the MusicXML
+  // reader makes it a plain one and reports it, whatever its name.
+  const isPlain = /^fermata(Above|Below)$/.test(shape)
+  return element('fermata', { type }, isPlain ? '' : shape)
+}
+
+function writeMarks(
+  place: ChordPlace,
+  placed: Placed,
+  fermata: XmlElement | undefined,
+): XmlElement[] {
   const chord = placed.element
   return [
     element('notations', {}, [
+      ...(fermata ? [writeFermata(place, fermata)] : []),
       ...childrenNamed(chord, 'Spanner')
         .filter((spanner) => spanner.attributes['type'] === 'Slur')
         .map((spanner) => writeSlur(place, placed, spanner)),
@@ -220,6 +273,7 @@ function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
     // each a small letter.
     const isElement = /^[A-Z]/.test(mark.name)
     if (!isElement || mark.name === 'Articulation') return []
+    if (mark.name === 'Fingering' && parent.name === 'Note') return []
     return READ_ELSEWHERE.includes(mark.name)
       ? []
       : droppedMark(place, mark.name)

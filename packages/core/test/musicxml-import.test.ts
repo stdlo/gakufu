@@ -610,3 +610,299 @@ describe('a file that is no usable score is refused', () => {
     })
   }
 })
+
+// A note's fingering and plucking finger, as a file writes them.
+function technical(inside: string): string {
+  return `<notations><technical>${inside}</technical></notations>`
+}
+
+const PIANO_ATTRIBUTES =
+  '<attributes><divisions>4</divisions><staves>2</staves>' +
+  '<clef number="1"><sign>G</sign><line>2</line></clef>' +
+  '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
+const BACK_A_MEASURE = '<backup><duration>16</duration></backup>'
+
+function notesAt(score: Score, staff: number, voice = 0) {
+  return staffMeasureAt(score, { part: 0, staff, measure: 0 }).voices[
+    voice
+  ]?.events.map((event) => event.notes)
+}
+
+describe('fingerings', () => {
+  test("a piano's are read, with a side only where it is not the hand's own", () => {
+    const upper = [
+      quarter('C', `<staff>1</staff>${technical('<fingering>1</fingering>')}`),
+      quarter(
+        'D',
+        '<staff>1</staff>' +
+          technical('<fingering placement="above">2</fingering>'),
+      ),
+      quarter(
+        'E',
+        '<staff>1</staff>' +
+          technical('<fingering placement="below">3</fingering>'),
+      ),
+      quarter('F', '<staff>1</staff>'),
+    ]
+    const lower = [
+      quarter(
+        'C',
+        '<staff>2</staff>' +
+          technical('<fingering placement="below">5</fingering>'),
+        '5',
+      ),
+      quarter(
+        'D',
+        '<staff>2</staff>' +
+          technical('<fingering placement="above">4</fingering>'),
+        '5',
+      ),
+      quarter(
+        'E',
+        `<staff>2</staff>${technical('<fingering>3</fingering>')}`,
+        '5',
+      ),
+      quarter('F', '<staff>2</staff>', '5'),
+    ]
+    const { score, report } = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES + upper.join('') + BACK_A_MEASURE + lower.join(''),
+      ),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0), [
+      [{ step: 'C', alter: 0, octave: 4, finger: 1 }],
+      [{ step: 'D', alter: 0, octave: 4, finger: 2 }],
+      [{ step: 'E', alter: 0, octave: 4, finger: 3, fingerSide: 'below' }],
+      [{ step: 'F', alter: 0, octave: 4 }],
+    ])
+    assert.deepEqual(notesAt(score, 1), [
+      [{ step: 'C', alter: 0, octave: 4, finger: 5 }],
+      [{ step: 'D', alter: 0, octave: 4, finger: 4, fingerSide: 'above' }],
+      [{ step: 'E', alter: 0, octave: 4, finger: 3 }],
+      [{ step: 'F', alter: 0, octave: 4 }],
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test('each note of a chord has its own', () => {
+    const above = (step: string, finger: number) =>
+      `<note><chord/><pitch><step>${step}</step><octave>4</octave></pitch>` +
+      '<duration>4</duration><voice>1</voice><type>quarter</type>' +
+      `${technical(`<fingering>${finger}</fingering>`)}</note>`
+    const chord =
+      quarter('C', technical('<fingering>1</fingering>')) +
+      above('E', 3) +
+      above('G', 5)
+    const { score, report } = importMusicXml(
+      document('Piano', PIANO_ATTRIBUTES + chord),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0)?.[0], [
+      { step: 'C', alter: 0, octave: 4, finger: 1 },
+      { step: 'E', alter: 0, octave: 4, finger: 3 },
+      { step: 'G', alter: 0, octave: 4, finger: 5 },
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test("two voices on a staff keep to their own sides, whatever the staff's", () => {
+    const upper = quarter(
+      'G',
+      technical('<fingering placement="above">5</fingering>'),
+    )
+    const under = quarter(
+      'C',
+      technical('<fingering placement="below">1</fingering>'),
+      '2',
+    )
+    const back = '<backup><duration>4</duration></backup>'
+    const { score } = importMusicXml(
+      document('Piano', PIANO_ATTRIBUTES + upper + back + under),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0, 0)?.[0], [
+      { step: 'G', alter: 0, octave: 4, finger: 5 },
+    ])
+    assert.deepEqual(notesAt(score, 0, 1)?.[0], [
+      { step: 'C', alter: 0, octave: 4, finger: 1 },
+    ])
+  })
+
+  test("a guitar's fretting finger, an open string's 0, and its plucking finger are read", () => {
+    const notes =
+      quarter('E', technical('<fingering>0</fingering><pluck>p</pluck>')) +
+      quarter('F', technical('<fingering>1</fingering>')) +
+      quarter('G', technical('<pluck placement="above">i</pluck>')) +
+      quarter('A')
+    const { score, report } = importMusicXml(
+      document('Guitar', PLAIN_ATTRIBUTES + notes),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0), [
+      [{ step: 'E', alter: 0, octave: 3, finger: 0, pluck: 'p' }],
+      [{ step: 'F', alter: 0, octave: 3, finger: 1 }],
+      [{ step: 'G', alter: 0, octave: 3, pluck: 'i' }],
+      [{ step: 'A', alter: 0, octave: 3 }],
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test('a recorder part takes none, and the report says so', () => {
+    const notes =
+      quarter('C', technical('<fingering>1</fingering>')) +
+      quarter('D', technical('<pluck>p</pluck>')) +
+      quarter('E') +
+      quarter('F')
+    const { score, report } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + notes),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0)?.[0], [
+      { step: 'C', alter: 0, octave: 4 },
+    ])
+    assert.deepEqual(report.items, [
+      {
+        what: 'Fingerings on a part that is no piano’s or guitar’s',
+        outcome: 'dropped',
+        count: 1,
+        firstMeasure: 0,
+      },
+      {
+        what: 'Plucking fingers on a part that is no guitar’s',
+        outcome: 'dropped',
+        count: 1,
+        firstMeasure: 0,
+      },
+    ])
+  })
+
+  test('a finger to change to, a thumb sign, and a finger the hand has not are left out and reported', () => {
+    const notes =
+      quarter(
+        'C',
+        technical(
+          '<fingering>3</fingering>' +
+            '<fingering substitution="yes">1</fingering>',
+        ),
+      ) +
+      quarter('D', technical('<fingering>T</fingering>')) +
+      quarter('E', technical('<fingering>6</fingering>')) +
+      quarter('F', technical('<fingering>0</fingering>'))
+    const { score, report } = importMusicXml(
+      document('Piano', PIANO_ATTRIBUTES + notes),
+      'id',
+    )
+    assert.deepEqual(notesAt(score, 0), [
+      [{ step: 'C', alter: 0, octave: 4, finger: 3 }],
+      [{ step: 'D', alter: 0, octave: 4 }],
+      [{ step: 'E', alter: 0, octave: 4 }],
+      [{ step: 'F', alter: 0, octave: 4 }],
+    ])
+    assert.deepEqual(report.items, [
+      {
+        what: 'Finger changes, and fingerings that are no one finger of the hand',
+        outcome: 'dropped',
+        count: 4,
+        firstMeasure: 0,
+      },
+    ])
+  })
+})
+
+describe('fermatas', () => {
+  const held = (type: string) =>
+    `<notations><fermata type="${type}"/></notations>`
+
+  test('one over a note, one turned over, and one on a rest are read', () => {
+    const rest =
+      '<note><rest/><duration>4</duration><voice>1</voice>' +
+      `<type>quarter</type>${held('upright')}</note>`
+    const notes =
+      quarter('C', held('upright')) +
+      quarter('D', held('inverted')) +
+      quarter('E', '<notations><fermata/></notations>') +
+      rest
+    const { score, report } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + notes),
+      'id',
+    )
+    const events = staffMeasureAt(score, FIRST).voices[0]?.events
+    assert.deepEqual(events, [
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'C', alter: 0, octave: 4 }],
+        fermata: true,
+      },
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'D', alter: 0, octave: 4 }],
+        fermata: true,
+        fermataSide: 'below',
+      },
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'E', alter: 0, octave: 4 }],
+        fermata: true,
+      },
+      { duration: { base: 'quarter', dots: 0 }, notes: [], fermata: true },
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test("a second voice's is under it unless the file has it over", () => {
+    const back = '<backup><duration>8</duration></backup>'
+    const upper = quarter('G', held('upright')) + quarter('A', held('inverted'))
+    const lower =
+      quarter('C', held('inverted'), '2') + quarter('D', held('upright'), '2')
+    const { score } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + upper + back + lower),
+      'id',
+    )
+    const sides = staffMeasureAt(score, FIRST).voices.map(({ events }) =>
+      events.slice(0, 2).map(({ fermata, fermataSide }) => ({
+        fermata,
+        fermataSide,
+      })),
+    )
+    assert.deepEqual(sides, [
+      [
+        { fermata: true, fermataSide: undefined },
+        { fermata: true, fermataSide: 'below' },
+      ],
+      [
+        { fermata: true, fermataSide: undefined },
+        { fermata: true, fermataSide: 'above' },
+      ],
+    ])
+  })
+
+  test('one of another shape becomes a plain one, and one on a barline is left out, and the report says both', () => {
+    const notes =
+      quarter('C', '<notations><fermata>angled</fermata></notations>') +
+      quarter('D') +
+      quarter('E') +
+      quarter('F') +
+      '<barline location="right"><fermata/></barline>'
+    const { score, report } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + notes),
+      'id',
+    )
+    assert.equal(eventAt(score, FIRST).fermata, true)
+    assert.deepEqual(report.items, [
+      {
+        what: 'Fermatas of other shapes, now plain ones',
+        outcome: 'changed',
+        count: 1,
+        firstMeasure: 0,
+      },
+      {
+        what: 'Fermatas on a barline',
+        outcome: 'dropped',
+        count: 1,
+        firstMeasure: 0,
+      },
+    ])
+  })
+})

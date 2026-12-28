@@ -257,9 +257,11 @@ function readBarline(reader: MeasureReader, barline: XmlElement): void {
     reader.raw.repeatTimes = toNumber(repeat.attributes['times'])
   }
   for (const mark of barline.children) {
-    if (['segno', 'coda', 'fermata', 'wavy-line'].includes(mark.name)) {
+    if (['segno', 'coda', 'wavy-line'].includes(mark.name)) {
       shared.dropped(elementName(mark.name), index)
     }
+    // A fermata is kept on a note or a rest, which a barline is not.
+    if (mark.name === 'fermata') shared.dropped('Fermatas on a barline', index)
   }
 }
 

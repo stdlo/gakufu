@@ -1,7 +1,17 @@
 // The notes of one voice in one measure as MusicXML, with what is
 // attached to them.
 
-import type { Articulation, Event, Note, Tuplet, Voice } from '../model.ts'
+import {
+  fermataSide,
+  fingerSide,
+  pluckSide,
+  type Articulation,
+  type Event,
+  type Instrument,
+  type Note,
+  type Tuplet,
+  type Voice,
+} from '../model.ts'
 import { midiNumber } from '../pitch.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
@@ -20,8 +30,16 @@ export function newVoiceLine(): VoiceLine {
   return { tied: [], hyphenated: new Set() }
 }
 
-// The numbers the file knows a voice and its staff by.
-type VoicePlace = { staff: number; number: number }
+// The numbers the file knows a voice and its staff by, and what decides
+// the side its marks are printed on: its part's instrument, which voice of
+// its staff it is, counted from 0, and how many the measure has there.
+export type VoicePlace = {
+  staff: number
+  number: number
+  instrument: Instrument
+  voice: number
+  voices: number
+}
 
 const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
   staccato: 'staccato',
@@ -77,7 +95,7 @@ function writeEvent(
     const notations = [
       ...ties.map((type) => element('tied', { type })),
       ...(isFirst ? eventNotations(event, tupletTypes, place) : []),
-      ...(note ? neckPosition(note) : []),
+      ...(note ? technical(note, place) : []),
     ]
     return element('note', {}, [
       ...(isFirst ? [] : [element('chord')]),
@@ -138,14 +156,34 @@ function eventNotations(
     ...(articulations.length > 0
       ? [element('articulations', {}, articulations)]
       : []),
+    ...(event.fermata ? [fermata(event, place)] : []),
   ]
 }
 
-function neckPosition(note: Note): XmlElement[] {
-  const marks = [
-    ...(note.string === undefined ? [] : [element('string', {}, note.string)]),
-    ...(note.fret === undefined ? [] : [element('fret', {}, note.fret)]),
-  ]
+// A fermata under the staff is the sign turned over.
+function fermata(event: Event, place: VoicePlace): XmlElement {
+  const isUnder = fermataSide(event, place.voice) === 'below'
+  return element('fermata', { type: isUnder ? 'inverted' : 'upright' })
+}
+
+// How a note is played: where on a guitar's neck, and with which fingers.
+// A piano's finger says the side it is printed on. A guitar's fretting
+// finger stands beside its note, so only its plucking finger has a side.
+function technical(note: Note, place: VoicePlace): XmlElement[] {
+  const marks: XmlElement[] = []
+  if (note.string !== undefined) marks.push(element('string', {}, note.string))
+  if (note.fret !== undefined) marks.push(element('fret', {}, note.fret))
+  if (note.finger !== undefined) {
+    const said: Record<string, string> = {}
+    if (place.instrument === 'piano') {
+      said['placement'] = fingerSide(note, { ...place, staff: place.staff - 1 })
+    }
+    marks.push(element('fingering', said, note.finger))
+  }
+  if (note.pluck) {
+    const placement = pluckSide(place.voice)
+    marks.push(element('pluck', { placement }, note.pluck))
+  }
   return marks.length > 0 ? [element('technical', {}, marks)] : []
 }
 

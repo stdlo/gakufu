@@ -2,13 +2,16 @@
 // to a staff, with no gaps, and dynamics, chord symbols, and slurs on the
 // events they belong to.
 
-import type {
-  Clef,
-  Event,
-  Staff,
-  StaffMeasure,
-  TimeSignature,
-  Tuplet,
+import {
+  fermataSide,
+  fingerSide,
+  voicesIn,
+  type Clef,
+  type Event,
+  type Staff,
+  type StaffMeasure,
+  type TimeSignature,
+  type Tuplet,
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
 import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
@@ -43,9 +46,34 @@ export function assembleStaves(
       const written = (voices[index] ?? []).map((events) => ({
         events: writeVoice(events, index, time, reporter),
       }))
-      return { clef, voices: written.length > 0 ? written : [{ events: [] }] }
+      const assembled = {
+        clef,
+        voices: written.length > 0 ? written : [{ events: [] }],
+      }
+      keepOtherSides(assembled, staff)
+      return assembled
     })
     return { measures }
+  })
+}
+
+// A finger's number and a fermata have a side of their own by their staff
+// and voice, and the model says a side only where the page has the other.
+function keepOtherSides(measure: StaffMeasure, staff: number): void {
+  const voices = voicesIn(measure)
+  measure.voices.forEach(({ events }, voice) => {
+    for (const event of events) {
+      const side = event.fermataSide
+      delete event.fermataSide
+      if (side && side !== fermataSide(event, voice)) event.fermataSide = side
+      for (const note of event.notes) {
+        const said = note.fingerSide
+        delete note.fingerSide
+        if (said && said !== fingerSide(note, { staff, voice, voices })) {
+          note.fingerSide = said
+        }
+      }
+    }
   })
 }
 

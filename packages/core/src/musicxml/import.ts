@@ -121,7 +121,7 @@ function importPart(
   const reader: PartReader = {
     reporter,
     length,
-    isGuitar: setup.part.instrument === 'guitar',
+    instrument: setup.part.instrument,
     staffNumbers: setup.staffNumbers,
     tabStaffNumbers: setup.tabStaffNumbers,
     writtenKeys: setup.writtenKeys,

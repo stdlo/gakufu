@@ -39,7 +39,6 @@ const DROPPED: Record<string, string> = {
   Breath: 'breath-mark',
   Capo: 'capo',
   Expression: 'words',
-  Fermata: 'fermata',
   FiguredBass: 'figured-bass',
   PlayTechAnnotation: 'words',
   RehearsalMark: 'rehearsal',
@@ -98,17 +97,38 @@ export function writeMeasure(
 function writeStaff(writer: Writer, measure: TimedMeasure): void {
   const end = measureEnd(measure)
   measure.voices.forEach((voice, index) => {
+    // A fermata stands before its note or rest, ahead of any grace notes,
+    // and one with neither after it is on the barline.
+    let fermata: XmlElement | undefined
+    const onBarline = () => {
+      if (fermata)
+        writer.reporter.dropped('Fermatas on a barline', writer.measure)
+      fermata = undefined
+    }
     for (const placed of voice) {
       if (isMeasureRepeat(placed.element)) {
         writer.written.push(measureRepeat())
       } else if (childText(placed.element, 'durationType')) {
+        const isHeld = placed.grace === undefined
         moveTo(writer, placed.tick)
-        writer.written.push(...writeChord({ ...writer, voice: index }, placed))
+        writer.written.push(
+          ...writeChord(
+            { ...writer, voice: index },
+            placed,
+            isHeld ? fermata : undefined,
+          ),
+        )
         writer.tick += placed.ticks
+        if (isHeld) fermata = undefined
+      } else if (placed.element.name === 'Fermata') {
+        onBarline()
+        fermata = placed.element
       } else {
+        if (placed.element.name === 'BarLine') onBarline()
         writeBetweenNotes(writer, placed, end)
       }
     }
+    onBarline()
   })
   writer.written.push(...measure.element.children.flatMap(writeJump))
 }
