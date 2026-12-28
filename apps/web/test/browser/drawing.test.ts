@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser } from 'playwright'
+import { launch } from '@gakufu/test-browser'
+import type { Browser } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import {
   clefName,
@@ -72,9 +73,7 @@ before(async () => {
     logLevel: 'warn',
   })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  })
+  browser = await launch()
 })
 
 after(async () => {

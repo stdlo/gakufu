@@ -215,6 +215,9 @@ importers:
       '@gakufu/send-to-gakufu':
         specifier: workspace:*
         version: link:../../packages/send-to-gakufu
+      '@gakufu/test-browser':
+        specifier: workspace:*
+        version: link:../../packages/test-browser
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -266,6 +269,9 @@ importers:
         specifier: workspace:*
         version: link:../core
     devDependencies:
+      '@gakufu/test-browser':
+        specifier: workspace:*
+        version: link:../test-browser
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
@@ -318,6 +324,12 @@ importers:
       '@gakufu/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/test-browser:
+    dependencies:
+      playwright:
+        specifier: ^1.66.1
+        version: 1.66.1
 
   packages/theory:
     dependencies:

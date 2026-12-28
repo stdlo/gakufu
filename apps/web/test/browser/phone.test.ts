@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
-import { chromium, type Browser, type Page } from 'playwright'
+import { launch } from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { savedScore } from './savedScore.ts'
 
@@ -18,9 +19,7 @@ before(async () => {
     logLevel: 'warn',
   })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  })
+  browser = await launch()
 })
 
 after(async () => {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright'
+import { launch } from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { sampledSounds } from '../../samples/plugin.ts'
 import type {} from './page.ts'
@@ -18,9 +19,7 @@ before(async () => {
     plugins: [sampledSounds()],
   })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  })
+  browser = await launch()
 })
 
 after(async () => {

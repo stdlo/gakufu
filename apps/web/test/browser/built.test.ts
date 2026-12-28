@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { strFromU8, unzipSync } from 'fflate'
-import { chromium, type Browser, type Page } from 'playwright'
+import { launch } from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { build, type Plugin } from 'vite'
 import { savedScore } from './savedScore.ts'
 
@@ -116,14 +117,7 @@ before(async () => {
   const bound = server.address()
   if (!bound || typeof bound === 'string') throw new Error('No port')
   address = `http://localhost:${bound.port}/gakufu/`
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-    // The browser's own microphone for tests, given without asking.
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-    ],
-  })
+  browser = await launch({ hasMicrophone: true })
 })
 
 after(async () => {

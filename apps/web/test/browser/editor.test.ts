@@ -13,13 +13,13 @@ import {
   type Score,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import {
-  chromium,
-  type Browser,
-  type BrowserContextOptions,
-  type Download,
-  type Locator,
-  type Page,
+import { launch } from '@gakufu/test-browser'
+import type {
+  Browser,
+  BrowserContextOptions,
+  Download,
+  Locator,
+  Page,
 } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
@@ -38,9 +38,7 @@ before(async () => {
     logLevel: 'warn',
   })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  })
+  browser = await launch()
 })
 
 after(async () => {

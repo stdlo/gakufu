@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright'
+import { launch } from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { build } from 'vite'
 
 const PUBLISHED = 'https://stdlo.github.io/gakufu/'
@@ -85,7 +86,7 @@ before(async () => {
   site = await listen((_, response) => {
     response.writeHead(200, { 'content-type': 'text/html' }).end(tabPage)
   })
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  browser = await launch()
 })
 
 after(async () => {
