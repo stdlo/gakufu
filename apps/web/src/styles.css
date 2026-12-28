@@ -459,12 +459,19 @@ button[aria-pressed='true'] {
    cursor on the page both take. They are made from the look's own
    colours, so they follow the theme and the accent chosen: View has the
    grey of small print, Normal the accent, and the others the accent
-   turned round the colour wheel, as light and as strong as it is. A
-   browser that cannot turn a colour shows them all in the accent, and
-   the word still says the mode. */
+   turned round the colour wheel, as strong as it is. On a light page a
+   turned colour is a little darker than the accent, since white letters
+   on a green as light as a blue are too faint to read; on a dark page
+   it is as light. A browser that cannot turn a colour shows them all in
+   the accent, and the word still says the mode. */
 .editor {
   --mode: var(--accent);
   --mode-soft: color-mix(in srgb, var(--mode) 16%, transparent);
+  --turned-lightness: 0.88;
+}
+
+:root[data-dark] .editor {
+  --turned-lightness: 1;
 }
 
 .editor[data-mode='view'] {
@@ -473,23 +480,33 @@ button[aria-pressed='true'] {
 
 @supports (color: oklch(from red l c h)) {
   .editor[data-mode='notes'] {
-    --mode: oklch(from var(--accent) l c calc(h + 120));
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 120)
+    );
   }
 
   .editor[data-mode='fingers'] {
-    --mode: oklch(from var(--accent) l c calc(h + 240));
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 240)
+    );
   }
 
   .editor[data-mode='lyrics'] {
-    --mode: oklch(from var(--accent) l c calc(h + 300));
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 300)
+    );
   }
 
   .editor[data-mode='chords'] {
-    --mode: oklch(from var(--accent) l c calc(h + 60));
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 60)
+    );
   }
 
   .editor[data-mode='measures'] {
-    --mode: oklch(from var(--accent) l c calc(h + 180));
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 180)
+    );
   }
 }
 
