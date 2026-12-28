@@ -3,7 +3,15 @@ import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { guitarStudy, odeToJoy, scoreFromFile, type Score } from '@gakufu/core'
+import {
+  guitarStudy,
+  newScore,
+  odeToJoy,
+  scoreFromFile,
+  scoreToFile,
+  writeTake,
+  type Score,
+} from '@gakufu/core'
 import { chromium, type Browser, type Download, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { savedScore } from './savedScore.ts'
@@ -3036,6 +3044,51 @@ test('a line played into the microphone is written at its pitches, a note tongue
     ['A5', 'quarter'],
     ['A5', 'half'],
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('a measure a take was unsure of is tinted until it is changed, or passed as right', async () => {
+  const take = {
+    notes: [
+      { midi: 72, start: 0, end: 2 },
+      { midi: 74, start: 2, end: 4, isUnsure: true },
+      { midi: 76, start: 4, end: 6, isUnsure: true },
+    ],
+    tempo: 120,
+    grid: 'eighth' as const,
+  }
+  const blank = newScore({
+    id: 'unsure',
+    title: 'Unsure',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 3,
+  })
+  const first = { part: 0, staff: 0, measure: 0, voice: 0 }
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Unsure.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(writeTake(blank, take, first))),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const tinted = page.locator('.overlay .unsure')
+  assert.equal(await tinted.count(), 2)
+
+  // The next problem is the second measure, whose note is moved up a step.
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await tinted.count(), 1)
+  await page.keyboard.press('Control+z')
+  assert.equal(await tinted.count(), 2)
+
+  // Passed as right, it is the third measure's turn, and then none's.
+  await page.keyboard.press('Enter')
+  assert.equal(await tinted.count(), 1)
+  await page.keyboard.press('Enter')
+  assert.equal(await tinted.count(), 0)
   assert.deepEqual(errors, [])
 })
 

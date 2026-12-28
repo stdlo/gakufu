@@ -4,6 +4,7 @@ import {
   partAt,
   staffLine,
   staffMeasureAt,
+  unsureOfTakes,
   type EventRef,
 } from '@gakufu/core'
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
@@ -156,6 +157,10 @@ function drawOverlay(
   const source = getSource()
   for (const measure of source ? unsureMeasures(editor.score, source) : []) {
     const box = view.measureBox({ part: 0, staff: 0, measure }, true)
+    if (box) marks.push(marker('unsure', box, 4))
+  }
+  for (const ref of unsureOfTakes(editor.score)) {
+    const box = view.measureBox(ref, true)
     if (box) marks.push(marker('unsure', box, 4))
   }
   overlay.replaceChildren(...marks)

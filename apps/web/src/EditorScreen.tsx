@@ -2,6 +2,7 @@ import {
   exportMidi,
   exportMusicXml,
   measureNumbers,
+  passUnsure,
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
@@ -21,7 +22,7 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { partAtSelection, refuse, select } from './editor.ts'
+import { commit, partAtSelection, refuse, select } from './editor.ts'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
@@ -161,6 +162,10 @@ export function EditorScreen(props: {
       const recognized =
         measure === undefined ? undefined : score.measures[measure]?.recognized
       if (recognized !== undefined) markChecked(recognized)
+      // A measure a take was unsure of is marked in the score itself, so
+      // passing it is a change like any other, with its step for Undo.
+      const passed = measure === undefined ? score : passUnsure(score, measure)
+      if (passed !== score) update((editor) => commit(editor, passed, {}))
       goToProblem(1)
     },
     toggleSource: toggleSourceShown,

@@ -1,7 +1,7 @@
 // The pages the open score was recognized from, when it has any, and
 // which of its measures still want a look.
 
-import { unevenMeasures, type Score } from '@gakufu/core'
+import { unevenMeasures, unsureOfTakes, type Score } from '@gakufu/core'
 import type { MeasureBox } from '@gakufu/omr-client'
 import { useSyncExternalStore } from 'react'
 import {
@@ -125,11 +125,12 @@ export function unsureMeasures(score: Score, source: OpenSource): number[] {
   )
 }
 
-// Every measure that wants a look, in order: the ones that don't add up
-// and the ones the engine was unsure of.
+// Every measure that wants a look, in order: the ones that don't add up,
+// the ones the engine was unsure of, and the ones a take was unsure of.
 export function problemMeasures(score: Score): number[] {
   const unsure = current ? unsureMeasures(score, current) : []
-  return [...new Set([...unevenMeasures(score), ...unsure])].toSorted(
+  const heard = unsureOfTakes(score).map(({ measure }) => measure)
+  return [...new Set([...unevenMeasures(score), ...unsure, ...heard])].toSorted(
     (a, b) => a - b,
   )
 }
