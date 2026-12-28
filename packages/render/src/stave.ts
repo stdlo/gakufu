@@ -26,6 +26,7 @@ import {
   type StaveConnectorType,
 } from 'vexflow/bravura'
 import { SPACE } from './rows.ts'
+import { changeWords } from './signWords.ts'
 import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
 import { vexClef } from './staveNote.ts'
 
@@ -100,7 +101,8 @@ function endBarline(
   const meta = score.measures[index]
   const after = score.measures[index + 1]
   if (meta?.repeatEnd) return 'repeat'
-  if (!meta || !after) return 'final'
+  // The final barline stands at the Fine, wherever in the piece that is.
+  if (!meta || !after || meta.fine) return 'final'
   return sameKey(after, meta) ? 'single' : 'double'
 }
 
@@ -164,13 +166,19 @@ export function dressedStave(
   if (marksLine === undefined) return stave
   if (measureNumber !== undefined) stave.setMeasure(measureNumber)
   const marksTop = stave.getYForLine(marksLine)
+  // Words that name a speed are drawn with the number, or alone.
+  const name = changeWords(meta) === undefined ? meta.tempoWords : undefined
+  const tempoShift = marksTop + 1.6 * SPACE - stave.getYForTopText(1)
   if (meta.tempo !== undefined) {
     const { base, dots } = tempoBeatOf(meta)
     const perMinute = meta.tempo / quartersIn({ base, dots })
+    const bpm = Math.round(perMinute * 10) / 10
     stave.setTempo(
-      { bpm: Math.round(perMinute * 10) / 10, duration: base, dots },
-      marksTop + 1.6 * SPACE - stave.getYForTopText(1),
+      { bpm, duration: base, dots, ...(name && { name }) },
+      tempoShift,
     )
+  } else if (name) {
+    stave.setTempo({ name }, tempoShift)
   }
   if (meta.ending) {
     const begins = !sameEnding(before, meta)

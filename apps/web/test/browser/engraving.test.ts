@@ -20,6 +20,8 @@ import {
   toggleFermata,
   setMeasureMeta,
   setPickup,
+  toggleHairpin,
+  togglePedal,
   type Alter,
   type DurationBase,
   type Event,
@@ -1382,4 +1384,328 @@ test("a guitar's fretting numbers for notes a second apart are parted, in one co
   )
   const columns = new Set(numbers.map(({ x }) => Math.round(x)))
   assert.equal(columns.size, 2)
+})
+
+function at(staff: number, measure: number, event: number): EventRef {
+  return { part: 0, staff, measure, voice: 0, event }
+}
+
+// A path's points, each as far right of `x` and as far under `y` as it is.
+function pointsFrom(path: number[], x: number, y: number): number[][] {
+  const points: number[][] = []
+  for (let index = 0; index < path.length; index += 2) {
+    points.push([
+      Math.round(((path[index] ?? NaN) - x) * 10) / 10,
+      Math.round(((path[index + 1] ?? NaN) - y) * 10) / 10,
+    ])
+  }
+  return points
+}
+
+test("the pedal's line runs three spaces under a piano's lower staff, with a hook at each end and a notch where the foot lifts and goes down again", async () => {
+  let score = written([['C5/w'], ['C3/q D3/q E3/q F3/q']], {
+    instrument: 'piano',
+  })
+  score = togglePedal(score, at(1, 0, 0), at(1, 0, 1))
+  score = togglePedal(score, at(1, 0, 2), at(1, 0, 3))
+  const [system = []] = await draw(score)
+  const [, lower] = staffLines(system).map(edgesOf)
+  const [, first, , third, fourth] = marksIn(system, 'notehead')
+  const [line, ...others] = marksIn(system, 'pedal')
+  const lastBarline = barlines(system).at(-1)
+  assert.ok(lower && first && third && fourth && line && lastBarline)
+  assert.deepEqual(others, [])
+  // The line starts at the left edge of the first note with a hook a space
+  // high.
+  assert.deepEqual(pointsFrom(line.path, first.x, lower.bottom).slice(0, 2), [
+    [0, 20],
+    [0, 30],
+  ])
+  const [, , lift, retake, again, end, up] = pointsFrom(
+    line.path,
+    third.x,
+    lower.bottom,
+  )
+  // The notch is a space wide and a space high, with its point under the
+  // middle of the third note's head, which is 12 wide.
+  assert.deepEqual(
+    [lift, retake, again],
+    [
+      [1, 30],
+      [6, 20],
+      [11, 30],
+    ],
+  )
+  // It ends with a hook after the last note and before the barline, where
+  // the last note ends.
+  assert.deepEqual([end?.[1], up?.[1]], [30, 20])
+  assert.equal(end?.[0], up?.[0])
+  const right = (end?.[0] ?? NaN) + third.x
+  assert.ok(right > fourth.x + HEAD_WIDTH && right < lastBarline.x)
+})
+
+const PIANO_LETTER = 'e520'
+
+test('a hairpin from p to f runs between the staves of a piano, from after the p to the barline before the f', async () => {
+  let score = written(
+    [
+      ['C5/q D5/q E5/q F5/q', 'G5/w'],
+      ['C3/w', 'C3/w'],
+    ],
+    {
+      instrument: 'piano',
+    },
+  )
+  score = setDynamic(score, at(0, 0, 0), 'p')
+  score = setDynamic(score, at(0, 1, 0), 'f')
+  score = toggleHairpin(score, at(0, 0, 0), at(0, 0, 3), 'crescendo')
+  const [system = []] = await draw(score)
+  const [upper, lower] = staffLines(system).map(edgesOf)
+  const [hairpin] = marksIn(system, 'hairpin')
+  const piano = system.find(({ text }) => text === PIANO_LETTER)
+  const forte = system.find(({ text }) => text === FORTE)
+  const [, barline] = barlines(system)
+  assert.ok(upper && lower && hairpin && piano && forte && barline)
+  // Its point is five units after the p, which is 14 wide, on a line half
+  // a space over the one the letters stand on. It opens to 1.15 spaces.
+  assert.deepEqual(pointsFrom(hairpin.path, piano.x, piano.y).slice(0, 1), [
+    [19, -5],
+  ])
+  const [, top, , bottom] = pointsFrom(hairpin.path, 0, piano.y)
+  assert.deepEqual([top?.[1], bottom?.[1]], [-10.7, 0.8])
+  assert.equal(top?.[0], bottom?.[0])
+  const right = top?.[0] ?? NaN
+  assert.ok(right > piano.x + 100 && right < barline.x && right < forte.x)
+  // It is between the staves, nearer the upper one, whose notes it is for.
+  assert.equal(Math.round(piano.y - 5 - upper.bottom), 23)
+  assert.equal(Math.round(lower.top - (piano.y - 5)), 52)
+})
+
+test('a hairpin and a pedal that cross a line break go on to the end of the line and from the start of the next', async () => {
+  const upper = Array.from({ length: 8 }, () => 'C5/q D5/q E5/q F5/q')
+  const lower = Array.from({ length: 8 }, () => 'C3/h G2/h')
+  let score = written([upper, lower], { instrument: 'piano' })
+  score = toggleHairpin(score, at(0, 0, 0), at(0, 7, 3), 'diminuendo')
+  score = togglePedal(score, at(1, 0, 0), at(1, 7, 1))
+  const [first = [], second = []] = await draw(score, 700)
+  const drawn = (system: Mark[]) => {
+    const [hairpin] = marksIn(system, 'hairpin')
+    const [pedal] = marksIn(system, 'pedal')
+    const [head] = marksIn(system, 'notehead')
+    const [, bottom] = staffLines(system).map(edgesOf)
+    const end = barlines(system).at(-1)
+    assert.ok(hairpin && pedal && head && bottom && end)
+    const [topLeft, topRight, bottomLeft, bottomRight] = pointsFrom(
+      hairpin.path,
+      head.x,
+      0,
+    )
+    const line = pointsFrom(pedal.path, head.x, bottom.bottom)
+    assert.ok((topRight?.[0] ?? NaN) + head.x <= end.x)
+    assert.equal(topRight?.[0], line.at(-1)?.[0])
+    return {
+      // How far the hairpin is open at its left and at its right.
+      open: [
+        (bottomLeft?.[1] ?? NaN) - (topLeft?.[1] ?? NaN),
+        (bottomRight?.[1] ?? NaN) - (topRight?.[1] ?? NaN),
+      ],
+      // Where it starts, from the left edge of the line's first note.
+      from: topLeft?.[0],
+      pedal: line.map(([x = NaN, y]) => [x > 100 ? 'end' : x, y]),
+    }
+  }
+  // The diminuendo is still half a space open where the first line ends,
+  // and the pedal's line has no hook there.
+  assert.deepEqual(drawn(first), {
+    open: [11.5, 5],
+    from: 0,
+    pedal: [
+      [0, 20],
+      [0, 30],
+      ['end', 30],
+    ],
+  })
+  // Both go on from where the notes of the next line start, 12 before its
+  // first note, and end with it.
+  assert.deepEqual(drawn(second), {
+    open: [11.5, 0],
+    from: -12,
+    pedal: [
+      [-12, 30],
+      ['end', 30],
+      ['end', 20],
+    ],
+  })
+})
+
+test('words that name a tempo stand with its number over the time signature, and "rit." in a row over them, over its first note', async () => {
+  let score = written([['C5/w', 'C5/w', 'C5/w', 'C5/w']])
+  score = setMeasureMeta(score, 0, { tempo: 72, tempoWords: 'Andante' })
+  score = setMeasureMeta(score, 2, { tempoWords: 'rit.' })
+  score = setMeasureMeta(score, 3, { tempoWords: 'Allegro' })
+  const [system = []] = await draw(score)
+  const start = system.findIndex(({ text }) => text === 'Andante')
+  const [signature] = marksIn(system, 'timesignature')
+  const heads = marksIn(system, 'notehead')
+  const [staff] = staffLines(system).map(edgesOf)
+  const named = system[start]
+  assert.ok(named && signature && staff)
+  assert.deepEqual(
+    system.slice(start, start + 6).map(({ text }) => text),
+    ['Andante', '(', QUARTER, '=', '72', ')'],
+  )
+  assert.equal(Math.round(named.x), Math.round(signature.x))
+  const [slowing, ...others] = marksIn(system, 'tempo-words')
+  assert.deepEqual(others, [])
+  assert.equal(slowing?.text, 'rit.')
+  assert.equal(slowing?.x, heads[2]?.x)
+  // The words of a tempo are written 2.3 spaces over the staff, and "rit."
+  // three spaces over them.
+  assert.deepEqual(
+    [named.y, slowing?.y].map((y = NaN) => staff.top - Math.round(y)),
+    [23, 53],
+  )
+  const faster = system.find(({ text }) => text === 'Allegro')
+  // A single staff has no line at its start, so this is the third.
+  const [, , barline] = barlines(system)
+  assert.ok(faster && barline)
+  assert.equal(faster.y, named.y)
+  assert.ok(faster.x > barline.x && faster.x < (heads[3]?.x ?? NaN))
+})
+
+const SEGNO = 'e047'
+const CODA = 'e048'
+
+test('a segno and a coda sign start at the barline before their measure, and Fine, To Coda, and a jump end before the barline after theirs, where the Fine has the final barline', async () => {
+  let score = written([['C5/w', 'C5/w', 'C5/w', 'C5/w', 'C5/w', 'C5/w']])
+  score = setMeasureMeta(score, 1, { segno: true })
+  score = setMeasureMeta(score, 2, { fine: true })
+  score = setMeasureMeta(score, 3, { toCoda: true })
+  score = setMeasureMeta(score, 4, { jump: 'dsAlCoda' })
+  score = setMeasureMeta(score, 5, { coda: true })
+  const [system = []] = await draw(score)
+  const lines = barlines(system)
+  const signs = system.filter(({ in: groups }) =>
+    ['segno', 'coda', 'jump'].some((group) => groups.includes(group)),
+  )
+  const [segno, fine, toCoda, jump, coda] = signs
+  assert.deepEqual(
+    signs.map(({ text }) => text),
+    [SEGNO, 'Fine', 'To Coda', 'D.S. al Coda', CODA],
+  )
+  // How far the sign or the words at a barline are from it: a sign starts
+  // on it, and words end eleven units before it, or five before the first
+  // stroke of a final barline. The staff has no line at its start, so the
+  // first barline is the one after the first measure.
+  const fromBarline = (line: number, x = NaN) =>
+    Math.round(x - (lines[line]?.x ?? NaN)) + 0
+  assert.deepEqual(
+    [
+      fromBarline(0, segno?.x),
+      fromBarline(2, fine?.box.right),
+      fromBarline(3, toCoda?.box.right),
+      fromBarline(4, jump?.box.right),
+      fromBarline(4, coda?.x),
+    ],
+    [0, -5, -11, -11, 0],
+  )
+  // All are written on one line, 2.3 spaces over the staff.
+  const [staff] = staffLines(system).map(edgesOf)
+  assert.deepEqual(
+    signs.map(({ y }) => (staff?.top ?? NaN) - Math.round(y)),
+    [23, 23, 23, 23, 23],
+  )
+  assert.deepEqual(
+    lines.map(({ strokes }) => strokes),
+    ['thin', 'thin', 'thin thick', 'thin', 'thin', 'thin thick'],
+  )
+})
+
+type Box = Mark['box']
+
+// The box a mark takes on the page. A character of the music font is
+// drawn from its left end on its y, and is given the two spaces over that
+// and the one under it, which none of those here goes past; the box the
+// page gives it is its font's, far taller than the sign.
+function inkOf(mark: Mark): Box {
+  const isMusic = /^[ef][0-9a-f]{3}/.test(mark.text)
+  return isMusic
+    ? { ...mark.box, top: mark.y - 20, bottom: mark.y + 10 }
+    : mark.box
+}
+
+function overlap(a: Box, b: Box): boolean {
+  return (
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  )
+}
+
+const NEW_MARKS = ['pedal', 'hairpin', 'jump', 'tempo-words', 'segno', 'coda']
+// What frames the music and stands where no mark is put.
+const FRAME = ['stave', 'stavebarline', 'clef', 'timesignature']
+
+test('pedal, hairpin, tempo words, and jumps stand clear of each other and of fingers, a fermata, a slur, lyrics, dynamics, and the notes', async () => {
+  let score = written(
+    [
+      ['(C5/q D5/q E5/q) G4/q', 'C5/q D5/q E5/q G4/q', 'C5/h E5/h', 'C5/w'],
+      ['C3/h G3/h', 'C3/h G3/h', 'C3/w', 'C3/w'],
+    ],
+    { instrument: 'piano' },
+  )
+  score = fingered(score, UPPER, [['1'], ['2'], ['3'], ['1']])
+  score = fingered(score, LOWER, [['5'], ['1']])
+  score = toggleFermata(score, [at(0, 1, 3)])
+  score = setLyric(score, at(0, 0, 0), 1, 'la')
+  score = setLyric(score, at(0, 0, 1), 1, 'la')
+  score = setDynamic(score, at(0, 0, 0), 'p')
+  score = setDynamic(score, at(0, 1, 0), 'f')
+  score = toggleHairpin(score, at(0, 0, 0), at(0, 0, 3), 'crescendo')
+  score = toggleHairpin(score, at(1, 2, 0), at(1, 3, 0), 'diminuendo')
+  score = togglePedal(score, at(1, 0, 0), at(1, 0, 1))
+  score = togglePedal(score, at(1, 1, 0), at(1, 2, 0))
+  score = setMeasureMeta(score, 0, { tempo: 72, tempoWords: 'Andante' })
+  score = setMeasureMeta(score, 1, { segno: true })
+  score = setMeasureMeta(score, 2, { toCoda: true, tempoWords: 'rit.' })
+  score = setMeasureMeta(score, 3, { coda: true, jump: 'dsAlCoda' })
+  const [system = []] = await draw(score)
+  const isNew = ({ in: groups, text }: Mark) =>
+    text === 'Andante' || NEW_MARKS.some((group) => groups.includes(group))
+  const added = system.filter(isNew)
+  assert.deepEqual(
+    added.map(({ in: groups, text }) => text || groups.at(-1)),
+    [
+      'Andante',
+      SEGNO,
+      'rit.',
+      'To Coda',
+      CODA,
+      'D.S. al Coda',
+      'hairpin',
+      'hairpin',
+      'pedal',
+    ],
+  )
+  const others = system.filter(
+    (mark) =>
+      !isNew(mark) &&
+      !FRAME.some((group) => mark.in.includes(group)) &&
+      // But for the brace and the lines that join the staves at their
+      // start, which are in no group and have no text.
+      (mark.in.length > 0 || mark.text !== ''),
+  )
+  const name = ({ in: groups, text }: Mark) => `${groups.join('/')} ${text}`
+  const meeting = added.flatMap((mark, index) =>
+    [...added.slice(index + 1), ...others]
+      .filter((other) => overlap(inkOf(mark), inkOf(other)))
+      .map((other) => `${name(mark)} on ${name(other)}`),
+  )
+  assert.deepEqual(meeting, [])
+  // None of them is on a staff.
+  const staves = staffLines(system).map(edgesOf)
+  const onStaff = added.filter((mark) =>
+    staves.some(
+      ({ top, bottom }) => inkOf(mark).top < bottom && inkOf(mark).bottom > top,
+    ),
+  )
+  assert.deepEqual(onStaff.map(name), [])
 })

@@ -15,6 +15,7 @@ import {
 } from '@gakufu/core'
 import { beamRuns } from './beams.ts'
 import type { TextRows } from './engrave.ts'
+import { changeWords, hasSigns } from './signWords.ts'
 import { mostNames } from './underNotes.ts'
 
 // One staff space in drawing units; VexFlow's staff lines are 10 apart.
@@ -24,6 +25,12 @@ const VERSE_STEP = 1.8
 // From one name of a chord's notes to the next.
 export const NAME_STEP = 1.4
 const FINGERING_HEIGHT = 5.6
+// How far under a staff's notes the pedal's line runs, and the room the
+// line and its hooks take there, in spaces.
+const PEDAL_LINE = 3
+// The height of a segno or a coda sign over the line its words are on.
+const SIGNS_ROOM = 3.6
+const PEDAL_ROOM = 2.2
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
 // The middle line, in half spaces from the top one.
@@ -48,6 +55,9 @@ export type StaffPlace = {
   // The learner's rows shown under it.
   hasNoteNames: boolean
   hasFingerings: boolean
+  // A hairpin runs along it, and the pedal's line under it.
+  hasHairpin?: boolean
+  hasPedal?: boolean
 }
 
 // The lowest a measure's stems may reach, in half spaces from the top line:
@@ -111,15 +121,17 @@ function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
 export function staffRows(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  { isTop, isLower, hasSetup, hasNoteNames, hasFingerings }: StaffPlace,
+  place: StaffPlace,
   // How far the marks by its notes reach over and under it, in spaces.
   marks: Record<Side, number> = { above: 0, below: 0 },
 ): StaffRows {
+  const { isTop, isLower, hasSetup, hasNoteNames, hasFingerings } = place
   let highest = 0
   let lowest = 8
   let verses = 0
   let hasChordSymbols = false
-  let hasDynamics = false
+  // A hairpin runs along the line the dynamics are on.
+  let hasDynamics = place.hasHairpin === true
   for (const measure of measures) {
     for (const voice of measure.voices) {
       for (const event of voice.events) {
@@ -136,10 +148,17 @@ export function staffRows(
       }
     }
   }
-  // Tempo marks and ending brackets are drawn over the top staff only.
+  // Tempo marks and ending brackets are drawn over the top staff only, and
+  // over them the signs and words of jumps and of changes of tempo.
   const hasMarks =
     isTop &&
-    metas.some((meta) => meta.tempo !== undefined || meta.ending !== undefined)
+    metas.some(
+      (meta) =>
+        meta.tempo !== undefined ||
+        meta.ending !== undefined ||
+        (meta.tempoWords !== undefined && changeWords(meta) === undefined),
+    )
+  const signsRoom = isTop && metas.some(hasSigns) ? SIGNS_ROOM : 0
   // The text keeps clear of the notes and of the marks that stand by them.
   const notesAbove = Math.max(-highest / 2, marks.above)
   const notesBelow = Math.max((lowest - 8) / 2, marks.below)
@@ -162,7 +181,9 @@ export function staffRows(
     : 0
   const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
   const lyricsRoom = verses > 0 ? verses * VERSE_STEP + 1.2 : 0
-  const belowText = notesBelow + 2.5 + dynamicsBelow + lyricsRoom
+  // The pedal's line runs nearest the notes of the staves it is under.
+  const pedalRoom = place.hasPedal ? PEDAL_ROOM : 0
+  const belowText = notesBelow + 2.5 + pedalRoom + dynamicsBelow + lyricsRoom
   // The learner's rows start clear of the stems too.
   const hasRows = hasNoteNames || hasFingerings
   const rowsTop = hasRows
@@ -172,15 +193,21 @@ export function staffRows(
   const namesRoom = names > 0 ? names * NAME_STEP + 0.6 : 0
   const fingeringsRoom = hasFingerings ? FINGERING_HEIGHT + 1 : 0
   return {
-    above: (overNotes + 1 + chordRoom + marksRoom + (hasSetup ? 2 : 0)) * SPACE,
+    above:
+      (overNotes + 1 + chordRoom + marksRoom + signsRoom + (hasSetup ? 2 : 0)) *
+      SPACE,
     below: (rowsTop + namesRoom + fingeringsRoom) * SPACE,
     verses,
     text: {
-      setup: -(overNotes + chordRoom + marksRoom + 0.5),
+      setup: -(overNotes + chordRoom + marksRoom + signsRoom + 0.5),
       chordSymbols: -overNotes,
       marks: -(overNotes + chordRoom + 2.4),
-      dynamics: areDynamicsAbove ? -(notesAbove + 1.7) : 4 + notesBelow + 2.8,
-      lyrics: 4 + notesBelow + dynamicsBelow + 2.6,
+      signs: -(overNotes + chordRoom + marksRoom + 0.8),
+      dynamics: areDynamicsAbove
+        ? -(notesAbove + 1.7)
+        : 4 + notesBelow + pedalRoom + 2.8,
+      pedal: 4 + notesBelow + PEDAL_LINE,
+      lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
       verseStep: VERSE_STEP,
       noteNames: 4 + rowsTop + 0.6,
       fingerings: 4 + rowsTop + namesRoom,

@@ -29,6 +29,8 @@ import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
 import { marksReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
+import { drawSigns, signsRoom } from './signs.ts'
+import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
 import {
   drawExtenders,
   drawHyphens,
@@ -128,6 +130,8 @@ export function planSystem(
         hasSetup: first === 0 && setupText(part) !== '',
         hasNoteNames: slot.staff === 0 && part.showNoteNames === true,
         hasFingerings: slot.staff === 0 && part.showFingerings === true,
+        hasHairpin: hasHairpin(score, slot, first, widths.length),
+        hasPedal: hasPedalUnder(score, slot, first, widths.length),
       },
       marksReach(measures, { instrument: part.instrument, staff: slot.staff }),
     )
@@ -199,6 +203,7 @@ export function measureWidth(score: Score, index: number): number {
   return Math.max(
     60,
     notes * 1.15 + signsWidth(score, index) + 2 * NOTE_PADDING,
+    signsRoom(meta),
   )
 }
 
@@ -324,6 +329,11 @@ export function drawSystem(
       placeTempo(stave)
       stave.setContext(ctx).draw()
     }
+    const [top] = drawn
+    const signsLine = plan.rows[0]?.text.signs
+    if (top && signsLine !== undefined) {
+      drawSigns(ctx, top.stave, meta, signsLine, noteStart + NOTE_PADDING)
+    }
     for (const voice of voices) voice.draw(ctx)
     for (const { engraved } of drawn) {
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
@@ -405,6 +415,7 @@ export function drawSystem(
     if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
+  drawSpans(ctx, score, plan.rows, geometry)
   const slurs = played.map((voices) =>
     voices.flatMap((events) => drawSlurs(ctx, events)),
   )

@@ -56,7 +56,14 @@ export type TextRows = {
   chordSymbols: number
   // The top of tempo marks and ending brackets.
   marks: number
+  // The line that the signs and words of jumps, and "rit." and the like,
+  // are written on.
+  signs: number
+  // The line dynamics are written on, which hairpins run half a space
+  // over.
   dynamics: number
+  // The pedal's line.
+  pedal: number
   // The line of the first verse; each further verse is `verseStep` lower.
   lyrics: number
   verseStep: number
