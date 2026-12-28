@@ -10,8 +10,10 @@ import {
   type Part,
   type Score,
   type Staff,
+  type StaffMeasure,
 } from './model.ts'
 import { CLEF_SOUNDS } from './staff.ts'
+import { moveUnchecked } from './take/unsure.ts'
 import { splitSpan, voiceTicks } from './ticks.ts'
 import { emptyStaffMeasure, rest } from './write.ts'
 
@@ -88,12 +90,12 @@ export function setInstrument(
   })
 }
 
+function notesIn({ voices }: StaffMeasure): Note[] {
+  return voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes))
+}
+
 function notesOf(staff: Staff): Note[] {
-  return staff.measures.flatMap((measure) =>
-    measure.voices.flatMap((voice) =>
-      voice.events.flatMap((event) => event.notes),
-    ),
-  )
+  return staff.measures.flatMap(notesIn)
 }
 
 function staysInRange(staff: Staff, octaves: number): boolean {
@@ -110,8 +112,12 @@ function moveOctaves(
   octaves: number,
   clefFor: (clef: Clef) => Clef,
 ): void {
-  for (const measure of staff.measures) measure.clef = clefFor(measure.clef)
-  for (const note of notesOf(staff)) note.octave += octaves
+  for (const measure of staff.measures) {
+    measure.clef = clefFor(measure.clef)
+    moveUnchecked(measure, () => {
+      for (const note of notesIn(measure)) note.octave += octaves
+    })
+  }
 }
 
 // A staff of rests in the bass clef beside `upper`. A pickup measure is

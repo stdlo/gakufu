@@ -20,4 +20,4 @@ export {
 } from './take.ts'
 export { LineTracker, type HeardNote, type Hearing } from './tracker.ts'
 export { playedNotes, type TranscribedNote } from './transcribed.ts'
-export { passUnsure, unsureOfTakes } from './unsure.ts'
+export { dropStaleMarks, passUnsure, unsureOfTakes } from './unsure.ts'

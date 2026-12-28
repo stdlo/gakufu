@@ -5,12 +5,16 @@ import {
   newScore,
   passUnsure,
   playedNotes,
+  setChordSymbol,
+  setInstrument,
   setPickup,
   setRecorderSize,
   takeBars,
   takeClick,
   takePlace,
   TICKS_PER_QUARTER,
+  toggleArticulation,
+  transposeScoreBy,
   unsureOfTakes,
   writeEvents,
   writeLine,
@@ -510,6 +514,48 @@ describe('a take marks the measures it was unsure of', () => {
     const rest: Event = { duration: { base: 'half', dots: 0 }, notes: [] }
     const edited = writeEvents(score, { ...FIRST, measure: 1, tick: 0 }, [rest])
     assert.deepEqual(unsureOfTakes(edited.score), [])
+  })
+
+  // The second measure, whose D the transcriber was not sure of.
+  const SECOND = [{ part: 0, staff: 0, measure: 1 }]
+
+  test('until it is played again and heard surely, with the same notes too', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    const again = [{ midi: D5, start: 0, end: 2 }]
+    const at = { ...FIRST, measure: 1 }
+    const replayed = writeTake(score, { ...take, notes: again }, at)
+    assert.deepEqual(written(replayed), written(score))
+    assert.deepEqual(unsureOfTakes(replayed), [])
+  })
+
+  test('whatever is written to its notes, their pitches and lengths being the same', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    const ref = { ...FIRST, measure: 1, event: 0 }
+    const marked = setChordSymbol(
+      toggleArticulation(score, [ref], 'staccato'),
+      ref,
+      'Dm',
+    )
+    assert.notDeepEqual(marked, score)
+    assert.deepEqual(unsureOfTakes(marked), SECOND)
+  })
+
+  test('with the whole score transposed', () => {
+    const score = transposeScoreBy(writeTake(altoScore(2), take, FIRST), 2)
+    assert.deepEqual(written(score), [[['D5 whole']], [['E5 whole']]])
+    assert.deepEqual(unsureOfTakes(score), SECOND)
+  })
+
+  test('with the part given to a recorder of another size, or to another instrument', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    const soprano = setRecorderSize(score, 0, 'soprano')
+    assert.ok(soprano)
+    assert.deepEqual(written(soprano), [[['C6 whole']], [['D6 whole']]])
+    assert.deepEqual(unsureOfTakes(soprano), SECOND)
+    const guitar = setInstrument(score, 0, 'guitar')
+    assert.ok(typeof guitar === 'object')
+    assert.deepEqual(written(guitar), [[['C4 whole']], [['D4 whole']]])
+    assert.deepEqual(unsureOfTakes(guitar), SECOND)
   })
 
   test('or until the measure is passed as right, which leaves the other measures unsure', () => {

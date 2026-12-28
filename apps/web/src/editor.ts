@@ -6,6 +6,7 @@
 
 import {
   cursorAt,
+  dropStaleMarks,
   eventAt,
   eventAtCursor,
   eventsBetween,
@@ -267,12 +268,14 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
-// events the new score has.
+// events the new score has. A measure a take was unsure of is no longer
+// marked once its notes are changed.
 export function commit(
   editor: Editor,
-  score: Score,
+  changed: Score,
   change: Partial<Editor>,
 ): Editor {
+  const score = changed === editor.score ? changed : dropStaleMarks(changed)
   const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
   if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)

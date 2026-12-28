@@ -91,9 +91,9 @@ export type StaffMeasure = {
   clef: Clef
   voices: Voice[]
   // For a measure a take was heard into with a note it was unsure of: a
-  // number that stands for the notes as they were written then. While the
-  // notes still give that number, nobody has changed them, and the measure
-  // is shown as unsure.
+  // number that stands for its pitches and lengths. While they still give
+  // that number, nobody has changed one, and the measure is shown as
+  // unsure.
   unsureOf?: number
 }
 export type Staff = { measures: StaffMeasure[] }

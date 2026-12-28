@@ -35,6 +35,7 @@ import {
   type Interval,
 } from './pitch.ts'
 import { repairEvents } from './repair.ts'
+import { moveUnchecked } from './take/unsure.ts'
 import { durationTicks } from './ticks.ts'
 import { fillerRests, writeEvents } from './write.ts'
 
@@ -200,11 +201,15 @@ function transposeMeasures(
       meta.key = transposeKey(meta.key, interval).key
       for (const part of draft.parts) {
         for (const staff of part.staves) {
-          for (const voice of staff.measures[index]?.voices ?? []) {
-            for (const event of voice.events) {
+          const measure = staff.measures[index]
+          if (!measure) continue
+          moveUnchecked(measure, () => {
+            for (const event of measure.voices.flatMap(
+              ({ events }) => events,
+            )) {
               transposeEvent(event, interval, part.instrument)
             }
-          }
+          })
         }
       }
     })

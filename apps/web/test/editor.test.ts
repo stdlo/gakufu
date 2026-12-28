@@ -6,12 +6,14 @@ import {
   newScore,
   odeToJoy,
   partAt,
+  passUnsure,
   performScore,
   setClef,
   setLyric,
   setMeasureMeta,
   setRecorderSize,
   setTime,
+  unsureOfTakes,
   voiceAt,
   type EventRef,
   type Instrument,
@@ -2154,6 +2156,22 @@ test('a take while viewing changes nothing and says why', () => {
   const refused = withTake(viewing, take, 'line')
   assert.equal(refused.score, viewing.score)
   assert.equal(refused.notice, 'Viewing only: press Edit, or E, to change it.')
+})
+
+test('a measure a take was unsure of has nothing left to pass once its note is changed, until that is undone', () => {
+  const take = {
+    notes: [{ midi: 79, start: 0, end: 2, isUnsure: true }],
+    tempo: 120,
+    grid: 'eighth' as const,
+  }
+  const taken = withTake(setEditing(blank(), true), take, 'line')
+  assert.equal(unsureOfTakes(taken.score).length, 1)
+  const changed = pitchSteps(select(taken, eventOf(0, 0)), 1)
+  assert.deepEqual(written(changed.score, 0), ['A5:whole'])
+  assert.equal(passUnsure(changed.score, 0), changed.score)
+  // Moved back, it has been looked at all the same.
+  assert.deepEqual(unsureOfTakes(pitchSteps(changed, -1).score), [])
+  assert.equal(unsureOfTakes(undo(changed).score).length, 1)
 })
 
 test('a keyboard take on a piano part is split between its two staves', () => {

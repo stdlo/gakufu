@@ -16,7 +16,7 @@ import type { MeasureRef, Score, VoiceRef } from '../model.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { takeBars, ticksPerSecond } from './bars.ts'
-import { markUnsure } from './unsure.ts'
+import { clearUnsure, markUnsure } from './unsure.ts'
 
 // A note as it was played. Its times are seconds from the downbeat of
 // the measure the take starts in.
@@ -94,7 +94,8 @@ function lastEnd(notes: { end: number }[]): number {
 }
 
 // Writes the notes of one staff as one voice, spelled in the key of the
-// measure each starts in.
+// measure each starts in. What an earlier take was unsure of in the
+// measures they sound in goes with its notes.
 function writeStaff(
   score: Score,
   at: VoiceRef,
@@ -106,7 +107,16 @@ function writeStaff(
     const key = meta?.key ?? { fifths: 0, mode: 'major' }
     return { start, end, notes: midis.map((midi) => pitchFromMidi(midi, key)) }
   })
-  return writeChords(score, at, chords, bars)
+  const measures = chords.flatMap(({ start, end }) => {
+    const first = barAt(bars, start)
+    const count = barAt(bars, end - 1) - first + 1
+    return Array.from({ length: count }, (_, index) => ({
+      part: at.part,
+      staff: at.staff,
+      measure: at.measure + first + index,
+    }))
+  })
+  return clearUnsure(writeChords(score, at, chords, bars), measures)
 }
 
 // Writes each staff's notes from the measure of `at` on, adding measures
