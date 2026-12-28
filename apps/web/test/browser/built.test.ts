@@ -9,7 +9,13 @@ import { extname, join, normalize } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { odeToJoy } from '@gakufu/core'
+import {
+  importMusicXml,
+  odeToJoy,
+  readMxl,
+  scoreToFile,
+  type Score,
+} from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { strFromU8, unzipSync } from 'fflate'
 import {
@@ -18,7 +24,7 @@ import {
   microphoneAllowed,
   skippedIn,
 } from '@gakufu/test-browser'
-import type { Browser, Page } from 'playwright'
+import type { Browser, CDPSession, Page } from 'playwright'
 import { build, type Plugin } from 'vite'
 import { savedScore } from './savedScore.ts'
 
@@ -931,5 +937,131 @@ test('a newer build is taken though a recording that was kept can’t be brought
   assert.ok(asked.includes(refused))
   refused = undefined
   served = dist
+  await page.context().close()
+})
+
+// A piano piece of 333 measures, gone round until it has 1,000.
+async function longScore(): Promise<Score> {
+  const file = new URL(
+    '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+    import.meta.url,
+  )
+  const { score } = importMusicXml(readMxl(await readFile(file)), 'long')
+  const round = <T>(measures: T[]): T[] =>
+    Array.from({ length: 1000 }, (_, index) =>
+      structuredClone(measures[index % measures.length] as T),
+    )
+  return {
+    ...score,
+    title: 'A thousand measures',
+    measures: round(score.measures),
+    parts: score.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({ measures: round(staff.measures) })),
+    })),
+  }
+}
+
+// A score opened from a file, with its first note selected for editing.
+async function openToEdit(
+  score: Score,
+): Promise<{ page: Page; session: CDPSession }> {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  const session = await context.newCDPSession(page)
+  await session.send('Performance.enable')
+  return { page, session }
+}
+
+// Resolves once the page has shown a frame and has nothing left to do.
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve, 0)),
+      ),
+  )
+}
+
+// The milliseconds the page's main thread works for a key, from the press
+// until the frame that shows it is done.
+async function workOf(
+  { page, session }: { page: Page; session: CDPSession },
+  key: string,
+): Promise<number> {
+  const taskTime = async () => {
+    const { metrics } = await session.send('Performance.getMetrics')
+    const seconds = metrics.find(({ name }) => name === 'TaskDuration')?.value
+    return (seconds ?? NaN) * 1000
+  }
+  const before = await taskTime()
+  await page.keyboard.press(key)
+  await settle(page)
+  await settle(page)
+  return (await taskTime()) - before
+}
+
+function median(values: number[]): number {
+  const sorted = values.toSorted((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return ((sorted[middle - 1] ?? NaN) + (sorted[middle] ?? NaN)) / 2
+}
+
+// One time is held against another taken in turn with it, so a slow or busy
+// machine slows both alike: no time is held to a number.
+test('changing a pitch in a score of 1,000 measures takes no more than twice the work it takes in Ode to Joy', async () => {
+  const short = await openToEdit(odeToJoy())
+  const long = await openToEdit(await longScore())
+  const work = { short: [] as number[], long: [] as number[] }
+  // The first changes run code the browser has not compiled yet.
+  for (let round = -2; round < 5; round += 1) {
+    for (const [name, opened] of [
+      ['short', short],
+      ['long', long],
+    ] as const) {
+      await opened.page.bringToFront()
+      for (const key of ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowDown']) {
+        const took = await workOf(opened, key)
+        if (round >= 0) work[name].push(took)
+      }
+    }
+  }
+  const [shortWork, longWork] = [median(work.short), median(work.long)]
+  assert.ok(
+    longWork <= 2 * shortWork,
+    `${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`,
+  )
+  await short.page.context().close()
+  await long.page.context().close()
+})
+
+test('changing a pitch draws one system again, and no other', async () => {
+  const { page } = await openToEdit(await longScore())
+  // The note is in the middle measure of its line: one at an end of a line
+  // is also what its neighbour's ties and accidentals are drawn from.
+  await page.keyboard.press(']')
+  await settle(page)
+  const drawn = () =>
+    page.evaluate(() => {
+      const systems = [...document.querySelectorAll('.systems .system > svg')]
+      const before = systems.filter((svg) => svg.hasAttribute('data-seen'))
+      for (const svg of systems) svg.setAttribute('data-seen', '')
+      return { now: systems.length, anew: systems.length - before.length }
+    })
+  const { now } = await drawn()
+  assert.ok(now > 1, `${now} systems are drawn`)
+  await page.keyboard.press('ArrowUp')
+  await settle(page)
+  assert.deepEqual(await drawn(), { now, anew: 1 })
   await page.context().close()
 })

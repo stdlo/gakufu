@@ -24,9 +24,11 @@ import type {
   StaffGeometry,
   SystemGeometry,
 } from './geometry.ts'
+import { runningAt } from './spans.ts'
 import { systemStartWidth, warningWidth } from './stave.ts'
 import {
   drawSystem,
+  heldVerses,
   measureWidth,
   planSystem,
   SYSTEM_INDENT,
@@ -61,6 +63,10 @@ type System = {
   plan: SystemPlan
   // The number printed at its start, if one is.
   number: number | undefined
+  // What decides the plan, but for the verses held into it: its measures
+  // and the hairpins and pedals that run into them. The plan is kept while
+  // this is the same.
+  plannedFrom: unknown[]
   // What decides the drawing, and what the drawing on screen was made
   // from: the system is redrawn when the two differ.
   inputs: unknown[]
@@ -174,6 +180,7 @@ export class ScoreView {
     ]
     for (const part of score.parts) {
       inputs.push(
+        part.instrument,
         part.showTab,
         part.tuning,
         part.capo,
@@ -196,8 +203,7 @@ export class ScoreView {
     return inputs
   }
 
-  private widthOf(score: Score, index: number): number {
-    const inputs = this.measureInputs(score, index)
+  private widthOf(score: Score, index: number, inputs: unknown[]): number {
     const notes = score.parts[0]?.staves[0]?.measures[index]
     const kept = notes && this.widths.get(notes)
     if (kept && sameInputs(kept.inputs, inputs)) return kept.width
@@ -248,7 +254,8 @@ export class ScoreView {
         const measure = measuresOf(score, slot)[index]
         return measure !== undefined && hasWords(measure)
       })
-      if (isSung && this.widthOf(score, index) > room) {
+      const inputs = this.measureInputs(score, index)
+      if (isSung && this.widthOf(score, index, inputs) > room) {
         narrowed.set(index, this.narrowedAt(score, index, room))
       }
     })
@@ -289,7 +296,12 @@ export class ScoreView {
     const score = this.fitted(written, lineWidth)
     this.score = written
     this.fittedScore = score
-    const widths = score.measures.map((_, index) => this.widthOf(score, index))
+    const measureInputs = score.measures.map((_, index) =>
+      this.measureInputs(score, index),
+    )
+    const widths = measureInputs.map((inputs, index) =>
+      this.widthOf(score, index, inputs),
+    )
     // At the same width, lines that still fit stay as they are.
     const keep =
       width === this.width && scale === this.look.scale
@@ -305,45 +317,59 @@ export class ScoreView {
       keep,
     )
     const numbers = measureNumbers(score.measures)
+    const running = runningAt(score)
     const systems = lines.map((line, n) => {
       const isPickup = score.measures[line.first]?.pickup
       const number =
         look.measureNumbers && line.first > 0 && !isPickup
           ? numbers[line.first]
           : undefined
-      const own = widths.slice(line.first, line.first + line.count)
-      const warning = this.warningWidth(score, line.first + line.count)
-      const plan = planSystem(
-        score,
-        line.first,
-        justify(
-          own,
-          lineWidth - warning,
-          this.startWidth(score, line.first),
-          n === lines.length - 1,
-        ),
-        warning,
-      )
-      const inputs = [
+      const end = line.first + line.count
+      const warning = this.warningWidth(score, end)
+      const isLast = n === lines.length - 1
+      const kept = this.systems[n]
+      const plannedFrom = [
         width,
         scale,
+        line.first,
+        line.count,
+        isLast,
+        warning,
+        running[line.first],
+        ...measureInputs.slice(line.first, end).flat(),
+      ]
+      // Planning reads every note of the system, so the plan of a system
+      // that an edit left alone is kept, however long the score is.
+      const plan =
+        kept && sameInputs(kept.plannedFrom, plannedFrom)
+          ? {
+              ...kept.plan,
+              heldVerses: heldVerses(score, kept.plan.rows, line),
+            }
+          : planSystem(
+              score,
+              line.first,
+              justify(
+                widths.slice(line.first, end),
+                lineWidth - warning,
+                this.startWidth(score, line.first),
+                isLast,
+              ),
+              warning,
+            )
+      const inputs = [
         number,
         plan.heldVerses.flat().join('|'),
         look.octaveMarks,
-        line.first,
-        line.count,
-        n === lines.length - 1,
-        ...own.flatMap((_, offset) =>
-          this.measureInputs(score, line.first + offset),
-        ),
+        ...plannedFrom,
       ]
-      const kept = this.systems[n]
       const element = kept?.element ?? this.addSystemElement()
       element.style.height = `${plan.height * scale}px`
       return {
         element,
         plan,
         number,
+        plannedFrom,
         inputs,
         drawnFrom: kept?.drawnFrom,
         geometry: kept?.geometry,

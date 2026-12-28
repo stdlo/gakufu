@@ -110,6 +110,19 @@ function versesHeld(
   })
 }
 
+// For each staff of a system and each of its voices, the verses still held
+// over from the system before. The measures before the system decide them,
+// so they are worked out apart from the rest of its plan.
+export function heldVerses(
+  score: Score,
+  rows: StaffRows[],
+  line: Line,
+): number[][][] {
+  return staffSlots(score).map((slot, index) =>
+    rows[index]?.verses ? versesHeld(score, slot, line.first, line.count) : [],
+  )
+}
+
 // Where each staff of a system goes and how tall the system is, from the
 // notes alone.
 export function planSystem(
@@ -141,9 +154,7 @@ export function planSystem(
       octaveLineRows(score, slot, first, widths.length),
     )
   })
-  const heldVerses = slots.map((slot, index) =>
-    rows[index]?.verses ? versesHeld(score, slot, first, widths.length) : [],
-  )
+  const line = { first, count: widths.length }
   const tops: number[] = []
   const tabs: SystemPlan['tabs'] = []
   let y = 0
@@ -162,7 +173,7 @@ export function planSystem(
     }
   })
   return {
-    line: { first, count: widths.length },
+    line,
     first,
     widths,
     rows,
@@ -170,7 +181,7 @@ export function planSystem(
     tabs,
     height: y + SYSTEM_GAP,
     warningWidth,
-    heldVerses,
+    heldVerses: heldVerses(score, rows, line),
   }
 }
 

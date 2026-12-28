@@ -9,7 +9,9 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
+  toggleHairpin,
   writeTake,
+  type Event,
   type Score,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
@@ -6395,5 +6397,73 @@ test('every command the table gives a button has it on the screen: on the top an
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
   assert.deepEqual(missing, [])
+  assert.deepEqual(errors, [])
+})
+
+test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {
+  // Nine measures of quarter notes for a piano's right hand, with a
+  // crescendo from the first note to the last.
+  const empty = newScore({
+    id: 'swell',
+    title: 'Swell',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 9,
+  })
+  const [piano] = empty.parts
+  const [right, left] = piano?.staves ?? []
+  assert.ok(piano && right && left)
+  const quarter = (): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 5 }],
+  })
+  const measures = right.measures.map((measure) => ({
+    ...measure,
+    voices: [{ events: [quarter(), quarter(), quarter(), quarter()] }],
+  }))
+  const plain = {
+    ...empty,
+    parts: [{ ...piano, staves: [{ measures }, left] }],
+  }
+  const at = (measure: number, event: number) => ({
+    part: 0,
+    staff: 0,
+    voice: 0,
+    measure,
+    event,
+  })
+  const score = toggleHairpin(plain, at(0, 0), at(8, 3), 'crescendo')
+
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 700, height: 1000 })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'swell.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  const lines = page.locator('.systems .system')
+  await lines.last().locator('svg').waitFor()
+  const hairpins = () =>
+    lines.evaluateAll((systems) =>
+      systems.map((system) => system.querySelectorAll('.vf-hairpin').length),
+    )
+  // The lines between the first and the last hold neither of its ends.
+  const drawn = await hairpins()
+  assert.ok(drawn.length >= 3, `${drawn.length} lines`)
+  assert.deepEqual(new Set(drawn), new Set([1]))
+
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').first().click({ force: true })
+  // The last head on a line is the left hand's rest, and the one before it
+  // the right hand's last note.
+  const heads = lines.last().locator('.vf-notehead')
+  await heads
+    .nth((await heads.count()) - 2)
+    .click({ force: true, modifiers: ['Shift'] })
+  await page.keyboard.press('<')
+  assert.deepEqual(new Set(await hairpins()), new Set([0]))
+  await page.keyboard.press('u')
+  assert.deepEqual(await hairpins(), drawn)
   assert.deepEqual(errors, [])
 })
