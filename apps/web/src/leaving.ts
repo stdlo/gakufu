@@ -1,5 +1,14 @@
 import { useEffect, type RefObject } from 'react'
 
+// What can be open over the page that a press outside it closes.
+const CLOSED_FROM_OUTSIDE = '#options:popover-open, .palette, .typed-line'
+
+// Whether something is open that has the keyboard, and that a press outside
+// it closes. Neither the key nor the press is then the score's.
+export function isCovered(): boolean {
+  return document.querySelector(CLOSED_FROM_OUTSIDE) !== null
+}
+
 // Calls `onLeave` when something open over the page is left: at a press
 // outside `box`, or when the focus goes to something else on the page. An
 // Escape calls `onEscape` wherever the focus is, and goes no further.

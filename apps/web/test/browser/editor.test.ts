@@ -282,6 +282,59 @@ test('the command list has every command with its key, whatever the mode', async
   assert.deepEqual(errors, [])
 })
 
+// A place on the staff over the nth notehead of the page, for the mouse.
+async function overNote(page: Page, index: number) {
+  const box = await page
+    .locator('.systems .vf-notehead')
+    .nth(index)
+    .boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y - 12 }
+}
+
+test('a press on the music that closes something open over it changes nothing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  const { x, y } = await overNote(page, 1)
+  const covers: [open: () => Promise<void>, cover: string][] = [
+    [
+      () => page.getByRole('button', { name: 'Options' }).click(),
+      '#options:popover-open',
+    ],
+    [() => page.keyboard.press('Control+k'), '.palette'],
+    [() => page.keyboard.press(':'), '.typed-line'],
+  ]
+  for (const [open, cover] of covers) {
+    await open()
+    await page.locator(cover).waitFor()
+    await page.mouse.click(x, y)
+    await page.locator(cover).waitFor({ state: 'hidden' })
+  }
+  const untouched = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(untouched.parts, odeToJoy().parts)
+  // With nothing open, the same press writes a note.
+  await page.mouse.click(x, y)
+  const written = await savedScore(page, 'Ode to Joy')
+  assert.notDeepEqual(written.parts, odeToJoy().parts)
+  assert.deepEqual(errors, [])
+})
+
+test('the ghost note goes when Notes is left by a key', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  const { x, y } = await overNote(page, 1)
+  await page.mouse.move(x, y)
+  const ghost = page.locator('.ghost')
+  await ghost.waitFor()
+  await page.keyboard.press('Escape')
+  await ghost.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
+
 // The rows of the open list, each as its words and its keys.
 function listed(page: Page): Promise<string[]> {
   return page

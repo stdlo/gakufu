@@ -107,3 +107,4 @@
 - Play in says when a MIDI instrument can't be opened because another program may hold it, goes on when an instrument that is not being played is unplugged, says that softly tongued repeats may be heard as one long note, and keeps whether a piano take goes to one staff or both.
 - On a touch screen the guitar's neck is drawn at a finger's size while editing, and on the narrowest phones the letters stand in two rows, so each is as wide as a finger.
 - On a phone the status line is one line in every mode, a guitar chord in Fingers included.
+- A press on the music that closes Options, the command list, or the typed line does only that, where it wrote a note or moved the selection too, and the grey note under the pointer goes when Notes is left by a key.

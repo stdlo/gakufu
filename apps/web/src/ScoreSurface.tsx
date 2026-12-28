@@ -26,6 +26,7 @@ import {
   sideAt,
   type FingerPlace,
 } from './fingers.ts'
+import { isCovered } from './leaving.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playIn.ts'
 import { PrintedScore } from './PrintedScore.tsx'
@@ -200,6 +201,11 @@ export function ScoreSurface() {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
+  // A ghost note is for Notes, which a key may leave with the pointer still
+  // over the staff.
+  useEffect(() => {
+    if (mode.name !== 'notes' && ghost.current) ghost.current.hidden = true
+  }, [mode.name])
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
@@ -269,6 +275,8 @@ export function ScoreSurface() {
 
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
+  // Whether the mouse went down on the music, and not to close something.
+  const isMouseDown = useRef(false)
   const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
 
   // Selects the note at a click or a tap, or in Notes mode writes one.
@@ -310,6 +318,9 @@ export function ScoreSurface() {
 
   function onPointerDown(event: React.PointerEvent) {
     contact.current = undefined
+    isMouseDown.current = false
+    // A press that closes something open over the score does no more.
+    if (isCovered()) return
     // A lyric or chord box keeps the keyboard through a press on the
     // music, which only moves it.
     if (mode.name === 'lyrics' || mode.name === 'chords') {
@@ -317,7 +328,10 @@ export function ScoreSurface() {
     }
     // A second finger zooms, and the first then does nothing more.
     if (event.button !== 0 || !event.isPrimary) return
-    if (event.pointerType === 'mouse') return press(event)
+    if (event.pointerType === 'mouse') {
+      isMouseDown.current = true
+      return press(event)
+    }
     // A finger or a pen that comes down may be about to scroll, so it does
     // nothing until the browser calls it a click.
     contact.current = {
@@ -400,7 +414,8 @@ export function ScoreSurface() {
     }
     // Dragging with the button down selects a run of notes in the voice
     // the drag started in.
-    if (editor.mode.name !== 'notes' && event.buttons === 1) extendTo(hit)
+    const isDragging = isMouseDown.current && event.buttons === 1
+    if (editor.mode.name !== 'notes' && isDragging) extendTo(hit)
   }
 
   const head = selection?.head
