@@ -5,9 +5,9 @@ import {
   MICROPHONE,
   startPlayIn,
   stopPlayIn,
-  usePlayIn,
   type PlayInChoices,
 } from './playIn.ts'
+import { usePlayIn } from './playInState.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { useEditor } from './store.ts'

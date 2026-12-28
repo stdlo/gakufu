@@ -1,7 +1,6 @@
 // Playing music in: a take played to a click from a MIDI instrument or a
 // microphone, and notes written one at a time from a MIDI instrument.
 
-import { useSyncExternalStore } from 'react'
 import {
   attackOf,
   hearingRange,
@@ -35,7 +34,20 @@ import {
   type MidiKey,
 } from './midiInput.ts'
 import { stopPlayback } from './playback.ts'
-import { PlayInRefused, reasonFor } from './playInRefusal.ts'
+import {
+  ANOTHER_INSTRUMENT,
+  IN_USE,
+  INSTRUMENT_GONE,
+  MICROPHONE_GONE,
+  NO_INSTRUMENT,
+  NO_MICROPHONE,
+  NO_MIDI,
+  NOT_HEARD,
+  notHeard,
+  PlayInRefused,
+  reasonFor,
+} from './playInRefusal.ts'
+import { setPlayIn } from './playInState.ts'
 import { getEditor, holdEditor, setEditor, update } from './store.ts'
 import { takeStart, withTake, type TakeOf } from './take.ts'
 
@@ -56,47 +68,9 @@ export type PlayInChoices = {
   hands: 'staff' | 'hands'
 }
 
-export type PlayInState = {
-  phase: 'idle' | 'starting' | 'measuring' | 'counting' | 'playing' | 'steps'
-  // What went wrong, or what the owner should know, in plain words.
-  message: string | undefined
-  instruments: MidiInstrument[]
-  // When the microphone's delay was last measured.
-  delayMeasured: Date | undefined
-}
-
 export const MICROPHONE = 'microphone'
 // What anything that would change the score is told during a take.
 export const TAKING = 'Playing in: press Stop, or Escape, to end the take.'
-
-const NO_MIDI =
-  "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
-  "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
-  'The microphone works here.'
-const NO_INSTRUMENT = 'No MIDI instrument is connected.'
-const ANOTHER_INSTRUMENT =
-  'The MIDI instrument you chose is no longer connected, but another is. ' +
-  'Choose where the notes come from, then press Start again.'
-const INSTRUMENT_GONE =
-  'The MIDI instrument was disconnected, which ended playing in. What you ' +
-  'played is kept.'
-const IN_USE =
-  "The MIDI instrument can't be opened: another program may be using it. " +
-  'Close that program, then press Start again.'
-const NO_MICROPHONE = "This browser can't open a microphone."
-const MICROPHONE_GONE =
-  'The microphone was disconnected, which ended playing in. What you ' +
-  'played is kept.'
-const NOT_HEARD =
-  "The microphone didn't hear the clicks, as with headphones on, so the " +
-  'notes are timed by how late the browser says its own sound is.'
-
-function notHeard(names: string[]): string {
-  return (
-    `Not heard, as another program may be using it: ${names.join(', ')}. ` +
-    'Every other instrument is.'
-  )
-}
 
 // How often the notes played so far are written into the score.
 const SHOW_MILLISECONDS = 250
@@ -105,45 +79,12 @@ const SHOW_MILLISECONDS = 250
 // lost.
 const CHORD_MILLISECONDS = 2000
 
-let state: PlayInState = {
-  phase: 'idle',
-  message: undefined,
-  instruments: [],
-  delayMeasured: lastMeasured(),
-}
-const listeners = new Set<() => void>()
 // What is running, from Start being pressed until it ends. Aborting it ends
 // it and lets go of all it opened: the microphone, the instrument, and the
 // click. A take is written as it ends, unless its score has been closed.
 let running: AbortController | undefined
 const SCORE_CLOSED = 'The score was closed'
 let playhead: (() => Cursor | undefined) | undefined
-
-function set(change: Partial<PlayInState>): void {
-  state = { ...state, ...change }
-  for (const listener of listeners) listener()
-}
-
-export function usePlayIn(): PlayInState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => state,
-  )
-}
-
-// Whether anything is running or starting.
-export function isBusy(): boolean {
-  return state.phase !== 'idle'
-}
-
-// Whether a take is starting, being counted in, or played, when nothing
-// else may change the score.
-export function isTaking(): boolean {
-  return state.phase !== 'idle' && state.phase !== 'steps'
-}
 
 // Where a take being played is in the score now.
 export function takePlayhead(): Cursor | undefined {
@@ -152,14 +93,14 @@ export function takePlayhead(): Cursor | undefined {
 
 // Lists the MIDI instruments when that takes no question to the owner.
 export async function findInstruments(): Promise<void> {
-  set({ instruments: await knownInstruments() })
+  setPlayIn({ instruments: await knownInstruments() })
 }
 
 // Forgets how late the microphone hears the speakers, so the next take
 // measures it again.
 export function forgetDelay(): void {
   forgetDelays()
-  set({ message: undefined, delayMeasured: undefined })
+  setPlayIn({ message: undefined, delayMeasured: undefined })
 }
 
 // Ends a take or step entry, or keeps one that is starting from starting.
@@ -172,7 +113,7 @@ export function stopPlayIn(): void {
 // is closed under it.
 export function dropPlayIn(): void {
   running?.abort(SCORE_CLOSED)
-  set({ message: undefined })
+  setPlayIn({ message: undefined })
 }
 
 function ended(signal: AbortSignal): Promise<void> {
@@ -193,17 +134,17 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   }
   const isMicrophone = choices.source === MICROPHONE
   if (!isMicrophone && !hasMidi()) {
-    set({ message: NO_MIDI })
+    setPlayIn({ message: NO_MIDI })
     return
   }
   if (isMicrophone && !hasMicrophone()) {
-    set({ message: NO_MICROPHONE })
+    setPlayIn({ message: NO_MICROPHONE })
     return
   }
   const controller = new AbortController()
   const { signal } = controller
   running = controller
-  set({ phase: 'starting', message: undefined })
+  setPlayIn({ phase: 'starting', message: undefined })
   holdEditor(TAKING)
   stopPlayback()
   try {
@@ -213,7 +154,7 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
     await Promise.race([begin(choices, signal), ended(signal)])
     await ended(signal)
   } catch (error) {
-    set({ message: reasonFor(error) })
+    setPlayIn({ message: reasonFor(error) })
   } finally {
     controller.abort()
     running = undefined
@@ -222,7 +163,7 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
     if (signal.reason !== SCORE_CLOSED && getEditor().notice === TAKING) {
       update((editor) => editor)
     }
-    set({ phase: 'idle' })
+    setPlayIn({ phase: 'idle' })
   }
 }
 
@@ -242,7 +183,7 @@ async function hearInstrument(
   signal: AbortSignal,
 ): Promise<void> {
   const gone = (instruments: MidiInstrument[]) => {
-    set({ message: INSTRUMENT_GONE, instruments })
+    setPlayIn({ message: INSTRUMENT_GONE, instruments })
     stopPlayIn()
   }
   const id = source === '' ? undefined : source
@@ -251,9 +192,9 @@ async function hearInstrument(
     { key, gone },
     signal,
   )
-  set({ instruments })
+  setPlayIn({ instruments })
   if (listening > 0) {
-    if (unopened.length > 0) set({ message: notHeard(unopened) })
+    if (unopened.length > 0) setPlayIn({ message: notHeard(unopened) })
     return
   }
   if (unopened.length > 0) throw new PlayInRefused(IN_USE)
@@ -283,7 +224,7 @@ async function writeInSteps(
   update((editor) =>
     editor.mode.name === 'notes' ? editor : toggleNotes(editor),
   )
-  set({ phase: 'steps' })
+  setPlayIn({ phase: 'steps' })
 }
 
 // The audio clock's time of the sound the player hears at a moment of
@@ -331,21 +272,21 @@ async function takeFromMicrophone(
   if (!part) throw new Error('The take starts in no part of the score')
   await context.resume()
   const gone = () => {
-    set({ message: MICROPHONE_GONE })
+    setPlayIn({ message: MICROPHONE_GONE })
     stopPlayIn()
   }
   const microphone = await openMicrophone(context, gone, signal)
   const { devices } = microphone
   if (delayOf(devices) === undefined) {
-    set({ phase: 'measuring' })
+    setPlayIn({ phase: 'measuring' })
     const measured = await measureDelay(context, microphone, signal)
     if (measured === undefined) {
       // A browser without that figure is taken to be on time.
       assumeDelay(devices, context.outputLatency ?? 0)
-      set({ message: NOT_HEARD })
+      setPlayIn({ message: NOT_HEARD })
     } else {
       keepDelay(devices, measured)
-      set({ delayMeasured: lastMeasured() })
+      setPlayIn({ delayMeasured: lastMeasured() })
     }
   }
   const late = delayOf(devices) ?? 0
@@ -407,10 +348,10 @@ async function runTake(
     setEditor(isTold ? { ...taken, notice: TAKING } : taken)
   }
   const timer = setInterval(() => {
-    set({ phase: (click.time ?? 0) < 0 ? 'counting' : 'playing' })
+    setPlayIn({ phase: (click.time ?? 0) < 0 ? 'counting' : 'playing' })
     write()
   }, SHOW_MILLISECONDS)
-  set({ phase: 'counting' })
+  setPlayIn({ phase: 'counting' })
   playhead = () => {
     const tick = Math.max(0, click.time ?? 0) * ticksPerSecond(tempo)
     const bars = takeBars(base.score, at.measure, tick + 1)

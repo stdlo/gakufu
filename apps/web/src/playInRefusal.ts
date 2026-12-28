@@ -1,7 +1,36 @@
-// Why playing in could not start, in plain words.
+// Why playing in could not start, or has ended, in plain words.
 
 // Playing in that can't go on, with a message for the owner.
 export class PlayInRefused extends Error {}
+
+export const NO_MIDI =
+  "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
+  "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
+  'The microphone works here.'
+export const NO_INSTRUMENT = 'No MIDI instrument is connected.'
+export const ANOTHER_INSTRUMENT =
+  'The MIDI instrument you chose is no longer connected, but another is. ' +
+  'Choose where the notes come from, then press Start again.'
+export const INSTRUMENT_GONE =
+  'The MIDI instrument was disconnected, which ended playing in. What you ' +
+  'played is kept.'
+export const IN_USE =
+  "The MIDI instrument can't be opened: another program may be using it. " +
+  'Close that program, then press Start again.'
+export const NO_MICROPHONE = "This browser can't open a microphone."
+export const MICROPHONE_GONE =
+  'The microphone was disconnected, which ended playing in. What you ' +
+  'played is kept.'
+export const NOT_HEARD =
+  "The microphone didn't hear the clicks, as with headphones on, so the " +
+  'notes are timed by how late the browser says its own sound is.'
+
+export function notHeard(names: string[]): string {
+  return (
+    `Not heard, as another program may be using it: ${names.join(', ')}. ` +
+    'Every other instrument is.'
+  )
+}
 
 const NOT_ALLOWED =
   "The browser didn't allow it. Allow it for this site in the browser's " +

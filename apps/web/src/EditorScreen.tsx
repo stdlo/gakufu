@@ -27,14 +27,8 @@ import { unboundNotice } from './keys.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
-import {
-  dropPlayIn,
-  findInstruments,
-  isBusy,
-  isTaking,
-  stopPlayIn,
-  TAKING,
-} from './playIn.ts'
+import { dropPlayIn, findInstruments, stopPlayIn, TAKING } from './playIn.ts'
+import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
