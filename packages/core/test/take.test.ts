@@ -144,6 +144,22 @@ describe('a take is written on the grid chosen for it', () => {
     ])
   })
 
+  test('on triplets, a take with no triplet in it is written as on eighths', () => {
+    const take = { notes: PLAYED, tempo: 120, grid: 'triplet' as const }
+    assert.deepEqual(written(writeTake(altoScore(2), take, FIRST)), [
+      [
+        [
+          'C5 quarter',
+          'D5 quarter',
+          'E5 eighth',
+          'F5 eighth',
+          'C5~+E5~+G5~ quarter',
+        ],
+      ],
+      [['C5+E5+G5 quarter', 'rest quarter', 'A5 half']],
+    ])
+  })
+
   test('at a slower click the same notes take twice as long to play', () => {
     const notes = [
       { midi: C5, start: 0, end: 1 },
