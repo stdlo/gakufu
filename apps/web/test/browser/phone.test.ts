@@ -417,7 +417,8 @@ function troubles(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = []
     const controls = document.querySelectorAll<HTMLElement>(
-      'button, input, select, textarea, summary, a:not(.import-pdf a)',
+      'button, input, select, textarea, summary, a:not(.import-pdf a), ' +
+        '.fretboard .pick',
     )
     for (const control of controls) {
       if (!control.checkVisibility()) continue
@@ -620,6 +621,50 @@ for (const width of [390, 360]) {
   })
 }
 
+test('a string at a fret is pressed on the neck with a finger, and what is selected is in sight there', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  await press(page, 'Edit', 'Fingering')
+  // The panel ends where the keys start, so all of it can be scrolled to.
+  const edgeOf = (selector: string, edge: 'top' | 'bottom') =>
+    page
+      .locator(selector)
+      .evaluate((box, side) => box.getBoundingClientRect()[side], edge)
+  assert.equal(
+    await edgeOf('.side', 'bottom'),
+    await edgeOf('.bar.touch', 'top'),
+  )
+  const place = (name: string) => page.locator('.pick', { hasText: name })
+  // The sample starts on the open A string. A finger's middle is up to 21
+  // pixels from the place it is meant for.
+  const box = await place('String 4, fret 2').boundingBox()
+  assert.ok(box)
+  await page.touchscreen.tap(
+    box.x + box.width / 2 + 21,
+    box.y + box.height / 2 - 21,
+  )
+  await page.getByRole('img', { name: 'string 4 fret 2' }).waitFor()
+  // The next note is on that string alone. Moved far up the neck, it is slid
+  // into sight when it is come back to.
+  await press(page, 'Next note')
+  const farUp = place('String 4, fret 12')
+  await farUp.scrollIntoViewIfNeeded()
+  await farUp.tap()
+  const moved = page.getByRole('img', { name: 'string 4 fret 12' })
+  await moved.waitFor()
+  await press(page, 'Next note')
+  await moved.waitFor({ state: 'detached' })
+  await page.locator('.neck-slide').evaluate((neck) => {
+    neck.scrollLeft = 0
+  })
+  await press(page, 'Previous note')
+  await moved.waitFor()
+  const held = page.locator('.fretboard .held circle')
+  const dot = await held.boundingBox()
+  assert.ok(dot && dot.x >= 0 && dot.x + dot.width <= 390)
+  assert.deepEqual(errors, [])
+})
+
 test('in Measures the repeat signs and the endings have their keys under the score', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -683,13 +728,17 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(errors, [])
 })
 
-test('on the narrowest phones nothing slides sideways', async () => {
+test('on the narrowest phones nothing slides sideways, and the keys are as wide as a finger', async () => {
   const { page, errors } = await openApp(320)
   assert.deepEqual(await sliding(page), [])
   await openSample(page, 'Study in A minor')
   assert.deepEqual(await sliding(page), [])
-  await press(page, 'Edit', 'Notes')
-  assert.deepEqual(await sliding(page), [])
+  await press(page, 'Edit')
+  for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
+    await press(page, mode)
+    await assertUsable(page, mode)
+  }
+  await press(page, 'Notes')
   assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
   assert.deepEqual(errors, [])
 })

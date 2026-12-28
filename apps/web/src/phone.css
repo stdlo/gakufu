@@ -93,6 +93,27 @@
   }
 }
 
+/* Under the score, the neck at a finger's size takes half of the room for
+   most of its strings to be in sight. */
+@media screen and (pointer: coarse) and (max-width: 800px) {
+  .side:has(.for-fingers) {
+    flex-basis: 50%;
+  }
+}
+
+/* Eight keys in a row this narrow would be thinner than a finger, so they
+   stand in two rows of four. */
+@media screen and (pointer: coarse) and (max-width: 351px) {
+  .bar.touch .keys:has(> .tool:nth-child(8)) {
+    flex-wrap: wrap;
+  }
+
+  .bar.touch .keys:has(> .tool:nth-child(8)) > .tool {
+    flex-basis: 25%;
+    max-width: none;
+  }
+}
+
 /* A phone, upright or on its side, has no keys to press. A tablet may have
    a keyboard, so it keeps their names. */
 @media screen and (pointer: coarse) and (max-width: 520px),
@@ -204,7 +225,7 @@
   }
 
   .sheet {
-    padding: 8px 4px 40dvh;
+    padding: 8px 4px 0;
   }
 
   .page {

@@ -677,7 +677,7 @@ button[aria-pressed='true'] {
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 20px clamp(8px, 2.5vw, 32px) 40dvh;
+  padding: 20px clamp(8px, 2.5vw, 32px) 0;
 }
 
 /* A double click selects a measure, not the glyphs under it. */
@@ -686,10 +686,12 @@ button[aria-pressed='true'] {
   user-select: none;
 }
 
-/* The score is a sheet of paper on a desk. */
+/* The score is a sheet of paper on a desk. The room under it lets its end be
+   scrolled up the screen. It is the page's own, since padding of the desk
+   would keep that from being less high beside a panel. */
 .page {
   max-width: 1100px;
-  margin: 0 auto;
+  margin: 0 auto 40dvh;
   padding: 28px clamp(10px, 2.5vw, 32px) 48px;
   background: var(--paper);
   border-radius: var(--round-small);
@@ -908,10 +910,20 @@ button[aria-pressed='true'] {
   margin: 6px 0 0;
 }
 
+.neck-slide {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
 .fretboard {
   display: block;
   width: 100%;
-  margin-top: 8px;
+}
+
+/* Every place on it is a fingertip wide, so it is wider than the panel. */
+.for-fingers .fretboard {
+  width: auto;
+  max-width: none;
 }
 
 .fretboard .string {
@@ -937,6 +949,10 @@ button[aria-pressed='true'] {
 .fretboard text {
   font-size: 9px;
   fill: var(--soft);
+}
+
+.for-fingers .fretboard text {
+  font-size: 14px;
 }
 
 .fretboard .held circle {
@@ -1479,6 +1495,7 @@ kbd {
 
   .page {
     box-shadow: none;
+    margin-bottom: 0;
     padding: 0;
   }
 
