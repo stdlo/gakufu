@@ -1,5 +1,6 @@
 // What a microphone listens for when a part is played in: the notes, which
-// is what settles the octave of what it hears, and how they are sounded.
+// is what settles the octave of what it hears, how many sound at once, and
+// how they are sounded.
 
 import { STANDARD_GUITAR_TUNING, type Part } from '../model.ts'
 import type { Attack } from './attacks.ts'
@@ -16,12 +17,15 @@ const RECORDER_LOWEST = { soprano: 72, alto: 65 }
 const RECORDER_SPAN = 26
 // The highest fret listened for on a guitar's top string.
 const HIGHEST_FRET = 24
-// A piano is heard from C2 to C7: the work of finding a pitch grows
-// steeply with how low it may be, and under C2 it is more than a phone
-// keeps up with.
-const PIANO = { lowest: 36, highest: 96 }
+// A piano's 88 keys.
+const PIANO = { lowest: 21, highest: 108 }
+// By its pitch, a piano is heard from C2 to C7: the work of finding a
+// pitch grows steeply with how low it may be, and under C2 it is more
+// than a phone keeps up with.
+const PIANO_BY_PITCH = { lowest: 36, highest: 96 }
 
-export function hearingRange(part: Part): Range {
+// The notes a part's instrument has.
+export function instrumentRange(part: Part): Range {
   if (part.instrument === 'recorder') {
     const lowest = RECORDER_LOWEST[part.recorder?.size ?? 'soprano']
     return { lowest, highest: lowest + RECORDER_SPAN }
@@ -35,4 +39,20 @@ export function hearingRange(part: Part): Range {
     }
   }
   return PIANO
+}
+
+// The notes listened for when one line is followed by its pitch.
+export function hearingRange(part: Part): Range {
+  return part.instrument === 'piano' ? PIANO_BY_PITCH : instrumentRange(part)
+}
+
+// How many notes a part's instrument sounds at once, where a take can go
+// by it: a recorder one, and a guitar one on each string. Two hands on a
+// piano have no such number.
+export function mostAtOnce(part: Part): number {
+  if (part.instrument === 'recorder') return 1
+  if (part.instrument === 'guitar') {
+    return (part.tuning ?? STANDARD_GUITAR_TUNING).length
+  }
+  return Infinity
 }

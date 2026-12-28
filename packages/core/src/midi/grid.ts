@@ -151,11 +151,11 @@ function firstIndexFrom(rising: number[], least: number): number {
 
 // The notes of one staff, each with its start and end moved to where they can
 // be written.
-export function placeNotes(
-  notes: MidiNote[],
+export function placeNotes<Note extends MidiNote>(
+  notes: Note[],
   bars: Bar[],
   { divisions, endsAreExact }: Placing,
-): PlacedNote[] {
+): (Note & PlacedNote)[] {
   const places = new Map<number, { beat: Beat; ticks: number[] }>()
   const add = (beat: Beat, tick: number) => {
     const known = places.get(beat.start)

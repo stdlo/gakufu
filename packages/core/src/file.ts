@@ -174,6 +174,7 @@ function isStaffMeasure(
   const [first] = value.voices
   return (
     isOneOf(value.clef, CLEFS) &&
+    isOptional(value.unsureOf, 'number') &&
     isWithin(value.voices.length, 1, MOST.voices) &&
     value.voices.every(
       (voice) =>

@@ -3,21 +3,26 @@ import { describe, test } from 'node:test'
 import {
   ACCIDENTAL_TEXT,
   newScore,
+  passUnsure,
+  playedNotes,
   setPickup,
   setRecorderSize,
   takeBars,
   takeClick,
   takePlace,
   TICKS_PER_QUARTER,
+  unsureOfTakes,
   writeEvents,
   writeLine,
   writeTake,
   writeTwoHands,
   type Event,
   type Instrument,
+  type Part,
   type PlayedNote,
   type Score,
   type TimeSignature,
+  type TranscribedNote,
 } from '../src/index.ts'
 
 function describeEvent({ duration, notes }: Event): string {
@@ -338,6 +343,171 @@ describe('a take played with both hands is split between the staves of a piano',
     const score = writeTwoHands(before, upperOnly, at)
     assert.deepEqual(written(score, 0), [[['rest half', 'E4 half']]])
     assert.deepEqual(written(score, 1), [[['C3+G3 whole']]])
+  })
+})
+
+function partOf(instrument: Instrument): Part {
+  const [part] = emptyScore(instrument, 1).parts
+  assert.ok(part)
+  return part
+}
+
+// A note heard clearly, where and for as long as it is given.
+function heard(midi: number, start: number, end: number): TranscribedNote {
+  return { midi, start, end, confidence: 0.8, attack: 0.9 }
+}
+
+describe('what a transcriber heard is made into the notes of a take', () => {
+  test('a note heard with a confidence under 0.45 is left out, and one under 0.5 is marked unsure', () => {
+    const notes = [
+      { ...heard(60, 0, 0.5), confidence: 0.44 },
+      { ...heard(62, 0.5, 1), confidence: 0.45 },
+      { ...heard(64, 1, 1.5), confidence: 0.49 },
+      { ...heard(65, 1.5, 2), confidence: 0.5 },
+    ]
+    assert.deepEqual(playedNotes(notes, partOf('piano')), [
+      { midi: 62, start: 0.5, end: 1, isUnsure: true },
+      { midi: 64, start: 1, end: 1.5, isUnsure: true },
+      { midi: 65, start: 1.5, end: 2 },
+    ])
+  })
+
+  test('a note heard again as it ends, with no clear attack, is one note', () => {
+    const notes = [
+      heard(60, 0, 1),
+      { ...heard(60, 1.02, 1.6), confidence: 0.3, attack: 0.69 },
+    ]
+    assert.deepEqual(playedNotes(notes, partOf('piano')), [
+      { midi: 60, start: 0, end: 1.6 },
+    ])
+  })
+
+  test('a note struck again as it ends, with a clear attack, is two notes', () => {
+    const notes = [heard(60, 0, 1), { ...heard(60, 1, 1.6), attack: 0.7 }]
+    assert.deepEqual(playedNotes(notes, partOf('piano')), [
+      { midi: 60, start: 0, end: 1 },
+      { midi: 60, start: 1, end: 1.6 },
+    ])
+  })
+
+  test('a note heard again a moment after it ended is two notes, whatever its attack', () => {
+    const notes = [heard(60, 0, 1), { ...heard(60, 1.04, 1.6), attack: 0.2 }]
+    assert.deepEqual(playedNotes(notes, partOf('piano')), [
+      { midi: 60, start: 0, end: 1 },
+      { midi: 60, start: 1.04, end: 1.6 },
+    ])
+  })
+
+  test("a note outside the instrument's range is left out", () => {
+    // A soprano recorder goes from C5 to D7, a guitar from E2 to E6, and a
+    // piano from A0 to C8.
+    const notes = [
+      heard(20, 0, 1),
+      heard(21, 1, 2),
+      heard(39, 2, 3),
+      heard(40, 3, 4),
+      heard(71, 4, 5),
+      heard(72, 5, 6),
+      heard(88, 6, 7),
+      heard(89, 7, 8),
+      heard(98, 8, 9),
+      heard(99, 9, 10),
+      heard(108, 10, 11),
+      heard(109, 11, 12),
+    ]
+    const midis = (instrument: Instrument) =>
+      playedNotes(notes, partOf(instrument)).map(({ midi }) => midi)
+    assert.deepEqual(midis('recorder'), [72, 88, 89, 98])
+    assert.deepEqual(midis('guitar'), [40, 71, 72, 88])
+    assert.deepEqual(midis('piano'), [21, 39, 40, 71, 72, 88, 89, 98, 99, 108])
+  })
+
+  test('a recorder has one note at a time: of two heard together, the one heard with more confidence', () => {
+    const notes = [
+      heard(76, 0, 1),
+      // The same note an octave up, heard faintly inside it.
+      { ...heard(88, 0.2, 0.8), confidence: 0.5 },
+      // The next note, which starts a moment before the first has ended.
+      heard(77, 0.96, 2),
+    ]
+    assert.deepEqual(playedNotes(notes, partOf('recorder')), [
+      { midi: 76, start: 0, end: 1 },
+      { midi: 77, start: 0.96, end: 2 },
+    ])
+  })
+
+  test('a guitar has six notes at a time, and a piano as many as are heard', () => {
+    const together = [40, 47, 52, 56, 59, 64, 68].map((midi, index) => ({
+      ...heard(midi, 0, 1),
+      confidence: 0.6 + index / 100,
+    }))
+    const midis = (instrument: Instrument) =>
+      playedNotes(together, partOf(instrument)).map(({ midi }) => midi)
+    assert.deepEqual(midis('guitar'), [47, 52, 56, 59, 64, 68])
+    assert.deepEqual(midis('piano'), [40, 47, 52, 56, 59, 64, 68])
+  })
+
+  test('a guitar note held under seven that follow each other is kept', () => {
+    const melody = [64, 66, 68, 69, 71, 73, 75].map((midi, index) =>
+      heard(midi, index, index + 1),
+    )
+    const bass = { ...heard(40, 0, 7), confidence: 0.6 }
+    assert.equal(playedNotes([...melody, bass], partOf('guitar')).length, 8)
+  })
+})
+
+describe('a take marks the measures it was unsure of', () => {
+  // Two measures at a click of 120: a sure C, and in the second measure
+  // a D the transcriber was not sure of.
+  const notes = [
+    { midi: C5, start: 0, end: 2 },
+    { midi: D5, start: 2, end: 4, isUnsure: true },
+  ]
+  const take = { notes, tempo: 120, grid: 'eighth' as const }
+
+  test('the measure an unsure note is written in, and no other', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    assert.deepEqual(unsureOfTakes(score), [{ part: 0, staff: 0, measure: 1 }])
+  })
+
+  test('a take with no unsure note marks none', () => {
+    const sure = { ...take, notes: notes.map(({ isUnsure, ...note }) => note) }
+    assert.deepEqual(unsureOfTakes(writeTake(altoScore(2), sure, FIRST)), [])
+  })
+
+  test('on the staff of the hand that played it', () => {
+    const hands = [
+      { midi: 48, start: 2, end: 4, isUnsure: true },
+      { midi: 64, start: 0, end: 4 },
+    ]
+    const at = { part: 0, measure: 0, voice: 0 }
+    const score = writeTwoHands(
+      emptyScore('piano', 2),
+      { ...take, notes: hands },
+      at,
+    )
+    assert.deepEqual(unsureOfTakes(score), [{ part: 0, staff: 1, measure: 1 }])
+  })
+
+  test('from the measure the take starts in', () => {
+    const at = { ...FIRST, measure: 1 }
+    const score = writeTake(altoScore(3), take, at)
+    assert.deepEqual(unsureOfTakes(score), [{ part: 0, staff: 0, measure: 2 }])
+  })
+
+  test('until a note of the measure is changed', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    const rest: Event = { duration: { base: 'half', dots: 0 }, notes: [] }
+    const edited = writeEvents(score, { ...FIRST, measure: 1, tick: 0 }, [rest])
+    assert.deepEqual(unsureOfTakes(edited.score), [])
+  })
+
+  test('or until the measure is passed as right, which leaves the other measures unsure', () => {
+    const both = notes.map((note) => ({ ...note, isUnsure: true }))
+    const score = writeTake(altoScore(2), { ...take, notes: both }, FIRST)
+    assert.deepEqual(unsureOfTakes(passUnsure(score, 1)), [
+      { part: 0, staff: 0, measure: 0 },
+    ])
   })
 })
 

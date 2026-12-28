@@ -87,7 +87,15 @@ export type Voice = { events: Event[] }
 // octave above it: its music is written an octave lower than it sounds.
 export type Clef = 'treble' | 'bass' | 'treble8vb' | 'treble8va'
 
-export type StaffMeasure = { clef: Clef; voices: Voice[] }
+export type StaffMeasure = {
+  clef: Clef
+  voices: Voice[]
+  // For a measure a take was heard into with a note it was unsure of: a
+  // number that stands for the notes as they were written then. While the
+  // notes still give that number, nobody has changed them, and the measure
+  // is shown as unsure.
+  unsureOf?: number
+}
 export type Staff = { measures: StaffMeasure[] }
 
 export type Instrument = 'piano' | 'recorder' | 'guitar'

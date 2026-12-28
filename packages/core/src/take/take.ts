@@ -12,14 +12,24 @@ import { writeChords } from '../midi/notate.ts'
 import { splitHands } from '../midi/parts.ts'
 import type { MidiNote } from '../midi/read.ts'
 import { inOneVoice } from '../midi/voices.ts'
-import type { Score, VoiceRef } from '../model.ts'
+import type { MeasureRef, Score, VoiceRef } from '../model.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { takeBars, ticksPerSecond } from './bars.ts'
+import { markUnsure } from './unsure.ts'
 
 // A note as it was played. Its times are seconds from the downbeat of
 // the measure the take starts in.
-export type PlayedNote = { midi: number; start: number; end: number }
+export type PlayedNote = {
+  midi: number
+  start: number
+  end: number
+  // What heard it was not sure that it was played.
+  isUnsure?: boolean
+}
+
+// A played note with its times in ticks.
+type TakenNote = MidiNote & { isUnsure?: boolean }
 
 // The shortest note a take is written in: an eighth, a sixteenth, or an
 // eighth of a triplet beside plain eighths.
@@ -45,14 +55,14 @@ const DIVISIONS: Record<TakeGrid, number[]> = {
 // the first beat, nearer to it than to the place before, is on it. Any
 // other struck during the count is not in the take, however long it is
 // held.
-function inTicks({ notes, tempo, grid }: Take): MidiNote[] {
+function inTicks({ notes, tempo, grid }: Take): TakenNote[] {
   const perSecond = ticksPerSecond(tempo)
   const step = TICKS_PER_QUARTER / Math.max(...DIVISIONS[grid])
   return notes
-    .map(({ midi, start, end }) => ({
-      midi,
-      start: start * perSecond,
-      end: end * perSecond,
+    .map((note) => ({
+      ...note,
+      start: note.start * perSecond,
+      end: note.end * perSecond,
     }))
     .filter(
       ({ midi, start, end }) =>
@@ -63,11 +73,11 @@ function inTicks({ notes, tempo, grid }: Take): MidiNote[] {
 
 // The notes of one line, which has one at a time: of those moved to the
 // same place, the one that was played longest.
-function oneAtEachPlace(
+function oneAtEachPlace<Note extends PlacedNote>(
   played: MidiNote[],
-  placed: PlacedNote[],
-): PlacedNote[] {
-  const longest = new Map<number, { note: PlacedNote; length: number }>()
+  placed: Note[],
+): Note[] {
+  const longest = new Map<number, { note: Note; length: number }>()
   placed.forEach((note, index) => {
     const { start = 0, end = 0 } = played[index] ?? {}
     const length = end - start
@@ -101,12 +111,12 @@ function writeStaff(
 
 // Writes each staff's notes from the measure of `at` on, adding measures
 // when the notes run past the last one. A staff with no notes is left as
-// it is.
+// it is. A measure that an unsure note is written in is marked unsure.
 function writeStaves(
   score: Score,
   take: Take,
   at: Omit<VoiceRef, 'staff'>,
-  staves: { staff: number; notes: MidiNote[] }[],
+  staves: { staff: number; notes: TakenNote[] }[],
   isLine = false,
 ): Score {
   const played = staves.flatMap(({ notes }) => notes)
@@ -127,13 +137,23 @@ function writeStaves(
   const missing = at.measure + bars.length - score.measures.length
   const long =
     missing > 0 ? insertMeasures(score, score.measures.length, missing) : score
-  return placed.reduce(
-    (written, { staff, notes }) =>
+  const written = placed.reduce(
+    (staffWritten, { staff, notes }) =>
       notes.length > 0
-        ? writeStaff(written, { ...at, staff }, notes, bars)
-        : written,
+        ? writeStaff(staffWritten, { ...at, staff }, notes, bars)
+        : staffWritten,
     long,
   )
+  const unsure = placed.flatMap(({ staff, notes }) =>
+    notes
+      .filter(({ isUnsure }) => isUnsure)
+      .map(({ start }): MeasureRef => ({
+        part: at.part,
+        staff,
+        measure: at.measure + barAt(bars, start),
+      })),
+  )
+  return unsure.length > 0 ? markUnsure(written, unsure) : written
 }
 
 // Writes a take into one voice of one staff, from the measure of `at` on.
