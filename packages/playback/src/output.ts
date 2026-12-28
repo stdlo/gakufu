@@ -17,3 +17,26 @@ export function audioOutput(): Output {
   }
   return output
 }
+
+// Longer than a slow output, such as headphones without a wire, takes to
+// start.
+const PATIENCE_MILLISECONDS = 3000
+
+// Said of a sound that the browser neither starts nor refuses.
+export class SoundOff extends Error {}
+
+// Turns the sound on. A browser that waits for the page to be touched first,
+// or whose sound output has failed, may leave the context asleep and say
+// nothing, so waiting for it ends in a `SoundOff`.
+export async function turnOn(context: AudioContext): Promise<void> {
+  const { promise: asleep, reject } = Promise.withResolvers<never>()
+  const timer = setTimeout(
+    () => reject(new SoundOff('The audio context did not start')),
+    PATIENCE_MILLISECONDS,
+  )
+  try {
+    await Promise.race([context.resume(), asleep])
+  } finally {
+    clearTimeout(timer)
+  }
+}

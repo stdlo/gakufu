@@ -1058,6 +1058,54 @@ test('a double click on a note selects its whole measure', async () => {
   assert.deepEqual(errors, [])
 })
 
+// Opens the sample score in a browser whose sound `standIn` has changed, and
+// presses Play.
+async function playWith(standIn: () => void) {
+  const { page, errors } = await openApp(standIn)
+  await openSample(page, 'Ode to Joy')
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await play.click()
+  return { page, errors, play }
+}
+
+test('sound the browser keeps off until a touch is told of, and Play can be pressed again', async () => {
+  const { page, errors, play } = await playWith(() => {
+    AudioContext.prototype.resume = () =>
+      Promise.reject(new DOMException('No', 'NotAllowedError'))
+  })
+  await page.getByText('until you click or tap the page').waitFor()
+  await play.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('sound that never starts is told of, but not when it was paused meanwhile', async () => {
+  const { page, errors, play } = await playWith(() => {
+    AudioContext.prototype.resume = () => new Promise(() => undefined)
+  })
+  const reason = page.getByText("the browser couldn't start it")
+  await reason.waitFor()
+  await play.waitFor()
+  await page.keyboard.press('Space')
+  await reason.waitFor({ state: 'hidden' })
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(3200)
+  assert.equal(await reason.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a browser with no sound output says so', async () => {
+  const { page, errors } = await playWith(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super()
+        throw new DOMException('No output', 'NotSupportedError')
+      }
+    }
+  })
+  await page.getByText("the browser couldn't start it").waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('the speed slider says how fast the score will play', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

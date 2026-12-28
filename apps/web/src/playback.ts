@@ -14,15 +14,39 @@ import {
   type Pitch,
   type Score,
 } from '@gakufu/core'
-import { Player } from '@gakufu/playback'
-import { selected, type Selection } from './editor.ts'
-import { getEditor } from './store.ts'
+import { Player, SoundOff } from '@gakufu/playback'
+import { refuse, selected, type Selection } from './editor.ts'
+import { getEditor, update } from './store.ts'
 
 const player = new Player()
+// Chords heard from the panel, which don't stop the score.
+const auditions = new Player()
 let performance: Performance | undefined
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
 let paused: { score: Score; selection: Selection | undefined } | undefined
+
+const NOT_TOUCHED =
+  'No sound yet: the browser keeps it off until you click or tap the page. ' +
+  'Do that, then press Play again.'
+const NOT_STARTED =
+  "No sound: the browser couldn't start it. If other pages are silent too, " +
+  "check the device's sound; if not, reload this page."
+
+// Starts a player, and says on the status line why when there is no sound.
+async function start(started: Player, from?: number): Promise<void> {
+  try {
+    await started.play(from)
+  } catch (error) {
+    // Anything else is a fault of ours.
+    const isSilence = error instanceof SoundOff || error instanceof DOMException
+    if (!isSilence) throw error
+    const isForbidden =
+      !navigator.userActivation.hasBeenActive ||
+      error.name === 'NotAllowedError'
+    update((editor) => refuse(editor, isForbidden ? NOT_TOUCHED : NOT_STARTED))
+  }
+}
 
 export function isPlaying(): boolean {
   return player.isPlaying
@@ -31,6 +55,8 @@ export function isPlaying(): boolean {
 // Plays from the first selected note, or pauses. After a pause with nothing
 // changed, it carries on from where it stopped.
 export function togglePlayback(): void {
+  // Why there was no sound the last time is no longer so.
+  update((editor) => editor)
   const editor = getEditor()
   const { score, selection } = editor
   if (player.isPlaying) {
@@ -40,7 +66,7 @@ export function togglePlayback(): void {
   }
   const hasMore = performance && player.position < performance.length
   if (paused?.score === score && paused.selection === selection && hasMore) {
-    void player.play()
+    void start(player)
     return
   }
   paused = undefined
@@ -48,7 +74,7 @@ export function togglePlayback(): void {
   player.load(performance)
   const [first] = selected(editor)
   const from = first && timeOfEvent(score, performance, first)
-  void player.play(from ?? 0)
+  void start(player, from ?? 0)
 }
 
 // Stops, and keeps the speed chosen for the score.
@@ -61,6 +87,7 @@ export function stopPlayback(): void {
 // speed.
 export function closePlayback(): void {
   stopPlayback()
+  auditions.stop()
   player.setTempoScale(1)
 }
 
@@ -126,7 +153,6 @@ export function soundingEvents(): NoteGroup[] | undefined {
 }
 
 const AUDITION_SECONDS = 1.5
-const auditions = new Player()
 
 // Plays a few notes together once, to hear a chord from the chord panel.
 export function audition(notes: Pitch[], instrument: Instrument): void {
@@ -141,5 +167,5 @@ export function audition(notes: Pitch[], instrument: Instrument): void {
     measures: [],
     length: AUDITION_SECONDS,
   })
-  void auditions.play(0)
+  void start(auditions, 0)
 }

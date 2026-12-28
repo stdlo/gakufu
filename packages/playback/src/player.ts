@@ -1,5 +1,5 @@
 import type { Performance, PerformedNote } from '@gakufu/core'
-import { audioOutput, type Output } from './output.ts'
+import { audioOutput, turnOn, type Output } from './output.ts'
 import {
   notesStarting,
   notesUnderWay,
@@ -66,8 +66,9 @@ export class Player {
 
   // Plays from a position, or from where it was paused. The first call has
   // to come from a click or a key press, or the browser keeps the sound
-  // off; the promise settles once the sound is on.
-  play(from = this.position): Promise<void> {
+  // off. Settles once the sound is on, and rejects when it can't be: nothing
+  // is playing then, and the next call goes on from the same position.
+  async play(from = this.position): Promise<void> {
     this.#silence()
     const output = audioOutput()
     const { context, master } = output
@@ -88,7 +89,15 @@ export class Player {
     this.#run = run
     for (const note of notesUnderWay(this.#performance, from)) sound(run, note)
     this.#tick(run)
-    return context.resume()
+    try {
+      await turnOn(context)
+    } catch (error) {
+      // Paused, or played from elsewhere, while the browser took its time.
+      if (this.#run !== run) return
+      this.#silence()
+      this.#restingPosition = from
+      throw error
+    }
   }
 
   pause(): void {
