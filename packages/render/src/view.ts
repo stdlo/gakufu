@@ -2,7 +2,13 @@
 // with the score by redrawing only the systems whose measures changed,
 // and only while they are near the screen.
 
-import type { Cursor, EventRef, MeasureRef, Score } from '@gakufu/core'
+import type {
+  Cursor,
+  EventRef,
+  MeasureRef,
+  Score,
+  StaffMeasure,
+} from '@gakufu/core'
 import {
   eventStarts,
   measureNumbers,
@@ -25,7 +31,8 @@ import {
   SYSTEM_INDENT,
   type SystemPlan,
 } from './system.ts'
-import { staffSlots } from './staff.ts'
+import { measuresOf, staffSlots } from './staff.ts'
+import { hasWords, ROW_LENGTHS, withWordsInRows } from './fitWords.ts'
 
 // How the score is drawn, as the owner has set it.
 export type Look = {
@@ -85,9 +92,33 @@ function distanceTo(event: EventGeometry, x: number, y: number): number {
   return Math.hypot(event.x - x, above + below)
 }
 
+// The score with other staves in some of its measures, given from the top
+// staff down.
+function withStaves(score: Score, changed: Map<number, StaffMeasure[]>): Score {
+  const slots = staffSlots(score)
+  return {
+    ...score,
+    parts: score.parts.map((part, partIndex) => ({
+      ...part,
+      staves: part.staves.map((staff, staffIndex) => {
+        const slot = slots.findIndex(
+          (one) => one.part === partIndex && one.staff === staffIndex,
+        )
+        return {
+          measures: staff.measures.map(
+            (measure, index) => changed.get(index)?.[slot] ?? measure,
+          ),
+        }
+      }),
+    })),
+  }
+}
+
 export class ScoreView {
   private readonly root: HTMLElement
   private score: Score | undefined
+  // The same score with its words fitted to the lines it is drawn on.
+  private fittedScore: Score | undefined
   private systems: System[] = []
   private width = 0
   private look: Look = { scale: 1, measureNumbers: true, octaveMarks: true }
@@ -95,6 +126,12 @@ export class ScoreView {
   // same objects. It is kept under the measure's own notes, so measures
   // that only moved along the score keep theirs.
   private widths = new WeakMap<object, { inputs: unknown[]; width: number }>()
+  // The measures of each staff as they are drawn on a line that is too narrow
+  // for their words, kept in the same way.
+  private narrowed = new WeakMap<
+    object,
+    { inputs: unknown[]; measures: StaffMeasure[] }
+  >()
   private startWidths = new Map<number, number>()
   private warningWidths = new Map<string, number>()
   private readonly observer: IntersectionObserver
@@ -162,6 +199,54 @@ export class ScoreView {
     return width
   }
 
+  // A measure's staves with their words in rows short enough for a line that
+  // has it alone, or in the shortest there are.
+  private narrowedAt(
+    score: Score,
+    index: number,
+    room: number,
+  ): StaffMeasure[] {
+    const inputs = [room, ...this.measureInputs(score, index)]
+    const own = staffSlots(score).flatMap(
+      (slot) => measuresOf(score, slot)[index] ?? [],
+    )
+    const [first] = own
+    const kept = first && this.narrowed.get(first)
+    if (kept && sameInputs(kept.inputs, inputs)) return kept.measures
+    // One event alone may be as close as its words allow. Several need the
+    // ease that keeps the words of each apart.
+    const fits = (measures: StaffMeasure[]) => {
+      const isOne = measures.every(({ voices }) =>
+        voices.every(({ events }) => events.length <= 1),
+      )
+      const tried = withStaves(score, new Map([[index, measures]]))
+      return measureWidth(tried, index, isOne ? 1 : undefined) <= room
+    }
+    const ways = ROW_LENGTHS.map((longest) =>
+      own.map((measure) => withWordsInRows(measure, longest)),
+    )
+    const measures = [own, ...ways].find(fits) ?? ways.at(-1) ?? own
+    if (first) this.narrowed.set(first, { inputs, measures })
+    return measures
+  }
+
+  // The score as it is drawn on lines this wide: itself, but for measures of
+  // words that are wider than a line.
+  private fitted(score: Score, lineWidth: number): Score {
+    const narrowed = new Map<number, StaffMeasure[]>()
+    score.measures.forEach((_, index) => {
+      const room = lineWidth - this.startWidth(score, index)
+      const isSung = staffSlots(score).some((slot) => {
+        const measure = measuresOf(score, slot)[index]
+        return measure !== undefined && hasWords(measure)
+      })
+      if (isSung && this.widthOf(score, index) > room) {
+        narrowed.set(index, this.narrowedAt(score, index, room))
+      }
+    })
+    return narrowed.size > 0 ? withStaves(score, narrowed) : score
+  }
+
   // What a system that starts at a measure puts before it, which depends
   // on how many sharps or flats its key has.
   private startWidth(score: Score, first: number): number {
@@ -190,10 +275,12 @@ export class ScoreView {
   }
 
   // Shows a score at a width in CSS pixels.
-  update(score: Score, width: number, look: Look): void {
-    this.score = score
+  update(written: Score, width: number, look: Look): void {
     const { scale } = look
     const lineWidth = width / scale - SYSTEM_INDENT - 2
+    const score = this.fitted(written, lineWidth)
+    this.score = written
+    this.fittedScore = score
     const widths = score.measures.map((_, index) => this.widthOf(score, index))
     // At the same width, lines that still fit stay as they are.
     const keep =
@@ -278,17 +365,26 @@ export class ScoreView {
   // Draws a system unless its drawing is already up to date, and says
   // whether it drew.
   private draw(system: System): boolean {
-    if (!this.score || sameInputs(system.drawnFrom, system.inputs)) return false
+    const { score, fittedScore } = this
+    if (!score || !fittedScore) return false
+    if (sameInputs(system.drawnFrom, system.inputs)) return false
     system.element.replaceChildren()
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
     const { scale } = this.look
     renderer.resize(this.width, system.plan.height * scale)
     const context = renderer.getContext()
     context.scale(scale, scale)
-    system.geometry = drawSystem(context, this.score, system.plan, {
+    const marks = {
       number: system.number,
       octaveMarks: this.look.octaveMarks,
-    })
+    }
+    system.geometry = drawSystem(
+      context,
+      fittedScore,
+      system.plan,
+      marks,
+      score,
+    )
     system.drawnFrom = system.inputs
     return true
   }

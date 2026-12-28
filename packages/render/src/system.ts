@@ -178,9 +178,13 @@ type Drawn = {
   measure: StaffMeasure
 }
 
+// How much wider than they need the notes of a measure are drawn, where the
+// line has room.
+const EASE = 1.15
+
 // The widths a measure's notes need at least, and how much its clef and
 // signatures add in front of them.
-export function measureWidth(score: Score, index: number): number {
+export function measureWidth(score: Score, index: number, ease = EASE): number {
   const meta = score.measures[index]
   if (!meta) return 0
   const rows = staffRows([], [], {
@@ -205,7 +209,7 @@ export function measureWidth(score: Score, index: number): number {
   const notes = formatter.preCalculateMinTotalWidth(voices)
   return Math.max(
     60,
-    notes * 1.15 + signsWidth(score, index) + 2 * NOTE_PADDING,
+    notes * ease + signsWidth(score, index) + 2 * NOTE_PADDING,
     signsRoom(meta),
     tempoRoom(meta),
   )
@@ -250,11 +254,15 @@ function drawWarnings(
   ctx.closeGroup()
 }
 
+// Draws a system of the score as it is fitted to its line. Where the events
+// of a measure of rests are, and whether a measure is full, is read from the
+// score as it is written.
 export function drawSystem(
   ctx: RenderContext,
   score: Score,
   plan: SystemPlan,
   marks: SystemMarks,
+  written: Score,
 ): SystemGeometry {
   const slots = staffSlots(score)
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
@@ -345,7 +353,7 @@ export function drawSystem(
     connect(ctx, parts, score, index, offset === 0)
     drawn.forEach(({ stave }, k) => {
       const slot = slots[k]
-      if (slot) flagFullness(ctx, stave, score, { ...slot, measure: index })
+      if (slot) flagFullness(ctx, stave, written, { ...slot, measure: index })
     })
 
     geometry.measures.push({
@@ -354,11 +362,15 @@ export function drawSystem(
       right: x + width,
       noteStart,
       noteEnd,
-      staves: drawn.map(({ engraved, stave, measure }) => ({
+      staves: drawn.map(({ engraved, stave, measure }, k) => ({
         top: stave.getYForLine(0),
         spacing: stave.getSpacingBetweenLines(),
         voices: engraved.isMeasureRest
-          ? spreadGeometry(measure, meta, stave)
+          ? spreadGeometry(
+              (slots[k] && measuresOf(written, slots[k])[index]) ?? measure,
+              meta,
+              stave,
+            )
           : engraved.notes.map((notes) => notes.map(eventGeometry)),
       })),
     })

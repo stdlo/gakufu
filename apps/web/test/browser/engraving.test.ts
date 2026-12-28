@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   eventAt,
+  importGuitarText,
   newScore,
   odeToJoy,
   scoreToFile,
@@ -34,6 +35,7 @@ import {
   type Score,
   type Step,
 } from '@gakufu/core'
+import { chordShapes, chordTones } from '@gakufu/theory'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { isHead, readMarks, type Mark } from './drawn.ts'
@@ -1900,6 +1902,55 @@ test('a rest that is not printed is not drawn, and the note after it stands on i
   assert.ok(Math.abs(g5.x - c4.x) < 2)
 })
 
+// The words drawn over the edge of the page, or over other words of theirs.
+function wordsOutOfPlace(page: Page): Promise<string[]> {
+  return page.locator('.systems svg').evaluateAll((systems) =>
+    systems.flatMap((svg) => {
+      const page = svg.getBoundingClientRect()
+      const words = [...svg.querySelectorAll('text')]
+        .filter((text) => /[a-z]{2}/.test(text.textContent))
+        .map((text) => ({
+          words: text.textContent,
+          box: text.getBoundingClientRect(),
+        }))
+      return words.flatMap(({ words: own, box }, index) => {
+        const isOut = box.left < page.left || box.right > page.right
+        const isOver = words.some(
+          (other, at) =>
+            at !== index &&
+            Math.abs(other.box.bottom - box.bottom) < 2 &&
+            other.box.left < box.right &&
+            box.left < other.box.right,
+        )
+        return isOut || isOver ? [own] : []
+      })
+    }),
+  )
+}
+
+test('the words of a chord sheet stay on the page of a phone, strummed and over rests, with one chord to a measure and with two', async () => {
+  const sheet = [
+    'Tom Dooley',
+    'Key: E',
+    '',
+    'E',
+    'Met her on the mountain and there I took her life',
+    '| B                      A          |',
+    'Met her on the hillside, stabbed her there',
+  ]
+  for (const shapes of [chordShapes, undefined]) {
+    const { score } = importGuitarText(sheet.join('\n'), 'sheet', chordTones, {
+      shapes,
+    })
+    assert.equal(score.measures.length, 2)
+    for (const width of [390, 320]) {
+      const page = await openDrawn(score, width)
+      assert.deepEqual(await wordsOutOfPlace(page), [])
+      await page.context().close()
+    }
+  }
+})
+
 test('ten words under one note stand in rows inside the page of a phone, over the next verse', async () => {
   let score = setKey(written([['C4/w']]), 0, { fifths: 4, mode: 'major' })
   const words = 'Met her on the mountain and there I took her'
@@ -1908,30 +1959,23 @@ test('ten words under one note stand in rows inside the page of a phone, over th
   for (const width of [390, 320]) {
     const page = await openDrawn(score, width)
     const rows = await page.locator('.systems svg text').evaluateAll((texts) =>
-      texts.flatMap((text) => {
-        const { left, right, bottom } = text.getBoundingClientRect()
-        const page = text.closest('svg')?.getBoundingClientRect()
-        const isInside = page && left >= page.left && right <= page.right
-        return /[a-z]{2}/.test(text.textContent)
-          ? [{ words: text.textContent, bottom, isInside }]
-          : []
-      }),
+      texts
+        .filter((text) => /[a-z]{2}/.test(text.textContent))
+        .map((text) => ({
+          words: text.textContent,
+          bottom: text.getBoundingClientRect().bottom,
+        })),
     )
-    const [first] = rows
+    const top = rows[0]?.bottom ?? NaN
     assert.deepEqual(
-      rows.map((row) => [
-        row.words,
-        Math.round(row.bottom - (first?.bottom ?? NaN)),
-        row.isInside,
-      ]),
-      [
-        ['Met her on the', 0, true],
-        ['mountain and', 18, true],
-        ['there I took', 36, true],
-        ['her', 54, true],
-        ['again', 72, true],
-      ],
+      rows.map((row) => row.words),
+      ['Met her on the', 'mountain and', 'there I took', 'her', 'again'],
     )
+    assert.deepEqual(
+      rows.map(({ bottom }) => Math.round(bottom - top)),
+      [0, 18, 36, 54, 72],
+    )
+    assert.deepEqual(await wordsOutOfPlace(page), [])
     await page.context().close()
   }
 })

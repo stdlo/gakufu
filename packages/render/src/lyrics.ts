@@ -15,12 +15,16 @@ import { measuresOf, type StaffSlot } from './staff.ts'
 // that they fit a phone.
 const LONGEST_ROW = 15
 
+// Ends a row in the words of a measure that were set in rows to fit it.
+export const ROW_BREAK = '\n'
+
 // The rows a lyric is set in, broken between words.
-export function lyricRows(text: string): string[] {
-  if (text.length <= LONGEST_ROW) return [text]
+export function lyricRows(text: string, longest = LONGEST_ROW): string[] {
+  if (text.includes(ROW_BREAK)) return text.split(ROW_BREAK)
+  if (text.length <= longest) return [text]
   return text.split(' ').reduce<string[]>((rows, word) => {
     const last = rows.at(-1)
-    if (last === undefined || last.length + 1 + word.length > LONGEST_ROW) {
+    if (last === undefined || last.length + 1 + word.length > longest) {
       return [...rows, word]
     }
     return rows.with(-1, `${last} ${word}`)
