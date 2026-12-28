@@ -9,10 +9,13 @@ import { useEditor } from './store.ts'
 import { hint, keepFocus, REST, Tool, type Run } from './Tool.tsx'
 
 // Each length's note in the music font, shortest first as the number
-// keys have them.
-const LENGTHS: [DurationBase, string][] = [
+// keys have them. The two shortest are apart, since Measures does not offer
+// them and a phone puts what a mode does not offer last.
+const SHORTEST: [DurationBase, string][] = [
   ['64th', '\uE1DD'],
   ['32nd', '\uE1DB'],
+]
+const LENGTHS: [DurationBase, string][] = [
   ['16th', '\uE1D9'],
   ['eighth', '\uE1D7'],
   ['quarter', '\uE1D5'],
@@ -249,17 +252,22 @@ export function EditBar(props: {
         </Opener>
       </div>
       <div className="group">
-        <div className="lengths">
-          {LENGTHS.map(([base, glyph]) => (
-            <Tool
-              key={base}
-              id={`length-${base}`}
-              run={run}
-              glyph={glyph}
-              pressed={duration.base === base}
-            />
-          ))}
-        </div>
+        {[SHORTEST, LENGTHS].map((lengths) => (
+          <div
+            key={lengths[0]?.[0]}
+            className={lengths === SHORTEST ? 'lengths shortest' : 'lengths'}
+          >
+            {lengths.map(([base, glyph]) => (
+              <Tool
+                key={base}
+                id={`length-${base}`}
+                run={run}
+                glyph={glyph}
+                pressed={duration.base === base}
+              />
+            ))}
+          </div>
+        ))}
         <Tool
           id="dot"
           run={run}

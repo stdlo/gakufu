@@ -590,7 +590,8 @@ test('the tools that work in a mode come first in the editing bar, in one order 
     Lyrics: ['Undo', 'Redo', ...marks, ...always],
     Chords: ['Undo', 'Redo', ...marks, ...always],
     Measures: [
-      ...['Undo', 'Redo', 'Sharpen', 'Flatten', 'Slur', ...spans],
+      ...whole.slice(0, whole.indexOf('Length: 32nd note')),
+      ...['Sharpen', 'Flatten', 'Slur', ...spans],
       ...['Voice 1', 'Voice 2', ...always],
     ],
   }

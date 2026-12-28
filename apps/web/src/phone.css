@@ -271,7 +271,7 @@
   .bar.edit :is(.lengths, .rest),
   .bar.edit > .segmented {
     grid-row: 2;
-    order: 2;
+    order: 3;
   }
 
   .bar.edit .undoing .tool {
@@ -284,6 +284,10 @@
     order: 1;
   }
 
+  .bar.edit .lengths.shortest {
+    order: 2;
+  }
+
   .bar.edit > .segmented {
     border: 1px solid var(--edge);
     border-radius: var(--round);
@@ -291,12 +295,12 @@
   }
 
   .bar.edit .always .tool {
-    order: 3;
+    order: 4;
   }
 
   .bar.edit > :not(.modes) .tool[aria-disabled='true'],
   .bar.edit :is(.lengths, .rest):has([aria-disabled='true']) {
-    order: 4;
+    order: 5;
   }
 
   .sheet {

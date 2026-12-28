@@ -1168,7 +1168,7 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ['Normal', 0, 7],
     ['Notes', 0, 7],
     ['Fingers', 0, 0],
-    ['Measures', 0, 0],
+    ['Measures', 0, 5],
     ['Lyrics', 0, 0],
     ['Normal', 0, 7],
     ['Chords', 0, 0],
