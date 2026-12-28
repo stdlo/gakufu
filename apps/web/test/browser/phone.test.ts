@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Score } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
 let browser: Browser
@@ -64,28 +64,10 @@ async function newScore(page: Page, title: string): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
 }
 
-// The first staff's notes in a measure, as the browser has them stored
-// once the editor's autosave has run: 'G4 quarter', or 'rest half'.
+// The first staff's notes in a measure, as the library has them saved:
+// 'G4 quarter', or 'rest half'.
 async function stored(page: Page, title: string, measure = 0) {
-  await page.waitForTimeout(700)
-  const score = await page.evaluate(
-    (wanted) =>
-      new Promise<Score>((resolve, reject) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => {
-          const all = request.result
-            .transaction('scores')
-            .objectStore('scores')
-            .getAll()
-          all.onsuccess = () => {
-            const found = all.result.find((kept) => kept.title === wanted)
-            if (found) resolve(found.score)
-            else reject(new Error(`No saved score is titled ${wanted}`))
-          }
-        }
-      }),
-    title,
-  )
+  const score = await savedScore(page, title)
   const events =
     score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events ?? []
   return events.map(({ notes, duration }) => {
@@ -469,5 +451,39 @@ test('words are typed under the last note of a line without the page sliding', a
   assert.deepEqual(await troubles(page), [])
   await box.press('Enter')
   await page.getByText('joy', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('lyrics move from note to note with a keyboard that names no key', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Lyrics')
+  // An Android keyboard puts text in without saying which key was pressed:
+  // a letter or a sign at a time, or the word being made with what ends it.
+  await page.keyboard.insertText('Joy')
+  await page.keyboard.insertText('-')
+  await page.keyboard.insertText('ful')
+  await page.keyboard.insertText(' ')
+  const session = await page.context().newCDPSession(page)
+  for (const text of ['jo', 'joy', 'joy ']) {
+    await session.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    })
+  }
+  await page.keyboard.insertText('ful')
+  await page.keyboard.press('Enter')
+  const score = await savedScore(page, 'Ode to Joy')
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ lyrics }) => lyrics),
+    [
+      [{ verse: 1, text: 'Joy', hyphenAfter: true }],
+      [{ verse: 1, text: 'ful' }],
+      [{ verse: 1, text: 'joy' }],
+      [{ verse: 1, text: 'ful' }],
+    ],
+  )
   assert.deepEqual(errors, [])
 })

@@ -41,6 +41,7 @@ export function TextEntry(props: {
   onDone: () => void
 }) {
   const { verse } = props
+  const lyrics = props.kind === 'lyrics'
   // Set once the box has saved its text or been cancelled, so that
   // losing the focus afterwards doesn't save it again.
   const settled = useRef(false)
@@ -72,18 +73,31 @@ export function TextEntry(props: {
     })
   }
 
+  // A space or a hyphen is read from what went into the box, since a
+  // phone's keyboard seldom says which key was pressed. It may also put in
+  // a whole word with the space after it.
+  function onInput(event: React.InputEvent<HTMLInputElement>) {
+    // The box stays open after some keys; what is typed next is new.
+    settled.current = false
+    const { data, inputType } = event.nativeEvent
+    const isTyped =
+      inputType === 'insertText' || inputType === 'insertCompositionText'
+    const typed = isTyped ? data?.at(-1) : undefined
+    if (typed !== ' ' && typed !== '-') return
+    const input = event.currentTarget
+    const caret = input.selectionStart ?? input.value.length
+    const text = input.value.slice(0, caret - 1) + input.value.slice(caret)
+    // In a chord symbol both are written, but for a space before anything.
+    if (!lyrics && (typed === '-' || text.trim() !== '')) return
+    input.value = text
+    save(typed === '-' ? `${text}-` : text, 1)
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget
-    const lyrics = props.kind === 'lyrics'
-    const moveOn =
-      event.key === 'Tab' ||
-      (event.key === ' ' && (lyrics || input.value.trim() === ''))
-    if (moveOn) {
+    if (event.key === 'Tab') {
       event.preventDefault()
       save(input.value, event.shiftKey ? -1 : 1)
-    } else if (event.key === '-' && lyrics) {
-      event.preventDefault()
-      save(`${input.value}-`, 1)
     } else if (event.key === 'Enter') {
       save(input.value, 0)
       props.onDone()
@@ -103,7 +117,7 @@ export function TextEntry(props: {
     }
   }
 
-  const above = props.kind === 'chord'
+  const above = !lyrics
   return (
     <input
       className="text-entry"
@@ -114,11 +128,10 @@ export function TextEntry(props: {
       autoCapitalize="none"
       autoComplete="off"
       autoCorrect="off"
+      spellCheck={false}
+      enterKeyHint="done"
       onKeyDown={onKeyDown}
-      // The box stays open after some keys; what is typed next is new.
-      onInput={() => {
-        settled.current = false
-      }}
+      onInput={onInput}
       onBlur={(event) => {
         if (settled.current) return
         save(event.currentTarget.value, 0)

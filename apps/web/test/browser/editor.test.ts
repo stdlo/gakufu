@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { guitarStudy, odeToJoy, type Score } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
 let browser: Browser
@@ -50,30 +51,6 @@ async function newRecorderScore(page: Page, title: string): Promise<void> {
   await page.getByLabel('Measures').fill('2')
   await page.getByRole('button', { name: 'Create' }).click()
   await page.locator('.systems svg').first().waitFor()
-}
-
-// The score as the library has it saved, read from the browser's own
-// storage once the editor's autosave has run.
-async function savedScore(page: Page, title: string): Promise<Score> {
-  await page.waitForTimeout(700)
-  return page.evaluate(
-    (wanted) =>
-      new Promise<Score>((resolve, reject) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => {
-          const all = request.result
-            .transaction('scores')
-            .objectStore('scores')
-            .getAll()
-          all.onsuccess = () => {
-            const found = all.result.find((stored) => stored.title === wanted)
-            if (found) resolve(found.score)
-            else reject(new Error(`No saved score is titled ${wanted}`))
-          }
-        }
-      }),
-    title,
-  )
 }
 
 function firstVoice(score: Score, measure: number) {
