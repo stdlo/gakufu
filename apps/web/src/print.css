@@ -10,7 +10,7 @@
   .side,
   .music,
   .palette,
-  .options,
+  .popover:popover-open,
   .update,
   .sticker {
     display: none;

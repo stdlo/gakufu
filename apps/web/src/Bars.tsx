@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
-import { PopoverHeading } from './PopoverHeading.tsx'
+import { Opener, Popover } from './Popover.tsx'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
@@ -188,14 +188,15 @@ export function TopBar(props: {
         text="Fingering"
         pressed={props.sidePanel}
       />
-      <button
+      <Opener
+        popover="options"
         className="tool"
-        popoverTarget="options"
-        aria-label="Options"
+        label="Options"
         title={hint(commandById('options'))}
+        onPointerDown={keepFocus}
       >
         <Icon name="sliders" />
-      </button>
+      </Opener>
       <Tool id="palette" run={run} icon="search" text="Commands" />
     </header>
   )
@@ -256,14 +257,22 @@ export function EditBar(props: { run: Run }) {
       <div className="group always">
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
         <Tool id="line" run={run} text="Line" />
-        <button
+        <Opener
+          popover="transpose"
           className="tool"
-          popoverTarget="transpose"
+          title="Transpose the score, or what is selected"
           onPointerDown={keepFocus}
         >
           Transpose
-        </button>
-        <Tool id="playIn" run={run} text="Play in" />
+        </Opener>
+        <Opener
+          popover="play-in"
+          className="tool"
+          title={hint(commandById('playIn'))}
+          onPointerDown={keepFocus}
+        >
+          Play in
+        </Opener>
       </div>
       <div className="group">
         <div className="lengths">
@@ -306,26 +315,35 @@ export function EditBar(props: { run: Run }) {
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
-
-      <div id="transpose" popover="auto" className="transpose-menu">
-        <PopoverHeading title="Transpose" popover="transpose" />
-        <p>
-          The whole piece with its key signatures, or only what is selected:
-          several notes, or whole measures in Measures mode.
-        </p>
-        {TRANSPOSITIONS.map(([semitones, name]) => (
-          <div key={semitones} className="segmented">
-            <Tool
-              id={`transpose-${semitones}`}
-              run={run}
-              text={`Down ${name}`}
-            />
-            <Tool id={`transpose+${semitones}`} run={run} text={`Up ${name}`} />
-          </div>
-        ))}
-        <p>Other distances are in the command list: type "transpose".</p>
-      </div>
     </div>
+  )
+}
+
+// The distances the Transpose button offers, in semitones.
+const TRANSPOSITIONS: [number, string][] = [
+  [1, 'a semitone'],
+  [2, 'a tone'],
+  [12, 'an octave'],
+]
+
+// Transposing by the usual distances, which stays open to go on from one to
+// the next and to select something else to move.
+export function TransposePanel(props: { run: Run }) {
+  const { run } = props
+  return (
+    <Popover id="transpose" title="Transpose" staysOpen>
+      <p>
+        The whole score with its key signatures, or only what is selected:
+        several notes, or whole measures in Measures mode.
+      </p>
+      {TRANSPOSITIONS.map(([semitones, name]) => (
+        <div key={semitones} className="segmented">
+          <Tool id={`transpose-${semitones}`} run={run} text={`Down ${name}`} />
+          <Tool id={`transpose+${semitones}`} run={run} text={`Up ${name}`} />
+        </div>
+      ))}
+      <p>Other distances are in the command list: type “transpose”.</p>
+    </Popover>
   )
 }
 
@@ -402,13 +420,6 @@ export function TouchBar(props: { run: Run }) {
     </div>
   )
 }
-
-// The distances the Transpose button offers, in semitones.
-const TRANSPOSITIONS: [number, string][] = [
-  [1, 'a semitone'],
-  [2, 'a tone'],
-  [12, 'an octave'],
-]
 
 // What a mode's word on the status line is followed by: what of the mode
 // can differ while it is on.

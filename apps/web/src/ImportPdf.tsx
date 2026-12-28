@@ -33,7 +33,7 @@ export function ImportPdf(props: {
   onChooseFiles: () => void
 }) {
   return (
-    <section className="import-pdf" aria-label="Import a PDF">
+    <div className="import-pdf">
       <p>
         Your own computer turns the PDF into a score, with a script that runs
         Audiveris, a free program that reads printed music. The PDF isn't sent
@@ -81,7 +81,7 @@ export function ImportPdf(props: {
         <summary>Use an import service instead</summary>
         <ServiceImport onImported={props.onImported} />
       </details>
-    </section>
+    </div>
   )
 }
 
@@ -211,8 +211,8 @@ function ServiceImport(props: {
         <p>
           If you run Gakufu's import service, enter its address and its token.
         </p>
-        <label>
-          Address
+        <label className="field">
+          <span>Address</span>
           <input
             name="endpoint"
             type="url"
@@ -220,8 +220,8 @@ function ServiceImport(props: {
             defaultValue={location.origin}
           />
         </label>
-        <label>
-          Token
+        <label className="field">
+          <span>Token</span>
           <input name="token" type="password" required />
         </label>
         <button type="submit">Save</button>
@@ -239,8 +239,8 @@ function ServiceImport(props: {
         }
       }}
     >
-      <label>
-        PDF or picture
+      <label className="field">
+        <span>PDF or picture</span>
         <input
           name="file"
           type="file"
@@ -249,8 +249,8 @@ function ServiceImport(props: {
           disabled={running}
         />
       </label>
-      <label>
-        Pages (all if empty)
+      <label className="field">
+        <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
       {running ? (

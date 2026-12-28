@@ -61,7 +61,7 @@ async function newScore(page: Page, title: string): Promise<void> {
   await press(page, 'New score')
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Measures').fill('2')
-  await press(page, 'Create')
+  await press(page, 'Make a score')
   await page.locator('.systems svg').first().waitFor()
 }
 
@@ -654,7 +654,7 @@ test("every mode's status line is one line with nothing cut short on a screen 36
     await page.getByLabel('Title').fill(instrument)
     await page.getByLabel('Instrument').selectOption(instrument)
     await page.getByLabel('Measures').fill('120')
-    await press(page, 'Create')
+    await press(page, 'Make a score')
     await page.locator('.systems svg').first().waitFor()
     // A line that says nothing of its mode is one line high.
     const oneLine = { height: (await lineOf()).height, isCut: false }

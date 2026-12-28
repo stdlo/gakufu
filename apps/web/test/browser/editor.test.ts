@@ -54,7 +54,7 @@ async function newRecorderScore(page: Page, title: string): Promise<void> {
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Instrument').selectOption('recorder')
   await page.getByLabel('Measures').fill('2')
-  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
 }
 
@@ -345,6 +345,148 @@ test('no key reaches the score behind the command list or the typed line', async
   assert.deepEqual(errors, [])
 })
 
+// What is open over the page: each popover's name, whether it stands right
+// under its button.
+function popoversOpen(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.popover:popover-open')].map((popover) => {
+      const opener = document.querySelector(`[popovertarget="${popover.id}"]`)
+      if (!opener) throw new Error(`Nothing opens ${popover.id}`)
+      const box = popover.getBoundingClientRect()
+      const button = opener.getBoundingClientRect()
+      const gap = box.top - button.bottom
+      return {
+        name: popover.getAttribute('aria-label'),
+        isUnder:
+          gap >= 0 &&
+          gap < 10 &&
+          box.left < button.right &&
+          button.left < box.right,
+      }
+    }),
+  )
+}
+
+// Presses a button that opens a popover, until the button says it has.
+async function openFrom(page: Page, name: string): Promise<void> {
+  const opener = page.getByRole('button', { name, exact: true })
+  await opener.click()
+  await page
+    .getByRole('button', { name, exact: true, expanded: true })
+    .waitFor()
+}
+
+function focusedName(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const focused = document.activeElement
+    const label = focused?.closest('label, fieldset')
+    const named = label?.querySelector('span, legend') ?? label ?? focused
+    return focused === document.body ? null : (named?.textContent ?? '')
+  })
+}
+
+test('what a button of the library opens is alone, under it, and takes and gives back the keyboard', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const opened = [
+    ['New score', 'Title'],
+    ['Import PDF', 'for Windows'],
+    ['Paste a tab', 'Tab or chord sheet'],
+    ['Options', 'Label'],
+  ] as const
+  for (const [name, first] of opened) {
+    await openFrom(page, name)
+    assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
+    assert.equal(await focusedName(page), first)
+  }
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await popoversOpen(page), [])
+  assert.equal(await focusedName(page), 'Options')
+
+  // A press outside closes a form too, and what was typed in it is kept.
+  const newScore = page.getByRole('button', { name: 'New score' })
+  await newScore.click()
+  await page.keyboard.type('Morning')
+  await page.mouse.click(40, 700)
+  assert.deepEqual(await popoversOpen(page), [])
+  await newScore.click()
+  const title = page.getByRole('textbox', { name: 'Title' })
+  assert.equal(await title.inputValue(), 'Morning')
+  assert.deepEqual(errors, [])
+})
+
+test('Transpose and Play in stay open while the score is worked on, one at a time, and leave it its keys', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const names = async () => (await popoversOpen(page)).map(({ name }) => name)
+  for (const name of ['Transpose', 'Play in']) {
+    await openFrom(page, name)
+    assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
+    assert.equal(await focusedName(page), null)
+    const { x, y } = await overNote(page, 60)
+    await page.mouse.click(x, y)
+    assert.deepEqual(await names(), [name])
+  }
+  await openFrom(page, 'Options')
+  assert.deepEqual(await names(), ['Options'])
+  await page.keyboard.press('Escape')
+  await openFrom(page, 'Transpose')
+  await page.keyboard.press('n')
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await names(), [])
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  assert.deepEqual(errors, [])
+})
+
+test('why a file was not opened is said under the header until something else is done', async () => {
+  const { page, errors } = await openApp()
+  const refusal = page.getByRole('alert')
+  const goOn = [
+    () => page.getByRole('button', { name: 'Close' }).click(),
+    () => page.getByRole('searchbox').fill('ode'),
+    () => page.getByRole('button', { name: 'Paste a tab' }).click(),
+  ]
+  for (const act of goOn) {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Not music'),
+    })
+    await refusal.waitFor()
+    const isUnderHeader = await refusal.evaluate(
+      (line) =>
+        line.getBoundingClientRect().bottom <
+        (document.querySelector('.library > ul')?.getBoundingClientRect().top ??
+          0),
+    )
+    assert.equal(isUnderHeader, true)
+    await act()
+    await refusal.waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a new score with no title or no measures is refused beside its fields', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'New score' }).click()
+  const make = page.getByRole('button', { name: 'Make a score' })
+  const refusal = page.getByRole('alert')
+  await make.click()
+  assert.equal(await refusal.textContent(), 'A score needs a title. Type one.')
+  await page.keyboard.type('Empty')
+  await page.getByLabel('Measures').fill('0')
+  await make.click()
+  await refusal
+    .getByText('A score has one measure or more. Type a whole number.')
+    .waitFor()
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Empty')
+  assert.equal(await page.locator('.library li').count(), 2)
+  assert.deepEqual(errors, [])
+})
+
 test('the ghost note goes when Notes is left by a key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -504,6 +646,7 @@ test('each row under the staff is switched on from Options and kept after a relo
   }
   await savedScore(page, 'Ode to Joy')
   await page.reload()
+  await page.getByRole('button', { name: 'Options' }).click()
   for (const [label, kind] of rows) {
     await drawn(kind).waitFor({ state: 'attached' })
     assert.equal(await page.getByLabel(label).isChecked(), true)
@@ -2184,7 +2327,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
   await page.getByRole('button', { name: 'New score' }).click()
   await page.getByLabel('Title').fill('Hands')
   await page.getByLabel('Instrument').selectOption('piano')
-  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
   await openPlayIn(page)
   await page.getByLabel('Quarter notes a minute').fill('240')

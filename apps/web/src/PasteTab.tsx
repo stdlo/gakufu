@@ -59,7 +59,6 @@ export function PasteTab(props: {
   return (
     <form
       className="form"
-      aria-label="Paste a tab"
       // Not an action, which would empty the boxes when a tab is refused.
       onSubmit={(event) => {
         event.preventDefault()
@@ -74,29 +73,28 @@ export function PasteTab(props: {
         have both. Neither says how long anything lasts, so the rhythm, and a
         chord sheet's measures, will be a guess for you to put right.
       </p>
-      <label className="tab-text">
-        Tab or chord sheet
+      <label className="field">
+        <span>Tab or chord sheet</span>
         <textarea
           name="tab"
           rows={14}
           wrap="off"
           spellCheck={false}
-          autoFocus
           defaultValue={props.text}
         />
       </label>
-      <label>
-        Title
+      <label className="field">
+        <span>Title</span>
         <input name="title" ref={title} placeholder="From the text" />
       </label>
-      <button type="submit" className="primary">
-        Make a score
-      </button>
       {problem && (
         <p className="problem" role="alert">
           {problem}
         </p>
       )}
+      <button type="submit" className="primary">
+        Make a score
+      </button>
     </form>
   )
 }

@@ -11,6 +11,14 @@ import { recorderNote } from '@gakufu/theory'
 
 export const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
 
+// Each instrument as a choice or a heading; inside a sentence it is lower
+// case, which its own name is.
+export const INSTRUMENT_NAMES: Record<Instrument, string> = {
+  piano: 'Piano',
+  recorder: 'Recorder',
+  guitar: 'Guitar',
+}
+
 // Why a part was not given another instrument, and what to do about it.
 export const INSTRUMENT_REFUSALS: Record<InstrumentRefusal, string> = {
   'lower staff is in use':

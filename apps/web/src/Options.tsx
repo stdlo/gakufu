@@ -1,4 +1,4 @@
-import { PopoverHeading } from './PopoverHeading.tsx'
+import { Popover } from './Popover.tsx'
 import {
   CHOICES,
   chooseSetting,
@@ -66,8 +66,7 @@ function Choice(props: { setting: Setting; settings: Settings }) {
 }
 
 // How the app looks on this device, and at the foot which build it is. It
-// opens from the bar's Options button as a popover, which the browser
-// closes on Escape or a click outside it.
+// opens from an Options button.
 export function Options(props: {
   // With a score open, what can be shown under the staff of the part the
   // selection is in.
@@ -75,11 +74,7 @@ export function Options(props: {
 }) {
   const settings = useSettings()
   return (
-    <div id="options" popover="auto" className="options">
-      <PopoverHeading title="Options" popover="options" />
-      {APPEARANCE.map((setting) => (
-        <Choice key={setting.key} setting={setting} settings={settings} />
-      ))}
+    <Popover id="options" title="Options">
       {props.rows && (
         <fieldset>
           <legend>This score</legend>
@@ -91,7 +86,10 @@ export function Options(props: {
           ))}
         </fieldset>
       )}
+      {APPEARANCE.map((setting) => (
+        <Choice key={setting.key} setting={setting} settings={settings} />
+      ))}
       <p className="detail">Gakufu, build {__BUILD__}</p>
-    </div>
+    </Popover>
   )
 }

@@ -1,6 +1,7 @@
 import { TAKE_GRIDS, tempoAt, type TakeGrid } from '@gakufu/core'
 import { useState } from 'react'
 import {
+  findInstruments,
   forgetDelay,
   MICROPHONE,
   startPlayIn,
@@ -8,7 +9,7 @@ import {
   type PlayInChoices,
 } from './playIn.ts'
 import { usePlayIn } from './playInState.ts'
-import { PopoverHeading } from './PopoverHeading.tsx'
+import { Popover } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 import { takeStart } from './take.ts'
@@ -115,16 +116,14 @@ export function PlayIn() {
   }
 
   return (
-    <div
+    <Popover
       id="play-in"
-      popover="manual"
-      className="options play-in"
-      onToggle={(event) => {
-        if (event.newState === 'closed') stopPlayIn()
-      }}
+      title="Play in"
+      staysOpen
+      onOpen={() => void findInstruments()}
+      onClose={stopPlayIn}
     >
-      <PopoverHeading title="Play in" popover="play-in" />
-      <div hidden={!isIdle}>
+      <div className="form" hidden={!isIdle}>
         <label className="field">
           <span>From</span>
           <select
@@ -170,7 +169,7 @@ export function PlayIn() {
             choose={setWay}
           />
         )}
-        <div hidden={!inTime}>
+        <div className="form" hidden={!inTime}>
           <label className="field">
             <span>Quarter notes a minute</span>
             <input
@@ -240,6 +239,6 @@ export function PlayIn() {
       <button className="primary" onClick={isIdle ? start : stopPlayIn}>
         {isIdle ? 'Start' : 'Stop'}
       </button>
-    </div>
+    </Popover>
   )
 }

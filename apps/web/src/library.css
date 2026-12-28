@@ -6,7 +6,7 @@
   padding: 24px 16px;
 }
 
-.library header {
+.library > header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,44 +49,20 @@
   min-width: 12ch;
 }
 
-.form {
+/* Why a file could not be opened, right under the header. */
+.refusal {
   display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 10px;
-  margin: 12px 0;
-  padding: 14px;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: var(--round-large);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
 }
 
-.form p {
-  flex-basis: 100%;
+.refusal p {
   margin: 0;
 }
 
-.form label {
-  display: grid;
-  gap: 3px;
-  font-size: 0.85rem;
-  color: var(--soft);
-}
-
-.form .tab-text {
-  flex-basis: 100%;
-}
-
-.form textarea {
-  font-family: ui-monospace, monospace;
-  resize: vertical;
-}
-
-.form input[type='number'] {
-  width: 8ch;
-}
-
-.library ul {
+.library > ul {
   list-style: none;
   padding: 0;
   margin: 16px 0;
@@ -94,7 +70,7 @@
   gap: 8px;
 }
 
-.library li {
+.library > ul > li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -105,12 +81,12 @@
 }
 
 @media (hover: hover) {
-  .library li:hover {
+  .library > ul > li:hover {
     border-color: var(--accent);
   }
 }
 
-.library li a {
+.library > ul > li a {
   flex: 1;
   display: grid;
   gap: 2px;
@@ -119,7 +95,7 @@
   text-decoration: none;
 }
 
-.library li .title {
+.library > ul > li .title {
   font-weight: 600;
 }
 
@@ -151,10 +127,6 @@
   display: grid;
   min-width: 13rem;
   padding: 4px;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: var(--round-large);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
 }
 
 .menu [role='menuitem'] {
@@ -165,7 +137,7 @@
 
 /* What a choice from the menu did, under the score it was made on, or
    alone where a deleted score was. */
-.library li {
+.library > ul > li {
   flex-wrap: wrap;
 }
 
@@ -201,37 +173,18 @@
   font-size: 0.85rem;
 }
 
-/* How to import a PDF. Its steps are plain list items with links in the
-   text, not cards like the library's scores. */
-.import-pdf {
-  margin: 12px 0;
-  padding: 14px;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: var(--round-large);
-}
-
-.import-pdf > p {
-  margin: 0;
-}
-
+/* How to import a PDF. */
 .import-pdf ol {
   margin: 12px 0;
   padding-left: 1.5em;
 }
 
-.library .import-pdf li {
-  display: list-item;
-  padding: 0 0 12px 4px;
-  background: none;
-  border: none;
+.import-pdf li {
+  margin-bottom: 12px;
 }
 
-.library .import-pdf a {
-  display: inline;
-  padding: 0;
+.import-pdf a {
   color: var(--accent);
-  text-decoration: underline;
 }
 
 .import-pdf dl {
@@ -259,4 +212,9 @@
 .import-pdf summary {
   color: var(--soft);
   cursor: pointer;
+}
+
+/* On the desk's grey the tint alone would be muddy. */
+.library > header button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
 }

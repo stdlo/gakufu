@@ -113,3 +113,7 @@
 - No key reaches the score while the command list or the typed line is open, where Tab let the next one through.
 - The two sample scores are given once: a library emptied since stays empty, and says how to start a score.
 - A slur or a tie with no note to go to is refused with why, where it drew a curve into the air or did nothing.
+- What a button opens stands under it, one at a time, with a heading and Close, and Escape gives the keyboard back to the button. New score, Import PDF, and Paste a tab open that way too, where they stacked up in the page, and what was typed in them is still there when they are opened again.
+- Transpose and Play in stay open while the score under them is worked on, and leave it its keys.
+- Options begins with what is shown under the staff of the open score.
+- A new score needs a title, as a pasted tab does, and why a file was not opened is said under the library's header until something else is done.

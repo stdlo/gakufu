@@ -6,7 +6,13 @@ import {
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
-import { EditBar, StatusLine, TopBar, TouchBar } from './Bars.tsx'
+import {
+  EditBar,
+  StatusLine,
+  TopBar,
+  TouchBar,
+  TransposePanel,
+} from './Bars.tsx'
 import { download, fileName, saveCopy } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -23,11 +29,11 @@ import {
 } from './lookup.ts'
 import { partAtSelection, refuse, select } from './editor.ts'
 import { unboundNotice } from './keys.ts'
-import { isCovered } from './leaving.ts'
+import { isCovered, staysOver } from './leaving.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
-import { dropPlayIn, findInstruments, stopPlayIn, TAKING } from './playIn.ts'
+import { dropPlayIn, stopPlayIn, TAKING } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
@@ -147,17 +153,8 @@ export function EditorScreen(props: {
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
-    openOptions: () => {
-      const options = document.getElementById('options')
-      options?.showPopover()
-      options?.querySelector('input')?.focus()
-    },
-    openPlayIn: () => {
-      const panel = document.getElementById('play-in')
-      panel?.showPopover()
-      panel?.querySelector('select')?.focus()
-      void findInstruments()
-    },
+    openOptions: () => document.getElementById('options')?.showPopover(),
+    openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
     goToProblem,
     passMeasure: () => {
@@ -233,25 +230,19 @@ export function EditorScreen(props: {
         run(save)
         return
       }
-      // Escape first ends a take or step entry, or one that is starting,
-      // then closes the panel it was started from, wherever the keys are
-      // going.
-      const playIn = document.getElementById('play-in')
-      const isOpen = playIn?.matches(':popover-open') === true
-      if (event.key === 'Escape' && (isBusy() || isOpen)) {
-        if (isBusy()) stopPlayIn()
-        else playIn?.hidePopover()
-        return
+      // Escape does one thing. It ends a take or step entry, or one that is
+      // starting, wherever the keys are going; or else what the control
+      // with the focus has it do; or else it closes what stays open over
+      // the score.
+      if (event.key === 'Escape') {
+        if (isBusy()) return stopPlayIn()
+        const over = event.defaultPrevented ? null : staysOver()
+        if (over) return over.hidePopover()
       }
-      // The browser closes an open popover at Escape, which then does
-      // nothing else.
-      const isClosing =
-        event.key === 'Escape' && document.querySelector(':popover-open')
-      if (isClosing || belongsToControl(event)) return
       // No key reaches the score behind something that covers it, wherever
-      // the focus is. The ones for transposing and for playing in work on
-      // the score while they are open, so its keys still work under them.
-      if (isCovered()) return
+      // the focus is. What stays open while the score is worked on leaves
+      // it its keys.
+      if (belongsToControl(event) || isCovered()) return
       const where = whereOf(getEditor())
       const command = commandFor(event, where)
       if (!command) {
@@ -301,7 +292,7 @@ export function EditorScreen(props: {
               ))}
             </ul>
           </details>
-          <button onClick={props.onReportClosed}>Dismiss</button>
+          <button onClick={props.onReportClosed}>Close</button>
         </aside>
       )}
       <div className="work">
@@ -318,6 +309,7 @@ export function EditorScreen(props: {
         />
       )}
       <StatusLine hints={settings.hints === 'shown'} />
+      {mode !== 'view' && <TransposePanel run={run} />}
       <PlayIn />
       <Options
         rows={[

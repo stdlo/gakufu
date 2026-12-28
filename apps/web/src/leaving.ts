@@ -1,12 +1,19 @@
 import { useEffect, type RefObject } from 'react'
 
 // What can be open over the page that a press outside it closes.
-const CLOSED_FROM_OUTSIDE = '#options:popover-open, .palette, .typed-line'
+const CLOSED_FROM_OUTSIDE = '[popover=auto]:popover-open, .palette, .typed-line'
 
 // Whether something is open that has the keyboard, and that a press outside
 // it closes. Neither the key nor the press is then the score's.
 export function isCovered(): boolean {
   return document.querySelector(CLOSED_FROM_OUTSIDE) !== null
+}
+
+// The popover that stays open while the score is worked on, if one is open.
+export function staysOver(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    '.popover[popover=manual]:popover-open',
+  )
 }
 
 // Calls `onLeave` when something open over the page is left: at a press

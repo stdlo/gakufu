@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import {
@@ -39,6 +39,12 @@ export function Palette(props: {
   const { onClose } = props
 
   useLeaving(box, true, onClose, onClose)
+
+  // As a popover it lies over whatever else is open.
+  useLayoutEffect(() => {
+    box.current?.showPopover()
+    input.current?.focus()
+  }, [])
 
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   const rows =
@@ -83,6 +89,7 @@ export function Palette(props: {
     <div
       ref={box}
       className="palette"
+      popover="manual"
       role="dialog"
       aria-label={props.listed === 'keys' ? 'Keys' : 'Commands'}
       // The text box keeps the focus through a press elsewhere on the list,
@@ -93,7 +100,6 @@ export function Palette(props: {
     >
       <input
         ref={input}
-        autoFocus
         role="combobox"
         aria-expanded={!asking}
         aria-controls="palette-list"

@@ -77,7 +77,7 @@
     border-color: var(--edge);
   }
 
-  .bar.touch .tool.glyph {
+  .bar.touch .tool.glyph:not(.centred) {
     padding-top: 16px;
   }
 
@@ -101,7 +101,7 @@
     min-height: var(--control);
   }
 
-  .options .check,
+  .check,
   .palette li,
   .text-entry,
   .typed-line input,
@@ -338,13 +338,13 @@
 
   /* The name, what makes a new score, and Options on the first row; the
      search on the second; the ways to bring a score in on the third. */
-  .library header > button {
+  .library > header > button {
     order: 2;
     flex: 1 0 auto;
     padding: 0 8px;
   }
 
-  .library header > :is(.primary, [popovertarget]) {
+  .library > header > :is(.primary, [popovertarget='options']) {
     order: 0;
     flex: none;
     padding: 0 12px;

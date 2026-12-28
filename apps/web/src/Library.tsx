@@ -6,7 +6,6 @@ import {
   isMidi,
   isMscx,
   isMscz,
-  newScore,
   odeToJoy,
   readMscz,
   readMxl,
@@ -26,36 +25,17 @@ import {
   type Deleted,
   type Stored,
 } from './db.ts'
-import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
-import { INSTRUMENTS } from './instrument.ts'
 import { isKept } from './keeping.ts'
+import { NewScore } from './NewScore.tsx'
 import { Options } from './Options.tsx'
 import { PasteTab, usePastedTab } from './PasteTab.tsx'
+import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 import { tiedToPages } from './source.ts'
-
-const KEYS = [
-  'C♭',
-  'G♭',
-  'D♭',
-  'A♭',
-  'E♭',
-  'B♭',
-  'F',
-  'C',
-  'G',
-  'D',
-  'A',
-  'E',
-  'B',
-  'F♯',
-  'C♯',
-]
-const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
 function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
@@ -142,10 +122,8 @@ export function Library(props: {
   // The scores deleted since the library was opened, which can be put back.
   const [deleted, setDeleted] = useState<Deleted[]>([])
   const [search, setSearch] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [reading, setReading] = useState(false)
-  // What the panel for a tab opens with, while it is open.
-  const [tab, setTab] = useState<string>()
+  // The tab last pasted on the page, which its form opens with.
+  const [pasted, setPasted] = useState('')
   const [problem, setProblem] = useState<string>()
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
@@ -154,7 +132,12 @@ export function Library(props: {
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])
-  usePastedTab(setTab)
+  usePastedTab((text) => {
+    setPasted(text)
+    document.getElementById('paste-tab')?.showPopover()
+  })
+  // Why a file was not opened is no longer news once something else is done.
+  const forgetProblem = () => setProblem(undefined)
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
@@ -230,21 +213,6 @@ export function Library(props: {
     }
   })
 
-  async function create(form: FormData) {
-    const [beats, beatType] = String(form.get('time')).split('/').map(Number)
-    const score = newScore({
-      id: newId(),
-      title: String(form.get('title')).trim() || 'Untitled',
-      instrument:
-        INSTRUMENTS.find((name) => name === form.get('instrument')) ?? 'piano',
-      key: { fifths: Number(form.get('key')), mode: 'major' },
-      time: { beats: beats ?? 4, beatType: beatType ?? 4 },
-      measures: Number(form.get('measures')) || 16,
-    })
-    await saveScore(score)
-    open(score.id)
-  }
-
   async function restore(gone: Deleted) {
     try {
       await restoreScore(gone)
@@ -260,6 +228,7 @@ export function Library(props: {
   }
 
   function keepDeleted(gone: Deleted) {
+    forgetProblem()
     setDeleted((all) => [...all, gone])
     setScores((all) => all?.filter(({ id }) => id !== gone.stored.id))
   }
@@ -305,15 +274,14 @@ export function Library(props: {
           aria-label="Search scores"
           placeholder="Search"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            forgetProblem()
+            setSearch(event.target.value)
+          }}
         />
-        <button
-          className="primary"
-          onClick={() => setCreating(!creating)}
-          aria-expanded={creating}
-        >
+        <Opener popover="new-score" className="primary">
           New score
-        </button>
+        </Opener>
         <button
           onClick={() => filePicker.current?.click()}
           title="A Gakufu file, a MuseScore or MIDI file, MusicXML from another program, or the .mxl and .omr files made from a PDF"
@@ -331,18 +299,9 @@ export function Library(props: {
             event.target.value = ''
           }}
         />
-        <button onClick={() => setReading(!reading)} aria-expanded={reading}>
-          Import PDF
-        </button>
-        <button
-          onClick={() => setTab(tab === undefined ? '' : undefined)}
-          aria-expanded={tab !== undefined}
-        >
-          Paste a tab
-        </button>
-        <button popoverTarget="options" aria-label="Options" title="Options">
-          <Icon name="sliders" />
-        </button>
+        <Opener popover="import-pdf">Import PDF</Opener>
+        <Opener popover="paste-tab">Paste a tab</Opener>
+        <Opener popover="options">Options</Opener>
       </header>
       <aside className="sticker" aria-label="This copy of Gakufu">
         <svg viewBox={KANJI_BOX} aria-hidden="true">
@@ -352,61 +311,26 @@ export function Library(props: {
         <span>Piano · recorder · guitar</span>
         <span>Pressing {__BUILD__}</span>
       </aside>
-      <Options />
-      {reading && (
+      <Popover id="new-score" title="New score" onOpen={forgetProblem}>
+        <NewScore onMade={open} />
+      </Popover>
+      <Popover id="import-pdf" title="Import PDF" isWide onOpen={forgetProblem}>
         <ImportPdf
           onImported={props.onImported}
           onChooseFiles={() => filePicker.current?.click()}
         />
-      )}
-      {tab !== undefined && (
-        <PasteTab key={tab} text={tab} onImported={props.onImported} />
-      )}
+      </Popover>
+      <Popover id="paste-tab" title="Paste a tab" isWide onOpen={forgetProblem}>
+        <PasteTab key={pasted} text={pasted} onImported={props.onImported} />
+      </Popover>
+      <Options />
       {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {creating && (
-        <form className="form" action={create}>
-          <label>
-            Title
-            <input name="title" autoFocus />
-          </label>
-          <label>
-            Instrument
-            <select name="instrument" defaultValue="piano">
-              {INSTRUMENTS.map((instrument) => (
-                <option key={instrument}>{instrument}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Key
-            <select name="key" defaultValue="0">
-              {KEYS.map((name, index) => (
-                <option key={name} value={index - 7}>
-                  {name} major
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Time
-            <select name="time" defaultValue="4/4">
-              {TIMES.map((time) => (
-                <option key={time}>{time}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Measures
-            <input name="measures" type="number" min="1" defaultValue="16" />
-          </label>
-          <button type="submit" className="primary">
-            Create
-          </button>
-        </form>
+        <div className="refusal">
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+          <button onClick={forgetProblem}>Close</button>
+        </div>
       )}
       <ul>
         {shown.map(({ stored, gone }) =>

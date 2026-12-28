@@ -351,38 +351,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Transposing, in a popover under the editing bar. */
-.transpose-menu {
-  position: fixed;
-  inset: auto;
-  /* Under the two bars, however tall the controls are. */
-  top: calc(var(--control) * 2 + 30px);
-  right: 10px;
-  width: min(380px, 94vw);
-  margin: 0;
-  padding: 14px 16px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--edge);
-  border-radius: var(--round-large);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
-}
-
-.transpose-menu p {
-  margin: 6px 0 10px;
-  color: var(--soft);
-  font-size: 0.85rem;
-}
-
-.transpose-menu .segmented {
-  display: flex;
-  margin-bottom: 6px;
-}
-
-.transpose-menu .segmented .tool {
-  flex: 1;
-}
-
 /* The keys under the score, which only a touch screen has: phone.css
    shows them. */
 .bar.touch {

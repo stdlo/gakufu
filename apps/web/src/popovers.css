@@ -1,28 +1,8 @@
-/* A popover's heading and its Close button, which stay in sight while a
-   long popover scrolls under them. */
-.popover-heading {
-  position: sticky;
-  top: -14px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: -14px 0 0;
-  padding: 8px 0;
-  background: var(--paper);
-}
-
-/* Options: how the app looks, in a popover under the bar. */
-.options {
-  position: fixed;
-  inset: auto;
-  top: calc(var(--control) + 20px);
-  right: 10px;
-  width: min(380px, 94vw);
-  max-height: 80dvh;
-  overflow: auto;
-  margin: 0;
-  padding: 14px 16px;
+/* What opens over the page: one ground, one edge, one shadow. */
+.popover,
+.palette,
+.menu [role='menu'],
+.update {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--edge);
@@ -30,47 +10,145 @@
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
 }
 
-/* A setting with many choices goes onto a second line. */
-.options .segmented {
-  flex-wrap: wrap;
+/* A popover stands under the button that opens it, which `Popover` says the
+   place of, and stays on the screen. Its heading and Close stay in sight
+   while what is under them scrolls. */
+.popover {
+  --popover-width: min(380px, 100% - 16px);
+  position: fixed;
+  inset: auto;
+  top: calc(var(--opener-bottom, 0px) + 4px);
+  left: clamp(
+    8px,
+    var(--popover-left, 100%),
+    100% - var(--popover-width) - 8px
+  );
+  width: var(--popover-width);
+  max-height: calc(100dvh - var(--opener-bottom, 0px) - 12px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-.options fieldset {
-  margin: 10px 0 0;
+.popover:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+/* For text that is written or read in long lines. */
+.popover.wide {
+  --popover-width: min(640px, 100% - 16px);
+}
+
+.popover-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+}
+
+.popover-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 16px 16px;
+  overflow: auto;
+}
+
+.popover-body p {
+  margin: 0;
+}
+
+.popover-body fieldset {
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: none;
 }
 
-.options legend {
+.popover-body legend {
   padding: 0;
   margin-bottom: 4px;
+}
+
+/* A setting's name, or a field's. */
+.popover-body legend,
+.field > span {
   color: var(--soft);
   font-size: 0.85rem;
 }
 
-.options .check {
+/* A field under its name. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+/* The form a popover holds, or the part of one a choice shows. */
+.form:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* Fields side by side. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+
+/* What explains, in a popover's own words. */
+.popover-body p:not(.problem) {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.check {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.options .check input {
-  min-height: 0;
+/* A setting with many choices has them in even columns. */
+[data-setting='accent'] .segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+[data-setting='accent'] .segmented > :nth-child(3n + 1) {
+  border-left: none;
+}
+
+[data-setting='accent'] .segmented > :nth-child(n + 4) {
+  border-top: 1px solid var(--edge);
+}
+
+/* A pair of opposites takes the width between them. */
+#transpose .segmented {
+  display: flex;
+}
+
+#transpose .segmented > button {
+  flex: 1;
+  height: auto;
 }
 
 /* Every command, searched by typing. */
 .palette {
   position: fixed;
-  top: 12dvh;
-  left: 50%;
+  inset: 12dvh auto auto 50%;
   translate: -50%;
   width: min(560px, 92vw);
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: var(--round-large);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  margin: 0;
   padding: 8px;
-  z-index: 3;
 }
 
 .palette input {
@@ -122,47 +200,6 @@ kbd {
   align-items: center;
   gap: 10px;
   margin: 0;
-  padding: 8px 10px 8px 14px;
-  background: var(--paper);
-  border: 1px solid var(--accent);
-  border-radius: var(--round-large);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
-}
-
-/* Playing in: the look of Options, under the editing bar, and only as
-   tall as its Stop while a take is played. */
-.play-in {
-  top: calc(var(--control) * 2 + 30px);
-}
-
-.play-in p {
-  margin: 10px 0 0;
-  color: var(--soft);
-  font-size: 0.85rem;
-}
-
-.play-in .field {
-  display: grid;
-  gap: 4px;
-  margin-top: 10px;
-}
-
-.play-in .field > span {
-  color: var(--soft);
-  font-size: 0.85rem;
-}
-
-.play-in .check {
-  margin-top: 10px;
-}
-
-.play-in > button {
-  width: 100%;
-  margin-top: 10px;
-}
-
-@media (pointer: coarse) {
-  .play-in p > button {
-    min-height: var(--control);
-  }
+  padding: 8px 8px 8px 16px;
+  border-color: var(--accent);
 }
