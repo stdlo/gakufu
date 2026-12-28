@@ -1,12 +1,17 @@
-"""Copies MusicXML files without the marks Gakufu says it doesn't play.
+"""Copies MusicXML files without the marks the two don't both play alike.
 
 python plain.py [--with-fermatas] OUT FILE...
 
-MuseScore plays chord symbols, ornaments, grace notes, arpeggios, staccato,
-a written "rit.", and jumps such as da capo. Gakufu shows some of these and
-lists the others in its import report, and plays none, so they are taken out
-before the two are compared. So is what names the instruments, for MuseScore
-shortens the notes of some of them.
+MuseScore plays chord symbols, ornaments, grace notes, arpeggios, and
+staccato. Gakufu shows some of these and lists the others in its import
+report, and plays none, so they are taken out before the two are compared.
+So is what names the instruments, for MuseScore shortens the notes of some
+of them.
+
+Gakufu plays tempo words and jumps, which MuseScore reads from a MusicXML file
+as plain text. Dynamics, hairpins, and the pedal change how loud a note is or
+how long it rings, which is not compared. All of them are taken out here, and
+the test that compares the playing takes them out of what Gakufu plays too.
 
 Both hold a fermata. A MIDI file says one as a slower tempo for a while,
 which Gakufu's import of MIDI spreads over the whole measure, so fermatas

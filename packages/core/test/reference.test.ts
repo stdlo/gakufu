@@ -49,10 +49,31 @@ const FILES = [
   ...filesIn('expected/scores'),
 ]
 
-function read({ name, url }: File) {
+function xmlOf(url: URL): string {
   const file = readFileSync(url)
-  const xml = url.pathname.endsWith('.mxl') ? readMxl(file) : file.toString()
-  return importMusicXml(xml, name)
+  return url.pathname.endsWith('.mxl') ? readMxl(file) : file.toString()
+}
+
+function read({ name, url }: File) {
+  return importMusicXml(xmlOf(url), name)
+}
+
+// The same file without the marks that `tools/verify/plain.py` takes out of
+// what MuseScore plays, and that Gakufu does play: tempo words, dynamics,
+// hairpins, the pedal, and jumps. The answers know nothing of them, so what is
+// played is compared without them on both sides.
+function readPlain({ name, url }: File) {
+  const plain = xmlOf(url)
+    .replaceAll(/<(words|dynamics|wedge|pedal|segno|coda)\b[^>]*\/>/g, '')
+    .replaceAll(
+      /<(words|dynamics|wedge|pedal|segno|coda)\b[^>]*>[^]*?<\/\1>/g,
+      '',
+    )
+    .replaceAll(
+      /(?<=<sound\b[^>]*) (dacapo|dalsegno|tocoda|fine|segno|coda)="[^"]*"/g,
+      '',
+    )
+  return importMusicXml(plain, name)
 }
 
 function expected(path: string) {
@@ -166,11 +187,9 @@ describe('every note is read with the pitch, spelling, start, and length music21
 // Files whose playing differs from MuseScore's for a reason that
 // fixtures/expected/README.md gives.
 const PLAYED_OTHERWISE = [
-  '21d-Chords-SchubertStabatMater',
   'brahms-scheiden-und-meiden',
   'kralik-einleitung',
   'puget-adieu-cousine',
-  'quilter-interlude',
   'quilter-prelude',
   'zumsteeg-sehnsucht',
 ]
@@ -262,7 +281,7 @@ describe('every note is played at the pitch, start, and length MuseScore plays i
   for (const file of PLAYED) {
     if (PLAYED_OTHERWISE.includes(file.name)) continue
     test(file.name, () => {
-      const heard = heardFrom(read(file).score)
+      const heard = heardFrom(readPlain(file).score)
       assert.deepEqual(differences(heard, expectedHeld(file.name)), {
         extra: [],
         missing: [],
@@ -284,24 +303,29 @@ function secondsAt(
   }, 0)
 }
 
+// What the MIDI file that a score is exported to sounds.
+function heardInFile(score: Score): Heard[] {
+  const { lines, tempos, ticksPerQuarter } = readMidi(exportMidi(score))
+  return lines.flatMap(({ track, notes }) =>
+    notes.map(({ start, end, midi }) => ({
+      // The first track holds the tempos, and each part has one after it.
+      part: track - 1,
+      start: secondsAt(start, tempos, ticksPerQuarter),
+      end: secondsAt(end, tempos, ticksPerQuarter),
+      midi,
+    })),
+  )
+}
+
 describe('an exported MIDI file has every note at the time it is played', () => {
   for (const file of PLAYED) {
     test(file.name, () => {
       const { score } = read(file)
-      const { lines, tempos, ticksPerQuarter } = readMidi(exportMidi(score))
-      const inFile = lines.flatMap(({ track, notes }) =>
-        notes.map(({ start, end, midi }) => ({
-          // The first track holds the tempos, and each part has one after it.
-          part: track - 1,
-          start: secondsAt(start, tempos, ticksPerQuarter),
-          end: secondsAt(end, tempos, ticksPerQuarter),
-          midi,
-        })),
-      )
-      const played = differences(inFile, heardFrom(score))
+      const played = differences(heardInFile(score), heardFrom(score))
       assert.deepEqual(played, { extra: [], missing: [] })
       if (PLAYED_OTHERWISE.includes(file.name)) return
-      const reference = differences(inFile, expectedHeld(file.name))
+      const plain = heardInFile(readPlain(file).score)
+      const reference = differences(plain, expectedHeld(file.name))
       assert.deepEqual(reference, { extra: [], missing: [] })
     })
   }
