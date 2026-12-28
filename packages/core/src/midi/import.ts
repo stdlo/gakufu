@@ -19,7 +19,13 @@ import {
   layBars,
   type Bar,
 } from './bars.ts'
-import { areExact, EXACT, placeNotes, type PlacedNote } from './grid.ts'
+import {
+  areExact,
+  EXACT,
+  filePlacing,
+  placeNotes,
+  type PlacedNote,
+} from './grid.ts'
 import { onOneKeyboard } from './keyboard.ts'
 import { writeChords } from './notate.ts'
 import { planParts, type PartPlan } from './parts.ts'
@@ -109,7 +115,10 @@ function placeParts(
     part,
     staves: staves.map(({ clef, notes }) => ({
       clef,
-      notes: onOneKeyboard(placeNotes(notes, bars, exact), onMerged),
+      notes: onOneKeyboard(
+        placeNotes(notes, bars, filePlacing(exact)),
+        onMerged,
+      ),
     })),
   }))
   reportMoves(notesOf(parts), bars, exact, reporter)
@@ -200,7 +209,7 @@ function writeStaff(
         notes: midis.map((midi) => pitchFromMidi(midi, key)),
       }
     })
-    return writeChords(written, { ...ref, voice }, spelled, bars)
+    return writeChords(written, { ...ref, measure: 0, voice }, spelled, bars)
   }, score)
 }
 
