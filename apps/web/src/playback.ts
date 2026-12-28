@@ -25,6 +25,7 @@ import {
   Player,
   SoundOff,
 } from '@gakufu/playback'
+import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Selection } from './editor.ts'
 import { instrumentOf, notLoadedNotice } from './sounds.ts'
 import { getEditor, update } from './store.ts'
@@ -88,6 +89,15 @@ function playScore(sounds: Sound[], from?: number): Promise<void> {
 
 export function isPlaying(): boolean {
   return player.isPlaying
+}
+
+// Whether the score is playing, for whatever shows that. It also changes
+// by itself, when the score reaches its end.
+export function usePlaying(): boolean {
+  return useSyncExternalStore(
+    (listener) => player.onPlayingChange(listener),
+    () => player.isPlaying,
+  )
 }
 
 // Plays from the first selected note, or pauses. After a pause with nothing

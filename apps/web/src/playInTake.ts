@@ -11,6 +11,7 @@ import {
   type Take,
 } from '@gakufu/core'
 import { Click } from '@gakufu/playback'
+import { useSyncExternalStore } from 'react'
 import type { Editor } from './editor.ts'
 import {
   assumeDelay,
@@ -31,10 +32,28 @@ import { inWords } from './pointer.ts'
 export const SHOW_MILLISECONDS = 250
 
 let playhead: (() => Cursor | undefined) | undefined
+const followers = new Set<() => void>()
+
+function setPlayhead(next: typeof playhead): void {
+  playhead = next
+  for (const follower of followers) follower()
+}
 
 // Where a take being played is in the score now.
 export function takePlayhead(): Cursor | undefined {
   return playhead?.()
+}
+
+// Whether a take is being counted in or played, and so has a place in the
+// score that moves.
+export function useTakeUnderWay(): boolean {
+  return useSyncExternalStore(
+    (follower) => {
+      followers.add(follower)
+      return () => followers.delete(follower)
+    },
+    () => playhead !== undefined,
+  )
 }
 
 // Settles when the signal is aborted.
@@ -101,7 +120,7 @@ export async function countIn(
     setPlayIn({ phase: (click.time ?? 0) < 0 ? 'counting' : after })
   }, SHOW_MILLISECONDS)
   setPlayIn({ phase: 'counting' })
-  playhead = () => {
+  setPlayhead(() => {
     const tick = Math.max(0, click.time ?? 0) * ticksPerSecond(tempo)
     const bars = takeBars(base.score, at.measure, tick + 1)
     const place = takePlace(bars, tick)
@@ -109,10 +128,10 @@ export async function countIn(
     return measure < getEditor().score.measures.length
       ? { ...at, measure, tick: place.tick }
       : undefined
-  }
+  })
   signal.addEventListener('abort', () => {
     clearInterval(timer)
-    playhead = undefined
+    setPlayhead(undefined)
   })
   return downbeat
 }

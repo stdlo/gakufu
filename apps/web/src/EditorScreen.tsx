@@ -35,6 +35,7 @@ import {
   isPlaying,
   stopPlayback,
   togglePlayback,
+  usePlaying,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
@@ -149,7 +150,7 @@ export function EditorScreen(props: {
   )
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
-  const [playing, setPlaying] = useState(false)
+  const playing = usePlaying()
   // The fingering panel starts open on a guitar score, where it shows
   // the neck. On a narrow screen it would take half the music's room, so
   // there it waits to be asked for.
@@ -180,17 +181,9 @@ export function EditorScreen(props: {
     if (takePrintRequest(id)) print()
   }, [id, print])
 
-  // The play button shows what the player is doing, which also changes
-  // when the score reaches its end.
-  useEffect(() => {
-    const timer = window.setInterval(() => setPlaying(isPlaying()), 200)
-    return () => window.clearInterval(timer)
-  }, [])
-
   const shell: Shell = {
     togglePlayback: () => {
       togglePlayback()
-      setPlaying(isPlaying())
       if (isPlaying()) sayJumpNotice()
     },
     fetchSound: (sound) => void fetchSound(sound),
@@ -311,7 +304,6 @@ export function EditorScreen(props: {
       // Escape stops what is playing before it goes back a step.
       if (event.key === 'Escape' && isPlaying()) {
         stopPlayback()
-        setPlaying(false)
         return
       }
       const where = whereNow()

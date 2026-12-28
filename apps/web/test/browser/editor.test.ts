@@ -2492,6 +2492,40 @@ test('the status line says that the score is playing, and Escape stops it and go
   assert.deepEqual(errors, [])
 })
 
+test('an open score asks for no frames until it plays, and then follows the sound', async () => {
+  // Counts the frames the page asks the browser for.
+  const { page, errors } = await openApp(() => {
+    const ask = window.requestAnimationFrame.bind(window)
+    let asked = 0
+    window.requestAnimationFrame = (callback) => {
+      asked += 1
+      return ask(callback)
+    }
+    Object.assign(window, { framesAsked: () => asked })
+  })
+  const framesIn = async (milliseconds: number) => {
+    const asked = () =>
+      page.evaluate(() =>
+        (window as { framesAsked?: () => number }).framesAsked?.(),
+      )
+    const before = (await asked()) ?? NaN
+    await page.waitForTimeout(milliseconds)
+    return ((await asked()) ?? NaN) - before
+  }
+  await openSample(page, 'Ode to Joy')
+  // What opening the score asked for is over.
+  await page.waitForTimeout(500)
+  assert.equal(await framesIn(500), 0)
+  await page.keyboard.press('Space')
+  await page.locator('.playhead').waitFor()
+  assert.ok((await framesIn(500)) > 5)
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  await page.locator('.playhead').waitFor({ state: 'hidden' })
+  assert.equal(await framesIn(500), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the command list while viewing finds an editing command and says what it needs', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

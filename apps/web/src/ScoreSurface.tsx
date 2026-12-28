@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { setVerse, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
-import { isPlaying, playhead } from './playback.ts'
-import { takePlayhead } from './playInTake.ts'
+import { playhead, usePlaying } from './playback.ts'
+import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { useSource } from './source.ts'
@@ -17,6 +17,8 @@ export function ScoreSurface() {
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
+  const isPlaying = usePlaying()
+  const isTaking = useTakeUnderWay()
   // A passed measure loses its tint.
   const source = useSource()
   const sheet = useRef<HTMLDivElement>(null)
@@ -95,23 +97,27 @@ export function ScoreSurface() {
   }, [mode, selection, score, width, look, placings])
 
   // While the score plays, a line follows the sound across the staff,
-  // and while a take is played in, the click.
+  // and while a take is played in, the click. It is placed each frame, and
+  // no frame is asked for while neither plays.
+  const isFollowing = isPlaying || isTaking
   useEffect(() => {
+    const mark = playheadMark.current
+    if (!isFollowing || !mark) return
     let frame = requestAnimationFrame(function follow() {
-      const mark = playheadMark.current
-      const at = takePlayhead() ?? (isPlaying() ? playhead() : undefined)
+      const at = takePlayhead() ?? playhead()
       const box = at && view.current?.cursorBox(at)
-      if (mark) {
-        mark.hidden = !box
-        if (box) {
-          place(mark, box, 8)
-          mark.scrollIntoView({ block: 'nearest' })
-        }
+      mark.hidden = !box
+      if (box) {
+        place(mark, box, 8)
+        mark.scrollIntoView({ block: 'nearest' })
       }
       frame = requestAnimationFrame(follow)
     })
-    return () => cancelAnimationFrame(frame)
-  }, [])
+    return () => {
+      cancelAnimationFrame(frame)
+      mark.hidden = true
+    }
+  }, [isFollowing])
 
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
