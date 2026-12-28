@@ -8,6 +8,9 @@
 //    mark.
 // 3. The voice with its stems up is the first, or where the file says nothing
 //    of stems, the one with all its notes higher.
+//
+// A rest that the file does not show is time the second voice leaves empty.
+// The first voice shows its rests, so there it is printed.
 
 import { hasMarks } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
@@ -57,9 +60,9 @@ export function keptVoices(
     }
     const [first, second] = choice
     if (!first || !second) return choice
-    if (!isUpper(second, first)) return [first, second]
+    if (!isUpper(second, first)) return [first, second.filter(isPrinted)]
     reporter.tidied('Voices whose lower one came first, changed round', index)
-    return [second, first]
+    return [second, first.filter(isPrinted)]
   })
 }
 

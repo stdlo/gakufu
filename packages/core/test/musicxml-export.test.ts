@@ -686,3 +686,34 @@ test('time a second voice leaves unprinted is exported as a move forward, and im
   )
   assert.deepEqual(again.report.items, [])
 })
+
+test('a tuplet with time that is not printed in it has its bracket over the notes that are', () => {
+  const inTriplet = (step?: 'C' | 'D'): Event => ({
+    duration: { base: 'eighth', dots: 0, tuplet: { actual: 3, normal: 2 } },
+    notes: step ? [{ step, alter: 0, octave: 4 }] : [],
+    ...(!step && { hidden: true }),
+  })
+  const score = produce(
+    newScore({
+      id: 'id',
+      title: 'Triplet',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+    (draft) => {
+      const first = { part: 0, staff: 0, measure: 0 }
+      staffMeasureAt(draft, first).voices.push({
+        events: [inTriplet(), inTriplet('C'), inTriplet('D')],
+      })
+    },
+  )
+  const xml = exportMusicXml(score)
+  assert.deepEqual(xml.match(/<tuplet [^>]*>/g), [
+    '<tuplet type="start"/>',
+    '<tuplet type="stop"/>',
+  ])
+  assert.ok(xml.indexOf('<step>C') < xml.indexOf('<tuplet type="start"'))
+  assert.ok(xml.indexOf('<step>D') < xml.indexOf('<tuplet type="stop"'))
+})

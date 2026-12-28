@@ -277,17 +277,18 @@ function writeLyrics(event: Event, line: VoiceLine): XmlElement[] {
 
 type TupletMark = 'start' | 'stop'
 
-// Where each tuplet's bracket starts and stops. A group is complete once
-// it holds as many of its shortest note value as the tuplet's number, or
-// a multiple of that.
+// Where each tuplet's bracket starts and stops: on the first and the last of
+// its events that are printed. A group is complete once it holds as many of
+// its shortest note value as the tuplet's number, or a multiple of that.
 function tupletMarks(events: Event[]): TupletMark[][] {
   const marks: TupletMark[][] = events.map(() => [])
   let written = 0
   let shortest = Infinity
-  events.forEach(({ duration }, index) => {
+  let printed: TupletMark[][] = []
+  events.forEach(({ duration, hidden }, index) => {
     const { tuplet } = duration
     if (!tuplet) return
-    if (written === 0) marks[index]?.push('start')
+    if (!hidden) printed.push(marks[index] ?? [])
     const ticks = durationTicks({ base: duration.base, dots: duration.dots })
     written += ticks
     shortest = Math.min(
@@ -298,7 +299,9 @@ function tupletMarks(events: Event[]): TupletMark[][] {
     const isCutShort =
       next?.actual !== tuplet.actual || next.normal !== tuplet.normal
     if (written % (shortest * tuplet.actual) === 0 || isCutShort) {
-      marks[index]?.push('stop')
+      printed[0]?.push('start')
+      printed.at(-1)?.push('stop')
+      printed = []
       written = 0
       shortest = Infinity
     }

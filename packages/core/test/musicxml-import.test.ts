@@ -599,6 +599,42 @@ describe('the voices of a staff', () => {
     )
   })
 
+  test('a rest that the file hides is not printed in a second voice, and is in the first', () => {
+    const hides = (voice: string) =>
+      rests(voice, 'quarter', 4, ' print-object="no"')
+    const shown = (measure: string) => {
+      const { score } = importMusicXml(
+        document('Recorder', PLAIN_ATTRIBUTES + measure),
+        'id',
+      )
+      return staffMeasureAt(score, {
+        part: 0,
+        staff: 0,
+        measure: 0,
+      }).voices.map(({ events }) =>
+        events
+          .map(({ notes: [note], hidden }) =>
+            hidden ? '(rest)' : (note?.step ?? 'rest'),
+          )
+          .join(' '),
+      )
+    }
+    assert.deepEqual(
+      shown(
+        notes('CDEF', '1', UP) +
+          back(4) +
+          hides('2') +
+          notes('G', '2', DOWN) +
+          hides('2') +
+          hides('2'),
+      ),
+      ['C D E F', '(rest) G'],
+    )
+    assert.deepEqual(shown(notes('C', '1') + hides('1') + notes('EF', '1')), [
+      'C rest E F',
+    ])
+  })
+
   test('rests that the file hides are no voice, and nothing is said of them', () => {
     const hidden = rests('2', 'half', 8, ' print-object="no"')
     const { voices, tidied } = imported(
