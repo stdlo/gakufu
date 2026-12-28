@@ -12,9 +12,9 @@
 // A rest that the file does not show is time the second voice leaves empty.
 // The first voice shows its rests, so there it is printed.
 
+import { soundingVoices } from '../joinVoices.ts'
 import { hasMarks } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
-import { soundingVoices } from '../tidyVoices.ts'
 import { MAX_VOICES } from '../write.ts'
 import type { RawEvent, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'

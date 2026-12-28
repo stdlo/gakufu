@@ -61,7 +61,9 @@ const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 export const NOTE_COMMANDS: Command[] = [
   ...BASES.map((base, index): Command => ({
     id: `length-${base}`,
-    in: ['normal', 'notes'],
+    // In Measures 1 and 2 are the endings, so the two shortest are not
+    // offered there.
+    in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,
     title: `Length: ${base} note`,
     key: String(index + 1),
     hint: 'the length',
@@ -247,7 +249,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     id: 'selectAll',
-    title: 'Select every measure, on every staff',
+    title: 'Select every measure, on every staff of this part',
     key: 'Ctrl+A',
     edit: selectAll,
   },
@@ -303,6 +305,7 @@ export const NOTE_COMMANDS: Command[] = [
     in: NOTE_CHANGING,
     title: 'Delete',
     key: 'Backspace',
+    once: true,
     edit: remove,
   },
   {
@@ -322,6 +325,6 @@ export const NOTE_COMMANDS: Command[] = [
     edit: redo,
   },
   { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
-  { in: NOTE_CHANGING, title: 'Cut', key: 'Ctrl+X', edit: cut },
+  { in: NOTE_CHANGING, title: 'Cut', key: 'Ctrl+X', once: true, edit: cut },
   { in: NOTE_CHANGING, title: 'Paste', key: 'Ctrl+V', edit: paste },
 ]

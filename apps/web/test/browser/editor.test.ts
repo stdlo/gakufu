@@ -1246,10 +1246,10 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
   }
   // It is not disabled for the browser, which would keep the press from it.
   await page
-    .getByRole('button', { name: 'Length: half note' })
+    .getByRole('button', { name: 'Dot: on or off' })
     .click({ force: true })
   await page
-    .getByText('Not in Measures: “Length: half note” works in Normal or Notes.')
+    .getByText('Not in Measures: “Dot: on or off” works in Normal or Notes.')
     .waitFor()
   assert.deepEqual(
     (await savedScore(page, 'Ode to Joy')).parts,

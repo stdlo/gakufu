@@ -30,8 +30,8 @@ export function enterMeasures(editor: Editor): Editor {
   return { ...select(editor, head), mode: { name: 'measures', staves: 'one' } }
 }
 
-// Selects every measure of the score, on every staff of the part the
-// selection is in, and goes to Measures mode.
+// Selects every measure, on every staff of the part the selection is in, and
+// goes to Measures mode.
 export function selectAll(editor: Editor): Editor {
   const head = here(editor)
   if (!head) return editor

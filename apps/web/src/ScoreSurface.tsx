@@ -10,6 +10,7 @@ import {
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  isPrinted,
   EVENT_PLACE,
   sameEvent,
   select,
@@ -168,15 +169,22 @@ function drawOverlay(
 }
 
 // The event a pointer is on: in Notes mode the nearest one in the voice
-// being written, and otherwise the nearest one in any voice.
+// being written, and otherwise the nearest one in any voice that is
+// printed.
 function refAt(hit: Hit, inVoice: number | undefined): EventRef | undefined {
+  const { score, mode } = getEditor()
+  const { part, staff, measure } = hit
   const found = hit.events
     .map((nearest, voice) => nearest && { ...nearest, voice })
     .filter((nearest) => nearest !== undefined)
     .filter((nearest) => inVoice === undefined || nearest.voice === inVoice)
+    .filter(
+      ({ voice, event }) =>
+        mode.name === 'notes' ||
+        isPrinted(score, { part, staff, measure, voice, event }),
+    )
     .toSorted((a, b) => a.distance - b.distance)[0]
   if (!found) return undefined
-  const { part, staff, measure } = hit
   return { part, staff, measure, voice: found.voice, event: found.event }
 }
 

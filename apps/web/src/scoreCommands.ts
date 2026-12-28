@@ -37,7 +37,6 @@ import {
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import { setTempoWords } from './markCommands.ts'
-import { tidy } from './tidy.ts'
 
 const KEY_NAMES = [
   'C♭ major, A♭ minor',
@@ -226,6 +225,7 @@ export const SCORE_COMMANDS: Command[] = [
     in: NOTE_CHANGING,
     title: 'Delete the selected measures',
     key: 'Ctrl+Backspace',
+    once: true,
     edit: removeMeasures,
   },
   ...[...DISTANCES].flatMap(([semitones, distance]) =>
@@ -235,11 +235,6 @@ export const SCORE_COMMANDS: Command[] = [
       edit: (editor: Editor) => transpose(editor, semitones * direction),
     })),
   ),
-  {
-    in: NOTE_CHANGING,
-    title: 'Tidy the voices, of the score or of the selected measures',
-    edit: tidy,
-  },
   ...KEY_NAMES.map((name, index) => ({
     title: `Key from here: ${name}`,
     // By its major key, with the letters a keyboard has for the signs.

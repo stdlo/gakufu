@@ -45,6 +45,9 @@ export type Command = {
   key?: string
   // A second key for it, nearer the hand than the first.
   alsoKey?: string
+  // The key runs it once however long it is held down, so that what takes
+  // something away takes only what was selected.
+  once?: true
   // What the key hints say of it, after its key. Commands that follow
   // one another with the same words share them, as 'A to G a note'.
   hint?: string

@@ -19,6 +19,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { listed } from './lookup.ts'
+import { measureList } from './measures.ts'
 
 // Why a rest that Delete was pressed on is still there, when none went.
 const REST_STAYS: Record<RestKept['why'], string> = {
@@ -29,13 +30,10 @@ const REST_STAYS: Record<RestKept['why'], string> = {
     'Use “Delete the selected measures” to take the measure out: its ' +
     'rests are all it has.',
   'in a tuplet': 'This rest stays: the notes of a tuplet keep their lengths.',
+  'beside a voice that goes on':
+    'This rest stays: the second voice goes on in a measure where both ' +
+    'voices have notes.',
 }
-
-// What Delete says on rests of a second voice that are not printed as it
-// is, where it has nothing to take out.
-const NOT_PRINTED =
-  'Type a rest over this rest in Notes to print it again: it is not ' +
-  'printed now.'
 
 // The same of a rest that stayed while others went.
 const WHY_KEPT: Record<RestKept['why'], string> = {
@@ -43,6 +41,8 @@ const WHY_KEPT: Record<RestKept['why'], string> = {
     'no note comes before it in its measure to hold through it',
   'alone in its measure': 'its measure has nothing else',
   'in a tuplet': 'the notes of a tuplet keep their lengths',
+  'beside a voice that goes on':
+    'the second voice goes on in a measure where both have notes',
 }
 
 // Each kind of mark as it is said of one and of several.
@@ -80,10 +80,13 @@ function saying(editor: Editor, ...notices: (string | undefined)[]): Editor {
 // before it, one of a second voice is no longer printed, and a voice left
 // with nothing but rests is gone.
 export function removeRests(editor: Editor, refs: EventRef[]): Editor {
-  const { score, kept, removed } = deleteRests(editor.score, refs)
+  const { score, held, unprinted, kept, removed } = deleteRests(
+    editor.score,
+    refs,
+  )
   const [first] = kept
-  if (score === editor.score) {
-    return refuse(editor, first ? REST_STAYS[first.why] : NOT_PRINTED)
+  if (first && score === editor.score) {
+    return refuse(editor, REST_STAYS[first.why])
   }
   // Several may stay for different reasons, so the first one's is given
   // as its own.
@@ -92,7 +95,31 @@ export function removeRests(editor: Editor, refs: EventRef[]): Editor {
     (kept.length === 1
       ? `1 rest stays: ${WHY_KEPT[first.why]}.`
       : `${kept.length} rests stay, the first because ${WHY_KEPT[first.why]}.`)
-  return saying(commitInPlace(editor, score), stays, removedNotice(removed))
+  const changed = commitInPlace(editor, score)
+  return saying(
+    {
+      ...changed,
+      selection: changed.selection && { ...changed.selection, landed: true },
+    },
+    heldNotice(held),
+    unprintedNotice(unprinted),
+    stays,
+    removedNotice(removed),
+  )
+}
+
+function heldNotice(count: number): string | undefined {
+  if (count === 0) return undefined
+  return count === 1
+    ? 'The note before the rest lasts through it now.'
+    : `The notes before ${count} rests last through them now.`
+}
+
+function unprintedNotice(count: number): string | undefined {
+  if (count === 0) return undefined
+  return count === 1
+    ? 'The rest is no longer printed.'
+    : `${count} rests are no longer printed.`
 }
 
 // Makes each selected note last through the rests after it in its measure.
@@ -131,38 +158,51 @@ function measuresOfSelection(editor: Editor): MeasureRef[] {
 // Why a measure keeps its voices when one voice was asked for.
 const VOICES_STAY: Record<VoicesApart['why'], string> = {
   'sound together': 'notes of both sound together there',
-  'in a tuplet': 'no rests fit between the notes of its tuplets',
+  'in a tuplet': 'the notes of a tuplet don’t fit in one line there',
+  'marked rest': 'a rest there has a mark that one voice has no place for',
+  'goes on': 'the second goes on in a measure that keeps two',
 }
 
-// The measures that kept their voices, named with the reason of the first.
-function apartNotice(editor: Editor, apart: VoicesApart[]): string | undefined {
-  const [first] = apart
-  if (!first) return undefined
-  const numbers = measureNumbers(editor.score.measures)
-  const measures = [...new Set(apart.map(({ measure }) => measure))]
-  const names = measures.map((measure) =>
-    numbers[measure] === 0 ? 'the pickup' : `measure ${numbers[measure]}`,
+// The measures of a list, each once and in order, by their numbers.
+function named(editor: Editor, refs: MeasureRef[]): string {
+  const measures = new Set(refs.map(({ measure }) => measure))
+  return measureList(
+    [...measures].toSorted((a, b) => a - b),
+    measureNumbers(editor.score.measures),
   )
-  const subject = listed('and', names)
-  const keep = names.length === 1 ? 'keeps' : 'keep'
-  return (
-    `${subject.charAt(0).toUpperCase()}${subject.slice(1)} ${keep} two ` +
-    `voices: ${VOICES_STAY[first.why]}.`
-  )
+}
+
+// The measures that kept their voices, in a sentence for each reason.
+function apartNotices(editor: Editor, apart: VoicesApart[]): string[] {
+  const reasons = Map.groupBy(apart, ({ why }) => why)
+  return [...reasons].map(([why, refs]) => {
+    const names = named(editor, refs)
+    const keep = new Set(refs.map(({ measure }) => measure)).size === 1
+    return (
+      `${names.charAt(0).toUpperCase()}${names.slice(1)} ` +
+      `${keep ? 'keeps' : 'keep'} two voices: ${VOICES_STAY[why]}.`
+    )
+  })
 }
 
 // Makes one voice of the voices in the measures the selection is in. A
-// measure where notes of two voices sound together keeps both, and is
-// named.
+// measure that needs both keeps both, and is named.
 export function oneVoice(editor: Editor): Editor {
-  const result = joinVoices(editor.score, measuresOfSelection(editor))
-  const apart = apartNotice(editor, result.apart)
-  if (result.joined === 0) {
-    return refuse(editor, apart ?? 'The staff has one voice here already.')
+  const { score, joined, apart, removed } = joinVoices(
+    editor.score,
+    measuresOfSelection(editor),
+  )
+  const notices = apartNotices(editor, apart)
+  if (joined.length === 0) {
+    return refuse(
+      editor,
+      notices.join(' ') || 'The staff has one voice here already.',
+    )
   }
   return saying(
-    commitInPlace(editor, result.score),
-    apart,
-    removedNotice(result.removed),
+    commitInPlace(editor, score),
+    `One voice now in ${named(editor, joined)}.`,
+    ...notices,
+    removedNotice(removed),
   )
 }

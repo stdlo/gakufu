@@ -24,6 +24,7 @@ import {
   staffMeasureAt,
   tiedChain,
   toggleTie,
+  touchingEvent,
   tupletGroups,
   unfingered,
   voiceAt,
@@ -362,6 +363,15 @@ function withDurations(
   refs: EventRef[],
   duration: Duration,
 ): Editor {
+  const hasNotes = refs.some(
+    (ref) => eventAt(editor.score, ref).notes.length > 0,
+  )
+  if (!hasNotes) {
+    return {
+      ...refuse(editor, 'There are only rests here: no note has a length.'),
+      duration,
+    }
+  }
   const score = attempt(() => setDurations(editor.score, refs, duration))
   if (!score) return refuse(editor, DOES_NOT_FIT)
   if ('runsOnIn' in score) {
@@ -377,15 +387,16 @@ function withDurations(
 }
 
 // Gives the typed length to the selected event when one event is
-// selected outside Notes mode, to every selected note when several are,
-// and to the next typed note either way.
+// selected in Normal, to every selected note when several or whole measures
+// are, and to the next typed note either way.
 function withDuration(editor: Editor, duration: Duration): Editor {
   const refs = selected(editor)
+  const { name } = editor.mode
   const only = refs.length === 1 ? refs[0] : undefined
-  if (editor.mode.name !== 'notes' && refs.length > 1) {
+  if (name === 'measures' || (name !== 'notes' && refs.length > 1)) {
     return withDurations(editor, refs, duration)
   }
-  if (editor.mode.name === 'notes' || !only) return { ...editor, duration }
+  if (name === 'notes' || !only) return { ...editor, duration }
   // A note of a tuplet keeps its tuplet, as a note typed onto it would.
   const { tuplet } = eventAt(editor.score, only).duration
   const fitted = tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
@@ -438,9 +449,13 @@ export function tie(editor: Editor): Editor {
   const toggled = toggleTie(score, head)
   const changed = toggled === score ? removeTies(score, head) : toggled
   if (changed !== score) return commit(editor, changed, {})
-  return mode.name === 'notes'
-    ? tieOn(editor, head)
-    : refuse(editor, NOT_ONE_PITCH)
+  if (mode.name === 'notes') return tieOn(editor, head)
+  return refuse(
+    editor,
+    nextEvent(score, head) && !touchingEvent(score, head)
+      ? 'A tie needs the next note to start where this one ends.'
+      : NOT_ONE_PITCH,
+  )
 }
 
 function isSamePlace(a: Cursor, b: Cursor): boolean {

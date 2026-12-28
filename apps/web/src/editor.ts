@@ -32,8 +32,15 @@ import { brokenJump } from './jumps.ts'
 // being fingered, `note` is which of the head's notes, counted from the
 // lowest, the next finger is for, or how many it has once the last note of
 // the staff is done. It is held here, so that it goes when the selection
-// does, and undo brings back the one that belongs to the score.
-export type Selection = { anchor: EventRef; head: EventRef; note?: number }
+// does, and undo brings back the one that belongs to the score. `landed`
+// says that deleting rests left the selection where it is, so that pressing
+// Delete once too often doesn't take a note nobody selected.
+export type Selection = {
+  anchor: EventRef
+  head: EventRef
+  note?: number
+  landed?: true
+}
 
 type Snapshot = {
   score: Score
@@ -171,9 +178,9 @@ export function here(editor: Editor): EventRef | undefined {
 // has. In Notes the cursor can wait past the last note with nothing
 // selected, and the event at it is taken when the mode is left.
 export function withSelection(editor: Editor): Editor {
-  return editor.selection
-    ? editor
-    : { ...editor, selection: single(here(editor)) }
+  if (editor.selection) return editor
+  const at = here(editor)
+  return { ...editor, selection: single(at && printedAt(editor.score, at)) }
 }
 
 // The first and the last measure of the selection, whichever way it was
@@ -187,6 +194,23 @@ export function selectedSpan(editor: Pick<Editor, 'selection' | 'cursor'>): {
     ? [selection.anchor.measure, selection.head.measure]
     : [cursor.measure]
   return { first: Math.min(...ends), last: Math.max(...ends) }
+}
+
+// Whether there is an event that is drawn at a place. Time that a second
+// voice leaves unprinted can't be seen, so it is not selected.
+export function isPrinted(score: Score, ref: EventRef): boolean {
+  return hasEvent(score, ref) && !eventAt(score, ref).hidden
+}
+
+// The event at a place, or where that is not printed, the next one of its
+// voice that is, or else the last before it.
+function printedAt(score: Score, ref: EventRef): EventRef | undefined {
+  for (const step of [nextEvent, previousEvent]) {
+    let at: EventRef | undefined = ref
+    while (at && !isPrinted(score, at)) at = step(score, at)
+    if (at) return at
+  }
+  return undefined
 }
 
 export function single(ref: EventRef | undefined): Selection | undefined {
@@ -224,7 +248,7 @@ export function selectedMeasures(editor: Selecting): MeasureRef[] {
   )
 }
 
-// The events a selection covers: from its anchor to its head in their
+// The printed events a selection covers: from its anchor to its head in their
 // voice, or in Measures mode everything in the selected measures, a staff
 // and then a voice at a time.
 export function selected(editor: Selecting): EventRef[] {
@@ -235,33 +259,34 @@ export function selected(editor: Selecting): EventRef[] {
   if (!hasEvent(score, selection.anchor) || !hasEvent(score, selection.head)) {
     return []
   }
-  if (editor.mode.name !== 'measures') {
-    return eventsBetween(score, selection.anchor, selection.head)
-  }
-  return selectedMeasures(editor).flatMap((ref) =>
-    staffMeasureAt(score, ref).voices.flatMap((voice, voiceIndex) =>
-      voice.events.map((_, event) => ({ ...ref, voice: voiceIndex, event })),
-    ),
-  )
+  const refs =
+    editor.mode.name === 'measures'
+      ? selectedMeasures(editor).flatMap((ref) =>
+          staffMeasureAt(score, ref).voices.flatMap(({ events }, voice) =>
+            events.map((_, event) => ({ ...ref, voice, event })),
+          ),
+        )
+      : eventsBetween(score, selection.anchor, selection.head)
+  return refs.filter((ref) => isPrinted(score, ref))
 }
 
 // The nearest event to a place that an edit removed: the last event of
 // the same voice at or before it.
 function nearest(score: Score, ref: EventRef): EventRef | undefined {
-  if (hasEvent(score, ref)) return ref
+  if (hasEvent(score, ref)) return printedAt(score, ref)
   const { part, staff, voice } = ref
   const measure = Math.min(ref.measure, score.measures.length - 1)
   const events =
     score.parts[part]?.staves[staff]?.measures[measure]?.voices[voice]?.events
       .length ?? 0
   if (events > 0) {
-    return {
+    return printedAt(score, {
       part,
       staff,
       measure,
       voice,
       event: Math.min(ref.event, events - 1),
-    }
+    })
   }
   return firstEvent(score)
 }
@@ -404,33 +429,39 @@ export function move(
       // After a note is written it stays selected and the cursor waits
       // past it. Going on first selects what is at the cursor, so a beat
       // is skipped only by going on again.
-      const isAtCursor = selection && at && sameEvent(selection.head, at)
+      // There is nothing to select in time that is not printed.
+      const isAtCursor =
+        at &&
+        (!isPrinted(score, at) || (selection && sameEvent(selection.head, at)))
       if (!isAtCursor) return { ...editor, selection: single(at) }
       const after = nextEvent(score, at)
       const end = eventStarts(voiceAt(score, at)).at(-1) ?? 0
       return after
-        ? {
-            ...editor,
-            cursor: cursorAt(score, after),
-            selection: single(after),
-          }
+        ? atCursor(editor, after)
         : { ...editor, cursor: { ...cursor, tick: end }, selection: undefined }
     }
     const before = at ? previousEvent(score, at) : lastEventOf(score, cursor)
     if (!before) return editor
-    return {
-      ...editor,
-      cursor: cursorAt(score, before),
-      selection: single(before),
-    }
+    return atCursor(editor, before)
   }
   if (!selection) return { ...editor, selection: single(firstEvent(score)) }
   const step = direction === 'left' ? previousEvent : nextEvent
-  const head = step(score, selection.head)
+  let head = step(score, selection.head)
+  while (head && !isPrinted(score, head)) head = step(score, head)
   if (!head) return editor
   return {
     ...editor,
     selection: extend ? { anchor: selection.anchor, head } : single(head),
+  }
+}
+
+// The writing cursor at an event of its voice, which is selected when it is
+// printed.
+export function atCursor(editor: Editor, ref: EventRef): Editor {
+  return {
+    ...editor,
+    cursor: cursorAt(editor.score, ref),
+    selection: isPrinted(editor.score, ref) ? single(ref) : undefined,
   }
 }
 
@@ -448,24 +479,50 @@ export function lastEventOf(
 // different voices, but for whole measures, which are from one to the other
 // on their staff whatever the voices.
 function extended(editor: Editor, ref: EventRef): Selection | undefined {
-  const anchor = editor.selection?.anchor
-  if (anchor?.part !== ref.part || anchor.staff !== ref.staff) return undefined
-  if (anchor.voice === ref.voice) return { anchor, head: ref }
-  if (editor.mode.name !== 'measures') return undefined
+  const { mode, selection } = editor
+  const anchor = selection?.anchor
+  const isOnEveryStaff = mode.name === 'measures' && mode.staves === 'part'
+  if (anchor?.part !== ref.part) return undefined
+  if (anchor.staff !== ref.staff && !isOnEveryStaff) return undefined
+  if (anchor.staff === ref.staff && anchor.voice === ref.voice) {
+    return { anchor, head: ref }
+  }
+  if (mode.name !== 'measures') return undefined
   const inFirstVoice = { voice: 0, event: 0 }
   return {
-    anchor: { ...anchor, ...inFirstVoice },
+    anchor: { ...anchor, staff: ref.staff, ...inFirstVoice },
     head: { ...ref, ...inFirstVoice },
   }
 }
 
+// What selecting on to another staff says. In Measures mode one more M takes
+// both.
+function oneStaff(mode: Mode): string {
+  const presses = mode.name === 'measures' ? 'M' : 'M twice'
+  return `A selection stays on one staff: press ${presses} for both.`
+}
+
 // Selects an event, as a click does; with `extend`, selects from the
-// current selection's anchor to it when both are in one voice.
-export function select(editor: Editor, ref: EventRef, extend = false): Editor {
-  if (!hasEvent(editor.score, ref)) return editor
+// current selection's anchor to it when both are in one voice, and says when
+// they are on two staves of a part. Where the event is not printed, the one
+// that is next to it is selected.
+export function select(
+  editor: Editor,
+  place: EventRef,
+  extend = false,
+): Editor {
+  const ref = hasEvent(editor.score, place)
+    ? printedAt(editor.score, place)
+    : undefined
+  if (!ref) return editor
+  const selection = extend ? extended(editor, ref) : undefined
+  const anchor = editor.selection?.anchor
+  const isOtherStaff =
+    extend && anchor?.part === ref.part && anchor.staff !== ref.staff
   return {
     ...editor,
-    selection: (extend ? extended(editor, ref) : undefined) ?? single(ref),
+    ...(isOtherStaff && !selection && { notice: oneStaff(editor.mode) }),
+    selection: selection ?? single(ref),
     cursor: cursorAt(editor.score, ref),
     // The next typed note is placed near the one selected, or near the
     // middle of its staff when a rest is.
@@ -484,6 +541,10 @@ export function setVoice(editor: Editor, voice: number): Editor {
   const starts = eventStarts(measure.voices[voice] ?? { events: [] })
   const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
   const { part, staff } = from
+  if (isWriting && event !== -1) {
+    const ref = { part, staff, measure: from.measure, voice, event }
+    if (!isPrinted(score, ref)) return atCursor(editor, ref)
+  }
   if (event === -1) {
     return isWriting
       ? { ...editor, cursor: { ...from, voice }, selection: undefined }
@@ -577,18 +638,23 @@ export function moveStaff(editor: Editor, by: 1 | -1): Editor {
   return select(editor, { ...there, event: Math.max(0, event) })
 }
 
-// The event of a voice that sounds at a tick of its measure, or the one of
-// the first voice when that voice has nothing there.
+// The printed event of a voice at a tick of its measure, or the last before
+// it, or else the first after it. It is one of the first voice when that
+// voice has none.
 function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
   const { part, staff, measure } = at
   const { voices } = staffMeasureAt(score, at)
   for (const voice of [at.voice, 0]) {
     const found = voices[voice]
     if (!found) continue
-    const event = eventStarts(found)
-      .slice(0, -1)
-      .findLastIndex((start) => start <= at.tick)
-    if (event !== -1) return { part, staff, measure, voice, event }
+    const starts = eventStarts(found)
+    const event = found.events.findLastIndex(
+      ({ hidden }, index) => !hidden && (starts[index] ?? 0) <= at.tick,
+    )
+    const first = found.events.findIndex(({ hidden }) => !hidden)
+    if (first !== -1) {
+      return { part, staff, measure, voice, event: Math.max(event, first) }
+    }
   }
   return undefined
 }

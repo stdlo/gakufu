@@ -4,11 +4,12 @@ import { test } from 'node:test'
 import {
   importMuseScore,
   importMusicXml,
+  joinVoices,
   newScore,
   readMscz,
   readMxl,
   staffMeasureAt,
-  tidyVoices,
+  hasMarks,
   type Event,
   type MeasureRef,
   type Score,
@@ -60,12 +61,12 @@ function everyMeasure(score: Score): MeasureRef[] {
   return score.measures.map((_, measure) => ({ part: 0, staff: 0, measure }))
 }
 
-function tidied(score: Score) {
-  const result = tidyVoices(score, everyMeasure(score))
+function joined(score: Score) {
+  const result = joinVoices(score, everyMeasure(score))
   return {
     written: written(result.score),
-    tidied: result.tidied.map(({ measure }) => measure),
-    left: result.left.map(({ measure }) => measure),
+    joined: result.joined.map(({ measure }) => measure),
+    apart: result.apart.map(({ measure, why }) => `${measure} ${why}`),
   }
 }
 
@@ -82,31 +83,24 @@ test('notes beside a voice of rests are the one voice, with their own rests', ()
     ['- - - -', '- C - D'],
     ['C D E F', '- - - -'],
   )
-  assert.deepEqual(tidied(score), {
+  assert.deepEqual(joined(score), {
     written: [['C D E F'], ['- C - D'], ['C D E F']],
-    tidied: [1, 2],
-    left: [],
+    joined: [1, 2],
+    apart: [],
   })
-})
-
-test('two voices that both have notes are left, whichever is higher and though they take turns', () => {
-  const score = scoreOf(['C C C C', 'G G G G'], ['- - - G', '- E - -'])
-  const result = tidyVoices(score, everyMeasure(score))
-  assert.equal(result.score, score)
-  assert.deepEqual([result.tidied, result.left], [[], []])
 })
 
 test('a voice of rests with a mark is left', () => {
   const score = scoreOf(['- - - -', 'C D E F'])
   eventOf(score, 0, 0, 3).fermata = true
-  assert.deepEqual(tidied(score), {
+  assert.deepEqual(joined(score), {
     written: written(score),
-    tidied: [],
-    left: [0],
+    joined: [],
+    apart: ['0 marked rest'],
   })
 })
 
-test('measures joined by a slur are tidied together, and the slur goes with its notes', () => {
+test('measures joined by a slur are made one voice together, and the slur goes with its notes', () => {
   const score = scoreOf(
     ['- - - -', 'C D E F'],
     ['- - - -', 'G F E D'],
@@ -114,7 +108,7 @@ test('measures joined by a slur are tidied together, and the slur goes with its 
   )
   eventOf(score, 0, 1, 3).slurStart = true
   eventOf(score, 1, 1, 0).slurEnd = true
-  const result = tidyVoices(score, everyMeasure(score))
+  const result = joinVoices(score, everyMeasure(score))
   assert.deepEqual(written(result.score), [
     ['C D E F'],
     ['G F E D'],
@@ -130,10 +124,11 @@ test('a measure is left when its slur ends in a measure of two voices', () => {
     ['- - - -', 'C D E F'],
     ['G G G G', 'C C C C'],
   )
+  eventOf(score, 2, 0, 0).duration = { base: 'half', dots: 0 }
   eventOf(score, 1, 1, 3).slurStart = true
   eventOf(score, 2, 1, 0).slurEnd = true
-  const { tidied: done, left } = tidied(score)
-  assert.deepEqual([done, left], [[0], [1]])
+  const { joined: done, apart } = joined(score)
+  assert.deepEqual([done, apart], [[0], ['1 goes on', '2 sound together']])
 })
 
 const FIXTURES = new URL('../../../fixtures/', import.meta.url)
@@ -149,19 +144,21 @@ function importFixture(file: string): Score {
   return importMusicXml(xml, 'id').score
 }
 
-test('a score that was just imported has nothing to tidy, in every fixture', () => {
+test('no imported measure has a voice of rests with no mark beside another, in any fixture', () => {
   const files = readdirSync(FIXTURES, {
     recursive: true,
     encoding: 'utf8',
   }).filter((file) => /\.(mxl|mscz|mscx|musicxml)$/.test(file))
   assert.notEqual(files.length, 0)
   for (const file of files) {
-    const score = importFixture(file)
-    const measures = score.parts.flatMap(({ staves }, part) =>
-      staves.flatMap((_, staff) =>
-        score.measures.map((_meta, measure) => ({ part, staff, measure })),
-      ),
-    )
-    assert.equal(tidyVoices(score, measures).score, score, file)
+    const resting = importFixture(file)
+      .parts.flatMap(({ staves }) => staves)
+      .flatMap(({ measures }) => measures)
+      .filter(({ voices }) => voices.length > 1)
+      .flatMap(({ voices }) => voices)
+      .filter(({ events }) =>
+        events.every((event) => event.notes.length === 0 && !hasMarks(event)),
+      )
+    assert.equal(resting.length, 0, file)
   }
 })

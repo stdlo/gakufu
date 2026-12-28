@@ -527,7 +527,7 @@ test('a command its mode does not offer says where it works, and changes nothing
   )
   assert.equal(
     refuseUnoffered(commandById('length-half'), fingering).notice,
-    'Not in Fingers: “Length: half note” works in Normal or Notes.',
+    'Not in Fingers: “Length: half note” works in Normal, Notes, or Measures.',
   )
   assert.equal(
     refuseUnoffered(commandById('rest'), keyed(normal, 'v')).notice,
@@ -899,43 +899,39 @@ function voicesOf(editor: Editor): (number | undefined)[] {
   return measures.map(({ voices }) => voices.length)
 }
 
-function tidied(editor: Editor): Editor {
-  const command = COMMANDS.find(({ title }) => title.startsWith('Tidy'))
-  return command?.edit?.(editor, '') ?? editor
-}
-
-test('tidying the voices is one step over the score, says what it did, and keeps the note selected', () => {
+test('Shift+M over the score is one step, says what it did, and keeps the notes selected', () => {
   const editor = untidy()
   assert.deepEqual(voicesOf(editor), [2, 1, 2])
   assert.equal(editor.selection?.head.voice, 1)
-  const tidy = tidied(editor)
+  const tidy = keyed(editor, 'Ctrl+A', 'Shift+M')
   assert.deepEqual(voicesOf(tidy), [1, 1, 1])
   assert.deepEqual(written(tidy.score, 0), ['G4:half', 'A4:half'])
   assert.equal(tidy.notice, 'One voice now in measures 1 and 3.')
-  assert.deepEqual(tidy.selection?.head, eventOf(2, 1))
   assert.equal(undo(tidy).score, editor.score)
-  const again = tidied(tidy)
+  const again = keyed(tidy, 'Shift+M')
   assert.equal(again.score, tidy.score)
-  assert.equal(again.notice, 'No voice of only rests to take off.')
+  assert.equal(again.notice, 'The staff has one voice here already.')
+  const one = keyed(editor, 'Shift+M')
+  assert.deepEqual(voicesOf(one), [2, 1, 1])
+  assert.deepEqual(one.selection?.head, eventOf(2, 1))
 })
 
-test('tidying the voices of selected measures leaves the others', () => {
+test('Shift+M on a selected measure leaves the others', () => {
   const start = select(untidy(), eventOf(0, 0))
-  assert.deepEqual(voicesOf(tidied(keyed(start, 'm'))), [1, 1, 2])
+  assert.deepEqual(voicesOf(keyed(start, 'm', 'Shift+M')), [1, 1, 2])
 })
 
-test('tidying says which measures it left, and why', () => {
+test('Shift+M names the measures that keep two voices with the reason of each', () => {
   const held = hold(select(untidy(), eventOf(0, 0)))
-  const why = 'where a slur or another mark would be lost.'
-  const some = tidied(held)
+  const why =
+    'Measure 1 keeps two voices: a rest there has a mark that one voice ' +
+    'has no place for.'
+  const some = keyed(held, 'Ctrl+A', 'Shift+M')
   assert.deepEqual(voicesOf(some), [2, 1, 1])
-  assert.equal(
-    some.notice,
-    `One voice now in measure 3. 1 measure left as it was: measure 1, ${why}`,
-  )
-  const none = tidied(keyed(select(held, eventOf(0, 0)), 'm'))
+  assert.equal(some.notice, `One voice now in measure 3. ${why}`)
+  const none = keyed(select(held, eventOf(0, 0)), 'm', 'Shift+M')
   assert.equal(none.score, held.score)
-  assert.equal(none.notice, `1 measure left as it was: measure 1, ${why}`)
+  assert.equal(none.notice, why)
 })
 
 test('a note cut by a barline moves whole, and stays tied', () => {
@@ -1680,13 +1676,13 @@ test('every mode but Notes has something selected, however it was come to', () =
   assert.ok(keyed(written, 'y').selection)
 })
 
-test('a length key is refused in Measures, with the modes where it is one', () => {
+test('the dot is refused in Measures, with the modes where it is one', () => {
   const start = ode()
-  const editor = keyed(start, 'm', '5')
+  const editor = keyed(start, 'm', '.')
   assert.equal(editor.score, start.score)
   assert.equal(
     editor.notice,
-    'Not in Measures: 5 is “Length: quarter note” in Normal or Notes.',
+    'Not in Measures: . is “Dot: on or off” in Normal or Notes.',
   )
 })
 
@@ -1761,7 +1757,8 @@ test('both voices of copied measures are pasted, each from the measure it is in'
   const start = keyed(select(twoVoices(), eventOf(0, 0)), 'm', 'Shift+L')
   const pasted = paste(keyed(copy(start), 'Escape', 'm'))
   assert.deepEqual(stavesAt(pasted, 1), ['G', 'C', 'r'])
-  assert.deepEqual(stavesAt(pasted, 2), ['A', 'r', 'r'])
+  // The second voice is in the first of the two measures only.
+  assert.deepEqual(stavesAt(pasted, 2), ['A', '', 'r'])
 })
 
 test('two staves are not pasted into a part of one, and it says why', () => {
@@ -2518,7 +2515,8 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
     ...CHORD_KEYS,
     ...['A', 'B', 'C', 'D', 'E', 'F', 'G', '0', 'T'],
   ],
-  measures: [...PITCH_KEYS, ...TAKING_KEYS, HALVING_KEY],
+  // 1 and 2 are the endings there, and 7 fits none of its quarters.
+  measures: [...PITCH_KEYS, ...TAKING_KEYS, '3', '4', HALVING_KEY],
 }
 
 // The keys that change anything else a score holds, whatever field it is in,
@@ -3098,8 +3096,21 @@ function voicesAt(editor: Editor, staff: number, measure: number): string[] {
 test('Delete on a rest after a note holds the note through it, and one undo brings it back', () => {
   const held = keyed(accompanied(), 'j', 'l', 'Backspace')
   assert.deepEqual(voicesAt(held, 1, 0), ['C1:half G1:quarter r:quarter'])
-  assert.equal(held.notice, undefined)
+  assert.equal(held.notice, 'The note before the rest lasts through it now.')
   assert.deepEqual(keyed(held, 'u').score, accompaniment())
+})
+
+test('Delete pressed again after a rest is gone leaves the note it was given to, until that is selected', () => {
+  const held = keyed(accompanied(), 'j', 'l', 'Backspace')
+  const again = keyed(held, 'Backspace', 'Backspace')
+  assert.equal(again.score, held.score)
+  assert.equal(
+    again.notice,
+    'The rest is gone already. To delete this note, click it, or go off it ' +
+      'and back.',
+  )
+  const chosen = keyed(again, 'l', 'h', 'Backspace')
+  assert.deepEqual(voicesAt(chosen, 1, 0), ['r:half G1:quarter r:quarter'])
 })
 
 test('Delete on a rest that cannot go changes nothing and says what to do instead', () => {
@@ -3132,7 +3143,11 @@ test('Delete on several rests takes out those that can go, and says how many sta
   const held = keyed(rests, 'Backspace')
   assert.deepEqual(written(held.score, 0), ['G4:whole'])
   assert.deepEqual(written(held.score, 1), ['r:whole'])
-  assert.equal(held.notice, '1 rest stays: its measure has nothing else.')
+  assert.equal(
+    held.notice,
+    'The notes before 2 rests last through them now. 1 rest stays: its ' +
+      'measure has nothing else.',
+  )
 })
 
 test('Delete on a rest of a second voice stops printing it, and a voice left with rests only is gone', () => {
@@ -3147,13 +3162,16 @@ test('Delete on a rest of a second voice stops printing it, and a voice left wit
     'r:half r:quarter D3+G3+B3:quarter',
     '(r:quarter) B2+D3+G3:quarter r:half',
   ])
-  const again = keyed(unprinted, 'Backspace')
-  assert.equal(again.score, unprinted.score)
-  assert.equal(
-    again.notice,
-    'Type a rest over this rest in Notes to print it again: it is not ' +
-      'printed now.',
-  )
+  assert.equal(unprinted.notice, 'The rest is no longer printed.')
+  // What can't be seen can't be selected, so the note after it is, and going
+  // back goes on to the second voice's last note before it.
+  assert.deepEqual(unprinted.selection?.head, { ...second, event: 1 })
+  assert.deepEqual(keyed(unprinted, 'h').selection?.head, {
+    ...second,
+    measure: 0,
+    event: 3,
+  })
+  assert.equal(keyed(unprinted, 'Backspace').score, unprinted.score)
   const shorter = keyed(select(unprinted, { ...second, event: 2 }), 'Backspace')
   assert.deepEqual(voicesAt(shorter, 0, 31), [
     'r:half r:quarter D3+G3+B3:quarter',
@@ -3232,7 +3250,7 @@ test('Shift+M makes one voice of a measure of two, and one undo brings both back
   assert.deepEqual(voicesAt(joined, 0, 31), [
     'r:quarter B2+D3+G3:quarter r:quarter D3+G3+B3:quarter',
   ])
-  assert.equal(joined.notice, undefined)
+  assert.equal(joined.notice, 'One voice now in measure 32.')
 })
 
 test('Shift+M where one voice cannot be made changes nothing and says why', () => {
@@ -3291,4 +3309,70 @@ test('{ and } select by measure, and Shift+Home and Shift+End to the ends of the
     selected(notes).map(({ measure, event }) => `${measure}:${event}`),
     ['0:0', '0:1', '0:2', '0:3', '1:0'],
   )
+})
+
+test('a length key in Measures gives its length to every note of the selected measures', () => {
+  const halves = keyed(accompanied(), 'j', 'm', '}', '6')
+  assert.deepEqual(voicesAt(halves, 1, 0), ['C1:half G1:half'])
+  assert.deepEqual(voicesAt(halves, 1, 1), ['A0:half E1:half'])
+  assert.deepEqual(voicesAt(halves, 1, 2), [
+    'F1:quarter r:quarter C2:quarter r:quarter',
+  ])
+  assert.deepEqual(keyed(halves, 'u').score, accompaniment())
+  const none = keyed(blank(), 'm', '6')
+  assert.equal(none.notice, 'There are only rests here: no note has a length.')
+})
+
+// Two measures of a whole note over a quarter note that ends its voice
+// there, and two that are empty.
+function shortVoices(): Editor {
+  const upper = toNormal(
+    type(setBase(toggleNotes(piano(4)), 'whole'), 'G', 'A'),
+  )
+  const lower = (editor: Editor, measure: number, step: Step) => {
+    const at = select(toNormal(editor), eventOf(measure, 0))
+    const typed = type(setBase(setVoice(toggleNotes(at), 1), 'quarter'), step)
+    const rests = select(toNormal(typed), {
+      ...eventOf(measure, 1),
+      voice: 1,
+    })
+    return keyed(rests, 'Shift+L', 'Backspace')
+  }
+  return lower(lower(upper, 0, 'C'), 1, 'D')
+}
+
+test('a second voice that ends early is pasted with each note on its own beat', () => {
+  const start = shortVoices()
+  assert.deepEqual(voicesAt(start, 0, 1), ['A4:whole', 'D5:quarter'])
+  const measures = copy(keyed(select(start, eventOf(0, 0)), 'm', '}'))
+  const pasted = paste(keyed(measures, ']'))
+  assert.deepEqual(voicesAt(pasted, 0, 2), ['G4:whole', 'C5:quarter'])
+  assert.deepEqual(voicesAt(pasted, 0, 3), ['A4:whole', 'D5:quarter'])
+  // A run over the barline in Normal, into the first voice of measure 3,
+  // whose rests are all printed.
+  const run = copy(
+    keyed(select(start, { ...eventOf(0, 0), voice: 1 }), 'Shift+L'),
+  )
+  const again = paste(select(run, eventOf(2, 0)))
+  assert.deepEqual(voicesAt(again, 0, 2), ['C5:quarter r:quarter r:half'])
+  assert.deepEqual(voicesAt(again, 0, 3), ['D5:quarter r:quarter r:half'])
+})
+
+test('selecting on to a note of the other staff says how both are selected', () => {
+  const lower = { ...eventOf(0, 0), staff: 1 }
+  const across = select(accompanied(), lower, true)
+  assert.deepEqual(selected(across), [lower])
+  assert.equal(
+    across.notice,
+    'A selection stays on one staff: press M twice for both.',
+  )
+  const measures = keyed(accompanied(), 'm')
+  assert.equal(
+    select(measures, lower, true).notice,
+    'A selection stays on one staff: press M for both.',
+  )
+  // With both staves selected already, it goes on to that measure.
+  const both = select(keyed(measures, 'm'), { ...lower, measure: 2 }, true)
+  assert.equal(both.notice, undefined)
+  assert.equal(selectedMeasures(both).length, 6)
 })

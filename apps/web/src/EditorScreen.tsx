@@ -274,6 +274,7 @@ export function EditorScreen(props: {
         return
       }
       event.preventDefault()
+      if (event.repeat && command.once) return
       run(command)
     }
     window.addEventListener('keydown', onKeyDown)

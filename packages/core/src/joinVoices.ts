@@ -10,6 +10,7 @@ import {
   type StaffRef,
 } from './marksRemoved.ts'
 import {
+  hasMarks,
   measureMetaAt,
   partAt,
   SPANS,
@@ -20,22 +21,26 @@ import {
   type Score,
   type SpanFields,
   type TimeSignature,
-  type Tuplet,
 } from './model.ts'
+import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
-import { eventStarts } from './ticks.ts'
-import { barTicks, fillerRests } from './write.ts'
+import { eventsOf } from './repair.ts'
+import { eventStarts, splitRest, tupletGroups } from './ticks.ts'
+import { asFirstVoice, barTicks, rest } from './write.ts'
 
-// Why a measure still has two voices after they were to be made one.
-export type VoicesApart = {
-  measure: number
-  why: 'sound together' | 'in a tuplet'
+// Why a measure still has two voices after they were to be made one: notes
+// of both sound together, no rests fit between the notes of its tuplets, a
+// rest has a mark that has no place in one voice, or a tie, a slur, a
+// hairpin, or a pedal of the second voice goes on to a measure that keeps
+// two.
+export type VoicesApart = MeasureRef & {
+  why: 'sound together' | 'in a tuplet' | 'marked rest' | 'goes on'
 }
 
 export type VoicesJoined = {
   score: Score
-  // How many measures of a staff now have one voice that had more.
-  joined: number
+  // The measures that have one voice now and had more.
+  joined: MeasureRef[]
   apart: VoicesApart[]
   removed: MarksRemoved
 }
@@ -110,127 +115,202 @@ function withoutSpans(event: Event, kinds: SpanFields[]): Event {
   return plain
 }
 
-type Sounding = { start: number; end: number; event: Event }
+// The voices of a staff's measure without those of nothing but rests, unless
+// a rest has a mark. Where all of them only rest, one is left.
+export function soundingVoices<Line>(
+  voices: Line[],
+  eventsIn: (voice: Line) => Event[],
+): Line[] {
+  const sounding = voices.filter((voice) =>
+    eventsIn(voice).some((event) => event.notes.length > 0 || hasMarks(event)),
+  )
+  return sounding.length > 0 ? sounding : voices.slice(0, 1)
+}
 
-// The notes of every voice of a measure in one line, or why they cannot
-// be: two that start together and last as long are one chord, and two that
-// sound together otherwise need a voice each.
-function oneLine(voices: Event[][]): Sounding[] | VoicesApart['why'] {
-  const sounding = voices
-    .flatMap((events, voice) => {
-      const starts = eventStarts({ events })
-      return events.map((event, index) => ({
-        start: starts[index] ?? 0,
-        end: starts[index + 1] ?? 0,
-        event,
-        voice,
-      }))
-    })
-    .filter(({ event }) => event.notes.length > 0)
-    .toSorted((a, b) => a.start - b.start || a.voice - b.voice)
-  const line: Sounding[] = []
-  for (const { start, end, event } of sounding) {
-    const last = line.at(-1)
-    if (!last || start >= last.end) {
-      line.push({ start, end, event })
-    } else if (
-      start === last.start &&
-      sameLength(event.duration, last.event.duration)
-    ) {
-      last.event = chordOf(last.event, event)
-    } else {
-      return 'sound together'
-    }
+type Placed = { start: number; end: number; event: Event }
+
+// What a voice puts in the one line: its notes, its rests that have a mark,
+// and those of a tuplet with either, since a tuplet stays whole.
+function placedIn(events: Event[]): Placed[] {
+  const starts = eventStarts({ events })
+  const counts = (event: Event) => event.notes.length > 0 || hasMarks(event)
+  const tuplets = tupletGroups(events).filter(({ from, to }) =>
+    events.slice(from, to).some(counts),
+  )
+  return events.flatMap((event, index) =>
+    counts(event) || tuplets.some(({ from, to }) => from <= index && index < to)
+      ? [{ start: starts[index] ?? 0, end: starts[index + 1] ?? 0, event }]
+      : [],
+  )
+}
+
+// Two events that start together and last as long as one, or nothing when a
+// mark on a rest would lose its place.
+function merged(first: Event, second: Event): Event | undefined {
+  if (first.notes.length > 0 && second.notes.length > 0) {
+    return chordOf(first, second)
   }
-  return line
+  const [note, silent] =
+    first.notes.length > 0 ? [first, second] : [second, first]
+  return hasMarks(silent) ? undefined : note
 }
 
-// Rests for the time between two notes of a line: plain ones, or where
-// those don't fit, ones of the tuplet beside them.
-function restsBetween(
-  start: number,
-  length: number,
-  time: TimeSignature,
-  tuplet: Tuplet | undefined,
-): Event[] | undefined {
-  const plain = fillerRests(start, length, time, undefined)
-  if (plain.remainder === 0) return plain.rests
-  const fitted = fillerRests(start, length, time, tuplet)
-  return fitted.remainder === 0 ? fitted.rests : undefined
-}
-
-// A line of notes with the rests that fill its measure, or nothing when
-// the time between two of them cannot be written as rests.
-function filled(
-  line: Sounding[],
+// The voices of a measure in one line, with rests between the notes, or why
+// they cannot be. Two events that sound together otherwise than as a chord
+// need a voice each.
+function inOneLine(
+  voices: Event[][],
   bar: number,
   time: TimeSignature,
-): Event[] | undefined {
+): Event[] | VoicesApart['why'] {
+  const sounding = soundingVoices(voices, (events) => events)
+  const [only = [], other] = sounding
+  if (!other) return asFirstVoice(only, bar, time)
+  const line: Placed[] = []
+  // Sorting keeps the first voice's before the second's.
+  for (const placed of sounding
+    .flatMap(placedIn)
+    .toSorted((a, b) => a.start - b.start)) {
+    const last = line.at(-1)
+    if (!last || placed.start >= last.end) {
+      line.push({ ...placed })
+      continue
+    }
+    const both = [last.event, placed.event]
+    const isSameTime =
+      placed.start === last.start &&
+      sameLength(placed.event.duration, last.event.duration)
+    const one = isSameTime ? merged(last.event, placed.event) : undefined
+    if (one) last.event = one
+    else if (both.every(({ notes }) => notes.length > 0)) {
+      return 'sound together'
+    } else {
+      const isMarked = both.some(
+        (event) => event.notes.length === 0 && hasMarks(event),
+      )
+      return isMarked ? 'marked rest' : 'in a tuplet'
+    }
+  }
   const events: Event[] = []
   let tick = 0
   for (const { start, end, event } of line) {
-    const tuplet = event.duration.tuplet ?? events.at(-1)?.duration.tuplet
-    const rests = restsBetween(tick, start - tick, time, tuplet)
-    if (!rests) return undefined
-    events.push(...rests, event)
+    const gap = splitRest(tick, start - tick, time)
+    if (gap.remainder > 0) return 'in a tuplet'
+    events.push(...gap.durations.map(rest), event)
     tick = end
   }
-  const after = restsBetween(
-    tick,
-    Math.max(0, bar - tick),
-    time,
-    events.at(-1)?.duration.tuplet,
+  return asFirstVoice(events, bar, time)
+}
+
+// The measures of a staff whose second voice goes on from one to the other
+// in a tie, a slur, a hairpin, or a pedal, as pairs. A measure where that
+// voice only rests is passed over.
+function secondVoiceLinks(score: Score, staff: StaffRef): [number, number][] {
+  const events = eventsOf(score, { ...staff, measure: 0, voice: 1 }).filter(
+    ({ event }) => event.notes.length > 0 || hasMarks(event),
   )
-  return after && [...events, ...after]
+  const open = new Set<string>()
+  return events.flatMap(({ ref, event }, index): [number, number][] => {
+    for (const { start, end } of SPANS) {
+      // On one event a slur ends before the next starts, and the others
+      // start before they end.
+      if (event[end] && start === 'slurStart') open.delete(start)
+      if (event[start]) open.add(start)
+      if (event[end] && start !== 'slurStart') open.delete(start)
+    }
+    const next = events[index + 1]
+    if (!next || next.ref.measure === ref.measure) return []
+    const isTied =
+      event.notes.some((note) => note.tieToNext) &&
+      touchingEvent(score, ref) !== undefined
+    return isTied || open.size > 0 ? [[ref.measure, next.ref.measure]] : []
+  })
+}
+
+type Line = { ref: MeasureRef; events: Event[] }
+
+// The lines that can be put in their measures: a measure is left when its
+// second voice goes on to one that is left, or comes from one.
+function withoutParted(
+  score: Score,
+  lines: Line[],
+): { kept: Line[]; parted: MeasureRef[] } {
+  const staffOf = ({ part, staff }: StaffRef) => `${part}:${staff}`
+  const links = new Map(
+    stavesOf(lines.map(({ ref }) => ref)).map((staff) => [
+      staffOf(staff),
+      secondVoiceLinks(score, staff),
+    ]),
+  )
+  const parted: MeasureRef[] = []
+  let kept = lines
+  for (;;) {
+    const places = new Set(
+      kept.map(({ ref }) => `${staffOf(ref)}:${ref.measure}`),
+    )
+    const [whole, cut] = [true, false].map((isWhole) =>
+      kept.filter(
+        ({ ref }) =>
+          (links.get(staffOf(ref)) ?? []).every(
+            (pair) =>
+              !pair.includes(ref.measure) ||
+              pair.every((one) => places.has(`${staffOf(ref)}:${one}`)),
+          ) === isWhole,
+      ),
+    )
+    if (!whole || !cut || cut.length === 0) return { kept, parted }
+    parted.push(...cut.map(({ ref }) => ref))
+    kept = whole
+  }
 }
 
 // Makes one voice of the voices in each of these measures of a staff. A
 // voice of nothing but rests goes. Where two have notes, the notes are
 // put in one line with rests between them, and two that start together
-// and last as long become a chord. A measure where notes of different
-// voices sound together otherwise needs both voices and keeps them, and is
-// named in what is handed back. A slur, a hairpin, or a pedal of the second
-// voice stays where the first has none of its kind, and is removed and
-// counted where it has.
+// and last as long become a chord. A measure that needs both voices keeps
+// them, and is named in what is handed back with the reason. A slur, a
+// hairpin, or a pedal of the second voice stays where the first has none of
+// its kind, and is removed and counted where it has.
 export function joinVoices(score: Score, measures: MeasureRef[]): VoicesJoined {
-  let joined = 0
   const apart: VoicesApart[] = []
+  const lines: Line[] = []
   const firstVoiceSpans = new Map(
     stavesOf(measures).map((staff) => [
       `${staff.part}:${staff.staff}`,
       spansOfFirstVoice(score, staff),
     ]),
   )
+  for (const { part, staff, measure } of measures) {
+    const ref = { part, staff, measure }
+    const { voices } = staffMeasureAt(score, ref)
+    if (voices.filter(({ events }) => events.length > 0).length < 2) continue
+    const busy = firstVoiceSpans.get(`${part}:${staff}`)
+    const taken = SPANS.filter((fields) =>
+      busy?.has(`${measure}:${fields.start}`),
+    )
+    const { time } = measureMetaAt(score, measure)
+    const line = inOneLine(
+      voices.map(({ events }, voice) =>
+        voice === 0
+          ? events
+          : events.map((event) => withoutSpans(event, taken)),
+      ),
+      barTicks(score, ref),
+      time,
+    )
+    if (typeof line === 'string') apart.push({ ...ref, why: line })
+    else lines.push({ ref, events: line })
+  }
+  const { kept, parted } = withoutParted(score, lines)
+  apart.push(...parted.map((ref) => ({ ...ref, why: 'goes on' as const })))
   const edited = produce(score, (draft) => {
-    for (const ref of measures) {
-      const measure = staffMeasureAt(draft, ref)
-      const written = measure.voices.filter(({ events }) => events.length > 0)
-      if (written.length < 2) continue
-      const { time } = measureMetaAt(draft, ref.measure)
-      const bar = barTicks(draft, ref)
-      const busy = firstVoiceSpans.get(`${ref.part}:${ref.staff}`)
-      const taken = SPANS.filter((fields) =>
-        busy?.has(`${ref.measure}:${fields.start}`),
-      )
-      const line = oneLine(
-        measure.voices.map(({ events }, voice) =>
-          voice === 0
-            ? events
-            : events.map((event) => withoutSpans(event, taken)),
-        ),
-      )
-      const events =
-        typeof line === 'string' ? undefined : filled(line, bar, time)
-      if (!events) {
-        apart.push({
-          measure: ref.measure,
-          why: typeof line === 'string' ? line : 'in a tuplet',
-        })
-        continue
-      }
-      measure.voices = [{ events }]
-      joined += 1
+    for (const { ref, events } of kept) {
+      staffMeasureAt(draft, ref).voices = [{ events }]
     }
   })
-  return { ...settled(score, edited, measures), joined, apart }
+  return {
+    ...settled(score, edited, measures),
+    joined: kept.map(({ ref }) => ref),
+    apart: apart.toSorted((a, b) => a.measure - b.measure),
+  }
 }

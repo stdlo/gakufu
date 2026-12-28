@@ -3,7 +3,6 @@
 
 import {
   alterNotes,
-  cursorAt,
   deleteEvents,
   deleteMeasures,
   eventAt,
@@ -33,6 +32,8 @@ import {
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
+  unprinted,
+  voiceAt,
   voiceTicks,
   type Articulation,
   type Event,
@@ -49,6 +50,7 @@ import {
 } from '@gakufu/core'
 import {
   apply,
+  atCursor,
   commit,
   display,
   EVENT_PLACE,
@@ -314,7 +316,8 @@ function stretches(voices: EventRef[][]): Stretch[] {
 }
 
 // Turns the selected notes into rests, or deletes the rests when rests are
-// all that is selected. In Notes mode it takes back the event before the
+// all that is selected. Where that left the selection on a note, the note is
+// kept until it is selected. In Notes mode it takes back the event before the
 // cursor instead, and the cursor returns to it.
 export function remove(editor: Editor): Editor {
   if (editor.mode.name === 'notes') {
@@ -323,23 +326,29 @@ export function remove(editor: Editor): Editor {
       ? previousEvent(editor.score, at)
       : lastEventOf(editor.score, editor.cursor)
     if (!before) return editor
+    const { cursor, selection } = atCursor(editor, before)
     return commit(editor, deleteEvents(editor.score, [before]), {
-      cursor: cursorAt(editor.score, before),
-      selection: single(before),
+      cursor,
+      selection,
     })
   }
   const refs = selected(editor)
   const areRests =
     refs.length > 0 &&
     refs.every((ref) => eventAt(editor.score, ref).notes.length === 0)
-  return areRests
-    ? removeRests(editor, refs)
+  if (areRests) return removeRests(editor, refs)
+  return editor.selection?.landed
+    ? refuse(
+        editor,
+        'The rest is gone already. To delete this note, click it, or go ' +
+          'off it and back.',
+      )
     : editSelected(editor, deleteEvents)
 }
 
 // A voice of these measures of a staff as copying takes it: whole, with
-// rests in a measure it is not in, so that voices stay together when they
-// are pasted.
+// unprinted time from where it ends to the barline, so that what follows is
+// pasted on its own beat.
 function copiedVoice(
   score: Score,
   measures: MeasureRef[],
@@ -348,10 +357,32 @@ function copiedVoice(
   return measures.flatMap((ref) => {
     const { voices } = staffMeasureAt(score, ref)
     const events = voices[voice]?.events ?? []
-    if (events.length > 0) return events
-    const { time } = measureMetaAt(score, ref.measure)
-    return restsFor(0, Math.max(...voices.map(voiceTicks)), time)
+    return [...events, ...restsAfter(score, ref, voiceTicks({ events }))]
   })
+}
+
+// Unprinted time from where a voice of a measure ends to where the longest
+// of its staff does.
+function restsAfter(score: Score, ref: MeasureRef, end: number): Event[] {
+  const { time } = measureMetaAt(score, ref.measure)
+  const { voices } = staffMeasureAt(score, ref)
+  const length = Math.max(...voices.map(voiceTicks)) - end
+  return restsFor(end, Math.max(0, length), time).map(unprinted)
+}
+
+// The events of a voice from one to another as copying takes them: every
+// measure but the last to its barline.
+function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
+  const measures = Array.from(
+    { length: to.measure - from.measure + 1 },
+    (_, index) => ({ ...from, measure: from.measure + index }),
+  )
+  const before = measures.slice(0, -1)
+  const all = [
+    ...copiedVoice(score, before, from.voice),
+    ...voiceAt(score, to).events.slice(0, to.event + 1),
+  ]
+  return all.slice(from.event)
 }
 
 // What copying takes: the selected run, or of whole measures every voice
@@ -361,9 +392,10 @@ function copiedLines(editor: Editor): CopiedLine[] {
   const refs = selected(editor)
   if (mode.name !== 'measures') {
     const [first] = refs
-    if (!first) return []
+    const last = refs.at(-1)
+    if (!first || !last) return []
     const { staff, voice } = first
-    return [{ staff, voice, events: refs.map((ref) => eventAt(score, ref)) }]
+    return [{ staff, voice, events: copiedRun(score, first, last) }]
   }
   const staves = Map.groupBy(selectedMeasures(editor), ({ staff }) => staff)
   return selectedByVoice(editor).flatMap(([first]) => {
