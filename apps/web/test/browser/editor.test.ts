@@ -1043,6 +1043,16 @@ declare global {
       // Sends a MIDI message from the keyboard. With a time, on the
       // audio clock, it is stamped as sent when that sound was heard.
       send: (bytes: number[], time?: number) => void
+      // Unplugs the keyboard, and plugs in another if given its name.
+      unplug: (other?: string) => void
+      // The microphone: lets the page have it, when the browser is still
+      // asking the owner; plays a tone in the room between two times on the
+      // page's audio clock; the sound opened for the page; and the name of
+      // the speakers the system plays through.
+      allow: () => void
+      play: (hertz: number, from: number, to: number) => void
+      tracks: MediaStreamTrack[]
+      speakers: string
     }
   }
 }
@@ -1050,15 +1060,32 @@ declare global {
 // Stands a MIDI keyboard in for the one the test browser lacks, and
 // notes what the page asks the browser for and the clicks it plays.
 function midiKeyboard(): void {
-  const keys = Object.assign(new EventTarget(), {
-    id: 'keys',
-    name: 'Test Keys',
-    open: () => Promise.resolve(),
-  })
+  const keyboard = (id: string, name: string) =>
+    Object.assign(new EventTarget(), {
+      id,
+      name,
+      state: 'connected',
+      open: () => Promise.resolve(),
+    })
+  const keys = keyboard('keys', 'Test Keys')
+  const inputs = new Map([[keys.id, keys]])
+  const access = Object.assign(new EventTarget(), { inputs })
   const standIn: Window['standIn'] = {
     asked: [],
     audio: undefined,
     clicks: [],
+    unplug(other) {
+      keys.state = 'disconnected'
+      inputs.delete(keys.id)
+      if (other) inputs.set(other, keyboard(other, other))
+      const change = new Event('statechange')
+      Object.defineProperty(change, 'port', { value: keys })
+      access.dispatchEvent(change)
+    },
+    allow: () => undefined,
+    play: () => undefined,
+    tracks: [],
+    speakers: '',
     send(bytes, time) {
       const message = new Event('midimessage')
       Object.defineProperty(message, 'data', { value: new Uint8Array(bytes) })
@@ -1076,7 +1103,7 @@ function midiKeyboard(): void {
   Object.defineProperty(navigator, 'requestMIDIAccess', {
     value: () => {
       standIn.asked.push('midi')
-      return Promise.resolve({ inputs: new Map([[keys.id, keys]]) })
+      return Promise.resolve(access)
     },
   })
   // The owner has not yet been asked about anything.
@@ -1394,23 +1421,138 @@ function tonePlayingA5(): void {
   })
 }
 
-test('a line played into the microphone is written at its pitch', async () => {
-  const { page, errors } = await openApp(tonePlayingA5)
-  await newRecorderScore(page, 'Sung')
+// Stands in for a microphone in a quiet room, beside the speakers: it hears
+// what the app plays. The browser asks the owner first, until the test
+// lets the page have it.
+function microphoneByTheSpeakers(): void {
+  let ownerAllows = (): void => undefined
+  const isAllowed = new Promise<void>((resolve) => {
+    ownerAllows = resolve
+  })
+  const rooms = new Map<BaseAudioContext, MediaStreamAudioDestinationNode>()
+  const standIn: Window['standIn'] = {
+    asked: [],
+    audio: undefined,
+    clicks: [],
+    send: () => undefined,
+    unplug: () => undefined,
+    allow: () => ownerAllows(),
+    play(hertz, from, to) {
+      const { audio } = standIn
+      const room = audio && rooms.get(audio)
+      if (!room) return
+      const tone = new OscillatorNode(audio, {
+        type: 'sawtooth',
+        frequency: hertz,
+      })
+      // Blown in and let go over a hundredth of a second.
+      const breath = new GainNode(audio, { gain: 0 })
+      breath.gain.setValueAtTime(0, from)
+      breath.gain.linearRampToValueAtTime(0.2, from + 0.01)
+      breath.gain.setValueAtTime(0.2, to - 0.01)
+      breath.gain.linearRampToValueAtTime(0, to)
+      tone.connect(breath).connect(room)
+      tone.start(from)
+      tone.stop(to)
+    },
+    tracks: [],
+    speakers: 'Desk speakers',
+  }
+  window.standIn = standIn
+  window.AudioContext = class extends AudioContext {
+    constructor(options?: AudioContextOptions) {
+      super(options)
+      standIn.audio = this
+      rooms.set(this, new MediaStreamAudioDestinationNode(this))
+    }
+  }
+  const connect: (this: AudioNode, to: AudioNode) => AudioNode =
+    AudioNode.prototype.connect
+  Object.defineProperty(AudioNode.prototype, 'connect', {
+    value(this: AudioNode, to: AudioNode) {
+      const room = rooms.get(this.context)
+      if (to instanceof AudioDestinationNode && room) connect.call(this, room)
+      return connect.call(this, to)
+    },
+  })
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function startNoted(when = 0) {
+    standIn.clicks.push({ rate: this.playbackRate.value, time: when })
+    start.call(this, when)
+  }
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    value: async () => {
+      standIn.asked.push('microphone')
+      await isAllowed
+      const [heard] = standIn.audio
+        ? (rooms.get(standIn.audio)?.stream.getAudioTracks() ?? [])
+        : []
+      if (!heard) throw new Error('The page has no sound to hear')
+      const track = heard.clone()
+      track.getSettings = () => ({ deviceId: 'desk-microphone' })
+      standIn.tracks.push(track)
+      return new MediaStream([track])
+    },
+  })
+  Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+    value: () =>
+      Promise.resolve(
+        [
+          ['default', `Default - ${standIn.speakers}`],
+          ['speakers', 'Desk speakers'],
+          ['headphones', 'Headphones'],
+        ].map(([deviceId, label]) => ({
+          kind: 'audiooutput',
+          deviceId,
+          label,
+        })),
+      ),
+  })
+}
+
+async function startFromMicrophone(page: Page): Promise<void> {
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('microphone')
+  await page.getByRole('button', { name: 'Start' }).click()
+}
+
+test('a line played into the microphone is written at its pitches, a note tongued again as another', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Played')
+  await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('microphone')
   await page.getByLabel('Quarter notes a minute').fill('120')
   await page.getByRole('button', { name: 'Start' }).click()
+  // Four clicks measure the delay, and the fifth starts the count.
+  await page.waitForFunction(() => window.standIn.clicks.length >= 5)
+  await page.evaluate(() => {
+    const { clicks, play } = window.standIn
+    const downbeat = (clicks[4]?.time ?? 0) + 2
+    // G5, then A5 twice with no gap between.
+    play(784, downbeat, downbeat + 0.5)
+    play(880, downbeat + 0.5, downbeat + 1)
+    play(880, downbeat + 1, downbeat + 1.9)
+  })
+  await page.locator('.playhead').waitFor()
+  await page.waitForTimeout(4300)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Played'), 0), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+    ['A5', 'half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test("with a sound that drowns the delay's clicks, the take says so and goes on", async () => {
+  const { page, errors } = await openApp(tonePlayingA5)
+  await newRecorderScore(page, 'Drowned')
+  await startFromMicrophone(page)
   await page.getByText('Measuring how late the microphone').waitFor()
   // A steady tone drowns the test's clicks, as headphones would.
   await page.getByText("The microphone didn't hear the clicks").waitFor()
   await page.locator('.playhead').waitFor()
-  // The count of one measure, and the first measure and a little more.
-  await page.waitForTimeout(4600)
-  await page.getByRole('button', { name: 'Stop' }).click()
-  await page.getByRole('button', { name: 'Start' }).waitFor()
-  assert.deepEqual(namesAndLengths(await savedScore(page, 'Sung'), 0), [
-    ['A5', 'whole'],
-  ])
   assert.deepEqual(errors, [])
 })

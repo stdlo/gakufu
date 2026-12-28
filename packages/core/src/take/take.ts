@@ -42,18 +42,41 @@ const DIVISIONS: Record<TakeGrid, number[]> = {
 }
 
 // The take's notes with their times in ticks. One struck a moment before
-// the first beat is on it, and one let go before it is not in the take.
-function inTicks({ notes, tempo }: Take): MidiNote[] {
+// the first beat, nearer to it than to the place before, is on it. Any
+// other struck during the count is not in the take, however long it is
+// held.
+function inTicks({ notes, tempo, grid }: Take): MidiNote[] {
   const perSecond = ticksPerSecond(tempo)
+  const step = TICKS_PER_QUARTER / Math.max(...DIVISIONS[grid])
   return notes
-    .filter(
-      ({ midi, start, end }) => midi >= LOWEST_MIDI && end > 0 && end > start,
-    )
     .map(({ midi, start, end }) => ({
       midi,
-      start: Math.max(0, start) * perSecond,
+      start: start * perSecond,
       end: end * perSecond,
     }))
+    .filter(
+      ({ midi, start, end }) =>
+        midi >= LOWEST_MIDI && start >= -step / 2 && end > Math.max(0, start),
+    )
+    .map((note) => ({ ...note, start: Math.max(0, note.start) }))
+}
+
+// The notes of one line, which has one at a time: of those moved to the
+// same place, the one that was played longest.
+function oneAtEachPlace(
+  played: MidiNote[],
+  placed: PlacedNote[],
+): PlacedNote[] {
+  const longest = new Map<number, { note: PlacedNote; length: number }>()
+  placed.forEach((note, index) => {
+    const { start = 0, end = 0 } = played[index] ?? {}
+    const length = end - start
+    const known = longest.get(note.start)
+    if (!known || length > known.length) {
+      longest.set(note.start, { note, length })
+    }
+  })
+  return [...longest.values()].map(({ note }) => note)
 }
 
 function lastEnd(notes: { end: number }[]): number {
@@ -84,6 +107,7 @@ function writeStaves(
   take: Take,
   at: Omit<VoiceRef, 'staff'>,
   staves: { staff: number; notes: MidiNote[] }[],
+  isLine = false,
 ): Score {
   const played = staves.flatMap(({ notes }) => notes)
   if (played.length === 0) return score
@@ -91,10 +115,13 @@ function writeStaves(
   // less than a quarter.
   const laid = takeBars(score, at.measure, lastEnd(played) + TICKS_PER_QUARTER)
   const placing = { divisions: DIVISIONS[take.grid], endsAreExact: false }
-  const placed = staves.map(({ staff, notes }) => ({
-    staff,
-    notes: onOneKeyboard(placeNotes(notes, laid, placing)),
-  }))
+  const placed = staves.map(({ staff, notes }) => {
+    const moved = placeNotes(notes, laid, placing)
+    return {
+      staff,
+      notes: onOneKeyboard(isLine ? oneAtEachPlace(notes, moved) : moved),
+    }
+  })
   const end = lastEnd(placed.flatMap(({ notes }) => notes))
   const bars = laid.slice(0, barAt(laid, end - 1) + 1)
   const missing = at.measure + bars.length - score.measures.length
@@ -117,6 +144,13 @@ export function writeTake(score: Score, take: Take, at: VoiceRef): Score {
   return writeStaves(score, take, at, [
     { staff: at.staff, notes: inTicks(take) },
   ])
+}
+
+// Writes a take of one line, which has no chords: where the grid brings
+// two notes together, the longer is written.
+export function writeLine(score: Score, take: Take, at: VoiceRef): Score {
+  const staves = [{ staff: at.staff, notes: inTicks(take) }]
+  return writeStaves(score, take, at, staves, true)
 }
 
 // Writes a take played with both hands into the two staves of a piano

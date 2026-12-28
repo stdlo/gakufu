@@ -8,16 +8,15 @@ import {
   hearingRange,
   LineTracker,
   LONGEST_DELAY_SECONDS,
-  measureTicks,
   takeBars,
-  takeBeats,
+  takeClick,
   takePlace,
   ticksPerSecond,
   type Cursor,
   type PlayedNote,
   type TakeGrid,
 } from '@gakufu/core'
-import { audioOutput, Click, type ClickBeat } from '@gakufu/playback'
+import { audioOutput, Click } from '@gakufu/playback'
 import { refuseWhileViewing, toggleEntry, type Editor } from './editor.ts'
 import { playNote } from './entry.ts'
 import {
@@ -369,19 +368,12 @@ async function runTake(choices: PlayInChoices, ear: Ear): Promise<void> {
   const at = takeStart(base)
   const { tempo, grid } = choices
   const perSecond = ticksPerSecond(tempo)
-  const [first] = takeBars(base.score, at.measure, 0)
-  if (!first) return
-  const counted = (choices.countIn * measureTicks(first.time)) / perSecond
-  const beats = (from: number, to: number): ClickBeat[] =>
-    takeBeats(
-      takeBars(base.score, at.measure, to * perSecond),
-      choices.countIn,
-      from * perSecond,
-      to * perSecond,
-    )
-      .filter(({ tick }) => choices.clickThrough || tick < 0)
-      .map(({ tick, isDownbeat }) => ({ time: tick / perSecond, isDownbeat }))
-  const downbeat = await click.start(beats, -counted)
+  const { start, between } = takeClick(base.score, at.measure, choices)
+  const downbeat = await click.start(
+    (from, to) =>
+      between(from, to).filter(({ time }) => choices.clickThrough || time < 0),
+    start,
+  )
   const written = (): Editor => {
     const notes = ear
       .notes(context.currentTime)

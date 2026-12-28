@@ -3,11 +3,8 @@
 // burst of noise and not a tone, so a microphone that hears it from the
 // speakers during a take has no pitch to take for a note.
 
+import type { ClickBeat } from '@gakufu/core'
 import { audioOutput, type Output } from './output.ts'
-
-// A click, in seconds from the downbeat of the take's first measure. The
-// measures counted in come before it, at times below zero.
-export type ClickBeat = { time: number; isDownbeat: boolean }
 
 // Clicks go to the audio clock this many seconds ahead, as a player's
 // notes do, and for the same reason.

@@ -6,10 +6,11 @@ import {
   setPickup,
   setRecorderSize,
   takeBars,
-  takeBeats,
+  takeClick,
   takePlace,
   TICKS_PER_QUARTER,
   writeEvents,
+  writeLine,
   writeTake,
   writeTwoHands,
   type Event,
@@ -185,6 +186,17 @@ describe('a take goes in from the measure it starts in', () => {
     ])
   })
 
+  test('a note struck earlier in the count is left out, though it is held into the first beat', () => {
+    const notes = [
+      { midi: B5, start: -0.5, end: 0.02 },
+      { midi: C5, start: 0.03, end: 2 },
+    ]
+    const take = { notes, tempo: 120, grid: 'eighth' as const }
+    assert.deepEqual(written(writeTake(altoScore(1), take, FIRST)), [
+      [['C5 whole']],
+    ])
+  })
+
   test('measures are added when it runs past the last one', () => {
     const notes = [
       { midi: C5, start: 0, end: 2 },
@@ -268,6 +280,31 @@ describe('a take goes in from the measure it starts in', () => {
   })
 })
 
+describe('a take of one line has one note at each place', () => {
+  // Two sixteenths and an eighth, and an A cut short by a slip at its
+  // start, on a grid of eighths.
+  const notes = [
+    { midi: C5, start: 0, end: 0.1 },
+    { midi: D5, start: 0.1, end: 0.24 },
+    { midi: E5, start: 0.25, end: 0.5 },
+    { midi: B5, start: 0.5, end: 0.57 },
+    { midi: A5, start: 0.57, end: 1 },
+  ]
+  const take = { notes, tempo: 120, grid: 'eighth' as const }
+
+  test('the longest played there', () => {
+    assert.deepEqual(written(writeLine(altoScore(1), take, FIRST)), [
+      [['D5 eighth', 'E5 eighth', 'A5 quarter', 'rest half']],
+    ])
+  })
+
+  test('while from a keyboard they are a chord', () => {
+    assert.deepEqual(written(writeTake(altoScore(1), take, FIRST)), [
+      [['C5+D5 eighth', 'E5 eighth', 'A5+B5 quarter', 'rest half']],
+    ])
+  })
+})
+
 describe('a take played with both hands is split between the staves of a piano', () => {
   const notes = [
     { midi: 48, start: 0, end: 2 },
@@ -307,34 +344,70 @@ describe('a take played with both hands is split between the staves of a piano',
 const QUARTER = TICKS_PER_QUARTER
 
 describe('the click of a take', () => {
+  // At 120 a quarter lasts half a second.
+  const AT_120 = { tempo: 120, countIn: 1 }
+
   test('counts whole measures in before the first, a beat at a time', () => {
-    const bars = takeBars(emptyScore('piano', 2), 0, 8 * QUARTER)
-    assert.deepEqual(takeBeats(bars, 1, -4 * QUARTER, 6 * QUARTER), [
-      { tick: -4 * QUARTER, isDownbeat: true },
-      { tick: -3 * QUARTER, isDownbeat: false },
-      { tick: -2 * QUARTER, isDownbeat: false },
-      { tick: -1 * QUARTER, isDownbeat: false },
-      { tick: 0, isDownbeat: true },
-      { tick: 1 * QUARTER, isDownbeat: false },
-      { tick: 2 * QUARTER, isDownbeat: false },
-      { tick: 3 * QUARTER, isDownbeat: false },
-      { tick: 4 * QUARTER, isDownbeat: true },
-      { tick: 5 * QUARTER, isDownbeat: false },
+    const { start, between } = takeClick(emptyScore('piano', 2), 0, AT_120)
+    assert.equal(start, -2)
+    assert.deepEqual(between(start, 3), [
+      { time: -2, isDownbeat: true },
+      { time: -1.5, isDownbeat: false },
+      { time: -1, isDownbeat: false },
+      { time: -0.5, isDownbeat: false },
+      { time: 0, isDownbeat: true },
+      { time: 0.5, isDownbeat: false },
+      { time: 1, isDownbeat: false },
+      { time: 1.5, isDownbeat: false },
+      { time: 2, isDownbeat: true },
+      { time: 2.5, isDownbeat: false },
     ])
   })
 
   test('has two beats to a measure of six-eight, counted in for two measures', () => {
     const score = emptyScore('piano', 1, { beats: 6, beatType: 8 })
-    const bars = takeBars(score, 0, 3 * QUARTER)
-    assert.deepEqual(takeBeats(bars, 2, -6 * QUARTER, 3 * QUARTER), [
-      { tick: -6 * QUARTER, isDownbeat: true },
-      { tick: -4.5 * QUARTER, isDownbeat: false },
-      { tick: -3 * QUARTER, isDownbeat: true },
-      { tick: -1.5 * QUARTER, isDownbeat: false },
-      { tick: 0, isDownbeat: true },
-      { tick: 1.5 * QUARTER, isDownbeat: false },
+    const { start, between } = takeClick(score, 0, { tempo: 120, countIn: 2 })
+    assert.equal(start, -3)
+    assert.deepEqual(between(start, 1.5), [
+      { time: -3, isDownbeat: true },
+      { time: -2.25, isDownbeat: false },
+      { time: -1.5, isDownbeat: true },
+      { time: -0.75, isDownbeat: false },
+      { time: 0, isDownbeat: true },
+      { time: 0.75, isDownbeat: false },
     ])
   })
+
+  // Beats in a measure of each time signature.
+  const TIMES: [TimeSignature, number][] = [
+    [{ beats: 2, beatType: 4 }, 2],
+    [{ beats: 3, beatType: 4 }, 3],
+    [{ beats: 4, beatType: 4 }, 4],
+    [{ beats: 6, beatType: 8 }, 2],
+    [{ beats: 9, beatType: 8 }, 3],
+  ]
+  for (const [time, beats] of TIMES) {
+    test(`has every beat of the count and the measure after it in ${time.beats}/${time.beatType}, at every tempo, the first accented`, () => {
+      const score = emptyScore('piano', 2, time)
+      const accents = Array.from({ length: beats }, (_, beat) => beat === 0)
+      for (let tempo = 30; tempo <= 240; tempo += 1) {
+        const { start, between } = takeClick(score, 0, { tempo, countIn: 1 })
+        // Asked for a tenth of a second at a time, as it is played.
+        const clicks = []
+        let from = start
+        while (from < -start - 0.05) {
+          const to = Math.min(from + 0.1, -start - 0.05)
+          clicks.push(...between(from, to))
+          from = to
+        }
+        assert.deepEqual(
+          clicks.map(({ isDownbeat }) => isDownbeat),
+          [...accents, ...accents],
+          `at ${tempo}`,
+        )
+      }
+    })
+  }
 
   test('follows the time of each measure, and past the last goes on in its time', () => {
     const score = emptyScore('piano', 2)
@@ -352,20 +425,36 @@ describe('the click of a take', () => {
     ])
   })
 
-  test('counts a whole measure in before a pickup, whose own beat is no downbeat', () => {
-    const upbeat = writeTake(
-      altoScore(2),
-      { notes: [{ midi: C5, start: 0, end: 0.5 }], tempo: 120, grid: 'eighth' },
-      FIRST,
-    )
-    const bars = takeBars(setPickup(upbeat, 0, true), 0, 2 * QUARTER)
-    assert.deepEqual(takeBeats(bars, 1, -4 * QUARTER, 2 * QUARTER), [
-      { tick: -4 * QUARTER, isDownbeat: true },
-      { tick: -3 * QUARTER, isDownbeat: false },
-      { tick: -2 * QUARTER, isDownbeat: false },
-      { tick: -1 * QUARTER, isDownbeat: false },
-      { tick: 0, isDownbeat: false },
-      { tick: 1 * QUARTER, isDownbeat: true },
+  // A score that starts with a pickup of some quarters.
+  function withPickup(quarters: number): Score {
+    const notes = [{ midi: C5, start: 0, end: quarters / 2 }]
+    const take = { notes, tempo: 120, grid: 'eighth' as const }
+    const upbeat = writeTake(altoScore(2), take, FIRST)
+    return setPickup(upbeat, 0, true)
+  }
+
+  test('leads up to a pickup of one beat with three, and the pickup is the fourth', () => {
+    const { start, between } = takeClick(withPickup(1), 0, AT_120)
+    assert.equal(start, -1.5)
+    assert.deepEqual(between(start, 1), [
+      { time: -1.5, isDownbeat: true },
+      { time: -1, isDownbeat: false },
+      { time: -0.5, isDownbeat: false },
+      { time: 0, isDownbeat: false },
+      { time: 0.5, isDownbeat: true },
+    ])
+  })
+
+  test('counts a measure more before a pickup that leaves less than half of one', () => {
+    const { start, between } = takeClick(withPickup(3), 0, AT_120)
+    assert.equal(start, -2.5)
+    assert.deepEqual(between(start, 0.5), [
+      { time: -2.5, isDownbeat: true },
+      { time: -2, isDownbeat: false },
+      { time: -1.5, isDownbeat: false },
+      { time: -1, isDownbeat: false },
+      { time: -0.5, isDownbeat: true },
+      { time: 0, isDownbeat: false },
     ])
   })
 

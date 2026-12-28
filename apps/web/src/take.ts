@@ -2,6 +2,7 @@
 
 import {
   cursorAt,
+  writeLine,
   writeTake,
   writeTwoHands,
   type Take,
@@ -33,10 +34,9 @@ export function withTake(
 ): Editor {
   const at = takeStart(editor)
   const staves = editor.score.parts[at.part]?.staves.length
+  const write = staves === 2 ? writeTwoHands : writeTake
   const written = attempt(() =>
-    isOneLine || staves !== 2
-      ? writeTake(editor.score, take, at)
-      : writeTwoHands(editor.score, take, at),
+    (isOneLine ? writeLine : write)(editor.score, take, at),
   )
   return written ? commit(editor, written, {}) : refuse(editor, DOES_NOT_FIT)
 }
