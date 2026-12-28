@@ -1306,3 +1306,33 @@ test('a fermata over a tied note stands over the tie', async () => {
   assert.equal(await held('A5/q'), 20)
   assert.equal(await held('A5/q~'), 28)
 })
+
+test("a guitar's fretting numbers for notes a second apart are parted, in one column", async () => {
+  const chords = written([['E4+F4/h C4+D4+G4/h']], { instrument: 'guitar' })
+  const score = fingered(chords, UPPER, [
+    ['0', '1'],
+    ['1', '2', '3'],
+  ])
+  const [system = []] = await draw(score)
+  const [staff] = staffLines(system).map(edgesOf)
+  assert.ok(staff)
+  const numbers = marksIn(system, 'notehead').filter(({ text }) =>
+    /^\d$/.test(text),
+  )
+  // How far the middle of each number is under the top line. The E is on the
+  // top space and the F on the top line, a half space apart: the numbers are a
+  // space apart about the middle of the two. The C and D are the same, and the
+  // G over them is far enough away to have its number level with it.
+  assert.deepEqual(
+    numbers.map(({ text, y }) => [text, y - 4.5 - staff.top]),
+    [
+      ['0', 7.5],
+      ['1', -2.5],
+      ['1', 17.5],
+      ['2', 7.5],
+      ['3', -5],
+    ],
+  )
+  const columns = new Set(numbers.map(({ x }) => Math.round(x)))
+  assert.equal(columns.size, 2)
+})
