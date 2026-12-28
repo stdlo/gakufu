@@ -75,7 +75,7 @@ export function PasteTab(props: {
         const form = new FormData(event.currentTarget)
         void make(String(form.get('tab')), String(form.get('title')).trim(), {
           shapes: form.get('chords') === 'strummed' ? chordShapes : undefined,
-          fillsPhrases: form.get('three') === 'four',
+          fillsPhrases: form.get('held') === 'two',
         })
       }}
     >
@@ -115,15 +115,15 @@ export function PasteTab(props: {
         </div>
       </fieldset>
       <fieldset>
-        <legend>A line of three chords lasts</legend>
+        <legend>The last of three chords on a line lasts</legend>
         <div className="segmented">
           <label>
-            <input type="radio" name="three" value="four" defaultChecked />
-            <span>Four measures</span>
+            <input type="radio" name="held" value="two" defaultChecked />
+            <span>Two measures</span>
           </label>
           <label>
-            <input type="radio" name="three" value="written" />
-            <span>As written</span>
+            <input type="radio" name="held" value="one" />
+            <span>One, as written</span>
           </label>
         </div>
       </fieldset>

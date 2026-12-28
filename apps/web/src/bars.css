@@ -341,6 +341,10 @@
   align-self: center;
 }
 
+.report div > p {
+  margin: var(--space-6) 0;
+}
+
 .report summary {
   min-height: var(--control);
   align-content: center;

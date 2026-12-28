@@ -1989,9 +1989,21 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
   assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
+  // The guess is in plain sight, and the measure it added is tinted until it
+  // is passed.
   const report = page.getByLabel('Import report')
-  await report.locator('summary').click()
-  await report.getByText('which adds 1 and makes 4').waitFor()
+  await report
+    .getByText('1 measure is added to the 3 as written, which makes 4')
+    .waitFor()
+  const tinted = page.locator('.overlay .unsure')
+  assert.equal(await tinted.count(), 1)
+  await page.keyboard.press('F8')
+  await page.getByText('Measure 4 of 4').waitFor()
+  await page.keyboard.press('e')
+  await page.keyboard.press('Enter')
+  await tinted.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('^')
 
   // The panel names the chord as the sheet does, with the sheet's shape first.
   const fingering = page.getByRole('button', { name: 'Fingering' })
@@ -2029,6 +2041,7 @@ test('a chord sheet can open as chord names and words over rests, in as many mea
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
   await report.getByText('rests stand where it would be').waitFor()
+  assert.equal(await page.locator('.overlay .unsure').count(), 0)
   assert.deepEqual(errors, [])
 })
 
