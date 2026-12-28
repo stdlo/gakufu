@@ -882,6 +882,60 @@ test('measures are listed by their numbers, those in a row as a span', () => {
   assert.equal(measureList([0], numbers), 'the pickup measure')
 })
 
+// A score of three measures. In the first a second voice has the notes and
+// the first only rests, in the third the two take turns.
+function untidy(): Editor {
+  const half = (editor: Editor) => setBase(toggleNotes(editor), 'half')
+  const first = type(setVoice(half(blank(3)), 1), 'G', 'A')
+  const third = type(half(select(toNormal(first), eventOf(2, 0))), 'C')
+  const second = setVoice(select(third, eventOf(2, 1)), 1)
+  return toNormal(type(setBase(second, 'half'), 'E'))
+}
+
+function voicesOf(editor: Editor): (number | undefined)[] {
+  const measures = editor.score.parts[0]?.staves[0]?.measures ?? []
+  return measures.map(({ voices }) => voices.length)
+}
+
+function tidied(editor: Editor): Editor {
+  const command = COMMANDS.find(({ title }) => title.startsWith('Tidy'))
+  return command?.edit?.(editor, '') ?? editor
+}
+
+test('tidying the voices is one step over the score, says what it did, and keeps the note selected', () => {
+  const editor = untidy()
+  assert.deepEqual(voicesOf(editor), [2, 1, 2])
+  assert.equal(editor.selection?.head.voice, 1)
+  const tidy = tidied(editor)
+  assert.deepEqual(voicesOf(tidy), [1, 1, 1])
+  assert.deepEqual(written(tidy.score, 0), ['G4:half', 'A4:half'])
+  assert.deepEqual(written(tidy.score, 2), ['C5:half', 'E5:half'])
+  assert.equal(tidy.notice, 'One voice now in measures 1 and 3.')
+  assert.deepEqual(tidy.selection?.head, eventOf(2, 1))
+  assert.equal(undo(tidy).score, editor.score)
+  const again = tidied(tidy)
+  assert.equal(again.score, tidy.score)
+  assert.equal(again.notice, 'No voices here to tidy.')
+})
+
+test('tidying the voices of selected measures leaves the others', () => {
+  const start = select(untidy(), eventOf(0, 0))
+  assert.deepEqual(voicesOf(tidied(keyed(start, 'm'))), [1, 1, 2])
+  const here = tidied(keyed(start, 'm', 'l'))
+  assert.equal(here.notice, 'No voices here to tidy.')
+})
+
+test('tidying puts the upper voice first, and the selected note stays selected', () => {
+  const lower = type(setBase(toggleNotes(blank()), 'whole'), 'C')
+  const both = setVoice(select(lower, eventOf(0, 0)), 1)
+  const editor = pitchOctave(toNormal(type(setBase(both, 'whole'), 'G')), 1)
+  const tidy = tidied(editor)
+  assert.equal(tidy.notice, 'The upper voice is now the first in measure 1.')
+  assert.ok(tidy.selection)
+  assert.equal(tidy.selection.head.voice, 0)
+  assert.equal(eventAt(tidy.score, tidy.selection.head).notes[0]?.step, 'G')
+})
+
 test('a note cut by a barline moves whole, and stays tied', () => {
   let editor = type(toggleNotes(blank()), 'G', 'G', 'G')
   editor = type(setBase(editor, 'half'), 'A')
