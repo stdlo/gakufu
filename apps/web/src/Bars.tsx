@@ -33,6 +33,8 @@ export function TopBar(props: {
   run: Run
   playing: boolean
   sidePanel: boolean
+  // Whether the command list is open.
+  listing: boolean
 }) {
   // The speed the slider shows. Each score opens at its own tempo.
   const [speed, setSpeedShown] = useState(1)
@@ -74,7 +76,6 @@ export function TopBar(props: {
           <span>Edit</span>
         </button>
       </div>
-      <span className="gap" />
       <Tool
         id="play"
         run={run}
@@ -117,7 +118,13 @@ export function TopBar(props: {
       >
         <Icon name="sliders" />
       </Opener>
-      <Tool id="palette" run={run} icon="search" text="Commands" />
+      <Tool
+        id="palette"
+        run={run}
+        icon="search"
+        text="Commands"
+        opened={props.listing}
+      />
     </header>
   )
 }
@@ -126,7 +133,11 @@ export function TopBar(props: {
 // one place, whatever the mode: first those that work in every mode, then
 // the length of the next note and the marks a note can carry, which some
 // modes dim.
-export function EditBar(props: { run: Run }) {
+export function EditBar(props: {
+  run: Run
+  // Whether the typed line is open.
+  lining: boolean
+}) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
   const stacking = useEditor(
@@ -176,7 +187,7 @@ export function EditBar(props: { run: Run }) {
       </div>
       <div className="group always">
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
-        <Tool id="line" run={run} text="Line" />
+        <Tool id="line" run={run} text="Line" opened={props.lining} />
         <Opener
           popover="transpose"
           className="tool"

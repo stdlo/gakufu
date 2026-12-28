@@ -116,6 +116,7 @@
 - A slur or a tie with no note to go to is refused with why, where it drew a curve into the air or did nothing.
 - What a button opens stands under it, one at a time, with a heading and Close, and Escape gives the keyboard back to the button. New score, Import PDF, and Paste a tab open that way too, where they stacked up in the page, and what was typed in them is still there when they are opened again.
 - Transpose and Play in stay open while the score under them is worked on, and leave it its keys.
+- Line and Commands look pressed while what they open is open, and the top bar's buttons stand in one place whatever the length of the title.
 - `Tab` goes round inside what has opened over the page, and closes a score's menu.
 - Opening Options or Transpose no longer ends a take or step entry.
 - Why a file was not opened is said in the popover it was asked for in, where it was hidden under it.

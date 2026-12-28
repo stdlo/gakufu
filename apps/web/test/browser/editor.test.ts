@@ -1124,6 +1124,39 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
   assert.deepEqual(errors, [])
 })
 
+test('the top bar has its buttons in one place whatever the title, and one that opened something looks pressed', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const places: number[][] = []
+  for (const title of ['A', 'A title too long for the room that a title has']) {
+    await newRecorderScore(page, title)
+    places.push(
+      await page
+        .locator('.bar.top :is(button, input)')
+        .evaluateAll((all) =>
+          all.map((one) => one.getBoundingClientRect().left),
+        ),
+    )
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+  }
+  assert.equal(places[0]?.length, 7)
+  assert.deepEqual(places[0], places[1])
+
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  for (const [name, opened] of [
+    ['Commands', '.palette'],
+    ['Line', '.typed-line'],
+  ] as const) {
+    await openFrom(page, name)
+    await page.locator(opened).waitFor()
+    // Pressed again, it closes what it opened.
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.locator(opened).waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a tool keeps its place in the editing bar in every mode, and one the mode does not offer says where it works', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1024, height: 800 })

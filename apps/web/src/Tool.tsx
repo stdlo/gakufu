@@ -48,6 +48,8 @@ export function Tool(props: {
   symbol?: string
   label?: string
   pressed?: boolean
+  // For a tool that opens something: whether that is open.
+  opened?: boolean
   disabled?: boolean
 }) {
   const command = commandById(props.id)
@@ -59,6 +61,7 @@ export function Tool(props: {
         .join(' ')}
       aria-label={props.text ? undefined : (props.label ?? command.title)}
       aria-pressed={props.pressed && offered}
+      aria-expanded={props.opened}
       aria-disabled={offered ? undefined : true}
       disabled={props.disabled}
       title={hint(command, offered)}

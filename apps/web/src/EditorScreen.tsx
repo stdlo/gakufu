@@ -259,8 +259,13 @@ export function EditorScreen(props: {
 
   return (
     <div className="editor" data-mode={mode}>
-      <TopBar run={run} playing={playing} sidePanel={sidePanel} />
-      {mode !== 'view' && <EditBar run={run} />}
+      <TopBar
+        run={run}
+        playing={playing}
+        sidePanel={sidePanel}
+        listing={palette !== undefined}
+      />
+      {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">

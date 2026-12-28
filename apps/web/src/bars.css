@@ -77,14 +77,14 @@
   align-items: baseline;
   gap: var(--space-8);
   margin: 0 var(--space-8) 0 var(--space-2);
-  max-width: 34ch;
   overflow: hidden;
   white-space: nowrap;
 }
 
-/* The title gives way before the controls do. */
+/* The title has the same room however long it is, so the controls after it
+   keep their place, and it gives way before they do. */
 .bar > .score-name {
-  flex: 0 1 auto;
+  flex: 0 1 34ch;
   min-width: 0;
 }
 

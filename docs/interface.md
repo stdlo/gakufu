@@ -21,7 +21,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Every button, field, and tool is `--control` high, which is 44 under a finger, and one with only an icon is square.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
 - The primary button, filled with the colour, finishes a form or begins a score. A form has one.
-- What is pressed or chosen, and a button whose popover is open, has the tint, with its words in ink.
+- What is pressed or chosen, and a button while what it opens is open, has the tint, with its words in ink.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
 
 ## Colour
@@ -29,7 +29,9 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, and what is playing. `--warn` is for what is wrong, and for nothing else.
 - A colour is a variable, never a value in a rule.
 
-## Tools in the editing bar
+## Tools in the bars
+
+- A tool of the top bar has one place, whatever the length of the score's title.
 
 - A tool has one place in every mode. One that the mode does not offer is dimmed where it stands.
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded.
