@@ -174,16 +174,27 @@ function commonestSize(systems: StringLine[][]): number {
   ).size
 }
 
+// Some pages are copied with a blank line after every line, which would part
+// every line of chords from its words.
+function withoutSpacing(lines: string[]): string[] {
+  const written = lines.filter(Boolean)
+  const isSpaced =
+    written.length > 1 &&
+    lines.every((line, index) => !line || !lines[index + 1])
+  return isSpaced ? written : lines
+}
+
 export function findSystems(text: string): TabText {
-  const lines = plainLines(text).map((line): Line => ({
+  const lines = withoutSpacing(plainLines(text)).map((line): Line => ({
     text: line,
     string: readString(line),
   }))
   const isSystem = (piece: StringLine[] | string) => typeof piece !== 'string'
   let pieces = splitLines(lines)
-  // Some pages are copied with a blank line after every line.
+  // Some have one only between the strings.
   if (!pieces.some(isSystem)) {
-    pieces = splitLines(lines.filter((line) => line.text))
+    const together = splitLines(lines.filter((line) => line.text))
+    if (together.some(isSystem)) pieces = together
   }
   const size = commonestSize(pieces.filter(isSystem))
   const systems: System[] = []

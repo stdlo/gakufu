@@ -115,7 +115,7 @@ export function timeBySpacing(
 
 // The onsets of a tab with no bar lines, whose systems follow one another. The
 // distance most of its notes are apart is taken as an eighth. A note stops at
-// the end of its measure.
+// the end of its measure, and the last one at the end of its row.
 export function timeWithoutBars(bars: TabBar[], sixteenths: number): Timed[] {
   const lead = Math.min(...bars.map(({ onsets }) => onsets[0]?.column ?? 0))
   let from = 0
@@ -135,13 +135,14 @@ export function timeWithoutBars(bars: TabBar[], sixteenths: number): Timed[] {
     previous = Math.max(previous + 1, Math.round((column * 2) / eighth))
     return previous
   })
+  const rowEnd = Math.max(previous + 1, Math.round((from * 2) / eighth))
   return placed.map(({ onset }, index) => {
     const place = places[index] ?? 0
     const barEnd = (Math.floor(place / sixteenths) + 1) * sixteenths
     return {
       onset,
       start: place * SIXTEENTH,
-      end: Math.min(places[index + 1] ?? barEnd, barEnd) * SIXTEENTH,
+      end: Math.min(places[index + 1] ?? rowEnd, barEnd) * SIXTEENTH,
     }
   })
 }

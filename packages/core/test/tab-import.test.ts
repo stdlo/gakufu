@@ -4,7 +4,7 @@ import {
   durationTicks,
   guitarStudy,
   holdsTab,
-  importTab,
+  importGuitarText,
   midiNumber,
   scoreFromFile,
   scoreToFile,
@@ -18,7 +18,9 @@ import {
 const CHORD_NAMES = ['A', 'Am', 'C', 'C/G', 'D', 'E', 'Em', 'F', 'F#m7', 'G']
 
 function read(text: string) {
-  return importTab(text, 'score', (name) => CHORD_NAMES.includes(name))
+  return importGuitarText(text, 'score', (name) =>
+    CHORD_NAMES.includes(name) ? [] : undefined,
+  )
 }
 
 type Played = {
@@ -583,17 +585,20 @@ function refusal(text: string): string {
 
 describe('text that is no tab is refused in words', () => {
   test('nothing at all, and words', () => {
-    assert.equal(refusal(' \n '), 'There is no text here. Paste a tab.')
+    assert.equal(
+      refusal(' \n '),
+      'There is no text here. Paste a tab, or words with chords over them.',
+    )
     assert.equal(
       refusal('Dear Sir'),
-      'There is no tab in this text. A tab has a line of dashes for each string, four lines or more together, with the frets on them.',
+      'There are no chords in this text. A chord sheet has chord names, such as G or Am7, on a line over the words or in brackets among them, and a tab has a line of dashes for each string.',
     )
   })
 
-  test('a chord sheet', () => {
+  test('a chord sheet is not refused', () => {
     assert.equal(
       refusal('[Verse]\nG          C      G\nAmazing grace, how sweet'),
-      'This is a chord sheet, words with chord names over them, and has no notes to put on a staff. Paste a tab, with a line for each string.',
+      'It was read.',
     )
   })
 
@@ -606,7 +611,7 @@ describe('text that is no tab is refused in words', () => {
 
   test('more than a tab can hold', () => {
     const dashes = '-'.repeat(100_000)
-    assert.match(refusal(dashes), /^There is no tab in this text/)
+    assert.match(refusal(dashes), /^There are no chords in this text/)
     assert.match(
       refusal(Array(6).fill(dashes).join('\n')),
       /^The text is too long/,

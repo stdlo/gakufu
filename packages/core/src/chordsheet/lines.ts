@@ -1,5 +1,6 @@
-// What each line of a chord sheet is: a line of chord names, words with
-// chords in brackets among them, words alone, or something about the song.
+// What each line of a chord sheet, or around a tab, is: a line of chord
+// names, words with chords in brackets among them, words alone, or something
+// about the song.
 
 import {
   chordLineIn,
@@ -37,6 +38,19 @@ export type SheetLine = {
     | 'words'
   // The chords of a line of the kind "chords".
   chords: ChordLine | undefined
+}
+
+// Whether a line is sung or played.
+export function isMusic({ kind }: SheetLine): boolean {
+  return kind === 'chords' || kind === 'inline' || kind === 'words'
+}
+
+// Whether a line has the name of a chord to play.
+export function hasChord({ kind, chords }: SheetLine): boolean {
+  return (
+    kind === 'inline' ||
+    chords?.marks.some((mark) => mark.kind === 'chord') === true
+  )
 }
 
 const REPEAT_COUNT = /(?<!\S)\(?(?:x\d{1,2}|\d{1,2}x)\)?(?!\S)/gi

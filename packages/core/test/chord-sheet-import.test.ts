@@ -3,9 +3,7 @@ import { describe, test } from 'node:test'
 import {
   durationTicks,
   holdsChordSheet,
-  importChordSheet,
   importGuitarText,
-  importTab,
   STANDARD_GUITAR_TUNING,
   TabError,
   TICKS_PER_QUARTER,
@@ -33,7 +31,7 @@ function chordTones(name: string): number[] | undefined {
 }
 
 function read(text: string) {
-  return importChordSheet(text, 'score', chordTones)
+  return importGuitarText(text, 'score', chordTones)
 }
 
 function eventsOf(score: Score): Event[][] {
@@ -729,11 +727,14 @@ Amazing grace, how sweet the sound
 `
 
   test('with rows of strings is read as a tab, its chord names over the frets', () => {
-    const { score, report } = importGuitarText(MIXED, 'score', chordTones)
-    assert.deepEqual(
-      { score, report },
-      importTab(MIXED, 'score', (name) => chordTones(name) !== undefined),
-    )
+    const { score } = read(MIXED)
+    assert.deepEqual(reported(MIXED), [
+      'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 8 in 1',
+      NO_TIME,
+      'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
+      'Section name "Verse": dropped 1 in 1',
+      'Lines of words, such as lyrics and comments: dropped 1 in 2',
+    ])
     assert.equal(score.parts[0]?.showTab, true)
     assert.deepEqual(
       eventsOf(score).map((events) =>
@@ -757,8 +758,9 @@ Amazing grace, how sweet the sound
   })
 
   test('with no strings is read as a chord sheet', () => {
-    const { score, report } = importGuitarText(SWING_LOW, 'score', chordTones)
-    assert.deepEqual({ score, report }, read(SWING_LOW))
+    const { score } = read(SWING_LOW)
+    assert.equal(score.parts[0]?.showTab, undefined)
+    assert.equal(score.measures.length, 5)
   })
 
   test('a chord sheet is told from other text, for a paste', () => {

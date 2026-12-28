@@ -1,12 +1,12 @@
-// What a chord sheet says of its song as a whole, in ChordPro directives
-// and in the lines before the music: its title, key, time, capo, and
-// tuning, and the names of its sections.
+// What the lines of a tab or a chord sheet say besides the music: the title,
+// key, time, capo, and tuning of the whole song, the names of its sections,
+// and what the score has no place for.
 
 import type { KeySignature, TimeSignature } from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import { parsePitchClass, SHARP_ORDER } from '../pitch.ts'
 import { tuningIn } from '../tab/tuning.ts'
-import { capoIn, sectionIn, timeIn, titleIn } from '../tab/words.ts'
+import { capoIn, lengthsIn, sectionIn, timeIn, titleIn } from '../tab/words.ts'
 import type { SheetLine } from './lines.ts'
 
 // Looked up with words of the text, so these are maps: a plain object
@@ -116,7 +116,7 @@ export function sectionOf(line: SheetLine): string | undefined {
 }
 
 // Tells of a directive that gives the score nothing.
-export function reportDirective(
+function reportDirective(
   line: SheetLine,
   measure: number,
   reporter: Reporter,
@@ -130,38 +130,79 @@ export function reportDirective(
   }
 }
 
-// What a line before the music says of the whole piece: its capo, time,
-// key, or tuning, or else its title, when it has none yet.
-function readHeading(
-  { kind, text: line }: SheetLine,
-  facts: Facts,
+// Tells of what a line has besides words and chords.
+export function reportAside(
+  line: SheetLine,
+  measure: number,
   reporter: Reporter,
 ): void {
+  const section = sectionOf(line)
+  if (section) reporter.dropped(`Section name "${section}"`, measure)
+  if (line.kind === 'directive') reportDirective(line, measure, reporter)
+  else if (line.kind === 'remark') {
+    reporter.dropped('Lines that are not sung, such as comments', measure)
+  } else if (line.kind === 'shape') {
+    reporter.dropped('Chord shapes, such as "x02210"', measure)
+  }
+  const { repeatSigns = 0, strays = 0 } = line.chords ?? {}
+  if (repeatSigns > 0) reporter.dropped('Repeat signs', measure, repeatSigns)
+  if (strays > 0) {
+    reporter.dropped(
+      'Words on a line of chords, such as "(hold)"',
+      measure,
+      strays,
+    )
+  }
+  if (line.repeatCounts > 0) {
+    reporter.dropped(
+      'Repeat counts, such as "x2": the music is written once',
+      measure,
+      line.repeatCounts,
+    )
+  }
+}
+
+// Tells of lines that are neither sung nor played, but for those that gave
+// the score something. `what` is what the lines of words among them are.
+export function reportUnsung(
+  lines: SheetLine[],
+  used: Set<SheetLine>,
+  what: string,
+  measure: number,
+  reporter: Reporter,
+): void {
+  for (const line of lines) {
+    if (used.has(line)) continue
+    reportAside(line, measure, reporter)
+    if (line.kind === 'words' || line.kind === 'fact') {
+      reporter.dropped(what, measure)
+    }
+  }
+}
+
+// Takes the capo, time, key, and tuning a line gives, and says whether it
+// gives one. The first line to say a thing is taken.
+function readFactsIn(line: string, strings: number, facts: Facts): boolean {
   const capo = capoIn(line)
   const time = timeIn(line)
   const [, keyName] = /^\s*key\b\s*(?:of\b|:)?(.*)$/i.exec(line) ?? []
   const key = keyName === undefined ? undefined : keyNamed(keyName)
-  const tuning = tuningIn(line, 6)
+  const tuning = tuningIn(line, strings)
   facts.capo ??= capo
   facts.time ??= time
   facts.key ??= key
   facts.tuning ??= tuning
-  if (capo || time || key || tuning) return
-  const title = facts.title || kind === 'fact' ? undefined : titleIn(line)
-  if (title) facts.title = title
-  else {
-    reporter.dropped('Lines of words before the music, such as the artist', 0)
-  }
+  return Boolean(capo || time || key || tuning)
 }
 
-// The facts of the whole piece: every directive that gives one, wherever it
-// stands, and the lines of words before the music, of which there are
-// `heading`.
+// The facts of the whole song from the lines that are neither sung nor
+// played, and which of those lines gave one. The title is looked for in the
+// heading, the lines before any music.
 export function readFacts(
-  lines: SheetLine[],
-  heading: number,
-  reporter: Reporter,
-): Facts {
+  heading: SheetLine[],
+  others: SheetLine[],
+  strings: number,
+): { facts: Facts; used: Set<SheetLine> } {
   const facts: Facts = {
     title: '',
     composer: undefined,
@@ -170,16 +211,25 @@ export function readFacts(
     key: undefined,
     tuning: undefined,
   }
-  lines.forEach((line, index) => {
+  const used = new Set<SheetLine>()
+  for (const line of [...heading, ...others]) {
     if (line.kind === 'directive') {
       const { name, value } = directiveIn(line.text)
       FACT_DIRECTIVES.get(name)?.(facts, value)
-    } else if (
-      (line.kind === 'words' || line.kind === 'fact') &&
-      index < heading
-    ) {
-      readHeading(line, facts, reporter)
+    } else if (line.kind === 'words' || line.kind === 'fact') {
+      if (readFactsIn(line.text, strings, facts)) used.add(line)
     }
-  })
-  return facts
+  }
+  const title = heading.find(
+    (line) =>
+      line.kind === 'words' &&
+      !used.has(line) &&
+      !lengthsIn(line.text) &&
+      titleIn(line.text),
+  )
+  if (title && !facts.title) {
+    facts.title = titleIn(title.text) ?? ''
+    used.add(title)
+  }
+  return { facts, used }
 }

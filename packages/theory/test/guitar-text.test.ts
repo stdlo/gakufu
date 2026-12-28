@@ -201,3 +201,204 @@ describe('chords in brackets', () => {
     ])
   })
 })
+
+describe('whole sheets', () => {
+  test('with a tuning, chord shapes, a capo, an intro of chords alone, and bar lines in the chorus', () => {
+    const sheet = [
+      'Down in the Valley',
+      'Traditional',
+      'Tuning: D A D G B E',
+      'Chords used:',
+      'G   320003',
+      'C   x32010',
+      'D7  xx0212',
+      'Capo: 2nd fret',
+      'Key: G',
+      '',
+      '[Intro]',
+      'G  D7  G',
+      '',
+      '[Verse 1]',
+      'G                          D7',
+      'Down in the valley, the valley so low',
+      '                                G',
+      'Hang your head over, hear the wind blow',
+      '',
+      '(Chorus)',
+      '| G           | D7        | %     |',
+      'Hear the wind blow, dear, hear it',
+      '',
+      'Instrumental:',
+      'G - C - D7 - G  (x2)',
+      '',
+      '[Verse 2]',
+      'G                D7',
+      'Roses love sunshine, violets love dew',
+      '             C  (hold)   G',
+      'Angels in heaven know I love you',
+    ]
+    const { score } = read(sheet.join('\n'))
+    assert.equal(score.title, 'Down in the Valley')
+    assert.equal(score.parts[0]?.capo, 2)
+    assert.equal(score.parts[0]?.showTab, undefined)
+    assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
+    assert.deepEqual(score.measures[0]?.key, { fifths: 1, mode: 'major' })
+    assert.deepEqual(measuresOf(score), [
+      '8 [G]',
+      '8 [D7]',
+      '8 [G]',
+      '1 [G] Down | 1 in | 1 the | 1 valley, | 4 the',
+      '2 [D7] valley | 2 so | 4 low',
+      '1 Hang | 1 your | 1 head | 1 over, | 1 hear | 1 the | 2',
+      '4 [G] wind | 4 blow',
+      '2 [G] Hear | 2 the | 4 wind',
+      '4 [D7] blow, | 4 dear,',
+      '4 [D7] hear | 4 it',
+      '8 [G]',
+      '8 [C]',
+      '8 [D7]',
+      '8 [G]',
+      '4 [G] Roses | 4 love',
+      '2 [D7] sunshine, | 2 violets | 2 love | 2 dew',
+      '4 Angels | 4 in',
+      '2 [C] heaven | 2 know | 4 I',
+      '4 [G] love | 4 you',
+    ])
+    assert.deepEqual(reported(...sheet).slice(2), [
+      'Time signature: the text gives none, so 4/4: changed 1 in 1',
+      'Lines of words before the music, such as the artist: dropped 2 in 1',
+      'Chord shapes, such as "x02210": dropped 3 in 1',
+      'Section name "Intro": dropped 1 in 1',
+      'Section name "Verse 1": dropped 1 in 4',
+      'Section name "Chorus": dropped 1 in 8',
+      '"%" signs, written out as the measure before: changed 1 in 8',
+      'Section name "Instrumental": dropped 1 in 11',
+      'Repeat counts, such as "x2": the music is written once: dropped 1 in 11',
+      'Section name "Verse 2": dropped 1 in 15',
+      'Words on a line of chords, such as "(hold)": dropped 1 in 17',
+    ])
+  })
+
+  const RIFF = [
+    'Am                  C',
+    'e|-----------------|-----------------|',
+    'B|-----1-------1---|-----1-------1---|',
+    'G|---2---2---2---2-|---0---0---0---0-|',
+    'D|-2-------2-------|-2-------2-------|',
+    'A|-0-------0-------|-3-------3-------|',
+    'E|-----------------|-----------------|',
+  ]
+  const RIFF_MEASURES = [
+    '1 [Am] 5/0 4/2 | 1 3/2 | 1 2/1 | 1 3/2 | 1 5/0 4/2 | 1 3/2 | 1 2/1 | 1 3/2',
+    '1 [C] 5/3 4/2 | 1 3/0 | 1 2/1 | 1 3/0 | 1 5/3 4/2 | 1 3/0 | 1 2/1 | 1 3/0',
+  ]
+
+  test('with a tab of the intro and two verses of words', () => {
+    const sheet = [
+      'Wayfaring Stranger',
+      'Capo 2',
+      '',
+      '[Intro]',
+      ...RIFF,
+      '(play twice)',
+      '',
+      '[Verse 1]',
+      'Am',
+      'I am a poor wayfaring stranger',
+      'Dm                  Am',
+      'Travelling through this world alone',
+      '',
+      '[Verse 2]',
+      'F                  C',
+      "I'm going there to see my father",
+      'F                  E',
+      "I'm going there no more to roam",
+    ]
+    const { score } = read(sheet.join('\n'))
+    assert.equal(score.title, 'Wayfaring Stranger')
+    assert.equal(score.parts[0]?.capo, 2)
+    assert.equal(score.parts[0]?.showTab, true)
+    // Over the capo the chords of A minor sound as those of B minor.
+    assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })
+    assert.deepEqual(measuresOf(score), [
+      ...RIFF_MEASURES,
+      '1 [Am] I | 1 am | 1 a | 1 poor | 1 wayfaring | 1 stranger | 2',
+      '4 [Dm] Travelling | 4 through',
+      '2 [Am] this | 2 world | 4 alone',
+      "2 [F] I'm | 2 going | 2 there | 2 to",
+      '2 [C] see | 2 my | 4 father',
+      "2 [F] I'm | 2 going | 2 there | 2 no",
+      '2 [E] more | 2 to | 4 roam',
+    ])
+    assert.deepEqual(reported(...sheet), [
+      'Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess: a measure for each chord, with its words spread evenly over it: changed 1 in 3',
+      'Melody: a chord sheet has none, so rests stand where it would be: changed 1 in 3',
+      'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 16 in 1',
+      'Time signature: the text gives none, so 4/4: changed 1 in 1',
+      'Key signature: the text gives none, so the one that fits the notes and the chords best: changed 1 in 1',
+      'Section name "Intro": dropped 1 in 1',
+      'Lines of words, such as lyrics and comments: dropped 1 in 2',
+      'Section name "Verse 1": dropped 1 in 3',
+      'Section name "Verse 2": dropped 1 in 6',
+    ])
+  })
+
+  test('with a tab between two verses, and right under one with no line between', () => {
+    const verse = ['G        C', 'Over the hills', 'D', 'and home']
+    const verseMeasures = [
+      '4 [G] Over | 4 the',
+      '8 [C] hills',
+      '4 [D] and | 4 home',
+    ]
+    assert.deepEqual(written(...verse, '', '[Riff]', ...RIFF, '', ...verse), [
+      ...verseMeasures,
+      ...RIFF_MEASURES,
+      ...verseMeasures,
+    ])
+    assert.deepEqual(written(...verse, ...RIFF), [
+      ...verseMeasures,
+      ...RIFF_MEASURES,
+    ])
+  })
+
+  test('of a tab with the words sung to it under its chords are that tab', () => {
+    const [chords = '', ...strings] = RIFF
+    const sheet = [chords, 'Over the hills', ...strings]
+    assert.deepEqual(written(...sheet), RIFF_MEASURES)
+    assert.deepEqual(reported(...sheet).slice(3), [
+      'Lines of words, such as lyrics and comments: dropped 1 in 1',
+    ])
+  })
+
+  test('with a blank line after every line are read the same', () => {
+    const sheet = ['[Verse]', 'G', 'Over', 'C', 'home', '[Riff]', ...RIFF]
+    const measures = ['8 [G] Over', '8 [C] home', ...RIFF_MEASURES]
+    assert.deepEqual(written(...sheet), measures)
+    assert.deepEqual(written(...sheet.flatMap((line) => [line, ''])), measures)
+  })
+
+  test('with a tab that has no bar lines fill its last measure with rests', () => {
+    const sheet = [
+      '[Riff]',
+      '------------',
+      '------------',
+      '------------',
+      '---------0--',
+      '---0--2-----',
+      '3-----------',
+      '',
+      '[Verse]',
+      'G',
+      'Over the hills',
+    ]
+    assert.deepEqual(written(...sheet), [
+      '1 6/3 | 1 5/0 | 1 5/2 | 1 4/0 | 4',
+      '2 [G] Over | 2 the | 4 hills',
+    ])
+    assert.ok(
+      reported(...sheet).includes(
+        'The last measure of a tab without bar lines, filled up with rests: changed 1 in 1',
+      ),
+    )
+  })
+})

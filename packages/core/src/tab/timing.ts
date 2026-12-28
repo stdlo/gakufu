@@ -14,9 +14,9 @@ import {
   timeWithoutBars,
   type Timed,
 } from './rhythm.ts'
-import type { System } from './systems.ts'
+import type { StringLine } from './systems.ts'
 
-function endsWithBar({ strings }: System): boolean {
+function endsWithBar({ strings }: { strings: StringLine[] }): boolean {
   const ended = strings.filter(({ body }) => body.endsWith('|'))
   return ended.length * 2 >= strings.length
 }
@@ -24,7 +24,7 @@ function endsWithBar({ strings }: System): boolean {
 // Whether a tab has no bar lines but at the ends of its rows, where they only
 // close the row when it is wider than a measure of thirty-seconds.
 export function isWithoutBars(
-  systems: System[],
+  systems: { strings: StringLine[] }[],
   bars: TabBar[],
   sixteenths: number,
 ): boolean {

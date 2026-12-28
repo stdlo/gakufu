@@ -1,127 +1,97 @@
-// What the words around a tab say, sorted into what the score takes from them
-// and what the report tells of.
+// What stands around a tab: the chord names and the letters for its rhythm
+// right over a system, and which of the lines between two systems tell of
+// them and which are a chord sheet.
 
-import type { TimeSignature } from '../model.ts'
-import type { Reporter } from '../musicxml/report.ts'
+import { sectionOf } from '../chordsheet/facts.ts'
+import { hasChord, isMusic, type SheetLine } from '../chordsheet/lines.ts'
 import type { TabBar } from './bars.ts'
-import { chordLineIn, chordsAbove } from './chordLine.ts'
+import { chordsAbove } from './chordLine.ts'
 import { areLettered } from './rhythm.ts'
-import type { System } from './systems.ts'
-import { tuningIn } from './tuning.ts'
-import {
-  capoIn,
-  lengthsIn,
-  sectionIn,
-  timeIn,
-  titleIn,
-  type Above,
-  type IsChordName,
-} from './words.ts'
+import { lengthsIn, type Above } from './words.ts'
 
-// What is written right over a system, and which of its lines that was.
+// What is written right over a system.
 export type Over = {
   chords: Above<string>[]
-  // Words among the chords.
-  strays: number
   letters: Above<number>[] | undefined
-  used: Set<string>
+  // The line the letters are on.
+  lettered: SheetLine | undefined
+  // The first of the lines before the system that is about it, as the
+  // section it is named for or a word on how to play it.
+  from: number
 }
 
-// Looks through the lines right over a system, the nearest first, up to a
-// blank one.
-export function readOver(
-  { above }: System,
-  bars: TabBar[],
-  isChordName: IsChordName,
-): Over {
-  const over: Over = {
-    chords: [],
-    strays: 0,
-    letters: undefined,
-    used: new Set(),
-  }
-  const last = above.findLastIndex((line) => line.trim())
-  const blank = above.findLastIndex((line, at) => at < last && !line.trim())
-  for (const line of above.slice(blank + 1, last + 1).toReversed()) {
-    const letters = over.letters ? undefined : lengthsIn(line)
-    if (letters && areLettered(bars, letters)) {
-      over.letters = letters
-      over.used.add(line)
-      continue
-    }
-    const found =
-      over.chords.length > 0 ? undefined : chordLineIn(line, isChordName)
-    if (found) {
-      over.chords = chordsAbove(found)
-      over.strays = found.strays
-      over.used.add(line)
-    }
-  }
-  return over
+function isEmpty(line: SheetLine): boolean {
+  return line.kind === 'blank' && line.section === undefined
 }
 
-type Facts = {
-  title: string
-  capo: number | undefined
-  time: TimeSignature | undefined
-  tuning: number[] | undefined
-  used: Set<string>
-}
-
-// What the words before and after the music say of the whole piece.
-export function readFacts(
-  before: string[],
-  after: string[],
-  strings: number,
-  isChordName: IsChordName,
-): Facts {
-  const facts: Facts = {
-    title: '',
-    capo: undefined,
-    time: undefined,
-    tuning: undefined,
-    used: new Set(),
-  }
-  for (const line of [...before, ...after]) {
-    const capo = capoIn(line)
-    const time = timeIn(line)
-    const tuning = tuningIn(line, strings)
-    facts.capo ??= capo
-    facts.time ??= time
-    facts.tuning ??= tuning
-    if (capo || time || tuning) facts.used.add(line)
-  }
-  const title = before.find(
-    (line) =>
-      !facts.used.has(line) &&
-      !sectionIn(line) &&
-      !chordLineIn(line, isChordName) &&
-      !lengthsIn(line) &&
-      titleIn(line),
+// Looks through the last lines before a system, up to a blank one or the
+// name of a section. A line of chords is the system's when nothing but
+// letters is between them, or when it is the only one and what is between
+// them is words sung to the tab. Any other is over words of its own.
+export function readOver(above: SheetLine[], bars: TabBar[]): Over {
+  const last = above.findLastIndex((line) => !isEmpty(line))
+  const start = Math.max(
+    above.findLastIndex((line) => sectionOf(line) !== undefined),
+    above.findLastIndex((line, at) => at < last && isEmpty(line)) + 1,
   )
-  if (title) {
-    facts.title = titleIn(title) ?? ''
-    facts.used.add(title)
+  const lines = above.slice(start, last + 1)
+  const isRightOver = last === above.length - 1
+
+  const lettered = lines.findLast((line) => {
+    const letters = lengthsIn(line.text)
+    return letters && areLettered(bars, letters)
+  })
+  const unlettered = lines.filter((line) => line !== lettered)
+  const chordLines = unlettered.filter(hasChord)
+  const nearest = chordLines.at(-1)
+  const isTheirs =
+    nearest?.chords !== undefined &&
+    (nearest === unlettered.at(-1) || (isRightOver && chordLines.length === 1))
+
+  const isAllTheirs = isTheirs
+    ? chordLines.length === 1
+    : chordLines.length === 0 && isRightOver
+  const firstTheirs = above.findIndex(
+    (line) => line === lettered || (isTheirs && line === nearest),
+  )
+  let from = firstTheirs === -1 ? above.length : firstTheirs
+  if (isAllTheirs) from = start
+  // A section with no chords before the system is the system's.
+  const section = above.findLastIndex(
+    (line, at) => at <= from && sectionOf(line) !== undefined,
+  )
+  if (section !== -1 && !above.slice(section, from).some(hasChord)) {
+    from = section
   }
-  return facts
+  return {
+    chords: isTheirs && nearest.chords ? chordsAbove(nearest.chords) : [],
+    letters: lettered && lengthsIn(lettered.text),
+    lettered,
+    from,
+  }
 }
 
-// Tells of the words around the music that the score has no place for.
-export function reportWords(
-  lines: string[],
-  used: Set<string>[],
-  bar: number,
-  isChordName: IsChordName,
-  reporter: Reporter,
-): void {
-  for (const line of lines) {
-    if (!line.trim() || used.some((those) => those.has(line))) continue
-    const section = sectionIn(line)
-    if (section) reporter.dropped(`Section name "${section}"`, bar)
-    else if (chordLineIn(line, isChordName)) {
-      reporter.dropped('Lines of chord names that are not over a tab', bar)
-    } else {
-      reporter.dropped('Lines of words, such as lyrics and comments', bar)
-    }
-  }
+// The lines between two systems, before the first, or after the last.
+export type Gap = {
+  // Up to the first name of a section or line of chords: about the system
+  // before, or the song's heading.
+  before: SheetLine[]
+  sheet: SheetLine[]
+  // About the system after.
+  after: SheetLine[]
+}
+
+export function splitGap(lines: SheetLine[], from: number): Gap {
+  const first = lines.findIndex(
+    (line) => sectionOf(line) !== undefined || hasChord(line),
+  )
+  const lead = first === -1 ? lines.length : first
+  const sheet = lines.slice(lead, Math.max(lead, from))
+  return sheet.some(isMusic)
+    ? {
+        before: lines.slice(0, lead),
+        sheet,
+        after: lines.slice(lead + sheet.length),
+      }
+    : { before: lines.slice(0, lead), sheet: [], after: lines.slice(lead) }
 }
