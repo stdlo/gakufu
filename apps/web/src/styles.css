@@ -251,6 +251,7 @@ button[aria-pressed='true'] {
 .detail,
 .status,
 .options legend,
+.play-in .field > span,
 .speed span,
 .row-note {
   font-family: var(--small-font);
@@ -260,7 +261,8 @@ button[aria-pressed='true'] {
 
 /* Capitals of one width run wider and look larger than the same words
    in the plain face. */
-:root[data-look='label'] :is(.detail, .status, .options legend, .row-note) {
+:root[data-look='label']
+  :is(.detail, .status, .options legend, .play-in .field > span, .row-note) {
   font-size: 0.72rem;
 }
 
@@ -1284,5 +1286,43 @@ kbd {
     max-width: 100%;
     height: auto !important;
     margin: 0 auto;
+  }
+}
+
+/* Playing in: the look of Options, under the editing bar, and only as
+   tall as its Stop while a take is played. */
+.play-in {
+  top: calc(var(--control) * 2 + 30px);
+}
+
+.play-in p {
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.play-in .field {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.play-in .field > span {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.play-in .check {
+  margin-top: 10px;
+}
+
+.play-in > button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+@media (pointer: coarse) {
+  .play-in p > button {
+    min-height: var(--control);
   }
 }

@@ -75,6 +75,7 @@ export type Shell = {
   editChordSymbol: () => void
   toggleSidePanel: () => void
   openOptions: () => void
+  openPlayIn: () => void
   print: () => void
   // Goes to the next or previous measure that wants a look.
   goToProblem: (direction: 1 | -1) => void
@@ -406,6 +407,11 @@ export const COMMANDS: Command[] = [
     title: 'Play or pause',
     key: ' ',
     act: (shell) => shell.togglePlayback(),
+  },
+  {
+    id: 'playIn',
+    title: 'Play in from a MIDI instrument or a microphone',
+    act: (shell) => shell.openPlayIn(),
   },
   {
     id: 'lyrics',

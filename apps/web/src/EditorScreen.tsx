@@ -23,6 +23,7 @@ import {
 } from './commands.ts'
 import {
   partAtSelection,
+  refuse,
   refuseWhileViewing,
   select,
   setEditing,
@@ -30,6 +31,14 @@ import {
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
+import { PlayIn } from './PlayIn.tsx'
+import {
+  dropPlayIn,
+  findInstruments,
+  isBusy,
+  isTaking,
+  stopPlayIn,
+} from './playIn.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
@@ -58,6 +67,8 @@ function goToProblem(direction: 1 | -1): void {
     select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
   )
 }
+
+const TAKING = 'Playing in: press Stop, or Escape, to end the take.'
 
 const SLIDER_KEYS = [
   'ArrowLeft',
@@ -152,6 +163,12 @@ export function EditorScreen(props: {
       options?.showPopover()
       options?.querySelector('input')?.focus()
     },
+    openPlayIn: () => {
+      const panel = document.getElementById('play-in')
+      panel?.showPopover()
+      panel?.querySelector('select')?.focus()
+      void findInstruments()
+    },
     print,
     goToProblem,
     passMeasure: () => {
@@ -189,7 +206,15 @@ export function EditorScreen(props: {
     },
   }
 
+  // A take or step entry ends with the score it is played into.
+  useEffect(() => dropPlayIn, [])
+
   function run(command: Command, answer = '') {
+    // The score is the take's until it ends.
+    if (isTaking()) {
+      update((editor) => refuse(editor, TAKING))
+      return
+    }
     // A command the mode doesn't offer says why it did nothing.
     if (!isOffered(command, getEditor().mode)) {
       update((editor) => refuseUnoffered(command, editor))
@@ -210,12 +235,24 @@ export function EditorScreen(props: {
         run(save)
         return
       }
+      // Escape first ends a take or step entry, then closes the panel
+      // it was started from, wherever the keys are going.
+      const playIn = document.getElementById('play-in')
+      if (event.key === 'Escape' && playIn?.matches(':popover-open')) {
+        if (isBusy()) stopPlayIn()
+        else playIn.hidePopover()
+        return
+      }
       if (belongsToControl(event)) return
       // An open popover has the keyboard: the browser closes it on
-      // Escape, and no key reaches the score behind it. The one for
-      // transposing holds only buttons that change the score, so undo
-      // and the other keys still work under it.
-      if (document.querySelector(':popover-open:not(.transpose-menu)')) return
+      // Escape, and no key reaches the score behind it. The ones for
+      // transposing and for playing in work on the score while they are
+      // open, so undo and the other keys still work under them.
+      if (
+        document.querySelector(':popover-open:not(.transpose-menu, .play-in)')
+      ) {
+        return
+      }
       if (event.key === 'Escape') {
         // Escape steps back: from writing notes to editing, and from
         // editing to viewing.
@@ -274,6 +311,7 @@ export function EditorScreen(props: {
       </div>
       {mode !== 'view' && <TouchBar run={run} />}
       <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
+      <PlayIn />
       <Options
         rows={[
           {

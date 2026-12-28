@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { select, selectMeasure, selected, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
+import { takePlayhead } from './playIn.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'
@@ -161,11 +162,12 @@ export function ScoreSurface(props: {
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
   }, [props.text, selection, score, width, look])
 
-  // While the score plays, a line follows the sound across the staff.
+  // While the score plays, a line follows the sound across the staff,
+  // and while a take is played in, the click.
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       const mark = playheadMark.current
-      const at = isPlaying() ? playhead() : undefined
+      const at = takePlayhead() ?? (isPlaying() ? playhead() : undefined)
       const box = at && view.current?.cursorBox(at)
       if (mark) {
         mark.hidden = !box
