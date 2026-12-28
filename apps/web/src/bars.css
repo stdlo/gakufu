@@ -378,6 +378,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What is on, for a narrow phone's switch to say: phone.css shows it. */
+.bar .now {
+  display: none;
+}
+
 /* A phone's button for it, which phone.css shows in its place. */
 .speed-opener {
   display: none;

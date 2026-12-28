@@ -145,4 +145,4 @@
 - An imported score, such as one read from a PDF, has one voice where the page shows one: a voice of nothing but rests is taken off, voices that take turns are joined, and of two the upper is the first. The import report names the measures.
 - MusicXML files say which way the stems of two voices point, so other programs know the upper one.
 - "Tidy the voices" takes the voices of nothing but rests off a score already in the library, or off the selected measures.
-- On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too.
+- On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too, where View and Edit show the one that is not on.

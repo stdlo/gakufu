@@ -45,6 +45,7 @@ export function TopBar(props: {
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
+  const speedName = `Speed, ${percent(speed)}`
   const changeSpeed = (chosen: number) => {
     setSpeedShown(chosen)
     setSpeed(chosen)
@@ -72,7 +73,9 @@ export function TopBar(props: {
             onClick={() => run(commandById('view'))}
           >
             <Icon name="eye" />
-            <span>View</span>
+            <span>
+              View<span className="now">, now editing</span>
+            </span>
           </button>
           <button
             aria-pressed={!viewing}
@@ -81,7 +84,9 @@ export function TopBar(props: {
             onClick={() => viewing && run(commandById('edit'))}
           >
             <Icon name="pencil" />
-            <span>Edit</span>
+            <span>
+              Edit<span className="now">, now viewing</span>
+            </span>
           </button>
         </div>
         <Tool
@@ -90,11 +95,16 @@ export function TopBar(props: {
           icon={props.playing ? 'pause' : 'play'}
           label={props.playing ? 'Pause' : 'Play'}
         />
-        <SpeedSlider speed={speed} onSpeed={changeSpeed} />
+        <SpeedSlider
+          speed={speed}
+          onSpeed={changeSpeed}
+          // The keyboard goes back to the score once a speed is picked.
+          onPicked={(slider) => slider.blur()}
+        />
         <Opener
           popover="speed"
           className="tool speed-opener"
-          label={`Speed, ${percent(speed)}`}
+          label={speedName}
           title="How fast the score plays"
           onPointerDown={keepFocus}
         >
@@ -124,7 +134,7 @@ export function TopBar(props: {
           opened={props.listing}
         />
       </header>
-      <Popover id="speed" title="Speed">
+      <Popover id="speed" title={speedName}>
         <SpeedSlider speed={speed} onSpeed={changeSpeed} />
       </Popover>
     </>
@@ -140,8 +150,9 @@ function percent(speed: number): string {
 function SpeedSlider(props: {
   speed: number
   onSpeed: (speed: number) => void
+  onPicked?: (slider: HTMLInputElement) => void
 }) {
-  const { speed, onSpeed } = props
+  const { speed, onSpeed, onPicked } = props
   return (
     <label className="speed" title="How fast the score plays">
       <span>Speed</span>
@@ -154,8 +165,7 @@ function SpeedSlider(props: {
         value={speed}
         aria-valuetext={percent(speed)}
         onChange={(event) => onSpeed(Number(event.target.value))}
-        // The keyboard goes back to the score once a speed is picked.
-        onPointerUp={(event) => event.currentTarget.blur()}
+        onPointerUp={(event) => onPicked?.(event.currentTarget)}
       />
       <output aria-live="off">{percent(speed)}</output>
     </label>

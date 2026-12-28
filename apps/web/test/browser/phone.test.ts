@@ -46,9 +46,17 @@ async function openApp(width = 390): Promise<{ page: Page; errors: string[] }> {
   return { page, errors }
 }
 
+// A narrow phone's View and Edit say too which of them is on.
+const SWITCH: Record<string, RegExp> = {
+  View: /^View(, now editing)?$/,
+  Edit: /^Edit(, now viewing)?$/,
+}
+
 async function press(page: Page, ...names: string[]): Promise<void> {
   for (const name of names) {
-    await page.getByRole('button', { name, exact: true }).tap()
+    await page
+      .getByRole('button', { name: SWITCH[name] ?? name, exact: true })
+      .tap()
   }
 }
 
@@ -855,50 +863,84 @@ test('on the narrowest phones nothing slides sideways, and the keys are as wide 
   assert.deepEqual(errors, [])
 })
 
-// The tools of the top bar that are shown, by their left edge and name, and
-// how many rows they stand in.
-function topBar(page: Page) {
-  return page.locator('.bar.top').evaluate((bar) => {
-    const shown = [...bar.querySelectorAll<HTMLElement>('a, button')]
-      .filter((tool) => tool.checkVisibility())
-      .map((tool) => ({ tool, box: tool.getBoundingClientRect() }))
-    return {
-      tools: shown.map(
-        ({ tool, box }) =>
-          `${Math.round(box.left)} ${tool.ariaLabel ?? tool.textContent?.trim()}`,
-      ),
-      rows: new Set(shown.map(({ box }) => Math.round(box.bottom / 10))).size,
-    }
-  })
+// Where the controls of the top bar start and end, View and Edit as one.
+function topBar(page: Page): Promise<{ left: number; right: number }[]> {
+  return page
+    .locator('.bar.top > :not(.score-name):visible')
+    .evaluateAll((controls) =>
+      controls.map((control) => {
+        const { left, right } = control.getBoundingClientRect()
+        return { left, right }
+      }),
+    )
 }
 
-for (const width of [390, 360, 320]) {
-  test(`the speed is a button of the top bar's one row, which opens its slider, on a screen ${width} wide`, async () => {
+for (const [width, gap] of [
+  [390, 4],
+  [360, 4],
+  [340, 4],
+  [320, 2],
+] as const) {
+  test(`the top bar is one row with every control in one place and none touching, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width)
     await openSample(page, 'Ode to Joy')
-    const slider = page.getByRole('slider', { name: 'Playback speed' })
-    assert.equal(await slider.count(), 0)
     const viewing = await topBar(page)
-    assert.equal(viewing.rows, 1)
-    await press(page, 'Speed, 100%')
-    await slider.fill('0.7')
-    await assertUsable(page, 'Speed')
-    await press(page, 'Close')
-    await slider.waitFor({ state: 'hidden' })
-    assert.equal(
-      await page
-        .getByRole('button', { name: 'Speed, 70%', exact: true })
-        .textContent(),
-      '70%',
-    )
-    // Every tool has its place while editing too.
-    await press(page, 'Speed, 70%')
-    await slider.fill('1')
-    await press(page, 'Close', 'Edit')
+    assert.equal(viewing.length, 7)
+    for (const [index, { right }] of viewing.slice(0, -1).entries()) {
+      const next = viewing[index + 1]?.left ?? 0
+      // Half a pixel forgives where the browser rounds.
+      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
+    }
+    await press(page, 'Options', 'Close')
+    await assertUsable(page, 'Viewing')
+    await press(page, 'Edit')
     assert.deepEqual(await topBar(page), viewing)
+    await assertUsable(page, 'Editing')
+    await press(page, 'View')
+    assert.equal(await page.locator('.status .mode').textContent(), 'View')
     assert.deepEqual(errors, [])
   })
 }
+
+test('a narrow phone shows the half of View and Edit that is not on, whose name says both', async () => {
+  const { page, errors } = await openApp(320)
+  await openSample(page, 'Ode to Joy')
+  const half = page
+    .getByRole('group', { name: 'Viewing or editing' })
+    .getByRole('button')
+  assert.equal(await half.count(), 1)
+  await page
+    .getByRole('button', { name: 'Edit, now viewing', exact: true })
+    .tap()
+  assert.equal(await half.count(), 1)
+  await page
+    .getByRole('button', { name: 'View, now editing', exact: true })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test("the speed's button opens its slider, and says the speed as the heading there does", async () => {
+  const { page, errors } = await openApp(360)
+  await openSample(page, 'Ode to Joy')
+  const slider = page.getByRole('slider', { name: 'Playback speed' })
+  assert.equal(await slider.count(), 0)
+  await press(page, 'Speed, 100%')
+  await slider.fill('0.7')
+  await assertUsable(page, 'Speed')
+  await page.getByRole('heading', { name: 'Speed, 70%' }).waitFor()
+  await press(page, 'Close')
+  await slider.waitFor({ state: 'hidden' })
+  const opener = page.getByRole('button', { name: 'Speed, 70%', exact: true })
+  assert.equal(await opener.textContent(), '70%')
+  // What is read is as large as the page's own letters.
+  const [value, own] = await opener.evaluate((tool) =>
+    [tool, document.documentElement].map(
+      (one) => getComputedStyle(one).fontSize,
+    ),
+  )
+  assert.equal(value, own)
+  assert.deepEqual(errors, [])
+})
 
 test('words are typed under the last note of a line without the page sliding', async () => {
   const { page, errors } = await openApp()
