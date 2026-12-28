@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
+  eventAt,
   newScore,
   odeToJoy,
   scoreToFile,
@@ -1479,6 +1480,72 @@ test('a hairpin from p to f runs between the staves of a piano, from after the p
   // It is between the staves, nearer the upper one, whose notes it is for.
   assert.equal(Math.round(piano.y - 5 - upper.bottom), 23)
   assert.equal(Math.round(lower.top - (piano.y - 5)), 52)
+})
+
+// Where the hairpins of a system start and end, from the left edge of a note.
+function hairpinEnds(system: Mark[], from: number): number[][] {
+  return marksIn(system, 'hairpin').map(({ path }) => {
+    const [left, right] = pointsFrom(path, from, 0)
+    return [left?.[0] ?? NaN, right?.[0] ?? NaN]
+  })
+}
+
+test('a dynamic inside a hairpin parts it, and one on its last note ends it', async () => {
+  let score = written([['C5/q D5/q E5/q F5/q']])
+  score = toggleHairpin(score, at(0, 0, 0), at(0, 0, 3), 'crescendo')
+  const inside = setDynamic(score, at(0, 0, 2), 'mf')
+  const [system = []] = await draw(inside)
+  const heads = marksIn(system, 'notehead')
+  const [first, , third] = heads
+  const barline = barlines(system).at(-1)
+  assert.ok(first && third && barline)
+  const [before, after, ...others] = hairpinEnds(system, third.x)
+  assert.deepEqual(others, [])
+  // Half a space short of the letters, which are 28 wide, and half a space
+  // past them.
+  assert.equal(before?.[0], Math.round((first.x - third.x) * 10) / 10)
+  assert.equal(before?.[1], -5)
+  assert.equal(after?.[0], 33)
+  assert.ok((after?.[1] ?? NaN) + third.x < barline.x)
+
+  const [ended = []] = await draw(setDynamic(score, at(0, 0, 3), 'f'))
+  const last = marksIn(ended, 'notehead').at(-1)
+  assert.ok(last)
+  const ends = hairpinEnds(ended, last.x)
+  assert.equal(ends.length, 1)
+  assert.equal(ends[0]?.[1], -5)
+})
+
+test('a piano that a file gives a pedal on each staff at the same time has one line', async () => {
+  const score = written([['C5/q D5/q E5/q F5/q'], ['C3/h G3/h']], {
+    instrument: 'piano',
+  })
+  const both = structuredClone(score)
+  eventAt(both, at(1, 0, 0)).pedalStart = true
+  eventAt(both, at(1, 0, 1)).pedalEnd = true
+  eventAt(both, at(0, 0, 1)).pedalStart = true
+  eventAt(both, at(0, 0, 2)).pedalEnd = true
+  const [system = []] = await draw(both)
+  const [line, ...others] = marksIn(system, 'pedal')
+  assert.deepEqual(others, [])
+  // A hook at each end, and nothing between.
+  assert.equal(line?.path.length, 8)
+})
+
+test('a long tempo name is clear of the tempo mark and of the ending over the next measure', async () => {
+  const name = 'Moderato tranquillo e con tenerezza'
+  let score = written([['C5/w', 'C5/w', 'C5/w', 'C5/w']])
+  score = setMeasureMeta(score, 1, { tempo: 69, tempoWords: name })
+  const after = setMeasureMeta(score, 2, { tempoWords: 'Allegro' })
+  const ending = setMeasureMeta(score, 2, { ending: [1], repeatEnd: true })
+  for (const next of [after, ending]) {
+    const [system = []] = await draw(next, 1100)
+    const start = system.findIndex(({ text }) => text === name)
+    const close = system.slice(start).find(({ text }) => text === ')')
+    const [, barline] = barlines(system)
+    assert.ok(close && barline)
+    assert.ok(close.box.right < barline.x)
+  }
 })
 
 test('a hairpin and a pedal that cross a line break go on to the end of the line and from the start of the next', async () => {

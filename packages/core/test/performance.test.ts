@@ -602,6 +602,21 @@ test('a dynamic inside a hairpin is led to, and the hairpin goes on from it', ()
   ])
 })
 
+test('a hairpin whose last note has a dynamic has got there with it, and goes no further', () => {
+  const score = melody(2, [
+    { ...note('C', 'half'), dynamic: 'p', hairpinStart: 'crescendo' },
+    note('D', 'half'),
+    { ...note('E', 'half'), dynamic: 'f', hairpinEnd: true },
+    note('F', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 49],
+    [62, 72],
+    [64, 96],
+    [65, 96],
+  ])
+})
+
 test('a dynamic the wrong way for its hairpin is played after it, not led to', () => {
   const score = melody(2, [
     { ...note('C', 'half'), dynamic: 'f', hairpinStart: 'crescendo' },

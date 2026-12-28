@@ -9,7 +9,8 @@ import type { PerformedNote, Played } from './performance.ts'
 // seconds. One that goes down as another lifts is a retake.
 export type PedalSpan = { part: number; down: number; up: number }
 
-type Stretch = { start: number; end: number }
+// From when to when a mark runs, and the event it starts on.
+type Marked = { from: Played; start: number; end: number }
 type Fields = Exclude<(typeof SPANS)[number], { start: 'slurStart' }>
 
 // Far shorter than any note: it only forgives rounding.
@@ -24,8 +25,8 @@ function stretchesOf(
   events: Played[],
   fields: Fields,
   turns: number[],
-): (Stretch & { from: Played })[] {
-  const stretches: (Stretch & { from: Played })[] = []
+): Marked[] {
+  const stretches: Marked[] = []
   const open = new Map<string, Played>()
   const close = (voice: string, end = Infinity) => {
     const from = open.get(voice)
@@ -45,7 +46,10 @@ function stretchesOf(
       close(voice, start)
       open.set(voice, played)
     }
-    if (event[fields.end]) close(voice, end)
+    // A hairpin whose last note has a dynamic has got there with it.
+    const isLedTo =
+      fields.end === 'hairpinEnd' && event.dynamic && !event.hairpinStart
+    if (event[fields.end]) close(voice, isLedTo ? start : end)
   }
   for (const voice of open.keys()) close(voice)
   return stretches

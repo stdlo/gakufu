@@ -3,11 +3,13 @@
 // staff. One that leaves or enters the system is drawn to its edge.
 
 import {
+  eventStarts,
   MAX_VOICES,
   SPANS,
   type Event,
   type Hairpin,
   type Score,
+  voiceTicks,
 } from '@gakufu/core'
 import type { RenderContext } from 'vexflow/bravura'
 import type {
@@ -102,25 +104,46 @@ export function hasPedalUnder(
   )
 }
 
-// An event of one voice as it is drawn on a system.
-type Placed = { event: Event; at: EventGeometry; measure: MeasureGeometry }
+// An event of one voice as it is drawn on a system, with when it starts and
+// ends, in ticks from the start of the system.
+type Placed = {
+  event: Event
+  at: EventGeometry
+  measure: MeasureGeometry
+  start: number
+  end: number
+}
 
+// The voices of a staff on a system, each with its events.
 function placedIn(
   score: Score,
   slot: StaffSlot,
   k: number,
-  voice: number,
   geometry: SystemGeometry,
-): Placed[] {
+): Placed[][] {
   const measures = measuresOf(score, slot)
-  return geometry.measures.flatMap((measure) => {
-    const events = measures[measure.measure]?.voices[voice]?.events ?? []
-    const drawn = measure.staves[k]?.voices[voice] ?? []
-    return events.flatMap((event, index) => {
-      const at = drawn[index]
-      return at ? [{ event, at, measure }] : []
-    })
-  })
+  const starts = [0]
+  for (const [index, { measure }] of geometry.measures.entries()) {
+    const voices = staffSlots(score).flatMap(
+      (one) => measuresOf(score, one)[measure]?.voices ?? [],
+    )
+    const longest = Math.max(...voices.map(voiceTicks))
+    starts.push((starts[index] ?? 0) + longest)
+  }
+  return Array.from({ length: MAX_VOICES }, (_, voice) =>
+    geometry.measures.flatMap((measure, index) => {
+      const written = measures[measure.measure]?.voices[voice] ?? { events: [] }
+      const drawn = measure.staves[k]?.voices[voice] ?? []
+      const ticks = eventStarts(written).map(
+        (tick) => (starts[index] ?? 0) + tick,
+      )
+      return written.events.flatMap((event, e) => {
+        const at = drawn[e]
+        const [start = 0, end = 0] = ticks.slice(e, e + 2)
+        return at ? [{ event, at, measure, start, end }] : []
+      })
+    }),
+  )
 }
 
 // Where a line that ends on an event stops: short of the next note of its
@@ -154,10 +177,27 @@ function stroke(ctx: RenderContext, group: string, lines: number[][]): void {
 
 type OpenHairpin = { kind: Hairpin; from: number; hasEntered: boolean }
 
-// The hairpins of one voice, with their middle at `y`.
+// Where the letters of a dynamic are, from their left to their right.
+type Letters = { left: number; right: number }
+
+function lettersOf({ event, at }: Placed): Letters | undefined {
+  const { dynamic } = event
+  return (
+    dynamic && {
+      left: at.left,
+      right: at.left + dynamic.length * DYNAMIC_LETTER,
+    }
+  )
+}
+
+// The hairpins of one voice, with their middle at `y`. A dynamic of the staff
+// that stands inside one parts it: it leads to the dynamic, and goes on from
+// it as another. A hairpin whose last note has a dynamic has got there, and
+// ends at it.
 function drawHairpins(
   ctx: RenderContext,
   placed: Placed[],
+  dynamics: Letters[],
   entering: Hairpin | undefined,
   y: number,
 ): void {
@@ -165,71 +205,128 @@ function drawHairpins(
   const last = placed.at(-1)
   if (!first || !last) return
   const draw = ({ kind, from, hasEntered }: OpenHairpin, end?: number) => {
-    const to = Math.max(end ?? last.measure.noteEnd, from + SPACE)
-    const isLeaving = end === undefined
-    const isGrowing = kind === 'crescendo'
-    const closed = isGrowing ? hasEntered : isLeaving
-    const narrow = closed ? HAIRPIN_CONTINUED / 2 : 0
-    const wide = HAIRPIN_OPENING / 2
-    const [left, right] = isGrowing ? [narrow, wide] : [wide, narrow]
-    stroke(ctx, 'hairpin', [
-      [from, y - left, to, y - right],
-      [from, y + left, to, y + right],
-    ])
+    const right = end ?? last.measure.noteEnd
+    const inside = dynamics
+      .filter((one) => one.left > from && one.left < right)
+      .toSorted((a, b) => a.left - b.left)
+    const lefts = [from, ...inside.map((one) => one.right + HAIRPIN_GAP)]
+    const rights = [...inside.map((one) => one.left - HAIRPIN_GAP), right]
+    lefts.forEach((left, index) => {
+      const isFirst = index === 0
+      const isLast = index === inside.length
+      const to = rights[index] ?? right
+      // A piece between two dynamics may have no room.
+      if (inside.length > 0 && to - left < SPACE) return
+      const isOpenHere =
+        kind === 'crescendo'
+          ? isFirst && hasEntered
+          : isLast && end === undefined
+      const narrow = isOpenHere ? HAIRPIN_CONTINUED / 2 : 0
+      const wide = HAIRPIN_OPENING / 2
+      const [near, far] = kind === 'crescendo' ? [narrow, wide] : [wide, narrow]
+      const until = Math.max(to, left + SPACE)
+      stroke(ctx, 'hairpin', [
+        [left, y - near, until, y - far],
+        [left, y + near, until, y + far],
+      ])
+    })
   }
   let open: OpenHairpin | undefined = entering && {
     kind: entering,
     from: first.measure.noteStart,
     hasEntered: true,
   }
-  placed.forEach(({ event, at }, index) => {
+  placed.forEach((one, index) => {
+    const { event, at } = one
+    const letters = lettersOf(one)
     if (event.hairpinStart) {
       // A hairpin that leads from a dynamic starts after its letters.
-      const letters = event.dynamic?.length ?? 0
-      const lead = letters > 0 ? letters * DYNAMIC_LETTER + HAIRPIN_GAP : 0
       open = {
         kind: event.hairpinStart,
-        from: at.left + lead,
+        from: letters ? letters.right + HAIRPIN_GAP : at.left,
         hasEntered: false,
       }
     }
     if (event.hairpinEnd && open) {
-      draw(open, endOf(placed, index, HAIRPIN_GAP))
+      const isLedTo = letters && !event.hairpinStart
+      draw(
+        open,
+        isLedTo
+          ? letters.left - HAIRPIN_GAP
+          : endOf(placed, index, HAIRPIN_GAP),
+      )
       open = undefined
     }
   })
   if (open) draw(open)
 }
 
-// The pedal's lines of one voice, on the line at `y`. A line starts and
-// ends with a hook up, and where the foot lifts and goes down again at one
-// note it has a notch.
-function drawPedals(
+// The pedal from where it goes down to where it lifts, on one system: when,
+// and where on the page. One that goes down on an earlier system or lifts on
+// a later one has no such end here.
+type DrawnPedal = {
+  down: { time: number; left: number; x: number } | undefined
+  up: { time: number; x: number } | undefined
+}
+
+function pedalsOf(placed: Placed[], isEntering: boolean): DrawnPedal[] {
+  const pedals: DrawnPedal[] = []
+  let open: DrawnPedal | undefined = isEntering
+    ? { down: undefined, up: undefined }
+    : undefined
+  placed.forEach(({ event, at, start, end }, index) => {
+    if (event.pedalStart) {
+      open ??= {
+        down: { time: start, left: at.left, x: at.x },
+        up: undefined,
+      }
+    }
+    if (!event.pedalEnd || !open) return
+    pedals.push({ ...open, up: { time: end, x: endOf(placed, index, 0) } })
+    open = undefined
+  })
+  return open ? [...pedals, open] : pedals
+}
+
+// A part's pedals, which a file may have on any of its voices, as the one
+// pedal that it has: those down at the same time are one.
+function asOnePedal(pedals: DrawnPedal[]): DrawnPedal[] {
+  const joined: DrawnPedal[] = []
+  const downAt = ({ down }: DrawnPedal) => down?.time ?? -Infinity
+  const upAt = ({ up }: DrawnPedal) => up?.time ?? Infinity
+  for (const pedal of pedals.toSorted((a, b) => downAt(a) - downAt(b))) {
+    const last = joined.at(-1)
+    if (!last || downAt(pedal) >= upAt(last)) joined.push({ ...pedal })
+    else if (upAt(pedal) > upAt(last)) last.up = pedal.up
+  }
+  return joined
+}
+
+// The line of a part's pedal, at `y`. It starts and ends with a hook up, and
+// where the foot lifts and goes down again at one note it has a notch.
+function drawPedal(
   ctx: RenderContext,
-  placed: Placed[],
-  isEntering: boolean,
+  pedals: DrawnPedal[],
+  { from, to }: { from: number; to: number },
   y: number,
 ): void {
-  const [first] = placed
-  const last = placed.at(-1)
-  if (!first || !last) return
-  let line: number[] | undefined = isEntering
-    ? [first.measure.noteStart, y]
-    : undefined
-  placed.forEach(({ event, at }, index) => {
-    if (event.pedalStart) line ??= [at.left, y - PEDAL_HOOK, at.left, y]
-    if (!event.pedalEnd || !line) return
-    const next = placed[index + 1]
-    if (next?.event.pedalStart) {
-      const { x } = next.at
+  let line: number[] = []
+  pedals.forEach(({ down, up }, index) => {
+    const before = pedals[index - 1]?.up
+    if (!down) {
+      line = [from, y]
+    } else if (before?.time === down.time) {
+      const { x } = down
       line.push(x - PEDAL_NOTCH, y, x, y - PEDAL_HOOK, x + PEDAL_NOTCH, y)
-      return
+    } else {
+      line = [down.left, y - PEDAL_HOOK, down.left, y]
     }
-    const end = endOf(placed, index, 0)
-    stroke(ctx, 'pedal', [[...line, end, y, end, y - PEDAL_HOOK]])
-    line = undefined
+    if (!up) {
+      stroke(ctx, 'pedal', [[...line, to, y]])
+    } else if (pedals[index + 1]?.down?.time !== up.time) {
+      stroke(ctx, 'pedal', [[...line, up.x, y, up.x, y - PEDAL_HOOK]])
+    }
   })
-  if (line) stroke(ctx, 'pedal', [[...line, last.measure.noteEnd, y]])
 }
 
 // Draws the hairpins and pedal lines of every staff of a system.
@@ -239,32 +336,51 @@ export function drawSpans(
   rows: (StaffRows | undefined)[],
   geometry: SystemGeometry,
 ): void {
-  const first = geometry.measures[0]?.measure ?? 0
+  const start = geometry.measures[0]
+  const last = geometry.measures.at(-1)
+  if (!start || !last) return
+  const first = start.measure
   const slots = staffSlots(score)
   const lineY = (k: number, line: number) => {
-    const staff = geometry.measures[0]?.staves[k]
+    const staff = start.staves[k]
     return staff ? staff.top + line * staff.spacing : 0
   }
+  const staves = slots.map((slot, k) => placedIn(score, slot, k, geometry))
   slots.forEach((slot, k) => {
     const text = rows[k]?.text
-    if (!text) return
-    // The pedal of either staff of a piano is drawn under its lower one.
-    const lowest = slots.findLastIndex(({ part }) => part === slot.part)
-    const pedalLine = rows[lowest]?.text.pedal ?? text.pedal
-    for (let voice = 0; voice < MAX_VOICES; voice += 1) {
-      const placed = placedIn(score, slot, k, voice, geometry)
+    const voices = staves[k]
+    if (!text || !voices) return
+    const dynamics = voices.flat().flatMap((one) => lettersOf(one) ?? [])
+    voices.forEach((placed, voice) => {
       drawHairpins(
         ctx,
         placed,
+        dynamics,
         runningInto(score, slot, voice, first, HAIRPIN),
         lineY(k, text.dynamics) - SPACE / 2,
       )
-      drawPedals(
-        ctx,
-        placed,
-        runningInto(score, slot, voice, first, PEDAL) === true,
-        lineY(lowest, pedalLine),
-      )
-    }
+    })
+  })
+  score.parts.forEach((_, part) => {
+    const pedals = slots.flatMap((slot, k) =>
+      slot.part === part
+        ? (staves[k] ?? []).flatMap((placed, voice) =>
+            pedalsOf(
+              placed,
+              runningInto(score, slot, voice, first, PEDAL) === true,
+            ),
+          )
+        : [],
+    )
+    // The line is under the part's lowest staff, whichever has the marks.
+    const lowest = slots.findLastIndex((slot) => slot.part === part)
+    const line = rows[lowest]?.text.pedal
+    if (line === undefined) return
+    drawPedal(
+      ctx,
+      asOnePedal(pedals),
+      { from: start.noteStart, to: last.noteEnd },
+      lineY(lowest, line),
+    )
   })
 }

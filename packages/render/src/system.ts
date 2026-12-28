@@ -53,6 +53,7 @@ import {
   flagFullness,
   placeTempo,
   signsWidth,
+  tempoRoom,
   warningStave,
   type PartStaves,
 } from './stave.ts'
@@ -204,6 +205,7 @@ export function measureWidth(score: Score, index: number): number {
     60,
     notes * 1.15 + signsWidth(score, index) + 2 * NOTE_PADDING,
     signsRoom(meta),
+    tempoRoom(meta),
   )
 }
 

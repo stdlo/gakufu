@@ -3,12 +3,12 @@
 
 import { JUMP_WORDS, readTempoWords, type MeasureMeta } from '@gakufu/core'
 
-// A measure's tempo words where they change the speed for a while. Words
-// that name a speed are drawn with the tempo mark.
+// A measure's tempo words where they change the speed for a while, or end such
+// a change. Any others are the name of a tempo, and are drawn with its number.
 export function changeWords(meta: MeasureMeta): string | undefined {
   const words = meta.tempoWords
-  if (!words || meta.tempo !== undefined) return undefined
-  return readTempoWords(words)?.kind === 'tempo' ? undefined : words
+  const kind = words && readTempoWords(words)?.kind
+  return kind === 'change' || kind === 'aTempo' ? words : undefined
 }
 
 // The words before a measure's last barline, in the order they are

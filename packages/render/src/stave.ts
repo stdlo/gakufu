@@ -16,6 +16,7 @@ import {
 } from '@gakufu/core'
 import {
   Barline,
+  Element,
   Stave,
   StaveConnector,
   StaveModifierPosition,
@@ -24,6 +25,7 @@ import {
   VoltaType,
   type RenderContext,
   type StaveConnectorType,
+  type StaveTempoOptions,
 } from 'vexflow/bravura'
 import { SPACE } from './rows.ts'
 import { changeWords } from './signWords.ts'
@@ -119,6 +121,51 @@ function showsRepeatStart(score: Score, index: number): boolean {
   return index > 0 && score.measures[index]?.repeatStart === true
 }
 
+// A measure's tempo mark, if it has one: the name of the tempo, its number, or
+// both.
+function tempoMark(meta: MeasureMeta): StaveTempoOptions | undefined {
+  const name = changeWords(meta) === undefined ? meta.tempoWords : undefined
+  if (meta.tempo === undefined) return name ? { name } : undefined
+  const { base, dots } = tempoBeatOf(meta)
+  const perMinute = meta.tempo / quartersIn({ base, dots })
+  const bpm = Math.round(perMinute * 10) / 10
+  return { bpm, duration: base, dots, ...(name && { name }) }
+}
+
+// How far a tempo mark is drawn from the start of its measure, and the room
+// between it and what stands over the next one.
+const TEMPO_START = 10
+const TEMPO_GAP = 12
+// The note of the beat, which is as wide whatever its length, and its dot.
+const BEAT = '\uECA5'
+const BEAT_DOT = '\uECB7'
+// Between one sign or word of a tempo mark and the next.
+const TEMPO_SPACE = 3
+
+// The width a measure needs so that its tempo mark is clear of what stands
+// over the next one.
+export function tempoRoom(meta: MeasureMeta): number {
+  const tempo = tempoMark(meta)
+  if (!tempo) return 0
+  const { name, duration, dots = 0, bpm } = tempo
+  const widthOf = (category: string, text: string) => {
+    const written = new Element(category)
+    written.setText(text)
+    return written.getWidth() + TEMPO_SPACE
+  }
+  const glyphs = duration
+    ? [BEAT, ...Array.from({ length: dots }, () => BEAT_DOT)]
+    : []
+  const texts = duration ? [...(name ? ['(', ')'] : []), '=', String(bpm)] : []
+  return (
+    TEMPO_START +
+    (name ? widthOf('StaveTempo.name', name) : 0) +
+    glyphs.reduce((sum, one) => sum + widthOf('StaveTempo.glyph', one), 0) +
+    texts.reduce((sum, one) => sum + widthOf('StaveTempo', one), 0) +
+    TEMPO_GAP
+  )
+}
+
 // The stave of one measure of a staff, with its clef, signatures, barlines,
 // and marks.
 export function dressedStave(
@@ -166,19 +213,9 @@ export function dressedStave(
   if (marksLine === undefined) return stave
   if (measureNumber !== undefined) stave.setMeasure(measureNumber)
   const marksTop = stave.getYForLine(marksLine)
-  // Words that name a speed are drawn with the number, or alone.
-  const name = changeWords(meta) === undefined ? meta.tempoWords : undefined
-  const tempoShift = marksTop + 1.6 * SPACE - stave.getYForTopText(1)
-  if (meta.tempo !== undefined) {
-    const { base, dots } = tempoBeatOf(meta)
-    const perMinute = meta.tempo / quartersIn({ base, dots })
-    const bpm = Math.round(perMinute * 10) / 10
-    stave.setTempo(
-      { bpm, duration: base, dots, ...(name && { name }) },
-      tempoShift,
-    )
-  } else if (name) {
-    stave.setTempo({ name }, tempoShift)
+  const tempo = tempoMark(meta)
+  if (tempo) {
+    stave.setTempo(tempo, marksTop + 1.6 * SPACE - stave.getYForTopText(1))
   }
   if (meta.ending) {
     const begins = !sameEnding(before, meta)
