@@ -1288,7 +1288,7 @@ test('a take is written from the selected measure and undone in one step', () =>
     tempo: 120,
     grid: 'eighth' as const,
   }
-  const taken = withTake(editing, take, true)
+  const taken = withTake(editing, take, 'line')
   assert.deepEqual(written(taken.score, 0), ['r:whole'])
   assert.deepEqual(written(taken.score, 1), [
     'G4:quarter',
@@ -1306,7 +1306,7 @@ test('a take while viewing changes nothing and says why', () => {
     tempo: 120,
     grid: 'eighth' as const,
   }
-  const refused = withTake(viewing, take, true)
+  const refused = withTake(viewing, take, 'line')
   assert.equal(refused.score, viewing.score)
   assert.equal(refused.notice, 'Viewing only: press Edit, or E, to change it.')
 })
@@ -1329,7 +1329,7 @@ test('a keyboard take on a piano part is split between its two staves', () => {
     tempo: 120,
     grid: 'eighth' as const,
   }
-  const taken = withTake(setEditing(openScore(piano), true), take, false)
+  const taken = withTake(setEditing(openScore(piano), true), take, 'hands')
   assert.deepEqual(written(taken.score, 0), ['E4:half', 'G4:half'])
   const lower = voiceAt(taken.score, {
     part: 0,

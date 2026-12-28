@@ -72,6 +72,10 @@ export function PlayIn() {
   const scoreTempo = useEditor((editor) =>
     tempoAt(editor.score, takeStart(editor).measure),
   )
+  const isPiano = useEditor(
+    (editor) =>
+      editor.score.parts[takeStart(editor).part]?.instrument === 'piano',
+  )
   const [chosenSource, setSource] = useState('')
   const [way, setWay] = useState<PlayInChoices['way']>('time')
   // The tempo as it is typed, and none while it is the score's.
@@ -79,6 +83,9 @@ export function PlayIn() {
   const [grid, setGrid] = useState<TakeGrid>('eighth')
   const [countIn, setCountIn] = useState(1)
   const [clickThrough, setClickThrough] = useState(true)
+  // A selection is always in one staff, so a take goes there unless both
+  // hands are asked for.
+  const [hands, setHands] = useState<PlayInChoices['hands']>('staff')
   const isIdle = phase === 'idle'
   // An instrument that is no longer connected can't be chosen.
   const isThere =
@@ -97,6 +104,7 @@ export function PlayIn() {
       grid,
       countIn,
       clickThrough,
+      hands: isPiano ? hands : 'staff',
     })
   }
 
@@ -193,6 +201,16 @@ export function PlayIn() {
             />
             <span>Click while playing, after the count</span>
           </label>
+          {isPiano && !isMicrophone && (
+            <Segments
+              legend="Notes go to"
+              name="play-in-hands"
+              choices={['staff', 'hands']}
+              names={['This staff only', 'Both, split at middle C']}
+              chosen={hands}
+              choose={setHands}
+            />
+          )}
           <p>
             A measure you play notes in is replaced whole, in this voice. One
             you rest through is kept.

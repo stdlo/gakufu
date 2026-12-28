@@ -1394,6 +1394,47 @@ test('the tempo box can be emptied and typed in, and left empty takes the scoreâ
   assert.deepEqual(errors, [])
 })
 
+test('a MIDI take on a piano part goes to the selected staff, or to both when asked', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByLabel('Title').fill('Hands')
+  await page.getByLabel('Instrument').selectOption('piano')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await openPlayIn(page)
+  await page.getByLabel('Quarter notes a minute').fill('240')
+  const oneStaff = page.getByLabel('This staff only')
+  assert.equal(await oneStaff.isChecked(), true)
+  // C3 and C5 together on the first beat, and what each staff then has.
+  const take = async () => {
+    await page.evaluate(() => {
+      window.standIn.clicks = []
+    })
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Playing in. Stop').waitFor()
+    await page.evaluate(({ on, off }) => {
+      const { clicks, send } = window.standIn
+      const downbeat = (clicks[0]?.time ?? 0) + 1
+      for (const key of [48, 72]) {
+        send([on, key, 90], downbeat)
+        send([off, key, 0], downbeat + 0.24)
+      }
+    }, KEYS)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    const score = await savedScore(page, 'Hands')
+    return score.parts[0]?.staves.map((staff) =>
+      staff.measures[0]?.voices[0]?.events[0]?.notes.map(
+        ({ step, octave }) => step + octave,
+      ),
+    )
+  }
+  assert.deepEqual(await take(), [['C3', 'C5'], []])
+  await page.keyboard.press('Control+z')
+  await page.getByText('Both, split at middle C').click()
+  assert.deepEqual(await take(), [['C5'], ['C3']])
+  assert.deepEqual(errors, [])
+})
+
 test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
   const { page, errors } = await openApp(() => {
     Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')

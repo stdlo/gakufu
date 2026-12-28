@@ -37,7 +37,7 @@ import {
 import { stopPlayback } from './playback.ts'
 import { PlayInRefused, reasonFor } from './playInRefusal.ts'
 import { getEditor, holdEditor, setEditor, update } from './store.ts'
-import { takeStart, withTake } from './take.ts'
+import { takeStart, withTake, type TakeOf } from './take.ts'
 
 export type PlayInChoices = {
   // 'microphone', or a MIDI instrument's id, or '' for every MIDI
@@ -52,6 +52,8 @@ export type PlayInChoices = {
   countIn: number
   // Whether the click goes on after the count.
   clickThrough: boolean
+  // Whether a MIDI take is split between a piano's two staves.
+  hands: 'staff' | 'hands'
 }
 
 export type PlayInState = {
@@ -292,7 +294,7 @@ async function takeFromMidi(
   // A key still down has sounded until now.
   const played = (now: number) =>
     notes.map((note) => ({ ...note, end: note.end ?? now }))
-  await runTake(choices, { isOneLine: false, notes: played }, signal)
+  await runTake(choices, { takeOf: choices.hands, notes: played }, signal)
 }
 
 async function takeFromMicrophone(
@@ -341,12 +343,12 @@ async function takeFromMicrophone(
       end: first + end,
     }))
   }
-  await runTake(choices, { isOneLine: true, notes }, signal)
+  await runTake(choices, { takeOf: 'line', notes }, signal)
 }
 
 // What hears the player during a take. Its notes' times are on the audio
 // clock, as the player heard the click when playing them.
-type Ear = { isOneLine: boolean; notes: (now: number) => PlayedNote[] }
+type Ear = { takeOf: TakeOf; notes: (now: number) => PlayedNote[] }
 
 // Counts in, then writes what the ear hears into the score as it is
 // played, from the editor as it was at the start, so the whole take is
@@ -375,7 +377,7 @@ async function runTake(
       start: note.start - downbeat,
       end: note.end - downbeat,
     }))
-    const taken = withTake(base, { notes, tempo, grid }, ear.isOneLine)
+    const taken = withTake(base, { notes, tempo, grid }, ear.takeOf)
     // What a refused edit was told stays for as long as the take.
     const isTold = getEditor().notice === TAKING
     setEditor(isTold ? { ...taken, notice: TAKING } : taken)

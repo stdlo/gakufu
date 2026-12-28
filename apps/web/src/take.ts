@@ -23,20 +23,15 @@ export function takeStart(editor: Editor): VoiceRef {
   return { part: at.part, staff: at.staff, measure, voice: at.voice }
 }
 
+// What a take is of: one line with no chords, whatever is played on the
+// one staff, or both hands of a piano, split between its two staves.
+export type TakeOf = 'line' | 'staff' | 'hands'
+
 // The editor with a take written from where it starts, as one change
-// that undo takes back whole. A take of one line stays in its staff, and
-// any other on a piano's two staves is split between them. A take the
-// score refuses changes nothing.
-export function withTake(
-  editor: Editor,
-  take: Take,
-  isOneLine: boolean,
-): Editor {
+// that undo takes back whole. A take the score refuses changes nothing.
+export function withTake(editor: Editor, take: Take, takeOf: TakeOf): Editor {
   const at = takeStart(editor)
-  const staves = editor.score.parts[at.part]?.staves.length
-  const write = staves === 2 ? writeTwoHands : writeTake
-  const written = attempt(() =>
-    (isOneLine ? writeLine : write)(editor.score, take, at),
-  )
+  const write = { line: writeLine, staff: writeTake, hands: writeTwoHands }
+  const written = attempt(() => write[takeOf](editor.score, take, at))
   return written ? commit(editor, written, {}) : refuse(editor, DOES_NOT_FIT)
 }
