@@ -250,13 +250,19 @@ function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
   })
 }
 
+// Whether two notes of a chord are one note written twice. A guitar sounds the
+// same pitch on two strings.
+function isSameNote(a: Note, b: Note): boolean {
+  const areOnTwoStrings =
+    a.string !== undefined && b.string !== undefined && a.string !== b.string
+  return (
+    midiNumber(a) === midiNumber(b) && a.step === b.step && !areOnTwoStrings
+  )
+}
+
 function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {
   for (const note of notes) {
-    const isDouble = event.notes.some(
-      (other) =>
-        midiNumber(other) === midiNumber(note) && other.step === note.step,
-    )
-    if (isDouble) {
+    if (event.notes.some((other) => isSameNote(other, note))) {
       reader.part.reporter.dropped(
         'Notes that double another in their chord',
         reader.index,

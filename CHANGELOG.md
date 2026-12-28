@@ -156,3 +156,4 @@
 - Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - A lyric of several words is set in rows that fit a phone, and a space or a hyphen is typed in it, where it moved on to the next note.
+- Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.

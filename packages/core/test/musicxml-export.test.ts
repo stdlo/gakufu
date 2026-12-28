@@ -11,6 +11,7 @@ import {
   guitarStudy,
   importMusicXml,
   newScore,
+  setNotes,
   readMxl,
   setChordSymbol,
   setClef,
@@ -716,4 +717,39 @@ test('a tuplet with time that is not printed in it has its bracket over the note
   ])
   assert.ok(xml.indexOf('<step>C') < xml.indexOf('<tuplet type="start"'))
   assert.ok(xml.indexOf('<step>D') < xml.indexOf('<tuplet type="stop"'))
+})
+
+test('a guitar chord with one pitch on two strings keeps both, with its tablature and without', () => {
+  const notes = [
+    { step: 'A', alter: 0, octave: 3, string: 3, fret: 2 },
+    { step: 'A', alter: 0, octave: 3, string: 2, fret: 0 },
+  ] as const
+  const empty = newScore({
+    id: 'unison',
+    title: 'Unison',
+    instrument: 'guitar',
+    key: { fifths: 2, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const strummed = setNotes(
+    empty,
+    { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
+    notes.map((note) => ({ ...note })),
+  )
+  for (const showTab of [true, false]) {
+    const score = {
+      ...strummed,
+      parts: strummed.parts.map((part) => ({
+        ...part,
+        tuning: [38, 45, 50, 55, 57, 62],
+        showTab,
+      })),
+    }
+    const { score: back, report } = importMusicXml(exportMusicXml(score), 'b')
+    const [event] =
+      back.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+    assert.deepEqual(event?.notes, notes)
+    assert.deepEqual(report.items, [])
+  }
 })
