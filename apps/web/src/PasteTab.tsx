@@ -1,10 +1,16 @@
-import { holdsTab, importTab, type ImportReport } from '@gakufu/core'
-import { parseChord } from '@gakufu/theory'
+import {
+  holdsChordSheet,
+  holdsTab,
+  importGuitarText,
+  type ImportReport,
+} from '@gakufu/core'
+import { chordSemitones, parseChord } from '@gakufu/theory'
 import { useEffect, useRef, useState } from 'react'
 import { newId, saveScore } from './db.ts'
 
-function isChordName(name: string): boolean {
-  return parseChord(name) !== undefined
+function chordTones(name: string): number[] | undefined {
+  const chord = parseChord(name)
+  return chord ? [...chordSemitones(chord)] : undefined
 }
 
 function isTextBox(target: EventTarget | null): boolean {
@@ -13,12 +19,14 @@ function isTextBox(target: EventTarget | null): boolean {
   )
 }
 
-// Calls back with a tab pasted anywhere on the page but into a text box.
+// Calls back with a tab or a chord sheet pasted anywhere on the page but
+// into a text box.
 export function usePastedTab(onTab: (text: string) => void): void {
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData('text/plain') ?? ''
-      if (isTextBox(event.target) || !holdsTab(text)) return
+      if (isTextBox(event.target)) return
+      if (!holdsTab(text) && !holdsChordSheet(text, chordTones)) return
       event.preventDefault()
       onTab(text)
     }
@@ -27,7 +35,8 @@ export function usePastedTab(onTab: (text: string) => void): void {
   })
 }
 
-// Makes a score of a guitar tab in plain text, as tab sites have them.
+// Makes a score of a guitar tab or a chord sheet in plain text, as tab
+// sites have them.
 export function PasteTab(props: {
   text: string
   onImported: (id: string, report: ImportReport) => void
@@ -38,7 +47,7 @@ export function PasteTab(props: {
   async function make(text: string, typedTitle: string) {
     setProblem(undefined)
     try {
-      const { score, report } = importTab(text, newId(), isChordName)
+      const { score, report } = importGuitarText(text, newId(), chordTones)
       const titled = { ...score, title: typedTitle || score.title }
       if (!titled.title) {
         setProblem('The text gives no title. Type one above.')
@@ -64,8 +73,10 @@ export function PasteTab(props: {
       }}
     >
       <p>
-        Paste a guitar tab as text: a line of dashes for each string, with the
-        frets on them. A tab rarely says how long its notes last, so the rhythm
+        Paste a tab, or words with chords over them. A tab is a line of dashes
+        for each string, with the frets on them; a chord sheet has its chord
+        names on a line over the words, or in brackets among them. Neither says
+        how long anything lasts, so the rhythm, and a chord sheet's measures,
         will be a guess for you to put right.
       </p>
       <label className="tab-text">

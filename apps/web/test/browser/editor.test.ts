@@ -841,10 +841,6 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   const box = page.getByRole('textbox', { name: 'Tab', exact: true })
   const make = page.getByRole('button', { name: 'Make a score' })
 
-  await box.fill('Am      G\nwords to sing')
-  await make.click()
-  await page.getByText('This is a chord sheet').waitFor()
-
   await box.fill(TAB)
   await make.click()
   await page.getByText('The text gives no title.').waitFor()
@@ -863,22 +859,57 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   assert.deepEqual(errors, [])
 })
 
+// Pastes a text on the page itself, outside any text box.
+function pasteOnPage(page: Page, text: string): Promise<void> {
+  return page.evaluate((pasted) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', pasted)
+    document.body.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true }),
+    )
+  }, text)
+}
+
 test('a tab pasted on the library page opens the panel with it, and other text does not', async () => {
   const { page, errors } = await openApp()
-  const paste = (text: string) =>
-    page.evaluate((pasted) => {
-      const clipboardData = new DataTransfer()
-      clipboardData.setData('text/plain', pasted)
-      document.body.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData, bubbles: true }),
-      )
-    }, text)
   const box = page.getByRole('textbox', { name: 'Tab', exact: true })
-  await paste('Dear Sir')
+  await pasteOnPage(page, 'Dear Sir')
   assert.equal(await box.count(), 0)
-  await paste(TAB)
+  await pasteOnPage(page, TAB)
   await box.waitFor()
   assert.equal(await box.inputValue(), TAB)
+  assert.deepEqual(errors, [])
+})
+
+const CHORD_SHEET = [
+  'Amazing Grace',
+  '',
+  'G                    C       G',
+  'Amazing grace, how sweet the sound',
+].join('\n')
+
+test('a chord sheet pasted on the library page opens as a score with its chord symbols, its words, and its report', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByText('Paste a tab, or words with chords over them.').waitFor()
+  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  assert.equal(await box.inputValue(), CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+
+  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  const drawn = await page.locator('.systems text').allTextContents()
+  assert.deepEqual(
+    drawn.filter((text) => /^[A-Za-z,]+$/.test(text)),
+    ['G', 'Amazing', 'grace,', 'how', 'C', 'sweet', 'the', 'G', 'sound'],
+  )
+  assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
+  const report = page.getByLabel('Import report')
+  await report.locator('summary').click()
+  assert.match(
+    (await report.locator('li').first().textContent()) ?? '',
+    /^Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess/,
+  )
   assert.deepEqual(errors, [])
 })
 
