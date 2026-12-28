@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Popover } from './Popover.tsx'
 import {
   CHOICES,
@@ -71,10 +72,19 @@ export function Options(props: {
   // With a score open, what can be shown under the staff of the part the
   // selection is in.
   rows?: { label: string; shown: boolean; toggle: () => void }[]
+  refusal?: ReactNode
+  onOpen?: () => void
+  onClose?: () => void
 }) {
   const settings = useSettings()
   return (
-    <Popover id="options" title="Options">
+    <Popover
+      id="options"
+      title="Options"
+      refusal={props.refusal}
+      onOpen={props.onOpen}
+      onClose={props.onClose}
+    >
       {props.rows && (
         <fieldset>
           <legend>This score</legend>

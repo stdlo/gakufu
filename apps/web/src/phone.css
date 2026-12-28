@@ -325,6 +325,12 @@
     display: none;
   }
 
+  /* A long popover reaches the foot of the screen, with no strip of the page
+     left under it. */
+  .popover {
+    max-height: calc(100dvh - var(--opener-bottom, 0px) - 4px);
+  }
+
   /* Room is left under it for a phone's keyboard. */
   .palette {
     top: 8px;

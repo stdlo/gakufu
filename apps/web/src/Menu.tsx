@@ -6,8 +6,8 @@ export type MenuItem = { label: string; run: () => void }
 
 // A three-dot button and the menu it opens under itself. The menu takes
 // the keyboard while it is open: the arrow keys go from item to item,
-// and Escape, a choice, a press elsewhere, or the focus leaving closes
-// it.
+// and Escape, a choice, a press elsewhere, or Tab, which goes on from its
+// button, closes it.
 export function Menu(props: {
   label: string
   items: MenuItem[]
@@ -46,6 +46,7 @@ export function Menu(props: {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Tab' && open) closeToTrigger()
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const items = [...event.currentTarget.querySelectorAll('[role=menuitem]')]
@@ -73,6 +74,7 @@ export function Menu(props: {
             <button
               key={item.label}
               role="menuitem"
+              tabIndex={-1}
               onClick={() => choose(item)}
             >
               {item.label}

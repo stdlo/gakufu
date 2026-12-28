@@ -58,15 +58,40 @@ function placeUnderOpener(box: HTMLElement): void {
   if (!opener) return
   const { left, right, bottom } = opener.getBoundingClientRect()
   const isOnRight = left + right > window.innerWidth
+  // It does not hang out of the column its opener is in, as in the library.
+  const column = opener.closest('header')?.getBoundingClientRect().left ?? 0
   box.style.setProperty(
     '--popover-left',
-    isOnRight ? `calc(${right}px - var(--popover-width))` : `${left}px`,
+    isOnRight
+      ? `max(${column}px, ${right}px - var(--popover-width))`
+      : `${left}px`,
   )
   box.style.setProperty('--opener-bottom', `${bottom}px`)
 }
 
+// Sends Tab from the last control of a popover round to its first, and with
+// Shift from the first to the last, as in any dialog that covers the page.
+function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
+  if (event.key !== 'Tab') return
+  const controls = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>(
+      'button, input, select, textarea, a[href], summary',
+    ),
+  ].filter(
+    (control) =>
+      control.checkVisibility() &&
+      !control.matches(':disabled, [type=radio]:not(:checked)'),
+  )
+  const [from, to] = event.shiftKey
+    ? [controls[0], controls.at(-1)]
+    : [controls.at(-1), controls[0]]
+  if (document.activeElement !== from) return
+  event.preventDefault()
+  to?.focus()
+}
+
 // What opens over the page from an `Opener` or a command. One is open at a
-// time. The keyboard goes to its first control, and once it closes back to
+// time, but for one that is held, which stays. The keyboard goes to its first control, and once it closes back to
 // its opener, if that is what the keyboard was on, or to the page. It is
 // closed by its Close button, which a phone needs, having no Escape key, by
 // Escape, by its opener, or by a press outside it.
@@ -78,11 +103,15 @@ export function Popover(props: {
   // It is worked with alongside the score, so a press outside it leaves it
   // open, and opened with a pointer it leaves the keyboard to the score.
   staysOpen?: boolean
+  // Work goes on in it, which opening another does not end.
+  isHeld?: boolean
+  // Why what was asked for from it was not done, always in sight.
+  refusal?: ReactNode
   onOpen?: () => void
   onClose?: () => void
   children: ReactNode
 }) {
-  const { staysOpen = false } = props
+  const { staysOpen = false, isHeld = false } = props
   const body = useRef<HTMLDivElement>(null)
   const focusBefore = useRef<Element>(null)
   // What is in it is made when it is first opened, and kept, so that what
@@ -93,7 +122,7 @@ export function Popover(props: {
     const box = event.currentTarget
     if (event.newState === 'open') {
       for (const other of document.querySelectorAll<HTMLElement>(
-        '.popover:popover-open',
+        '.popover:popover-open:not([data-held])',
       )) {
         other.hidePopover()
       }
@@ -124,6 +153,8 @@ export function Popover(props: {
       className={props.isWide ? 'popover wide' : 'popover'}
       role="dialog"
       aria-label={props.title}
+      data-held={isHeld || undefined}
+      onKeyDown={staysOpen ? undefined : keepTabInside}
       onBeforeToggle={onBeforeToggle}
       onToggle={(event) => {
         if (event.newState === 'open') props.onOpen?.()
@@ -140,6 +171,7 @@ export function Popover(props: {
           Close
         </button>
       </header>
+      {props.refusal}
       <div className="popover-body" ref={body}>
         {wasOpened && props.children}
       </div>

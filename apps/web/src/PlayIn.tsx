@@ -120,6 +120,7 @@ export function PlayIn() {
       id="play-in"
       title="Play in"
       staysOpen
+      isHeld={!isIdle}
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}
     >

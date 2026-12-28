@@ -37,9 +37,10 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## What opens over the page
 
-- It is a `Popover`, opened by an `Opener`: a heading that is the opener's own word, Close at the right, under its opener, one at a time.
+- It is a `Popover`, opened by an `Opener`: a heading that is the opener's own word, Close at the right, under its opener and no further left than the page's column, one at a time. One in which work goes on, as a take does in Play in, stays when another opens: Stop, Escape, or closing it ends the work.
 - The keyboard goes to its first control, and back to the opener once it closes, or to the score when a pointer opened it.
-- Escape closes it, and so does a press outside, which does nothing to the score under it. What was typed in it is still there when it is opened again.
+- Escape closes it, and so does a press outside. That press does nothing else, wherever it falls, unless it is on the button of something else that opens, which opens in its place. `closeOnPressOutside` holds this for the whole page. What was typed in it is still there when it is opened again.
+- Tab goes round inside a popover, as in any dialog that covers the page, since the page's keys do nothing until it closes. In the two that leave the score its keys, Tab goes out and on. In a menu, Tab closes it and goes on from its button. The command list and the typed line have one place for the keyboard, where Tab stays. These are the patterns for a dialog and a menu in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), which say of Tab in a dialog: “If focus is on the last tabbable element inside the dialog, moves focus to the first tabbable element inside the dialog”, and in a menu: “move focus out of the menu or menubar, and close all menus and submenus”.
 - Two stay open while the score is worked on, and leave it its keys: Transpose and Play in.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
@@ -47,7 +48,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - What happened, then what to do, in one or two sentences, each with a full stop. After a colon comes a small letter.
 - The words on a button, a command's name, and what is typed are in “curly” quotes.
-- A refusal stands beside what caused it, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, and Escape clears it.
+- A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, and Escape clears it.
 - What means that work is not kept is a bar across the page with the button that keeps it.
 - Nothing asks “Really?”. What was taken away can be put back.
 - An edit that can change nothing says why.

@@ -124,7 +124,9 @@ export function Library(props: {
   const [search, setSearch] = useState('')
   // The tab last pasted on the page, which its form opens with.
   const [pasted, setPasted] = useState('')
-  const [problem, setProblem] = useState<string>()
+  // Why something was not done, and the popover that was open then, if one
+  // was: that is where it is said, as the page is under it.
+  const [problem, setProblem] = useState<{ why: string; popover?: string }>()
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)
@@ -138,6 +140,31 @@ export function Library(props: {
   })
   // Why a file was not opened is no longer news once something else is done.
   const forgetProblem = () => setProblem(undefined)
+
+  function refuse(why: string) {
+    const popover = document.querySelector('.popover:popover-open')?.id
+    setProblem({ why, popover })
+  }
+
+  function refusalIn(popover: string | undefined) {
+    if (!problem || problem.popover !== popover) return undefined
+    return (
+      <div className="refusal">
+        <p className="problem" role="alert">
+          {problem.why}
+        </p>
+        {!popover && <button onClick={forgetProblem}>Close</button>}
+      </div>
+    )
+  }
+
+  // What a popover has besides its own: why a file chosen or dropped while
+  // it was open was not opened, until it is opened again or closed.
+  const refusing = (id: string) => ({
+    refusal: refusalIn(id),
+    onOpen: forgetProblem,
+    onClose: () => setProblem((now) => (now?.popover === id ? undefined : now)),
+  })
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
@@ -157,7 +184,7 @@ export function Library(props: {
         setScores(await listScores())
       })
       .catch((error: unknown) =>
-        setProblem(
+        refuse(
           'The library could not be opened. ' +
             (error instanceof Error ? error.message : String(error)),
         ),
@@ -171,13 +198,13 @@ export function Library(props: {
     const projects = files.filter(isProjectFile)
     const [file, ...others] = files.filter((chosen) => !isProjectFile(chosen))
     if (!file) {
-      return setProblem(
+      return refuse(
         'An .omr file holds only the pages. Its .mxl file, which holds the ' +
           'music, is needed too: choose both at once.',
       )
     }
     if (others.length > 0 || projects.length > 1) {
-      return setProblem(
+      return refuse(
         'Open one score at a time: one file, or an .mxl file and its .omr ' +
           'file.',
       )
@@ -187,7 +214,7 @@ export function Library(props: {
       if (report) props.onImported(id, report)
       else open(id)
     } catch (error) {
-      setProblem(
+      refuse(
         `${file.name} could not be opened. ` +
           (error instanceof Error ? error.message : String(error)),
       )
@@ -218,9 +245,9 @@ export function Library(props: {
     try {
       const isThere = await restoreScore(id)
       setScores(await listScores())
-      if (!isThere) setProblem(`“${title}” is no longer kept.`)
+      if (!isThere) refuse(`“${title}” is no longer kept.`)
     } catch (error) {
-      setProblem(
+      refuse(
         `“${title}” could not be put back. ` +
           (error instanceof Error ? error.message : String(error)),
       )
@@ -317,27 +344,30 @@ export function Library(props: {
         <span>Piano, recorder, guitar</span>
         <span>Build {__BUILD__}</span>
       </aside>
-      <Popover id="new-score" title="New score" onOpen={forgetProblem}>
+      <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore onMade={open} />
       </Popover>
-      <Popover id="import-pdf" title="Import PDF" isWide onOpen={forgetProblem}>
+      <Popover
+        id="import-pdf"
+        title="Import PDF"
+        isWide
+        {...refusing('import-pdf')}
+      >
         <ImportPdf
           onImported={props.onImported}
           onChooseFiles={() => filePicker.current?.click()}
         />
       </Popover>
-      <Popover id="paste-tab" title="Paste a tab" isWide onOpen={forgetProblem}>
+      <Popover
+        id="paste-tab"
+        title="Paste a tab"
+        isWide
+        {...refusing('paste-tab')}
+      >
         <PasteTab key={pasted} text={pasted} onImported={props.onImported} />
       </Popover>
-      <Options />
-      {problem && (
-        <div className="refusal">
-          <p className="problem" role="alert">
-            {problem}
-          </p>
-          <button onClick={forgetProblem}>Close</button>
-        </div>
-      )}
+      <Options {...refusing('options')} />
+      {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((stored) =>
           stored.deleted !== undefined ? (

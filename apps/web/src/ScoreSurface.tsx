@@ -26,7 +26,6 @@ import {
   sideAt,
   type FingerPlace,
 } from './fingers.ts'
-import { isCovered } from './leaving.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playIn.ts'
 import { PrintedScore } from './PrintedScore.tsx'
@@ -275,7 +274,7 @@ export function ScoreSurface() {
 
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
-  // Whether the mouse went down on the music, and not to close something.
+  // Whether the mouse went down on the music.
   const isMouseDown = useRef(false)
   const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
 
@@ -319,8 +318,6 @@ export function ScoreSurface() {
   function onPointerDown(event: React.PointerEvent) {
     contact.current = undefined
     isMouseDown.current = false
-    // A press that closes something open over the score does no more.
-    if (isCovered()) return
     // A lyric or chord box keeps the keyboard through a press on the
     // music, which only moves it.
     if (mode.name === 'lyrics' || mode.name === 'chords') {

@@ -318,11 +318,20 @@ test('a press on the music that closes something open over it changes nothing', 
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
+  const accidental = page.getByRole('button', { name: 'Sharpen' })
   for (const [open, cover] of covers) {
-    await open()
-    await page.locator(cover).waitFor()
-    await page.mouse.click(x, y)
-    await page.locator(cover).waitFor({ state: 'hidden' })
+    for (const press of [
+      () => page.mouse.click(x, y),
+      () => accidental.click(),
+      () => page.getByRole('button', { name: 'Fingers' }).click(),
+      () => page.getByRole('link', { name: 'Back to the library' }).click(),
+    ]) {
+      await open()
+      await page.locator(cover).waitFor()
+      await press()
+      await page.locator(cover).waitFor({ state: 'hidden' })
+      assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+    }
   }
   const untouched = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(untouched.parts, odeToJoy().parts)
@@ -427,6 +436,38 @@ test('what a button of the library opens is alone, under it, and takes and gives
   assert.deepEqual(errors, [])
 })
 
+test('Tab goes round inside a popover of the page, and out of a menu, which it closes', async () => {
+  const { page, errors } = await openApp()
+  await openFrom(page, 'New score')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await focusedName(page), 'Close')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await focusedName(page), 'Make a score')
+  await page.keyboard.press('Tab')
+  assert.equal(await focusedName(page), 'Close')
+  assert.equal((await popoversOpen(page)).length, 1)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menu').waitFor()
+  await page.keyboard.press('Tab')
+  await page.getByRole('menu').waitFor({ state: 'detached' })
+  assert.match((await focusedName(page)) ?? '', /^Study in A minor/)
+  assert.deepEqual(errors, [])
+})
+
+test('a press that closes a menu does not open the score it falls on', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  const menu = page.getByRole('menu')
+  await menu.waitFor()
+  await page.getByText('Ode to Joy', { exact: true }).click()
+  await menu.waitFor({ state: 'detached' })
+  await page.waitForTimeout(200)
+  assert.equal(new URL(page.url()).hash, '')
+  assert.deepEqual(errors, [])
+})
+
 test('Transpose and Play in stay open while the score is worked on, one at a time, and leave it its keys', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -478,6 +519,39 @@ test('why a file was not opened is said under the header until something else is
     await act()
     await refusal.waitFor({ state: 'detached' })
   }
+  assert.deepEqual(errors, [])
+})
+
+test('why a file was not opened is said in the popover that is open', async () => {
+  const { page, errors } = await openApp()
+  const refusal = page.getByRole('alert')
+  const notMusic = {
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Not music'),
+  }
+  await openFrom(page, 'Import PDF')
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Open both files' }).click(),
+  ])
+  await chooser.setFiles(notMusic)
+  const asked = page.getByRole('dialog', { name: 'Import PDF' })
+  await asked.getByRole('alert').getByText('notes.txt').waitFor()
+  await page.keyboard.press('Escape')
+  await refusal.waitFor({ state: 'detached' })
+
+  await openFrom(page, 'New score')
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(['Not music'], 'dropped.txt'))
+    document.body.dispatchEvent(
+      new DragEvent('drop', { bubbles: true, dataTransfer }),
+    )
+  })
+  const form = page.getByRole('dialog', { name: 'New score' })
+  await form.getByRole('alert').getByText('dropped.txt').waitFor()
+  assert.equal(await refusal.count(), 1)
   assert.deepEqual(errors, [])
 })
 
@@ -2388,6 +2462,23 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   assert.deepEqual(namesAndLengths(await savedScore(page, 'Held'), 0), [
     ['', 'whole'],
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('opening another popover does not end a take, and Escape then does', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await newRecorderScore(page, 'Kept on')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  const stop = page.getByRole('button', { name: 'Stop' })
+  await stop.waitFor()
+  for (const name of ['Transpose', 'Options']) {
+    await openFrom(page, name)
+    assert.equal(await stop.isVisible(), true)
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.deepEqual(errors, [])
 })
 

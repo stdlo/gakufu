@@ -108,7 +108,7 @@
 - Play in says when a MIDI instrument can't be opened because another program may hold it, goes on when an instrument that is not being played is unplugged, says that softly tongued repeats may be heard as one long note, and keeps whether a piano take goes to one staff or both.
 - On a touch screen the guitar's neck is drawn at a finger's size while editing, and on the narrowest phones the letters stand in two rows, so each is as wide as a finger.
 - On a phone the status line is one line in every mode, a guitar chord in Fingers included.
-- A press on the music that closes Options, the command list, or the typed line does only that, where it wrote a note or moved the selection too, and the grey note under the pointer goes when Notes is left by a key.
+- A press that closes Options, a form, a menu, the command list, or the typed line does only that, wherever it falls, where it wrote a note, ran a tool, or opened a score too, and the grey note under the pointer goes when Notes is left by a key.
 - A score deleted in the library can be put back for two days, from where it was or, on a later visit, from under the scores, and Delete no longer asks first. What another tab saves of it meanwhile is kept.
 - When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost. Undoing back to what was stored takes the bar away.
 - No key reaches the score while the command list or the typed line is open, where Tab let the next one through.
@@ -116,6 +116,9 @@
 - A slur or a tie with no note to go to is refused with why, where it drew a curve into the air or did nothing.
 - What a button opens stands under it, one at a time, with a heading and Close, and Escape gives the keyboard back to the button. New score, Import PDF, and Paste a tab open that way too, where they stacked up in the page, and what was typed in them is still there when they are opened again.
 - Transpose and Play in stay open while the score under them is worked on, and leave it its keys.
+- `Tab` goes round inside what has opened over the page, and closes a score's menu.
+- Opening Options or Transpose no longer ends a take or step entry.
+- Why a file was not opened is said in the popover it was asked for in, where it was hidden under it.
 - Options begins with what is shown under the staff of the open score.
 - A new score needs a title, as a pasted tab does, and why a file was not opened is said under the library's header until something else is done.
 - Keys have one name each everywhere: `Esc`, `←`, `→`, `↑`, `↓`, `⌫`, and on a Mac `⌘` for `Ctrl`. In the key hints they stand out from what they do.
