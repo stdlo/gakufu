@@ -50,6 +50,15 @@ export type Mode =
 
 export type ModeName = Mode['name']
 
+// Each mode's name as the app says it.
+export const MODE_WORD: Record<ModeName, string> = {
+  view: 'View',
+  normal: 'Normal',
+  notes: 'Notes',
+  lyrics: 'Lyrics',
+  chords: 'Chords',
+}
+
 const VIEW: Mode = { name: 'view' }
 export const NORMAL: Mode = { name: 'normal' }
 
@@ -197,7 +206,7 @@ export function commit(
   }
 }
 
-const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'
+export const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'
 
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {

@@ -1,5 +1,7 @@
-// Every action the editor has, in one list: the keyboard and the command
-// palette both run commands from here, so each thing is done one way.
+// Every action the editor has, in one list, which is also the one table
+// of its keys: the key handler, the list of a mode's keys, the key hints,
+// and the README's tables are all read from it, so none of them can say a
+// key the others don't.
 
 import {
   eventAt,
@@ -55,6 +57,7 @@ import {
   toggleStacking,
   toggleNotes,
   undo,
+  MODE_WORD,
   type Editor,
   type ModeName,
 } from './editor.ts'
@@ -74,6 +77,8 @@ import {
 export type Shell = {
   togglePlayback: () => void
   openPalette: () => void
+  // Lists the keys of the mode the editor is in.
+  openKeys: () => void
   toggleSidePanel: () => void
   openOptions: () => void
   print: () => void
@@ -92,19 +97,42 @@ export type Shell = {
 export type Command = {
   // A name for the toolbar to find the command by.
   id?: string
-  // Where the command is offered: while viewing only, in Notes mode
-  // only, or everywhere. With none, wherever the score can be edited.
-  in?: 'view' | 'notes' | 'any'
+  // The modes the command is offered in: every one, or its own, which it
+  // names. With none, every mode but View. A mode's own command has its
+  // key there before a command of every mode does, so a mode changes only
+  // the keys it names.
+  in?: 'any' | ModeName | ModeName[]
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
   // A second key for it, nearer the hand than the first.
   alsoKey?: string
+  // What the key hints say of it, after its key. Commands that follow
+  // one another with the same words share them, as 'A to G a note'.
+  hint?: string
+  // What the lyric or chord box does at the key. The box has the text, so
+  // `TextEntry` does it.
+  box?: BoxAction
   // The question to ask before running, when the command needs a value.
   ask?: string
   edit?: (editor: Editor, answer: string) => Editor
   act?: (shell: Shell) => void
 }
+
+// What a lyric or chord box does with its text at a key: keeps it and
+// goes to the next note or the one before, carries a word on with a
+// hyphen, goes back from an empty box, changes verse, or leaves.
+export type BoxAction =
+  | 'next'
+  | 'previous'
+  | 'hyphen'
+  | 'back'
+  | 'verseDown'
+  | 'verseUp'
+  | 'keep'
+  | 'cancel'
+
+const BOXES: ModeName[] = ['lyrics', 'chords']
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [
@@ -196,16 +224,25 @@ function toggleRow(row: 'showTab' | 'showFingerings' | 'showNoteNames') {
 
 export const COMMANDS: Command[] = [
   {
+    id: 'keys',
+    in: 'any',
+    title: 'Every key of this mode',
+    key: '?',
+    hint: 'every key',
+    act: (shell) => shell.openKeys(),
+  },
+  {
     id: 'edit',
     in: 'view',
     title: 'Edit the score',
     key: 'E',
+    hint: 'edits',
     edit: (editor) => setEditing(editor, true),
   },
   {
     id: 'view',
     in: 'any',
-    title: 'View only, so nothing can change the score',
+    title: 'View mode, where nothing can change the score',
     key: 'V',
     edit: (editor) => setEditing(editor, false),
   },
@@ -237,9 +274,10 @@ export const COMMANDS: Command[] = [
   },
   {
     id: 'notes',
-    title: 'Note entry: on or off',
+    title: 'Notes mode, where letters write notes: on or off',
     key: 'N',
     alsoKey: 'I',
+    hint: 'writes notes',
     edit: toggleNotes,
   },
   ...STEPS.map((step): Command => ({
@@ -247,6 +285,7 @@ export const COMMANDS: Command[] = [
     in: 'notes',
     title: `Note ${step}`,
     key: step,
+    hint: 'a note',
     edit: (editor: Editor) => typeLetter(editor, step),
   })),
   ...STEPS.map((step) => ({
@@ -257,20 +296,37 @@ export const COMMANDS: Command[] = [
   {
     id: 'stacking',
     in: 'notes',
-    title: 'Chord entry, where notes stack into one chord: on or off',
+    title: 'Stacking, where notes go into one chord: on or off',
     key: 'O',
+    hint: 'stacks notes into a chord',
     edit: toggleStacking,
   },
-  { id: 'rest', in: 'notes', title: 'Rest', key: '0', edit: typeRest },
-  ...BASES.map((base, index) => ({
+  {
+    id: 'rest',
+    in: 'notes',
+    title: 'Rest',
+    key: '0',
+    hint: 'a rest',
+    edit: typeRest,
+  },
+  ...BASES.map((base, index): Command => ({
     id: `length-${base}`,
+    in: ['normal', 'notes'],
     title: `Length: ${base} note`,
     key: String(index + 1),
+    hint: 'the length',
     edit: (editor: Editor) => setBase(editor, base),
   })),
-  { id: 'dot', title: 'Dot: on or off', key: '.', edit: toggleDot },
+  {
+    id: 'dot',
+    in: ['normal', 'notes'],
+    title: 'Dot: on or off',
+    key: '.',
+    edit: toggleDot,
+  },
   {
     id: 'triplet',
+    in: ['normal', 'notes'],
     title: 'Triplet: on or off',
     key: 'Ctrl+3',
     edit: toggleTriplet,
@@ -324,6 +380,7 @@ export const COMMANDS: Command[] = [
     title: 'Previous note',
     key: 'ArrowLeft',
     alsoKey: 'H',
+    hint: 'go from note to note',
     edit: (e) => move(e, 'left'),
   },
   {
@@ -332,6 +389,7 @@ export const COMMANDS: Command[] = [
     title: 'Next note',
     key: 'ArrowRight',
     alsoKey: 'L',
+    hint: 'go from note to note',
     edit: (e) => move(e, 'right'),
   },
   {
@@ -352,6 +410,7 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Select this measure',
     key: 'M',
+    hint: 'selects the measure',
     edit: selectMeasure,
   },
   {
@@ -384,17 +443,19 @@ export const COMMANDS: Command[] = [
   },
   {
     in: 'any',
-    title: 'Staff above',
-    key: 'Alt+ArrowUp',
-    alsoKey: 'K',
-    edit: (e) => moveStaff(e, -1),
-  },
-  {
-    in: 'any',
     title: 'Staff below',
     key: 'Alt+ArrowDown',
     alsoKey: 'J',
+    hint: 'change staff',
     edit: (e) => moveStaff(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'Staff above',
+    key: 'Alt+ArrowUp',
+    alsoKey: 'K',
+    hint: 'change staff',
+    edit: (e) => moveStaff(e, -1),
   },
   { id: 'delete', title: 'Delete', key: 'Backspace', edit: remove },
   { id: 'undo', title: 'Undo', key: 'Ctrl+Z', alsoKey: 'U', edit: undo },
@@ -407,19 +468,84 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Play or pause',
     key: ' ',
+    hint: 'plays from the selected note',
     act: (shell) => shell.togglePlayback(),
   },
   {
     id: 'lyrics',
-    title: 'Lyrics, the words under the notes',
+    title: 'Lyrics mode, for the words under the notes',
     key: 'W',
+    hint: 'lyrics',
     edit: enterLyrics,
   },
   {
-    id: 'chord',
-    title: 'Chord symbol',
+    id: 'chords',
+    title: 'Chords mode, for a chord symbol over the note',
     key: 'Q',
+    hint: 'chord symbols',
     edit: enterChords,
+  },
+  {
+    in: 'lyrics',
+    title: 'Keep the word and go to the next note',
+    key: ' ',
+    alsoKey: 'Tab',
+    hint: 'the next note',
+    box: 'next',
+  },
+  {
+    in: 'lyrics',
+    title: 'Carry the word on to the next note with a hyphen',
+    key: '-',
+    hint: 'carries the word on',
+    box: 'hyphen',
+  },
+  {
+    in: 'lyrics',
+    title: 'Next verse',
+    key: 'ArrowDown',
+    hint: 'the next verse',
+    box: 'verseDown',
+  },
+  { in: 'lyrics', title: 'Previous verse', key: 'ArrowUp', box: 'verseUp' },
+  {
+    in: 'chords',
+    title: 'Keep the symbol and go to the next note',
+    key: 'Tab',
+    hint: 'the next note',
+    box: 'next',
+  },
+  {
+    in: 'chords',
+    title: 'From an empty box, go to the next note',
+    key: ' ',
+    box: 'next',
+  },
+  {
+    in: BOXES,
+    title: 'Keep the text and go to the note before',
+    key: 'Shift+Tab',
+    box: 'previous',
+  },
+  {
+    in: BOXES,
+    title: 'In an empty box, go back to the note before',
+    key: 'Backspace',
+    box: 'back',
+  },
+  {
+    in: BOXES,
+    title: 'Keep the text and leave the box',
+    key: 'Enter',
+    hint: 'keeps it',
+    box: 'keep',
+  },
+  {
+    in: BOXES,
+    title: 'Leave the box as it was',
+    key: 'Escape',
+    hint: 'leaves it',
+    box: 'cancel',
   },
   {
     id: 'panel',
@@ -433,7 +559,6 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Every command and its key',
     key: 'Ctrl+K',
-    alsoKey: '?',
     act: (shell) => shell.openPalette(),
   },
   {
@@ -608,11 +733,19 @@ export const COMMANDS: Command[] = [
   },
 ]
 
+// A command's keys, the first before the one nearer the hand.
+export function keysOf(command: Command): string[] {
+  return [command.key, command.alsoKey].filter((key) => key !== undefined)
+}
+
+// A key as it is shown: Space by its name.
+export function keyName(key: string): string {
+  return key === ' ' ? 'Space' : key
+}
+
 // A command's keys as a hint shows them: 'ArrowLeft or H', or nothing.
 export function keysText(command: Command): string | undefined {
-  const keys = [command.key, command.alsoKey].flatMap((key) =>
-    key === undefined ? [] : [key === ' ' ? 'Space' : key],
-  )
+  const keys = keysOf(command).map(keyName)
   return keys.length > 0 ? keys.join(' or ') : undefined
 }
 
@@ -654,32 +787,59 @@ export type KeyPress = Pick<
   | 'getModifierState'
 >
 
+// A mode as its commands are found: its name.
+export type Where = { mode: ModeName }
+
+export function whereOf(editor: Editor): Where {
+  return { mode: editor.mode.name }
+}
+
+// Whether a command is a mode's own, and not one of every mode.
+export function isOwn(command: Command): boolean {
+  return command.in !== undefined && command.in !== 'any'
+}
+
+// Where a command is offered, in words: 'in Notes', 'while editing'.
+export function offeredWhen(command: Command): string | undefined {
+  if (command.in === 'any') return undefined
+  if (command.in === undefined) return 'while editing'
+  const modes = [command.in].flat().map((mode) => MODE_WORD[mode])
+  return `in ${modes.join(' or ')}`
+}
+
 // The editor saying why a command its mode doesn't offer did nothing.
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
-  return command.in === 'notes' && editor.mode.name !== 'view'
-    ? refuse(editor, 'Press Write notes, or N, first.')
-    : refuseWhileViewing(editor)
+  const mode = editor.mode.name
+  return mode === 'view'
+    ? refuseWhileViewing(editor)
+    : refuse(
+        editor,
+        `Not in ${MODE_WORD[mode]}: “${command.title}” works ` +
+          `${offeredWhen(command)}.`,
+      )
 }
 
-// Whether a command is offered in a mode of the editor.
-export function isOffered(command: Command, mode: ModeName): boolean {
+// Whether a command is offered where the editor is.
+export function isOffered(command: Command, where: Where): boolean {
   if (command.in === 'any') return true
-  if (command.in === 'view') return mode === 'view'
-  if (command.in === 'notes') return mode === 'notes'
-  return mode !== 'view'
+  if (command.in === undefined) return where.mode !== 'view'
+  return [command.in].flat().includes(where.mode)
 }
 
-// The command a key press runs in a mode, if it runs one.
-export function commandFor(
-  event: KeyPress,
-  mode: ModeName,
-): Command | undefined {
-  const key = keyOf(event)
-  return COMMANDS.find(
-    (command) =>
-      (command.key === key || command.alsoKey === key) &&
-      isOffered(command, mode),
+// The command a key runs where the editor is, if it runs one. A lyric or
+// chord box has the keyboard for its text, so only its own keys are
+// commands there.
+export function commandOn(key: string, where: Where): Command | undefined {
+  const offered = COMMANDS.filter(
+    (command) => keysOf(command).includes(key) && isOffered(command, where),
   )
+  const own = offered.find(isOwn)
+  return BOXES.includes(where.mode) ? own : (own ?? offered[0])
+}
+
+// The command a key press runs where the editor is, if it runs one.
+export function commandFor(event: KeyPress, where: Where): Command | undefined {
+  return commandOn(keyOf(event), where)
 }
 
 // The command the toolbar knows by a name.

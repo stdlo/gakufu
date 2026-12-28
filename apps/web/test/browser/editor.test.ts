@@ -258,22 +258,56 @@ test('H and L go from note to note, and Shift with J or K changes the note', asy
   assert.deepEqual(errors, [])
 })
 
-test('the question mark lists every command with its key, whatever the mode', async () => {
+test('the command list has every command with its key, whatever the mode', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('?')
+  await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Search commands' }).fill('stack')
-  const stack = page.getByRole('option', { name: /Chord entry/ })
+  const stack = page.getByRole('option', { name: /^Stacking/ })
   assert.equal(
     await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
-    'Chord entry, where notes stack into one chord: on or off in note entry O',
+    'Stacking, where notes go into one chord: on or off in Notes O',
   )
   await page.getByRole('combobox', { name: 'Search commands' }).fill('note g')
   const letter = page.getByRole('option', { name: /^Note G/ })
   assert.equal(
     await letter.innerText().then((text) => text.replace(/\s+/g, ' ')),
-    'Note G in note entry G',
+    'Note G in Notes G',
   )
+  assert.deepEqual(errors, [])
+})
+
+// The rows of the open list, each as its words and its keys.
+function listed(page: Page): Promise<string[]> {
+  return page
+    .getByRole('option')
+    .evaluateAll((rows) =>
+      rows.map((row) => (row.textContent ?? '').replace(/\s+/g, ' ')),
+    )
+}
+
+test("the question mark lists the keys of the mode it is pressed in, the mode's own first", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('?')
+  await page.getByRole('combobox', { name: 'Keys in View' }).waitFor()
+  const viewing = await listed(page)
+  assert.deepEqual(viewing.slice(0, 2), [
+    'Edit the scoreE',
+    'Every key of this mode?',
+  ])
+  // Nothing that changes the score has a key while viewing.
+  assert.equal(viewing.includes('DeleteBackspace'), false)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  await page.keyboard.press('?')
+  await page.getByRole('combobox', { name: 'Keys in Notes' }).waitFor()
+  const writing = await listed(page)
+  assert.deepEqual(writing.slice(0, 3), ['Note CC', 'Note DD', 'Note EE'])
+  assert.equal(writing.includes('DeleteBackspace'), true)
+  assert.equal(writing.includes('Edit the scoreE'), false)
   assert.deepEqual(errors, [])
 })
 
@@ -418,14 +452,14 @@ test('a click on the neck while editing moves the selected note along its string
 test('escape steps from writing notes to editing to viewing', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  const hints = page.locator('.status .hints')
+  const mode = page.locator('.status .mode')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
-  assert.match((await hints.textContent()) ?? '', /^Writing notes/)
+  assert.equal(await mode.textContent(), 'Notes')
   await page.keyboard.press('Escape')
-  assert.match((await hints.textContent()) ?? '', /^Editing/)
+  assert.equal(await mode.textContent(), 'Normal')
   await page.keyboard.press('Escape')
-  assert.match((await hints.textContent()) ?? '', /^Viewing/)
+  assert.equal(await mode.textContent(), 'View')
   assert.deepEqual(errors, [])
 })
 
@@ -626,7 +660,7 @@ test('the speed slider says how fast the score will play', async () => {
   // With the slider still holding the keyboard, the score's keys work.
   await speed.focus()
   await page.keyboard.press('e')
-  await page.getByText(/^Editing/).waitFor()
+  await page.locator('.status .mode').getByText('Normal').waitFor()
   assert.deepEqual(errors, [])
 })
 

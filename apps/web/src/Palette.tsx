@@ -1,25 +1,33 @@
 import { useRef, useState } from 'react'
-import { COMMANDS, isOffered, keysText, type Command } from './commands.ts'
-import type { ModeName } from './editor.ts'
+import {
+  COMMANDS,
+  isOffered,
+  keyName,
+  keysOf,
+  offeredWhen,
+  type Command,
+  type Where,
+} from './commands.ts'
+import { MODE_WORD } from './editor.ts'
+import { keysIn } from './keys.ts'
 import { useLeaving } from './leaving.ts'
 
-// When a command that is not offered now would be.
-function offeredWhen(command: Command): string {
-  if (command.in === 'view') return 'while viewing'
-  if (command.in === 'notes') return 'in note entry'
-  return 'while editing'
-}
+// Which commands the list holds: every one, or those with a key that is
+// live where the editor is.
+export type Listed = 'commands' | 'keys'
 
 function matches(command: Command, words: string[]): boolean {
   const title = command.title.toLowerCase()
   return words.every((word) => title.includes(word))
 }
 
-// Every command, searched by typing. One the current mode doesn't offer
-// says so, and choosing it explains instead of running. A command that
-// needs a value asks for it in the same box.
+// The commands, searched by typing: every one, where one the current mode
+// doesn't offer says so and choosing it explains instead of running, or
+// only the mode's keys. A command that needs a value asks for it in the
+// same box.
 export function Palette(props: {
-  mode: ModeName
+  listed: Listed
+  where: Where
   onRun: (command: Command, answer: string) => void
   onClose: () => void
 }) {
@@ -33,13 +41,18 @@ export function Palette(props: {
   useLeaving(box, true, onClose, onClose)
 
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  // Every command is listed in every mode, with its keys, so the list is
-  // also where the keys are looked up. One the mode doesn't offer says
-  // when it is.
+  const rows =
+    props.listed === 'keys'
+      ? keysIn(props.where)
+      : COMMANDS.map((command) => ({ command, keys: keysOf(command) }))
   const found = asking
     ? []
-    : COMMANDS.filter((command) => matches(command, words))
+    : rows.filter(({ command }) => matches(command, words))
   const chosen = found[Math.min(index, found.length - 1)]
+  const search =
+    props.listed === 'keys'
+      ? `Keys in ${MODE_WORD[props.where.mode]}`
+      : 'Search commands'
 
   function run(command: Command | undefined) {
     if (!command) return
@@ -54,7 +67,7 @@ export function Palette(props: {
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Enter') run(asking ?? chosen)
+    if (event.key === 'Enter') run(asking ?? chosen?.command)
     else if (event.key === 'ArrowDown') {
       event.preventDefault()
       setIndex(Math.min(index + 1, found.length - 1))
@@ -69,7 +82,7 @@ export function Palette(props: {
       ref={box}
       className="palette"
       role="dialog"
-      aria-label="Commands"
+      aria-label={props.listed === 'keys' ? 'Keys' : 'Commands'}
       // The text box keeps the focus through a press elsewhere on the list,
       // for typing on.
       onPointerDown={(event) => {
@@ -85,8 +98,8 @@ export function Palette(props: {
         aria-activedescendant={
           chosen ? `command-${found.indexOf(chosen)}` : undefined
         }
-        aria-label={asking ? asking.ask : 'Search commands'}
-        placeholder={asking ? asking.ask : 'Type a command'}
+        aria-label={asking ? asking.ask : search}
+        placeholder={asking ? asking.ask : search}
         autoComplete="off"
         enterKeyHint="go"
         value={text}
@@ -97,23 +110,24 @@ export function Palette(props: {
         }}
       />
       <ul id="palette-list" role="listbox">
-        {found.map((command, position) => (
+        {found.map((row, position) => (
           <li
-            key={command.title}
+            key={row.command.title}
             id={`command-${position}`}
             role="option"
-            aria-selected={command === chosen}
+            aria-selected={row === chosen}
             ref={(element) => {
-              if (command === chosen)
-                element?.scrollIntoView({ block: 'nearest' })
+              if (row === chosen) element?.scrollIntoView({ block: 'nearest' })
             }}
-            onClick={() => run(command)}
+            onClick={() => run(row.command)}
           >
-            <span>{command.title}</span>
-            {!isOffered(command, props.mode) && (
-              <small>{offeredWhen(command)}</small>
+            <span>{row.command.title}</span>
+            {!isOffered(row.command, props.where) && (
+              <small>{offeredWhen(row.command)}</small>
             )}
-            {keysText(command) && <kbd>{keysText(command)}</kbd>}
+            {row.keys.length > 0 && (
+              <kbd>{row.keys.map(keyName).join(' or ')}</kbd>
+            )}
           </li>
         ))}
       </ul>

@@ -18,17 +18,19 @@ import {
   isOffered,
   keyOf,
   refuseUnoffered,
+  whereOf,
   type Command,
   type Shell,
 } from './commands.ts'
 import {
   partAtSelection,
-  refuseWhileViewing,
+  refuse,
   select,
   setEditing,
   toggleNotes,
 } from './editor.ts'
-import { Palette } from './Palette.tsx'
+import { unboundNotice } from './keys.ts'
+import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
@@ -107,7 +109,7 @@ export function EditorScreen(props: {
   const part = useEditor(
     (editor) => editor.score.parts[partAtSelection(editor)],
   )
-  const [palette, setPalette] = useState(false)
+  const [palette, setPalette] = useState<Listed>()
   const [playing, setPlaying] = useState(false)
   // The fingering panel starts open on a guitar score, where it shows
   // the neck. On a narrow screen it would take half the music's room, so
@@ -141,7 +143,8 @@ export function EditorScreen(props: {
       togglePlayback()
       setPlaying(isPlaying())
     },
-    openPalette: () => setPalette(true),
+    openPalette: () => setPalette('commands'),
+    openKeys: () => setPalette('keys'),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
     openOptions: () => {
       const options = document.getElementById('options')
@@ -187,7 +190,7 @@ export function EditorScreen(props: {
 
   function run(command: Command, answer = '') {
     // A command the mode doesn't offer says why it did nothing.
-    if (!isOffered(command, getEditor().mode.name)) {
+    if (!isOffered(command, whereOf(getEditor()))) {
       update((editor) => refuseUnoffered(command, editor))
       return
     }
@@ -222,14 +225,14 @@ export function EditorScreen(props: {
         )
         return
       }
-      const mode = getEditor().mode.name
-      const command = commandFor(event, mode)
-      // A key that would change the score says why it didn't, while
-      // viewing.
-      if (!command && mode === 'view' && commandFor(event, 'normal')) {
-        update(refuseWhileViewing)
+      const where = whereOf(getEditor())
+      const command = commandFor(event, where)
+      if (!command) {
+        // A key that does nothing here says so.
+        const notice = unboundNotice(event, where)
+        if (notice) update((editor) => refuse(editor, notice))
+        return
       }
-      if (!command || command.ask) return
       event.preventDefault()
       run(command)
     }
@@ -290,7 +293,12 @@ export function EditorScreen(props: {
         ]}
       />
       {palette && (
-        <Palette mode={mode} onRun={run} onClose={() => setPalette(false)} />
+        <Palette
+          listed={palette}
+          where={{ mode }}
+          onRun={run}
+          onClose={() => setPalette(undefined)}
+        />
       )}
     </div>
   )

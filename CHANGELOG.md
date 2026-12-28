@@ -80,3 +80,5 @@
 - Finger numbers on a piano's notes, and a guitar's fretting numbers and plucking letters p, i, m, and a: typed with "Finger for this note", kept from an opened MusicXML or MuseScore file, written to MusicXML, and drawn clear of the notes, the slurs, and the rows under the staff.
 - Fermatas over a note or rest, or under a lower voice's: set with "Fermata: on or off", kept from an opened MusicXML or MuseScore file, written to MusicXML, and held when the score plays and in an exported MIDI file, where the time under one passes at half speed for every voice and staff alike.
 - A triplet's number over high notes at the top of the page is no longer cut off.
+- `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
+- Stacking notes into a chord is part of writing notes: `O` turns it on only there, and it ends when note entry does.

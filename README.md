@@ -21,10 +21,10 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 
 On a phone or a tablet, a tap selects a note, a second tap its measure, and a finger drawn sideways a run of notes; up and down scrolls, and two fingers zoom. While editing, a bar under the score goes from note to note, moves the selected notes a step or an octave, and deletes. With "Write notes" on, it has the letters and a rest too, and a tap on the staff writes a note there, which the arrows put right if the finger missed. The editing bar slides sideways to its other tools, and the magnifying glass lists every command. The foot of Options says which build is running. Options and Transpose open as popovers, which Safari has from version 17, Chrome from 114, and Firefox from 125.
 
-- `N`, or `I`, turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, and the empty time around a note is filled with rests that show the beats, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, `O` turns chord entry on, where the letters you type, the places you click, and the frets you pick stack into one chord, each above the last, until `L` or the right arrow goes on, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
+- `N`, or `I`, turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, and the empty time around a note is filled with rests that show the beats, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, `O` turns stacking on, where the letters you type, the places you click, and the frets you pick stack into one chord, each above the last, until `L` or the right arrow goes on or note entry is left, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
 - The arrow keys go from note to note and move the selected notes a step in the key. The letters under the right hand do the same without leaving the home row: `H` and `L` go back and on, `J` and `K` go to the staff below and above at the same beat, and `Shift+J` and `Shift+K` move the notes down and up a step, so no plain letter changes the music. `Ctrl+Up` and `Ctrl+Down` move an octave; `Shift` with left or right, or with `H` or `L`, selects more; `[` and `]` go a measure back and on; `M`, or a double click on a note, selects the measure; `U` undoes; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
 - `W` types lyrics, the words, under the selected note: a space goes to the next note, a hyphen carries the word on, and `Down` starts the next verse. A syllable held over notes that a slur or tie joins gets a line to the last of them, and the verses are numbered when there are several. `Q` types a chord symbol.
-- `?` lists every command with its keys, in any mode, and says which need editing or note entry. `Shift+T` shows and hides guitar tablature under the staff.
+- `?` lists the keys of the mode you are in, the mode's own first, and `Ctrl+K` every command with its keys and the mode it needs. A key that does nothing in a mode says so at the bottom, with the mode where it works. `Shift+T` shows and hides guitar tablature under the staff.
 - The Transpose button, while editing, moves the piece up or down a semitone, a tone, or an octave. Transposing by other distances, keys, times, clefs, tempo, repeats, endings, a pickup measure, and dynamics are commands in `Ctrl+K`. A tempo is counted in the beat of its measure: a dotted quarter in 6/8, a half note in 2/2. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
 - `Ctrl+K`, then "Finger for this note", asks which finger plays the selected note: 1 to 5 on a piano, and on a guitar the fretting finger, 0 for an open string to 4, a plucking finger's letter, `p`, `i`, `m`, or `a`, or both together as `2i`. A chord takes one for each note from the lowest, with spaces between, and `-` for a note with none; an empty answer clears them. A piano's numbers stand over the notes of the upper staff and under those of the lower, outside the staff and clear of stems, beams, and slurs, and a chord's are stacked with the lowest note's at the bottom. A triplet's number, or its bracket, goes outside its fingers. A guitar's fretting number stands left of its head and of any sharp or flat, those of notes a second apart moved up and down just enough to be read, and its plucking letters over the notes, or on the side an opened file prints them. With two voices on a staff, each voice's stand on its own side. A recorder part takes none: its fingerings are the chart under the notes.
 - `Ctrl+K`, then "Fermata: on or off", puts a fermata over the selected notes and rests, or under those of a lower voice, outside everything else there. A note tied over a barline has it on its last piece. Played, and in an exported MIDI file, it holds its note twice as long, which is what MuseScore does: the time passes at half speed until the next note or rest starts in any voice or staff, so the parts stay together.
@@ -46,6 +46,140 @@ Scores are kept in the browser they were made in, as Gakufu's own JSON, and save
 
 Every push to `main` publishes the app with GitHub Pages, where it runs like anywhere else. Reading a PDF there takes the script that "Import PDF" links to: it writes an `.mxl` file and an `.omr` file beside the PDF, and "Open a file" takes both at once. A browser that has the app keeps its own copy, so a new version shows after one reload: the app says when one is ready.
 
+### Keys
+
+Every key, as the app lists them with `?`. A mode's own key comes before the same key of every mode.
+
+#### In every mode
+
+| Key | What it does |
+| --- | --- |
+| `?` | Every key of this mode |
+| `V` | View mode, where nothing can change the score |
+| `Ctrl+,` | Options: how the app looks |
+| `Shift+T` | Guitar tablature under the staff: show or hide |
+| `ArrowLeft` or `H` | Previous note |
+| `ArrowRight` or `L` | Next note |
+| `Shift+ArrowLeft` or `Shift+H` | Select back to the previous note |
+| `Shift+ArrowRight` or `Shift+L` | Select on to the next note |
+| `M` | Select this measure |
+| `Ctrl+ArrowLeft` or `[` | Previous measure |
+| `Ctrl+ArrowRight` or `]` | Next measure |
+| `Ctrl+Alt+1` | Voice 1 |
+| `Ctrl+Alt+2` | Voice 2 |
+| `Alt+ArrowDown` or `J` | Staff below |
+| `Alt+ArrowUp` or `K` | Staff above |
+| `Ctrl+C` | Copy |
+| `Space` | Play or pause |
+| `P` | Fingering and chords: show or hide |
+| `Ctrl+K` | Every command and its key |
+| `Ctrl+P` | Print, or save as PDF |
+| `F8` | Next problem |
+| `Shift+F8` | Previous problem |
+| `Ctrl+S` | Save a copy as a Gakufu file |
+
+#### While editing, in every mode but View
+
+| Key | What it does |
+| --- | --- |
+| `N` or `I` | Notes mode, where letters write notes: on or off |
+| `Shift+C` | Add C to the chord |
+| `Shift+D` | Add D to the chord |
+| `Shift+E` | Add E to the chord |
+| `Shift+F` | Add F to the chord |
+| `Shift+G` | Add G to the chord |
+| `Shift+A` | Add A to the chord |
+| `Shift+B` | Add B to the chord |
+| `ArrowUp` or `Shift+K` | Up a step |
+| `ArrowDown` or `Shift+J` | Down a step |
+| `Ctrl+ArrowUp` | Up an octave |
+| `Ctrl+ArrowDown` | Down an octave |
+| `+` | Sharpen |
+| `-` | Flatten |
+| `T` | Tie |
+| `S` | Slur |
+| `Shift+S` | Staccato: on or off |
+| `Shift+V` | Accent: on or off |
+| `Shift+N` | Tenuto: on or off |
+| `Shift+O` | Marcato: on or off |
+| `Backspace` | Delete |
+| `Ctrl+Z` or `U` | Undo |
+| `Ctrl+Shift+Z` | Redo |
+| `Ctrl+X` | Cut |
+| `Ctrl+V` | Paste |
+| `W` | Lyrics mode, for the words under the notes |
+| `Q` | Chords mode, for a chord symbol over the note |
+| `Ctrl+B` | Add a measure after this one |
+| `Ctrl+Backspace` | Delete the selected measures |
+| `Enter` | This measure is right: go to the next problem |
+
+#### View mode
+
+| Key | What it does |
+| --- | --- |
+| `E` | Edit the score |
+
+#### Normal mode
+
+| Key | What it does |
+| --- | --- |
+| `1` | Length: 64th note |
+| `2` | Length: 32nd note |
+| `3` | Length: 16th note |
+| `4` | Length: eighth note |
+| `5` | Length: quarter note |
+| `6` | Length: half note |
+| `7` | Length: whole note |
+| `.` | Dot: on or off |
+| `Ctrl+3` | Triplet: on or off |
+
+#### Notes mode
+
+| Key | What it does |
+| --- | --- |
+| `C` | Note C |
+| `D` | Note D |
+| `E` | Note E |
+| `F` | Note F |
+| `G` | Note G |
+| `A` | Note A |
+| `B` | Note B |
+| `O` | Stacking, where notes go into one chord: on or off |
+| `0` | Rest |
+| `1` | Length: 64th note |
+| `2` | Length: 32nd note |
+| `3` | Length: 16th note |
+| `4` | Length: eighth note |
+| `5` | Length: quarter note |
+| `6` | Length: half note |
+| `7` | Length: whole note |
+| `.` | Dot: on or off |
+| `Ctrl+3` | Triplet: on or off |
+
+#### Lyrics mode
+
+| Key | What it does |
+| --- | --- |
+| `Space` or `Tab` | Keep the word and go to the next note |
+| `-` | Carry the word on to the next note with a hyphen |
+| `ArrowDown` | Next verse |
+| `ArrowUp` | Previous verse |
+| `Shift+Tab` | Keep the text and go to the note before |
+| `Backspace` | In an empty box, go back to the note before |
+| `Enter` | Keep the text and leave the box |
+| `Escape` | Leave the box as it was |
+
+#### Chords mode
+
+| Key | What it does |
+| --- | --- |
+| `Tab` | Keep the symbol and go to the next note |
+| `Space` | From an empty box, go to the next note |
+| `Shift+Tab` | Keep the text and go to the note before |
+| `Backspace` | In an empty box, go back to the note before |
+| `Enter` | Keep the text and leave the box |
+| `Escape` | Leave the box as it was |
+
 ## Layout
 
 - `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore, text tab, and chord sheet import, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
@@ -54,7 +188,7 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
 - `packages/omr-file` reads Audiveris's project files: the page images, and where each measure is on them.
-- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands the keyboard and the command palette both run.
+- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands and their keys, which the keyboard, the command palette, the key hints, and the tables above are all read from.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.

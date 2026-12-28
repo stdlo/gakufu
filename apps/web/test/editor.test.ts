@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import {
   eventAt,
@@ -45,7 +46,9 @@ import {
   toggleStacking,
   toggleNotes,
   undo,
+  MODE_WORD,
   type Editor,
+  type ModeName,
 } from '../src/editor.ts'
 import {
   insertNotes,
@@ -65,9 +68,14 @@ import {
   COMMANDS,
   commandFor,
   isOffered,
+  isOwn,
+  keyName,
   keyOf,
+  keysOf,
+  type Command,
   type KeyPress,
 } from '../src/commands.ts'
+import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 
 // A new score for a soprano recorder, in G.
 function sopranoScore(measures: number): Score {
@@ -375,7 +383,7 @@ test('a key is named by what it types, however the keyboard reaches it', () => {
 
 test('each letter key runs what it stands for', () => {
   const titleFor = (key: string, shift?: true) =>
-    commandFor(press(key, shift ? { shift } : {}), 'normal')?.title
+    commandFor(press(key, shift ? { shift } : {}), { mode: 'normal' })?.title
   assert.deepEqual(
     [
       titleFor('h'),
@@ -404,30 +412,168 @@ test('each letter key runs what it stands for', () => {
       'Previous measure',
       'Next measure',
       'Select this measure',
-      'Note entry: on or off',
+      'Notes mode, where letters write notes: on or off',
       'Undo',
-      'Lyrics, the words under the notes',
-      'Chord symbol',
+      'Lyrics mode, for the words under the notes',
+      'Chords mode, for a chord symbol over the note',
       'Guitar tablature under the staff: show or hide',
-      'Every command and its key',
+      'Every key of this mode',
     ],
   )
   // Stacking is a switch of Notes mode, so its key is live only there.
-  assert.equal(commandFor(press('o'), 'normal'), undefined)
+  assert.equal(commandFor(press('o'), { mode: 'normal' }), undefined)
   assert.equal(
-    commandFor(press('o'), 'notes')?.title,
-    'Chord entry, where notes stack into one chord: on or off',
+    commandFor(press('o'), { mode: 'notes' })?.title,
+    'Stacking, where notes go into one chord: on or off',
   )
 })
 
+const MODES = Object.keys(MODE_WORD) as ModeName[]
+
 test('no key runs two commands in one mode', () => {
-  for (const mode of ['view', 'normal', 'notes'] as const) {
-    const keys = COMMANDS.filter((command) => isOffered(command, mode)).flatMap(
-      (command) => [command.key, command.alsoKey].filter(Boolean),
-    )
-    const twice = keys.filter((key, index) => keys.indexOf(key) !== index)
-    assert.deepEqual(twice, [], `in ${mode} mode`)
+  for (const mode of MODES) {
+    const offered = COMMANDS.filter((command) => isOffered(command, { mode }))
+    // A mode's own command has a key before a command of every mode, so
+    // a key is once among the one and once among the other.
+    for (const own of [true, false]) {
+      const keys = offered
+        .filter((command) => isOwn(command) === own)
+        .flatMap(keysOf)
+      const twice = keys.filter((key, index) => keys.indexOf(key) !== index)
+      assert.deepEqual(twice, [], `in ${mode} mode`)
+    }
   }
+})
+
+test("a mode's own key is the one that runs there", () => {
+  const titleIn = (mode: ModeName, key: string) =>
+    commandFor(press(key), { mode })?.title
+  // Backspace deletes a note, and in a text box it is the box's.
+  assert.equal(titleIn('normal', 'Backspace'), 'Delete')
+  assert.equal(
+    titleIn('lyrics', 'Backspace'),
+    'In an empty box, go back to the note before',
+  )
+  // A box has the keyboard for its text: a key of every mode is no
+  // command there.
+  assert.equal(titleIn('normal', 'h'), 'Previous note')
+  assert.equal(titleIn('lyrics', 'h'), undefined)
+})
+
+test("a mode's keys are listed with its own first, each key once", () => {
+  assert.deepEqual(
+    keysIn({ mode: 'lyrics' }).map(({ command, keys }) => [
+      keys.join(),
+      command.title,
+    ]),
+    [
+      [' ,Tab', 'Keep the word and go to the next note'],
+      ['-', 'Carry the word on to the next note with a hyphen'],
+      ['ArrowDown', 'Next verse'],
+      ['ArrowUp', 'Previous verse'],
+      ['Shift+Tab', 'Keep the text and go to the note before'],
+      ['Backspace', 'In an empty box, go back to the note before'],
+      ['Enter', 'Keep the text and leave the box'],
+      ['Escape', 'Leave the box as it was'],
+    ],
+  )
+  const notes = keysIn({ mode: 'notes' }).map(({ keys }) => keys.join())
+  assert.deepEqual(notes.slice(0, 9), [
+    'C',
+    'D',
+    'E',
+    'F',
+    'G',
+    'A',
+    'B',
+    'O',
+    '0',
+  ])
+  assert.deepEqual(
+    notes.filter((keys, index) => notes.indexOf(keys) !== index),
+    [],
+  )
+})
+
+test('the key hints are made from the same commands as the keys', () => {
+  assert.deepEqual(hintsIn({ mode: 'view' }), [
+    'E edits',
+    '? every key',
+    'H L go from note to note',
+    'M selects the measure',
+    'J K change staff',
+    'Space plays from the selected note',
+  ])
+  assert.deepEqual(hintsIn({ mode: 'notes' }).slice(0, 5), [
+    'C to B a note',
+    'O stacks notes into a chord',
+    '0 a rest',
+    '1 to 7 the length',
+    '? every key',
+  ])
+})
+
+// A table of the README's: each command that has a key, and its keys.
+function keyTable(heading: string, commands: Command[]): string {
+  const rows = commands
+    .filter((command) => keysOf(command).length > 0)
+    .map((command) => {
+      const keys = keysOf(command).map((key) => `\`${keyName(key)}\``)
+      return `| ${keys.join(' or ')} | ${command.title} |`
+    })
+  return [
+    `#### ${heading}`,
+    '',
+    '| Key | What it does |',
+    '| --- | --- |',
+    ...rows,
+    '',
+  ].join('\n')
+}
+
+test("the README's key tables are the keys the editor reads", async () => {
+  const readme = await readFile(
+    new URL('../../../README.md', import.meta.url),
+    'utf8',
+  )
+  const tables = [
+    keyTable(
+      'In every mode',
+      COMMANDS.filter((command) => command.in === 'any'),
+    ),
+    keyTable(
+      'While editing, in every mode but View',
+      COMMANDS.filter((command) => command.in === undefined),
+    ),
+    ...MODES.map((mode) =>
+      keyTable(
+        `${MODE_WORD[mode]} mode`,
+        COMMANDS.filter(
+          (command) => isOwn(command) && isOffered(command, { mode }),
+        ),
+      ),
+    ),
+  ]
+  for (const table of tables) {
+    assert.ok(readme.includes(table), `README.md should have:\n\n${table}`)
+  }
+})
+
+test('a key that runs nothing in a mode says so, and where it does', () => {
+  const told = (mode: ModeName, key: string) =>
+    unboundNotice(press(key), { mode })
+  assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
+  assert.equal(told('normal', 'x'), 'X does nothing in Normal.')
+  assert.equal(
+    told('view', 'Backspace'),
+    'Viewing only: press Edit, or E, to change it.',
+  )
+  assert.equal(told('view', 'x'), 'X does nothing in View.')
+  // Escape is pressed to be sure, and a key that types nothing is the
+  // browser's own.
+  assert.equal(told('normal', 'Escape'), undefined)
+  assert.equal(told('normal', 'F5'), undefined)
+  assert.equal(told('normal', 'Shift'), undefined)
 })
 
 test('a triplet goes in as a group whose rests the next letters fill', () => {

@@ -8,6 +8,7 @@ import {
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
 import { useRef } from 'react'
+import { commandFor, commandOn, type BoxAction } from './commands.ts'
 import { apply, select, type Editor } from './editor.ts'
 import { getEditor, update } from './store.ts'
 
@@ -29,9 +30,10 @@ function soundingNeighbour(
 }
 
 // A small box under a note for its lyric, or over it for its chord
-// symbol. Space or a hyphen moves on to the next note, as words are
-// typed under a melody; Down and Up change verse. Leaving the box any
-// other way than Escape keeps what was typed.
+// symbol. What it does at a key is in the table of commands: Space or a
+// hyphen moves on to the next note, as words are typed under a melody,
+// and Down and Up change verse. Leaving the box any other way than
+// Escape keeps what was typed.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
@@ -42,6 +44,7 @@ export function TextEntry(props: {
 }) {
   const { verse } = props
   const lyrics = props.kind === 'lyrics'
+  const where = { mode: props.kind }
   // Set once the box has saved its text or been cancelled, so that
   // losing the focus afterwards doesn't save it again.
   const settled = useRef(false)
@@ -83,38 +86,50 @@ export function TextEntry(props: {
     const isTyped =
       inputType === 'insertText' || inputType === 'insertCompositionText'
     const typed = isTyped ? data?.at(-1) : undefined
-    if (typed !== ' ' && typed !== '-') return
+    const action = typed && commandOn(typed, where)?.box
+    if (action !== 'next' && action !== 'hyphen') return
     const input = event.currentTarget
     const caret = input.selectionStart ?? input.value.length
     const text = input.value.slice(0, caret - 1) + input.value.slice(caret)
-    // In a chord symbol both are written, but for a space before anything.
-    if (!lyrics && (typed === '-' || text.trim() !== '')) return
+    // In a chord symbol a space is written, but for one before anything.
+    if (!lyrics && text.trim() !== '') return
     input.value = text
-    save(typed === '-' ? `${text}-` : text, 1)
+    save(action === 'hyphen' ? `${text}-` : text, 1)
+  }
+
+  // What the box does at a key that is not text. A space and a hyphen are
+  // text until `onInput` has read them.
+  const actions: Record<BoxAction, (input: HTMLInputElement) => void> = {
+    next: (input) => save(input.value, 1),
+    previous: (input) => save(input.value, -1),
+    hyphen: (input) => save(`${input.value}-`, 1),
+    back: () => save('', -1),
+    verseDown: (input) => changeVerse(input, 1),
+    verseUp: (input) => changeVerse(input, -1),
+    keep: (input) => {
+      save(input.value, 0)
+      props.onDone()
+    },
+    cancel: () => {
+      settled.current = true
+      props.onDone()
+    },
+  }
+
+  function changeVerse(input: HTMLInputElement, by: 1 | -1) {
+    save(input.value, 0)
+    props.onVerse(Math.max(1, verse + by))
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget
-    if (event.key === 'Tab') {
-      event.preventDefault()
-      save(input.value, event.shiftKey ? -1 : 1)
-    } else if (event.key === 'Enter') {
-      save(input.value, 0)
-      props.onDone()
-    } else if (event.key === 'Escape') {
-      settled.current = true
-      props.onDone()
-    } else if (event.key === 'Backspace' && input.value === '') {
-      event.preventDefault()
-      save('', -1)
-    } else if (
-      lyrics &&
-      (event.key === 'ArrowDown' || event.key === 'ArrowUp')
-    ) {
-      event.preventDefault()
-      save(input.value, 0)
-      props.onVerse(Math.max(1, verse + (event.key === 'ArrowDown' ? 1 : -1)))
-    }
+    const action = commandFor(event, where)?.box
+    const isText = event.key === ' ' || event.key === '-'
+    if (!action || isText) return
+    // Backspace goes back only from an empty box, and deletes otherwise.
+    if (action === 'back' && input.value !== '') return
+    event.preventDefault()
+    actions[action](input)
   }
 
   const above = !lyrics

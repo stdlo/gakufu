@@ -4,7 +4,8 @@ import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
-import type { ModeName } from './editor.ts'
+import { MODE_WORD } from './editor.ts'
+import { hintsIn } from './keys.ts'
 import { useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -247,7 +248,7 @@ export function EditBar(props: { run: Run }) {
       </div>
       <div className="group">
         <Tool id="lyrics" run={run} text="Lyrics" />
-        <Tool id="chord" run={run} text="Chord" />
+        <Tool id="chords" run={run} text="Chord" />
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
       </div>
       <div className="group">
@@ -317,25 +318,9 @@ const TRANSPOSITIONS: [number, string][] = [
   [12, 'an octave'],
 ]
 
-// The keys worth knowing first, with the way to all the others and the
-// way out at the front, where a narrow window still shows them.
-const HINTS: Record<ModeName, string> = {
-  view: 'Viewing · E edits · ? every key · Space plays from the selected note',
-  normal:
-    'Editing · ? every key · Esc back to viewing · N writes notes · ' +
-    'H L or the arrows go from note to note · up and down change it · ' +
-    'J K change staff · M its measure · W lyrics',
-  notes:
-    'Writing notes · ? every key · Esc stops · A to G a note · ' +
-    '1 to 7 its length · 0 a rest · O stacks notes into a chord · L goes on',
-  lyrics:
-    'Lyrics · Space the next note · a hyphen carries the word on · ' +
-    'Down the next verse · Enter keeps it · Esc leaves it',
-  chords: 'Chord symbol · Tab the next note · Enter keeps it · Esc leaves it',
-}
-
-// The line at the bottom: what the keys do in this mode, where the
-// selection is, and anything that needs saying.
+// The line at the bottom: the mode, what its keys do, where the selection
+// is, and anything that needs saying. The mode's word is no key hint, so
+// hiding the hints leaves it.
 export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
   const notice = useEditor((editor) => editor.notice)
@@ -347,7 +332,10 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   return (
     <footer className="status">
-      {props.hints && <span className="hints">{HINTS[mode]}</span>}
+      <strong className="mode">{MODE_WORD[mode]}</strong>
+      {props.hints && (
+        <span className="hints">{hintsIn({ mode }).join(' · ')}</span>
+      )}
       <span className="gap" />
       {notice && (
         <span className="notice" role="status">
