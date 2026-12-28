@@ -4,6 +4,7 @@ import {
   TAKE_GRIDS,
   tempoAt,
   tempoBeatOf,
+  type Score,
   type TakeGrid,
 } from '@gakufu/core'
 import { useState } from 'react'
@@ -91,10 +92,23 @@ function Segments<Choice extends string | number>(props: {
 // showing only its Stop then, and for a recorded take its Cancel and how
 // far the writing down is. The browser is asked for the instrument or
 // the microphone when Start is pressed, never before.
+// The tempo a measure of the open score starts at. Working it out takes
+// every measure of the score, and it is asked for several times at every
+// change to the editor, a move of the selection included, so the last
+// answer is kept while the score and the measure are the same.
+let lastTempo: { score: Score; measure: number; tempo: number } | undefined
+
+function scoreTempoAt(score: Score, measure: number): number {
+  if (lastTempo?.score !== score || lastTempo.measure !== measure) {
+    lastTempo = { score, measure, tempo: tempoAt(score, measure) }
+  }
+  return lastTempo.tempo
+}
+
 export function PlayIn() {
   const { phase, progress, message, instruments, delayMeasured } = usePlayIn()
   const scoreTempo = useEditor((editor) =>
-    tempoAt(editor.score, takeStart(editor).measure),
+    scoreTempoAt(editor.score, takeStart(editor).measure),
   )
   // A tempo is shown and typed in the beat of the measure.
   const beat = useEditor((editor) =>
