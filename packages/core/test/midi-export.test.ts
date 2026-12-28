@@ -7,6 +7,7 @@ import {
   setMeasureMeta,
   setPickup,
   toggleHairpin,
+  toggleOctaveLine,
   togglePedal,
   writeEvents,
   type Event,
@@ -229,4 +230,33 @@ test('a rit. is a tempo for each of its steps', () => {
       [17640, 640000],
     ],
   )
+})
+
+test('a score with octave lines exports the same MIDI file, byte for byte, as without them', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const score = writeEvents(
+    writeEvents(empty, START, [quarterC(6), quarterC(7), quarterC(6)]).score,
+    { ...START, staff: 1 },
+    [quarterC(1), quarterC(0), quarterC(1)],
+  ).score
+  const stretch = {
+    from: { measure: 0, tick: 0 },
+    to: { measure: 0, tick: 2 * QUARTER },
+  }
+  let lined = toggleOctaveLine(score, { part: 0, staff: 0 }, stretch, '8va')
+  lined = toggleOctaveLine(lined, { part: 0, staff: 1 }, stretch, '8vb')
+  assert.notDeepEqual(lined, score)
+  assert.deepEqual(exportMidi(lined), exportMidi(score))
+  // The first note of each hand is C6 and C1, which are 84 and 24.
+  assert.deepEqual(partMessages(exportMidi(lined)).slice(0, 2), [
+    '00905450',
+    '00901850',
+  ])
 })

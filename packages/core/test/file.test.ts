@@ -217,6 +217,15 @@ test('a file saved before fingers and fermatas opens and saves as it was', () =>
   assert.equal(scoreToFile(scoreFromFile(SAVED_BEFORE, 'old')), SAVED_BEFORE)
 })
 
+test('a file saved before octave lines opens with none on either staff', () => {
+  assert.deepEqual(
+    scoreFromFile(SAVED_BEFORE, 'old').parts[0]?.staves.map(
+      (staff) => 'octaveLines' in staff,
+    ),
+    [false, false],
+  )
+})
+
 // One measure in two-four for an instrument, with this event at its start.
 function withEvent(instrument: Instrument, event: Event): Score {
   const score = newScore({
@@ -561,4 +570,78 @@ test('a title and a composer are opened on one line and in their own order', () 
   )
   assert.equal(opened.title, 'Ode to Joy')
   assert.equal(opened.composer, 'Ludwig van')
+})
+// A piano score of two measures in two-four whose upper staff has these
+// octave lines, as they are in a file.
+function withOctaveLines(octaveLines: unknown): unknown {
+  const score = newScore({
+    id: 'lines',
+    title: 'Lines',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 2,
+  })
+  const [part] = score.parts
+  const [upper, lower] = part?.staves ?? []
+  return {
+    ...score,
+    parts: [{ ...part, staves: [{ ...upper, octaveLines }, lower] }],
+  }
+}
+
+const QUARTER = 6720
+
+test('a score with octave lines saves and opens as it was', () => {
+  const score = withOctaveLines([
+    {
+      kind: '8va',
+      from: { measure: 0, tick: 0 },
+      to: { measure: 0, tick: QUARTER },
+    },
+    {
+      kind: '15mb',
+      from: { measure: 0, tick: QUARTER },
+      to: { measure: 1, tick: 0 },
+    },
+    {
+      kind: '8vb',
+      from: { measure: 1, tick: 0 },
+      to: { measure: 1, tick: 2 * QUARTER },
+    },
+  ])
+  const text = JSON.stringify({ format: 'gakufu', score })
+  assert.deepEqual(scoreFromFile(text, 'lines'), score)
+  assert.equal(scoreToFile(scoreFromFile(text, 'lines')), text)
+})
+
+test('a file with an octave line of no kind, without an end, backwards, over another, or past its measures is refused as damaged', () => {
+  const start = { measure: 0, tick: 0 }
+  const later = { measure: 1, tick: QUARTER }
+  const damaged = [
+    'none',
+    [{ kind: '8', from: start, to: later }],
+    [{ kind: '8va', from: start }],
+    [{ kind: '8va', from: later, to: start }],
+    [{ kind: '8va', from: start, to: start }],
+    [
+      { kind: '8va', from: start, to: later },
+      {
+        kind: '8vb',
+        from: { measure: 1, tick: 0 },
+        to: { measure: 1, tick: 2 * QUARTER },
+      },
+    ],
+    [{ kind: '8va', from: start, to: { measure: 2, tick: 0 } }],
+    [{ kind: '8va', from: start, to: { measure: 1, tick: 0.5 } }],
+    [{ kind: '8va', from: { measure: -1, tick: 0 }, to: later }],
+  ]
+  for (const octaveLines of damaged) {
+    const score = withOctaveLines(octaveLines)
+    assert.throws(
+      () => scoreFromFile(JSON.stringify({ format: 'gakufu', score }), 'lines'),
+      { message: 'This Gakufu file is damaged.' },
+      JSON.stringify(octaveLines),
+    )
+  }
 })

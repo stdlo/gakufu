@@ -223,7 +223,8 @@ function transposeEvent(
 }
 
 // Moves every note, chord symbol, and key signature of the score, each
-// measure by the interval chosen for its key.
+// measure by the interval chosen for its key. An octave line stays over the
+// same notes, which are then written as far from their new pitch as before.
 function transposeMeasures(
   score: Score,
   intervalFor: (key: KeySignature) => Interval,

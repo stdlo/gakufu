@@ -138,7 +138,40 @@ export type StaffMeasure = {
   // unsure.
   unsureOf?: number
 }
-export type Staff = { measures: StaffMeasure[] }
+
+// An octave line as it is said. Under 8va and 15ma the notes are written one
+// and two octaves below where they sound, with the line over the staff; under
+// 8vb and 15mb they are written one and two octaves above, with the line
+// under it.
+export type OctaveLineKind = '8va' | '8vb' | '15ma' | '15mb'
+export const OCTAVE_LINE_KINDS: readonly OctaveLineKind[] = [
+  '8va',
+  '8vb',
+  '15ma',
+  '15mb',
+]
+
+// A moment of a staff: a tick of one of its measures.
+export type StaffTime = { measure: number; tick: number }
+
+// An octave line runs from one moment of a staff up to another. It moves
+// where the notes are written and never where they sound: every note of
+// the staff that starts under it, in either voice, is drawn an octave or
+// two from its pitch. It belongs to the staff's time and not to its notes,
+// so it stays when the notes under it are typed again, split, tied, moved,
+// or pasted over, and it has no end that an edit to a note could leave
+// loose. Only adding and removing measures moves it.
+export type OctaveLine = {
+  kind: OctaveLineKind
+  from: StaffTime
+  to: StaffTime
+}
+
+export type Staff = {
+  measures: StaffMeasure[]
+  // In order, and no two over the same moment.
+  octaveLines?: OctaveLine[]
+}
 
 export type Instrument = 'piano' | 'recorder' | 'guitar'
 

@@ -35,7 +35,9 @@ const HIGHEST_OCTAVE = 9
 // A piano part gains an empty lower staff, and gives up the staff that has
 // nothing written on it, when one has not. A recorder or guitar part is not
 // written in the bass clef, and a part whose staff changes clef along
-// the way has no one octave to move by, so both are refused.
+// the way has no one octave to move by, so both are refused. A staff keeps
+// its octave lines, which move what is written under them as before, and a
+// staff that is given up takes its own with it.
 export function setInstrument(
   score: Score,
   partIndex: number,

@@ -15,6 +15,7 @@ import {
   setTime,
   shortenHold,
   toggleHairpin,
+  toggleOctaveLine,
   togglePedal,
   voiceAt,
   writeEvents,
@@ -743,5 +744,66 @@ describe('a chord held for more measures', () => {
       assert.equal(shortenHold(score, 0), score)
       assert.equal(shortenHold(score, 1), score)
     }
+  })
+})
+
+describe('the octave lines of a staff when measures are added or removed', () => {
+  const QUARTER = 6720
+  const at = (measure: number, quarter = 0) => ({
+    measure,
+    tick: quarter * QUARTER,
+  })
+  // Six measures with an 8va from the second quarter of the second measure
+  // up to the barline before the fifth.
+  const lined = toggleOctaveLine(
+    waltz(6),
+    { part: 0, staff: 0 },
+    { from: at(1, 1), to: at(4) },
+    '8va',
+  )
+  const lines = (score: Score) => score.parts[0]?.staves[0]?.octaveLines
+
+  test('measures put in before a line move it on with its notes', () => {
+    assert.deepEqual(lines(insertMeasures(lined, 1, 2)), [
+      { kind: '8va', from: at(3, 1), to: at(6) },
+    ])
+  })
+
+  test('measures put in under a line are under it, and it ends where it did', () => {
+    assert.deepEqual(lines(insertMeasures(lined, 2, 2)), [
+      { kind: '8va', from: at(1, 1), to: at(6) },
+    ])
+  })
+
+  test('measures put in where a line ends, or after it, leave it as it is', () => {
+    const same = [{ kind: '8va', from: at(1, 1), to: at(4) }]
+    assert.deepEqual(lines(insertMeasures(lined, 4, 2)), same)
+    assert.deepEqual(lines(insertMeasures(lined, 6, 1)), same)
+  })
+
+  test('a line is shorter by the measures removed from under it, and moves back by those removed before it', () => {
+    assert.deepEqual(lines(deleteMeasures(lined, 2, 1)), [
+      { kind: '8va', from: at(1, 1), to: at(3) },
+    ])
+    assert.deepEqual(lines(deleteMeasures(lined, 0, 1)), [
+      { kind: '8va', from: at(0, 1), to: at(3) },
+    ])
+  })
+
+  test('a line whose first measure is removed starts with the next, and one whose last measures are removed ends with the staff', () => {
+    assert.deepEqual(lines(deleteMeasures(lined, 1, 1)), [
+      { kind: '8va', from: at(1), to: at(3) },
+    ])
+    assert.deepEqual(lines(deleteMeasures(lined, 3, 3)), [
+      { kind: '8va', from: at(1, 1), to: at(2, 3) },
+    ])
+  })
+
+  test('a line goes with its measures when all of them are removed', () => {
+    const without = deleteMeasures(lined, 1, 3)
+    assert.deepEqual(
+      without.parts[0]?.staves.map((staff) => 'octaveLines' in staff),
+      [false, false],
+    )
   })
 })

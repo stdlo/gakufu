@@ -9,6 +9,7 @@ import {
   fingersOf,
   HAIRPINS,
   JUMP_WORDS,
+  OCTAVE_LINE_KINDS,
   PLUCKING_FINGERS,
   SCHEMA_VERSION,
   SIDES,
@@ -18,14 +19,17 @@ import {
   type Instrument,
   type MeasureMeta,
   type Note,
+  type OctaveLine,
   type Part,
   type Score,
   type StaffMeasure,
+  type StaffTime,
 } from './model.ts'
 import { dropUnknownFields } from './knownFields.ts'
+import { areOctaveLines } from './octaveLines.ts'
 import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
-import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
+import { DURATION_BASES, isSupportedTuplet, measureTicks } from './ticks.ts'
 
 // Thrown when a file is not a score Gakufu can open. Its message is for
 // the person who chose the file.
@@ -227,6 +231,38 @@ function isStaffMeasure(
   )
 }
 
+const MOST_TICKS = measureTicks({ beats: MOST.beats, beatType: 1 })
+
+function isStaffTime(value: unknown): value is StaffTime {
+  return (
+    isObject(value) &&
+    isWithin(value.measure, 0, MOST.measures) &&
+    isWithin(value.tick, 0, MOST_TICKS)
+  )
+}
+
+// A staff's octave lines, which a file saved before there were any has not:
+// each of a kind, from a moment of the staff up to a later one, in order,
+// and no two over the same moment.
+function areStaffOctaveLines(
+  value: unknown,
+  measures: number,
+): value is OctaveLine[] | undefined {
+  if (value === undefined) return true
+  return (
+    Array.isArray(value) &&
+    value.length <= MOST.measures &&
+    value.every(
+      (line): line is OctaveLine =>
+        isObject(line) &&
+        isOneOf(line.kind, OCTAVE_LINE_KINDS) &&
+        isStaffTime(line.from) &&
+        isStaffTime(line.to),
+    ) &&
+    areOctaveLines(value, measures)
+  )
+}
+
 // A part whose every staff has one measure for each of the score's.
 function isPart(value: unknown, measures: number): value is Part {
   if (!isObject(value)) return false
@@ -240,7 +276,10 @@ function isPart(value: unknown, measures: number): value is Part {
         isObject(staff) &&
         Array.isArray(staff.measures) &&
         staff.measures.length === measures &&
-        staff.measures.every((measure) => isStaffMeasure(measure, instrument)),
+        staff.measures.every((measure) =>
+          isStaffMeasure(measure, instrument),
+        ) &&
+        areStaffOctaveLines(staff.octaveLines, measures),
     ) &&
     (tuning === undefined ||
       (Array.isArray(tuning) &&
