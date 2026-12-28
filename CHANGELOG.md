@@ -68,5 +68,6 @@
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - On a phone, a score's menu and the command list stay open until something is chosen, and exported files can be saved.
 - Options and Transpose have a Close button, and a button that was just tapped shows whether it is on.
+- Options work in a browser that refuses to store them, until the page is closed.
 - The notice of a newer version can be put off with Later.
 - The small crosses in the corners of the library and the page are gone.

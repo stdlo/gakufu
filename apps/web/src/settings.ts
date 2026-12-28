@@ -91,6 +91,9 @@ function load(): Settings {
 }
 
 let current = load()
+// Whether the browser keeps what is chosen. One that blocks a site's data
+// refuses, and a choice then lasts until the page is closed.
+let isKept = true
 
 // Puts the settings on the page, where the stylesheet reads them. A dark
 // page is marked as such, whether chosen or taken from the system, so
@@ -114,8 +117,12 @@ apply()
 // Sets one setting to one of its choices; anything else leaves it be.
 export function chooseSetting(key: keyof Settings, choice: string): void {
   // Read again first, so a choice made in another tab is kept.
-  current = validated({ ...load(), [key]: choice })
-  localStorage.setItem(KEY, JSON.stringify(current))
+  current = validated({ ...(isKept ? load() : current), [key]: choice })
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current))
+  } catch {
+    isKept = false
+  }
   changed()
 }
 

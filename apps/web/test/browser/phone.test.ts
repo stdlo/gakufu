@@ -321,6 +321,30 @@ test('a button turned on looks turned on right after the tap', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('an option is applied where the browser refuses to store it', async () => {
+  const { page, errors } = await openApp()
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Refused', 'QuotaExceededError')
+    }
+  })
+  await press(page, 'Options')
+  await page.getByText('Dark', { exact: true }).tap()
+  await page.getByText('Teal', { exact: true }).tap()
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      accent: document.documentElement.dataset.accent,
+      dark: document.documentElement.hasAttribute('data-dark'),
+    })),
+    { accent: 'teal', dark: true },
+  )
+  assert.equal(
+    await page.getByRole('radio', { name: 'Dark' }).isChecked(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
 // What on the page a finger or a screen reader would have trouble with:
 // a control with no name, one smaller than a fingertip, a text box that
 // Safari would zoom into, and anything that makes the page slide sideways.
