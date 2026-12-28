@@ -1275,6 +1275,23 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
   assert.deepEqual(errors, [])
 })
 
+test('with no MIDI instrument connected, Start says so and can be pressed again', async () => {
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      value: () => Promise.resolve({ inputs: new Map() }),
+    })
+  })
+  await newRecorderScore(page, 'Unplugged')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('No MIDI instrument is connected.').waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'Start' }).isEnabled(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('playing in is found, started, and stopped with the keys alone', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Keys')

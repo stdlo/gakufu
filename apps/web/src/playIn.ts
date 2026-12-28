@@ -171,6 +171,8 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
     if (isMicrophone) await takeFromMicrophone(choices)
     else if (choices.way === 'steps') await writeInSteps(choices)
     else await takeFromMidi(choices)
+    // With no instrument to hear, nothing was started.
+    if (!end) set({ phase: 'idle' })
   } catch (error) {
     click.stop()
     set({ phase: 'idle' })
@@ -194,7 +196,7 @@ async function writeInSteps({ source }: PlayInChoices): Promise<void> {
   )
   if (instruments.length === 0) {
     stop()
-    set({ phase: 'idle', message: NO_INSTRUMENT, instruments })
+    set({ message: NO_INSTRUMENT, instruments })
     return
   }
   update((editor) => (editor.mode === 'entry' ? editor : toggleEntry(editor)))
@@ -236,7 +238,7 @@ async function takeFromMidi(choices: PlayInChoices): Promise<void> {
   )
   if (instruments.length === 0) {
     stop()
-    set({ phase: 'idle', message: NO_INSTRUMENT, instruments })
+    set({ message: NO_INSTRUMENT, instruments })
     return
   }
   set({ instruments })

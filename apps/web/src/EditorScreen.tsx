@@ -236,11 +236,13 @@ export function EditorScreen(props: {
         return
       }
       // Escape first ends a take or step entry, then closes the panel
-      // it was started from, wherever the keys are going.
+      // it was started from, wherever the keys are going. A take ends
+      // so even with the panel closed while it was starting.
       const playIn = document.getElementById('play-in')
-      if (event.key === 'Escape' && playIn?.matches(':popover-open')) {
+      const isOpen = playIn?.matches(':popover-open') === true
+      if (event.key === 'Escape' && (isBusy() || isOpen)) {
         if (isBusy()) stopPlayIn()
-        else playIn.hidePopover()
+        else playIn?.hidePopover()
         return
       }
       if (belongsToControl(event)) return
