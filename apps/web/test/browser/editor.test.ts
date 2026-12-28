@@ -1833,6 +1833,39 @@ test('a score the browser refuses to store says so across the page, and is saved
   assert.deepEqual(errors, [])
 })
 
+test('undone back to what is stored, or with only a check not stored, a score is not said to be unsaved', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Refused', 'QuotaExceededError')
+    }
+  })
+  const alert = page.getByRole('alert')
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  await page.keyboard.press('Enter')
+  await page
+    .getByText(/refused to store that this measure is checked/)
+    .waitFor()
+  assert.equal(await alert.count(), 0)
+
+  await page.keyboard.press('ArrowUp')
+  await alert.getByText('your changes are not saved').waitFor()
+  await page.keyboard.press('u')
+  await alert.waitFor({ state: 'detached' })
+  let isSaved = false
+  page.on('download', () => (isSaved = true))
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('searchbox').waitFor()
+  await page.waitForTimeout(200)
+  assert.equal(isSaved, false)
+  assert.deepEqual(errors, [])
+})
+
 test('the save key saves a copy while a lyric is being typed', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')

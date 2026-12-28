@@ -26,11 +26,6 @@ function setUnsaved(value: boolean): void {
   for (const listener of listeners) listener()
 }
 
-// Says that something could not be stored, for whatever shows it.
-export function saveFailed(): void {
-  setUnsaved(true)
-}
-
 // Whether the last save failed, so the changes since are only in memory.
 export function useUnsaved(): boolean {
   return useSyncExternalStore(
@@ -54,7 +49,11 @@ export function autosave(): () => void {
   const store = async () => {
     window.clearTimeout(timer)
     const { score } = getEditor()
-    if (score === saved) return
+    // Undoing back to what is stored leaves nothing unsaved.
+    if (score === saved) {
+      if (!isLeft) setUnsaved(false)
+      return
+    }
     try {
       await saveScore(score)
       saved = score
@@ -85,7 +84,7 @@ export function autosave(): () => void {
     const { score } = getEditor()
     // A phone saves a file only within the press that asked for it, so one
     // known to be needed is not left until the last save has failed.
-    if (unsaved) {
+    if (unsaved && score !== saved) {
       saveCopy(score)
       save()
     } else {

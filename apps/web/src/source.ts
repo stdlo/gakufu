@@ -4,7 +4,6 @@
 import { unevenMeasures, type Score } from '@gakufu/core'
 import type { MeasureBox } from '@gakufu/omr-client'
 import { useSyncExternalStore } from 'react'
-import { saveFailed } from './autosave.ts'
 import {
   deleteSource,
   loadChecked,
@@ -12,11 +11,17 @@ import {
   saveChecked,
   type Source,
 } from './db.ts'
+import { refuse } from './editor.ts'
+import { update } from './store.ts'
 
 // At or below this, the engine was unsure enough of a measure to show
 // it. On the scores the service was tried with, nearly every measure at
 // 0.6 or below was wrong, and about a quarter of those above it.
 const UNSURE = 0.6
+
+const CHECKED_NOT_STORED =
+  'The browser refused to store that this measure is checked, so it will be ' +
+  'tinted again the next time the score is opened.'
 
 export type OpenSource = Source & {
   // The recognized measures the owner has looked at and passed.
@@ -76,12 +81,15 @@ export async function detachSource(): Promise<void> {
   if (id) await deleteSource(id)
 }
 
-// Records that a recognized measure has been looked at and is right.
+// Records that a recognized measure has been looked at and is right. The mark
+// lasts only while the score is open when the browser refuses to store it.
 export function markChecked(recognized: number): void {
   if (!current || current.checked.includes(recognized)) return
   const checked = [...current.checked, recognized]
   set({ ...current, checked })
-  saveChecked(current.id, checked).catch(saveFailed)
+  saveChecked(current.id, checked).catch(() => {
+    if (current) update((editor) => refuse(editor, CHECKED_NOT_STORED))
+  })
 }
 
 // A score just read from pages, with each measure tied to its place on
