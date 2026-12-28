@@ -1,6 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { COMMANDS, isOffered, keysText, type Command } from './commands.ts'
 import type { Editor } from './editor.ts'
+import { useLeaving } from './leaving.ts'
+
+// When a command that is not offered now would be.
+const OFFERED = {
+  view: 'while viewing',
+  select: 'while editing',
+  entry: 'in note entry',
+  any: '',
+}
 
 function matches(command: Command, words: string[]): boolean {
   const title = command.title.toLowerCase()
@@ -8,8 +17,8 @@ function matches(command: Command, words: string[]): boolean {
 }
 
 // Every command, searched by typing. One the current mode doesn't offer
-// says so, and choosing it explains instead of running. A command that needs a value asks
-// for it in the same box.
+// says so, and choosing it explains instead of running. A command that
+// needs a value asks for it in the same box.
 export function Palette(props: {
   mode: Editor['mode']
   onRun: (command: Command, answer: string) => void
@@ -18,6 +27,12 @@ export function Palette(props: {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
   const [asking, setAsking] = useState<Command>()
+  const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const { onClose } = props
+
+  useLeaving(box, true, onClose)
+
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   // Every command is listed in every mode, with its keys, so the list is
   // also where the keys are looked up. One the mode doesn't offer says
@@ -32,14 +47,15 @@ export function Palette(props: {
     if (command.ask && !asking) {
       setAsking(command)
       setText('')
+      input.current?.focus()
       return
     }
     props.onRun(command, text)
-    props.onClose()
+    onClose()
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Escape') props.onClose()
+    if (event.key === 'Escape') onClose()
     else if (event.key === 'Enter') run(asking ?? chosen)
     else if (event.key === 'ArrowDown') {
       event.preventDefault()
@@ -51,8 +67,19 @@ export function Palette(props: {
   }
 
   return (
-    <div className="palette" role="dialog" aria-label="Commands">
+    <div
+      ref={box}
+      className="palette"
+      role="dialog"
+      aria-label="Commands"
+      // The text box keeps the focus through a press elsewhere on the list,
+      // for typing on.
+      onPointerDown={(event) => {
+        if (event.target !== input.current) event.preventDefault()
+      }}
+    >
       <input
+        ref={input}
         autoFocus
         role="combobox"
         aria-expanded={!asking}
@@ -62,13 +89,14 @@ export function Palette(props: {
         }
         aria-label={asking ? asking.ask : 'Search commands'}
         placeholder={asking ? asking.ask : 'Type a command'}
+        autoComplete="off"
+        enterKeyHint="go"
         value={text}
+        onKeyDown={onKeyDown}
         onChange={(event) => {
           setText(event.target.value)
           setIndex(0)
         }}
-        onKeyDown={onKeyDown}
-        onBlur={props.onClose}
       />
       <ul id="palette-list" role="listbox">
         {found.map((command, position) => (
@@ -81,16 +109,11 @@ export function Palette(props: {
               if (command === chosen)
                 element?.scrollIntoView({ block: 'nearest' })
             }}
-            // The input must keep the focus, or its blur closes the list
-            // before the click lands.
-            onPointerDown={(event) => event.preventDefault()}
             onClick={() => run(command)}
           >
             <span>{command.title}</span>
             {!isOffered(command, props.mode) && (
-              <small>
-                {command.in === 'entry' ? 'in note entry' : 'while editing'}
-              </small>
+              <small>{OFFERED[command.in ?? 'select']}</small>
             )}
             {keysText(command) && <kbd>{keysText(command)}</kbd>}
           </li>

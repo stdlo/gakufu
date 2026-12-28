@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from './icons.tsx'
+import { useLeaving } from './leaving.ts'
 
 export type MenuItem = {
   label: string
@@ -22,15 +23,9 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
   useEffect(() => {
     if (!open) return
     box.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
-    // A press anywhere else closes the menu, wherever the focus is.
-    const pressOutside = (event: PointerEvent) => {
-      const isInside =
-        event.target instanceof Node && box.current?.contains(event.target)
-      if (!isInside) close()
-    }
-    document.addEventListener('pointerdown', pressOutside)
-    return () => document.removeEventListener('pointerdown', pressOutside)
   }, [open])
+
+  useLeaving(box, open, close)
 
   function close() {
     setOpen(false)
@@ -66,21 +61,7 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
   }
 
   return (
-    <div
-      className="menu"
-      ref={box}
-      onKeyDown={onKeyDown}
-      onBlur={(event) => {
-        // The focus going to something else on the page closes the menu.
-        // A blur to nowhere does not: Safari gives a tapped button no
-        // focus, so a tap on one of the menu's own items looks like that,
-        // and closing here would take the item away before its click.
-        const next = event.relatedTarget
-        if (next instanceof Node && !event.currentTarget.contains(next)) {
-          close()
-        }
-      }}
-    >
+    <div className="menu" ref={box} onKeyDown={onKeyDown}>
       <button
         ref={trigger}
         aria-label={props.label}

@@ -224,6 +224,42 @@ test('a double tap zooms nothing and pinching still does', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('a menu stays open through a tap that gives its item no focus, as in Safari', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'More for Study in A minor')
+  const item = page.getByRole('menuitem', { name: 'Change to piano' })
+  // Safari takes the focus from what had it and gives it to nothing.
+  await item.evaluate((button) => {
+    button.addEventListener('mousedown', (event) => event.preventDefault())
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+  })
+  await item.tap({ timeout: 2000 })
+  await page.getByText('piano · 8 measures').waitFor()
+
+  await press(page, 'More for Ode to Joy')
+  await page.getByRole('searchbox', { name: 'Search scores' }).tap()
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('the command list outlives the keyboard being put away, and closes at a tap outside it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Commands')
+  const search = page.getByRole('combobox', { name: 'Search commands' })
+  await search.fill('add a measure before')
+  await search.blur()
+  await page.getByRole('option', { name: 'Add a measure before' }).tap()
+  assert.deepEqual(await stored(page, 'Ode to Joy'), ['rest whole'])
+
+  await press(page, 'Commands')
+  await page.touchscreen.tap(195, 800)
+  assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('Options and Transpose have a button that closes them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
