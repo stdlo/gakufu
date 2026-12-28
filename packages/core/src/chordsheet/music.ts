@@ -12,11 +12,11 @@ import {
   measuresOfBar,
   measuresOfChords,
   measuresOfLine,
-  withHeld,
+  withLeadIn,
   wordsLeadingIn,
   type SheetMeasure,
 } from './measures.ts'
-import type { Phrases } from './phrases.ts'
+import { heldChords } from './phrases.ts'
 import {
   slotsInline,
   slotsOfWords,
@@ -31,18 +31,19 @@ export type Sheet = {
   measures: SheetMeasure[]
   // Whether some of the measures are the text's own.
   hasBars: boolean
-  // How many measures hold a chord that is written once for two.
-  held: number
+  // Which of its measures hold a chord that is written once for two.
+  held: number[]
 }
 
 // Reads lines that are a chord sheet from the first to the last, with no
-// heading among them.
+// heading among them. With `holdsLast` the last chord of a line of three is
+// held for a second measure.
 export function readSheet(
   lines: SheetLine[],
   first: number,
   time: TimeSignature,
   isChordName: IsChordName,
-  phrases: Phrases,
+  holdsLast: boolean,
   reporter: Reporter,
 ): Sheet {
   const measures: SheetMeasure[] = []
@@ -54,18 +55,42 @@ export function readSheet(
     isBarred = areBarred
     hasBars ||= areBarred
   }
-  let held = 0
-  // The measures of a line, with its chords that are held for one more.
+  const held: number[] = []
+  // Tells why a line of three chords holds none of them.
+  const holdsOf = (line: SheetLine): number[] => {
+    if (!holdsLast) return []
+    const { chords, held: holds, reason } = heldChords(line, isChordName)
+    if (reason) {
+      reporter.changed(
+        `“${chords.join(' ')}”: no chord of this line is held for a second ` +
+          `measure, since ${reason}`,
+        first + measures.length,
+      )
+    }
+    return holds
+  }
+  // Adds a line's measures, the chords it holds each with one more.
   const addHeld = (line: SheetLine, more: SheetMeasure[]) => {
-    const all = withHeld(more, phrases.get(line) ?? [])
-    held += all.length - more.length
-    add(all, false)
+    const holds = holdsOf(line)
+    let chords = 0
+    for (const measure of more) {
+      add([measure], false)
+      const chord = measure[0]?.chord
+      if (chord === undefined) continue
+      if (holds.includes(chords)) {
+        held.push(measures.length)
+        add([[{ chord }]], false)
+      }
+      chords += 1
+    }
   }
   const addWords = (line: SheetLine, slots: Slot[]) => {
     const before = isBarred ? undefined : measures.at(-1)
-    const leading = before ? wordsLeadingIn(slots, before, time) : 0
-    before?.push(...slots.slice(0, leading))
-    addHeld(line, measuresOfLine(slots.slice(leading), time, phrases.has(line)))
+    const leading = before ? wordsLeadingIn(slots) : 0
+    if (before) {
+      measures.splice(-1, 1, withLeadIn(before, slots.slice(0, leading)))
+    }
+    addHeld(line, measuresOfLine(slots.slice(leading), time))
   }
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
@@ -78,6 +103,7 @@ export function readSheet(
       addWords(line, slotsOfWords(line.text))
     } else if (line.kind === 'inline') {
       const pieces = line.text.split(BAR_LINE)
+      if (pieces.length > 1) holdsOf(line)
       for (const piece of pieces) {
         const { slots, notes } = slotsInline(piece, isChordName)
         if (notes > 0) {
@@ -104,6 +130,7 @@ export function readSheet(
       const under = next?.kind === 'words' && !next.section ? next : undefined
       const before = measures.at(-1)
       if (marks.some(({ kind }) => kind === 'bar')) {
+        holdsOf(line)
         add(measuresInBars(marks, under?.text ?? '', time, before), true)
       } else if (under) {
         const chords = chordsAbove(line.chords)

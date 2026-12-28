@@ -1,17 +1,20 @@
-// Lines of chords that are phrases of four measures, as most lines of a song
-// with three or four chords are. One of three has its last chord held for two
-// measures, which a sheet writes once.
+// Chords that a sheet holds for two measures and writes once. A line of a
+// song is mostly a phrase of four measures, so a line of three chords has its
+// last chord held to make the four. Each line is told by itself.
 
 import type { IsChordName } from '../tab/words.ts'
-import { sectionOf } from './facts.ts'
 import type { SheetLine } from './lines.ts'
 import { slotsInline } from './slots.ts'
 
-// The lines that are phrases, on which each chord has a measure of its own, and
-// for each which of its chords, counted from 0, are held for one more.
-export type Phrases = Map<SheetLine, number[]>
-
-type Line = { line: SheetLine; chords: string[] }
+export type HeldChords = {
+  // The chords the line names.
+  chords: string[]
+  // Which of them, counted from 0, are held for a second measure.
+  held: number[]
+  // Why a line of three has none: what it says itself of how long its chords
+  // last.
+  reason?: string
+}
 
 function chordsIn(line: SheetLine, isChordName: IsChordName): string[] {
   if (line.kind === 'inline') {
@@ -23,60 +26,31 @@ function chordsIn(line: SheetLine, isChordName: IsChordName): string[] {
   )
 }
 
-// Whether a line says itself how long a chord is held: with a bar line, a
-// beat, a "%", or the chord's name twice.
-function writesLengths({ line, chords }: Line): boolean {
-  return (
-    (line.kind === 'inline' && line.text.includes('|')) ||
-    line.chords?.marks.some(({ kind }) => kind !== 'chord') === true ||
-    chords.some((name, index) => name === chords[index - 1])
-  )
-}
-
-// A line's phrases of three chords: a line of three, or of the same three
-// twice, as an intro may be.
-function threesIn(chords: string[]): string[][] {
-  const threes = [chords.slice(0, 3), chords.slice(3)]
-  if (chords.length === 3) return threes.slice(0, 1)
-  const isTwice =
-    chords.length === 6 && threes[0]?.join(' ') === threes[1]?.join(' ')
-  return isTwice ? threes : []
-}
-
-// The phrases of a sheet. There are none in one that says itself how long
-// chords are held. Three chords that anywhere in the sheet go on to a fourth,
-// on their line or alone on the next, have none that is held.
-export function findPhrases(
-  lines: SheetLine[],
-  isChordName: IsChordName,
-): Phrases {
-  const read = lines
-    .map((line) => ({ line, chords: chordsIn(line, isChordName) }))
-    .filter(
-      ({ line, chords }) =>
-        chords.length > 0 || line.chords || sectionOf(line) !== undefined,
-    )
-  if (read.some(writesLengths)) return new Map()
-  const goingOn = new Set(
-    read.flatMap(({ chords }, index) => {
-      const next = read[index + 1]
-      const isEndedByNext =
-        chords.length === 3 &&
-        next?.chords.length === 1 &&
-        sectionOf(next.line) === undefined
-      return chords.length === 4 || isEndedByNext
-        ? [chords.slice(0, 3).join(' ')]
-        : []
-    }),
-  )
-  const phrases: Phrases = new Map()
-  for (const { line, chords } of read) {
-    const threes = threesIn(chords)
-    if (threes.length === 0 && chords.length !== 4) continue
-    const held = threes.flatMap((three, index) =>
-      goingOn.has(three.join(' ')) ? [] : [index * 3 + 2],
-    )
-    phrases.set(line, held)
+function ownLengths(line: SheetLine, chords: string[]): string | undefined {
+  const marks = line.chords?.marks ?? []
+  const hasBars =
+    marks.some(({ kind }) => kind === 'bar') ||
+    (line.kind === 'inline' && line.text.includes('|'))
+  if (hasBars) return 'it has bar lines'
+  if (marks.some(({ kind }) => kind !== 'chord')) {
+    return 'it writes how long its chords last'
   }
-  return phrases
+  const isDoubled = chords.some((name, index) => name === chords[index - 1])
+  return isDoubled ? 'it names a chord twice in a row' : undefined
+}
+
+// The chords a line holds for a second measure: the last of three, and of each
+// half of a line that has the same three twice, as an intro may.
+export function heldChords(
+  line: SheetLine,
+  isChordName: IsChordName,
+): HeldChords {
+  const chords = chordsIn(line, isChordName)
+  const isTwice =
+    chords.length === 6 &&
+    chords.slice(0, 3).join(' ') === chords.slice(3).join(' ')
+  if (chords.length !== 3 && !isTwice) return { chords, held: [] }
+  const reason = ownLengths(line, chords)
+  if (reason) return { chords, held: [], reason }
+  return { chords, held: isTwice ? [2, 5] : [2] }
 }

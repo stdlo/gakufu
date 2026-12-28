@@ -16,15 +16,19 @@ function isBareChords({ kind, section, chords }: SheetLine): boolean {
   )
 }
 
-// The lines of chord names right under a line such as "Chords:", but for
-// names that have words to go over.
+// The lines of chord names right under a line such as "Chords:", among any
+// shapes given there, but for names that have words to go over.
 function listedChords(lines: SheetLine[]): SheetLine[] {
   return lines.flatMap((line, index) => {
     if (line.kind !== 'fact' || !LIST_NAME.test(line.text)) return []
     const under = lines.slice(index + 1)
-    const end = under.findIndex((next) => !isBareChords(next))
+    const end = under.findIndex(
+      (next) => !isBareChords(next) && next.kind !== 'shape',
+    )
     const listed = end === -1 ? under : under.slice(0, end)
-    return under[listed.length]?.kind === 'words' ? [] : listed
+    return under[listed.length]?.kind === 'words'
+      ? []
+      : listed.filter(isBareChords)
   })
 }
 

@@ -4,11 +4,12 @@
 
 import { produce } from 'immer'
 import { setAside } from './chordsheet/aside.ts'
-import { readFacts, reportUnsung, type Facts } from './chordsheet/facts.ts'
+import { readFacts, reportUnsung } from './chordsheet/facts.ts'
 import { hasChord, readLine, type SheetLine } from './chordsheet/lines.ts'
 import { eventsOf, strummed } from './chordsheet/measures.ts'
+import { reportGuesses, reportHeld } from './chordsheet/guesses.ts'
+import { fittingKey, soundingKey } from './chordsheet/key.ts'
 import { chordsOf, readSheet, type Sheet } from './chordsheet/music.ts'
-import { findPhrases, type Phrases } from './chordsheet/phrases.ts'
 import { shapesIn, type GivenShape } from './chordsheet/shapes.ts'
 import {
   chooseStrums,
@@ -17,19 +18,12 @@ import {
   type Strums,
 } from './chordsheet/strums.ts'
 import { newScore } from './measures.ts'
-import { likelyKey } from './midi/bars.ts'
 import type { KeySignature, Score, TimeSignature } from './model.ts'
 import {
   createReporter,
   type ImportReport,
   type Reporter,
 } from './musicxml/report.ts'
-import {
-  intervalForSemitones,
-  keyAlter,
-  pitchFromMidi,
-  transposeKey,
-} from './pitch.ts'
 import { splitGap, type Gap } from './tab/around.ts'
 import {
   midisOf,
@@ -40,6 +34,7 @@ import {
   type TabMusic,
   type TabRow,
 } from './tab/music.ts'
+import { markUnsure } from './take/unsure.ts'
 import { findSystems, plainLines, TabError } from './tab/systems.ts'
 import { timeByAllLetters } from './tab/timing.ts'
 import { chooseTuning, semitonesAboveNames } from './tab/tuning.ts'
@@ -48,10 +43,6 @@ import type { IsChordName } from './tab/words.ts'
 // The notes of the chord with this name, as semitones above C, or undefined
 // for a name that is no chord's.
 export type ChordTones = (name: string) => number[] | undefined
-
-// Notes counted above C are moved up by this, so that none is below 0 when a
-// guitar is tuned down.
-const OCTAVE = 12
 
 const COMMON_TIME: TimeSignature = { beats: 4, beatType: 4 }
 
@@ -121,7 +112,7 @@ function readMusic(
   time: TimeSignature,
   used: Set<SheetLine>,
   isChordName: IsChordName,
-  phrases: Phrases,
+  fillsPhrases: boolean,
   reporter: Reporter,
 ): Music {
   const overs = rows.map(({ over }) => over)
@@ -143,7 +134,7 @@ function readMusic(
         music.measures,
         time,
         isChordName,
-        phrases,
+        fillsPhrases,
         reporter,
       )
       music.sheets.push(sheet)
@@ -154,134 +145,6 @@ function readMusic(
   })
   endTab()
   return music
-}
-
-// What is said of a chord sheet's measures and rhythm.
-function guessAtMeasures(hasBars: boolean, isStrummed: boolean): string {
-  if (!hasBars) {
-    return (
-      'Measures and rhythm: a chord sheet has no bar lines and no note ' +
-      'lengths, so both are a guess: a measure for each chord, ' +
-      (isStrummed
-        ? 'strummed once, with its words under it'
-        : 'with its words spread evenly over it')
-    )
-  }
-  return (
-    'Measures and rhythm: a chord sheet has no note lengths, so ' +
-    (isStrummed
-      ? 'each chord is strummed once and held, with its words under it. '
-      : 'its words are spread evenly over each measure. ') +
-    'Its bar lines are kept, and a line without them has a guess at ' +
-    'measures, one for each chord'
-  )
-}
-
-// Tells how many measures hold a chord that the text writes once for two.
-function reportHeld(sheets: Sheet[], reporter: Reporter): void {
-  const [sheet] = sheets
-  if (!sheet) return
-  const held = sheets.reduce((sum, one) => sum + one.held, 0)
-  const measures = sheets.reduce((sum, one) => sum + one.measures.length, 0)
-  reporter.changed(
-    held === 0
-      ? 'Held chords: none are guessed, so a chord written once is played for ' +
-          'one measure'
-      : 'Held chords: a line of three chords is taken for four measures, its ' +
-          `last chord held for two, which adds ${held} and makes ${measures}`,
-    sheet.first,
-    Math.max(1, held),
-  )
-}
-
-// Tells of what is a guess, the measures and the rhythm first, and of what
-// is assumed because the text does not say.
-function reportGuesses(
-  { tabs, sheets }: Music,
-  facts: Facts,
-  time: TimeSignature,
-  strings: number,
-  isStrummed: boolean,
-  reporter: Reporter,
-): void {
-  const [sheet] = sheets
-  if (sheet) {
-    const hasBars = sheets.some((one) => one.hasBars)
-    reporter.changed(guessAtMeasures(hasBars, isStrummed), sheet.first)
-    if (!isStrummed) {
-      reporter.changed(
-        'Melody: a chord sheet has none, so rests stand where it would be',
-        sheet.first,
-      )
-    }
-  }
-  for (const { first, guessed } of tabs) {
-    if (guessed > 0) {
-      reporter.changed(
-        'Rhythm: a text tab does not say how long its notes last, so their ' +
-          'lengths are a guess from how they are spaced',
-        first,
-        guessed,
-      )
-    }
-  }
-  const runningOn = tabs.find(({ isRunningOn }) => isRunningOn)
-  if (runningOn) {
-    reporter.changed(
-      `Bar lines: the tab has none, so it is cut into measures of ` +
-        `${time.beats}/${time.beatType}`,
-      runningOn.first,
-    )
-  }
-  if (!facts.time) {
-    reporter.changed(
-      'Time signature: the text gives none, so ' +
-        `${time.beats}/${time.beatType}`,
-      0,
-    )
-  }
-  if (!facts.key) {
-    const fitted = tabs.length > 0 ? 'notes and the chords' : 'chords'
-    reporter.changed(
-      sheets.length > 0
-        ? `Key signature: the text gives none, so the one that fits the ${fitted} best`
-        : 'Key signature: a tab has none, so the one that fits the notes best',
-      0,
-    )
-  }
-  if (strings !== 6) {
-    reporter.changed(
-      `Instrument: the tab has ${strings} strings, and is now a guitar part ` +
-        'with that tuning',
-      0,
-    )
-  }
-}
-
-// How many of these notes, in semitones above C, a key has no place for.
-function outsideKey(tones: number[], key: KeySignature): number {
-  return tones.filter((tone) => {
-    const { step, alter } = pitchFromMidi(tone + OCTAVE, key)
-    return keyAlter(key, step) !== alter
-  }).length
-}
-
-// The key a text gives, as it sounds. Over a capo some texts give the key the
-// chords are named in, and the notes are written as they sound.
-function soundingKey(
-  given: KeySignature,
-  named: number[],
-  semitonesUp: number,
-  reporter: Reporter,
-): KeySignature {
-  const sounding = named.map((tone) => tone + semitonesUp)
-  if (outsideKey(named, given) >= outsideKey(sounding, given)) return given
-  reporter.changed(
-    'Key signature: the text gives the key its chords are named in, so it is ' +
-      'written as they sound',
-    0,
-  )
-  return transposeKey(given, intervalForSemitones(semitonesUp, given)).key
 }
 
 // Writes the music into a score for guitar that has as many measures of rest.
@@ -327,8 +190,8 @@ export type ChordSheetOptions = {
   // With these the chords are strummed, in the shapes the text gives or their
   // usual ones. Without, they are names over rests.
   shapes?: ChordShapes | undefined
-  // Whether a line of three or four chords is taken for four measures, with the
-  // last chord of three held for two.
+  // Whether a line of three chords is taken for four measures, its last chord
+  // held for two. Every other chord written is one measure.
   fillsPhrases?: boolean
 }
 
@@ -385,13 +248,14 @@ export function importGuitarText(
     0,
     details,
   )
-  const phrases = fillsPhrases
-    ? findPhrases(
-        gaps.flatMap(({ sheet }) => sheet),
-        isChordName,
-      )
-    : new Map()
-  const music = readMusic(layout, time, used, isChordName, phrases, details)
+  const music = readMusic(
+    layout,
+    time,
+    used,
+    isChordName,
+    fillsPhrases,
+    details,
+  )
   const { tabs, sheets, measures } = music
   if (measures > MOST_MEASURES) {
     throw new TabError(
@@ -409,7 +273,7 @@ export function importGuitarText(
       ? chooseStrums(names, given, guitar, shapes, details)
       : undefined
   const reporter = createReporter()
-  if (fillsPhrases) reportHeld(sheets, reporter)
+  reportHeld(sheets, reporter)
   reportGuesses(music, facts, time, strings, strums !== undefined, reporter)
   // Chords are named as they are fingered over a capo. Beside notes, which
   // are written as they sound, they are counted as they sound too.
@@ -417,10 +281,7 @@ export function importGuitarText(
   const raised = hasTab || strums ? semitonesAboveNames(guitar) : 0
   const key = facts.key
     ? soundingKey(facts.key, named, strums ? raised : 0, reporter)
-    : likelyKey([
-        ...midisOf(tabs, guitar),
-        ...named.map((tone) => tone + raised + OCTAVE),
-      ])
+    : fittingKey(midisOf(tabs, guitar), named, raised)
 
   if (otherSystems > 0) {
     reporter.dropped(
@@ -439,8 +300,13 @@ export function importGuitarText(
     measures,
   })
   if (facts.composer) empty.composer = facts.composer
+  const written = writeMusic(empty, music, guitar, key, time, strums)
+  // Each measure added for a held chord is a guess to be looked at.
+  const added = sheets.flatMap(({ first, held }) =>
+    held.map((measure) => ({ part: 0, staff: 0, measure: first + measure })),
+  )
   return {
-    score: writeMusic(empty, music, guitar, key, time, strums),
+    score: markUnsure(written, added),
     report: {
       items: [
         ...reporter.report.items,

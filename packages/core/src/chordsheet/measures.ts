@@ -3,7 +3,8 @@
 // the next chord. Where it has bar lines, they are
 // its measures.
 
-import type { Event, Lyric, Note, TimeSignature } from '../model.ts'
+import { joinLyrics } from '../lyricText.ts'
+import type { Event, Note, TimeSignature } from '../model.ts'
 import {
   beatOf,
   durationTicks,
@@ -64,47 +65,40 @@ function evenly(slots: Slot[], most: number): SheetMeasure[] {
   return measures
 }
 
-// The measures of a line of words with its chords. Each chord has a
-// measure, with the syllables up to the next chord, and words before the
-// first chord have one. Chords that follow each other with a syllable or
-// none between them share a measure, a beat each at the least, but for a
-// chord named twice in a row, which is one held for two measures. More
-// syllables than a measure has eighth notes go on in the next. Chords
-// with no words at all have a measure each, and so has every chord of a line
-// that is a phrase.
+// A slot with one more syllable after those it has.
+function withSyllable(slot: Slot, more: Syllable): Slot {
+  const syllable = slot.syllable ? joinLyrics(slot.syllable, more) : more
+  return { ...slot, syllable }
+}
+
+// Some slots that only the first may have a chord in, as at most so many: with
+// more words than that, words share a place.
+function atMost(slots: Slot[], most: number): Slot[] {
+  const size = Math.ceil(slots.length / most)
+  return slots.reduce<Slot[]>((places, slot, index) => {
+    const last = places.at(-1)
+    if (index % size === 0 || !last || !slot.syllable) places.push(slot)
+    else places.splice(-1, 1, withSyllable(last, slot.syllable))
+    return places
+  }, [])
+}
+
+// The measures of a line of words with its chords: one for each chord, with
+// the words up to the next. Words before the first chord have measures of
+// their own, of as many words as a measure has eighth notes.
 export function measuresOfLine(
   slots: Slot[],
   time: TimeSignature,
-  isPhrase: boolean,
 ): SheetMeasure[] {
-  if (!slots.some(({ syllable }) => syllable)) {
-    return slots.map((slot) => [slot])
-  }
   const most = mostSlots(time, EIGHTH)
-  const beats = measureTicks(time) / durationTicks(beatOf(time))
-  // Each chord with the syllables up to the next chord.
   const groups: Slot[][] = []
   for (const slot of slots) {
     const last = groups.at(-1)
     if (last && !slot.chord) last.push(slot)
     else groups.push([slot])
   }
-  // What shares measures: such a group, or a run of chords that each have
-  // one syllable or none.
-  const sharing: { slots: Slot[]; isRun: boolean }[] = []
-  const chordOf = (index: number) => groups[index]?.[0]?.chord
-  for (const [index, group] of groups.entries()) {
-    const [only] = group
-    const chord = chordOf(index)
-    const isHeld = chord === chordOf(index - 1) || chord === chordOf(index + 1)
-    const isRun =
-      group.length === 1 && chord !== undefined && !isHeld && !isPhrase
-    const last = sharing.at(-1)
-    if (isRun && only && last?.isRun) last.slots.push(only)
-    else sharing.push({ slots: group, isRun })
-  }
-  return sharing.flatMap((shared) =>
-    evenly(shared.slots, shared.isRun ? beats : most),
+  return groups.flatMap((group) =>
+    group[0]?.chord ? [atMost(group, most)] : evenly(group, most),
   )
 }
 
@@ -112,36 +106,18 @@ export function measuresOfLine(
 const MOST_LEADING_IN = 3
 
 // How many words at the start of a line lead into its first chord, and so are
-// sung at the end of the measure before: up to three, where that measure has
-// room for them.
-export function wordsLeadingIn(
-  slots: Slot[],
-  before: SheetMeasure,
-  time: TimeSignature,
-): number {
+// sung at the end of the measure before.
+export function wordsLeadingIn(slots: Slot[]): number {
   const words = slots.findIndex(({ chord }) => chord !== undefined)
-  const hasRoom = before.length + words <= mostSlots(time, EIGHTH)
-  return words > 0 && words <= MOST_LEADING_IN && hasRoom ? words : 0
+  return words <= MOST_LEADING_IN ? Math.max(0, words) : 0
 }
 
-// A line's measures with these of its chords, counted from 0, held for one
-// more. A chord that shares its measure, or goes on into another already, is
-// left as it is.
-export function withHeld(
-  measures: SheetMeasure[],
-  held: number[],
-): SheetMeasure[] {
-  let chords = 0
-  return measures.flatMap((measure, index) => {
-    const names = measure.flatMap(({ chord }) => chord ?? [])
-    chords += names.length
-    const [chord] = names
-    const next = measures[index + 1]
-    const isLast = next === undefined || next.some((slot) => slot.chord)
-    return names.length === 1 && isLast && held.includes(chords - 1)
-      ? [measure, [{ chord }]]
-      : [measure]
-  })
+// A measure with these words at its end, leading into the next.
+export function withLeadIn(measure: SheetMeasure, words: Slot[]): SheetMeasure {
+  const last = measure.at(-1)
+  const syllables = words.flatMap(({ syllable }) => syllable ?? [])
+  if (!last || syllables.length === 0) return measure
+  return measure.with(-1, { ...last, leadIn: syllables.reduce(joinLyrics) })
 }
 
 // What stands between two bar lines as a measure, or as several when it has
@@ -282,10 +258,6 @@ export function measuresInBars(
   return measures
 }
 
-function lyricOf({ text, hyphenAfter }: Syllable): Lyric {
-  return hyphenAfter ? { verse: 1, text, hyphenAfter } : { verse: 1, text }
-}
-
 // Each slot with the notes of the chord that sounds there, which goes on
 // until the next. A chord with no notes is silent.
 export function strummed(
@@ -304,14 +276,6 @@ export function strummed(
 // What starts at one place of a measure.
 type Onset = { slot: Slot; start: number }
 
-// A slot with a syllable more after those it has.
-function withSyllable(slot: Slot, { text, hyphenAfter }: Syllable): Slot {
-  const { syllable: before } = slot
-  const joint = before?.hyphenAfter ? '-' : ' '
-  const all = before ? before.text + joint + text : text
-  return { ...slot, syllable: { text: all, hyphenAfter } }
-}
-
 // One strum for each chord, held until the next, with all the syllables up to
 // there under it. Syllables with nothing strummed keep places of their own.
 function heldStrums(onsets: Onset[]): Onset[] {
@@ -324,6 +288,22 @@ function heldStrums(onsets: Onset[]): Onset[] {
     } else held.push({ ...onset })
   }
   return held
+}
+
+// Puts the words that lead into the next measure under the last strum, or
+// over rests on the last beat, after any that are there.
+function withWordsLeadingIn(
+  onsets: Onset[],
+  leadIn: Syllable | undefined,
+  time: TimeSignature,
+): Onset[] {
+  if (!leadIn) return onsets
+  const lastBeat = measureTicks(time) - durationTicks(beatOf(time))
+  const last = onsets.at(-1)
+  if (last && (last.slot.strum || last.start >= lastBeat)) {
+    return onsets.with(-1, { ...last, slot: withSyllable(last.slot, leadIn) })
+  }
+  return [...onsets, { slot: { syllable: leadIn }, start: lastBeat }]
 }
 
 // A span of a measure as a strum held for all of it, or as rests.
@@ -349,12 +329,16 @@ export function eventsOf(measure: SheetMeasure, time: TimeSignature): Event[] {
   const steps =
     stepCounts(time, SIXTY_FOURTH).find((count) => count >= measure.length) ??
     measure.length
-  const onsets = heldStrums(
-    measure.flatMap((slot, index) =>
-      slot.chord || slot.syllable || (index === 0 && slot.strum)
-        ? [{ slot, start: (index * whole) / steps }]
-        : [],
+  const onsets = withWordsLeadingIn(
+    heldStrums(
+      measure.flatMap((slot, index) =>
+        slot.chord || slot.syllable || (index === 0 && slot.strum)
+          ? [{ slot, start: (index * whole) / steps }]
+          : [],
+      ),
     ),
+    measure.at(-1)?.leadIn,
+    time,
   )
   const events = restsFor(0, onsets[0]?.start ?? whole, time)
   onsets.forEach(({ slot, start }, index) => {
@@ -367,7 +351,7 @@ export function eventsOf(measure: SheetMeasure, time: TimeSignature): Event[] {
     )
     if (!first) return
     if (slot.chord) first.chordSymbol = slot.chord
-    if (slot.syllable) first.lyrics = [lyricOf(slot.syllable)]
+    if (slot.syllable) first.lyrics = [{ verse: 1, ...slot.syllable }]
     events.push(first, ...others)
   })
   return events

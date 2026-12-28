@@ -2,9 +2,10 @@
 
 export type ImportReportItem = {
   what: string
-  // Left out of the score, kept in another form, or cleared up: written as
-  // the page has it where the file has it another way.
-  outcome: 'dropped' | 'changed' | 'tidied'
+  // Left out of the score, kept in another form, added to it as a guess to be
+  // looked at, or cleared up: written as the page has it where the file has it
+  // another way.
+  outcome: 'dropped' | 'changed' | 'guessed' | 'tidied'
   count: number
   // The index in the score of the first measure it happened in.
   firstMeasure: number
@@ -18,6 +19,7 @@ export type Reporter = {
   report: ImportReport
   dropped: (what: string, measure: number, count?: number) => void
   changed: (what: string, measure: number, count?: number) => void
+  guessed: (what: string, measure: number, count?: number) => void
   tidied: (what: string, measure: number) => void
   // The same for what every part of a file repeats about a measure, such
   // as its barlines: it counts once, however many parts say it.
@@ -70,6 +72,7 @@ export function createReporter(): Reporter {
     report,
     dropped: (what, measure, count = 1) => add('dropped', what, measure, count),
     changed: (what, measure, count = 1) => add('changed', what, measure, count),
+    guessed: (what, measure, count = 1) => add('guessed', what, measure, count),
     tidied,
     shared: {
       dropped: (what, measure) => addShared('dropped', what, measure),

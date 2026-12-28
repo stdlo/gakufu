@@ -1,19 +1,23 @@
-// The measures a take left unsure: those it wrote a note into that was
-// heard with little confidence. A measure stays unsure until its notes
-// are changed or written anew, or it is passed as right.
+// The measures left unsure: those a take wrote a note into that was heard
+// with little confidence, and those an import from text added as a guess. A
+// measure stays unsure until its notes are changed or written anew, or it is
+// passed as right.
 
 import { produce, type Draft } from 'immer'
 import type { MeasureRef, Score, StaffMeasure } from '../model.ts'
 
 // A number that stands for a measure's notes: the same for the same
 // pitches and lengths, whatever else is written with them, and all but
-// surely another once any of those is changed.
+// surely another once any of those is changed. A rest under a chord name has
+// that for its notes.
 function fingerprint({ voices }: StaffMeasure): number {
   const text = JSON.stringify(
     voices.map(({ events }) =>
-      events.map(({ duration: { base, dots, tuplet }, notes }) => [
+      events.map(({ duration: { base, dots, tuplet }, notes, chordSymbol }) => [
         [base, dots, tuplet?.actual, tuplet?.normal],
-        notes.map(({ step, alter, octave }) => [step, alter, octave]),
+        notes.length === 0 && chordSymbol
+          ? chordSymbol
+          : notes.map(({ step, alter, octave }) => [step, alter, octave]),
       ]),
     ),
   )

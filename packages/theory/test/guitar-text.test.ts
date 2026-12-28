@@ -71,7 +71,9 @@ describe('the ways chords are written', () => {
 
   test('with an asterisk, in parentheses, and with a small letter for the bass', () => {
     assert.deepEqual(written('G*  C5  D/f#', 'Over the hills'), [
-      '2 [G] Over | 2 [C5] the | 4 [D/F#] hills',
+      '8 [G] Over',
+      '8 [C5] the',
+      '8 [D/F#] hills',
     ])
     assert.deepEqual(written('G  D  (Em)  C'), [
       '8 [G]',
@@ -149,6 +151,11 @@ describe('what is never sung or played', () => {
     assert.deepEqual(written('G', 'Time after time'), [
       '2 [G] Time | 2 after | 4 time',
     ])
+  })
+
+  test('a chord name listed under "Chords:" among shapes', () => {
+    const list = ['Chords:', 'G  320003', 'G13b9#11', 'C  x32010']
+    assert.deepEqual(written(...list, '', 'G', 'la'), ['8 [G] la'])
   })
 
   test('a list of chord names on the lines under "Chords:"', () => {
@@ -301,7 +308,7 @@ describe('whole sheets', () => {
       '8 [D7]',
       '8 [G]',
       '4 [G] Roses | 4 love',
-      '1 [D7] sunshine, | 1 violets | 1 love | 1 dew | 1 Angels | 1 in | 2',
+      '2 [D7] sunshine, | 2 violets | 2 love | 2 dew Angels in',
       '2 [C] heaven | 2 know | 4 I',
       '4 [G] love | 4 you',
     ])
@@ -585,7 +592,9 @@ describe('chords strummed', () => {
     assert.deepEqual(strums(...sheet), [
       '8 Oh',
       `8 [G] ${G} my`,
-      `2 [N.C.] so | 2 [Dadd4] long, | 4 [C] ${C} love`,
+      '8 [N.C.] so',
+      '8 [Dadd4] long,',
+      `8 [C] ${C} love`,
     ])
     assert.deepEqual(told(...sheet).slice(3), [
       'Chord shapes: the text gives none for G, C, so the usual ones: changed 2 in 1',
