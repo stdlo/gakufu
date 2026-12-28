@@ -2,7 +2,13 @@
 // each. A file says only where those change, so its measures are laid out
 // from its first tick. Places are in the model's ticks.
 
-import type { KeySignature, MeasureMeta, TimeSignature } from '../model.ts'
+import {
+  FASTEST_TEMPO,
+  SLOWEST_TEMPO,
+  type KeySignature,
+  type MeasureMeta,
+  type TimeSignature,
+} from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import { keyAlter, midiNumber, STEPS } from '../pitch.ts'
 import { measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
@@ -97,8 +103,6 @@ export function layBars(
 }
 
 const DEFAULT_MICROSECONDS = 500_000
-const SLOWEST = 1
-const FASTEST = 1000
 
 // The tempo of each measure in quarter notes a minute: the one it takes as
 // long at as in the file, so that where the tempo changes inside a measure,
@@ -132,7 +136,7 @@ export function barTempos(
       )
     }
     const exact = ((bar.end - bar.start) * 60_000_000) / lasts
-    const tempo = Math.min(FASTEST, Math.max(SLOWEST, exact))
+    const tempo = Math.min(FASTEST_TEMPO, Math.max(SLOWEST_TEMPO, exact))
     if (tempo !== exact) {
       reporter.changed('Tempos too slow or too fast for a score', index)
     }

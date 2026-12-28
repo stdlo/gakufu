@@ -141,6 +141,14 @@ function reach<T>(values: T[], from: number, same: (a: T, b: T) => boolean) {
   return end
 }
 
+function isSameTime(a: TimeSignature, b: TimeSignature): boolean {
+  return a.beats === b.beats && a.beatType === b.beatType
+}
+
+function isSameKey(a: KeySignature, b: KeySignature): boolean {
+  return a.fifths === b.fifths && a.mode === b.mode
+}
+
 // Whether a staff's measure holds only rests with nothing marked on them.
 export function isEmpty(measure: StaffMeasure): boolean {
   return measure.voices.every((voice) =>
@@ -164,11 +172,12 @@ export function setTime(
   from: number,
   time: TimeSignature,
 ): Score {
+  if (isSameTime(measureMetaAt(score, from).time, time)) return score
   return produce(score, (draft) => {
     const end = reach(
       draft.measures.map((meta) => meta.time),
       from,
-      (a, b) => a.beats === b.beats && a.beatType === b.beatType,
+      isSameTime,
     )
     for (const meta of draft.measures.slice(from, end)) meta.time = { ...time }
     for (const part of draft.parts) {
@@ -188,11 +197,12 @@ export function setTime(
 // Sets the key signature from a measure on, up to the next change. The
 // notes keep their pitches.
 export function setKey(score: Score, from: number, key: KeySignature): Score {
+  if (isSameKey(measureMetaAt(score, from).key, key)) return score
   return produce(score, (draft) => {
     const end = reach(
       draft.measures.map((meta) => meta.key),
       from,
-      (a, b) => a.fifths === b.fifths && a.mode === b.mode,
+      isSameKey,
     )
     for (const meta of draft.measures.slice(from, end)) meta.key = { ...key }
   })

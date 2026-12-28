@@ -164,3 +164,9 @@ test('a tempo that goes takes the note it was counted in along', () => {
   const removed = setMeasureMeta(inHalves, 0, { tempo: undefined })
   assert.deepEqual(removed.measures[0], waltz(1).measures[0])
 })
+
+test('setting the time or the key a measure already has changes nothing', () => {
+  const score = waltz(2)
+  assert.equal(setTime(score, 1, { beats: 3, beatType: 4 }), score)
+  assert.equal(setKey(score, 1, { fifths: -1, mode: 'major' }), score)
+})

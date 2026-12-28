@@ -139,6 +139,11 @@ export type MeasureMeta = {
   recognized?: number
 }
 
+// The slowest and the fastest tempo a score holds, in quarter notes a
+// minute.
+export const SLOWEST_TEMPO = 1
+export const FASTEST_TEMPO = 1000
+
 export type Score = {
   id: string
   schemaVersion: typeof SCHEMA_VERSION

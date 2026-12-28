@@ -3,10 +3,12 @@
 // is for other programs; this is for Gakufu.
 
 import {
+  FASTEST_TEMPO,
   fingersOf,
   PLUCKING_FINGERS,
   SCHEMA_VERSION,
   SIDES,
+  SLOWEST_TEMPO,
   type Duration,
   type Event,
   type Instrument,
@@ -77,7 +79,6 @@ const MOST = {
   verse: 20,
   ending: 99,
   beats: 64,
-  tempo: 1000,
   tupletNotes: 64,
 }
 
@@ -229,8 +230,8 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
     isOneOf(key.mode, ['major', 'minor']) &&
     (value.tempo === undefined ||
       (typeof value.tempo === 'number' &&
-        value.tempo >= 1 &&
-        value.tempo <= MOST.tempo)) &&
+        value.tempo >= SLOWEST_TEMPO &&
+        value.tempo <= FASTEST_TEMPO)) &&
     (value.tempoBeat === undefined ||
       (isDuration(value.tempoBeat) && value.tempoBeat.tuplet === undefined)) &&
     isOptional(value.pickup, 'boolean') &&
