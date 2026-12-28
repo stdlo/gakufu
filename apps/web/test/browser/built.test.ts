@@ -962,7 +962,20 @@ async function longScore(): Promise<Score> {
   }
 }
 
-// A score opened from a file, with its first note selected for editing.
+// Resolves once every line of the open score is laid out: the lines after
+// the first screen are added while the page is idle.
+async function laidOut(page: Page): Promise<void> {
+  let lines = 0
+  for (let stable = 0; stable < 5; stable += 1) {
+    await page.waitForTimeout(100)
+    const now = await page.locator('.systems .system').count()
+    if (now !== lines) stable = 0
+    lines = now
+  }
+}
+
+// A score opened from a file and laid out, with its first note selected for
+// editing.
 async function openToEdit(
   score: Score,
 ): Promise<{ page: Page; session: CDPSession }> {
@@ -977,6 +990,7 @@ async function openToEdit(
     buffer: Buffer.from(scoreToFile(score)),
   })
   await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
   await page.keyboard.press('e')
   const session = await context.newCDPSession(page)
   await session.send('Performance.enable')
@@ -1019,7 +1033,7 @@ function median(values: number[]): number {
 
 // One time is held against another taken in turn with it, so a slow or busy
 // machine slows both alike: no time is held to a number.
-test('changing a pitch in a score of 1,000 measures takes no more than twice the work it takes in Ode to Joy', async () => {
+test('changing a pitch in a score of 1,000 measures takes no more than twice the work it takes in Ode to Joy', async (t) => {
   const short = await openToEdit(odeToJoy())
   const long = await openToEdit(await longScore())
   const work = { short: [] as number[], long: [] as number[] }
@@ -1037,10 +1051,9 @@ test('changing a pitch in a score of 1,000 measures takes no more than twice the
     }
   }
   const [shortWork, longWork] = [median(work.short), median(work.long)]
-  assert.ok(
-    longWork <= 2 * shortWork,
-    `${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`,
-  )
+  const seen = `${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`
+  t.diagnostic(seen)
+  assert.ok(longWork <= 2 * shortWork, seen)
   await short.page.context().close()
   await long.page.context().close()
 })
@@ -1063,5 +1076,39 @@ test('changing a pitch draws one system again, and no other', async () => {
   await page.keyboard.press('ArrowUp')
   await settle(page)
   assert.deepEqual(await drawn(), { now, anew: 1 })
+  await page.context().close()
+})
+
+// The longest stretch the page could not answer the reader for while it
+// opened a score from the library, from the click until every line is
+// laid out, in milliseconds. A stretch under 50 is not counted.
+async function longestTask(page: Page, title: string): Promise<number> {
+  await page.evaluate(() => {
+    const tasks: number[] = []
+    new PerformanceObserver((list) => {
+      tasks.push(...list.getEntries().map(({ duration }) => duration))
+    }).observe({ type: 'longtask' })
+    Object.assign(window, { longTasks: tasks })
+  })
+  await page.getByRole('link', { name: new RegExp(title) }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+  const tasks = await page.evaluate(
+    () => (window as { longTasks?: number[] }).longTasks ?? [],
+  )
+  return Math.max(0, ...tasks)
+}
+
+test('opening a score of 1,000 measures never holds the page for 200 ms', async (t) => {
+  const { page } = await openToEdit(await longScore())
+  // A busy machine can hold any page that long, so the score is opened
+  // three times: one clean opening shows that the app does not.
+  const longest: number[] = []
+  for (let opening = 0; opening < 3; opening += 1) {
+    await page.goBack()
+    longest.push(await longestTask(page, 'A thousand measures'))
+  }
+  t.diagnostic(`longest tasks: ${longest.map(Math.round).join(', ')} ms`)
+  assert.ok(Math.min(...longest) < 200, `${longest.join(', ')} ms`)
   await page.context().close()
 })

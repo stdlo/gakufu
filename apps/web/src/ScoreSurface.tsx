@@ -40,14 +40,19 @@ export function ScoreSurface() {
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
+  // How many times the view has drawn or moved systems by itself while
+  // that box was open: it is placed again each time.
+  const [placings, setPlacings] = useState(0)
 
   useLayoutEffect(() => {
     const root = systems.current
     const scroller = sheet.current
     if (!root || !scroller) return
     const created = new ScoreView(root, scroller, () => {
-      if (overlay.current) {
-        drawOverlay(created, overlay.current, getEditor(), false)
+      const editor = getEditor()
+      if (overlay.current) drawOverlay(created, overlay.current, editor, false)
+      if (editor.mode.name === 'lyrics' || editor.mode.name === 'chords') {
+        setPlacings((count) => count + 1)
       }
     })
     view.current = created
@@ -87,7 +92,7 @@ export function ScoreSurface() {
     const isTyping = mode.name === 'lyrics' || mode.name === 'chords'
     const at = isTyping ? selection?.head : undefined
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
-  }, [mode, selection, score, width, look])
+  }, [mode, selection, score, width, look, placings])
 
   // While the score plays, a line follows the sound across the staff,
   // and while a take is played in, the click.

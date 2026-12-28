@@ -5,10 +5,12 @@ import {
   joinLyrics,
   type Event,
   type Lyric,
+  type Score,
   type StaffMeasure,
   type Voice,
 } from '@gakufu/core'
 import { lyricRows, ROW_BREAK } from './lyrics.ts'
+import { staffSlots } from './staff.ts'
 
 // How many letters a row may have, tried one after another: a word that is
 // longer has a row to itself.
@@ -79,4 +81,30 @@ export function withWordsInRows(
         voices: measure.voices.map((voice) => inRows(voice, longest)),
       }
     : measure
+}
+
+// The score with other staves in some of its measures, given from the top
+// staff down.
+export function withStaves(
+  score: Score,
+  changed: Map<number, StaffMeasure[]>,
+): Score {
+  const slots = staffSlots(score)
+  return {
+    ...score,
+    parts: score.parts.map((part, partIndex) => ({
+      ...part,
+      staves: part.staves.map((staff, staffIndex) => {
+        const slot = slots.findIndex(
+          (one) => one.part === partIndex && one.staff === staffIndex,
+        )
+        return {
+          ...staff,
+          measures: staff.measures.map(
+            (measure, index) => changed.get(index)?.[slot] ?? measure,
+          ),
+        }
+      }),
+    })),
+  }
 }

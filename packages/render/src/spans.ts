@@ -89,30 +89,35 @@ function turnsIn(measure: StaffMeasure): Turn[] {
 }
 
 // The hairpins and the pedals under way where each measure of a score
-// starts, as `runningInto` finds them, in one text for each measure. The
-// room a system has and what is drawn on it depend on what runs into its
-// first measure, which the measures before it decide.
-export function runningAt(score: Score): string[] {
-  const staves = staffSlots(score).map((slot) => measuresOf(score, slot))
+// starts, as `runningInto` finds them, in one text for each measure in
+// turn. The room a system has and what is drawn on it depend on what runs
+// into its first measure, which the measures before it decide.
+//
+// `stavesAt` gives a measure's notes on each of the score's `staves`. It
+// is asked for a measure only when the text for the next one is, so a
+// score can be followed as far as its measures are settled.
+export function* runningAlong(
+  staves: number,
+  count: number,
+  stavesAt: (measure: number) => (StaffMeasure | undefined)[],
+): Generator<string, void> {
   // What each run of each voice of each staff is at, or undefined for none.
   const running: unknown[] = Array.from({
-    length: staves.length * MAX_VOICES * RUNS.length,
+    length: staves * MAX_VOICES * RUNS.length,
   })
   let into = running.join()
-  let isChanged = false
-  return score.measures.map((_, index) => {
+  for (let index = 0; index < count; index += 1) {
+    yield into
     // Most measures change nothing, and then the text is the one before.
-    if (isChanged) into = running.join()
-    isChanged = false
-    staves.forEach((measures, staff) => {
-      const measure = measures[index]
+    let isChanged = false
+    stavesAt(index).forEach((measure, staff) => {
       for (const { run, at } of measure ? turnsIn(measure) : []) {
         running[staff * MAX_VOICES * RUNS.length + run] = at
         isChanged = true
       }
     })
-    return into
-  })
+    if (isChanged) into = running.join()
+  }
 }
 
 function hasMark(

@@ -1,0 +1,434 @@
+// The column of systems a score is drawn as, each its own SVG, kept in
+// step with the score by redrawing only the systems whose measures
+// changed, and only while they are near the screen. A long score is not
+// laid out whole before any of it is shown: the lines near the screen come
+// first, and the others when the page has nothing else to do.
+
+import type { Score } from '@gakufu/core'
+import { Renderer } from 'vexflow/bravura'
+import { fillLine } from './breakLines.ts'
+import {
+  endOf,
+  fits,
+  holds,
+  lineWidth,
+  startOf,
+  systemFor,
+  type Look,
+  type Shape,
+  type System,
+} from './columnLine.ts'
+import { Measures, sameInputs } from './measures.ts'
+import { drawSystem } from './system.ts'
+
+export type { Look, System }
+
+// How far past the screen systems are laid out and drawn, in CSS pixels.
+const NEAR = 600
+// The longest one turn of laying out in the page's idle time takes, in
+// milliseconds: short enough to fit between two frames.
+const TURN_MS = 8
+
+// Runs something when the page next has nothing to do, with how many
+// milliseconds it may take, and returns what calls that off. A browser
+// that can't say when it is idle runs it after a moment.
+function whenIdle(run: (milliseconds: number) => void): () => void {
+  if ('requestIdleCallback' in window) {
+    const request = requestIdleCallback((deadline) =>
+      run(Math.min(deadline.timeRemaining(), TURN_MS)),
+    )
+    return () => cancelIdleCallback(request)
+  }
+  const timer = setTimeout(() => run(TURN_MS), 1)
+  return () => clearTimeout(timer)
+}
+
+export class Column {
+  private readonly root: HTMLElement
+  private readonly scroller: HTMLElement
+  private readonly onPlaced: () => void
+  private measures: Measures | undefined
+  // The lines laid out so far, from the first measure on. Those of a long
+  // score may not reach its end yet.
+  private systems: System[] = []
+  private shape: Shape = {
+    width: 0,
+    look: { scale: 1, measureNumbers: true, octaveMarks: true },
+  }
+  private readonly observer: IntersectionObserver
+  // Calls off the turn of laying out that waits for the page to be idle.
+  private cancelTurn: (() => void) | undefined
+  // The part of a pixel the page has still to be scrolled by.
+  private owed = 0
+  private isTelling = false
+
+  // `scroller` is the element the score scrolls in. `onPlaced` is called
+  // after systems are drawn as they come near the screen, or moved as the
+  // lines over them are laid out, so whatever is laid over them can be
+  // placed.
+  constructor(root: HTMLElement, scroller: HTMLElement, onPlaced: () => void) {
+    this.root = root
+    this.scroller = scroller
+    this.onPlaced = onPlaced
+    // The column keeps the page in its place when lines over the screen
+    // change. A browser that does so too would move it twice.
+    scroller.style.overflowAnchor = 'none'
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        let drew = false
+        for (const entry of entries) {
+          const index = this.systems.findIndex(
+            ({ element }) => element === entry.target,
+          )
+          const system = this.systems[index]
+          if (!system) continue
+          system.near = entry.isIntersecting
+          if (!system.near) continue
+          if (!system.isChecked) this.check(index, () => true)
+          else if (this.draw(system)) drew = true
+        }
+        if (drew) this.tellPlaced()
+      },
+      { root: scroller, rootMargin: `${NEAR}px 0px` },
+    )
+  }
+
+  // How many measures a line from before keeps if they still fit, or
+  // undefined when it is filled afresh: where the score now ends before
+  // the line did, and where the score's last line is no longer its last,
+  // since measures were added after it.
+  private countToKeep(old: System, total: number): number | undefined {
+    const isKept = old.isLast ? endOf(old) === total : endOf(old) <= total
+    return isKept ? old.plan.line.count : undefined
+  }
+
+  // The system of a line, on the element of the system that was there
+  // before, or on a new one.
+  private systemFor(
+    measures: Measures,
+    line: { first: number; count: number },
+    old: System | undefined,
+  ): System {
+    const element = old?.element ?? document.createElement('div')
+    if (!old) {
+      element.className = 'system'
+      this.observer.observe(element)
+    }
+    return systemFor(measures, line, this.shape, old, element)
+  }
+
+  // How far down the systems the screen reaches, with the margin they are
+  // drawn in.
+  private reach(): number {
+    const screen = this.scroller.getBoundingClientRect()
+    return screen.bottom - this.root.getBoundingClientRect().top + NEAR
+  }
+
+  // Shows a score at a width in CSS pixels. The lines near the screen are
+  // laid out at once. So are all the others whose measures are already
+  // measured, which after an edit to a few notes is every line. A line
+  // away from the screen that would have to be measured waits for the
+  // page to be idle: one from before stays as it was until then, and
+  // where there was none the score ends there for now.
+  update(score: Score, width: number, look: Look): void {
+    const old = this.systems
+    // At the same width, lines that still fit stay as they are.
+    const shape = { width, look }
+    const keeps =
+      width === this.shape.width && look.scale === this.shape.look.scale
+    const room = lineWidth(shape)
+    if (score !== this.measures?.score || room !== this.measures.lineWidth) {
+      this.measures = new Measures(score, room, this.measures)
+    }
+    const { measures } = this
+    this.shape = shape
+    const total = measures.count
+    const made: System[] = []
+    let at = 0
+    let first = 0
+    let height = 0
+    let reach: number | undefined
+    while (first < total) {
+      while (startOf(old[at]) < first) at += 1
+      const here = startOf(old[at]) === first ? old[at] : undefined
+      const before = keeps && here ? this.countToKeep(here, total) : undefined
+      // With no line to keep here and lines from before further on, the
+      // new lines are made until they meet one of those.
+      const meets = keeps && before === undefined && at < old.length
+      let mayMeasure = meets || (keeps && here?.near === true)
+      if (!mayMeasure && before === undefined) {
+        reach ??= this.reach()
+        mayMeasure = height < reach
+      }
+      const count = fillLine(
+        first,
+        total,
+        (count) => fits(measures, { first, count }, shape, mayMeasure),
+        before,
+      )
+      if (count === undefined && here && before !== undefined) {
+        here.isChecked = false
+        made.push(here)
+        height += here.plan.height * look.scale
+        first += before
+        continue
+      }
+      if (count === undefined) break
+      const system = this.systemFor(measures, { first, count }, here)
+      made.push(system)
+      height += system.plan.height * look.scale
+      first += count
+    }
+    this.replace(0, old.length, made)
+    // A system away from the screen keeps its old drawing until it comes
+    // near, however many systems an edit reflows.
+    for (const system of made) {
+      if (system.near) this.draw(system)
+    }
+    this.queueTurn()
+  }
+
+  // Breaks lines out of the measures as they are now, measuring those that
+  // are not measured, from system `from` on, or past the last system where
+  // `from` is how many there are. It stops where `isEnough` says so, or at
+  // a line that is already checked, but only where a line started before,
+  // so the new lines meet the old ones.
+  //
+  // A system whose drawing is up to date may be on the screen, so it is
+  // left as it is: a line that is being filled ends before its first
+  // measure.
+  private check(from: number, isEnough: () => boolean): void {
+    const { measures } = this
+    if (!measures) return
+    const old = this.systems
+    const total = measures.count
+    const last = old.at(-1)
+    const made: System[] = []
+    let at = from
+    let ahead = from
+    const isHeld = (measure: number) => {
+      while (startOf(old[ahead]) < measure) ahead += 1
+      const system = old[ahead]
+      return (
+        system !== undefined &&
+        startOf(system) === measure &&
+        this.isDrawn(system)
+      )
+    }
+    let first = Math.min(startOf(old[from]), last ? endOf(last) : 0)
+    while (first < total) {
+      while (startOf(old[at]) < first) at += 1
+      const here = startOf(old[at]) === first ? old[at] : undefined
+      const meets = here !== undefined || at >= old.length
+      if (meets && made.length > 0 && (here?.isChecked || isEnough())) break
+      const before = here && this.countToKeep(here, total)
+      const count = fillLine(
+        first,
+        total,
+        (count) => fits(measures, { first, count }, this.shape, true),
+        before,
+        isHeld,
+      )
+      made.push(this.systemFor(measures, { first, count }, here))
+      first += count
+    }
+    while (startOf(old[at]) < first) at += 1
+    // Lines added after the last one move nothing.
+    const isAdding = from === old.length
+    if (isAdding) this.replace(from, at, made)
+    let changed =
+      !isAdding && this.keepPlace(() => this.replace(from, at, made))
+    for (const system of made) {
+      if (system.near && this.draw(system)) changed = true
+    }
+    if (changed) this.tellPlaced()
+  }
+
+  // Says that systems were drawn or moved, once whatever asked for a
+  // system has it: it may be laying things over the systems itself.
+  private tellPlaced(): void {
+    if (this.isTelling) return
+    this.isTelling = true
+    queueMicrotask(() => {
+      this.isTelling = false
+      if (this.measures) this.onPlaced()
+    })
+  }
+
+  // Puts `made` in the place of the systems from `from` up to `to`, in
+  // the column and on the page.
+  private replace(from: number, to: number, made: System[]): void {
+    const elements = new Set(made.map(({ element }) => element))
+    for (const { element } of this.systems.slice(from, to)) {
+      if (elements.has(element)) continue
+      this.observer.unobserve(element)
+      element.remove()
+    }
+    this.systems.splice(from, to - from, ...made)
+    let next =
+      from === 0
+        ? this.root.firstChild
+        : (this.systems[from - 1]?.element.nextSibling ?? null)
+    for (const { element, plan } of made) {
+      const height = `${plan.height * this.shape.look.scale}px`
+      if (element.style.height !== height) element.style.height = height
+      if (element === next) next = element.nextSibling
+      else this.root.insertBefore(element, next)
+    }
+  }
+
+  // The system across a height down the page, as its first measure and
+  // its own height down the page, in CSS pixels.
+  private placeAt(y: number): { measure: number; top: number } | undefined {
+    let top = 0
+    for (const system of this.systems) {
+      const bottom = top + system.plan.height * this.shape.look.scale
+      if (bottom > y) return { measure: startOf(system), top }
+      top = bottom
+    }
+    return undefined
+  }
+
+  // How far down the page the line with a measure starts, in CSS pixels.
+  private topOf(measure: number): number {
+    let top = 0
+    for (const system of this.systems) {
+      if (endOf(system) > measure) break
+      top += system.plan.height * this.shape.look.scale
+    }
+    return top
+  }
+
+  // Makes a change to the lines that may be over the screen, and scrolls
+  // by as much as it moved the line at the top of the screen, so the page
+  // stays where it is under the reader. Says whether the line moved.
+  private keepPlace(change: () => void): boolean {
+    const edge =
+      this.scroller.getBoundingClientRect().top -
+      this.root.getBoundingClientRect().top
+    const held = this.placeAt(edge)
+    change()
+    // With the first system's top on the screen, nothing is over it.
+    if (!held || edge <= 0) return false
+    const moved = this.topOf(held.measure) - held.top
+    // A scroll position may be kept in whole pixels only.
+    this.owed += moved
+    const whole = Math.round(this.owed)
+    this.scroller.scrollTop += whole
+    this.owed -= whole
+    return moved !== 0
+  }
+
+  // The first system that is still to be checked, as its place among the
+  // systems; how many systems there are, when they are checked and the
+  // score goes on after them; or undefined when the whole score is laid
+  // out.
+  private unfinished(): number | undefined {
+    const index = this.systems.findIndex(({ isChecked }) => !isChecked)
+    if (index >= 0) return index
+    const last = this.systems.at(-1)
+    const laidOut = last ? endOf(last) : 0
+    const total = this.measures?.count ?? 0
+    return laidOut < total ? this.systems.length : undefined
+  }
+
+  // Lays out some of what is left when the page next has nothing to do,
+  // and so on until the whole score is laid out.
+  private queueTurn(): void {
+    if (this.cancelTurn || this.unfinished() === undefined) return
+    this.cancelTurn = whenIdle((milliseconds) => {
+      this.cancelTurn = undefined
+      const end = performance.now() + milliseconds
+      const from = this.unfinished()
+      if (from === undefined) return
+      this.check(from, () => performance.now() >= end)
+      this.queueTurn()
+    })
+  }
+
+  // Whether a system's drawing is of its measures as they are now.
+  private isDrawn(system: System): boolean {
+    return system.isChecked && sameInputs(system.drawnFrom, system.inputs)
+  }
+
+  // Draws a system unless its drawing is already up to date, and says
+  // whether it drew.
+  private draw(system: System): boolean {
+    const { measures } = this
+    if (!measures || !system.isChecked || this.isDrawn(system)) return false
+    system.element.replaceChildren()
+    const renderer = new Renderer(system.element, Renderer.Backends.SVG)
+    const { width, look } = this.shape
+    const { scale } = look
+    renderer.resize(width, system.plan.height * scale)
+    const context = renderer.getContext()
+    context.scale(scale, scale)
+    const marks = { number: system.number, octaveMarks: look.octaveMarks }
+    system.geometry = drawSystem(
+      context,
+      measures.drawnTo(endOf(system)),
+      system.plan,
+      marks,
+      measures.score,
+    )
+    system.drawnFrom = system.inputs
+    return true
+  }
+
+  // Lays the whole score out and draws every system, for printing.
+  drawAll(): void {
+    for (
+      let from = this.unfinished();
+      from !== undefined;
+      from = this.unfinished()
+    ) {
+      this.check(from, () => false)
+    }
+    for (const system of this.systems) this.draw(system)
+  }
+
+  // The system a measure is on, with its drawing up to date. It is laid
+  // out and drawn now where it was not, unless `onlyIfDrawn` says to leave
+  // it, and then there is none.
+  drawnWith(measure: number, onlyIfDrawn: boolean): System | undefined {
+    const find = () => this.systems.find((system) => holds(system, measure))
+    let system = find()
+    if (onlyIfDrawn) return system && this.isDrawn(system) ? system : undefined
+    const total = this.measures?.count ?? 0
+    if (system && !system.isChecked) {
+      this.check(this.systems.indexOf(system), () => true)
+      system = find()
+    } else if (!system && measure >= 0 && measure < total) {
+      this.check(this.systems.length, () => find() !== undefined)
+      system = find()
+    }
+    if (system) this.draw(system)
+    return system
+  }
+
+  // The system across a height down the column, with its drawing up to
+  // date.
+  drawnAt(y: number): System | undefined {
+    const find = () =>
+      this.systems.find(
+        ({ element }) =>
+          y >= element.offsetTop &&
+          y < element.offsetTop + element.offsetHeight,
+      )
+    let system = find()
+    if (system && !system.isChecked) {
+      this.check(this.systems.indexOf(system), () => true)
+      system = find()
+    }
+    if (system) this.draw(system)
+    return system
+  }
+
+  destroy(): void {
+    this.cancelTurn?.()
+    this.measures = undefined
+    this.observer.disconnect()
+    this.root.replaceChildren()
+    this.scroller.style.overflowAnchor = ''
+  }
+}

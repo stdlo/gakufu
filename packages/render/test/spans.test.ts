@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newScore, type Event, type Score } from '@gakufu/core'
-import { runningAt } from '../src/spans.ts'
+import { runningAlong } from '../src/spans.ts'
+import { measuresOf, staffSlots } from '../src/staff.ts'
 
 const QUARTER = { base: 'quarter', dots: 0 } as const
 
@@ -28,6 +29,16 @@ function scoreWith(marks: Partial<Event>[]): Score {
   return { ...score, parts: [{ ...piano, staves: [{ measures }, left] }] }
 }
 
+// What runs into each measure of a score.
+function runningAt(score: Score): string[] {
+  const staves = staffSlots(score).map((slot) => measuresOf(score, slot))
+  return [
+    ...runningAlong(staves.length, score.measures.length, (measure) =>
+      staves.map((measures) => measures[measure]),
+    ),
+  ]
+}
+
 test('a hairpin runs into every measure from the one after its start to the one with its end', () => {
   const running = runningAt(
     scoreWith([{}, { hairpinStart: 'crescendo' }, {}, { hairpinEnd: true }]),
@@ -50,7 +61,7 @@ test('a pedal and a hairpin running into a measure are told apart, and so are th
   )
 })
 
-test('nothing runs on from an event that ends a run, though it starts another', () => {
+test('a run that starts on the event that ends one does not run on, as it is not drawn on', () => {
   const running = runningAt(
     scoreWith([{ pedalStart: true }, { pedalEnd: true, pedalStart: true }, {}]),
   )
