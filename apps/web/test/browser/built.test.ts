@@ -1021,22 +1021,24 @@ async function settle(page: Page): Promise<void> {
   )
 }
 
-// The milliseconds the page's main thread works for a key, from the press
-// until the frame that shows it is done.
+// The milliseconds of a processor's time the page's main thread takes for
+// a key, from the press until the frame that shows it is done. It is the
+// thread's own time: on a busy machine a thread waits for a processor, and
+// the waiting is none of its work.
 async function workOf(
   { page, session }: { page: Page; session: CDPSession },
   key: string,
 ): Promise<number> {
-  const taskTime = async () => {
+  const threadTime = async () => {
     const { metrics } = await session.send('Performance.getMetrics')
-    const seconds = metrics.find(({ name }) => name === 'TaskDuration')?.value
+    const seconds = metrics.find(({ name }) => name === 'ThreadTime')?.value
     return (seconds ?? NaN) * 1000
   }
-  const before = await taskTime()
+  const before = await threadTime()
   await page.keyboard.press(key)
   await settle(page)
   await settle(page)
-  return (await taskTime()) - before
+  return (await threadTime()) - before
 }
 
 // The work an edit takes when the machine has nothing else to do: of the
@@ -1098,30 +1100,50 @@ test('changing a pitch draws one system again, and no other', async () => {
   await page.context().close()
 })
 
-// The longest stretch the page could not answer the reader for while it
-// opened a score from the library, from the click until every line is
-// laid out, in milliseconds. A stretch under 50 is not counted.
+// One thing a browser's trace says happened: a task run on a thread, or a
+// thread's name.
+type Traced = {
+  name: string
+  pid: number
+  tid: number
+  // How long a task took of its thread's own time, in microseconds.
+  tdur?: number
+  args?: { name?: string }
+}
+
+// The longest a single task of the page took while it opened a score from
+// the library, from the click until every line is laid out, in
+// milliseconds of its thread's own time. No key or tap is answered while
+// a task runs. The time a thread waits for a processor on a busy machine
+// is not counted: it is not the page's work.
 async function longestTask(page: Page, title: string): Promise<number> {
-  await page.evaluate(() => {
-    const tasks: number[] = []
-    new PerformanceObserver((list) => {
-      tasks.push(...list.getEntries().map(({ duration }) => duration))
-    }).observe({ type: 'longtask' })
-    Object.assign(window, { longTasks: tasks })
+  await browser.startTracing(page, {
+    categories: ['disabled-by-default-devtools.timeline'],
   })
   await page.getByRole('link', { name: new RegExp(title) }).click()
   await page.locator('.systems svg').first().waitFor()
   await laidOut(page)
-  const tasks = await page.evaluate(
-    () => (window as { longTasks?: number[] }).longTasks ?? [],
+  const trace: { traceEvents: Traced[] } = JSON.parse(
+    (await browser.stopTracing()).toString(),
   )
-  return Math.max(0, ...tasks)
+  // The thread of each process that runs a page's script.
+  const pages = new Set(
+    trace.traceEvents
+      .filter(({ args }) => args?.name === 'CrRendererMain')
+      .map(({ pid, tid }) => `${pid} ${tid}`),
+  )
+  const tasks = trace.traceEvents.filter(
+    ({ name, pid, tid, tdur }) =>
+      name === 'RunTask' && tdur !== undefined && pages.has(`${pid} ${tid}`),
+  )
+  assert.notEqual(tasks.length, 0, 'The trace has no tasks of a page')
+  return Math.max(...tasks.map(({ tdur = 0 }) => tdur / 1000))
 }
 
 test('opening a score of 1,000 measures never holds the page for 200 ms', async (t) => {
   const { page } = await openToEdit(await pieceOf(1000))
-  // A busy machine can hold any page that long, so the score is opened
-  // three times: one clean opening shows that the app does not.
+  // The score is opened three times, and one opening with no such task
+  // shows that the app has none of its own.
   const longest: number[] = []
   for (let opening = 0; opening < 3; opening += 1) {
     await page.goBack()
