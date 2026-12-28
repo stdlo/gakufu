@@ -326,6 +326,23 @@ test('an appearance option is applied at once and kept after a reload', async ()
   assert.deepEqual(errors, [])
 })
 
+test('a button turned on looks turned on with the pointer still over it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const ground = (name: string) =>
+    page
+      .getByRole('button', { name })
+      .evaluate((button) => getComputedStyle(button).backgroundColor)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Write notes' }).click()
+  // The quarter is on too, and the pointer is not over it.
+  assert.equal(
+    await ground('Write notes'),
+    await ground('Length: quarter note'),
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a guitar score shows its notes on the neck, and its tablature can be hidden', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')

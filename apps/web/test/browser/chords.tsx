@@ -11,6 +11,8 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChordPanel } from '../../src/chords/ChordPanel.tsx'
 import type { Shown } from '../../src/chords/shown.ts'
+// Puts the look and its colours on the page, as the app does.
+import '../../src/settings.ts'
 import '../../src/styles.css'
 
 type Sent = { notes: Note[]; instrument: Instrument }

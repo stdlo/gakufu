@@ -69,7 +69,7 @@
 - On a phone, a score's menu and the command list stay open until something is chosen, and exported files can be saved.
 - A score is printed in the same lines from a phone as from a wide screen, as wide as the paper, and the app says when the browser did not print.
 - Lyrics go on to the next note at a space or a hyphen with a phone's keyboard too.
-- Options and Transpose have a Close button, and a button that was just tapped shows whether it is on.
+- Options and Transpose have a Close button, and a button that was just clicked or tapped shows whether it is on.
 - Options work in a browser that refuses to store them, until the page is closed.
 - The notice of a newer version can be put off with Later.
 - The small crosses in the corners of the library and the page are gone.

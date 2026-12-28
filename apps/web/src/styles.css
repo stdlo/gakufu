@@ -102,6 +102,11 @@
     --warn: #ff8a75;
   }
 
+  /* The plain look has no cream of its own on a dark page. */
+  :root[data-dark][data-look='plain'][data-paper='cream'] {
+    --paper: #1c1d20;
+  }
+
   :root[data-dark][data-look='label'] {
     --paper: #161514;
     --desk: #090909;
@@ -196,11 +201,12 @@ select {
   cursor: pointer;
 }
 
-/* Only where a pointer hovers. A phone leaves the last button tapped as
-   if hovered, which would hide that it is now pressed. */
+/* Only where a pointer hovers: a phone leaves the last thing tapped as if
+   hovered. A button that is pressed or filled with the accent keeps its
+   own look under the pointer. */
 @media (hover: hover) {
-  button:hover:not(:disabled),
-  .tool:hover {
+  button:hover:not(:disabled, .primary, [aria-pressed='true']),
+  a.tool:hover {
     background: color-mix(in srgb, var(--ink) 7%, var(--paper));
   }
 }
@@ -343,6 +349,8 @@ button[aria-pressed='true'] {
   border-left: 1px solid var(--edge);
 }
 
+/* A choice's radio button is not shown. It covers the choice's name, so
+   it sticks out of nothing, and lets a press through to it. */
 .segmented > label {
   position: relative;
 }
@@ -392,6 +400,8 @@ button[aria-pressed='true'] {
   flex: none;
 }
 
+/* Holds the words that a narrow bar keeps for a screen reader alone,
+   which would otherwise lie outside the bar and make the page wider. */
 .tool,
 .bar .segmented > button {
   position: relative;
@@ -734,8 +744,10 @@ button[aria-pressed='true'] {
   cursor: pointer;
 }
 
-.fretboard .pick:hover {
-  fill: var(--accent-soft);
+@media (hover: hover) {
+  .fretboard .pick:hover {
+    fill: var(--accent-soft);
+  }
 }
 
 /* The playback speed, named so its percentage isn't taken for a zoom. */
@@ -1001,9 +1013,11 @@ kbd {
   fill: currentColor;
 }
 
-.wordmark:hover:not(:disabled) {
-  background: none;
-  color: var(--accent);
+@media (hover: hover) {
+  .library .wordmark:hover {
+    background: none;
+    color: var(--accent);
+  }
 }
 
 .library input[type='search'] {
@@ -1066,8 +1080,10 @@ kbd {
   border-radius: var(--round-large);
 }
 
-.library li:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .library li:hover {
+    border-color: var(--accent);
+  }
 }
 
 .library li a {

@@ -98,22 +98,50 @@ test('the built app opens again with no network', async () => {
 
 // The build rewrites the stylesheet, so a colour that follows the choice
 // on the development server may not follow it here.
-test('a theme chosen against the system one colours the whole built page', async () => {
-  for (const [system, chosen, ground, ink] of [
-    ['dark', 'Light', 'rgb(221, 219, 208)', 'rgb(21, 21, 20)'],
-    ['light', 'Dark', 'rgb(9, 9, 9)', 'rgb(235, 232, 225)'],
+test('the built page and its music are light or dark as chosen, or as the system is', async () => {
+  const light = {
+    ground: 'rgb(221, 219, 208)',
+    ink: 'rgb(21, 21, 20)',
+    accent: 'rgb(168, 58, 34)',
+    music: 'none',
+  }
+  const dark = {
+    ground: 'rgb(9, 9, 9)',
+    ink: 'rgb(235, 232, 225)',
+    accent: 'rgb(229, 98, 61)',
+    // It is drawn in black, and turned over.
+    music: 'invert(1) hue-rotate(180deg)',
+  }
+  for (const [system, chosen, shown] of [
+    ['dark', 'Light', light],
+    ['light', 'Dark', dark],
+    ['light', 'System', light],
+    ['dark', 'System', dark],
   ] as const) {
     const context = await browser.newContext({ colorScheme: system })
     const page = await context.newPage()
     await page.goto(address)
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await page.locator('.systems svg').first().waitFor()
     await page.getByRole('button', { name: 'Options' }).click()
     await page.getByText(chosen, { exact: true }).click()
     assert.deepEqual(
       await page.evaluate(() => {
-        const { backgroundColor, color } = getComputedStyle(document.body)
-        return { ground: backgroundColor, ink: color }
+        const style = (selector: string) => {
+          const element = document.querySelector(selector)
+          if (!element) throw new Error(`The page has no ${selector}`)
+          return getComputedStyle(element)
+        }
+        return {
+          ground: style('body').backgroundColor,
+          ink: style('body').color,
+          // The note that shows where a click would put one.
+          accent: style('.ghost').backgroundColor,
+          music: style('.systems svg').filter,
+        }
       }),
-      { ground, ink },
+      shown,
+      `${chosen} on a ${system} system`,
     )
     await context.close()
   }

@@ -113,8 +113,10 @@
   padding: 6px;
 }
 
-.chord-panel .play:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .chord-panel .play:hover {
+    border-color: var(--accent);
+  }
 }
 
 .chord-panel .keyboards li {
