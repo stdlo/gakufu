@@ -66,8 +66,8 @@ function Choice(props: { setting: Setting; settings: Settings }) {
   )
 }
 
-// How the app looks on this device, and at the foot which build it is. It
-// opens from an Options button.
+// How the app looks on this device, and at the foot which build it is and
+// the licences of what is in it. It opens from an Options button.
 export function Options(props: {
   // With a score open, what can be shown under the staff of the part the
   // selection is in.
@@ -99,7 +99,12 @@ export function Options(props: {
       {APPEARANCE.map((setting) => (
         <Choice key={setting.key} setting={setting} settings={settings} />
       ))}
-      <p className="detail">Gakufu, build {__BUILD__}</p>
+      <p className="detail">
+        Gakufu, build {__BUILD__}.{' '}
+        <a href="licences.txt" target="_blank">
+          Licences of what it is made with
+        </a>
+      </p>
     </Popover>
   )
 }

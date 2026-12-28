@@ -133,3 +133,4 @@
 - Chord symbols stand clear of the beams and stems under them.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
 - Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
+- Options links to the licences of what the app is made with.

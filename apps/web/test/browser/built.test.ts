@@ -2,14 +2,14 @@
 // its service worker in control.
 
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
-import { build } from 'vite'
+import { build, type Plugin } from 'vite'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -18,6 +18,7 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
   // A browser compiles the model's runtime only when it is served as this.
   '.wasm': 'application/wasm',
 }
@@ -26,11 +27,29 @@ const TYPES: Record<string, string> = {
 let dist: string
 let newer: string
 let served: string
+// The folder of each package with code in the first build.
+const packages = new Set<string>()
 // Each file the server was asked for, in order.
 const asked: string[] = []
 let server: Server
 let browser: Browser
 let address: string
+
+// Notes the packages whose code a build puts in the app.
+function notePackages(): Plugin {
+  return {
+    name: 'note-packages',
+    generateBundle(_, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue
+        for (const id of Object.keys(file.modules)) {
+          const [folder] = /^.*node_modules\/(@[^/]+\/)?[^/]+/.exec(id) ?? []
+          if (folder) packages.add(folder)
+        }
+      }
+    },
+  }
+}
 
 before(async () => {
   dist = await mkdtemp(join(tmpdir(), 'gakufu-built-'))
@@ -39,6 +58,8 @@ before(async () => {
   await build({
     root,
     logLevel: 'silent',
+    plugins: [notePackages()],
+    worker: { plugins: () => [notePackages()] },
     build: { outDir: dist, emptyOutDir: true },
   })
   // The build names itself after the commit GitHub gives it.
@@ -184,6 +205,50 @@ test('a recorded take starts in a browser with no room to keep what hears it', a
     }),
     0,
   )
+  await page.context().close()
+})
+
+function inOneLine(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim()
+}
+
+test('the licences, opened from Options, name every package in the app with the licence it came with', async () => {
+  const page = await openControlled()
+  asked.length = 0
+  await page.getByRole('button', { name: 'Options' }).click()
+  const [opened] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: 'Licences' }).click(),
+  ])
+  const licences = inOneLine(await opened.locator('body').innerText())
+  // They are not among the files every visitor gets.
+  assert.deepEqual(asked, ['licences.txt'])
+
+  // Some of the app itself, some of what hears chords.
+  const names = [...packages].map((folder) =>
+    folder.split('node_modules/').at(-1),
+  )
+  assert.ok(names.includes('react'))
+  assert.ok(names.includes('@tensorflow/tfjs-core'))
+  for (const folder of packages) {
+    const name = folder.split('node_modules/').at(-1) ?? folder
+    assert.ok(licences.includes(name), `${name} is not named`)
+    for (const file of await readdir(folder)) {
+      if (!/^licen[cs]e/i.test(file) || file === 'licenses') continue
+      const licence = inOneLine(await readFile(join(folder, file), 'utf8'))
+      assert.ok(licences.includes(licence), `${name}'s licence is not there`)
+    }
+  }
+  // The model, the runtime's parts, and the fonts are no packages.
+  for (const notice of [
+    'Copyright 2022 Spotify AB',
+    'For XNNPACK software Copyright (c) Facebook, Inc. and its affiliates.',
+    'with Reserved Font Name "Bravura".',
+    'with Reserved Font Name "Academico".',
+    'Copyright 2021 The Shippori Mincho Project Authors',
+  ]) {
+    assert.ok(licences.includes(notice), `“${notice}” is not there`)
+  }
   await page.context().close()
 })
 

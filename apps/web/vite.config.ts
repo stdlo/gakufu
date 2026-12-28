@@ -8,6 +8,8 @@ const WORKER = 'sw.js'
 // Where the build puts what only the transcriber needs: its worker, the
 // model, and the model's runtime, which are fetched when it is first used.
 const LATER = 'later/'
+// The licences of what the app is made with, fetched when they are opened.
+const LICENCES = 'licences.txt'
 
 // Writes the service worker into the finished build, with the list of
 // the build's files to keep for offline use and a name made from their
@@ -33,7 +35,7 @@ function serviceWorker(): Plugin {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
       const files = built
-        .filter((file) => !file.startsWith(LATER))
+        .filter((file) => !file.startsWith(LATER) && file !== LICENCES)
         .map((file) => (file === 'index.html' ? './' : file))
       const later = built.filter((file) => file.startsWith(LATER))
       const worker = readFileSync(
