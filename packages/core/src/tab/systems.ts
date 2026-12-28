@@ -1,11 +1,11 @@
 // Finds the tab in a text: the runs of lines that are each a string of dashes
 // and fret numbers, and the lines of words around them.
 
-// Thrown when a text is not a tab that can be read. Its message is for the
-// person who pasted it.
+// Thrown when a text is not a tab or a chord sheet that can be read. Its
+// message is for the person who pasted it.
 export class TabError extends Error {}
 
-// Far past any real tab, so that a text can't hang the app.
+// Far past any real tab or chord sheet, so that a text can't hang the app.
 const MOST = { characters: 500_000, systems: 1000, columns: 2000 }
 
 const FEWEST_STRINGS = 4
@@ -37,9 +37,14 @@ export type TabText = {
   otherSystems: number
 }
 
-// Spaces for tab characters, as a text editor shows them, and plain dashes
-// and bars for what a word processor or a web page puts in their place.
-function plainLines(text: string): string[] {
+// The lines of a text, with spaces for tab characters, as a text editor
+// shows them, and plain dashes and bars for what a word processor or a web
+// page puts in their place. A text too long to be one song is refused
+// before any of it is read.
+export function plainLines(text: string): string[] {
+  if (text.length > MOST.characters) {
+    throw new TabError('The text is too long to be one song.')
+  }
   return text.split(/\r\n|\r|\n/).map((line) => {
     let plain = ''
     for (const [index, piece] of line.split('\t').entries()) {
@@ -170,9 +175,6 @@ function commonestSize(systems: StringLine[][]): number {
 }
 
 export function findSystems(text: string): TabText {
-  if (text.length > MOST.characters) {
-    throw new TabError('The text is too long to be one tab.')
-  }
   const lines = plainLines(text).map((line): Line => ({
     text: line,
     string: readString(line),

@@ -227,12 +227,11 @@ function transposePitchClass(text: string, interval: Interval): string {
   return moved.step + ACCIDENTAL_TEXT[moved.alter] + text.slice(parsed.length)
 }
 
-// A chord symbol such as "F#m7/C#" with its root and bass moved by an
-// interval. Text that names no chord comes back unchanged.
-export function transposeChordSymbol(
+// The chord and the bass of a symbol such as "F#m7/C#", or undefined for
+// text that is not written as a chord.
+function chordAndBass(
   symbol: string,
-  interval: Interval,
-): string {
+): { chord: string; bass: string | undefined } | undefined {
   // The part after the last slash is a bass note when it is a note name
   // and nothing else; in "C6/9" it is part of the chord.
   const slash = symbol.lastIndexOf('/')
@@ -240,7 +239,28 @@ export function transposeChordSymbol(
   const hasBass = parsePitchClass(bassText)?.length === bassText.length
   const chord = hasBass ? symbol.slice(0, slash) : symbol
   const root = parsePitchClass(chord)
-  if (!root || !CHORD_QUALITY.test(chord.slice(root.length))) return symbol
-  const moved = transposePitchClass(chord, interval)
-  return hasBass ? `${moved}/${transposePitchClass(bassText, interval)}` : moved
+  return root && CHORD_QUALITY.test(chord.slice(root.length))
+    ? { chord, bass: hasBass ? bassText : undefined }
+    : undefined
+}
+
+// Whether a text is written as a chord symbol is: a root and what may
+// follow one, whether or not anyone knows such a chord. "Dadd4" and "C2"
+// are, and "Coda" is not.
+export function isWrittenAsChord(text: string): boolean {
+  return chordAndBass(text) !== undefined
+}
+
+// A chord symbol such as "F#m7/C#" with its root and bass moved by an
+// interval. Text that names no chord comes back unchanged.
+export function transposeChordSymbol(
+  symbol: string,
+  interval: Interval,
+): string {
+  const parts = chordAndBass(symbol)
+  if (!parts) return symbol
+  const moved = transposePitchClass(parts.chord, interval)
+  return parts.bass === undefined
+    ? moved
+    : `${moved}/${transposePitchClass(parts.bass, interval)}`
 }
