@@ -10,7 +10,14 @@ export type Stored = {
   title: string
   updated: number
   score: Score
+  // When it was deleted, for one that can still be put back.
+  deleted?: number
 }
+
+// How long a deleted score can be put back: until the evening after the next,
+// for whoever misses it at the same hour as they deleted it. Its pages, which
+// are large, are not kept for longer.
+const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 
 // The pages a score was recognized from, under the score's id.
 export type Source = { id: string; pages: Blob[]; layout: Layout }
@@ -74,15 +81,21 @@ async function run<T>(
   })
 }
 
+// Every score, those included that were deleted and can be put back.
 export function listScores(): Promise<Stored[]> {
   return run<Stored[]>('scores', 'readonly', (store) => store.getAll())
 }
 
-export function loadScore(id: string): Promise<Stored | undefined> {
-  return run<Stored | undefined>('scores', 'readonly', (store) => store.get(id))
+// A score, unless it is deleted.
+export async function loadScore(id: string): Promise<Stored | undefined> {
+  const stored = await run<Stored | undefined>('scores', 'readonly', (store) =>
+    store.get(id),
+  )
+  return stored?.deleted === undefined ? stored : undefined
 }
 
-// Stores a score and asks nothing, as for the samples of a first visit.
+// Stores a score and asks nothing, as for the samples of a first visit. One
+// that was deleted while it was open in another tab is in the library again.
 export async function storeScore(score: Score): Promise<void> {
   const stored: Stored = {
     id: score.id,
@@ -100,68 +113,89 @@ export async function saveScore(score: Score): Promise<void> {
   void askToKeep().catch(() => undefined)
 }
 
-// What a stored score was and what it was changed to.
-export type Change = { before: Score; after: Score }
-
-// Changes a stored score in one transaction, so nothing another tab
-// saved between the read and the write is lost. It resolves with the
-// change, or with undefined when the score is no longer there. When
-// `change` throws, the score is left as it was and the error passed on.
-export async function changeScore(
+// Changes a stored record in one transaction, so nothing another tab saved
+// between the read and the write is lost. It resolves with whether a record
+// was changed: `change` gives none to leave it as it is. When `change`
+// throws, the record is left too and the error passed on.
+async function changeStored(
   id: string,
-  change: (score: Score) => Score,
-): Promise<Change | undefined> {
+  change: (stored: Stored) => Stored | undefined,
+): Promise<boolean> {
   const database = await open()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction('scores', 'readwrite')
     const store = transaction.objectStore('scores')
     const read: IDBRequest<Stored | undefined> = store.get(id)
-    let made: Change | undefined
+    let isChanged = false
     read.onsuccess = () => {
-      const before = read.result?.score
-      if (!before) return
+      if (!read.result) return
       try {
-        const after = change(before)
-        const stored: Stored = {
-          id,
-          title: after.title,
-          updated: Date.now(),
-          score: after,
-        }
-        store.put(stored)
-        made = { before, after }
+        const changed = change(read.result)
+        if (!changed) return
+        store.put(changed)
+        isChanged = true
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)))
         transaction.abort()
       }
     }
-    transaction.oncomplete = () => resolve(made)
+    transaction.oncomplete = () => resolve(isChanged)
     transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
 }
 
-// Everything the library held of a score that was deleted.
-export type Deleted = { stored: Stored; source?: Source; checked: number[] }
+// What a stored score was and what it was changed to.
+export type Change = { before: Score; after: Score }
 
-// Deletes a score with its pages, and resolves with all it was, or with
-// undefined when it was no longer there.
-export async function deleteScore(id: string): Promise<Deleted | undefined> {
-  const stored = await loadScore(id)
-  if (!stored) return undefined
-  const source = await loadSource(id)
-  const checked = await loadChecked(id)
-  await run('scores', 'readwrite', (store) => store.delete(id))
-  await deleteSource(id)
-  return { stored, source, checked }
+// Changes a stored score. It resolves with the change, or with undefined
+// when the score is no longer in the library.
+export async function changeScore(
+  id: string,
+  change: (score: Score) => Score,
+): Promise<Change | undefined> {
+  let made: Change | undefined
+  await changeStored(id, (stored) => {
+    if (stored.deleted !== undefined) return undefined
+    const after = change(stored.score)
+    made = { before: stored.score, after }
+    return { id, title: after.title, updated: Date.now(), score: after }
+  })
+  return made
 }
 
-// Puts a deleted score back as it was, its date with it.
-export async function restoreScore(deleted: Deleted): Promise<void> {
-  const { stored, source, checked } = deleted
-  if (source) await saveSource(source)
-  if (checked.length > 0) await saveChecked(stored.id, checked)
-  await run('scores', 'readwrite', (store) => store.put(stored))
+// Takes a score out of the library. It is kept with its pages, to be put
+// back, until `clearDeleted` finds it was deleted long enough ago.
+export async function deleteScore(id: string): Promise<void> {
+  await changeStored(id, (stored) => ({ ...stored, deleted: Date.now() }))
+}
+
+// Puts a deleted score back as it is stored, which is how another tab may
+// have saved it since. It resolves with whether it was still there.
+export function restoreScore(id: string): Promise<boolean> {
+  return changeStored(id, ({ deleted: _, ...stored }) => stored)
+}
+
+// Clears the scores that were deleted too long ago to be put back, and all
+// that is kept with them.
+export async function clearDeleted(): Promise<void> {
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORES, 'readwrite')
+    const read: IDBRequest<Stored[]> = transaction
+      .objectStore('scores')
+      .getAll()
+    read.onsuccess = () => {
+      const latest = Date.now() - DELETED_FOR
+      for (const { id, deleted } of read.result) {
+        if (deleted === undefined || deleted > latest) continue
+        for (const name of STORES) transaction.objectStore(name).delete(id)
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error)
+  })
 }
 
 export function loadSource(id: string): Promise<Source | undefined> {

@@ -6,13 +6,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { useState } from 'react'
-import {
-  changeScore,
-  deleteScore,
-  type Change,
-  type Deleted,
-  type Stored,
-} from './db.ts'
+import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
 import { download, fileName, saveCopy } from './download.ts'
 import {
   INSTRUMENT_NAMES,
@@ -38,7 +32,7 @@ export function ScoreRow(props: {
   stored: Stored
   // The library has changed, and is to be read again.
   onChanged: () => Promise<void>
-  onDeleted: (deleted: Deleted) => void
+  onDeleted: () => Promise<void>
 }) {
   const { stored, onChanged, onDeleted } = props
   const { id, score, title } = stored
@@ -129,9 +123,8 @@ export function ScoreRow(props: {
       label: 'Delete',
       run: () =>
         run(async () => {
-          const deleted = await deleteScore(id)
-          if (deleted) onDeleted(deleted)
-          else await onChanged()
+          await deleteScore(id)
+          await onDeleted()
         }),
     },
   ]
@@ -182,13 +175,18 @@ export function ScoreRow(props: {
   )
 }
 
-// What stands where a deleted score was, until the library is left.
-export function DeletedRow(props: { title: string; onUndo: () => void }) {
+// What stands for a deleted score while it can be put back. The keyboard
+// goes to Undo when it was deleted just now.
+export function DeletedRow(props: {
+  title: string
+  isJustNow: boolean
+  onUndo: () => void
+}) {
   return (
     <li>
       <p className="row-note" role="status">
         Deleted “{props.title}”.{' '}
-        <button autoFocus onClick={props.onUndo}>
+        <button autoFocus={props.isJustNow} onClick={props.onUndo}>
           Undo
         </button>
       </p>

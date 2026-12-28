@@ -16,13 +16,13 @@ import {
 import { readPages } from '@gakufu/omr-file'
 import { useEffect, useRef, useState } from 'react'
 import {
+  clearDeleted,
   listScores,
   newId,
   restoreScore,
   storeScore,
   saveScore,
   saveSource,
-  type Deleted,
   type Stored,
 } from './db.ts'
 import { ImportPdf } from './ImportPdf.tsx'
@@ -119,8 +119,8 @@ export function Library(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [scores, setScores] = useState<Stored[]>()
-  // The scores deleted since the library was opened, which can be put back.
-  const [deleted, setDeleted] = useState<Deleted[]>([])
+  // The scores deleted since the library was opened.
+  const [justDeleted, setJustDeleted] = useState<string[]>([])
   const [search, setSearch] = useState('')
   // The tab last pasted on the page, which its form opens with.
   const [pasted, setPasted] = useState('')
@@ -144,7 +144,8 @@ export function Library(props: {
   }, [])
 
   useEffect(() => {
-    listScores()
+    clearDeleted()
+      .then(listScores)
       .then(async (stored) => {
         if (getSettings().samples === 'given') return setScores(stored)
         // A library opened for the first time has the two sample scores.
@@ -213,36 +214,41 @@ export function Library(props: {
     }
   })
 
-  async function restore(gone: Deleted) {
+  async function restore({ id, title }: Stored) {
     try {
-      await restoreScore(gone)
-      const stored = await listScores()
-      setDeleted((all) => all.filter((one) => one !== gone))
-      setScores(stored)
+      const isThere = await restoreScore(id)
+      setScores(await listScores())
+      if (!isThere) setProblem(`“${title}” is no longer kept.`)
     } catch (error) {
       setProblem(
-        `“${gone.stored.title}” could not be put back. ` +
+        `“${title}” could not be put back. ` +
           (error instanceof Error ? error.message : String(error)),
       )
     }
   }
 
-  function keepDeleted(gone: Deleted) {
-    forgetProblem()
-    setDeleted((all) => [...all, gone])
-    setScores((all) => all?.filter(({ id }) => id !== gone.stored.id))
-  }
-
-  // A deleted score keeps its place, where it can be put back.
-  const rows: { stored: Stored; gone?: Deleted }[] = [
-    ...(scores ?? []).map((stored) => ({ stored })),
-    ...deleted.map((gone) => ({ stored: gone.stored, gone })),
-  ]
-  const shown = rows
-    .filter(({ stored }) =>
+  // One deleted just now says so where it was, whether or not it was found
+  // by searching. The others are listed after the scores.
+  const isDeletedBefore = ({ id, deleted }: Stored) =>
+    deleted !== undefined && !justDeleted.includes(id)
+  const sorted = (scores ?? []).toSorted((a, b) => b.updated - a.updated)
+  const deletedBefore = sorted.filter(isDeletedBefore)
+  const shown = sorted.filter(
+    (stored) =>
+      !isDeletedBefore(stored) &&
       stored.title.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+
+  function deletedRow(stored: Stored, isJustNow: boolean) {
+    return (
+      <DeletedRow
+        key={stored.id}
+        title={stored.title}
+        isJustNow={isJustNow}
+        onUndo={() => void restore(stored)}
+      />
     )
-    .toSorted((a, b) => b.stored.updated - a.stored.updated)
+  }
 
   return (
     <main className="library">
@@ -332,20 +338,20 @@ export function Library(props: {
           <button onClick={forgetProblem}>Close</button>
         </div>
       )}
-      <ul>
-        {shown.map(({ stored, gone }) =>
-          gone ? (
-            <DeletedRow
-              key={stored.id}
-              title={stored.title}
-              onUndo={() => void restore(gone)}
-            />
+      <ul className="rows">
+        {shown.map((stored) =>
+          stored.deleted !== undefined ? (
+            deletedRow(stored, true)
           ) : (
             <ScoreRow
               key={stored.id}
               stored={stored}
               onChanged={() => listScores().then(setScores)}
-              onDeleted={keepDeleted}
+              onDeleted={async () => {
+                forgetProblem()
+                setJustDeleted((all) => [...all, stored.id])
+                setScores(await listScores())
+              }}
             />
           ),
         )}
@@ -356,6 +362,15 @@ export function Library(props: {
             ? 'No score matches.'
             : 'No scores yet. Start one with “New score”, or open a file.'}
         </p>
+      )}
+      {deletedBefore.length > 0 && (
+        <section className="deleted" aria-labelledby="deleted">
+          <h2 id="deleted">Deleted</h2>
+          <p>Each can be put back for two days.</p>
+          <ul className="rows">
+            {deletedBefore.map((stored) => deletedRow(stored, false))}
+          </ul>
+        </section>
       )}
       {isAtRisk && (
         <p className="at-risk">

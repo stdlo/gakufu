@@ -108,8 +108,8 @@
 - On a touch screen the guitar's neck is drawn at a finger's size while editing, and on the narrowest phones the letters stand in two rows, so each is as wide as a finger.
 - On a phone the status line is one line in every mode, a guitar chord in Fingers included.
 - A press on the music that closes Options, the command list, or the typed line does only that, where it wrote a note or moved the selection too, and the grey note under the pointer goes when Notes is left by a key.
-- A score deleted in the library can be put back from its row until the library is left, and Delete no longer asks first.
-- When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost.
+- A score deleted in the library can be put back for two days, from where it was or, on a later visit, from under the scores, and Delete no longer asks first. What another tab saves of it meanwhile is kept.
+- When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost. Undoing back to what was stored takes the bar away.
 - No key reaches the score while the command list or the typed line is open, where Tab let the next one through.
 - The two sample scores are given once: a library emptied since stays empty, and says how to start a score.
 - A slur or a tie with no note to go to is refused with why, where it drew a curve into the air or did nothing.

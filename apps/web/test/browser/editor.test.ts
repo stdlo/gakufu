@@ -1224,9 +1224,86 @@ test('a score deleted from its menu can be put back where it was, a double click
   assert.deepEqual(errors, [])
 })
 
+test('a deleted score can be put back after a reload for two days, and is then gone with its pages', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const title = await page.locator('.score-name h1').innerText()
+  const address = page.url()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const remove = async () => {
+    await page.getByRole('button', { name: `More for ${title}` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByText(`Deleted “${title}”.`).waitFor()
+  }
+  const listed = page.getByRole('link', { name: new RegExp(`^${title}`) })
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+
+  await remove()
+  await page.reload()
+  await deleted.getByText(`Deleted “${title}”.`).waitFor()
+  assert.equal(await listed.count(), 0)
+  await page.getByRole('searchbox').fill(title)
+  await page.getByText('No score matches.').waitFor()
+  // Its address opens nothing, and leads back here.
+  await page.goto(address)
+  await deleted.waitFor()
+  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await listed.click()
+  await assertPageShown(page)
+
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await remove()
+  const visitAfter = async (hours: number) => {
+    await page.clock.setFixedTime(Date.now() + hours * 60 * 60 * 1000)
+    await page.reload()
+    await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  }
+  await visitAfter(47)
+  await deleted.waitFor()
+  await visitAfter(49)
+  assert.equal(await deleted.count(), 0)
+  assert.deepEqual(
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open('gakufu')
+          request.onsuccess = () => {
+            const kept = request.result
+              .transaction('sources')
+              .objectStore('sources')
+              .getAllKeys()
+            kept.onsuccess = () => resolve(kept.result)
+          }
+        }),
+    ),
+    [],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('what another tab saves of a deleted score is kept, whether or not it is put back', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Shared')
+  const other = await page.context().newPage()
+  await other.goto(new URL('./', page.url()).href)
+  await other.getByRole('button', { name: 'More for Shared' }).click()
+  await other.getByRole('menuitem', { name: 'Delete' }).click()
+  await other.getByText('Deleted “Shared”.').waitFor()
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  const saved = await savedScore(page, 'Shared')
+  assert.equal(firstVoice(saved, 0)?.[0]?.notes[0]?.step, 'G')
+  await other.getByRole('button', { name: 'Undo' }).click()
+  await other.getByRole('link', { name: /^Shared/ }).waitFor()
+  assert.deepEqual(await savedScore(page, 'Shared'), saved)
+  assert.deepEqual(errors, [])
+})
+
 test('a library that was emptied stays empty, and says how to start', async () => {
   const { page, errors } = await openApp()
-  const rows = page.locator('.library li')
   await page.getByRole('searchbox').fill('no such score')
   await page.getByText('No score matches.').waitFor()
   await page.getByRole('searchbox').fill('')
@@ -1237,7 +1314,7 @@ test('a library that was emptied stays empty, and says how to start', async () =
   }
   await page.reload()
   await page.getByText(/^No scores yet\./).waitFor()
-  assert.equal(await rows.count(), 0)
+  assert.equal(await page.locator('.library > ul > li').count(), 0)
   assert.deepEqual(errors, [])
 })
 
