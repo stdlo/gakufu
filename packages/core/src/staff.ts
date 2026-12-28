@@ -46,6 +46,9 @@ export const CLEF_SOUNDS: Record<Clef, number> = {
 
 export type TabPosition = { string: number; fret: number }
 
+// The highest fret a guitar has, counted from the nut.
+const HIGHEST_FRET = 24
+
 // Where each note of an event is played on the neck: the place the note
 // carries, or else the free string that gives it the lowest fret. String
 // 1 is the highest. A note no free string can reach gets no place.
@@ -68,7 +71,7 @@ export function tabPositions(
     tuning.forEach((open, index) => {
       const string = tuning.length - index
       const fret = midiNumber(note) - open - capo
-      if (fret < 0 || taken.has(string)) return
+      if (fret < 0 || fret + capo > HIGHEST_FRET || taken.has(string)) return
       if (!best || fret < best.fret) best = { string, fret }
     })
     if (best) taken.add(best.string)

@@ -65,3 +65,13 @@ test('a note below the lowest string has no place', () => {
   const c2 = { step: 'C', alter: 0, octave: 2 } as const
   assert.deepEqual(tabPositions([c2], STANDARD_GUITAR_TUNING), [undefined])
 })
+
+test('a note past the last fret has no place, wherever the capo is', () => {
+  const e6 = { step: 'E', alter: 0, octave: 6 } as const
+  const f6 = { step: 'F', alter: 0, octave: 6 } as const
+  assert.deepEqual(tabPositions([e6], STANDARD_GUITAR_TUNING), [
+    { string: 1, fret: 24 },
+  ])
+  assert.deepEqual(tabPositions([f6], STANDARD_GUITAR_TUNING), [undefined])
+  assert.deepEqual(tabPositions([f6], STANDARD_GUITAR_TUNING, 2), [undefined])
+})
