@@ -362,7 +362,7 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   )
   const stavesWithTab = await page.locator('.systems svg').first().innerHTML()
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByLabel('Tablature under the guitar staff').uncheck()
+  await page.getByLabel('Guitar tablature under the staff').uncheck()
   await page.waitForTimeout(200)
   const stavesWithout = await page.locator('.systems svg').first().innerHTML()
   // The first system is drawn again without its tablature staff.
@@ -373,6 +373,31 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   await page.waitForTimeout(200)
   const stavesAgain = await page.locator('.systems svg').first().innerHTML()
   assert.equal(stavesAgain.length, stavesWithTab.length)
+  assert.deepEqual(errors, [])
+})
+
+test('each row under the staff is switched on from Options and kept after a reload', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const rows = [
+    ['Guitar tablature under the staff', '.vf-tabnote'],
+    ['Recorder fingerings under the notes', '.vf-fingering'],
+    ['Note names under the notes', '.vf-note-name'],
+  ] as const
+  const drawn = (kind: string) =>
+    page.locator(`.systems svg >> nth=0 >> ${kind}`).first()
+  await page.getByRole('button', { name: 'Options' }).click()
+  for (const [label, kind] of rows) {
+    assert.equal(await page.locator(kind).count(), 0)
+    await page.getByLabel(label).check()
+    await drawn(kind).waitFor({ state: 'attached' })
+  }
+  await savedScore(page, 'Ode to Joy')
+  await page.reload()
+  for (const [label, kind] of rows) {
+    await drawn(kind).waitFor({ state: 'attached' })
+    assert.equal(await page.getByLabel(label).isChecked(), true)
+  }
   assert.deepEqual(errors, [])
 })
 

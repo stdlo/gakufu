@@ -39,6 +39,7 @@ import {
   selected,
   single,
   type Editor,
+  partAtSelection,
 } from './editor.ts'
 import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
 
@@ -193,11 +194,6 @@ export function removeMeasures(editor: Editor): Editor {
 }
 
 type RecorderOf = NonNullable<Part['recorder']>
-
-// The part the selection is in, or the cursor's when nothing is selected.
-function partAtSelection(editor: Editor): number {
-  return editor.selection?.head.part ?? editor.cursor.part
-}
 
 // Changes the instrument the part at the selection is written for.
 export function changeInstrument(

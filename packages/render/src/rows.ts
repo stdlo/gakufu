@@ -2,13 +2,26 @@
 // system, and the lines its text sits on, worked out from the notes
 // alone so a system's height is known before it is drawn.
 
-import { staffLine, type MeasureMeta, type StaffMeasure } from '@gakufu/core'
+import {
+  durationTicks,
+  staffLine,
+  TICKS_PER_QUARTER,
+  type Event,
+  type MeasureMeta,
+  type StaffMeasure,
+} from '@gakufu/core'
 import type { TextRows } from './engrave.ts'
+import { mostNames } from './underNotes.ts'
 
 // One staff space in drawing units; VexFlow's staff lines are 10 apart.
 export const SPACE = 10
 
 const VERSE_STEP = 1.8
+// From one name of a chord's notes to the next.
+export const NAME_STEP = 1.4
+const FINGERING_HEIGHT = 5.6
+// How far a stem reaches from its note's head, in half spaces.
+const STEM = 7
 
 export type StaffRows = {
   // Drawing units from the top line up, and from the bottom line down.
@@ -26,12 +39,31 @@ export type StaffPlace = {
   isLower: boolean
   // It has a line over it with a guitar's tuning and capo.
   hasSetup: boolean
+  // The learner's rows shown under it.
+  hasNoteNames: boolean
+  hasFingerings: boolean
+}
+
+// The lowest a measure's stems may reach, in half spaces from the top line:
+// a second voice's go down, and so do those under a beam with a note above
+// the middle line.
+function lowestStem({ clef, voices }: StaffMeasure): number {
+  const linesOf = (events: Event[]) =>
+    events.flatMap(({ notes }) => notes.map((note) => staffLine(clef, note)))
+  const second = linesOf(voices[1]?.events ?? [])
+  const beamed = linesOf(
+    (voices[0]?.events ?? []).filter(
+      ({ duration }) => durationTicks(duration) < TICKS_PER_QUARTER,
+    ),
+  )
+  const turned = beamed.some((line) => line <= 4) ? beamed : []
+  return Math.max(...second, ...turned) + STEM
 }
 
 export function staffRows(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  { isTop, isLower, hasSetup }: StaffPlace,
+  { isTop, isLower, hasSetup, hasNoteNames, hasFingerings }: StaffPlace,
 ): StaffRows {
   let highest = 0
   let lowest = 8
@@ -69,9 +101,18 @@ export function staffRows(
   const marksRoom = hasMarks ? 3 : 0
   const overNotes = notesAbove + 1.5 + dynamicsAbove
   const lyricsRoom = verses > 0 ? verses * VERSE_STEP + 1.2 : 0
+  const belowText = notesBelow + 2.5 + dynamicsBelow + lyricsRoom
+  // The learner's rows start clear of the stems too.
+  const hasRows = hasNoteNames || hasFingerings
+  const rowsTop = hasRows
+    ? Math.max(belowText, ...measures.map((m) => (lowestStem(m) - 8) / 2 + 1))
+    : belowText
+  const names = hasNoteNames ? Math.max(1, ...measures.map(mostNames)) : 0
+  const namesRoom = names > 0 ? names * NAME_STEP + 0.6 : 0
+  const fingeringsRoom = hasFingerings ? FINGERING_HEIGHT + 1 : 0
   return {
     above: (overNotes + 1 + chordRoom + marksRoom + (hasSetup ? 2 : 0)) * SPACE,
-    below: (notesBelow + 2.5 + dynamicsBelow + lyricsRoom) * SPACE,
+    below: (rowsTop + namesRoom + fingeringsRoom) * SPACE,
     verses,
     text: {
       setup: -(overNotes + chordRoom + marksRoom + 0.5),
@@ -80,6 +121,8 @@ export function staffRows(
       dynamics: areDynamicsAbove ? -(notesAbove + 1.7) : 4 + notesBelow + 2.8,
       lyrics: 4 + notesBelow + dynamicsBelow + 2.6,
       verseStep: VERSE_STEP,
+      noteNames: 4 + rowsTop + 0.6,
+      fingerings: 4 + rowsTop + namesRoom,
     },
   }
 }

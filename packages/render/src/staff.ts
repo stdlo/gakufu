@@ -1,7 +1,12 @@
 // The staves of a score counted from the top through all its parts, and
 // what is on them.
 
-import type { Part, Score, StaffMeasure } from '@gakufu/core'
+import {
+  STANDARD_GUITAR_TUNING,
+  type Part,
+  type Score,
+  type StaffMeasure,
+} from '@gakufu/core'
 
 export type StaffSlot = { part: number; staff: number }
 
@@ -19,4 +24,13 @@ export function partOf(score: Score, slot: StaffSlot): Part {
   const part = score.parts[slot.part]
   if (!part) throw new RangeError(`No part ${slot.part}`)
   return part
+}
+
+// The open strings of the tablature under a staff, or undefined where none
+// is shown. It stands under a part's first staff only, and a part that is
+// no guitar's is played on one in standard tuning.
+export function tabTuning(score: Score, slot: StaffSlot): number[] | undefined {
+  const part = partOf(score, slot)
+  if (!part.showTab || slot.staff > 0) return undefined
+  return part.tuning ?? STANDARD_GUITAR_TUNING
 }

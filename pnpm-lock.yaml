@@ -266,6 +266,9 @@ importers:
       '@gakufu/core':
         specifier: workspace:*
         version: link:../core
+      '@gakufu/theory':
+        specifier: workspace:*
+        version: link:../theory
       vexflow:
         specifier: ^5.12.0
         version: 5.12.0

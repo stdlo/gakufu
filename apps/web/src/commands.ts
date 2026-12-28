@@ -37,6 +37,7 @@ import {
 } from './changes.ts'
 import {
   apply,
+  partAtSelection,
   display,
   move,
   moveMeasure,
@@ -175,14 +176,19 @@ function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
   )
 }
 
-// Shows or hides the tablature under every guitar staff of the score.
-function toggleTablature(editor: Editor): Editor {
-  return display(editor, (score) => ({
-    ...score,
-    parts: score.parts.map((part) =>
-      part.instrument === 'guitar' ? { ...part, showTab: !part.showTab } : part,
-    ),
-  }))
+// Shows or hides a row under the first staff of the part the selection is
+// in. The scores undo holds are given the same setting, whatever their own.
+function toggleRow(row: 'showTab' | 'showFingerings' | 'showNoteNames') {
+  return (editor: Editor): Editor => {
+    const index = partAtSelection(editor)
+    const isShown = editor.score.parts[index]?.[row] === true
+    return display(editor, (score) => ({
+      ...score,
+      parts: score.parts.map((part, i) =>
+        i === index ? { ...part, [row]: !isShown } : part,
+      ),
+    }))
+  }
 }
 
 export const COMMANDS: Command[] = [
@@ -212,7 +218,19 @@ export const COMMANDS: Command[] = [
     in: 'any',
     title: 'Guitar tablature under the staff: show or hide',
     key: 'Shift+T',
-    edit: toggleTablature,
+    edit: toggleRow('showTab'),
+  },
+  {
+    id: 'fingerings',
+    in: 'any',
+    title: 'Recorder fingerings under the notes: show or hide',
+    edit: toggleRow('showFingerings'),
+  },
+  {
+    id: 'noteNames',
+    in: 'any',
+    title: 'Note names under the notes: show or hide',
+    edit: toggleRow('showNoteNames'),
   },
   {
     id: 'entry',

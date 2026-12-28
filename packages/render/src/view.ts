@@ -131,7 +131,14 @@ export class ScoreView {
       pickupAfter(score, index),
     ]
     for (const part of score.parts) {
-      inputs.push(part.showTab, part.tuning, part.capo)
+      inputs.push(
+        part.showTab,
+        part.tuning,
+        part.capo,
+        part.showFingerings,
+        part.showNoteNames,
+        part.recorder,
+      )
       for (const staff of part.staves) {
         // A tie comes in from the measure before, and an accidental there is
         // recalled in this one.

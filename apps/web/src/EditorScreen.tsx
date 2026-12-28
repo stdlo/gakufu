@@ -22,6 +22,7 @@ import {
   type Shell,
 } from './commands.ts'
 import {
+  partAtSelection,
   refuseWhileViewing,
   select,
   setEditing,
@@ -98,15 +99,18 @@ export function EditorScreen(props: {
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode)
-  const guitar = useEditor((editor) =>
-    editor.score.parts.find((part) => part.instrument === 'guitar'),
+  const hasGuitar = useEditor((editor) =>
+    editor.score.parts.some((part) => part.instrument === 'guitar'),
+  )
+  const part = useEditor(
+    (editor) => editor.score.parts[partAtSelection(editor)],
   )
   const [palette, setPalette] = useState(false)
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
   // The fingering panel starts open on a guitar score, where it shows
   // the neck.
-  const [sidePanel, setSidePanel] = useState(guitar !== undefined)
+  const [sidePanel, setSidePanel] = useState(hasGuitar)
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -258,12 +262,23 @@ export function EditorScreen(props: {
       </div>
       <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
       <Options
-        tablature={
-          guitar && {
-            shown: guitar.showTab === true,
+        rows={[
+          {
+            label: 'Guitar tablature under the staff',
+            shown: part?.showTab === true,
             toggle: () => run(commandById('tablature')),
-          }
-        }
+          },
+          {
+            label: 'Recorder fingerings under the notes',
+            shown: part?.showFingerings === true,
+            toggle: () => run(commandById('fingerings')),
+          },
+          {
+            label: 'Note names under the notes',
+            shown: part?.showNoteNames === true,
+            toggle: () => run(commandById('noteNames')),
+          },
+        ]}
       />
       {palette && (
         <Palette mode={mode} onRun={run} onClose={() => setPalette(false)} />

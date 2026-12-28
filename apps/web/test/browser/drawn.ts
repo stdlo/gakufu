@@ -289,6 +289,8 @@ export type Mark = {
   size: number
   // The numbers of a path, in the order it is drawn.
   path: number[]
+  // An outline is not filled in.
+  isOutline: boolean
 }
 
 // Runs in the page, so it can use nothing from outside itself.
@@ -321,6 +323,7 @@ export function readMarks(svg: Element): Mark[] {
         height: number('height'),
         size: parseFloat(element.getAttribute('font-size') ?? ''),
         path,
+        isOutline: element.getAttribute('fill') === 'none',
       }
     })
 }

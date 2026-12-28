@@ -178,6 +178,8 @@ function isPart(value: unknown, measures: number): value is Part {
         tuning.every((open) => isWithin(open, 0, 127)))) &&
     (value.capo === undefined || isWithin(value.capo, 0, MOST.capo)) &&
     isOptional(value.showTab, 'boolean') &&
+    isOptional(value.showFingerings, 'boolean') &&
+    isOptional(value.showNoteNames, 'boolean') &&
     (recorder === undefined ||
       (isObject(recorder) &&
         isOneOf(recorder.size, ['soprano', 'alto']) &&

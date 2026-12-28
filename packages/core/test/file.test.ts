@@ -54,6 +54,20 @@ test('a guitar score keeps its tuning, its tablature, and every fret', () => {
   assert.deepEqual(opened, study)
 })
 
+test('a score keeps which rows are shown under its staff', () => {
+  const score = odeToJoy()
+  const shown = {
+    ...score,
+    parts: score.parts.map((part) => ({
+      ...part,
+      showTab: true,
+      showFingerings: true,
+      showNoteNames: false,
+    })),
+  }
+  assert.deepEqual(scoreFromFile(scoreToFile(shown), score.id), shown)
+})
+
 test('a file that is not a Gakufu file is refused in plain words', () => {
   for (const text of ['<score-partwise/>', '{"score": {}}', '[1, 2]', '']) {
     assert.throws(() => scoreFromFile(text, 'id'), {
@@ -90,6 +104,8 @@ test('a file whose score would break the editor is refused as damaged', () => {
       ...score,
       parts: [{ ...score.parts[0], instrument: 'kazoo' }],
     },
+    { ...score, parts: [{ ...score.parts[0], showFingerings: 'yes' }] },
+    { ...score, parts: [{ ...score.parts[0], showNoteNames: 1 }] },
   ]
   for (const broken of damaged) {
     const text = JSON.stringify({ format: 'gakufu', score: broken })

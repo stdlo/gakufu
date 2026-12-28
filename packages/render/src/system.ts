@@ -21,6 +21,7 @@ import {
   type SystemGeometry,
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
+import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
 import {
   drawExtenders,
   drawHyphens,
@@ -30,7 +31,13 @@ import {
   type SungOver,
 } from './lyrics.ts'
 import { SPACE, staffRows, type StaffRows } from './rows.ts'
-import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
+import {
+  measuresOf,
+  partOf,
+  staffSlots,
+  tabTuning,
+  type StaffSlot,
+} from './staff.ts'
 import {
   connect,
   dressedStave,
@@ -50,6 +57,8 @@ const SYSTEM_GAP = 2.5 * SPACE
 // Room on the left of every system for a brace.
 export const SYSTEM_INDENT = 26
 const NOTE_PADDING = 12
+// From the left edge of a notehead to its middle.
+const HALF_HEAD = 6
 
 // What is drawn on a system besides the music: its first measure's number,
 // if it shows one, and the small 8 on an octave clef.
@@ -61,9 +70,10 @@ export type SystemPlan = {
   first: number
   widths: number[]
   rows: StaffRows[]
-  // The y of each staff's top line, and of its tablature's top line.
+  // The y of each staff's top line, and its tablature: the y of the top line
+  // and how many strings it has.
   tops: number[]
-  tabTops: (number | undefined)[]
+  tabs: ({ top: number; strings: number } | undefined)[]
   height: number
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
@@ -98,22 +108,25 @@ export function planSystem(
 ): SystemPlan {
   const metas = score.measures.slice(first, first + widths.length)
   const slots = staffSlots(score)
-  const rows = slots.map((slot, index) =>
-    staffRows(
+  const rows = slots.map((slot, index) => {
+    const part = partOf(score, slot)
+    return staffRows(
       measuresOf(score, slot).slice(first, first + widths.length),
       metas,
       {
         isTop: index === 0,
         isLower: slot.staff > 0,
-        hasSetup: first === 0 && setupText(partOf(score, slot)) !== '',
+        hasSetup: first === 0 && setupText(part) !== '',
+        hasNoteNames: slot.staff === 0 && part.showNoteNames === true,
+        hasFingerings: slot.staff === 0 && part.showFingerings === true,
       },
-    ),
-  )
+    )
+  })
   const heldVerses = slots.map((slot, index) =>
     rows[index]?.verses ? versesHeld(score, slot, first, widths.length) : [],
   )
   const tops: number[] = []
-  const tabTops: (number | undefined)[] = []
+  const tabs: SystemPlan['tabs'] = []
   let y = 0
   slots.forEach((slot, index) => {
     const row = rows[index]
@@ -121,13 +134,12 @@ export function planSystem(
     y += row.above
     tops.push(y)
     y += STAFF_HEIGHT + row.below
-    const part = partOf(score, slot)
-    if (part.showTab) {
-      tabTops.push(y + TAB_GAP)
-      const strings = part.tuning?.length ?? 6
-      y += TAB_GAP + (strings - 1) * TAB_LINE_GAP + 2 * SPACE
+    const tuning = tabTuning(score, slot)
+    if (tuning) {
+      tabs.push({ top: y + TAB_GAP, strings: tuning.length })
+      y += TAB_GAP + (tuning.length - 1) * TAB_LINE_GAP + 2 * SPACE
     } else {
-      tabTops.push(undefined)
+      tabs.push(undefined)
     }
   })
   return {
@@ -136,7 +148,7 @@ export function planSystem(
     widths,
     rows,
     tops,
-    tabTops,
+    tabs,
     height: y + SYSTEM_GAP,
     warningWidth,
     heldVerses,
@@ -158,6 +170,8 @@ export function measureWidth(score: Score, index: number): number {
     isTop: false,
     isLower: false,
     hasSetup: false,
+    hasNoteNames: false,
+    hasFingerings: false,
   })
   const voices: Voice[] = []
   const formatter = new Formatter()
@@ -204,10 +218,10 @@ function drawWarnings(
   staffSlots(score).forEach((slot, k) => {
     const y = (plan.tops[k] ?? 0) - STAVE_HEADROOM
     warningStave(score, slot, next, { x, y, width })?.setContext(ctx).draw()
-    const tabTop = plan.tabTops[k]
-    if (tabTop === undefined) return
-    new TabStave(x, tabTop - STAVE_HEADROOM, width, {
-      numLines: partOf(score, slot).tuning?.length ?? 6,
+    const tab = plan.tabs[k]
+    if (!tab) return
+    new TabStave(x, tab.top - STAVE_HEADROOM, width, {
+      numLines: tab.strings,
       leftBar: false,
       rightBar: false,
     })
@@ -231,12 +245,15 @@ export function drawSystem(
   const notes: StaveNote[][][][] = []
   // For each staff, its syllables across the system.
   const sung: Sung[][] = slots.map(() => [])
+  // For each staff, what stands under its notes across the system.
+  const placed: PlacedUnder[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
     const index = plan.first + offset
     const meta = score.measures[index]
     if (!meta) return
     const staves: Stave[] = []
+    const tabStaves: TabStave[] = []
     const parts: PartStaves[] = []
     const drawn: Drawn[] = []
     const formatter = new Formatter()
@@ -264,10 +281,10 @@ export function drawSystem(
       drawn.push({ engraved, stave, measure })
       if (slot.staff === 0) parts.push({ part, staves: [] })
       parts.at(-1)?.staves.push(stave)
-      const tabTop = plan.tabTops[k]
-      if (tabTop !== undefined) {
-        const tab = new TabStave(x, tabTop - STAVE_HEADROOM, width, {
-          numLines: part.tuning?.length ?? 6,
+      const tabPlace = plan.tabs[k]
+      if (tabPlace) {
+        const tab = new TabStave(x, tabPlace.top - STAVE_HEADROOM, width, {
+          numLines: tabPlace.strings,
           leftBar: offset > 0,
         })
         if (offset === 0) tab.addClef('tab')
@@ -278,6 +295,7 @@ export function drawSystem(
           voices.push(voice)
         }
         staves.push(tab)
+        tabStaves.push(tab)
         parts.at(-1)?.staves.push(tab)
       }
     })
@@ -286,6 +304,8 @@ export function drawSystem(
     const noteStart = staves[0]?.getNoteStartX() ?? x
     const noteEnd = Math.min(...staves.map((stave) => stave.getNoteEndX()))
     formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
+    // VexFlow centres a fret on the left edge of the note over it.
+    for (const tab of tabStaves) tab.setNoteStartX(noteStart + HALF_HEAD)
     for (const stave of staves) {
       placeTempo(stave)
       stave.setContext(ctx).draw()
@@ -320,6 +340,10 @@ export function drawSystem(
       for (const syllable of engraved.syllables.flat(2)) {
         sung[k]?.push({ ...syllable, stave })
       }
+      for (const under of engraved.under) {
+        const note = engraved.notes[under.voice]?.[under.event]
+        if (note) placed[k]?.push({ under, x: eventGeometry(note).x })
+      }
       measure.voices.forEach((voice, v) => {
         voice.events.forEach((event, e) => {
           const syllables = engraved.syllables[v]?.[e] ?? []
@@ -342,6 +366,11 @@ export function drawSystem(
       const held = plan.heldVerses[k]?.[v] ?? []
       drawExtenders(ctx, events, held, (verse) => lyricLine(rows.text, verse))
     })
+  })
+  placed.forEach((notes, k) => {
+    const rows = plan.rows[k]
+    const top = plan.tops[k]
+    if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
   for (const events of played.flat()) drawSlurs(ctx, events)

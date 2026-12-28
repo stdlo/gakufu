@@ -13,7 +13,6 @@ import {
   type Event,
   type KeySignature,
   type MeasureMeta,
-  type Part,
   type Score,
   type StaffMeasure,
   type Voice as ScoreVoice,
@@ -38,8 +37,10 @@ import {
 import { accidentalsOf, type Accidental } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamRuns } from './beams.ts'
+import { widthUnder } from './learnerRows.ts'
 import type { Syllable } from './lyrics.ts'
-import { partOf, type StaffSlot } from './staff.ts'
+import { partOf, tabTuning, type StaffSlot } from './staff.ts'
+import { underNotes, type UnderNote } from './underNotes.ts'
 
 const DURATION = {
   whole: 'w',
@@ -116,6 +117,10 @@ export type TextRows = {
   // The line of the first verse; each further verse is `verseStep` lower.
   lyrics: number
   verseStep: number
+  // The line of the first name of a chord's notes, and the top of the
+  // recorder fingerings.
+  noteNames: number
+  fingerings: number
 }
 
 export function lyricLine(rows: TextRows, verse: number): number {
@@ -134,6 +139,7 @@ export type EngravedStaff = {
   textVoices: Voice[]
   // The syllables drawn under each event of each voice.
   syllables: Syllable[][][]
+  under: UnderNote[]
   beams: Beam[]
   tuplets: Tuplet[]
   isMeasureRest: boolean
@@ -293,15 +299,32 @@ function tabVoice(
   meta: MeasureMeta,
   voice: ScoreVoice,
   runs: Run[],
-  part: Part,
+  tuning: number[],
+  capo: number | undefined,
 ): Voice {
   const notes = voice.events.map((event) => {
-    const positions = tabPositions(event.notes, part.tuning ?? [], part.capo)
+    const positions = tabPositions(event.notes, tuning, capo)
       .filter((position) => position !== undefined)
       .map((position) => ({ str: position.string, fret: position.fret }))
     return positions.length > 0
       ? new TabNote({ ...struct(event), positions })
       : new GhostNote(struct(event))
+  })
+  tuplets(notes, runs)
+  return softVoice(meta, notes)
+}
+
+// A voice of invisible notes that keep the room what stands under a voice's
+// notes needs, so no two of them meet.
+function roomVoice(
+  meta: MeasureMeta,
+  events: Event[],
+  runs: Run[],
+  under: UnderNote[],
+): Voice {
+  const notes = events.map((event, index) => {
+    const own = under.find((entry) => entry.event === index)
+    return new GhostNote(struct(event)).setWidth(own ? widthUnder(own) : 0)
   })
   tuplets(notes, runs)
   return softVoice(meta, notes)
@@ -398,13 +421,15 @@ export function engraveStaff(
 ): EngravedStaff {
   const measure = staffMeasureAt(score, { ...slot, measure: index })
   const meta = measureMetaAt(score, index)
-  const part = partOf(score, slot)
+  const { capo } = partOf(score, slot)
+  const tuning = tabTuning(score, slot)
   const engraved: EngravedStaff = {
     noteVoices: [],
     notes: measure.voices.map(() => []),
     tabVoices: [],
     textVoices: [],
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
+    under: underNotes(score, slot, index),
     beams: [],
     tuplets: [],
     isMeasureRest: isMeasureRest(measure),
@@ -445,10 +470,13 @@ export function engraveStaff(
     })
     engraved.noteVoices.push(softVoice(meta, notes))
     engraved.notes[voiceIndex] = notes
-    if (part.showTab) {
-      engraved.tabVoices.push(tabVoice(meta, scoreVoice, runs, part))
+    if (tuning) {
+      engraved.tabVoices.push(tabVoice(meta, scoreVoice, runs, tuning, capo))
     }
-
+    const under = engraved.under.filter(({ voice }) => voice === voiceIndex)
+    if (under.length > 0) {
+      engraved.textVoices.push(roomVoice(meta, events, runs, under))
+    }
     addText(engraved, measure, voiceIndex, meta, rows)
   })
   return engraved

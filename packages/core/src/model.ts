@@ -74,8 +74,12 @@ export type Part = {
   // Guitar: the MIDI note of each open string, lowest first.
   tuning?: number[]
   capo?: number
-  showTab?: boolean
   recorder?: { size: 'soprano' | 'alto'; system: 'baroque' | 'german' }
+  // What is shown under the first staff, whatever the instrument: guitar
+  // tablature, a recorder fingering for each note, and each note's name.
+  showTab?: boolean
+  showFingerings?: boolean
+  showNoteNames?: boolean
 }
 
 export type TimeSignature = { beats: number; beatType: number }

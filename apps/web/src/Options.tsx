@@ -68,9 +68,9 @@ function Choice(props: { setting: Setting; settings: Settings }) {
 // button as a popover, which the browser closes on Escape or a click
 // outside it.
 export function Options(props: {
-  // On a score with a guitar: whether tablature is shown under its
-  // staff, and what switches it.
-  tablature?: { shown: boolean; toggle: () => void }
+  // With a score open, what can be shown under the staff of the part the
+  // selection is in.
+  rows?: { label: string; shown: boolean; toggle: () => void }[]
 }) {
   const settings = useSettings()
   return (
@@ -79,17 +79,15 @@ export function Options(props: {
       {APPEARANCE.map((setting) => (
         <Choice key={setting.key} setting={setting} settings={settings} />
       ))}
-      {props.tablature && (
+      {props.rows && (
         <fieldset>
           <legend>This score</legend>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={props.tablature.shown}
-              onChange={props.tablature.toggle}
-            />
-            <span>Tablature under the guitar staff</span>
-          </label>
+          {props.rows.map(({ label, shown, toggle }) => (
+            <label key={label} className="check">
+              <input type="checkbox" checked={shown} onChange={toggle} />
+              <span>{label}</span>
+            </label>
+          ))}
         </fieldset>
       )}
     </div>

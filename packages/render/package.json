@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@gakufu/core": "workspace:*",
+    "@gakufu/theory": "workspace:*",
     "vexflow": "^5.12.0"
   }
 }

@@ -224,8 +224,13 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
     : editor
 }
 
-// Changes how a score is shown, such as whether a guitar has tablature
-// under its staff. It is not an edit of the music: it works while
+// The part the selection is in, or the cursor's when nothing is selected.
+export function partAtSelection(editor: Editor): number {
+  return editor.selection?.head.part ?? editor.cursor.part
+}
+
+// Changes how a score is shown, such as whether a part has tablature under
+// its staff. It is not an edit of the music: it works while
 // viewing, and undo doesn't step through it.
 export function display(editor: Editor, show: (score: Score) => Score): Editor {
   // The scores undo and redo hold are shown the same way, so stepping

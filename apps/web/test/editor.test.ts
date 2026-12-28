@@ -59,6 +59,7 @@ import {
   typeRest,
 } from '../src/entry.ts'
 import {
+  commandById,
   COMMANDS,
   commandFor,
   isOffered,
@@ -966,6 +967,30 @@ test('how a score is shown changes while viewing, and undo does not bring the ol
     'r:half',
   ])
   assert.equal(undone.score.title, 'Shown')
+})
+
+test('a row under the staff is switched for the part the selection is in, while viewing', () => {
+  const score = odeToJoy()
+  const duet = { ...score, parts: [...score.parts, ...score.parts] }
+  const second = { part: 1, staff: 0, measure: 0, voice: 0, event: 0 }
+  const rows = {
+    tablature: 'showTab',
+    fingerings: 'showFingerings',
+    noteNames: 'showNoteNames',
+  } as const
+  for (const [id, row] of Object.entries(rows)) {
+    const { edit } = commandById(id)
+    assert.ok(edit)
+    const shown = edit(select(openScore(duet), second), '')
+    assert.deepEqual(
+      shown.score.parts.map((part) => part[row]),
+      [undefined, true],
+    )
+    assert.deepEqual(
+      edit(shown, '').score.parts.map((part) => part[row]),
+      [undefined, false],
+    )
+  }
 })
 
 test('undo and cut change nothing while viewing', () => {

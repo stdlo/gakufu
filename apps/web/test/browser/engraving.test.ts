@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   newScore,
+  odeToJoy,
   scoreToFile,
   setChordSymbol,
   setClef,
@@ -573,4 +574,186 @@ test('an articulation stands at the head of a note whose stem a beam turned', as
   const accent = system.find(({ text }) => /^e4a[01]$/.test(text))
   const [head] = marksIn(system, 'notehead')
   assert.ok((accent?.y ?? Infinity) < (head?.y ?? 0))
+})
+
+function showing(score: Score, change: Partial<Part>): Score {
+  return {
+    ...score,
+    parts: score.parts.map((part) => ({ ...part, ...change })),
+  }
+}
+
+// The x of the left edge of the first noteheads of a system.
+function headsOf(system: Mark[], count: number): number[] {
+  return marksIn(system, 'notehead')
+    .slice(0, count)
+    .map(({ x }) => x)
+}
+
+const HEAD_WIDTH = 12
+
+// Each hole of a recorder drawn as a circle, and whether it is filled in,
+// half filled, or empty.
+type DrawnHole = { x: number; y: number; radius: number; mark: string }
+type DrawnFingering = { left: number; right: number; x: number; holes: string }
+
+// The recorder fingerings of a system, from the left. Each is ten circles:
+// the thumb hole, five holes, and two pairs.
+function fingeringsOf(system: Mark[]): DrawnFingering[] {
+  const circles: DrawnHole[] = []
+  for (const { path, isOutline } of marksIn(system, 'fingering')) {
+    const [fromX = NaN, fromY = NaN, radius = NaN] = path
+    const [toX = NaN, toY = NaN] = path.slice(7)
+    const [x, y] = [(fromX + toX) / 2, (fromY + toY) / 2]
+    const last = circles.at(-1)
+    const isSame = last && Math.hypot(last.x - x, last.y - y) < 0.1
+    // A half-open hole is a filled half and then an outline around it.
+    if (isSame) last.mark = '/'
+    else circles.push({ x, y, radius, mark: isOutline ? 'o' : 'x' })
+  }
+  const drawn: DrawnFingering[] = []
+  for (let start = 0; start < circles.length; start += 10) {
+    const own = circles.slice(start, start + 10)
+    const [six, alsoSix, seven, alsoSeven] = own.slice(6).map((c) => c.mark)
+    const pair = (a?: string, b?: string) => (a === b ? a : '/')
+    const left = Math.min(...own.map(({ x, radius }) => x - radius))
+    const right = Math.max(...own.map(({ x, radius }) => x + radius))
+    drawn.push({
+      left,
+      right,
+      x: (left + right) / 2,
+      holes:
+        own
+          .slice(0, 6)
+          .map(({ mark }) => mark)
+          .join('') +
+        pair(six, alsoSix) +
+        pair(seven, alsoSeven),
+    })
+  }
+  return drawn
+}
+
+function assertUnderHeads(xs: number[], heads: number[]) {
+  assert.equal(xs.length, heads.length)
+  xs.forEach((x, index) => {
+    const middle = (heads[index] ?? NaN) + HEAD_WIDTH / 2
+    assert.ok(Math.abs(x - middle) < HEAD_WIDTH / 2, `${x} is under ${middle}`)
+  })
+}
+
+test("tablature under a piano's first staff has its right hand's frets under the notes", async () => {
+  const [system = []] = await draw(showing(odeToJoy(), { showTab: true }))
+  const frets = marksIn(system, 'tabnote').filter(({ text }) => text)
+  assert.deepEqual(
+    frets.slice(0, 4).map(({ text }) => text),
+    ['0', '0', '1', '3'],
+  )
+  const heads = headsOf(system, 4)
+  // A one-digit fret is about half as wide as a notehead.
+  assertUnderHeads(
+    frets.slice(0, 4).map(({ x }) => x + 4),
+    heads,
+  )
+  const [upper = [], tablature = [], lower = []] = staffLines(system)
+  // The six strings are read as five lines and the one left over.
+  assert.equal(new Set(frets.slice(0, 4).map(({ y }) => y)).size, 1)
+  const [first] = frets
+  assert.ok(Math.abs((first?.y ?? 0) - (tablature[0] ?? 0)) < 7)
+  assert.ok((upper.at(-1) ?? 0) < (tablature[0] ?? 0))
+  assert.ok(lower.length > 0)
+})
+
+test('recorder fingerings stand under the notes, as a soprano reads the staff', async () => {
+  const [system = []] = await draw(
+    showing(odeToJoy(), { showFingerings: true }),
+  )
+  const drawn = fingeringsOf(system).slice(0, 4)
+  // E5, E5, F5, and G5 on a soprano in baroque fingering: the thumb, then
+  // holes 1 to 7.
+  assert.deepEqual(
+    drawn.map(({ holes }) => holes),
+    ['xxxxxxoo', 'xxxxxxoo', 'xxxxxoxx', 'xxxxoooo'],
+  )
+  assertUnderHeads(
+    drawn.map(({ x }) => x),
+    headsOf(system, 4),
+  )
+})
+
+test('the name of each note stands under it', async () => {
+  const [system = []] = await draw(showing(odeToJoy(), { showNoteNames: true }))
+  const names = marksIn(system, 'note-name').slice(0, 4)
+  assert.deepEqual(
+    names.map(({ text }) => text),
+    ['E', 'E', 'F', 'G'],
+  )
+  assertUnderHeads(
+    names.map(({ x }) => x + 4),
+    headsOf(system, 4),
+  )
+})
+
+test('a thumb hole half open and one of a pair closed are drawn as such', async () => {
+  const score = written([['E5/h D#4/h']])
+  const [system = []] = await draw(showing(score, { showFingerings: true }))
+  assert.deepEqual(
+    fingeringsOf(system).map(({ holes }) => holes),
+    ['/xxxxxoo', 'xxxxxx/o'],
+  )
+})
+
+test('a rest and a note tied from the one before have no fingering, and a note off the recorder a dash', async () => {
+  const score = written([['G4/q~ G4/q r/q B3/q']])
+  const [system = []] = await draw(showing(score, { showFingerings: true }))
+  const [first] = headsOf(system, 1)
+  const drawn = fingeringsOf(system)
+  assert.deepEqual(
+    drawn.map(({ holes }) => holes),
+    ['xxxxoooo'],
+  )
+  assertUnderHeads(
+    drawn.map(({ x }) => x),
+    [first ?? NaN],
+  )
+  assert.equal(marksIn(system, 'no-fingering').length, 1)
+})
+
+test('fingerings of quick notes on a narrow page are smaller and do not meet', async () => {
+  const sixteenths = Array.from({ length: 4 }, () => 'Bb4/s Bb4/s F#4/s G4/s')
+  const measure = sixteenths.join(' ')
+  const widthsOf = async (measures: string[]) => {
+    const score = showing(written([measures]), { showFingerings: true })
+    const systems = (await draw(score, 400)).map(fingeringsOf)
+    for (const line of systems) {
+      line.slice(1).forEach(({ left }, index) => {
+        assert.ok((line[index]?.right ?? NaN) < left)
+      })
+    }
+    return systems.flat().map(({ left, right }) => right - left)
+  }
+  const quick = await widthsOf([measure, measure, 'G4/w'])
+  assert.equal(quick.length, 33)
+  const [slow = NaN] = await widthsOf(['G4/w'])
+  assert.ok((quick[0] ?? NaN) < slow)
+  // No smaller than a notehead is wide.
+  assert.ok((quick[0] ?? NaN) >= HEAD_WIDTH)
+})
+
+test('the rows take room only while they are on, and leave no trace when off', async () => {
+  const score = odeToJoy()
+  const never = await draw(score)
+  const off = { showTab: false, showFingerings: false, showNoteNames: false }
+  assert.deepEqual(await draw(showing(score, off)), never)
+  const lowerStaff = async (change: Partial<Part>) =>
+    (await draw(showing(score, change)))[0]
+      ?.filter((mark) => mark.in.includes('clef') && mark.text === F_CLEF)
+      .map(({ y }) => y)[0] ?? 0
+  const plain = await lowerStaff(off)
+  const names = await lowerStaff({ showNoteNames: true })
+  const fingerings = await lowerStaff({ showFingerings: true })
+  const both = await lowerStaff({ showNoteNames: true, showFingerings: true })
+  assert.ok(plain < names)
+  assert.ok(names < fingerings)
+  assert.ok(fingerings < both)
 })
