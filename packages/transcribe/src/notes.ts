@@ -75,6 +75,15 @@ function startsOf(likely: Float32Array, frames: number): [number, number][] {
   return starts
 }
 
+// Where a note sounds clearly, the strongest first.
+function strongestFirst(likely: Float32Array): number[] {
+  const clear: number[] = []
+  likely.forEach((here, at) => {
+    if (here > SOUNDING_LINE) clear.push(at)
+  })
+  return clear.toSorted((a, b) => (likely[b] ?? 0) - (likely[a] ?? 0) || a - b)
+}
+
 // The notes of a recording, in the order they start.
 export function notesOf(likelihoods: Likelihoods): TranscribedNote[] {
   const { sounding, starting } = likelihoods
@@ -107,12 +116,9 @@ export function notesOf(likelihoods: Likelihoods): TranscribedNote[] {
 
   // What still sounds clearly had no start found: from its strongest
   // moment, the note is followed on and back until it stops.
-  for (;;) {
-    let peak = 0
-    for (let at = 1; at < left.length; at += 1) {
-      if ((left[at] ?? 0) > (left[peak] ?? 0)) peak = at
-    }
-    if ((left[peak] ?? 0) <= SOUNDING_LINE) break
+  for (const peak of strongestFirst(left)) {
+    // A stronger one's note has taken it.
+    if (left[peak] === 0) continue
     const key = peak % KEYS
     const middle = (peak - key) / KEYS
     left[peak] = 0

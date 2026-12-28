@@ -124,6 +124,21 @@ describe("notes are made of the model's likelihoods", () => {
     )
   })
 
+  test('of notes with no start heard, one takes in what shows more faintly beside it, and the rest are found', () => {
+    const heard = silence()
+    // They swell, so that nowhere does a likelihood jump.
+    for (let frame = 20; frame < 60; frame += 1) {
+      const rise = (frame - 20) / 100
+      fill(heard.sounding, C4, frame, frame + 1, 0.4 + rise)
+      fill(heard.sounding, C4 + 1, frame, frame + 1, 0.31 + rise)
+      fill(heard.sounding, C4 + 7, frame, frame + 1, 0.35 + rise)
+    }
+    assert.deepEqual(
+      notesOf(heard).map(({ midi }) => midi),
+      [60, 67],
+    )
+  })
+
   test('a strong note that shows faintly on the key beside it is one note', () => {
     const heard = silence()
     fill(heard.starting, C4, 10, 11, 0.9)

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { likelihoodsOf, notesOf, SAMPLE_RATE } from '../src/index.ts'
+import {
+  likelihoodsOf,
+  notesOf,
+  SAMPLE_RATE,
+  transcribed,
+} from '../src/index.ts'
 
 const KEYS = 88
 const WINDOW_FRAMES = 172
@@ -95,4 +100,14 @@ test('a note at the very end of a five-minute recording is heard to its end', as
   assert.equal(note?.midi, 60)
   assert.ok(Math.abs((note?.start ?? 0) - 299) < 0.05, `from ${note?.start}`)
   assert.ok((note?.end ?? 0) > 299.95, `to ${note?.end}`)
+})
+
+test('the progress of a transcription moves on from the first of the resampling to the last window', async () => {
+  const progress: number[] = []
+  const recording = new Float32Array(4 * 48000)
+  await transcribed(recording, 48000, countingModel().hear, (share) =>
+    progress.push(Math.round(share * 1000) / 1000),
+  )
+  // Four seconds are resampled one by one, and go through three windows.
+  assert.deepEqual(progress, [0, 0.019, 0.038, 0.056, 0.075, 0.383, 0.692, 1])
 })

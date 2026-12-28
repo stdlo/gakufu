@@ -22,8 +22,13 @@ function filterTable(): Float32Array {
 }
 
 // The samples of one channel at `rate` samples a second, at the model's
-// rate.
-export function resampled(samples: Float32Array, rate: number): Float32Array {
+// rate. `onProgress` is told how much is done, from 0 to 1, before each
+// second of the recording.
+export function resampled(
+  samples: Float32Array,
+  rate: number,
+  onProgress: (share: number) => void,
+): Float32Array {
   if (rate === SAMPLE_RATE) return samples
   const table = filterTable()
   const step = rate / SAMPLE_RATE
@@ -35,6 +40,7 @@ export function resampled(samples: Float32Array, rate: number): Float32Array {
     Math.floor((samples.length * SAMPLE_RATE) / rate),
   )
   for (let index = 0; index < result.length; index += 1) {
+    if (index % SAMPLE_RATE === 0) onProgress(index / result.length)
     const middle = index * step
     const first = Math.max(0, Math.ceil(middle - reach))
     const last = Math.min(samples.length - 1, Math.floor(middle + reach))

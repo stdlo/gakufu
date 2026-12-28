@@ -3,10 +3,8 @@
 // page ends it, and with it all it holds, by ending the worker.
 
 import {
-  likelihoodsOf,
   loadModel,
-  notesOf,
-  resampled,
+  transcribed,
   type TranscribedNote,
 } from '@gakufu/transcribe'
 import { MODEL_ADDRESSES } from '@gakufu/transcribe/files'
@@ -22,7 +20,8 @@ export type FromTranscriber =
   // The model, or the runtime it needs, could not be fetched or started,
   // or failed while it was hearing.
   | { kind: 'failed' }
-  // How much of the recording has been heard, from 0 to 1.
+  // How much of the time it takes to hear the recording has gone, from 0
+  // to 1.
   | { kind: 'progress'; share: number }
   | { kind: 'notes'; notes: TranscribedNote[] }
 
@@ -61,12 +60,13 @@ async function transcribe(sampleRate: number): Promise<void> {
     filled += piece.length
   }
   pieces.length = 0
-  const likelihoods = await likelihoodsOf(
-    resampled(recorded, sampleRate),
+  const notes = await transcribed(
+    recorded,
+    sampleRate,
     await hearing,
     (share) => tell({ kind: 'progress', share }),
   )
-  tell({ kind: 'notes', notes: notesOf(likelihoods) })
+  tell({ kind: 'notes', notes })
 }
 
 addEventListener('message', ({ data }: MessageEvent<ToTranscriber>) => {

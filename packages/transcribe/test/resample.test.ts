@@ -18,7 +18,7 @@ function peak(samples: Float32Array): number {
 
 for (const rate of [44100, 48000]) {
   test(`a tone recorded at ${rate} samples a second is the same tone at the model's rate`, () => {
-    const heard = resampled(sine(440, rate, 1), rate)
+    const heard = resampled(sine(440, rate, 1), rate, () => {})
     assert.equal(heard.length, SAMPLE_RATE)
     const wanted = sine(440, SAMPLE_RATE, 1)
     const furthest = heard
@@ -32,12 +32,15 @@ for (const rate of [44100, 48000]) {
   })
 
   test(`a tone too high for the model's rate, recorded at ${rate}, is all but gone`, () => {
-    const heard = resampled(sine(15000, rate, 1), rate)
+    const heard = resampled(sine(15000, rate, 1), rate, () => {})
     assert.ok(peak(heard) < 0.005, `${peak(heard)} is left`)
   })
 }
 
 test("sound already at the model's rate is left as it is", () => {
   const samples = sine(440, SAMPLE_RATE, 1)
-  assert.equal(resampled(samples, SAMPLE_RATE), samples)
+  assert.equal(
+    resampled(samples, SAMPLE_RATE, () => {}),
+    samples,
+  )
 })
