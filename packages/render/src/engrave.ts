@@ -22,6 +22,7 @@ import {
   Accidental as AccidentalSign,
   Articulation,
   Beam,
+  BoundingBox,
   Dot,
   Fraction,
   GhostNote,
@@ -355,6 +356,15 @@ class FrettingFinger extends StringNumber {
     ctx.openGroup('fretting-finger')
     super.draw()
     ctx.closeGroup()
+  }
+
+  // VexFlow leaves a string's number at the corner of the page as far as
+  // boxes go, and a note's box is stretched to its modifiers'. This one is
+  // on its head, so that a note is as wide with a finger as without.
+  override getBoundingBox(): BoundingBox {
+    const note = this.checkAttachedNote()
+    const y = note.getYs()[this.checkIndex()]
+    return new BoundingBox(note.getAbsoluteX(), y ?? 0, 0, 0)
   }
 }
 
