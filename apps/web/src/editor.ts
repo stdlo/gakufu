@@ -77,7 +77,7 @@ export const MODE_WORD: Record<ModeName, string> = {
 }
 
 const VIEW: Mode = { name: 'view' }
-export const NORMAL: Mode = { name: 'normal' }
+const NORMAL: Mode = { name: 'normal' }
 
 export type Editor = Snapshot & {
   mode: Mode

@@ -19,7 +19,7 @@ import { MODE_WORD, VIEW_ONLY } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
 
 // A command with the keys that run it where the editor is.
-export type LiveKeys = { command: Command; keys: string[] }
+type LiveKeys = { command: Command; keys: string[] }
 
 // Every key that is live where the editor is, with its command: the
 // mode's own before those of every mode. Commands that do one thing, as
