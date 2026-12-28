@@ -36,6 +36,18 @@ export function usualTuning(strings: number): number[] {
   return [...(USUAL_TUNINGS[strings] ?? STANDARD_GUITAR_TUNING)]
 }
 
+// How far open strings lie above standard tuning, when all six are moved
+// alike, as by a capo or by tuning the whole guitar down.
+export function semitonesAboveStandard(open: number[]): number | undefined {
+  const [lowest = 0] = open
+  const [standardLowest = 0] = STANDARD_GUITAR_TUNING
+  const moved = lowest - standardLowest
+  const isMovedAlike =
+    open.length === STANDARD_GUITAR_TUNING.length &&
+    STANDARD_GUITAR_TUNING.every((note, i) => note + moved === open[i])
+  return isMovedAlike ? moved : undefined
+}
+
 // How many semitones a string may be from its usual note.
 const FURTHEST = 9
 

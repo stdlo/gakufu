@@ -1,11 +1,12 @@
 // How to play a chord or a note on a guitar.
 
-import { midiNumber, STANDARD_GUITAR_TUNING, type Pitch } from '@gakufu/core'
+import { midiNumber, semitonesAboveStandard, type Pitch } from '@gakufu/core'
 import guitarChords from '@tombatossals/chords-db/lib/guitar.json' with { type: 'json' }
 import { chordSemitones, parseChord, spareTone, type Chord } from './chord.ts'
 import { searchShapes } from './guitarSearch.ts'
 import { modulo, semitoneOf, type PitchClass } from './pitchClass.ts'
 import {
+  barres,
   frettedFrets,
   isHoldable,
   openStrings,
@@ -123,17 +124,6 @@ function position(shape: Shape): number {
   return pressed.length > 0 ? Math.min(...pressed) : 0
 }
 
-// How far a tuning lies above standard, when every string is moved alike.
-function semitonesAboveStandard(open: number[]): number | undefined {
-  const [lowest = 0] = open
-  const [standardLowest = 0] = STANDARD_GUITAR_TUNING
-  const moved = lowest - standardLowest
-  const isMovedAlike =
-    open.length === STANDARD_GUITAR_TUNING.length &&
-    STANDARD_GUITAR_TUNING.every((note, i) => note + moved === open[i])
-  return isMovedAlike ? moved : undefined
-}
-
 // chords-db's voicings of a chord, each checked note by note, since the
 // data has mistakes in it. One that is only part of another is left out.
 function voicingsOnRecord(
@@ -157,25 +147,72 @@ function voicingsOnRecord(
   )
 }
 
-// The chord's voicings, from the nut up the neck: chords-db's in standard
-// tuning or one that moves every string alike, and shapes worked out from
-// the tuning in any other, or for a chord chords-db doesn't have.
-export function guitarVoicings(chord: Chord, guitar: Guitar): Voicing[] {
-  const open = openStrings(guitar)
-  const semitonesUp = semitonesAboveStandard(open)
-  if (semitonesUp !== undefined) {
-    const voicings = voicingsOnRecord(chord, guitar, semitonesUp)
-    if (voicings.length > 0) {
-      return voicings.toSorted((a, b) => position(a) - position(b))
-    }
-  }
+// The highest a hand sits for a shape that is held at the nut, and for one
+// that is commonly held at all.
+const AT_THE_NUT = 3
+const USUAL_REACH = 7
+const FEWEST_UNDER_BARRE = 4
+
+// Whether a shape is one of the open chords. Four fingers beside open strings
+// are common for a seventh or a chord over another bass, and rare for a plain
+// chord of three notes, which players hold with a barre instead.
+function isOpenChord(shape: Shape, { tones, root, bass }: Chord): boolean {
+  const isPlain = tones.length <= 3 && semitoneOf(root) === semitoneOf(bass)
+  return (
+    shape.frets.includes(0) &&
+    position(shape) <= AT_THE_NUT &&
+    frettedFrets(shape).length <= (isPlain ? 3 : 4)
+  )
+}
+
+// Whether the index finger lies across from the lowest string that sounds.
+function isBarreChord(shape: Shape): boolean {
+  const lowest = shape.frets.findIndex((fret) => fret !== undefined)
+  const strings = shape.frets.filter((fret) => fret !== undefined).length
+  return (
+    strings >= FEWEST_UNDER_BARRE &&
+    barres(shape).some(({ finger, from }) => finger === 1 && from === lowest)
+  )
+}
+
+// The shapes a guitarist takes first come first: an open chord, else a barre
+// chord, else one of three fingers. The rest stay in the order given, which
+// is from the nut up.
+function usualFirst(voicings: Voicing[], chord: Chord): Voicing[] {
+  const inReach = voicings.filter((shape) => position(shape) <= USUAL_REACH)
+  const usual =
+    inReach.find((shape) => isOpenChord(shape, chord)) ??
+    inReach.find(isBarreChord) ??
+    inReach.find((shape) => frettedFrets(shape).length <= 3)
+  return usual
+    ? [usual, ...voicings.filter((voicing) => voicing !== usual)]
+    : voicings
+}
+
+// Shapes worked out from the tuning, from the nut up.
+function voicingsWorkedOut(chord: Chord, guitar: Guitar): Voicing[] {
   const spare = spareTone(chord)
   return searchShapes({
-    open,
+    open: openStrings(guitar),
     wanted: chordSemitones(chord),
     spare: spare && semitoneOf(spare),
     bass: semitoneOf(chord.bass),
   }).map((shape) => toVoicing(shape, guitar, noteNames(chord)))
+}
+
+// The chord's voicings. In standard tuning, or one that moves every string
+// alike, they are chords-db's, or worked out for a chord it doesn't have, with
+// the usual one first and then from the nut up the neck. In any other tuning
+// they are worked out, from the nut up.
+export function guitarVoicings(chord: Chord, guitar: Guitar): Voicing[] {
+  const semitonesUp = semitonesAboveStandard(openStrings(guitar))
+  if (semitonesUp === undefined) return voicingsWorkedOut(chord, guitar)
+  const onRecord = voicingsOnRecord(chord, guitar, semitonesUp)
+  const upTheNeck =
+    onRecord.length > 0
+      ? onRecord.toSorted((a, b) => position(a) - position(b))
+      : voicingsWorkedOut(chord, guitar)
+  return usualFirst(upTheNeck, chord)
 }
 
 // Every place on the neck that sounds a pitch, nearest the nut first.

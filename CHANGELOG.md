@@ -151,3 +151,4 @@
 - `{` and `}` select a measure back and on, `Shift+Home` and `Shift+End` to the first and the last measure, and `Ctrl+A` every measure on every staff of the part.
 - A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests. A rest a file hides is not printed there either.
 - A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
+- The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret.

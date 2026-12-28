@@ -61,6 +61,31 @@ test('C has its open shape first, then the others up the neck', () => {
   ])
 })
 
+test('the shape a guitarist holds first comes first', () => {
+  const usual = {
+    E: '0 2 2 1 0 0',
+    A: 'x 0 2 2 2 0',
+    G: '3 2 0 0 0 3',
+    D: 'x x 0 2 3 2',
+    Am: 'x 0 2 2 1 0',
+    B7: 'x 2 1 2 0 2',
+    'G/B': 'x 2 0 0 0 3',
+    'C#m': 'x 4 6 6 5 4',
+    B: 'x 2 4 4 4 2',
+    Bm: 'x 2 4 4 3 2',
+    'F#m': '2 4 4 2 2 2',
+    Cm: 'x 3 5 5 4 3',
+    Gm: '3 5 5 3 3 3',
+    Ab: '4 6 6 5 4 4',
+    A5: '5 7 7 x x x',
+  }
+  for (const [symbol, frets] of Object.entries(usual)) {
+    const [first] = voicings(symbol, STANDARD)
+    assert.ok(first)
+    assert.equal(shape(first), frets, symbol)
+  }
+})
+
 test('a barre is one finger, with the strings it covers', () => {
   const [barred] = voicings('F', STANDARD)
   assert.ok(barred)
