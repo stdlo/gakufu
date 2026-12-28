@@ -332,6 +332,7 @@ export function emptyRawMeasure(staves: number): RawMeasure {
     markings: [],
     hairpins: [],
     pedals: [],
+    octaveLines: [],
     fretted: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},

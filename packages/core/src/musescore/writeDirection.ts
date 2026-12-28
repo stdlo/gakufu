@@ -69,10 +69,18 @@ const HAIRPIN_WORDS: Record<string, string> = { 2: 'cresc.', 3: 'dim.' }
 
 // The lines that are read. A hairpin's line may be a word with dashes
 // after it, as the last two always are.
-const LINES = ['HairPin', 'Pedal', 'GradualTempoChange', 'TextLine']
+const LINES = ['HairPin', 'Pedal', 'Ottava', 'GradualTempoChange', 'TextLine']
 
-// A hairpin, a pedal line, or words with a line after them, written as
-// MusicXML has it. Undefined for any other line.
+// An octave line's kind as MuseScore names it, "8va" or "15mb", in
+// MusicXML's words: how many notes of the scale the line moves its notes
+// by, and `down` when they are written lower than they sound.
+function octaveShift(kind: string): { size: string; type: string } | undefined {
+  const [, size, side] = /^(8|15|22)(?:v|m)(a|b)/.exec(kind) ?? []
+  return size ? { size, type: side === 'a' ? 'down' : 'up' } : undefined
+}
+
+// A hairpin, a pedal line, an octave line, or words with a line after them,
+// written as MusicXML has it. Undefined for any other line.
 export function writeLine(
   measures: TimedMeasure[],
   staff: number,
@@ -91,6 +99,14 @@ export function writeLine(
     return [writeDirection(staff, element('pedal', { type: ofType }))]
   }
   const kind = childText(body, 'subtype') ?? '0'
+  const shift = type === 'Ottava' ? octaveShift(kind) : undefined
+  if (shift) {
+    const { size } = shift
+    const shiftType = isStart ? shift.type : 'stop'
+    return [
+      writeDirection(staff, element('octave-shift', { type: shiftType, size })),
+    ]
+  }
   const wedge = type === 'HairPin' ? WEDGES[kind] : undefined
   if (wedge) {
     const wedgeType = isStart ? wedge : 'stop'

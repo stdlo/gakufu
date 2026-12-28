@@ -11,10 +11,14 @@ import {
   type Clef,
   type Event,
   type Hairpin,
+  type OctaveLine,
+  type OctaveLineKind,
   type Staff,
   type StaffMeasure,
+  type StaffTime,
   type TimeSignature,
 } from '../model.ts'
+import { isEarlier, settledTime } from '../octaveLines.ts'
 import { durationTicks } from '../ticks.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
@@ -62,7 +66,8 @@ export function assembleStaves(
       keepOtherSides(assembled, staff)
       return assembled
     })
-    return { measures }
+    const octaveLines = octaveLinesOf(part, { measures }, staff, reporter)
+    return octaveLines.length > 0 ? { measures, octaveLines } : { measures }
   })
   return { staves, pedals: pedalsOf(part, staffVoices) }
 }
@@ -269,9 +274,40 @@ function attachHairpins(
   for (const { measure } of open.values()) dropped(measure, 'miss an end')
 }
 
+// The octave lines of one staff, each from the time the file starts it at up
+// to the time it stops it at, which is how the model holds one. One the file
+// never stops has no length, and one that starts under another has no place.
+function octaveLinesOf(
+  part: RawPart,
+  staff: Staff,
+  index: number,
+  reporter: Reporter,
+): OctaveLine[] {
+  const lines: OctaveLine[] = []
+  let open: { kind: OctaveLineKind; from: StaffTime } | undefined
+  const dropped = (measure: number, why: string) => {
+    reporter.dropped(`Octave lines that ${why}`, measure)
+  }
+  for (const mark of inOrder(part, 'octaveLines')) {
+    if (mark.staff !== index) continue
+    const time = { measure: mark.measure, tick: Math.round(mark.tick) }
+    if (mark.type === 'start') {
+      if (open) dropped(open.from.measure, 'overlap another')
+      else open = { kind: mark.kind, from: time }
+    } else if (open) {
+      const line = { ...open, to: settledTime(staff, time) }
+      if (isEarlier(line.from, line.to)) lines.push(line)
+      else dropped(time.measure, 'end before they start')
+      open = undefined
+    }
+  }
+  if (open) dropped(open.from.measure, 'miss an end')
+  return lines
+}
+
 // The marks of one kind in the order of their time, and one that stops before
 // one that starts where it does: a file writes its voices one after another.
-function inOrder<Kind extends 'hairpins' | 'pedals'>(
+function inOrder<Kind extends 'hairpins' | 'pedals' | 'octaveLines'>(
   part: RawPart,
   kind: Kind,
 ): (RawMeasure[Kind][number] & { measure: number })[] {

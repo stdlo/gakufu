@@ -98,7 +98,6 @@ const ELEMENT_NAMES: Record<string, string> = {
   'let-ring': 'Ties that let a note ring on',
   mordent: 'Mordents',
   'non-arpeggiate': 'Non-arpeggio brackets',
-  'octave-shift': 'Octave lines (the notes keep their pitch)',
   'other-dynamics': 'Text written as a dynamic',
   rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',

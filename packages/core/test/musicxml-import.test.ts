@@ -1839,3 +1839,209 @@ describe('jumps', () => {
     )
   })
 })
+
+describe('octave lines', () => {
+  const QUARTER_TICKS = 6720
+  const shift = (attributes: string, more = '') =>
+    direction(`<octave-shift ${attributes}/>`, more)
+  const at = (measure: number, quarter: number) => ({
+    measure,
+    tick: quarter * QUARTER_TICKS,
+  })
+  const linesAt = (score: Score, staff = 0) =>
+    score.parts[0]?.staves[staff]?.octaveLines
+
+  test('a shift down is an 8va, a line over notes written lower than they sound, and the notes keep the pitch the file gives', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          shift('type="down" size="8"') +
+          quarter('D') +
+          quarter('E') +
+          shift('type="stop" size="8"') +
+          quarter('F'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(imported.score), [
+      { kind: '8va', from: at(0, 1), to: at(0, 3) },
+    ])
+    assert.deepEqual(voicesAt(imported.score, 0), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a shift up is an 8vb, a line under notes written higher than they sound', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          shift('type="up" size="8"') +
+          FOUR_NOTES +
+          shift('type="stop" size="8"'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(imported.score), [
+      { kind: '8vb', from: at(0, 0), to: at(0, 4) },
+    ])
+    assert.deepEqual(voicesAt(imported.score, 0), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a size of 15 is two octaves, down a 15ma and up a 15mb, and no size is one octave', () => {
+    const kindOf = (attributes: string) =>
+      linesAt(
+        importMusicXml(
+          document(
+            'Recorder',
+            PLAIN_ATTRIBUTES +
+              shift(attributes) +
+              FOUR_NOTES +
+              shift('type="stop"'),
+          ),
+          'test',
+        ).score,
+      )?.map(({ kind }) => kind)
+    assert.deepEqual(kindOf('type="down" size="15"'), ['15ma'])
+    assert.deepEqual(kindOf('type="up" size="15"'), ['15mb'])
+    assert.deepEqual(kindOf('type="down"'), ['8va'])
+  })
+
+  test('a line goes on over a barline, with or without the file saying that it continues, up to its stop', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          shift('type="down"') +
+          FOUR_NOTES.slice(quarter('C').length),
+        shift('type="continue" size="8"') +
+          quarter('C') +
+          quarter('D') +
+          shift('type="stop"') +
+          quarter('E') +
+          quarter('F'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(imported.score), [
+      { kind: '8va', from: at(0, 1), to: at(1, 2) },
+    ])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a line that stops with a measure ends at the barline', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          shift('type="down"') +
+          FOUR_NOTES +
+          shift('type="stop"'),
+        FOUR_NOTES,
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(imported.score), [
+      { kind: '8va', from: at(0, 0), to: at(1, 0) },
+    ])
+  })
+
+  test('an offset moves where a line is drawn and not the notes it is over', () => {
+    const offset = '<offset>-4</offset>'
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          shift('type="down"', offset) +
+          quarter('D') +
+          quarter('E') +
+          shift('type="stop"', offset) +
+          quarter('F'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(imported.score), [
+      { kind: '8va', from: at(0, 1), to: at(0, 3) },
+    ])
+  })
+
+  test('each staff of a piano has its own lines', () => {
+    const lower = (step: string) =>
+      quarter(step, '<staff>2</staff>', '2').replace(
+        '<octave>4</octave>',
+        '<octave>1</octave>',
+      )
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          ['C', 'D', 'E', 'F']
+            .map((step) => quarter(step, '<staff>1</staff>'))
+            .join('') +
+          BACK_A_MEASURE +
+          shift('type="up" size="8"', '<staff>2</staff>') +
+          ['C', 'D', 'E', 'F'].map(lower).join('') +
+          shift('type="stop" size="8"', '<staff>2</staff>'),
+      ),
+      'test',
+    )
+    assert.equal(linesAt(imported.score, 0), undefined)
+    assert.deepEqual(linesAt(imported.score, 1), [
+      { kind: '8vb', from: at(0, 0), to: at(0, 4) },
+    ])
+    assert.deepEqual(voicesAt(imported.score, 0, 1), [['C1', 'D1', 'E1', 'F1']])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a line that never stops, one under another, and one of three octaves are left out and said', () => {
+    const open = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + shift('type="down"') + FOUR_NOTES,
+      ),
+      'test',
+    )
+    assert.equal(linesAt(open.score), undefined)
+    assert.deepEqual(reported(open), [
+      'dropped 1 from measure 0: Octave lines that miss an end',
+    ])
+    const twice = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          shift('type="down"') +
+          quarter('C') +
+          shift('type="up"') +
+          quarter('D') +
+          quarter('E') +
+          shift('type="stop"') +
+          quarter('F'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(twice.score), [
+      { kind: '8va', from: at(0, 0), to: at(0, 3) },
+    ])
+    assert.deepEqual(reported(twice), [
+      'dropped 1 from measure 0: Octave lines that overlap another',
+    ])
+    const three = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          shift('type="down" size="22"') +
+          FOUR_NOTES +
+          shift('type="stop" size="22"'),
+      ),
+      'test',
+    )
+    assert.equal(linesAt(three.score), undefined)
+    assert.deepEqual(reported(three), [
+      'dropped 1 from measure 0: Octave lines of three octaves (the notes keep their pitch)',
+    ])
+  })
+})

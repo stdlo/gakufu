@@ -22,6 +22,7 @@ import {
   staffMeasureAt,
   toggleFermata,
   toggleHairpin,
+  toggleOctaveLine,
   togglePedal,
   writeEvents,
   writeMxl,
@@ -752,4 +753,124 @@ test('a guitar chord with one pitch on two strings keeps both, with its tablatur
     assert.deepEqual(event?.notes, notes)
     assert.deepEqual(report.items, [])
   }
+})
+
+describe('octave lines survive export and import', () => {
+  const QUARTER = 6720
+  const quarter = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 6 }],
+  } as const
+  const at = (measure: number, quarters: number) => ({
+    measure,
+    tick: quarters * QUARTER,
+  })
+  // Three measures of quarter notes on each staff of a piano.
+  const empty = newScore({
+    id: 'id',
+    title: 'Lines',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 3,
+  })
+  const piano = [0, 1].reduce(
+    (score, staff) =>
+      writeEvents(score, { ...START, staff }, Array(12).fill(quarter)).score,
+    empty,
+  )
+  const UPPER = { part: 0, staff: 0 }
+  const LOWER = { part: 0, staff: 1 }
+
+  test('an 8va is written as a shift down over the staff and an 8vb as a shift up under it, each with its stop', () => {
+    let score = toggleOctaveLine(
+      piano,
+      UPPER,
+      { from: at(0, 1), to: at(0, 3) },
+      '8va',
+    )
+    score = toggleOctaveLine(
+      score,
+      LOWER,
+      { from: at(0, 0), to: at(0, 2) },
+      '8vb',
+    )
+    const compact = exportMusicXml(score).replace(/>\s+</g, '><')
+    assert.deepEqual(
+      compact.match(
+        /<direction placement="\w+"><direction-type><octave-shift.*?<\/direction>/g,
+      ),
+      [
+        '<direction placement="above"><direction-type><octave-shift type="down" size="8" number="1"/></direction-type><staff>1</staff></direction>',
+        '<direction placement="above"><direction-type><octave-shift type="stop" size="8" number="1"/></direction-type><staff>1</staff></direction>',
+        '<direction placement="below"><direction-type><octave-shift type="up" size="8" number="1"/></direction-type><staff>2</staff></direction>',
+        '<direction placement="below"><direction-type><octave-shift type="stop" size="8" number="1"/></direction-type><staff>2</staff></direction>',
+      ],
+    )
+    // Every note is written where it sounds.
+    assert.deepEqual(
+      new Set(compact.match(/<octave>\d<\/octave>/g)),
+      new Set(['<octave>6</octave>']),
+    )
+  })
+
+  const sameAgain = (score: Score) => {
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  }
+
+  test('a line of each kind, inside a measure, across barlines, up to a barline, and to the end', () => {
+    let score = toggleOctaveLine(
+      piano,
+      UPPER,
+      { from: at(0, 1), to: at(0, 3) },
+      '8va',
+    )
+    score = toggleOctaveLine(
+      score,
+      UPPER,
+      { from: at(0, 3), to: at(2, 0) },
+      '15ma',
+    )
+    score = toggleOctaveLine(
+      score,
+      UPPER,
+      { from: at(2, 2), to: at(2, 4) },
+      '8va',
+    )
+    score = toggleOctaveLine(
+      score,
+      LOWER,
+      { from: at(0, 0), to: at(1, 2) },
+      '8vb',
+    )
+    score = toggleOctaveLine(
+      score,
+      LOWER,
+      { from: at(1, 2), to: at(2, 4) },
+      '15mb',
+    )
+    sameAgain(score)
+  })
+
+  test('a line on the one staff of a recorder, with a second voice under it', () => {
+    const recorder = newScore({
+      id: 'id',
+      title: 'Lines',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    })
+    let score = writeEvents(recorder, START, Array(8).fill(quarter)).score
+    score = writeEvents(
+      score,
+      { ...START, voice: 1 },
+      Array(4).fill(quarter),
+    ).score
+    sameAgain(
+      toggleOctaveLine(score, UPPER, { from: at(0, 2), to: at(1, 1) }, '8va'),
+    )
+  })
 })

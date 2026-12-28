@@ -11,6 +11,7 @@ import type {
   KeySignature,
   MeasureMeta,
   NoteValue,
+  OctaveLineKind,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
@@ -53,6 +54,8 @@ export type HairpinMark = RunPlace & { number: string } & (
     | { type: 'stop' }
   )
 export type PedalMark = RunPlace & { type: 'start' | 'stop' }
+export type OctaveLineMark = RunPlace &
+  ({ type: 'start'; kind: OctaveLineKind } | { type: 'stop' })
 
 // Where a tablature staff has a note, at its sounding pitch.
 export type FrettedNote = TabPosition & { start: number; midi: number }
@@ -63,6 +66,7 @@ export type RawMeasure = {
   markings: Marking[]
   hairpins: HairpinMark[]
   pedals: PedalMark[]
+  octaveLines: OctaveLineMark[]
   // The notes of the part's tablature staves.
   fretted: FrettedNote[]
   // Each staff's clef, where it is set.
