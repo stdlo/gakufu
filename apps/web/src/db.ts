@@ -3,6 +3,7 @@
 
 import type { Score } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
+import { askToKeep } from './keeping.ts'
 
 export type Stored = {
   id: string
@@ -81,7 +82,8 @@ export function loadScore(id: string): Promise<Stored | undefined> {
   return run<Stored | undefined>('scores', 'readonly', (store) => store.get(id))
 }
 
-export async function saveScore(score: Score): Promise<void> {
+// Stores a score and asks nothing, as for the samples of a first visit.
+export async function storeScore(score: Score): Promise<void> {
   const stored: Stored = {
     id: score.id,
     title: score.title,
@@ -89,6 +91,13 @@ export async function saveScore(score: Score): Promise<void> {
     score,
   }
   await run('scores', 'readwrite', (store) => store.put(stored))
+}
+
+// Stores a score of the user's own, which makes the library worth keeping.
+export async function saveScore(score: Score): Promise<void> {
+  await storeScore(score)
+  // The score is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
 }
 
 // What a stored score was and what it was changed to.

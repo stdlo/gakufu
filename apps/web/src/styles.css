@@ -1156,6 +1156,13 @@ kbd {
   color: var(--warn);
 }
 
+/* That the browser may delete the library, and how to keep a score. */
+.library .at-risk {
+  margin: 0 14px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
 /* How to import a PDF. Its steps are plain list items with links in the
    text, not cards like the library's scores. */
 .import-pdf {

@@ -526,6 +526,35 @@ test("a score's menu in the library changes its instrument, and deletes it when 
   assert.deepEqual(errors, [])
 })
 
+test('the browser is asked to keep the library once it has a score of its own', async () => {
+  const context = await browser.newContext()
+  // Stands in for a browser that agrees, and counts how often it is asked.
+  await context.addInitScript(() => {
+    navigator.storage.persist = async () => {
+      const asked = Number(localStorage.getItem('asked') ?? 0) + 1
+      localStorage.setItem('asked', String(asked))
+      return true
+    }
+    navigator.storage.persisted = async () =>
+      localStorage.getItem('asked') !== null
+  })
+  const page = await context.newPage()
+  const asked = () => page.evaluate(() => localStorage.getItem('asked'))
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  const warning = page.getByText(/^These scores are only in this browser/)
+  await warning.waitFor()
+  assert.equal(await asked(), null)
+
+  await newRecorderScore(page, 'Mine')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  await savedScore(page, 'Mine')
+  assert.equal(await asked(), '1')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Mine/ }).waitFor()
+  await warning.waitFor({ state: 'detached' })
+})
+
 test("a score's menu is for the score as another tab left it", async () => {
   const { page, errors } = await openApp()
   const other = await page.context().newPage()

@@ -65,9 +65,9 @@ function Choice(props: { setting: Setting; settings: Settings }) {
   )
 }
 
-// How the app looks on this device. It opens from the bar's Options
-// button as a popover, which the browser closes on Escape or a click
-// outside it.
+// How the app looks on this device, and at the foot which build it is. It
+// opens from the bar's Options button as a popover, which the browser
+// closes on Escape or a click outside it.
 export function Options(props: {
   // With a score open, what can be shown under the staff of the part the
   // selection is in.
@@ -91,6 +91,7 @@ export function Options(props: {
           ))}
         </fieldset>
       )}
+      <p className="detail">Gakufu, build {__BUILD__}</p>
     </div>
   )
 }

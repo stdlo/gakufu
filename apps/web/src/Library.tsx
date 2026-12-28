@@ -16,10 +16,18 @@ import {
 } from '@gakufu/core'
 import { readPages } from '@gakufu/omr-file'
 import { useEffect, useRef, useState } from 'react'
-import { listScores, newId, saveScore, saveSource, type Stored } from './db.ts'
+import {
+  listScores,
+  newId,
+  storeScore,
+  saveScore,
+  saveSource,
+  type Stored,
+} from './db.ts'
 import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { INSTRUMENTS } from './instrument.ts'
+import { isKept } from './keeping.ts'
 import { Options } from './Options.tsx'
 import { PasteTab, usePastedTab } from './PasteTab.tsx'
 import { dropPrintRequest } from './print.ts'
@@ -135,6 +143,8 @@ export function Library(props: {
   // What the panel for a tab opens with, while it is open.
   const [tab, setTab] = useState<string>()
   const [problem, setProblem] = useState<string>()
+  // Whether the browser may clear the library by itself, once it has said.
+  const [isAtRisk, setAtRisk] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   // A score that was to be printed and never opened is not printed the
@@ -143,12 +153,16 @@ export function Library(props: {
   usePastedTab(setTab)
 
   useEffect(() => {
+    void isKept().then((kept) => setAtRisk(!kept))
+  }, [])
+
+  useEffect(() => {
     listScores()
       .then(async (stored) => {
         if (stored.length > 0) return setScores(stored)
         // An empty library opens with the two sample scores.
-        await saveScore(odeToJoy())
-        await saveScore(guitarStudy())
+        await storeScore(odeToJoy())
+        await storeScore(guitarStudy())
         setScores(await listScores())
       })
       .catch((error: unknown) =>
@@ -373,6 +387,14 @@ export function Library(props: {
         ))}
       </ul>
       {scores && shown.length === 0 && <p>No score matches.</p>}
+      {isAtRisk && (
+        <p className="at-risk">
+          These scores are only in this browser, which may delete them. Safari
+          does when Gakufu is not opened for seven days of use, but not when it
+          is opened from the Home Screen. "Save a copy", in a score's menu,
+          makes a file to keep.
+        </p>
+      )}
     </main>
   )
 }

@@ -575,3 +575,10 @@ test('small buttons, chosen on a computer, change nothing under a finger', async
   assert.deepEqual(await sizes(), roomy)
   assert.deepEqual(errors, [])
 })
+
+test('Options says which build is running', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Options')
+  await page.getByText('Gakufu, build dev').waitFor()
+  assert.deepEqual(errors, [])
+})
