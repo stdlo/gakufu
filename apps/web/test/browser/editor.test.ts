@@ -2749,6 +2749,78 @@ test("a score's menu is for the score as another tab left it", async () => {
   assert.deepEqual(errors, [])
 })
 
+test('a score another tab deleted goes to the deleted ones when its menu is opened', async () => {
+  const { page, errors } = await openApp()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await other.getByRole('menuitem', { name: 'Delete' }).click()
+  await other.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor({
+    state: 'detached',
+  })
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Ode to Joy”.').waitFor()
+  assert.equal(await page.getByRole('link', { name: /Study/ }).count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('scores stored before the library kept a list of them are listed, and the deleted one among the deleted', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const app = server.resolvedUrls?.local[0] ?? ''
+  // A page at the app's address that does not start the app.
+  await page.goto(new URL('icon.svg', app).href)
+  await page.evaluate(
+    (score) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu', 2)
+        request.onupgradeneeded = () => {
+          for (const name of ['scores', 'sources', 'checked']) {
+            request.result.createObjectStore(name, { keyPath: 'id' })
+          }
+        }
+        request.onsuccess = () => {
+          const database = request.result
+          const writing = database.transaction('scores', 'readwrite')
+          const { id, title } = score
+          const scores = writing.objectStore('scores')
+          scores.put({ id, title, updated: 0, score })
+          scores.put({
+            id: 'gone',
+            title: 'Gone',
+            updated: 0,
+            score: { ...score, id: 'gone', title: 'Gone' },
+            deleted: Date.now(),
+          })
+          writing.oncomplete = () => {
+            database.close()
+            resolve()
+          }
+          writing.onerror = () => reject(writing.error)
+        }
+        request.onerror = () => reject(request.error)
+      }),
+    guitarStudy(),
+  )
+  await page.goto(app)
+  const study = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Study in A minor' })
+  await study.getByText('guitar · 8 measures').waitFor()
+  // The library was not empty, so it was given no samples, and the score
+  // that was deleted then is among the deleted ones, to be put back.
+  assert.equal(await page.getByRole('link', { name: /measures/ }).count(), 1)
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Gone”.').waitFor()
+  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^Gone/ }).waitFor()
+  await study.getByRole('link').click()
+  await page.locator('.systems .vf-notehead').first().waitFor()
+})
+
 test('a whole measure selected with M is fingered note by note for guitar and recorder', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

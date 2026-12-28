@@ -1,6 +1,13 @@
 import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import { useState } from 'react'
-import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
+import {
+  changeScore,
+  deleteScore,
+  loadScore,
+  type Change,
+  type Listed,
+  type Stored,
+} from './db.ts'
 import {
   INSTRUMENT_NAMES,
   INSTRUMENT_REFUSALS,
@@ -24,23 +31,32 @@ function withInstrument(score: Score, instrument: Instrument): Score {
 // else is done with a score from here. What a choice did, or why it did
 // nothing, is said in the row.
 export function ScoreRow(props: {
-  stored: Stored
+  listed: Listed
   // The library has changed, and is to be read again.
   onChanged: () => Promise<void>
+  // The score was read again as it is stored now, or is no longer there.
+  onRead: (stored: Stored | undefined) => Promise<void>
   onDeleted: () => Promise<void>
 }) {
-  const { stored, onChanged, onDeleted } = props
-  const { id, score, title } = stored
+  const { listed, onChanged, onRead, onDeleted } = props
+  const { id, title, instruments } = listed
+  // The score as it was stored when the menu was last opened. The library
+  // lists the scores without reading them, and another tab may have changed
+  // this one since. It is read as the menu opens and not at a choice from
+  // it, since a phone may refuse a file that is not saved, and a link that
+  // is not shared, within the tap that asks for it.
+  const [score, setScore] = useState<Score>()
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
-  // What came of the last “Share a link”, until something else is done.
-  const [sharedAs, setSharedAs] = useState<SharedAs>()
+  // What came of the last “Share a link” and the score it was for, until
+  // something else is done.
+  const [shared, setShared] = useState<{ as: SharedAs; score: Score }>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
 
   // The work starts at once, within the press that asked for it.
   async function run(work: () => void | Promise<void>) {
     setNote(undefined)
-    setSharedAs(undefined)
+    setShared(undefined)
     try {
       await work()
     } catch (error) {
@@ -80,16 +96,36 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
-  const items: MenuItem[] = libraryActions(score).map((action) => {
+  async function readAgain() {
+    const stored = await loadScore(id)
+    setScore(stored?.score)
+    await onRead(stored)
+  }
+
+  // Does something with the score: at once when the menu's read of it is
+  // done, and else after reading it here.
+  function withScore(work: (score: Score) => void | Promise<void>) {
+    return run(async () => {
+      const from = score ?? (await loadScore(id))?.score
+      if (!from) throw new Error(GONE)
+      await work(from)
+    })
+  }
+
+  const items: MenuItem[] = libraryActions(instruments).map((action) => {
     const { label } = action
     switch (action.does) {
       case 'shareLink':
         return {
           label,
-          run: () => run(async () => setSharedAs(await shareLink(score))),
+          run: () =>
+            withScore(async (from) => {
+              const as = await shareLink(from)
+              setShared(as && { as, score: from })
+            }),
         }
       case 'save':
-        return { label, run: () => run(() => action.save(score)) }
+        return { label, run: () => withScore(action.save) }
       case 'print':
         return { label, run: () => printWhenOpen(id) }
       case 'changeTo':
@@ -118,26 +154,21 @@ export function ScoreRow(props: {
       >
         <span className="title">{title}</span>
         <span className="detail">
-          {score.parts
-            .map((part) => INSTRUMENT_NAMES[part.instrument])
-            .join(', ')}
+          {instruments.map((name) => INSTRUMENT_NAMES[name]).join(', ')}
           {' · '}
-          {score.measures.length}{' '}
-          {score.measures.length === 1 ? 'measure' : 'measures'}
+          {listed.measures} {listed.measures === 1 ? 'measure' : 'measures'}
           {' · '}
-          {new Date(stored.updated).toLocaleDateString()}
+          {new Date(listed.updated).toLocaleDateString()}
         </span>
       </a>
       <Menu
         label={`More for ${title}`}
         items={items}
-        // Another tab may have changed the score since the library was read.
-        // It is read again here and not at an export, since a phone may
-        // refuse a file that is not saved within the tap that asks for it.
-        // When it can't be read, the menu is for the score as the row has it.
+        // When the score can't be read, the menu is for it as the row lists
+        // it, and a choice that needs it reads it again.
         onOpen={() => {
           prepareToShare()
-          void onChanged().catch(() => undefined)
+          void readAgain().catch(() => undefined)
         }}
       />
       {note && (
@@ -151,11 +182,11 @@ export function ScoreRow(props: {
           )}
         </p>
       )}
-      {sharedAs && (
+      {shared && (
         <SharedNote
-          shared={sharedAs}
-          score={score}
-          onClose={() => setSharedAs(undefined)}
+          shared={shared.as}
+          score={shared.score}
+          onClose={() => setShared(undefined)}
         />
       )}
     </li>
