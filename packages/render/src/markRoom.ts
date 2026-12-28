@@ -70,7 +70,7 @@ export function marksOn(
     place.instrument === 'piano'
       ? outward.filter((note) => fingerSide(note, place) === side)
       : []
-  const plucks = pluckSide(place.voice) === side ? outward : []
+  const plucks = outward.filter((note) => pluckSide(note, place.voice) === side)
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
     ...fingers.flatMap(({ finger }) =>

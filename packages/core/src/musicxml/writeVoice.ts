@@ -181,7 +181,7 @@ function technical(note: Note, place: VoicePlace): XmlElement[] {
     marks.push(element('fingering', said, note.finger))
   }
   if (note.pluck) {
-    const placement = pluckSide(place.voice)
+    const placement = pluckSide(note, place.voice)
     marks.push(element('pluck', { placement }, note.pluck))
   }
   return marks.length > 0 ? [element('technical', {}, marks)] : []

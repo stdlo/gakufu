@@ -5,6 +5,7 @@
 import {
   fermataSide,
   fingerSide,
+  pluckSide,
   voicesIn,
   type Clef,
   type Event,
@@ -57,8 +58,9 @@ export function assembleStaves(
   })
 }
 
-// A finger's number and a fermata have a side of their own by their staff
-// and voice, and the model says a side only where the page has the other.
+// A finger's number, a plucking finger's letter, and a fermata have a side of
+// their own by their staff and voice, and the model says a side only where
+// the page has the other.
 function keepOtherSides(measure: StaffMeasure, staff: number): void {
   const voices = voicesIn(measure)
   measure.voices.forEach(({ events }, voice) => {
@@ -67,10 +69,17 @@ function keepOtherSides(measure: StaffMeasure, staff: number): void {
       delete event.fermataSide
       if (side && side !== fermataSide(event, voice)) event.fermataSide = side
       for (const note of event.notes) {
-        const said = note.fingerSide
+        const { fingerSide: ofFinger, pluckSide: ofPluck } = note
         delete note.fingerSide
-        if (said && said !== fingerSide(note, { staff, voice, voices })) {
-          note.fingerSide = said
+        delete note.pluckSide
+        if (
+          ofFinger &&
+          ofFinger !== fingerSide(note, { staff, voice, voices })
+        ) {
+          note.fingerSide = ofFinger
+        }
+        if (ofPluck && ofPluck !== pluckSide(note, voice)) {
+          note.pluckSide = ofPluck
         }
       }
     }

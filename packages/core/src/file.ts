@@ -103,9 +103,10 @@ function isDuration(value: unknown): value is Duration {
 }
 
 // Whether a note's fingers are ones its instrument has. Only a piano's
-// finger has a side to be printed on, and only a guitar's note is plucked.
+// finger has a side to be printed on, and only a guitar's note is plucked,
+// by a finger whose letter has one.
 function hasOwnFingers(note: Json, instrument: Instrument): boolean {
-  const { finger, fingerSide, pluck } = note
+  const { finger, fingerSide, pluck, pluckSide } = note
   return (
     (finger === undefined || isOneOf(finger, fingersOf(instrument))) &&
     (fingerSide === undefined ||
@@ -113,7 +114,9 @@ function hasOwnFingers(note: Json, instrument: Instrument): boolean {
         finger !== undefined &&
         isOneOf(fingerSide, SIDES))) &&
     (pluck === undefined ||
-      (instrument === 'guitar' && isOneOf(pluck, PLUCKING_FINGERS)))
+      (instrument === 'guitar' && isOneOf(pluck, PLUCKING_FINGERS))) &&
+    (pluckSide === undefined ||
+      (pluck !== undefined && isOneOf(pluckSide, SIDES)))
   )
 }
 

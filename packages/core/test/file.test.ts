@@ -247,7 +247,16 @@ test("a piano's fingers, their sides, and a fermata are saved and opened the sam
 test("a guitar's fretting and plucking fingers, and a fermata on a rest, are saved and opened the same", () => {
   const plucked = withEvent('guitar', {
     duration: HALF,
-    notes: [{ step: 'E', alter: 0, octave: 2, finger: 0, pluck: 'p' }],
+    notes: [
+      {
+        step: 'E',
+        alter: 0,
+        octave: 2,
+        finger: 0,
+        pluck: 'p',
+        pluckSide: 'below',
+      },
+    ],
   })
   assert.deepEqual(scoreFromFile(scoreToFile(plucked), plucked.id), plucked)
   const held = withEvent('recorder', {
@@ -287,6 +296,8 @@ test('a file with a finger its instrument has not, or a side with nothing to pla
     broken(on('guitar'), { note: { finger: 5 } }),
     broken(on('guitar'), { note: { finger: 1, fingerSide: 'above' } }),
     broken(on('guitar'), { note: { pluck: 'c' } }),
+    broken(on('guitar'), { note: { pluck: 'p', pluckSide: 'under' } }),
+    broken(on('guitar'), { note: { pluckSide: 'below' } }),
     broken(on('recorder'), { note: { finger: 1 } }),
     broken(on('recorder'), { note: { pluck: 'i' } }),
     broken(on('piano'), { event: { fermata: 'yes' } }),

@@ -66,6 +66,7 @@ function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   const moved: Note = { ...pitch }
   if (note.tieToNext) moved.tieToNext = true
   if (note.pluck) moved.pluck = note.pluck
+  if (note.pluckSide) moved.pluckSide = note.pluckSide
   if (instrument === 'guitar' || note.finger === undefined) return moved
   moved.finger = note.finger
   if (note.fingerSide) moved.fingerSide = note.fingerSide
@@ -327,8 +328,12 @@ export function setPluck(
   }
   return editEvents(score, [ref], (event) => {
     const played = noteOf(event, note)
-    if (pluck) played.pluck = pluck
-    else delete played.pluck
+    if (pluck) {
+      played.pluck = pluck
+    } else {
+      delete played.pluck
+      delete played.pluckSide
+    }
   })
 }
 

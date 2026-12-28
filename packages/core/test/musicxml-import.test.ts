@@ -749,6 +749,33 @@ describe('fingerings', () => {
     assert.deepEqual(report.items, [])
   })
 
+  test("a plucking finger's side is kept only where it is not its voice's own", () => {
+    const pluck = (step: string, placement: string, voice: string) =>
+      quarter(
+        step,
+        technical(`<pluck placement="${placement}">p</pluck>`),
+        voice,
+      )
+    const upper = ['above', 'below', 'above', 'above'].map((side) =>
+      pluck('G', side, '1'),
+    )
+    const lower = ['below', 'above', 'below', 'below'].map((side) =>
+      pluck('E', side, '2'),
+    )
+    const { score, report } = importMusicXml(
+      document(
+        'Guitar',
+        PLAIN_ATTRIBUTES + upper.join('') + BACK_A_MEASURE + lower.join(''),
+      ),
+      'id',
+    )
+    const sides = (voice: number) =>
+      notesAt(score, 0, voice)?.map(([note]) => note?.pluckSide)
+    assert.deepEqual(sides(0), [undefined, 'below', undefined, undefined])
+    assert.deepEqual(sides(1), [undefined, 'above', undefined, undefined])
+    assert.deepEqual(report.items, [])
+  })
+
   test('a recorder part takes none, and the report says so', () => {
     const notes =
       quarter('C', technical('<fingering>1</fingering>')) +

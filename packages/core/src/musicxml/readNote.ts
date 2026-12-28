@@ -1,20 +1,24 @@
 // Reads one `note` element into the measure being read.
 
-import {
-  fingersOf,
-  PLUCKING_FINGERS,
-  type Articulation,
-  type Duration,
-  type Event,
-  type Note,
-  type Pitch,
-  type Tuplet,
+import type {
+  Articulation,
+  Duration,
+  Event,
+  Note,
+  Pitch,
+  Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
 import { midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
 import { readDynamics } from './readDirection.ts'
+import {
+  readFermata,
+  readFingers,
+  readNeckPosition,
+  READ_WITH_THE_NOTE,
+} from './readPlaying.ts'
 import {
   moveTo,
   staffIndex,
@@ -291,62 +295,6 @@ function readPitchedNote(
   return note
 }
 
-function technicalMarks(element: XmlElement): XmlElement[] {
-  return childrenNamed(element, 'notations')
-    .flatMap((notation) => childrenNamed(notation, 'technical'))
-    .flatMap((technical) => technical.children)
-}
-
-// The fingers a note is played with. A note has one finger here, so one
-// to change to, or to use instead, is left out. A piano's keeps the side
-// the file prints it on until `assembleStaves` knows its hand's own.
-function readFingers(
-  { part, index }: MeasureReader,
-  element: XmlElement,
-  note: Note,
-): void {
-  const { reporter, instrument } = part
-  const marks = technicalMarks(element)
-  const fingers = fingersOf(instrument)
-  for (const mark of marks.filter(({ name }) => name === 'fingering')) {
-    const finger = fingers.find((one) => String(one) === mark.text.trim())
-    const isSecond =
-      note.finger !== undefined ||
-      mark.attributes['substitution'] === 'yes' ||
-      mark.attributes['alternate'] === 'yes'
-    if (fingers.length === 0) {
-      reporter.dropped(
-        'Fingerings on a part that is no piano’s or guitar’s',
-        index,
-      )
-    } else if (finger === undefined || isSecond) {
-      reporter.dropped(
-        'Finger changes, and fingerings that are no one finger of the hand',
-        index,
-      )
-    } else {
-      note.finger = finger
-      const side = mark.attributes['placement']
-      if (instrument === 'piano' && (side === 'above' || side === 'below')) {
-        note.fingerSide = side
-      }
-    }
-  }
-  for (const mark of marks.filter(({ name }) => name === 'pluck')) {
-    const pluck = PLUCKING_FINGERS.find((one) => one === mark.text.trim())
-    if (instrument !== 'guitar') {
-      reporter.dropped('Plucking fingers on a part that is no guitar’s', index)
-    } else if (!pluck || note.pluck) {
-      reporter.dropped(
-        'Plucking fingers other than one of p, i, m, and a',
-        index,
-      )
-    } else {
-      note.pluck = pluck
-    }
-  }
-}
-
 // The pitch a note sounds at, or undefined when it has none that an
 // instrument can play.
 function readSoundingPitch(
@@ -356,19 +304,6 @@ function readSoundingPitch(
   const pitchElement = child(element, 'pitch')
   const written = pitchElement && readPitch(pitchElement)
   return written && transposePitch(written, part.transposition)
-}
-
-function readNeckPosition(element: XmlElement): {
-  string: number | undefined
-  fret: number | undefined
-} {
-  const marks = technicalMarks(element)
-  const last = (name: string) =>
-    marks
-      .filter((mark) => mark.name === name)
-      .map((mark) => toNumber(mark.text))
-      .findLast((number) => number !== undefined)
-  return { string: last('string'), fret: last('fret') }
 }
 
 // Slurs are paired by their number, in the order of the file: a slur that
@@ -413,8 +348,6 @@ function trackSlurs(
 }
 
 const READ_ELSEWHERE = ['tied', 'slur', 'tuplet']
-// What `readPitchedNote` reads of how a note is played.
-const READ_WITH_THE_NOTE = ['string', 'fret', 'fingering', 'pluck']
 
 function readNotations(
   reader: MeasureReader,
@@ -456,30 +389,6 @@ function readNotations(
     } else {
       drop(notation)
     }
-  }
-}
-
-// A fermata on a note, a chord, or a rest. It keeps the side the file
-// prints it on until `assembleStaves` knows its voice's own. The model has
-// the one sign, so an angled or a square one becomes it.
-function readFermata(
-  { part, index }: MeasureReader,
-  fermata: XmlElement,
-  event: Event,
-): void {
-  const side = fermata.attributes['type'] === 'inverted' ? 'below' : 'above'
-  if (event.fermata) {
-    // The notes of a chord may each say the same fermata again.
-    if (event.fermataSide !== side) {
-      part.reporter.dropped('Second fermatas on one note', index)
-    }
-    return
-  }
-  event.fermata = true
-  event.fermataSide = side
-  const shape = fermata.text.trim()
-  if (shape !== '' && shape !== 'normal') {
-    part.reporter.changed('Fermatas of other shapes, now plain ones', index)
   }
 }
 

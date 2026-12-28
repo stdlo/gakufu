@@ -285,7 +285,16 @@ test("a piano's fingers go when the part becomes a recorder's or a guitar's, and
   const guitar = writeEvents(tune('guitar', 3), start, [
     {
       duration: quarter,
-      notes: [{ step: 'G', alter: 0, octave: 3, finger: 0, pluck: 'i' }],
+      notes: [
+        {
+          step: 'G',
+          alter: 0,
+          octave: 3,
+          finger: 0,
+          pluck: 'i',
+          pluckSide: 'below',
+        },
+      ],
     },
   ]).score
   assert.deepEqual(firstNote(setInstrument(guitar, 0, 'piano')), {

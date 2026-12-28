@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
+import { produce } from 'immer'
 import {
   eventAt,
   exportMusicXml,
@@ -385,6 +386,11 @@ describe('fingerings and fermatas survive export and import', () => {
     score = setFinger(score, second, 0, 3)
     score = setPluck(score, { ...FIRST, event: 2 }, 0, 'm')
     score = toggleFermata(score, [second])
+    // The thumb's letter stands under its note, away from the fingers'.
+    score = produce(score, (draft) => {
+      const [note] = eventAt(draft, FIRST).notes
+      if (note) note.pluckSide = 'below'
+    })
     const again = importMusicXml(exportMusicXml(score), score.id)
     assert.deepEqual(again.score, score)
     assert.deepEqual(again.report.items, [])

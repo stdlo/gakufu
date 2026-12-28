@@ -73,6 +73,7 @@ export function setInstrument(
       delete note.finger
       delete note.fingerSide
       delete note.pluck
+      delete note.pluckSide
     }
     changed.instrument = instrument
     delete changed.tuning

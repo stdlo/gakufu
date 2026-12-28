@@ -49,6 +49,9 @@ export type Note = Pitch & {
   fingerSide?: Side
   // Guitar only.
   pluck?: PluckingFinger
+  // The side its plucking finger's letter is printed on when that is not its
+  // voice's own.
+  pluckSide?: Side
 }
 
 export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
@@ -207,8 +210,8 @@ export function fingerSide(
 }
 
 // Where a guitar note's plucking finger is printed.
-export function pluckSide(voice: number): Side {
-  return voiceSide(voice)
+export function pluckSide(note: Note, voice: number): Side {
+  return note.pluckSide ?? voiceSide(voice)
 }
 
 // Where an event's fermata is printed.
@@ -229,6 +232,7 @@ export function unfingered(note: Note): Note {
   delete plain.finger
   delete plain.fingerSide
   delete plain.pluck
+  delete plain.pluckSide
   return plain
 }
 

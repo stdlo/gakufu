@@ -315,6 +315,13 @@ test('taking a finger off takes the side it was printed on with it', () => {
     eventAt(setFinger(crossing, FIRST, 0, undefined), FIRST).notes,
     [{ step: 'C', alter: 0, octave: 4 }],
   )
+  const thumbUnder = chord('guitar', [
+    { step: 'C', alter: 0, octave: 4, pluck: 'p', pluckSide: 'below' },
+  ])
+  assert.deepEqual(
+    eventAt(setPluck(thumbUnder, FIRST, 0, undefined), FIRST).notes,
+    [{ step: 'C', alter: 0, octave: 4 }],
+  )
 })
 
 test('a note takes only the fingers its instrument has', () => {
@@ -435,6 +442,7 @@ test('a guitar note moved to another pitch loses its fret and the finger that fr
       fret: 0,
       finger: 0,
       pluck: 'p',
+      pluckSide: 'below',
     },
     {
       step: 'E',
@@ -447,7 +455,7 @@ test('a guitar note moved to another pitch loses its fret and the finger that fr
     },
   ])
   const moved = [
-    { step: 'B', alter: 0, octave: 2, pluck: 'p' },
+    { step: 'B', alter: 0, octave: 2, pluck: 'p', pluckSide: 'below' },
     { step: 'F', alter: 1, octave: 3, pluck: 'i' },
   ]
   const tone = { steps: 1, semitones: 2 }
