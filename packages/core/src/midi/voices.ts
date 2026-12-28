@@ -1,4 +1,4 @@
-// Sorts the notes of a staff into its two voices. In one voice, each chord
+// Sorts the notes of a staff into its voices. In one voice, each chord
 // starts and ends as one, and none overlaps the next.
 
 import type { PlacedNote } from './grid.ts'
@@ -88,4 +88,21 @@ export function inTwoVoices(
   }
   finish()
   return [upper, lower]
+}
+
+// The notes of a staff as one voice. Those that start together are one
+// chord, as long as the longest of them, and a chord still sounding when
+// the next one starts ends there.
+export function inOneVoice(notes: PlacedNote[]): Chord[] {
+  const chords = [...Map.groupBy(notes, ({ start }) => start)]
+    .toSorted(([a], [b]) => a - b)
+    .map(([start, together]) => ({
+      start,
+      end: Math.max(...together.map(({ end }) => end)),
+      midis: together.map(({ midi }) => midi).toSorted((a, b) => a - b),
+    }))
+  return chords.map((chord, index) => ({
+    ...chord,
+    end: Math.min(chord.end, chords[index + 1]?.start ?? chord.end),
+  }))
 }

@@ -38,7 +38,7 @@ const MOST_STAFF_MEASURES = 50_000
 
 // The model has no octave below C0, which is note 12 but is written as a B
 // sharp in some keys.
-const LOWEST_MIDI = 13
+export const LOWEST_MIDI = 13
 
 // The file with every place in the model's ticks instead of its own, and
 // only the notes the model has.
