@@ -158,7 +158,7 @@ function playedOrder(measures: MeasureMeta[]): number[] {
 }
 
 // Every voice of every staff and part in a measure.
-function voicesIn(score: Score, measure: number): Voice[] {
+function allVoices(score: Score, measure: number): Voice[] {
   return score.parts.flatMap((part) =>
     part.staves.flatMap((staff) => staff.measures[measure]?.voices ?? []),
   )
@@ -168,7 +168,7 @@ function voicesIn(score: Score, measure: number): Voice[] {
 // still being written are played without a gap. One with no events at all
 // lasts what its time signature says.
 function playedTicks(score: Score, measure: number): number {
-  const longest = voicesIn(score, measure)
+  const longest = allVoices(score, measure)
     .map(voiceTicks)
     .reduce((most, ticks) => Math.max(most, ticks), 0)
   return longest > 0
@@ -178,7 +178,7 @@ function playedTicks(score: Score, measure: number): number {
 
 // Fermatas at the same time in several voices or staves hold it once.
 function holdsIn(score: Score, measure: number, end: number): Hold[] {
-  const voices = voicesIn(score, measure)
+  const voices = allVoices(score, measure)
   const starts = voices.flatMap(eventStarts)
   const held = voices.flatMap((voice) => {
     const own = eventStarts(voice)
