@@ -22,6 +22,14 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
   useEffect(() => {
     if (!open) return
     box.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
+    // A press anywhere else closes the menu, wherever the focus is.
+    const pressOutside = (event: PointerEvent) => {
+      const isInside =
+        event.target instanceof Node && box.current?.contains(event.target)
+      if (!isInside) close()
+    }
+    document.addEventListener('pointerdown', pressOutside)
+    return () => document.removeEventListener('pointerdown', pressOutside)
   }, [open])
 
   function close() {
@@ -63,7 +71,14 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
       ref={box}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close()
+        // The focus going to something else on the page closes the menu.
+        // A blur to nowhere does not: Safari gives a tapped button no
+        // focus, so a tap on one of the menu's own items looks like that,
+        // and closing here would take the item away before its click.
+        const next = event.relatedTarget
+        if (next instanceof Node && !event.currentTarget.contains(next)) {
+          close()
+        }
       }}
     >
       <button
