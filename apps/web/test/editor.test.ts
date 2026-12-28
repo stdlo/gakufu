@@ -1371,6 +1371,16 @@ test('R around measures with endings keeps the end sign at the first, and off ta
   assert.deepEqual(repeats(keyed(around, 'r')), none)
 })
 
+test('R off a repeat that starts in a second ending leaves that ending to its first', () => {
+  const made = keyed(measuresTaken(ode(), 2), '1')
+  const next = keyed(measuresTaken(made, 3), 'r')
+  assert.equal(repeats(next)[0], '. 1:| |:2:| . . . .')
+  assert.deepEqual(repeats(keyed(next, 'r')), repeats(made))
+  const longer = keyed(measuresTaken(made, 3, 4), 'r')
+  assert.equal(repeats(longer)[0], '. 1:| |:2 .:| . . .')
+  assert.deepEqual(repeats(keyed(longer, 'r')), repeats(made))
+})
+
 test('2 moves where the second ending starts and ends, and leaves the first its own', () => {
   const made = keyed(measuresTaken(ode(), 3, 4), '1')
   const shorter = keyed(measuresTaken(made, 4), '2')

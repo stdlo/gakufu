@@ -231,9 +231,15 @@ function endSignPlace(
 }
 
 // Takes off every sign and ending of the repeat from one measure to the
-// other, and the endings that follow it.
+// other, and the endings that follow it. An ending it starts in stays, as it
+// is the last of the repeat before.
 function withoutRepeat(score: Score, first: number, end: number): Score {
   const { measures } = score
+  const { ending } = measures[first] ?? {}
+  let own = first
+  if (measures[first - 1]?.repeatEnd && ending) {
+    while (measures[own]?.ending?.join() === ending.join()) own += 1
+  }
   let last = end
   while (measures[last + 1]?.ending && !measures[last + 1]?.repeatStart) {
     last += 1
@@ -241,7 +247,7 @@ function withoutRepeat(score: Score, first: number, end: number): Score {
   const unsigned = setMeasureMeta(score, first, { repeatStart: false })
   return setEndings(
     setEndSigns(unsigned, first, last, false),
-    first,
+    own,
     last,
     undefined,
   )
