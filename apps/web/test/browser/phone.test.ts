@@ -494,7 +494,9 @@ for (const width of [390, 360]) {
     const { page, errors } = await openApp(width)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
-    await press(page, 'Edit', 'Fingering', 'Notes')
+    await press(page, 'Speed, 100%')
+    await assertUsable(page, 'Speed')
+    await press(page, 'Close', 'Edit', 'Fingering', 'Notes')
     await assertUsable(page, 'Writing notes')
     await press(page, 'Fingering', 'Transpose')
     await assertUsable(page, 'Transpose')
@@ -852,6 +854,51 @@ test('on the narrowest phones nothing slides sideways, and the keys are as wide 
   assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
   assert.deepEqual(errors, [])
 })
+
+// The tools of the top bar that are shown, by their left edge and name, and
+// how many rows they stand in.
+function topBar(page: Page) {
+  return page.locator('.bar.top').evaluate((bar) => {
+    const shown = [...bar.querySelectorAll<HTMLElement>('a, button')]
+      .filter((tool) => tool.checkVisibility())
+      .map((tool) => ({ tool, box: tool.getBoundingClientRect() }))
+    return {
+      tools: shown.map(
+        ({ tool, box }) =>
+          `${Math.round(box.left)} ${tool.ariaLabel ?? tool.textContent?.trim()}`,
+      ),
+      rows: new Set(shown.map(({ box }) => Math.round(box.bottom / 10))).size,
+    }
+  })
+}
+
+for (const width of [390, 360, 320]) {
+  test(`the speed is a button of the top bar's one row, which opens its slider, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Ode to Joy')
+    const slider = page.getByRole('slider', { name: 'Playback speed' })
+    assert.equal(await slider.count(), 0)
+    const viewing = await topBar(page)
+    assert.equal(viewing.rows, 1)
+    await press(page, 'Speed, 100%')
+    await slider.fill('0.7')
+    await assertUsable(page, 'Speed')
+    await press(page, 'Close')
+    await slider.waitFor({ state: 'hidden' })
+    assert.equal(
+      await page
+        .getByRole('button', { name: 'Speed, 70%', exact: true })
+        .textContent(),
+      '70%',
+    )
+    // Every tool has its place while editing too.
+    await press(page, 'Speed, 70%')
+    await slider.fill('1')
+    await press(page, 'Close', 'Edit')
+    assert.deepEqual(await topBar(page), viewing)
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('words are typed under the last note of a line without the page sliding', async () => {
   const { page, errors } = await openApp()

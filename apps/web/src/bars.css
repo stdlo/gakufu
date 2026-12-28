@@ -378,6 +378,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A phone's button for it, which phone.css shows in its place. */
+.speed-opener {
+  display: none;
+}
+
 /* The keys under the score, which only a touch screen has: phone.css
    shows them. */
 .bar.touch {

@@ -7,7 +7,7 @@
   }
 
   .score-name span,
-  .bar.top .speed span {
+  .bar.top > .speed span {
     display: none;
   }
 
@@ -141,6 +141,14 @@
   }
 }
 
+/* Seven tools are as many as the top bar has room for on the narrowest
+   phones. Options is in the command list. */
+@media screen and (pointer: coarse) and (max-width: 351px) {
+  .bar.top > [popovertarget='options'] {
+    display: none;
+  }
+}
+
 /* Eight keys in a row this narrow would be thinner than a finger, so they
    stand in two rows of four. */
 @media screen and (pointer: coarse) and (max-width: 351px) {
@@ -187,13 +195,13 @@
 
 /* A phone held upright. */
 @media screen and (max-width: 520px) {
-  /* The bar's first row stays the same while viewing and editing, so its
-     buttons stay put. Under it is the speed while viewing, and the
-     editing bar otherwise. The title is on the page just below. */
+  /* The bar is one row, the same while viewing and editing, so its buttons
+     stay put and share the room there is. The speed is a button that opens
+     the slider. The title is on the page just below. */
   .bar.top {
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    padding: var(--space-6);
+    justify-content: space-between;
+    gap: 0;
+    padding: var(--space-6) var(--space-2);
   }
 
   .bar.top .score-name {
@@ -201,22 +209,23 @@
     clip-path: inset(50%);
   }
 
-  .bar.top .speed {
+  .bar.top > .speed {
     display: none;
   }
 
-  .bar.top.viewing .speed {
-    display: flex;
-    order: 1;
-    flex: 1 0 100%;
-    padding: 0 var(--space-6);
+  .bar.top > .speed-opener {
+    display: inline-flex;
+    padding: 0;
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
   }
 
-  .bar.top.viewing .speed span {
-    display: inline;
+  /* The heading over it says what it is. */
+  #speed .speed span {
+    display: none;
   }
 
-  .bar.top.viewing .speed input {
+  #speed .speed input {
     flex: 1;
   }
 

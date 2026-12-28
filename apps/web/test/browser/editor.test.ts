@@ -1163,7 +1163,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     await newRecorderScore(page, title)
     places.push(
       await page
-        .locator('.bar.top :is(button, input)')
+        .locator('.bar.top :is(button, input):visible')
         .evaluateAll((all) =>
           all.map((one) => one.getBoundingClientRect().left),
         ),
@@ -1665,7 +1665,7 @@ test('the speed slider says how fast the score will play', async () => {
   const speed = page.getByRole('slider', { name: 'Playback speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
-  await page.getByText('60%', { exact: true }).waitFor()
+  await page.locator('.bar.top output').getByText('60%').waitFor()
   assert.equal(await speed.getAttribute('aria-valuetext'), '60%')
   // With the slider still holding the keyboard, the score's keys work.
   await speed.focus()

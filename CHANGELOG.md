@@ -142,3 +142,4 @@
 - Jumps: segno, coda, To Coda, Fine, D.C., and D.S. with al Fine or al Coda are set on a measure, typed as `dc al fine`, files keep them, and playing follows them.
 - The `:` line takes a dynamic, as `mf`.
 - When showing the page fails, it says so with a button to reload, and the score is saved as it was left, where the page went blank.
+- On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too.

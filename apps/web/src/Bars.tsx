@@ -45,90 +45,120 @@ export function TopBar(props: {
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
+  const changeSpeed = (chosen: number) => {
+    setSpeedShown(chosen)
+    setSpeed(chosen)
+  }
   return (
-    <header className={viewing ? 'bar top viewing' : 'bar top'}>
-      <a
-        className="tool"
-        href="#/"
-        aria-label="Back to the library"
-        title="Library"
-      >
-        <Icon name="back" />
-      </a>
-      <div className="score-name">
-        <h1 title={title}>{title}</h1>
-        {composer && <span>{composer}</span>}
-      </div>
-      <div className="segmented" role="group" aria-label="Viewing or editing">
-        <button
-          aria-pressed={viewing}
-          title={hint(commandById('view'))}
-          onPointerDown={keepFocus}
-          onClick={() => run(commandById('view'))}
+    <>
+      <header className="bar top">
+        <a
+          className="tool"
+          href="#/"
+          aria-label="Back to the library"
+          title="Library"
         >
-          <Icon name="eye" />
-          <span>View</span>
-        </button>
-        <button
-          aria-pressed={!viewing}
-          title={hint(commandById('edit'))}
-          onPointerDown={keepFocus}
-          onClick={() => viewing && run(commandById('edit'))}
-        >
-          <Icon name="pencil" />
-          <span>Edit</span>
-        </button>
-      </div>
-      <Tool
-        id="play"
-        run={run}
-        icon={props.playing ? 'pause' : 'play'}
-        label={props.playing ? 'Pause' : 'Play'}
-      />
-      <label className="speed" title="How fast the score plays">
-        <span>Speed</span>
-        <input
-          type="range"
-          aria-label="Playback speed"
-          min="0.4"
-          max="1.5"
-          step="0.05"
-          value={speed}
-          aria-valuetext={`${Math.round(speed * 100)}%`}
-          onChange={(event) => {
-            const chosen = Number(event.target.value)
-            setSpeedShown(chosen)
-            setSpeed(chosen)
-          }}
-          // The keyboard goes back to the score once a speed is picked.
-          onPointerUp={(event) => event.currentTarget.blur()}
+          <Icon name="back" />
+        </a>
+        <div className="score-name">
+          <h1 title={title}>{title}</h1>
+          {composer && <span>{composer}</span>}
+        </div>
+        <div className="segmented" role="group" aria-label="Viewing or editing">
+          <button
+            aria-pressed={viewing}
+            title={hint(commandById('view'))}
+            onPointerDown={keepFocus}
+            onClick={() => run(commandById('view'))}
+          >
+            <Icon name="eye" />
+            <span>View</span>
+          </button>
+          <button
+            aria-pressed={!viewing}
+            title={hint(commandById('edit'))}
+            onPointerDown={keepFocus}
+            onClick={() => viewing && run(commandById('edit'))}
+          >
+            <Icon name="pencil" />
+            <span>Edit</span>
+          </button>
+        </div>
+        <Tool
+          id="play"
+          run={run}
+          icon={props.playing ? 'pause' : 'play'}
+          label={props.playing ? 'Pause' : 'Play'}
         />
-        <output aria-live="off">{Math.round(speed * 100)}%</output>
-      </label>
-      <Tool
-        id="panel"
-        run={run}
-        icon="panel"
-        text="Fingering"
-        pressed={props.sidePanel}
+        <SpeedSlider speed={speed} onSpeed={changeSpeed} />
+        <Opener
+          popover="speed"
+          className="tool speed-opener"
+          label={`Speed, ${percent(speed)}`}
+          title="How fast the score plays"
+          onPointerDown={keepFocus}
+        >
+          {percent(speed)}
+        </Opener>
+        <Tool
+          id="panel"
+          run={run}
+          icon="panel"
+          text="Fingering"
+          pressed={props.sidePanel}
+        />
+        <Opener
+          popover="options"
+          className="tool"
+          label="Options"
+          title={hint(commandById('options'))}
+          onPointerDown={keepFocus}
+        >
+          <Icon name="sliders" />
+        </Opener>
+        <Tool
+          id="palette"
+          run={run}
+          icon="search"
+          text="Commands"
+          opened={props.listing}
+        />
+      </header>
+      <Popover id="speed" title="Speed">
+        <SpeedSlider speed={speed} onSpeed={changeSpeed} />
+      </Popover>
+    </>
+  )
+}
+
+function percent(speed: number): string {
+  return `${Math.round(speed * 100)}%`
+}
+
+// The playback's speed, which stands in the bar where that has room, and on
+// a phone in what a button there opens.
+function SpeedSlider(props: {
+  speed: number
+  onSpeed: (speed: number) => void
+}) {
+  const { speed, onSpeed } = props
+  return (
+    <label className="speed" title="How fast the score plays">
+      <span>Speed</span>
+      <input
+        type="range"
+        aria-label="Playback speed"
+        min="0.4"
+        max="1.5"
+        step="0.05"
+        value={speed}
+        aria-valuetext={percent(speed)}
+        onChange={(event) => onSpeed(Number(event.target.value))}
+        // The keyboard goes back to the score once a speed is picked.
+        onPointerUp={(event) => event.currentTarget.blur()}
       />
-      <Opener
-        popover="options"
-        className="tool"
-        label="Options"
-        title={hint(commandById('options'))}
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sliders" />
-      </Opener>
-      <Tool
-        id="palette"
-        run={run}
-        icon="search"
-        text="Commands"
-        opened={props.listing}
-      />
-    </header>
+      <output aria-live="off">{percent(speed)}</output>
+    </label>
   )
 }
 
