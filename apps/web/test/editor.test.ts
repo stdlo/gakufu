@@ -651,6 +651,20 @@ test('the key hints are made from the same commands as the keys', () => {
     'J K change staff',
     'Space plays from the selected note',
   ])
+  // In Normal the ways into the other modes come first, and Escape, which
+  // does nothing there, is not among them.
+  const normal = hintsIn(at('normal'))
+  assert.deepEqual(normal.slice(0, 8), [
+    'N writes notes',
+    '# fingers',
+    'W lyrics',
+    'Q chord symbols',
+    'M measures',
+    '1 to 7 the length',
+    '? every key',
+    ': a typed line',
+  ])
+  assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
   assert.deepEqual(hintsIn(at('notes')).slice(0, 5), [
     'A to G a note',
     'O stacks notes into a chord',
@@ -673,17 +687,25 @@ test('a key that runs nothing in a mode says so, and where it does', () => {
   const told = (mode: ModeName, key: string) =>
     unboundNotice(press(key), at(mode))
   assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
-  assert.equal(told('normal', 'x'), 'X does nothing in Normal.')
+  assert.equal(told('normal', 'z'), 'Z does nothing in Normal.')
   assert.equal(
     told('view', 'Backspace'),
     'Viewing only: press Edit, or E, to change it.',
   )
-  assert.equal(told('view', 'x'), 'X does nothing in View.')
+  assert.equal(told('view', 'z'), 'Z does nothing in View.')
   // Escape is pressed to be sure, and a key that types nothing is the
   // browser's own.
   assert.equal(told('normal', 'Escape'), undefined)
   assert.equal(told('normal', 'F5'), undefined)
   assert.equal(told('normal', 'Shift'), undefined)
+  // Tab goes from button to button, though it is a key of the text boxes.
+  for (const mode of ['view', 'normal', 'notes', 'fingers'] as const) {
+    assert.equal(told(mode, 'Tab'), undefined)
+    assert.equal(
+      unboundNotice(press('Tab', { shift: true }), at(mode)),
+      undefined,
+    )
+  }
 })
 
 test('a triplet goes in as a group whose rests the next letters fill', () => {
@@ -2297,6 +2319,16 @@ test('Shift+U puts a fermata on the note just written, on the selected notes, an
   assert.deepEqual(
     [held(both, eventOf(1, 0)), held(both, eventOf(1, 3)), held(both, lower)],
     [true, true, true],
+  )
+})
+
+test('the signs some keyboards type only over a letter have a second key', () => {
+  assert.deepEqual(keyed(ode(), 'End').selection, single(eventOf(15, 0)))
+  assert.deepEqual(keyed(ode(), 'End', 'Home').selection, single(eventOf(0, 0)))
+  const crossed = keyed(fiveNotes(), '#', 'x', '1')
+  assert.equal(
+    eventAt(crossed.score, eventOf(0, 0)).notes[0]?.fingerSide,
+    'below',
   )
 })
 

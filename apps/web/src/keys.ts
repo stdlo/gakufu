@@ -4,7 +4,7 @@
 
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import { MODE_WORD, VIEW_ONLY } from './editor.ts'
+import { MODE_WORD, VIEW_ONLY, type ModeName } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
 import {
   commandOn,
@@ -45,6 +45,24 @@ function rank({ command }: LiveKeys): number {
   return isOwn(command) ? 0 : 1
 }
 
+function isModeName(id: string): id is ModeName {
+  return id in MODE_WORD
+}
+
+// The commands the key hints say, in their order: where the editor is, the
+// mode's own first, and in Normal the ways into the other modes before
+// them, since that is where they are gone to from. The mode that is on is
+// gone to already.
+function hinted(where: Where): LiveKeys[] {
+  const rows = keysIn(where).filter(
+    ({ command }) => command.hint && command.id !== where.mode,
+  )
+  if (where.mode !== 'normal') return rows
+  const isWayIn = ({ command: { id } }: LiveKeys) =>
+    id !== undefined && isModeName(id)
+  return [...rows.filter(isWayIn), ...rows.filter((row) => !isWayIn(row))]
+}
+
 // The key a hint names a command by: a single character before a longer
 // name, since the hints are read at a glance.
 function hintKey(keys: string[]): string {
@@ -56,9 +74,8 @@ function hintKey(keys: string[]): string {
 // has a hint. Commands that follow one another with the same hint share
 // it: a few as 'H L', a run of them as 'A to G'.
 export function hintsIn(where: Where): string[] {
-  const hinted = keysIn(where).filter(({ command }) => command.hint)
   const hints: { keys: string[]; words: string | undefined }[] = []
-  for (const { command, keys } of hinted) {
+  for (const { command, keys } of hinted(where)) {
     const last = hints.at(-1)
     if (last && last.words === command.hint) last.keys.push(hintKey(keys))
     else hints.push({ keys: [hintKey(keys)], words: command.hint })
@@ -72,14 +89,15 @@ export function hintsIn(where: Where): string[] {
 
 // What a key press that runs no command is told: where its key does work,
 // or that it does nothing in this mode. Nothing for Escape, which is
-// pressed to be sure of the mode, and for a key that types no character,
-// which is the browser's or nobody's.
+// pressed to be sure of the mode, for Tab, which goes from button to button
+// in the browser, and for a key that types no character and is no
+// command's, which is the browser's or nobody's.
 export function unboundNotice(
   event: KeyPress,
   where: Where,
 ): string | undefined {
   const key = keyOf(event)
-  if (key === 'Escape') return undefined
+  if (key === 'Escape' || event.key === 'Tab') return undefined
   // Of several meanings, the one in Normal is the one to be told.
   const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
   const elsewhere =

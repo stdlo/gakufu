@@ -197,6 +197,8 @@ export const NOTE_COMMANDS: Command[] = [
     in: 'any',
     title: 'First measure',
     key: '^',
+    // On some keyboards ^ waits for a letter to stand on.
+    alsoKey: 'Home',
     hint: 'go to the first and the last measure',
     edit: (e) => goToMeasure(e, 0),
   },
@@ -204,6 +206,7 @@ export const NOTE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Last measure',
     key: '$',
+    alsoKey: 'End',
     hint: 'go to the first and the last measure',
     edit: (e) => goToMeasure(e, e.score.measures.length - 1),
   },

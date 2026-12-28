@@ -88,8 +88,8 @@
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
 - `Y` redoes, as `U` undoes.
 - `Shift+U` puts a fermata on the selected notes, or takes it off.
-- `^` and `$` go to the first and the last measure.
-- `:` opens a line to type a key, a time, a clef, a tempo, a note's fingers, or the title on, which says what `Enter` will do as it is typed.
+- `^` and `$`, or `Home` and `End`, go to the first and the last measure.
+- `:` opens a line to type a key, a time, a clef, a tempo, a note's fingers, or the title on, which says what `Enter` will do as it is typed, or why it can't.
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
 - `O` stacks notes into a chord only in Notes mode, and stacking ends when the mode is left.
 - A click on another note while typing lyrics or a chord symbol moves the box there.

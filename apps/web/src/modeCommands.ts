@@ -151,6 +151,9 @@ export const MODE_COMMANDS: Command[] = [
     on: 'piano',
     title: 'The next number on the other side of the staff: on or off',
     key: '~',
+    // On some keyboards ~ waits for a letter to stand on. X is for the
+    // hand that crosses.
+    alsoKey: 'X',
     hint: 'the other side',
     edit: toggleOtherSide,
   },
