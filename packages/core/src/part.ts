@@ -29,8 +29,8 @@ const HIGHEST_OCTAVE = 9
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
 // octave below a plain treble clef, a soprano recorder an octave above.
-// A piano part gains an empty lower staff, and gives its lower staff up
-// only when nothing is written there. A recorder or guitar part is not
+// A piano part gains an empty lower staff, and gives up the staff that has
+// nothing written on it, when one has not. A recorder or guitar part is not
 // written in the bass clef, and a part whose staff changes clef along
 // the way has no one octave to move by, so both are refused.
 export function setInstrument(
@@ -41,25 +41,25 @@ export function setInstrument(
   const part = score.parts[partIndex]
   if (!part) throw new RangeError(`No part ${partIndex}`)
   if (part.instrument === instrument) return score
-  const [upper, ...lower] = part.staves
+  const inUse = part.staves.filter((staff) => !staff.measures.every(isEmpty))
+  const music = inUse[0] ?? part.staves[0]
   const [home] = HOME_CLEFS[instrument]
-  if (!upper || !home) throw new RangeError(`Part ${partIndex} has no staff`)
+  if (!music || !home) throw new RangeError(`Part ${partIndex} has no staff`)
   if (instrument !== 'piano') {
-    const isInUse = lower.some((staff) => !staff.measures.every(isEmpty))
-    if (isInUse) return 'lower staff is in use'
-    if (upper.measures.some(({ clef }) => clef === 'bass')) return 'bass clef'
+    if (inUse.length > 1) return 'lower staff is in use'
+    if (music.measures.some(({ clef }) => clef === 'bass')) return 'bass clef'
   }
   const moves = new Set(
-    upper.measures.map(({ clef }) =>
+    music.measures.map(({ clef }) =>
       clef === 'bass' ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[clef],
     ),
   )
   const [octaves = 0] = moves
   if (moves.size > 1) return 'clef changes'
-  if (!staysInRange(upper, octaves)) return 'out of range'
+  if (!staysInRange(music, octaves)) return 'out of range'
   return produce(score, (draft) => {
     const changed = draft.parts[partIndex]
-    const staff = changed?.staves[0]
+    const staff = changed?.staves[part.staves.indexOf(music)]
     if (!changed || !staff) return
     moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
     for (const note of notesOf(staff)) {

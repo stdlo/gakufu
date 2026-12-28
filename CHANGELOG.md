@@ -97,7 +97,8 @@
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
 - `O` stacks notes into a chord only in Notes mode, and stacking ends when the mode is left.
 - A click on another note while typing lyrics or a chord symbol moves the box there.
-- A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part.
+- A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part. A part is a piano's when its name or its instrument is a keyboard's, or when it has no name and a piano's MIDI program.
+- A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.
 - A pasted chord sheet no longer plays the list of chords under "Chords:" or sings the words inside a ChordPro tab, reads a key such as "A (shapes G)", and keeps a verse without chords that stands before a tab.
 - Deleting or adding measures in a repeat keeps its signs and endings whole: a sign on a deleted measure moves to the nearest one left, a measure added among the endings is under one, and what is left is played in the order it was.
 - Repeat signs and endings are put on measures with `R`, `1`, and `2` in Measures only, which keep to what print has; the four older commands for a lone sign or ending are gone, and `R` takes a third ending off too.

@@ -39,10 +39,9 @@ export const INSTRUMENT_NAMES: Record<Instrument, RegExp> = {
 }
 export const ALTO_RECORDER_NAME = /\b(alto|treble) recorder/i
 
-// Names of keyboards other than the piano, and of what sounds one note at a
-// time, whose files often leave the program at the piano's.
+// Names of keyboards, and of what sounds one note at a time.
 const KEYBOARD_NAME =
-  /pian|klavier|keyboard|harpsichord|cembalo|clavi|celesta|harmonium|\borg(an|el|ue)\b|flügel/i
+  /pian|\bpno\b|klavier|clavier|clavi|keyboard|\bkbd?\b|tastiera|teclado|synth|harpsichord|cembalo|clavecin|spinet|celesta|harmonium|flügel(?!horn)|\borg(an|ans|ano|el|ue)\b|órgano/i
 const ONE_LINE_NAME =
   /recorder|blockfl|flute|flöte|oboe|clarinet|klarinet|bassoon|horn|trumpet|trombone|tuba|sax|violin|viola|cello|voice|vocal|singer|soprano|\balto\b|\btenor\b/i
 
@@ -74,15 +73,20 @@ function isPianoProgram(program: XmlElement): boolean {
   return number !== undefined && number >= 1 && number <= 8
 }
 
-// Whether a part says it is a keyboard's: by its names, or else by the
-// sound it asks for, or else by its MIDI program.
+// Whether a part says it is a keyboard's: by its names, the part's own
+// first, or else by the sound it asks for. A name of both, such as
+// "Piano/Voice", is a keyboard's: whoever plays it has a hand's fingerings to
+// keep. A MIDI program counts only where nothing has a name, since programs
+// leave the piano's on parts of every kind.
 function saysKeyboard(
   names: string[],
   description: XmlElement | undefined,
   clefs: XmlElement[],
 ): boolean {
-  if (names.some((name) => ONE_LINE_NAME.test(name))) return false
-  if (names.some((name) => KEYBOARD_NAME.test(name))) return true
+  for (const name of names) {
+    if (KEYBOARD_NAME.test(name)) return true
+    if (ONE_LINE_NAME.test(name)) return false
+  }
   if (!description) return false
   const sound = descendants(description, 'instrument-sound').find(
     ({ text }) => text.trim() !== '',
@@ -90,9 +94,22 @@ function saysKeyboard(
   if (sound) return sound.text.trim().startsWith('keyboard.')
   // Drums have programs of their own, the first of which is no piano.
   return (
+    names.every((name) => name.trim() === '') &&
     clefs.every((clef) => childText(clef, 'sign') !== 'percussion') &&
     descendants(description, 'midi-program').some(isPianoProgram)
   )
+}
+
+// The clef a part starts in, when it gives one before its first note.
+function startingClef(part: XmlElement): Clef | undefined {
+  const [first] = childrenNamed(part, 'measure')
+  const children = first?.children ?? []
+  const note = children.findIndex(({ name }) => name === 'note')
+  const clef = children
+    .slice(0, note === -1 ? undefined : note)
+    .flatMap((element) => childrenNamed(element, 'clef'))
+    .at(-1)
+  return clef && readClef(clef, 0).clef
 }
 
 // Tab lines are counted from the bottom, where the lowest string is.
@@ -179,8 +196,7 @@ export function setUpPart(
     !isGuitar &&
     staffNumbers.length === 1 &&
     saysKeyboard(names, description, clefs)
-  const isLeftHand =
-    isOneHand && clefs[0] !== undefined && readClef(clefs[0], 0).clef === 'bass'
+  const isLeftHand = isOneHand && startingClef(part) === 'bass'
   if (staffNumbers.length === MAX_STAVES || isOneHand) instrument = 'piano'
   const shownName = partName.replace(/\s+/g, ' ') || 'without a name'
   if (isOneHand) {

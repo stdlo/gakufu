@@ -129,6 +129,32 @@ test('a piano part with anything written on its lower staff keeps both staves', 
   assert.equal(setInstrument(marked, 0, 'guitar'), 'lower staff is in use')
 })
 
+test('a piano part with music on its lower staff alone is changed by that staff', () => {
+  const leftHand = { part: 0, staff: 1, measure: 0 }
+  const low = writeEvents(
+    newScore({
+      id: 'test',
+      title: 'Left hand',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+    { ...leftHand, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'G', alter: 0, octave: 3 }],
+      },
+    ],
+  ).score
+  assert.equal(setInstrument(low, 0, 'guitar'), 'bass clef')
+  const treble = setClef(low, leftHand, 'treble')
+  const guitar = changed(treble, 'guitar')
+  assert.deepEqual(firstRead(guitar), ['treble8vb', 'G2'])
+  assert.equal(guitar.parts[0]?.staves.length, 1)
+})
+
 test('a part in the bass clef does not become a recorder or guitar part', () => {
   const low = setClef(
     tune('piano', 3),

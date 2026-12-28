@@ -292,13 +292,51 @@ describe('importing a part with one staff', () => {
     ])
   })
 
-  test('a keyboard is known by its name, its sound, or its MIDI program', () => {
-    assert.equal(instrumentOf(importPart('Harpsichord')), 'piano')
+  test('a keyboard is known by its name or its sound, and a part with no name by its MIDI program', () => {
+    for (const name of [
+      'Harpsichord',
+      'Pno.',
+      'Orgue',
+      'Piano/Voice',
+      'Vocal + Piano',
+    ]) {
+      assert.equal(instrumentOf(importPart(name)), 'piano', name)
+    }
     assert.equal(
       instrumentOf(importPart('Study', sound('keyboard.organ'))),
       'piano',
     )
-    assert.equal(instrumentOf(importPart('Study', program(1))), 'piano')
+    assert.equal(instrumentOf(importPart('', program(1))), 'piano')
+  })
+
+  test('a part named for anything else is a recorder part, whatever its program', () => {
+    for (const name of [
+      'Bass',
+      'Choir',
+      'Harp',
+      'Fl.',
+      'Vln.',
+      'Melody',
+      'Flügelhorn',
+    ]) {
+      assert.equal(instrumentOf(importPart(name, program(1))), 'recorder', name)
+    }
+  })
+
+  test('a bass clef that comes later does not make a left hand', () => {
+    const clef =
+      '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
+    const plain = PLAIN_ATTRIBUTES.replace(/<clef>.*<\/clef>/, '')
+    assert.notEqual(plain, PLAIN_ATTRIBUTES)
+    const { score } = importMusicXml(
+      document('Piano', plain + FOUR_NOTES, clef + FOUR_NOTES),
+      'id',
+    )
+    assert.deepEqual(voicesAt(score, 0, 0), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(
+      score.parts[0]?.staves[0]?.measures.map((measure) => measure.clef),
+      ['treble', 'bass'],
+    )
   })
 
   test('a wind or a voice is a recorder part, though its program is a piano’s', () => {
