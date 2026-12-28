@@ -57,3 +57,17 @@ test('the position waits until playback begins', () => {
   const anchor: Anchor = { position: 4, time: 10, tempoScale: 1 }
   assert.equal(positionAt(anchor, 9), 4)
 })
+
+test('playing from inside a pedal picks up the notes it still holds', () => {
+  const note: PerformedNote = {
+    start: 0,
+    length: 0.5,
+    midi: 60,
+    instrument: 'piano',
+    source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
+  }
+  const pedalled = { ...ode, notes: [{ ...note, sounds: 2 }] }
+  assert.deepEqual(heard(notesUnderWay(pedalled, 1.5)), [[60, 0]])
+  assert.deepEqual(notesUnderWay({ ...ode, notes: [note] }, 1.5), [])
+  assert.deepEqual(notesUnderWay(pedalled, 2), [])
+})

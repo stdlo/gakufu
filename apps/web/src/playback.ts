@@ -165,6 +165,7 @@ export function audition(notes: Pitch[], instrument: Instrument): void {
       source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
     })),
     measures: [],
+    pedals: [],
     length: AUDITION_SECONDS,
   })
   void start(auditions, 0)

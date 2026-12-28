@@ -13,6 +13,12 @@ export function notesStarting(
   return performance.notes.filter((n) => n.start >= from && n.start < to)
 }
 
+// Where a note stops sounding: where its key is let go, or where the pedal
+// that holds it lifts.
+export function soundingEnd(note: PerformedNote): number {
+  return note.start + (note.sounds ?? note.length)
+}
+
 // A note this close to its end is over: rounding leaves some notes ending
 // a hair after the next one starts.
 const SHORTEST_REMAINDER = 0.01
@@ -24,8 +30,7 @@ export function notesUnderWay(
   position: number,
 ): PerformedNote[] {
   return performance.notes.filter(
-    (n) =>
-      n.start < position && n.start + n.length > position + SHORTEST_REMAINDER,
+    (n) => n.start < position && soundingEnd(n) > position + SHORTEST_REMAINDER,
   )
 }
 

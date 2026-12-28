@@ -55,7 +55,18 @@ export type Note = Pitch & {
 }
 
 export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
+export const ARTICULATIONS: readonly Articulation[] = [
+  'staccato',
+  'accent',
+  'tenuto',
+  'marcato',
+]
 export type Dynamic = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'
+export const DYNAMICS: readonly Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+
+// A hairpin opens for a crescendo and closes for a diminuendo.
+export type Hairpin = 'crescendo' | 'diminuendo'
+export const HAIRPINS: readonly Hairpin[] = ['crescendo', 'diminuendo']
 
 export type Lyric = {
   verse: number
@@ -78,7 +89,26 @@ export type Event = {
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.
   fermataSide?: Side
+  // A hairpin runs from the event it starts on to the end of the next
+  // event of its voice that ends one, which may be the same event.
+  hairpinStart?: Hairpin
+  hairpinEnd?: boolean
+  // Piano only. The sustain pedal goes down as the event it starts on
+  // does, and lifts as the next event of its voice that ends it stops
+  // sounding. Where one ends and the next event starts another, the foot
+  // lifts and retakes there.
+  pedalStart?: boolean
+  pedalEnd?: boolean
 }
+
+// The marks that run from one event of a voice to another, by the fields
+// that say where each starts and ends.
+export const SPANS = [
+  { start: 'slurStart', end: 'slurEnd' },
+  { start: 'hairpinStart', end: 'hairpinEnd' },
+  { start: 'pedalStart', end: 'pedalEnd' },
+] as const
+export type SpanFields = (typeof SPANS)[number]
 
 export type Voice = { events: Event[] }
 
@@ -141,10 +171,43 @@ export type MeasureMeta = {
   // The passes through a repeat that play this measure: [1] under a first
   // ending, [2] under a second.
   ending?: number[]
+  // Words over the measure's start that say how fast to play: one that
+  // names a tempo ("Allegro"), with or without the number in `tempo`, or
+  // one that changes it ("rit.", "accel.", "a tempo").
+  tempoWords?: string
+  // The signs a jump goes to, over the measure's start: the segno, and the
+  // coda sign where the coda begins.
+  segno?: boolean
+  coda?: boolean
+  // What is printed over the measure's end: "To Coda", "Fine", and the
+  // jump back.
+  toCoda?: boolean
+  fine?: boolean
+  jump?: Jump
   // For a score recognized from a page: which measure of the recognition
   // this one was, so it can still be found on the page after measures
   // are added or removed around it.
   recognized?: number
+}
+
+// A jump back: da capo to the start, dal segno to the segno, and from
+// there to the end, to "Fine", or to "To Coda" and on from the coda sign.
+export type Jump =
+  | 'dc'
+  | 'dcAlFine'
+  | 'dcAlCoda'
+  | 'ds'
+  | 'dsAlFine'
+  | 'dsAlCoda'
+
+// Each jump as it is printed.
+export const JUMP_WORDS: Record<Jump, string> = {
+  dc: 'D.C.',
+  dcAlFine: 'D.C. al Fine',
+  dcAlCoda: 'D.C. al Coda',
+  ds: 'D.S.',
+  dsAlFine: 'D.S. al Fine',
+  dsAlCoda: 'D.S. al Coda',
 }
 
 // The slowest and the fastest tempo a score holds, in quarter notes a

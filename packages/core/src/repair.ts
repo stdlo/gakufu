@@ -1,22 +1,25 @@
-// Ties and slurs join two events, so an edit to one end can leave the
-// other end's mark joined to nothing. After an edit, those loose marks
-// are removed: a tie out of an edited event, or into one, that no longer
-// has its pitch after it, and a slur's start or end left without its
-// partner. Marks away from the edit are left as they are.
+// Ties, slurs, hairpins, and pedals join two events, so an edit to one end
+// can leave the other end's mark joined to nothing. After an edit, those
+// loose marks are removed: a tie out of an edited event, or into one, that
+// no longer has its pitch after it, and the start or end of a slur, a
+// hairpin, or a pedal left without its partner. Ties away from the edit
+// are left as they are.
 
 import { produce } from 'immer'
 import {
   eventAt,
+  SPANS,
   type Event,
   type EventRef,
   type Score,
+  type SpanFields,
   type VoiceRef,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
 import { eventStarts } from './ticks.ts'
 
 type Loose =
-  | { ref: EventRef; mark: 'slurStart' | 'slurEnd' }
+  | { ref: EventRef; mark: SpanFields['start'] | SpanFields['end'] }
   | { ref: EventRef; mark: 'tie'; note: number }
 
 // An event of a voice with where it lies in its measure.
@@ -37,20 +40,26 @@ export function eventsOf(score: Score, voice: VoiceRef): Placed[] {
   })
 }
 
-function looseSlurs(events: Placed[]): Loose[] {
+// The starts and ends of one kind of mark that have no partner in a voice.
+// A slur may end on the note the next one starts on. A hairpin or a pedal
+// lasts to the end of its last event, so one that starts and ends on the
+// same event is that event long.
+function looseEnds(events: Placed[], { start, end }: SpanFields): Loose[] {
   const loose: Loose[] = []
   let open: EventRef | undefined
+  const close = (ref: EventRef) => {
+    if (!open) loose.push({ ref, mark: end })
+    open = undefined
+  }
   for (const { ref, event } of events) {
-    if (event.slurEnd) {
-      if (!open) loose.push({ ref, mark: 'slurEnd' })
-      open = undefined
-    }
-    if (event.slurStart) {
-      if (open) loose.push({ ref: open, mark: 'slurStart' })
+    if (event[end] && start === 'slurStart') close(ref)
+    if (event[start]) {
+      if (open) loose.push({ ref: open, mark: start })
       open = ref
     }
+    if (event[end] && start !== 'slurStart') close(ref)
   }
-  if (open) loose.push({ ref: open, mark: 'slurStart' })
+  if (open) loose.push({ ref: open, mark: start })
   return loose
 }
 
@@ -90,7 +99,10 @@ export function repairVoice(
   isEdited: (placed: Placed) => boolean,
 ): Score {
   const events = eventsOf(score, voice)
-  const loose = [...looseSlurs(events), ...looseTies(score, events, isEdited)]
+  const loose = [
+    ...SPANS.flatMap((fields) => looseEnds(events, fields)),
+    ...looseTies(score, events, isEdited),
+  ]
   if (loose.length === 0) return score
   return produce(score, (draft) => {
     for (const found of loose) {

@@ -5,6 +5,7 @@ import { produce } from 'immer'
 import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
+  type Event,
   type Instrument,
   type Note,
   type Part,
@@ -77,6 +78,14 @@ export function setInstrument(
       delete note.pluck
       delete note.pluckSide
     }
+    if (instrument !== 'piano') {
+      // The sustain pedal is the piano's. Hairpins, like dynamics, are any
+      // instrument's and stay.
+      for (const event of eventsOf(staff)) {
+        delete event.pedalStart
+        delete event.pedalEnd
+      }
+    }
     changed.instrument = instrument
     delete changed.tuning
     delete changed.capo
@@ -92,6 +101,12 @@ export function setInstrument(
 
 function notesIn({ voices }: StaffMeasure): Note[] {
   return voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes))
+}
+
+function eventsOf(staff: Staff): Event[] {
+  return staff.measures.flatMap((measure) =>
+    measure.voices.flatMap((voice) => voice.events),
+  )
 }
 
 function notesOf(staff: Staff): Note[] {

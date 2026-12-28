@@ -190,11 +190,15 @@ export function startVoice(
     midi: number
     start: number
     end: number
+    // How loud it is beside music with no dynamic, which is 1 and what a
+    // note that does not say is played at.
+    level?: number
     // How a slur joins the note to its neighbours, when one does.
     slur?: { fromBefore: boolean; toNext: boolean }
   },
 ): Voice {
   const { tone, releaseSeconds, breathSeconds } = TIMBRES[note.instrument]
+  const { level = 1 } = note
   const { sources, output } = tone(
     context,
     frequencyOf(note.midi),
@@ -202,8 +206,8 @@ export function startVoice(
     !note.slur?.fromBefore,
   )
   // The release has a gain of its own, so it fades from wherever the
-  // attack or the decay has got to.
-  const release = gainNode(context, 1)
+  // attack or the decay has got to. It holds the note's loudness too.
+  const release = gainNode(context, level)
   output.connect(release).connect(destination)
   for (const source of sources) source.start(note.start)
 
@@ -223,7 +227,7 @@ export function startVoice(
     // fade short: the note is let go no earlier than a moment from now.
     end = Math.max(time - pause, Math.min(time, context.currentTime + SOONEST))
     release.gain.cancelScheduledValues(0)
-    release.gain.setValueAtTime(1, end)
+    release.gain.setValueAtTime(level, end)
     release.gain.linearRampToValueAtTime(0, end + fade)
     for (const source of sources) source.stop(end + fade)
   }

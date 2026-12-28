@@ -8,7 +8,7 @@ import {
   type Part,
   type Score,
 } from '../model.ts'
-import { passesThrough } from '../performance.ts'
+import { passesThrough } from '../unfold.ts'
 import {
   beatOf,
   measureTicks,

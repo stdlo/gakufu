@@ -333,3 +333,81 @@ test('a file with a finger its instrument has not, or a side with nothing to pla
     5,
   )
 })
+
+test('a pedal, a hairpin, tempo words, and every mark of a jump are saved and opened the same', () => {
+  const score = withEvent('piano', {
+    duration: HALF,
+    notes: [C4],
+    hairpinStart: 'diminuendo',
+    hairpinEnd: true,
+    pedalStart: true,
+    pedalEnd: true,
+  })
+  const marked = {
+    ...score,
+    measures: score.measures.map((meta) => ({
+      ...meta,
+      tempo: 72,
+      tempoWords: 'Andante',
+      segno: true,
+      coda: true,
+      toCoda: true,
+      fine: true,
+      jump: 'dsAlCoda' as const,
+    })),
+  }
+  assert.deepEqual(scoreFromFile(scoreToFile(marked), 'marks'), marked)
+})
+
+test('tempo words that name a tempo or change it need no number, and are kept as written', () => {
+  const plain = withEvent('recorder', { duration: HALF, notes: [C4] })
+  for (const tempoWords of ['Allegro', 'rit.', 'accel.', 'a tempo', 'Largo']) {
+    const score = {
+      ...plain,
+      measures: plain.measures.map((meta) => ({ ...meta, tempoWords })),
+    }
+    assert.deepEqual(scoreFromFile(scoreToFile(score), 'marks'), score)
+  }
+})
+
+test('a file with a pedal off a piano, a hairpin of no kind, words that say no tempo, or a jump of no kind is refused as damaged', () => {
+  const on = (instrument: Instrument) =>
+    withEvent(instrument, { duration: HALF, notes: [C4] })
+  const withMeta = (meta: object) => {
+    const score = on('piano')
+    return {
+      ...score,
+      measures: score.measures.map((one) => ({ ...one, ...meta })),
+    }
+  }
+  const damaged = [
+    broken(on('recorder'), { event: { pedalStart: true } }),
+    broken(on('guitar'), { event: { pedalEnd: true } }),
+    broken(on('piano'), { event: { pedalStart: 'down' } }),
+    broken(on('piano'), { event: { pedalEnd: 1 } }),
+    broken(on('piano'), { event: { hairpinStart: 'louder' } }),
+    broken(on('piano'), { event: { hairpinStart: true } }),
+    broken(on('piano'), { event: { hairpinEnd: 'yes' } }),
+    withMeta({ tempoWords: '' }),
+    withMeta({ tempoWords: 7 }),
+    withMeta({ tempoWords: 'Con moto' }),
+    withMeta({ tempoWords: ' Allegro' }),
+    withMeta({ tempoWords: 'Allegro '.repeat(9).trim() }),
+    withMeta({ segno: 'yes' }),
+    withMeta({ coda: 1 }),
+    withMeta({ toCoda: 'coda' }),
+    withMeta({ fine: 'yes' }),
+    withMeta({ jump: 'da capo' }),
+    withMeta({ jump: true }),
+  ]
+  for (const score of damaged) {
+    const text = JSON.stringify({ format: 'gakufu', score })
+    assert.throws(() => scoreFromFile(text, 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
+  // Words that name no tempo open when a number stands with them.
+  const numbered = withMeta({ tempoWords: 'Con moto', tempo: 96 })
+  const text = JSON.stringify({ format: 'gakufu', score: numbered })
+  assert.equal(scoreFromFile(text, 'id').measures[0]?.tempoWords, 'Con moto')
+})

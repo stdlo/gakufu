@@ -15,12 +15,15 @@ import {
   setDuration,
   setFinger,
   setFingerSide,
+  setInstrument,
   setLyric,
   setPluck,
   shiftSteps,
   tiedChain,
   toggleArticulation,
   toggleFermata,
+  toggleHairpin,
+  togglePedal,
   toggleSlur,
   toggleTie,
   transposeEvents,
@@ -520,4 +523,149 @@ test('a note cut by a barline is fingered on its first piece and held on its las
     notes: C_AND_E,
     fermata: true,
   })
+})
+
+// Five quarter notes for an instrument: four in one measure and one in
+// the next.
+function fiveQuarters(instrument: Instrument): Score {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument,
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = {
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: [{ step: 'C' as const, alter: 0 as const, octave: 4 }],
+  }
+  return writeEvents(empty, { ...FIRST, tick: 0 }, Array(5).fill(quarter)).score
+}
+
+// Where the hairpins and pedals of a staff's first voice start and end:
+// for each event of the two measures '<' or '>' where a hairpin starts,
+// 'P' where the pedal goes down, and ')' or '^' after it where one ends.
+function runs(score: Score): string {
+  return [0, 1]
+    .flatMap((measure) => voiceAt(score, { ...FIRST, measure }).events)
+    .map(
+      (event) =>
+        (event.hairpinStart === 'crescendo' ? '<' : '') +
+        (event.hairpinStart === 'diminuendo' ? '>' : '') +
+        (event.pedalStart ? 'P' : '') +
+        '.' +
+        (event.hairpinEnd ? ')' : '') +
+        (event.pedalEnd ? '^' : ''),
+    )
+    .join(' ')
+}
+
+const SECOND = { ...FIRST, event: 1 }
+const THIRD = { ...FIRST, event: 2 }
+const FOURTH = { ...FIRST, event: 3 }
+const FIFTH = { ...FIRST, measure: 1, event: 0 }
+
+test('a hairpin goes under the events from one to another, across the barline, and comes off the same way', () => {
+  const score = toggleHairpin(
+    fiveQuarters('recorder'),
+    SECOND,
+    FIFTH,
+    'crescendo',
+  )
+  assert.equal(runs(score), '. <. . . .) . .')
+  assert.equal(
+    runs(toggleHairpin(score, SECOND, FIFTH, 'crescendo')),
+    '. . . . . . .',
+  )
+})
+
+test('a hairpin of the other kind over the same events takes the place of the first', () => {
+  const louder = toggleHairpin(
+    fiveQuarters('recorder'),
+    FIRST,
+    THIRD,
+    'crescendo',
+  )
+  assert.equal(
+    runs(toggleHairpin(louder, FIRST, THIRD, 'diminuendo')),
+    '>. . .) . . . .',
+  )
+})
+
+test('a hairpin put where another lies cuts it short on both sides', () => {
+  const long = toggleHairpin(
+    fiveQuarters('recorder'),
+    FIRST,
+    FIFTH,
+    'crescendo',
+  )
+  assert.equal(
+    runs(toggleHairpin(long, SECOND, THIRD, 'diminuendo')),
+    '<.) >. .) <. .) . .',
+  )
+})
+
+test('a pedal that starts on the event after another ends is a lift and retake', () => {
+  const first = togglePedal(fiveQuarters('piano'), FIRST, SECOND)
+  assert.equal(runs(first), 'P. .^ . . . . .')
+  assert.equal(runs(togglePedal(first, THIRD, FIFTH)), 'P. .^ P. . .^ . .')
+})
+
+test('a pedal put where one is already down lifts it there and takes it again', () => {
+  const long = togglePedal(fiveQuarters('piano'), FIRST, FOURTH)
+  assert.equal(runs(togglePedal(long, THIRD, THIRD)), 'P. .^ P.^ P.^ . . .')
+})
+
+test('a pedal on one event comes off again, and no other instrument takes one', () => {
+  const pedalled = togglePedal(fiveQuarters('piano'), SECOND, SECOND)
+  assert.equal(runs(pedalled), '. P.^ . . . . .')
+  assert.equal(runs(togglePedal(pedalled, SECOND, SECOND)), '. . . . . . .')
+  for (const instrument of ['recorder', 'guitar'] as const) {
+    assert.throws(() => togglePedal(fiveQuarters(instrument), FIRST, SECOND), {
+      message: `A ${instrument} has no sustain pedal`,
+    })
+  }
+})
+
+test('a deleted event takes the hairpin and the pedal that started or ended on it', () => {
+  const marked = togglePedal(
+    toggleHairpin(fiveQuarters('piano'), FIRST, SECOND, 'crescendo'),
+    THIRD,
+    FOURTH,
+  )
+  assert.equal(runs(marked), '<. .) P. .^ . . .')
+  assert.equal(runs(deleteEvents(marked, [SECOND, THIRD])), '. . . . . . .')
+})
+
+test('a note cut by a barline starts its hairpin and pedal on its first piece and ends them on its last', () => {
+  const marked = togglePedal(
+    toggleHairpin(fiveQuarters('piano'), FOURTH, FOURTH, 'diminuendo'),
+    FOURTH,
+    FOURTH,
+  )
+  const score = setDuration(marked, FOURTH, { base: 'half', dots: 0 })
+  assert.equal(runs(score), '. . . >P. .)^ . .')
+})
+
+test('a transposed score keeps its hairpins and pedals where they were', () => {
+  const marked = togglePedal(
+    toggleHairpin(fiveQuarters('piano'), FIRST, THIRD, 'crescendo'),
+    SECOND,
+    FIFTH,
+  )
+  const moved = transposeScoreBy(marked, 2)
+  assert.deepEqual(pitches(moved, 0), ['D4', 'D4', 'D4', 'D4'])
+  assert.equal(runs(moved), '<. P. .) . .^ . .')
+})
+
+test('a piano part that becomes a recorder keeps its hairpins and loses its pedal', () => {
+  const marked = togglePedal(
+    toggleHairpin(fiveQuarters('piano'), FIRST, THIRD, 'crescendo'),
+    SECOND,
+    FIFTH,
+  )
+  const recorder = setInstrument(marked, 0, 'recorder')
+  assert.ok(typeof recorder !== 'string')
+  assert.equal(runs(recorder), '<. . .) . . . .')
 })

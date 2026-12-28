@@ -3,8 +3,12 @@
 // is for other programs; this is for Gakufu.
 
 import {
+  ARTICULATIONS,
+  DYNAMICS,
   FASTEST_TEMPO,
   fingersOf,
+  HAIRPINS,
+  JUMP_WORDS,
   PLUCKING_FINGERS,
   SCHEMA_VERSION,
   SIDES,
@@ -19,6 +23,7 @@ import {
   type StaffMeasure,
 } from './model.ts'
 import { STEPS } from './pitch.ts'
+import { areTempoWords } from './tempoWords.ts'
 import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 
 // Thrown when a file is not a score Gakufu can open. Its message is for
@@ -84,8 +89,7 @@ const MOST = {
 
 const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
 const CLEFS = ['treble', 'bass', 'treble8vb', 'treble8va']
-const ARTICULATIONS = ['staccato', 'accent', 'tenuto', 'marcato']
-const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+const JUMPS = Object.keys(JUMP_WORDS)
 
 function isDuration(value: unknown): value is Duration {
   if (!isObject(value)) return false
@@ -137,6 +141,7 @@ function isNote(value: unknown, instrument: Instrument): value is Note {
 function isEvent(value: unknown, instrument: Instrument): value is Event {
   if (!isObject(value)) return false
   const { notes, articulations, lyrics, fermata, fermataSide } = value
+  const { hairpinStart, pedalStart, pedalEnd } = value
   return (
     isDuration(value.duration) &&
     Array.isArray(notes) &&
@@ -160,7 +165,13 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
     isOptional(value.slurEnd, 'boolean') &&
     isOptional(fermata, 'boolean') &&
     (fermataSide === undefined ||
-      (fermata === true && isOneOf(fermataSide, SIDES)))
+      (fermata === true && isOneOf(fermataSide, SIDES))) &&
+    (hairpinStart === undefined || isOneOf(hairpinStart, HAIRPINS)) &&
+    isOptional(value.hairpinEnd, 'boolean') &&
+    // Only a piano has a sustain pedal.
+    (instrument === 'piano'
+      ? isOptional(pedalStart, 'boolean') && isOptional(pedalEnd, 'boolean')
+      : pedalStart === undefined && pedalEnd === undefined)
   )
 }
 
@@ -221,7 +232,7 @@ function isPart(value: unknown, measures: number): value is Part {
 
 function isMeasureMeta(value: unknown): value is MeasureMeta {
   if (!isObject(value)) return false
-  const { time, key, ending } = value
+  const { time, key, ending, tempo, tempoWords } = value
   return (
     isObject(time) &&
     isWithin(time.beats, 1, MOST.beats) &&
@@ -242,7 +253,18 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
       (Array.isArray(ending) &&
         ending.every((pass) => isWithin(pass, 1, MOST.ending)))) &&
     (value.recognized === undefined ||
-      isWithin(value.recognized, 0, MOST.measures))
+      isWithin(value.recognized, 0, MOST.measures)) &&
+    (tempoWords === undefined ||
+      (typeof tempoWords === 'string' &&
+        areTempoWords(
+          tempoWords,
+          typeof tempo === 'number' ? tempo : undefined,
+        ))) &&
+    isOptional(value.segno, 'boolean') &&
+    isOptional(value.coda, 'boolean') &&
+    isOptional(value.toCoda, 'boolean') &&
+    isOptional(value.fine, 'boolean') &&
+    (value.jump === undefined || isOneOf(value.jump, JUMPS))
   )
 }
 

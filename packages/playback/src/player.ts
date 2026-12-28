@@ -1,9 +1,14 @@
-import type { Performance, PerformedNote } from '@gakufu/core'
+import {
+  DEFAULT_VELOCITY,
+  type Performance,
+  type PerformedNote,
+} from '@gakufu/core'
 import { audioOutput, turnOn, type Output } from './output.ts'
 import {
   notesStarting,
   notesUnderWay,
   positionAt,
+  soundingEnd,
   timeAt,
   type Anchor,
 } from './schedule.ts'
@@ -21,7 +26,7 @@ const START_DELAY = 0.05
 // learns of it.
 const FADE_SECONDS = 0.02
 
-const NOTHING: Performance = { notes: [], measures: [], length: 0 }
+const NOTHING: Performance = { notes: [], measures: [], pedals: [], length: 0 }
 
 // One run of playback, from play to pause, stop, or the end.
 type Run = {
@@ -126,7 +131,7 @@ export class Player {
     const waiting = run.voices.filter(({ note }) => note.start >= position)
     for (const { voice } of waiting) voice.cancel()
     for (const { note, voice } of started) {
-      voice.releaseAt(timeAt(run.anchor, note.start + note.length))
+      voice.releaseAt(timeAt(run.anchor, soundingEnd(note)))
     }
     run.voices = started
     run.scheduledTo = position
@@ -143,9 +148,7 @@ export class Player {
       this.#restingPosition = 0
       return
     }
-    run.voices = run.voices.filter(
-      ({ note }) => note.start + note.length > position,
-    )
+    run.voices = run.voices.filter(({ note }) => soundingEnd(note) > position)
     const to = positionAt(run.anchor, now + LOOK_AHEAD)
     for (const note of notesStarting(this.#performance, run.scheduledTo, to)) {
       sound(run, note)
@@ -166,13 +169,21 @@ export class Player {
   }
 }
 
-// Gives a note to the audio clock. One that should have started already
+// How loud a note is beside one struck as hard as music with no dynamic
+// is: the square of how hard it is struck, which is how MIDI instruments
+// commonly answer a key's velocity.
+function levelOf(note: PerformedNote): number {
+  return ((note.velocity ?? DEFAULT_VELOCITY) / DEFAULT_VELOCITY) ** 2
+}
+
+// Gives a note to the audio clock, to sound until its key is let go or
+// the pedal that holds it lifts. One that should have started already
 // starts now, for what is left of it.
 function sound(run: Run, note: PerformedNote): void {
   const { context } = run.output
   const earliest = Math.max(context.currentTime, run.anchor.time)
   const start = Math.max(timeAt(run.anchor, note.start), earliest)
-  const end = timeAt(run.anchor, note.start + note.length)
+  const end = timeAt(run.anchor, soundingEnd(note))
   if (end <= start) return
   const { instrument, midi, slur } = note
   const voice = startVoice(context, run.mix, {
@@ -180,6 +191,7 @@ function sound(run: Run, note: PerformedNote): void {
     midi,
     start,
     end,
+    level: levelOf(note),
     ...(slur ? { slur } : {}),
   })
   run.voices.push({ note, voice })

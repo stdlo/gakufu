@@ -6,7 +6,7 @@
 // have theirs, and those past the second of a repeat left with no endings.
 
 import type { MeasureMeta } from './model.ts'
-import { sections } from './performance.ts'
+import { sections } from './unfold.ts'
 
 // Measures that follow one another, by their indexes, under one ending.
 type Ending = { passes: number[]; measures: number[] }

@@ -83,8 +83,9 @@ export function sortLowToHigh(notes: Note[]): void {
 }
 
 // Turns events into rests of the same length, each as many rests as it
-// takes for the beats to show. A tie into one of them, or a slur that
-// ended or started on one, goes with it.
+// takes for the beats to show. A tie into one of them, or a slur, a
+// hairpin, or a pedal that ended or started on one, goes with it: what is
+// deleted takes what was hung on it.
 export function deleteEvents(score: Score, refs: EventRef[]): Score {
   const rested = produce(score, (draft) => {
     for (const ref of refs) {

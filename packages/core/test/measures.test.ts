@@ -166,6 +166,32 @@ test('a tempo that goes takes the note it was counted in along', () => {
   assert.deepEqual(removed.measures[0], waltz(1).measures[0])
 })
 
+test('a deleted measure leaves its tempo words to the next one, and takes its "rit." and its jump along', () => {
+  const marked = produce(waltz(3), (draft) => {
+    Object.assign(measureMetaAt(draft, 0), { tempoWords: 'Allegro' })
+    Object.assign(measureMetaAt(draft, 1), {
+      tempoWords: 'rit.',
+      jump: 'dc',
+      segno: true,
+    })
+  })
+  assert.deepEqual(deleteMeasures(marked, 0, 1).measures[0], {
+    ...waltz(1).measures[0],
+    tempoWords: 'rit.',
+    jump: 'dc',
+    segno: true,
+  })
+  const [first, second] = deleteMeasures(marked, 1, 1).measures
+  assert.deepEqual(first, { ...waltz(1).measures[0], tempoWords: 'Allegro' })
+  assert.deepEqual(second, waltz(3).measures[2])
+  const carried = deleteMeasures(
+    setMeasureMeta(marked, 1, { tempoWords: undefined }),
+    0,
+    1,
+  )
+  assert.equal(carried.measures[0]?.tempoWords, 'Allegro')
+})
+
 test('setting the time or the key a measure already has changes nothing', () => {
   const score = waltz(2)
   assert.equal(setTime(score, 1, { beats: 3, beatType: 4 }), score)
