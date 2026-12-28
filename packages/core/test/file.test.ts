@@ -10,6 +10,10 @@ import {
   setLyric,
   setMeasureMeta,
   toggleSlur,
+  writeEvents,
+  type Event,
+  type Instrument,
+  type Score,
 } from '../src/index.ts'
 
 test('a score saved to a file opens the same, under the id it is given', () => {
@@ -179,4 +183,128 @@ test('a file with no version is damaged, not from a newer Gakufu', () => {
   assert.throws(() => scoreFromFile(text, 'id'), {
     message: 'This Gakufu file is damaged.',
   })
+})
+
+// A small piano score as the Gakufu before fingers and fermatas saved it.
+const SAVED_BEFORE =
+  '{"format":"gakufu","score":{"id":"old","schemaVersion":1,' +
+  '"title":"Saved before","parts":[{"instrument":"piano","staves":[' +
+  '{"measures":[{"clef":"treble","voices":[{"events":[{"duration":' +
+  '{"base":"half","dots":0},"notes":[{"step":"C","alter":0,"octave":4},' +
+  '{"step":"E","alter":0,"octave":4}],"lyrics":[{"verse":1,"text":"la"}],' +
+  '"articulations":["staccato"]}]}]}]},{"measures":[{"clef":"bass",' +
+  '"voices":[{"events":[{"duration":{"base":"half","dots":0},"notes":[]}]}]' +
+  '}]}]}],"measures":[{"time":{"beats":2,"beatType":4},' +
+  '"key":{"fifths":0,"mode":"major"}}]}}'
+
+test('a file saved before fingers and fermatas opens and saves as it was', () => {
+  assert.equal(scoreToFile(scoreFromFile(SAVED_BEFORE, 'old')), SAVED_BEFORE)
+})
+
+// One measure in two-four for an instrument, with this event at its start.
+function withEvent(instrument: Instrument, event: Event): Score {
+  const score = newScore({
+    id: 'marks',
+    title: 'Marks',
+    instrument,
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 1,
+  })
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  return writeEvents(score, start, [event]).score
+}
+
+const HALF = { base: 'half', dots: 0 } as const
+const C4 = { step: 'C', alter: 0, octave: 4 } as const
+const E4 = { step: 'E', alter: 0, octave: 4 } as const
+
+test("a piano's fingers, their sides, and a fermata are saved and opened the same", () => {
+  const score = withEvent('piano', {
+    duration: HALF,
+    notes: [
+      { ...C4, finger: 1 },
+      { ...E4, finger: 3, fingerSide: 'below' },
+    ],
+    fermata: true,
+    fermataSide: 'below',
+  })
+  const opened = scoreFromFile(scoreToFile(score), score.id)
+  assert.deepEqual(opened, score)
+  const [event] =
+    opened.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+  assert.deepEqual(event, {
+    duration: { base: 'half', dots: 0 },
+    notes: [
+      { step: 'C', alter: 0, octave: 4, finger: 1 },
+      { step: 'E', alter: 0, octave: 4, finger: 3, fingerSide: 'below' },
+    ],
+    fermata: true,
+    fermataSide: 'below',
+  })
+})
+
+test("a guitar's fretting and plucking fingers, and a fermata on a rest, are saved and opened the same", () => {
+  const plucked = withEvent('guitar', {
+    duration: HALF,
+    notes: [{ step: 'E', alter: 0, octave: 2, finger: 0, pluck: 'p' }],
+  })
+  assert.deepEqual(scoreFromFile(scoreToFile(plucked), plucked.id), plucked)
+  const held = withEvent('recorder', {
+    duration: HALF,
+    notes: [],
+    fermata: true,
+  })
+  assert.deepEqual(scoreFromFile(scoreToFile(held), held.id), held)
+})
+
+// A score with something added to its first event, or to that event's note,
+// that the editor would never write.
+function broken(score: Score, marks: { note?: object; event?: object }) {
+  const [part] = score.parts
+  const [staff, ...lower] = part?.staves ?? []
+  const [measure] = staff?.measures ?? []
+  const [event] = measure?.voices[0]?.events ?? []
+  const changed = {
+    ...event,
+    notes: event?.notes.map((note) => ({ ...note, ...marks.note })),
+    ...marks.event,
+  }
+  const first = { measures: [{ ...measure, voices: [{ events: [changed] }] }] }
+  return { ...score, parts: [{ ...part, staves: [first, ...lower] }] }
+}
+
+test('a file with a finger its instrument has not, or a side with nothing to place, is refused as damaged', () => {
+  const on = (instrument: Instrument) =>
+    withEvent(instrument, { duration: HALF, notes: [C4] })
+  const damaged = [
+    broken(on('piano'), { note: { finger: 0 } }),
+    broken(on('piano'), { note: { finger: 6 } }),
+    broken(on('piano'), { note: { finger: '1' } }),
+    broken(on('piano'), { note: { finger: 1, fingerSide: 'left' } }),
+    broken(on('piano'), { note: { fingerSide: 'above' } }),
+    broken(on('piano'), { note: { pluck: 'p' } }),
+    broken(on('guitar'), { note: { finger: 5 } }),
+    broken(on('guitar'), { note: { finger: 1, fingerSide: 'above' } }),
+    broken(on('guitar'), { note: { pluck: 'c' } }),
+    broken(on('recorder'), { note: { finger: 1 } }),
+    broken(on('recorder'), { note: { pluck: 'i' } }),
+    broken(on('piano'), { event: { fermata: 'yes' } }),
+    broken(on('piano'), { event: { fermataSide: 'below' } }),
+    broken(on('piano'), { event: { fermata: true, fermataSide: 'under' } }),
+  ]
+  for (const score of damaged) {
+    const text = JSON.stringify({ format: 'gakufu', score })
+    assert.throws(() => scoreFromFile(text, 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
+  // The same score with a finger its piano has opens.
+  const fingered = broken(on('piano'), { note: { finger: 5 } })
+  const text = JSON.stringify({ format: 'gakufu', score: fingered })
+  assert.equal(
+    scoreFromFile(text, 'id').parts[0]?.staves[0]?.measures[0]?.voices[0]
+      ?.events[0]?.notes[0]?.finger,
+    5,
+  )
 })

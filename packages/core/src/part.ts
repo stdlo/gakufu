@@ -67,6 +67,12 @@ export function setInstrument(
       // worked out from its tuning.
       delete note.string
       delete note.fret
+      // Fingers are the old instrument's too. A piano's five mean nothing
+      // on a recorder, which has a chart for each note, and a guitar
+      // counts its fretting fingers from the index, not the thumb.
+      delete note.finger
+      delete note.fingerSide
+      delete note.pluck
     }
     changed.instrument = instrument
     delete changed.tuning

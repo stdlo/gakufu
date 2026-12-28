@@ -149,7 +149,8 @@ export function isEmpty(measure: StaffMeasure): boolean {
         event.notes.length === 0 &&
         !event.chordSymbol &&
         !event.dynamic &&
-        !event.lyrics,
+        !event.lyrics &&
+        !event.fermata,
     ),
   )
 }

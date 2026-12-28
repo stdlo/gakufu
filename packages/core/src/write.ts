@@ -7,6 +7,7 @@ import { produce, type Draft } from 'immer'
 import {
   measureMetaAt,
   staffMeasureAt,
+  unfingered,
   type Duration,
   type Event,
   type Score,
@@ -189,7 +190,8 @@ function overwrite(
 
 // One event cut into the note values that fill a span, tied together.
 // What marks the event's start stays on its first piece, and what marks
-// its end on its last.
+// its end on its last. A note is fingered where it is struck, on the first
+// piece, and held where it ends, so a fermata goes on the last.
 export function tiedPieces(
   event: Event,
   durations: Duration[],
@@ -201,9 +203,10 @@ export function tiedPieces(
     const last = isEnd && index === durations.length - 1
     const piece: Event = {
       duration,
-      notes: event.notes.map((note) =>
-        last ? { ...note } : { ...note, tieToNext: true },
-      ),
+      notes: event.notes.map((note) => {
+        const held = first ? { ...note } : unfingered(note)
+        return last ? held : { ...held, tieToNext: true }
+      }),
     }
     if (first) {
       if (event.articulations) piece.articulations = [...event.articulations]
@@ -213,6 +216,10 @@ export function tiedPieces(
       if (event.slurStart) piece.slurStart = true
     }
     if (last && event.slurEnd) piece.slurEnd = true
+    if (last && event.fermata) {
+      piece.fermata = true
+      if (event.fermataSide) piece.fermataSide = event.fermataSide
+    }
     return piece
   })
 }

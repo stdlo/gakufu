@@ -21,11 +21,34 @@ export type NoteValue = { base: DurationBase; dots: 0 | 1 | 2 }
 export type Tuplet = { actual: number; normal: number }
 export type Duration = NoteValue & { tuplet?: Tuplet }
 
+// The finger a note is played with. On a keyboard, 1 is the thumb and 5
+// the little finger. On a guitar it is a finger of the fretting hand: 1
+// is the index finger, 4 the little finger, and 0 an open string.
+export type Finger = 0 | 1 | 2 | 3 | 4 | 5
+export const KEYBOARD_FINGERS: readonly Finger[] = [1, 2, 3, 4, 5]
+export const FRETTING_FINGERS: readonly Finger[] = [0, 1, 2, 3, 4]
+
+// The finger of a guitarist's other hand that plucks a note: the thumb
+// (pulgar), the index, the middle, and the ring finger (anular).
+export type PluckingFinger = 'p' | 'i' | 'm' | 'a'
+export const PLUCKING_FINGERS: readonly PluckingFinger[] = ['p', 'i', 'm', 'a']
+
+// Over or under the staff.
+export type Side = 'above' | 'below'
+export const SIDES: readonly Side[] = ['above', 'below']
+
 export type Note = Pitch & {
   tieToNext?: boolean
   // A guitar note's place on the neck: string 1 is the highest.
   string?: number
   fret?: number
+  // A piano's or a guitar's note only: a recorder's fingering is a chart.
+  finger?: Finger
+  // Piano: the side its finger's number is printed on when that is not
+  // its hand's own, as for a hand that crosses to the other staff.
+  fingerSide?: Side
+  // Guitar only.
+  pluck?: PluckingFinger
 }
 
 export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
@@ -48,6 +71,10 @@ export type Event = {
   lyrics?: Lyric[]
   slurStart?: boolean
   slurEnd?: boolean
+  // A hold: the note or rest lasts as long as the player likes.
+  fermata?: boolean
+  // The side it is printed on when that is not its voice's own.
+  fermataSide?: Side
 }
 
 export type Voice = { events: Event[] }
@@ -122,6 +149,12 @@ export type MeasureRef = { part: number; staff: number; measure: number }
 export type VoiceRef = MeasureRef & { voice: number }
 export type EventRef = VoiceRef & { event: number }
 
+export function partAt(score: Score, part: number): Part {
+  const found = score.parts[part]
+  if (!found) throw new RangeError(`No part ${part}`)
+  return found
+}
+
 export function staffMeasureAt(score: Score, ref: MeasureRef): StaffMeasure {
   const measure =
     score.parts[ref.part]?.staves[ref.staff]?.measures[ref.measure]
@@ -148,6 +181,50 @@ export function eventAt(score: Score, ref: EventRef): Event {
     throw new RangeError(`No event ${ref.event} in measure ${ref.measure}`)
   }
   return event
+}
+
+// The side of the staff a mark of a voice is printed on unless it says
+// otherwise: over the notes, and under those of a second voice.
+function voiceSide(voice: number): Side {
+  return voice === 0 ? 'above' : 'below'
+}
+
+// Where a piano note's finger is printed. A staff's one voice is a hand: the
+// upper staff's numbers stand over it and the lower staff's under it. Two
+// voices on a staff keep to their own sides.
+export function fingerSide(
+  note: Note,
+  place: { staff: number; voice: number; voices: number },
+): Side {
+  if (note.fingerSide) return note.fingerSide
+  if (place.voices > 1) return voiceSide(place.voice)
+  return place.staff === 0 ? 'above' : 'below'
+}
+
+// Where a guitar note's plucking finger is printed.
+export function pluckSide(voice: number): Side {
+  return voiceSide(voice)
+}
+
+// Where an event's fermata is printed.
+export function fermataSide(event: Event, voice: number): Side {
+  return event.fermataSide ?? voiceSide(voice)
+}
+
+// The fingers a note of an instrument's part can be given. A recorder's
+// fingering is a chart of its holes, so its notes take none.
+export function fingersOf(instrument: Instrument): readonly Finger[] {
+  if (instrument === 'piano') return KEYBOARD_FINGERS
+  return instrument === 'guitar' ? FRETTING_FINGERS : []
+}
+
+// A note without the fingers that play it.
+export function unfingered(note: Note): Note {
+  const plain = { ...note }
+  delete plain.finger
+  delete plain.fingerSide
+  delete plain.pluck
+  return plain
 }
 
 export function measureMetaAt(score: Score, measure: number): MeasureMeta {

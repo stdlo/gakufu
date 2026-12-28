@@ -3,9 +3,13 @@
 // is for other programs; this is for Gakufu.
 
 import {
+  fingersOf,
+  PLUCKING_FINGERS,
   SCHEMA_VERSION,
+  SIDES,
   type Duration,
   type Event,
+  type Instrument,
   type MeasureMeta,
   type Note,
   type Part,
@@ -77,6 +81,7 @@ const MOST = {
   tupletNotes: 64,
 }
 
+const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
 const CLEFS = ['treble', 'bass', 'treble8vb', 'treble8va']
 const ARTICULATIONS = ['staccato', 'accent', 'tenuto', 'marcato']
 const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
@@ -97,7 +102,22 @@ function isDuration(value: unknown): value is Duration {
   )
 }
 
-function isNote(value: unknown): value is Note {
+// Whether a note's fingers are ones its instrument has. Only a piano's
+// finger has a side to be printed on, and only a guitar's note is plucked.
+function hasOwnFingers(note: Json, instrument: Instrument): boolean {
+  const { finger, fingerSide, pluck } = note
+  return (
+    (finger === undefined || isOneOf(finger, fingersOf(instrument))) &&
+    (fingerSide === undefined ||
+      (instrument === 'piano' &&
+        finger !== undefined &&
+        isOneOf(fingerSide, SIDES))) &&
+    (pluck === undefined ||
+      (instrument === 'guitar' && isOneOf(pluck, PLUCKING_FINGERS)))
+  )
+}
+
+function isNote(value: unknown, instrument: Instrument): value is Note {
   return (
     isObject(value) &&
     isOneOf(value.step, STEPS) &&
@@ -105,18 +125,19 @@ function isNote(value: unknown): value is Note {
     isWithin(value.octave, 0, 9) &&
     isOptional(value.tieToNext, 'boolean') &&
     (value.string === undefined || isWithin(value.string, 1, MOST.strings)) &&
-    (value.fret === undefined || isWithin(value.fret, 0, MOST.fret))
+    (value.fret === undefined || isWithin(value.fret, 0, MOST.fret)) &&
+    hasOwnFingers(value, instrument)
   )
 }
 
-function isEvent(value: unknown): value is Event {
+function isEvent(value: unknown, instrument: Instrument): value is Event {
   if (!isObject(value)) return false
-  const { notes, articulations, lyrics } = value
+  const { notes, articulations, lyrics, fermata, fermataSide } = value
   return (
     isDuration(value.duration) &&
     Array.isArray(notes) &&
     notes.length <= MOST.notes &&
-    notes.every(isNote) &&
+    notes.every((note) => isNote(note, instrument)) &&
     (articulations === undefined ||
       (Array.isArray(articulations) &&
         articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&
@@ -132,13 +153,19 @@ function isEvent(value: unknown): value is Event {
             isOptional(lyric.hyphenAfter, 'boolean'),
         ))) &&
     isOptional(value.slurStart, 'boolean') &&
-    isOptional(value.slurEnd, 'boolean')
+    isOptional(value.slurEnd, 'boolean') &&
+    isOptional(fermata, 'boolean') &&
+    (fermataSide === undefined ||
+      (fermata === true && isOneOf(fermataSide, SIDES)))
   )
 }
 
 // A staff's measure with one or two voices, the first of which is never
 // empty: the editor always leaves rests there.
-function isStaffMeasure(value: unknown): value is StaffMeasure {
+function isStaffMeasure(
+  value: unknown,
+  instrument: Instrument,
+): value is StaffMeasure {
   if (!isObject(value) || !Array.isArray(value.voices)) return false
   const [first] = value.voices
   return (
@@ -149,7 +176,7 @@ function isStaffMeasure(value: unknown): value is StaffMeasure {
         isObject(voice) &&
         Array.isArray(voice.events) &&
         voice.events.length <= MOST.events &&
-        voice.events.every(isEvent),
+        voice.events.every((event) => isEvent(event, instrument)),
     ) &&
     isObject(first) &&
     Array.isArray(first.events) &&
@@ -160,9 +187,9 @@ function isStaffMeasure(value: unknown): value is StaffMeasure {
 // A part whose every staff has one measure for each of the score's.
 function isPart(value: unknown, measures: number): value is Part {
   if (!isObject(value)) return false
-  const { staves, tuning, recorder } = value
+  const { instrument, staves, tuning, recorder } = value
   return (
-    isOneOf(value.instrument, ['piano', 'recorder', 'guitar']) &&
+    isOneOf(instrument, INSTRUMENTS) &&
     Array.isArray(staves) &&
     isWithin(staves.length, 1, MOST.staves) &&
     staves.every(
@@ -170,7 +197,7 @@ function isPart(value: unknown, measures: number): value is Part {
         isObject(staff) &&
         Array.isArray(staff.measures) &&
         staff.measures.length === measures &&
-        staff.measures.every(isStaffMeasure),
+        staff.measures.every((measure) => isStaffMeasure(measure, instrument)),
     ) &&
     (tuning === undefined ||
       (Array.isArray(tuning) &&

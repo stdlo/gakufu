@@ -13,10 +13,13 @@ import {
   previousEvent,
   setChordSymbol,
   setDuration,
+  setFinger,
   setLyric,
+  setPluck,
   shiftSteps,
   tiedChain,
   toggleArticulation,
+  toggleFermata,
   toggleSlur,
   toggleTie,
   transposeEvents,
@@ -25,6 +28,8 @@ import {
   voiceAt,
   writeEvents,
   type EventRef,
+  type Instrument,
+  type Note,
   type Score,
 } from '../src/index.ts'
 
@@ -263,4 +268,232 @@ test('a slur across a place where a measure is deleted goes with it', () => {
   const slurred = toggleSlur(melody(), from, to)
   const score = deleteMeasures(slurred, 1, 1)
   assert.equal(eventAt(score, from).slurStart, undefined)
+})
+
+// Two measures in four-four for an instrument: a half note chord of these
+// notes, then rests.
+function chord(instrument: Instrument, notes: Note[]): Score {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument,
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  return writeEvents(empty, { ...FIRST, tick: 0 }, [
+    { duration: { base: 'half', dots: 0 }, notes },
+  ]).score
+}
+
+const C_AND_E: Note[] = [
+  { step: 'C', alter: 0, octave: 4 },
+  { step: 'E', alter: 0, octave: 4 },
+]
+
+test('a finger is set on one note of a chord, changed, and taken off', () => {
+  const thumb = setFinger(chord('piano', C_AND_E), FIRST, 0, 1)
+  const both = setFinger(thumb, FIRST, 1, 3)
+  assert.deepEqual(eventAt(both, FIRST).notes, [
+    { step: 'C', alter: 0, octave: 4, finger: 1 },
+    { step: 'E', alter: 0, octave: 4, finger: 3 },
+  ])
+  const changed = setFinger(both, FIRST, 1, 2)
+  assert.equal(eventAt(changed, FIRST).notes[1]?.finger, 2)
+  const cleared = setFinger(changed, FIRST, 0, undefined)
+  assert.deepEqual(eventAt(cleared, FIRST).notes, [
+    { step: 'C', alter: 0, octave: 4 },
+    { step: 'E', alter: 0, octave: 4, finger: 2 },
+  ])
+})
+
+test('taking a finger off takes the side it was printed on with it', () => {
+  const crossing = chord('piano', [
+    { step: 'C', alter: 0, octave: 4, finger: 2, fingerSide: 'below' },
+  ])
+  assert.deepEqual(
+    eventAt(setFinger(crossing, FIRST, 0, undefined), FIRST).notes,
+    [{ step: 'C', alter: 0, octave: 4 }],
+  )
+})
+
+test('a note takes only the fingers its instrument has', () => {
+  assert.throws(() => setFinger(chord('piano', C_AND_E), FIRST, 0, 0), {
+    name: 'RangeError',
+    message: 'A piano note has no finger 0',
+  })
+  assert.throws(() => setFinger(chord('guitar', C_AND_E), FIRST, 0, 5), {
+    name: 'RangeError',
+    message: 'A guitar note has no finger 5',
+  })
+  assert.throws(() => setFinger(chord('recorder', C_AND_E), FIRST, 0, 1), {
+    name: 'RangeError',
+    message: 'A recorder note has no finger 1',
+  })
+  assert.throws(() => setPluck(chord('piano', C_AND_E), FIRST, 0, 'p'), {
+    name: 'RangeError',
+    message: 'A piano note is not plucked',
+  })
+  assert.throws(() => setFinger(chord('piano', C_AND_E), FIRST, 2, 1), {
+    name: 'RangeError',
+    message: 'The event has no note 2',
+  })
+})
+
+test("a guitar note takes a fretting finger, an open string's 0, and a plucking finger", () => {
+  const open = setFinger(chord('guitar', C_AND_E), FIRST, 0, 0)
+  const plucked = setPluck(setPluck(open, FIRST, 0, 'p'), FIRST, 1, 'i')
+  assert.deepEqual(eventAt(plucked, FIRST).notes, [
+    { step: 'C', alter: 0, octave: 4, finger: 0, pluck: 'p' },
+    { step: 'E', alter: 0, octave: 4, pluck: 'i' },
+  ])
+  assert.deepEqual(
+    eventAt(setPluck(plucked, FIRST, 0, undefined), FIRST).notes,
+    [
+      { step: 'C', alter: 0, octave: 4, finger: 0 },
+      { step: 'E', alter: 0, octave: 4, pluck: 'i' },
+    ],
+  )
+})
+
+test('a fermata goes on notes and rests alike, and comes off when all have one', () => {
+  const rest: EventRef = { ...FIRST, event: 1 }
+  const held = toggleFermata(chord('piano', C_AND_E), [FIRST])
+  assert.equal(eventAt(held, FIRST).fermata, true)
+  const both = toggleFermata(held, [FIRST, rest])
+  assert.deepEqual(
+    [eventAt(both, FIRST).fermata, eventAt(both, rest).fermata],
+    [true, true],
+  )
+  const neither = toggleFermata(both, [FIRST, rest])
+  assert.deepEqual(
+    eventAt(neither, FIRST),
+    eventAt(chord('piano', C_AND_E), FIRST),
+  )
+  assert.deepEqual(eventAt(neither, rest), {
+    duration: { base: 'half', dots: 0 },
+    notes: [],
+  })
+})
+
+test('a fermata that comes off takes the side it was printed on with it', () => {
+  const start = { ...FIRST, tick: 0 }
+  const under = writeEvents(chord('piano', C_AND_E), start, [
+    {
+      duration: { base: 'half', dots: 0 },
+      notes: C_AND_E,
+      fermata: true,
+      fermataSide: 'below',
+    },
+  ]).score
+  assert.deepEqual(eventAt(toggleFermata(under, [FIRST]), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: C_AND_E,
+  })
+})
+
+test('a transposed piano note keeps its finger and its side, and the event its fermata', () => {
+  const fingered = toggleFermata(
+    chord('piano', [
+      { step: 'C', alter: 0, octave: 4, finger: 1 },
+      { step: 'E', alter: 0, octave: 4, finger: 3, fingerSide: 'below' },
+    ]),
+    [FIRST],
+  )
+  const expected = {
+    duration: { base: 'half', dots: 0 },
+    notes: [
+      { step: 'D', alter: 0, octave: 4, finger: 1 },
+      { step: 'F', alter: 1, octave: 4, finger: 3, fingerSide: 'below' },
+    ],
+    fermata: true,
+  }
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeScore(fingered, tone), FIRST), expected)
+  assert.deepEqual(eventAt(transposeScoreBy(fingered, 2), FIRST), expected)
+  assert.deepEqual(
+    eventAt(transposeEvents(fingered, [FIRST], tone), FIRST),
+    expected,
+  )
+  assert.deepEqual(eventAt(shiftSteps(fingered, [FIRST], 1), FIRST).notes, [
+    { step: 'D', alter: 0, octave: 4, finger: 1 },
+    { step: 'F', alter: 0, octave: 4, finger: 3, fingerSide: 'below' },
+  ])
+  assert.deepEqual(eventAt(alterNotes(fingered, [FIRST], 1), FIRST).notes, [
+    { step: 'C', alter: 1, octave: 4, finger: 1 },
+    { step: 'E', alter: 1, octave: 4, finger: 3, fingerSide: 'below' },
+  ])
+})
+
+test('a guitar note moved to another pitch loses its fret and the finger that fretted it, and keeps the finger that plucks it', () => {
+  const fretted = chord('guitar', [
+    {
+      step: 'A',
+      alter: 0,
+      octave: 2,
+      string: 5,
+      fret: 0,
+      finger: 0,
+      pluck: 'p',
+    },
+    {
+      step: 'E',
+      alter: 0,
+      octave: 3,
+      string: 4,
+      fret: 2,
+      finger: 2,
+      pluck: 'i',
+    },
+  ])
+  const moved = [
+    { step: 'B', alter: 0, octave: 2, pluck: 'p' },
+    { step: 'F', alter: 1, octave: 3, pluck: 'i' },
+  ]
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeScore(fretted, tone), FIRST).notes, moved)
+  assert.deepEqual(
+    eventAt(transposeEvents(fretted, [FIRST], tone), FIRST).notes,
+    moved,
+  )
+})
+
+test('a deleted event leaves a rest with no finger and no fermata', () => {
+  const held = toggleFermata(setFinger(chord('piano', C_AND_E), FIRST, 0, 1), [
+    FIRST,
+  ])
+  assert.deepEqual(eventAt(deleteEvents(held, [FIRST]), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: [],
+  })
+})
+
+test('a note cut by a barline is fingered on its first piece and held on its last', () => {
+  const held = toggleFermata(setFinger(chord('piano', C_AND_E), FIRST, 0, 1), [
+    FIRST,
+  ])
+  const late = writeEvents(held, { ...FIRST, tick: 0 }, [
+    { duration: { base: 'half', dots: 0 }, notes: [] },
+    eventAt(held, FIRST),
+  ]).score
+  const long = setDuration(
+    late,
+    { ...FIRST, event: 1 },
+    {
+      base: 'whole',
+      dots: 0,
+    },
+  )
+  assert.deepEqual(eventAt(long, { ...FIRST, event: 1 }), {
+    duration: { base: 'half', dots: 0 },
+    notes: [
+      { step: 'C', alter: 0, octave: 4, finger: 1, tieToNext: true },
+      { step: 'E', alter: 0, octave: 4, tieToNext: true },
+    ],
+  })
+  assert.deepEqual(eventAt(long, { ...FIRST, measure: 1 }), {
+    duration: { base: 'half', dots: 0 },
+    notes: C_AND_E,
+    fermata: true,
+  })
 })

@@ -4,16 +4,21 @@
 import { produce, type Draft } from 'immer'
 import {
   eventAt,
+  fingersOf,
   measureMetaAt,
+  partAt,
   voiceAt,
   type Articulation,
   type Duration,
   type Dynamic,
   type Event,
   type EventRef,
+  type Finger,
+  type Instrument,
   type KeySignature,
   type Note,
   type Pitch,
+  type PluckingFinger,
   type Score,
 } from './model.ts'
 import { cursorAt, nextEvent } from './navigate.ts'
@@ -53,10 +58,17 @@ function repitchEvents(
 }
 
 // A note at a new pitch. Its place on the guitar's neck no longer holds,
-// so it goes.
-function repitched(note: Note, pitch: Pitch): Note {
+// so it goes, and the finger that fretted it there goes with it. The
+// finger that plucks it stays, and so does a piano's: a hand keeps its
+// shape where the music moves, and the few fingers that change with the
+// new keys are for whoever moved it to mend.
+function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   const moved: Note = { ...pitch }
   if (note.tieToNext) moved.tieToNext = true
+  if (note.pluck) moved.pluck = note.pluck
+  if (instrument === 'guitar' || note.finger === undefined) return moved
+  moved.finger = note.finger
+  if (note.fingerSide) moved.fingerSide = note.fingerSide
   return moved
 }
 
@@ -126,8 +138,9 @@ export function shiftSteps(
 ): Score {
   return repitchEvents(score, refs, (event, ref) => {
     const key = measureMetaAt(score, ref.measure).key
+    const { instrument } = partAt(score, ref.part)
     const moved = event.notes.map((note) =>
-      repitched(note, stepInKey(note, steps, key)),
+      repitched(note, stepInKey(note, steps, key), instrument),
     )
     event.notes = moved.filter(
       (note, index) =>
@@ -139,9 +152,11 @@ export function shiftSteps(
 // Sharpens or flattens notes by semitones, each staying on its staff
 // line. Chord symbols are left alone.
 export function alterNotes(score: Score, refs: EventRef[], by: number): Score {
-  return repitchEvents(score, refs, (event) => {
+  return repitchEvents(score, refs, (event, ref) => {
+    const { instrument } = partAt(score, ref.part)
+    const sharpened = { steps: 0, semitones: by }
     event.notes = event.notes.map((note) =>
-      repitched(note, transposePitch(note, { steps: 0, semitones: by })),
+      repitched(note, transposePitch(note, sharpened), instrument),
     )
   })
 }
@@ -153,12 +168,18 @@ export function transposeEvents(
   refs: EventRef[],
   interval: Interval,
 ): Score {
-  return repitchEvents(score, refs, (event) => transposeEvent(event, interval))
+  return repitchEvents(score, refs, (event, ref) =>
+    transposeEvent(event, interval, partAt(score, ref.part).instrument),
+  )
 }
 
-function transposeEvent(event: Draft<Event>, interval: Interval): void {
+function transposeEvent(
+  event: Draft<Event>,
+  interval: Interval,
+  instrument: Instrument,
+): void {
   event.notes = event.notes.map((note) =>
-    repitched(note, transposePitch(note, interval)),
+    repitched(note, transposePitch(note, interval), instrument),
   )
   if (event.chordSymbol) {
     event.chordSymbol = transposeChordSymbol(event.chordSymbol, interval)
@@ -178,7 +199,9 @@ function transposeMeasures(
       for (const part of draft.parts) {
         for (const staff of part.staves) {
           for (const voice of staff.measures[index]?.voices ?? []) {
-            for (const event of voice.events) transposeEvent(event, interval)
+            for (const event of voice.events) {
+              transposeEvent(event, interval, part.instrument)
+            }
           }
         }
       }
@@ -256,6 +279,70 @@ export function toggleArticulation(
     const articulations = allHave ? others : [...others, articulation]
     if (articulations.length > 0) event.articulations = articulations
     else delete event.articulations
+  })
+}
+
+// The note of an event that an edit names, counted from the lowest.
+function noteOf(event: Draft<Event>, note: number): Draft<Note> {
+  const found = event.notes[note]
+  if (!found) throw new RangeError(`The event has no note ${note}`)
+  return found
+}
+
+// Says which finger plays a note of an event, counted from its lowest,
+// or takes the finger off. A piano's fingers are 1 to 5 and a guitar's
+// fretting fingers 0 to 4; a recorder's note takes none.
+export function setFinger(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  finger: Finger | undefined,
+): Score {
+  const { instrument } = partAt(score, ref.part)
+  if (finger !== undefined && !fingersOf(instrument).includes(finger)) {
+    throw new RangeError(`A ${instrument} note has no finger ${finger}`)
+  }
+  return editEvents(score, [ref], (event) => {
+    const played = noteOf(event, note)
+    if (finger === undefined) {
+      delete played.finger
+      delete played.fingerSide
+    } else {
+      played.finger = finger
+    }
+  })
+}
+
+// Says which finger plucks a note of a guitar's event, counted from its
+// lowest, or takes the finger off.
+export function setPluck(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  pluck: PluckingFinger | undefined,
+): Score {
+  const { instrument } = partAt(score, ref.part)
+  if (pluck && instrument !== 'guitar') {
+    throw new RangeError(`A ${instrument} note is not plucked`)
+  }
+  return editEvents(score, [ref], (event) => {
+    const played = noteOf(event, note)
+    if (pluck) played.pluck = pluck
+    else delete played.pluck
+  })
+}
+
+// Puts a fermata on every one of these events, notes and rests alike, or
+// takes it off when they all have one.
+export function toggleFermata(score: Score, refs: EventRef[]): Score {
+  const allHave = refs.every((ref) => eventAt(score, ref).fermata)
+  return editEvents(score, refs, (event) => {
+    if (allHave) {
+      delete event.fermata
+      delete event.fermataSide
+    } else {
+      event.fermata = true
+    }
   })
 }
 

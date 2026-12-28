@@ -11,6 +11,7 @@ import {
   setRecorderSize,
   setRecorderSystem,
   STANDARD_GUITAR_TUNING,
+  toggleFermata,
   writeEvents,
   type Instrument,
   type Score,
@@ -253,4 +254,56 @@ test('a new fingering system moves no note, whatever the clef', () => {
       system: 'german',
     })
   }
+})
+
+test("a piano's fingers go when the part becomes a recorder's or a guitar's, and a guitar's when it becomes a piano's", () => {
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const quarter = { base: 'quarter', dots: 0 } as const
+  const firstNote = (score: Score | string) => {
+    assert.ok(typeof score !== 'string')
+    return score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]
+      ?.notes[0]
+  }
+  const piano = writeEvents(tune('piano', 4), start, [
+    {
+      duration: quarter,
+      notes: [
+        { step: 'G', alter: 0, octave: 4, finger: 5, fingerSide: 'below' },
+      ],
+    },
+  ]).score
+  assert.deepEqual(firstNote(setInstrument(piano, 0, 'recorder')), {
+    step: 'G',
+    alter: 0,
+    octave: 5,
+  })
+  assert.deepEqual(firstNote(setInstrument(piano, 0, 'guitar')), {
+    step: 'G',
+    alter: 0,
+    octave: 3,
+  })
+  const guitar = writeEvents(tune('guitar', 3), start, [
+    {
+      duration: quarter,
+      notes: [{ step: 'G', alter: 0, octave: 3, finger: 0, pluck: 'i' }],
+    },
+  ]).score
+  assert.deepEqual(firstNote(setInstrument(guitar, 0, 'piano')), {
+    step: 'G',
+    alter: 0,
+    octave: 4,
+  })
+})
+
+test('a fermata stays where it is when the instrument changes, and one on the lower staff keeps the staff', () => {
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const held = toggleFermata(tune('recorder', 5), [first])
+  const piano = setInstrument(held, 0, 'piano')
+  assert.ok(typeof piano !== 'string')
+  assert.equal(
+    piano.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.fermata,
+    true,
+  )
+  const lower = toggleFermata(piano, [{ ...first, staff: 1 }])
+  assert.equal(setInstrument(lower, 0, 'recorder'), 'lower staff is in use')
 })
