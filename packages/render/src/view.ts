@@ -122,9 +122,10 @@ export class ScoreView {
   }
 
   // The place of a cursor: a column with no width where the next note
-  // goes, as tall as the staff.
-  cursorBox(cursor: Cursor): Box | undefined {
-    const found = this.staffAt(cursor)
+  // goes, as tall as the staff. With `onlyIfDrawn`, a cursor whose system
+  // is not drawn has none.
+  cursorBox(cursor: Cursor, onlyIfDrawn = false): Box | undefined {
+    const found = this.staffAt(cursor, onlyIfDrawn)
     const voice =
       this.score?.parts[cursor.part]?.staves[cursor.staff]?.measures[
         cursor.measure

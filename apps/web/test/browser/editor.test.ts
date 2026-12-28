@@ -368,6 +368,37 @@ test('transposing a long score from its middle leaves the lines on the screen wh
   assert.deepEqual(errors, [])
 })
 
+test('a long score taken to its end keeps only the drawings near the screen, and every line its height', async () => {
+  const { page, errors } = await openApp()
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  const first = page.locator('.systems .system').first()
+  await first.locator('svg').waitFor()
+  const height = (await first.boundingBox())?.height
+  await page.keyboard.press('e')
+  await page.keyboard.press('$')
+  await page.locator('.systems .system').last().locator('svg').waitFor()
+  await first.locator('svg').waitFor({ state: 'detached' })
+  const lines = await page.locator('.systems .system').count()
+  const drawn = await page.locator('.systems .system > svg').count()
+  assert.ok(lines > 100, `${lines} lines`)
+  assert.ok(drawn < 30, `${drawn} of them drawn`)
+  // It is far over the screen, where a box has the height it has on it.
+  assert.equal(
+    await first.evaluate((system) => system.getBoundingClientRect().height),
+    height,
+  )
+  // Back at the start, the first line is drawn again.
+  await page.keyboard.press('^')
+  await first.locator('svg').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 // Opens one of the sample scores an empty library starts with.
 async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()

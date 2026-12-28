@@ -1,6 +1,7 @@
 // The column of systems a score is drawn as, each its own SVG, kept in
 // step with the score by redrawing only the systems whose measures
-// changed, and only while they are near the screen. A long score is not
+// changed, and only while they are near the screen: one far from it has
+// its height and no drawing. A long score is not
 // laid out whole before any of it is shown: the lines near the screen come
 // first, and the others when the page has nothing else to do.
 
@@ -28,6 +29,10 @@ const NEAR = 600
 // The longest one turn of laying out in the page's idle time takes, in
 // milliseconds: short enough to fit between two frames.
 const TURN_MS = 8
+// How many systems before the first one near the screen, and after the
+// last, keep their drawing: enough that scrolling a little way back and
+// forth draws nothing again.
+const KEPT_DRAWN = 8
 
 // Runs something when the page next has nothing to do, with how many
 // milliseconds it may take, and returns what calls that off. A browser
@@ -87,6 +92,7 @@ export class Column {
           if (!system.isChecked) this.check(index, () => true)
           else if (this.draw(system)) drew = true
         }
+        this.dropFarDrawings()
         if (drew) this.tellPlaced()
       },
       { root: scroller, rootMargin: `${NEAR}px 0px` },
@@ -398,6 +404,22 @@ export class Column {
     )
     system.drawnFrom = system.inputs
     return true
+  }
+
+  // Takes the drawings off the systems far from the screen, which keep
+  // their height, so the page does not move. A long score read to its end
+  // would else hold the drawing of every system.
+  private dropFarDrawings(): void {
+    const first = this.systems.findIndex(({ near }) => near)
+    const last = this.systems.findLastIndex(({ near }) => near)
+    if (first < 0) return
+    this.systems.forEach((system, index) => {
+      const isKept = index >= first - KEPT_DRAWN && index <= last + KEPT_DRAWN
+      if (isKept || system.drawnFrom === undefined) return
+      system.element.replaceChildren()
+      system.drawnFrom = undefined
+      system.geometry = undefined
+    })
   }
 
   // Lays the whole score out and draws every system, for printing.
