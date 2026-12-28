@@ -30,7 +30,7 @@ import {
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
-import { ScoreSurface, type TextKind } from './ScoreSurface.tsx'
+import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
   markChecked,
@@ -40,6 +40,7 @@ import {
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
+import type { TextKind } from './TextEntry.tsx'
 
 // Selects the first note of the next measure that wants a look, going
 // round from the end to the start.
