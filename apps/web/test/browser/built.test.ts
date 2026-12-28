@@ -151,6 +151,42 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   await page.context().close()
 })
 
+test('a recorded take first started with no network says so, and starts once there is one', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await openRecordedTake(page)
+  await page.context().setOffline(true)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page
+    .getByText('Check the network, or reload the page, then press Start again.')
+    .waitFor()
+  await page.context().setOffline(false)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Recording. Press Stop').waitFor()
+  await page.context().close()
+})
+
+test('a recorded take starts in a browser with no room to keep what hears it', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await openRecordedTake(page)
+  const browserSide = await page.context().newCDPSession(page)
+  await browserSide.send('Storage.overrideQuotaForOrigin', {
+    origin: new URL(address).origin,
+    quotaSize: 1,
+  })
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Recording. Press Stop').waitFor()
+  assert.deepEqual(
+    await page.evaluate(async () => {
+      const kept = await caches.open('gakufu-kept')
+      return (await kept.keys()).length
+    }),
+    0,
+  )
+  await page.context().close()
+})
+
 // The build rewrites the stylesheet, so a colour that follows the choice
 // on the development server may not follow it here.
 test('the built page and its music are light or dark as chosen, or as the system is', async () => {

@@ -73,14 +73,18 @@ let fetchingLater
 
 // A file fetched later, from what is kept. The first time one is asked
 // for, all of them are fetched and kept together, since none is of use
-// without the others.
+// without the others. In a browser that won't keep them, as when its
+// storage is full, each is fetched when it is asked for.
 async function later(request) {
   const kept = await caches.open(KEPT)
   const cached = await kept.match(request)
   if (cached) return cached
-  fetchingLater ??= kept.addAll(LATER).finally(() => {
-    fetchingLater = undefined
-  })
+  fetchingLater ??= kept
+    .addAll(LATER)
+    .catch(() => undefined)
+    .finally(() => {
+      fetchingLater = undefined
+    })
   await fetchingLater
   return (await kept.match(request)) ?? fetch(request)
 }

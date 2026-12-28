@@ -7,9 +7,8 @@ import { PlayInRefused } from './playInRefusal.ts'
 import type { FromTranscriber, ToTranscriber } from './transcribe.worker.ts'
 
 const NOT_STARTED =
-  'The part of the app that hears chords couldn’t be started. The first ' +
-  'time it is used it is fetched, which needs the network; after that it ' +
-  'is kept. Press Start again once you are online.'
+  'The part of the app that hears chords didn’t start. Check the network, ' +
+  'or reload the page, then press Start again.'
 
 const NOT_WRITTEN =
   'What was recorded couldn’t be written down: the part of the app that ' +
