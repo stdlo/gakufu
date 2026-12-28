@@ -10,8 +10,8 @@ const REPEAT_SIGNS = '\uE040 \uE041'
 // The bar under the score that stands in for a keyboard while editing on
 // a touch screen; the stylesheet shows it only there. It holds what a
 // keyboard's arrows and Backspace do, where they do it, and a mode's own
-// keys: the letters in Notes, the fingers in Fingers, and the repeat signs
-// and endings in Measures.
+// keys: the letters in Notes, the fingers in Fingers, and in Measures a
+// chord held longer or shorter, the repeat signs, and the endings.
 export function TouchBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
@@ -53,6 +53,8 @@ export function TouchBar(props: { run: Run }) {
       )}
       {mode === 'measures' && (
         <div className="keys">
+          <Tool id="holdLonger" run={run} text="Longer" />
+          <Tool id="holdShorter" run={run} text="Shorter" />
           <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
           <Tool id="firstEnding" run={run} symbol="1." />
           <Tool id="secondEnding" run={run} symbol="2." />

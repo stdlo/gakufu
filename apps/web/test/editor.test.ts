@@ -1490,6 +1490,20 @@ function measuresTaken(editor: Editor, from: number, to = from): Editor {
   )
 }
 
+test('A holds the chord of the selected measure for one more, and Shift+A for one less, each undone at once', () => {
+  const start = measuresTaken(ode(), 2)
+  const count = start.score.measures.length
+  const longer = keyed(start, 'a')
+  assert.equal(longer.score.measures.length, count + 1)
+  assert.equal(longer.selection?.head.measure, 1)
+  assert.deepEqual(keyed(longer, 'Shift+A').score, start.score)
+  assert.deepEqual(keyed(longer, 'u').score, start.score)
+  assert.equal(
+    keyed(start, 'Shift+A').notice,
+    'The next measure is not this one’s chord held on.',
+  )
+})
+
 test('a first ending is made, made longer either way, and taken off, always with one end sign and a second after it', () => {
   const made = keyed(measuresTaken(ode(), 4), '1')
   const fourth = ['. . . 1:| 2 . .', '1 2 3 4 1 2 3 5 6 7']
@@ -2518,7 +2532,7 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
     ...['A', 'B', 'C', 'D', 'E', 'F', 'G', '0', 'T'],
   ],
   // 1 and 2 are the endings there, and 7 fits none of its quarters.
-  measures: [...PITCH_KEYS, ...TAKING_KEYS, '3', '4', HALVING_KEY],
+  measures: [...PITCH_KEYS, ...TAKING_KEYS, '3', '4', 'A', HALVING_KEY],
 }
 
 // The keys that change anything else a score holds, whatever field it is in,

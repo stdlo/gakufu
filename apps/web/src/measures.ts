@@ -4,15 +4,18 @@
 import {
   beatOf,
   durationTicks,
+  holdMeasure,
   measureFullness,
   measureMetaAt,
   measureNumbers,
   measureTicks,
   partAt,
+  shortenHold,
   staffMeasureAt,
   voiceTicks,
 } from '@gakufu/core'
 import {
+  apply,
   hasEvent,
   here,
   refuse,
@@ -58,6 +61,25 @@ export function toggleStaves(editor: Editor): Editor {
   }
   const staves = mode.staves === 'one' ? 'part' : 'one'
   return { ...editor, mode: { name: 'measures', staves } }
+}
+
+// Plays the last of the selected measures once more after it, without its
+// words, so that its chord lasts another measure.
+export function holdLonger(editor: Editor): Editor {
+  const { last } = selectedSpan(editor)
+  if (measureMetaAt(editor.score, last).pickup) {
+    return refuse(editor, 'A pickup is less than a measure, so it is not held.')
+  }
+  return apply(editor, (score) => holdMeasure(score, last))
+}
+
+// Takes that measure away again.
+export function holdShorter(editor: Editor): Editor {
+  const { last } = selectedSpan(editor)
+  const shorter = shortenHold(editor.score, last)
+  return shorter === editor.score
+    ? refuse(editor, 'The next measure is not this one’s chord held on.')
+    : apply(editor, () => shorter)
 }
 
 // What the status line says of the mode: the selected measures by their

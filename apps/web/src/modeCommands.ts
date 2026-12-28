@@ -27,7 +27,12 @@ import {
   typePluck,
 } from './fingers.ts'
 import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
-import { enterMeasures, toggleStaves } from './measures.ts'
+import {
+  enterMeasures,
+  holdLonger,
+  holdShorter,
+  toggleStaves,
+} from './measures.ts'
 
 export const MODE_COMMANDS: Command[] = [
   {
@@ -288,6 +293,22 @@ export const MODE_COMMANDS: Command[] = [
     key: 'Shift+ArrowRight',
     alsoKey: 'Shift+L',
     edit: (e) => moveMeasure(e, 1, true),
+  },
+  {
+    id: 'holdLonger',
+    in: 'measures',
+    title: 'Hold this measure’s chord for one measure more',
+    key: 'A',
+    hint: 'holds the chord a measure more',
+    edit: holdLonger,
+  },
+  {
+    id: 'holdShorter',
+    in: 'measures',
+    title: 'Hold this measure’s chord for one measure less',
+    key: 'Shift+A',
+    hint: 'a measure less',
+    edit: holdShorter,
   },
   {
     id: 'repeats',

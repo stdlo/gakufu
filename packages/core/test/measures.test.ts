@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 import { produce } from 'immer'
 import {
   deleteMeasures,
+  holdMeasure,
   insertMeasures,
   measureMetaAt,
   newScore,
@@ -12,6 +13,7 @@ import {
   setKey,
   setMeasureMeta,
   setTime,
+  shortenHold,
   toggleHairpin,
   togglePedal,
   voiceAt,
@@ -562,4 +564,73 @@ test('what is left when measures are deleted or put in is played in the order it
       `${signs}, with 2 put in before measure ${at + 1}`,
     )
   }
+})
+
+describe('a chord held for more measures', () => {
+  const A_MINOR: Event = {
+    duration: { base: 'half', dots: 1 },
+    notes: [
+      { step: 'A', alter: 0, octave: 3 },
+      { step: 'E', alter: 0, octave: 4 },
+    ],
+    chordSymbol: 'Am',
+    dynamic: 'p',
+    lyrics: [{ verse: 1, text: 'over the' }],
+  }
+
+  // Three measures in 3/4, with the chord in the first.
+  function chorded(): Score {
+    return produce(waltz(3), (draft) => {
+      const voice = draft.parts[0]?.staves[0]?.measures[0]?.voices[0]
+      if (voice) voice.events = [structuredClone(A_MINOR)]
+    })
+  }
+
+  function upper(score: Score, measure: number): Event[] {
+    return voiceAt(score, { part: 0, staff: 0, measure, voice: 0 }).events
+  }
+
+  test('is played again in a new measure after it, with no words and no new dynamic', () => {
+    const longer = holdMeasure(chorded(), 0)
+    assert.equal(longer.measures.length, 4)
+    assert.deepEqual(upper(longer, 0), [A_MINOR])
+    const { duration, notes, chordSymbol } = A_MINOR
+    assert.deepEqual(upper(longer, 1), [{ duration, notes, chordSymbol }])
+    assert.deepEqual(longer.parts[0]?.staves[1]?.measures[1]?.voices, [
+      {
+        events: voiceAt(waltz(1), { part: 0, staff: 1, measure: 0, voice: 0 })
+          .events,
+      },
+    ])
+  })
+
+  test('is as it was once the new measure is taken away', () => {
+    const score = chorded()
+    const twice = holdMeasure(holdMeasure(score, 0), 0)
+    assert.equal(twice.measures.length, 5)
+    assert.deepEqual(shortenHold(shortenHold(twice, 0), 0), score)
+  })
+
+  test('keeps the words of the measure taken away', () => {
+    const longer = produce(holdMeasure(chorded(), 0), (draft) => {
+      const [event] =
+        draft.parts[0]?.staves[0]?.measures[1]?.voices[0]?.events ?? []
+      if (event) event.lyrics = [{ verse: 1, text: 'hills', hyphenAfter: true }]
+    })
+    assert.deepEqual(upper(shortenHold(longer, 0), 0)[0]?.lyrics, [
+      { verse: 1, text: 'over the hills', hyphenAfter: true },
+    ])
+  })
+
+  test('is not made shorter where the next measure is another chord, or empty, or there is none', () => {
+    const score = chorded()
+    assert.equal(shortenHold(score, 0), score)
+    assert.equal(shortenHold(score, 2), score)
+    const other = produce(holdMeasure(score, 0), (draft) => {
+      const [event] =
+        draft.parts[0]?.staves[0]?.measures[1]?.voices[0]?.events ?? []
+      if (event) event.chordSymbol = 'C'
+    })
+    assert.equal(shortenHold(other, 0), other)
+  })
 })
