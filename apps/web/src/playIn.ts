@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from 'react'
 import {
+  attackOf,
   clickDelay,
   hearingRange,
   LineTracker,
@@ -306,6 +307,7 @@ async function takeFromMicrophone(choices: PlayInChoices): Promise<void> {
   const tracker = new LineTracker({
     sampleRate: context.sampleRate,
     ...hearingRange(part),
+    attack: attackOf(part),
   })
   // The samples go to the delay test while it runs, and to the tracker
   // from then on.

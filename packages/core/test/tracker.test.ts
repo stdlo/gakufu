@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  attackOf,
   clickDelay,
   hearingRange,
   LineTracker,
   type HeardNote,
+  type Hearing,
   type Part,
 } from '../src/index.ts'
 
@@ -53,10 +55,27 @@ function sound(seconds: number, tones: Tone[]): Float32Array {
   return samples
 }
 
-// What a recorder's range hears in a sound, with times to a hundredth of
-// a second.
-function heard(samples: Float32Array, piece = samples.length): HeardNote[] {
-  const tracker = new LineTracker({ sampleRate: RATE, lowest: 72, highest: 98 })
+const SOPRANO: Hearing = {
+  sampleRate: RATE,
+  lowest: 72,
+  highest: 98,
+  attack: 'blown',
+}
+const GUITAR: Hearing = {
+  sampleRate: RATE,
+  lowest: 40,
+  highest: 88,
+  attack: 'struck',
+}
+
+// What is heard in a sound, by default by the range of a soprano recorder,
+// with times to a hundredth of a second.
+function heard(
+  samples: Float32Array,
+  piece = samples.length,
+  hearing = SOPRANO,
+): HeardNote[] {
+  const tracker = new LineTracker(hearing)
   for (let at = 0; at < samples.length; at += piece) {
     tracker.hear(samples.subarray(at, at + piece))
   }
@@ -183,10 +202,47 @@ describe('the faults of a pitch tracker are guarded against', () => {
       { midi: drift, start: 2.1, end: 3.6 },
     ])
     assert.deepEqual(heard(swell), [
-      { midi: C5, start: 0.1, end: 1.01 },
+      { midi: C5, start: 0.1, end: 1 },
       { midi: G5, start: 1.01, end: 2.01 },
       { midi: E5, start: 2.1, end: 3.61 },
     ])
+  })
+
+  test('a semitone played two thirds as wide as it should be is still two notes', () => {
+    const narrow = sound(2, [
+      { midi: C5, start: 0.1, end: 0.6 },
+      { midi: E5, start: 0.6, end: 1.1 },
+      { midi: E5 + 0.65, start: 1.1, end: 1.6 },
+    ])
+    assert.deepEqual(
+      heard(narrow).map(({ midi }) => midi),
+      [C5, E5, 77],
+    )
+  })
+
+  test('a wide vibrato is one note, though it says nothing of the tuning', () => {
+    const vibrato = (seconds: number) =>
+      E5 + 0.4 * Math.sin(2 * Math.PI * 5.5 * seconds)
+    const wide = sound(2, [{ midi: vibrato, start: 0.1, end: 1.9 }])
+    assert.deepEqual(heard(wide), [{ midi: E5, start: 0.1, end: 1.92 }])
+  })
+
+  test('a squeak over the range is no note, and none octaves under it', () => {
+    for (const squeak of [99, 100, 103, 108]) {
+      const samples = sound(1, [{ midi: squeak, start: 0.2, end: 0.8 }])
+      assert.deepEqual(heard(samples), [], `MIDI ${squeak}`)
+    }
+  })
+
+  test('the lowest and the highest note of the range are heard', () => {
+    const ends = sound(1.5, [
+      { midi: 72, start: 0.1, end: 0.6 },
+      { midi: 98, start: 0.8, end: 1.3 },
+    ])
+    assert.deepEqual(
+      heard(ends).map(({ midi }) => midi),
+      [72, 98],
+    )
   })
 
   test('a note the pitch is lost in for a moment is one note', () => {
@@ -198,6 +254,82 @@ describe('the faults of a pitch tracker are guarded against', () => {
       held[at] = (held[at] ?? 0) + (seed / 2147483648 - 0.5) * 1.5
     }
     assert.deepEqual(heard(held), [{ midi: A5, start: 0.2, end: 1.22 }])
+  })
+})
+
+describe('the same pitch sounded again is another note', () => {
+  // The same pitch four times, half a second apart.
+  function fourTimes(tone: Omit<Tone, 'start' | 'end'>, gap: number) {
+    return sound(
+      2.3,
+      [0.1, 0.6, 1.1, 1.6].map((start) => ({
+        ...tone,
+        start,
+        end: start + 0.5 - gap,
+      })),
+    )
+  }
+
+  for (const gap of [0, 20, 40, 80]) {
+    test(`when tongued with a gap of ${gap} milliseconds`, () => {
+      const notes = heard(fourTimes({ midi: G5 }, gap / 1000))
+      assert.deepEqual(
+        notes.map(({ midi }) => midi),
+        [G5, G5, G5, G5],
+      )
+      // Each starts within a frame or two of when it was tongued.
+      notes.forEach(({ start }, index) => {
+        assert.ok(Math.abs(start - (0.1 + index * 0.5)) <= 0.02, `${start}`)
+      })
+    })
+  }
+
+  test('when plucked while the string still rings', () => {
+    const A3 = 57
+    const plucked = fourTimes(
+      {
+        midi: A3,
+        harmonics: [1, 0.6, 0.5, 0.3, 0.2],
+        loudness: (seconds) => Math.exp(-seconds / 0.6),
+      },
+      0,
+    )
+    assert.deepEqual(
+      heard(plucked, plucked.length, GUITAR).map(({ midi }) => midi),
+      [A3, A3, A3, A3],
+    )
+  })
+
+  test('but not when it is held and swells slowly', () => {
+    const swell = sound(4, [
+      {
+        midi: G5,
+        start: 0.1,
+        end: 3.9,
+        loudness: (seconds) =>
+          0.15 + 0.85 * Math.sin((Math.PI * seconds) / 1.9) ** 2,
+      },
+    ])
+    assert.deepEqual(
+      heard(swell).map(({ midi }) => midi),
+      [G5],
+    )
+  })
+
+  test('nor when its vibrato takes the loudness down by half', () => {
+    const wave = (seconds: number) => Math.sin(2 * Math.PI * 5.5 * seconds)
+    const vibrato = sound(3, [
+      {
+        midi: (seconds) => G5 + 0.2 * wave(seconds),
+        start: 0.1,
+        end: 2.9,
+        loudness: (seconds) => 0.75 + 0.25 * wave(seconds),
+      },
+    ])
+    assert.deepEqual(
+      heard(vibrato).map(({ midi }) => midi),
+      [G5],
+    )
   })
 })
 
@@ -261,5 +393,8 @@ describe('the notes a microphone listens for', () => {
       highest: 88,
     })
     assert.deepEqual(hearingRange(piano), { lowest: 36, highest: 96 })
+    assert.equal(attackOf(recorder), 'blown')
+    assert.equal(attackOf(guitar), 'struck')
+    assert.equal(attackOf(piano), 'struck')
   })
 })

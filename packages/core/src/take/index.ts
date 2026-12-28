@@ -1,3 +1,4 @@
+export type { Attack } from './attacks.ts'
 export {
   takeBars,
   takeBeats,
@@ -6,7 +7,7 @@ export {
   type Beat,
 } from './bars.ts'
 export { clickDelay, LONGEST_DELAY_SECONDS } from './delay.ts'
-export { hearingRange, type Range } from './range.ts'
+export { attackOf, hearingRange, type Range } from './range.ts'
 export {
   TAKE_GRIDS,
   writeTake,
