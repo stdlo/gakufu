@@ -111,3 +111,4 @@
 - A score deleted in the library can be put back from its row until the library is left, and Delete no longer asks first.
 - When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost.
 - No key reaches the score while the command list or the typed line is open, where Tab let the next one through.
+- The two sample scores are given once: a library emptied since stays empty, and says how to start a score.

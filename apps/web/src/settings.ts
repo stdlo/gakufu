@@ -18,6 +18,9 @@ export const CHOICES = {
   wordmark: ['Gakufu', '楽譜'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
+  // Whether the library has been given its two sample scores, which it is
+  // once, so that a library emptied later stays empty.
+  samples: ['wanted', 'given'],
 } as const
 
 export type Settings = {
@@ -36,6 +39,7 @@ const DEFAULTS: Settings = {
   hints: 'shown',
   wordmark: 'Gakufu',
   hands: 'staff',
+  samples: 'wanted',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -81,6 +85,7 @@ function validated(stored: Record<string, unknown>): Settings {
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
     hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
+    samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
   }
 }
 
@@ -141,6 +146,10 @@ window.addEventListener('storage', (event) => {
   current = load()
   changed()
 })
+
+export function getSettings(): Settings {
+  return current
+}
 
 export function useSettings(): Settings {
   return useSyncExternalStore(

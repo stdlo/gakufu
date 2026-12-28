@@ -1028,6 +1028,23 @@ test('a score deleted from its menu can be put back where it was, a double click
   assert.deepEqual(errors, [])
 })
 
+test('a library that was emptied stays empty, and says how to start', async () => {
+  const { page, errors } = await openApp()
+  const rows = page.locator('.library li')
+  await page.getByRole('searchbox').fill('no such score')
+  await page.getByText('No score matches.').waitFor()
+  await page.getByRole('searchbox').fill('')
+  for (const title of ['Study in A minor', 'Ode to Joy']) {
+    await page.getByRole('button', { name: `More for ${title}` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByText(`Deleted “${title}”.`).waitFor()
+  }
+  await page.reload()
+  await page.getByText(/^No scores yet\./).waitFor()
+  assert.equal(await rows.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the browser is asked to keep the library once it has a score of its own', async () => {
   const context = await browser.newContext()
   // Stands in for a browser that agrees, and counts how often it is asked.

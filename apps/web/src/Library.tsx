@@ -34,7 +34,7 @@ import { Options } from './Options.tsx'
 import { PasteTab, usePastedTab } from './PasteTab.tsx'
 import { dropPrintRequest } from './print.ts'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
-import { chooseSetting, useSettings } from './settings.ts'
+import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 import { tiedToPages } from './source.ts'
 
@@ -163,10 +163,13 @@ export function Library(props: {
   useEffect(() => {
     listScores()
       .then(async (stored) => {
-        if (stored.length > 0) return setScores(stored)
-        // An empty library opens with the two sample scores.
-        await storeScore(odeToJoy())
-        await storeScore(guitarStudy())
+        if (getSettings().samples === 'given') return setScores(stored)
+        // A library opened for the first time has the two sample scores.
+        if (stored.length === 0) {
+          await storeScore(odeToJoy())
+          await storeScore(guitarStudy())
+        }
+        chooseSetting('samples', 'given')
         setScores(await listScores())
       })
       .catch((error: unknown) =>
@@ -423,7 +426,13 @@ export function Library(props: {
           ),
         )}
       </ul>
-      {scores && shown.length === 0 && <p>No score matches.</p>}
+      {scores && shown.length === 0 && (
+        <p>
+          {search.trim()
+            ? 'No score matches.'
+            : 'No scores yet. Start one with “New score”, or open a file.'}
+        </p>
+      )}
       {isAtRisk && (
         <p className="at-risk">
           These scores are only in this browser, which may delete them. Safari
