@@ -13,6 +13,7 @@ import {
   previousEvent,
   setChordSymbol,
   setDuration,
+  setDurations,
   setFinger,
   setFingerSide,
   setInstrument,
@@ -703,6 +704,26 @@ test('a piano part that becomes a recorder keeps its hairpins and loses its peda
   const recorder = setInstrument(marked, 0, 'recorder')
   assert.ok(typeof recorder !== 'string')
   assert.equal(runs(recorder), '<. . .) . . . .')
+})
+
+test('several notes take a new length at once, each over the rest after it', () => {
+  const rested = deleteEvents(melody(), [
+    { ...FIRST, event: 1 },
+    { ...FIRST, event: 3 },
+  ])
+  const all = [0, 1, 2, 3].map((event) => ({ ...FIRST, event }))
+  const score = setDurations(rested, all, { base: 'half', dots: 0 })
+  assert.ok(!('runsOnIn' in score))
+  assert.deepEqual(pitches(score, 0), ['D4', 'A4'])
+  assert.equal(eventAt(score, FIRST).duration.base, 'half')
+  assert.equal(eventAt(score, { ...FIRST, event: 1 }).duration.base, 'half')
+})
+
+test('several notes are not made longer where one would run into the next note, and the measure is named', () => {
+  const both = [FIRST, { ...FIRST, event: 1 }]
+  assert.deepEqual(setDurations(melody(), both, { base: 'half', dots: 0 }), {
+    runsOnIn: 0,
+  })
 })
 
 test('a deleted note beside a rest that is not printed leaves that rest unprinted', () => {

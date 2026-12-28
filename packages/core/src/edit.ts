@@ -36,8 +36,8 @@ import {
 } from './pitch.ts'
 import { repairEvents } from './repair.ts'
 import { moveUnchecked } from './take/unsure.ts'
-import { durationTicks } from './ticks.ts'
-import { fillerRests, writeEvents } from './write.ts'
+import { durationTicks, eventStarts } from './ticks.ts'
+import { barTicks, fillerRests, writeEvents } from './write.ts'
 
 function editEvents(
   score: Score,
@@ -127,6 +127,43 @@ export function setDuration(
   const event = eventAt(score, ref)
   return writeEvents(score, cursorAt(score, ref), [{ ...event, duration }])
     .score
+}
+
+// Gives each of these notes a new length, as `setDuration` gives one. A
+// longer note takes the place of the rests after it, and of nothing else:
+// where it would run into another note or past its barline, nothing
+// changes and the measure is handed back. Rests among the events are
+// passed over. A note of a tuplet keeps its tuplet.
+export function setDurations(
+  score: Score,
+  refs: EventRef[],
+  duration: Duration,
+): Score | { runsOnIn: number } {
+  // The last of each measure first, so that one made shorter, with a rest
+  // after it, moves none still to come.
+  const notes = refs
+    .filter((ref) => eventAt(score, ref).notes.length > 0)
+    .toSorted((a, b) => b.event - a.event)
+  let changed = score
+  for (const ref of notes) {
+    const { tuplet } = eventAt(changed, ref).duration
+    const fitted =
+      tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
+    const { events } = voiceAt(changed, ref)
+    const starts = eventStarts({ events })
+    const end = (starts[ref.event] ?? 0) + durationTicks(fitted)
+    const runsOn =
+      end > barTicks(changed, ref) ||
+      events.some(
+        (event, index) =>
+          index > ref.event &&
+          (starts[index] ?? 0) < end &&
+          event.notes.length > 0,
+      )
+    if (runsOn) return { runsOnIn: ref.measure }
+    changed = setDuration(changed, ref, fitted)
+  }
+  return changed
 }
 
 function samePitch(a: Pitch, b: Pitch): boolean {

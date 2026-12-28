@@ -10,6 +10,7 @@ import {
   unfingered,
   type Duration,
   type Event,
+  type MeasureRef,
   type Score,
   type StaffMeasure,
   type TimeSignature,
@@ -236,15 +237,15 @@ export function tiedPieces(
   })
 }
 
-// How long a measure is for a voice being written: what its time
+// How long a measure of a staff is for what is written in it: what its time
 // signature says, or for a pickup, as long as the longest voice of its
 // staff already is.
-function barTicks(draft: Draft<Score>, cursor: Cursor): number {
-  const meta = measureMetaAt(draft, cursor.measure)
+export function barTicks(score: Score, ref: MeasureRef): number {
+  const meta = measureMetaAt(score, ref.measure)
   const whole = measureTicks(meta.time)
   if (!meta.pickup) return whole
   const longest = Math.max(
-    ...staffMeasureAt(draft, cursor).voices.map(
+    ...staffMeasureAt(score, ref).voices.map(
       (voice) => eventStarts(voice).at(-1) ?? 0,
     ),
   )
