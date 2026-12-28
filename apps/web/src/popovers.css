@@ -116,6 +116,23 @@
   gap: var(--space-8);
 }
 
+.popover-body a {
+  color: var(--accent);
+}
+
+/* A link on a line of its own is as tall as a button, for a finger. */
+.popover-body .detail a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+}
+
+/* How far work is. */
+.popover-body progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
 /* A button beside what a form is for, no wider than its words. */
 .popover-body .aside {
   justify-self: start;

@@ -145,6 +145,7 @@ export function PlayIn() {
     <Popover
       id="play-in"
       title="Play in"
+      isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
       onOpen={() => void findInstruments()}

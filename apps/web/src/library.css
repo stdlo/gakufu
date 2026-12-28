@@ -198,10 +198,6 @@
   margin-bottom: var(--space-12);
 }
 
-.import-pdf a {
-  color: var(--accent);
-}
-
 .import-pdf dl {
   margin: var(--space-8) 0;
 }

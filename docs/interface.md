@@ -26,7 +26,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Colour
 
-- The one colour is for what is chosen, the primary button, the focus ring, a notice, and what is playing. `--warn` is for what is wrong, and for nothing else.
+- The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
 - Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button's line, and its cursor, and for nothing else. `--unsure` tints a measure that an import was unsure of.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
 

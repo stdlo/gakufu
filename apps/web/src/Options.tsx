@@ -100,7 +100,7 @@ export function Options(props: {
         <Choice key={setting.key} setting={setting} settings={settings} />
       ))}
       <p className="detail">
-        Gakufu, build {__BUILD__}.{' '}
+        Gakufu, build {__BUILD__}
         <a href="licences.txt" target="_blank">
           Licences of what it is made with
         </a>

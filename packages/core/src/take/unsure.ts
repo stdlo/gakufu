@@ -79,6 +79,7 @@ function measuresThat(
   )
 }
 
+// Every measure that is unsure.
 export function unsureOfTakes(score: Score): MeasureRef[] {
   return measuresThat(score, isUnsure)
 }
