@@ -4,9 +4,9 @@
 import {
   intervalForSemitones,
   midiNumber,
+  NO_SHARPS_OR_FLATS,
   transposePitch,
   type Clef,
-  type KeySignature,
   type Note,
   type Pitch,
 } from '@gakufu/core'
@@ -52,8 +52,6 @@ export type Reading = {
   events: ShownEvent[]
   isPassage: boolean
 }
-
-const NO_SHARPS_OR_FLATS: KeySignature = { fifths: 0, mode: 'major' }
 
 // The frets of a strum's notes, or undefined for notes that are no chord held
 // on a guitar.

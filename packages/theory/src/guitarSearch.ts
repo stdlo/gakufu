@@ -62,8 +62,13 @@ function soundsChord(frets: Frets, search: Search): boolean {
   const sounding = strummed.map(
     (fret, i) => (open[first + i] ?? 0) + (fret ?? 0),
   )
+  // A chord of two notes is played on three strings, its root once more on
+  // top.
+  const isPowerChord =
+    sounding.length === 3 && sounding[2] === (sounding[0] ?? 0) + 12
   return (
     Math.min(...sounding) % 12 === bass &&
+    (wanted.size > 2 || isPowerChord) &&
     missingNotes(frets, search).every((note) => note === spare)
   )
 }
@@ -107,13 +112,19 @@ function stringsSounding({ frets }: Shape): number {
   return frets.filter((fret) => fret !== undefined).length
 }
 
+function lowestString({ frets }: Shape): number {
+  return frets.findIndex((fret) => fret !== undefined)
+}
+
 // Orders shapes at one position: one with every note first, then more
-// strings, then fewer to press down, then the shorter stretch.
+// strings, then for a chord of two notes the lower strings, then fewer to
+// press down, then the shorter stretch.
 function fullerThenEasier(a: Shape, b: Shape, search: Search): number {
   return (
     missingNotes(a.frets, search).length -
       missingNotes(b.frets, search).length ||
     stringsSounding(b) - stringsSounding(a) ||
+    (search.wanted.size === 2 ? lowestString(a) - lowestString(b) : 0) ||
     frettedFrets(a).length - frettedFrets(b).length ||
     Math.max(...frettedFrets(a)) - Math.max(...frettedFrets(b))
   )

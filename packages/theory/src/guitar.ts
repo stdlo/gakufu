@@ -148,43 +148,45 @@ function voicingsOnRecord(
   )
 }
 
-// The highest a hand sits for a shape that is held at the nut, and for one
-// that is commonly held at all.
-const AT_THE_NUT = 3
-const USUAL_REACH = 7
+// An open chord lies within the first frets.
+const LAST_OPEN_FRET = 4
 const FEWEST_UNDER_BARRE = 4
+// The highest a common barre chord is held.
+const HIGHEST_USUAL_BARRE = 7
 
-// Whether a shape is one of the open chords. Four fingers beside open strings
-// are common for a seventh or a chord over another bass, and rare for a plain
-// chord of three notes, which players hold with a barre instead.
-function isOpenChord(shape: Shape, { tones, root, bass }: Chord): boolean {
-  const isPlain = tones.length <= 3 && semitoneOf(root) === semitoneOf(bass)
+// Whether a shape is an open chord. Four fingers beside open strings are
+// rare for a plain major or minor chord, which players hold with a barre
+// instead, and common for any other.
+function isOpenChord(shape: Shape, { quality, root, bass }: Chord): boolean {
+  const isPlain =
+    ['1 3 5', '1 b3 5'].includes(quality.degrees.join(' ')) &&
+    semitoneOf(root) === semitoneOf(bass)
+  const pressed = frettedFrets(shape)
   return (
     shape.frets.includes(0) &&
-    position(shape) <= AT_THE_NUT &&
-    frettedFrets(shape).length <= (isPlain ? 3 : 4)
+    pressed.every((fret) => fret <= LAST_OPEN_FRET) &&
+    pressed.length <= (isPlain ? 3 : 4)
   )
 }
 
-// Whether the index finger lies across from the lowest string that sounds.
+// Whether the index finger lies across from the lowest string that sounds, no
+// further up the neck than is common.
 function isBarreChord(shape: Shape): boolean {
   const lowest = shape.frets.findIndex((fret) => fret !== undefined)
   const strings = shape.frets.filter((fret) => fret !== undefined).length
   return (
     strings >= FEWEST_UNDER_BARRE &&
+    position(shape) <= HIGHEST_USUAL_BARRE &&
     barres(shape).some(({ finger, from }) => finger === 1 && from === lowest)
   )
 }
 
-// The shapes a guitarist takes first come first: an open chord, else a barre
-// chord, else one of three fingers. The rest stay in the order given, which
-// is from the nut up.
+// The shape a guitarist takes first comes first: an open chord, or else a
+// barre chord. The rest stay in the order given, from the nut up.
 function usualFirst(voicings: Voicing[], chord: Chord): Voicing[] {
-  const inReach = voicings.filter((shape) => position(shape) <= USUAL_REACH)
   const usual =
-    inReach.find((shape) => isOpenChord(shape, chord)) ??
-    inReach.find(isBarreChord) ??
-    inReach.find((shape) => frettedFrets(shape).length <= 3)
+    voicings.find((shape) => isOpenChord(shape, chord)) ??
+    voicings.find(isBarreChord)
   return usual
     ? [usual, ...voicings.filter((voicing) => voicing !== usual)]
     : voicings

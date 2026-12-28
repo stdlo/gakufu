@@ -77,7 +77,12 @@ test('the shape a guitarist holds first comes first', () => {
     Cm: 'x 3 5 5 4 3',
     Gm: '3 5 5 3 3 3',
     Ab: '4 6 6 5 4 4',
-    A5: '5 7 7 x x x',
+    A5: 'x 0 2 2 x x',
+    E5: '0 2 2 x x x',
+    G5: '3 5 5 x x x',
+    Gsus2: '3 0 0 0 3 3',
+    Gsus4: '3 3 0 0 1 3',
+    Dadd9: 'x 5 4 2 5 2',
   }
   for (const [symbol, frets] of Object.entries(usual)) {
     const [first] = voicings(symbol, STANDARD)

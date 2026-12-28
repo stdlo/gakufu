@@ -47,6 +47,8 @@ function spell(position: number, midi: number): Pitch {
   throw new RangeError(`MIDI note ${midi} can’t be written near ${position}`)
 }
 
+export const NO_SHARPS_OR_FLATS: KeySignature = { fifths: 0, mode: 'major' }
+
 // The pitch a MIDI note is written as in a key: the key's own note for
 // it when it has one (E sharp in F sharp major), a natural when it is
 // one, and otherwise a sharp, or a flat in a key with flats.
