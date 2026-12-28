@@ -30,8 +30,8 @@
   background: var(--paper);
   border-radius: var(--round-small);
   box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.12),
-    0 8px 24px rgb(0 0 0 / 0.08);
+    0 1px 2px var(--shadow-near),
+    0 8px 24px var(--shadow-far);
 }
 
 .heading {
@@ -162,7 +162,7 @@
 .ghost {
   width: 13px;
   height: 9px;
-  margin: -4.5px 0 0 -6.5px;
+  translate: -50% -50%;
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.5;
@@ -205,7 +205,7 @@
 .source-page {
   position: relative;
   margin-bottom: var(--space-8);
-  background: #fff;
+  background: var(--scan);
 }
 
 .source-page img {
@@ -221,7 +221,7 @@
 
 .source-page .unsure,
 .overlay .unsure {
-  background: rgb(230 150 0 / 0.22);
+  background: var(--unsure);
 }
 
 .source-page .current {

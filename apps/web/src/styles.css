@@ -22,6 +22,18 @@
   --text-title: 1.9rem;
   --text-music: 22px;
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  /* The shadows of the page on its desk, near and far, and of what opens over
+     the page. */
+  --shadow-near: rgb(0 0 0 / 0.12);
+  --shadow-far: rgb(0 0 0 / 0.08);
+  --shadow-over: rgb(0 0 0 / 0.25);
+  /* The ground of an original page that was scanned, and the tint on a
+     measure its reader was unsure of. */
+  --scan: #fff;
+  --unsure: rgb(230 150 0 / 0.22);
+  /* The round label: any of the colours, darkened on a pale ground until the
+     small print on it reads. */
+  --label: color-mix(in srgb, var(--accent) 78%, black);
   --control: 34px;
   --round-small: 6px;
   --round: 8px;
@@ -143,6 +155,7 @@
   }
 
   :root[data-dark][data-accent] {
+    --label: var(--accent);
     --on-accent: #111;
   }
 
@@ -328,19 +341,13 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
     aspect-ratio: 1;
     padding: var(--space-12);
     color: var(--paper);
-    /* Any of the colours, darkened on a pale ground until the small
-       print on it reads. */
-    background: color-mix(in srgb, var(--accent) 78%, black);
+    background: var(--label);
     border-radius: 50%;
     font: 600 0.56rem/1.5 var(--small-font);
     letter-spacing: 0.07em;
     text-align: center;
     text-transform: uppercase;
     white-space: nowrap;
-  }
-
-  :root[data-look='label'][data-dark] .sticker {
-    background: var(--accent);
   }
 
   .sticker svg {

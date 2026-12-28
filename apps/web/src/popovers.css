@@ -7,7 +7,7 @@
   color: var(--ink);
   border: 1px solid var(--edge);
   border-radius: var(--round-large);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  box-shadow: 0 12px 40px var(--shadow-over);
 }
 
 /* A popover stands under the button that opens it, which `Popover` says the

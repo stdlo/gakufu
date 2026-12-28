@@ -4,7 +4,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Spacing
 
-- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it.
+- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
 - 8 between controls in a row, 4 between a field's name and the field, 12 between the rows of a form, 16 inside what opens over the page, and 24 around a page.
 - Nothing is lined up with a negative margin: the box that is off is put right.
 
@@ -27,7 +27,8 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Colour
 
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, and what is playing. `--warn` is for what is wrong, and for nothing else.
-- A colour is a variable, never a value in a rule.
+- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button's line, and its cursor, and for nothing else. `--unsure` tints a measure that an import was unsure of.
+- A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
 
 ## Tools in the bars
 

@@ -54,7 +54,7 @@
   .bar.touch {
     display: grid;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2);
     border-top: 1px solid var(--edge);
     border-bottom: none;
   }
@@ -70,11 +70,14 @@
     flex: 1;
     min-width: 0;
     max-width: 72px;
-    margin-left: -1px;
     gap: 0;
     padding: 0;
     background: var(--paper);
     border-color: var(--edge);
+  }
+
+  .bar.touch .tool + .tool {
+    border-left: none;
   }
 
   .bar.touch .tool.glyph:not(.centred) {
@@ -148,6 +151,10 @@
   .bar.touch .keys:has(> .tool:nth-child(8)) > .tool {
     flex-basis: 25%;
     max-width: none;
+  }
+
+  .bar.touch .keys:has(> .tool:nth-child(8)) > .tool:nth-child(5) {
+    border-left: 1px solid var(--edge);
   }
 }
 

@@ -24,7 +24,7 @@
   }
 
   :root:root body {
-    background: #fff;
+    background: var(--paper);
   }
 
   .editor,
