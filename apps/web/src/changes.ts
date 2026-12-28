@@ -44,6 +44,7 @@ import {
   type Part,
   type PluckingFinger,
   type Hairpin,
+  type Stretch,
   type Score,
 } from '@gakufu/core'
 import {
@@ -274,36 +275,41 @@ export function slur(editor: Editor): Editor {
     : commit(editor, score, {})
 }
 
-// Puts a hairpin of this kind over the selected notes of each voice, or
-// takes off the one that is over just those.
+// Puts a hairpin of this kind along the selected notes, or removes the one
+// that is there. Selected measures get one for all their voices: on both
+// staves of a piano it is the upper one's, which stands between the two.
 export function swell(editor: Editor, hairpin: Hairpin): Editor {
-  return overSelected(editor, (score, from, to) =>
-    toggleHairpin(score, from, to, hairpin),
+  const { score } = editor
+  const [own, ...others] = stretches(selectedByVoice(editor))
+  if (!own) return editor
+  const toggled = toggleHairpin(score, own.from, own.to, hairpin, others)
+  const isPutOn = eventAt(toggled, own.from).hairpinStart === hairpin
+  const hasNotes = selected(editor).some(
+    (ref) => eventAt(score, ref).notes.length > 0,
   )
+  return isPutOn && !hasNotes
+    ? refuse(editor, 'A hairpin needs a note to go with.')
+    : commit(editor, toggled, {})
 }
 
-// Puts the pedal down over the selected notes of each voice, or takes off
-// the pedal mark that is over just those.
+// Puts the pedal down from the first selected note to the end of the last, or
+// removes the pedal that is there. A piano has one, under its lower staff, so
+// selected measures of both staves have it on that one.
 export function pedal(editor: Editor): Editor {
-  const { instrument } = partAt(editor.score, partAtSelection(editor))
-  if (instrument !== 'piano') {
-    return refuse(editor, `A ${instrument} has no sustain pedal.`)
-  }
-  return overSelected(editor, togglePedal)
+  const voices = stretches(selectedByVoice(editor))
+  const lowest = Math.max(...voices.map(({ from }) => from.staff))
+  const own = voices.find(({ from }) => from.staff === lowest)
+  return own
+    ? commit(editor, togglePedal(editor.score, own.from, own.to), {})
+    : editor
 }
 
-// Changes the score from the first to the last selected event of each
-// voice.
-function overSelected(
-  editor: Editor,
-  edit: (score: Score, from: EventRef, to: EventRef) => Score,
-): Editor {
-  const score = selectedByVoice(editor).reduce((marked, refs) => {
+function stretches(voices: EventRef[][]): Stretch[] {
+  return voices.flatMap((refs) => {
     const from = refs[0]
     const to = refs.at(-1)
-    return from && to ? edit(marked, from, to) : marked
-  }, editor.score)
-  return commit(editor, score, {})
+    return from && to ? [{ from, to }] : []
+  })
 }
 
 // Turns the selection into rests. In Notes mode it takes back the event

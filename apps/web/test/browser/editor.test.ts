@@ -326,7 +326,8 @@ test('a press on the music that closes something open over it changes nothing', 
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
-  const accidental = page.getByRole('button', { name: 'Sharpen' })
+  // One that Options, which is wide, does not cover.
+  const accidental = page.getByRole('button', { name: 'Flatten' })
   for (const [open, cover] of covers) {
     for (const press of [
       () => page.mouse.click(x, y),
@@ -964,6 +965,30 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   )
   assert.equal(firstVoice(score, 0)?.[0]?.dynamic, 'mf')
   assert.deepEqual(errors, [])
+})
+
+test('when the page cannot be drawn, it says so and the score is saved as it was left', async () => {
+  const { page } = await openApp()
+  await newRecorderScore(page, 'Stopped')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  // The browser itself fails while the typed line is drawn.
+  await page.evaluate(() => {
+    const { trim } = String.prototype
+    String.prototype.trim = function () {
+      if (this.includes('fail here')) throw new Error('This was meant to fail')
+      return trim.call(this)
+    }
+  })
+  await page.keyboard.press(':')
+  await page.keyboard.type('fail here')
+  const said = page.getByRole('alert')
+  await said.getByText('Gakufu has stopped').waitFor()
+  const score = await savedScore(page, 'Stopped')
+  assert.equal(firstVoice(score, 0)?.[0]?.notes[0]?.step, 'G')
+  await said.getByRole('button', { name: 'Reload the page' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
 })
 
 test('Escape goes to Normal and stops there, and V goes on to View', async () => {

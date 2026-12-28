@@ -4,8 +4,8 @@
 import {
   areTempoWords,
   JUMP_WORDS,
-  jumpProblem,
   measureMetaAt,
+  MOST_TEMPO_WORDS,
   readTempoWords,
   setMeasureMeta,
   type Jump,
@@ -25,24 +25,6 @@ import {
 // and Measures have.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
-// What is said when a score's jumps cannot be followed, after why.
-export function straightThrough(problem: string): string {
-  return `This score is played straight through: ${problem}`
-}
-
-// Changes the measures and says so when the change leaves jumps that
-// cannot be followed.
-function applyToRoad(
-  editor: Editor,
-  edit: Parameters<typeof apply>[1],
-): Editor {
-  const changed = apply(editor, edit)
-  const problem = jumpProblem(changed.score.measures)
-  return problem && problem !== jumpProblem(editor.score.measures)
-    ? { ...changed, notice: straightThrough(problem) }
-    : changed
-}
-
 // Sets the tempo words of the first selected measure, or with none removes
 // them.
 export function setTempoWords(editor: Editor, answer: string): Editor {
@@ -56,19 +38,35 @@ export function setTempoWords(editor: Editor, answer: string): Editor {
           setMeasureMeta(score, first, { tempoWords: undefined }),
         )
   }
-  const givesNoSpeed =
-    meta.tempo === undefined && readTempoWords(words) === undefined
-  if (givesNoSpeed || !areTempoWords(words)) {
+  if (!areTempoWords(words)) {
     return refuse(
       editor,
-      `“${words}” names no tempo: a word such as Allegro or Andante does, ` +
-        'and so do rit., accel., and a tempo. Other words need the beats a ' +
-        'minute set first, as in “tempo 72”.',
+      `Tempo words are at most ${MOST_TEMPO_WORDS} letters long.`,
     )
   }
-  return apply(editor, (score) =>
+  const written = apply(editor, (score) =>
     setMeasureMeta(score, first, { tempoWords: words }),
   )
+  const givesNoSpeed =
+    meta.tempo === undefined && readTempoWords(words) === undefined
+  return givesNoSpeed && written.score !== editor.score
+    ? {
+        ...written,
+        notice:
+          `“${words}” gives no speed of its own. Type the beats a minute ` +
+          'to set one, as in “tempo 72”.',
+      }
+    : written
+}
+
+// Puts words such as "rit." over the first selected measure, or removes them
+// when they are there.
+function toggleTempoWords(words: string) {
+  return (editor: Editor): Editor => {
+    const { first } = selectedSpan(editor)
+    const has = measureMetaAt(editor.score, first).tempoWords === words
+    return setTempoWords(editor, has ? '' : words)
+  }
 }
 
 type Sign = 'segno' | 'coda' | 'toCoda' | 'fine'
@@ -79,7 +77,7 @@ function toggleSign(sign: Sign) {
   return (editor: Editor): Editor => {
     const { first, last } = selectedSpan(editor)
     const measure = sign === 'segno' || sign === 'coda' ? first : last
-    return applyToRoad(editor, (score) =>
+    return apply(editor, (score) =>
       setMeasureMeta(score, measure, {
         [sign]: !score.measures[measure]?.[sign],
       }),
@@ -92,7 +90,7 @@ function toggleJump(jump: Jump) {
     const { last } = selectedSpan(editor)
     const has = editor.score.measures[last]?.jump === jump
     const change: Partial<MeasureMeta> = { jump: has ? undefined : jump }
-    return applyToRoad(editor, (score) => setMeasureMeta(score, last, change))
+    return apply(editor, (score) => setMeasureMeta(score, last, change))
   }
 }
 
@@ -129,15 +127,15 @@ export const MARK_COMMANDS: Command[] = [
     edit: pedal,
   },
   {
-    title: 'Tempo words for this measure',
+    title: 'Tempo words here',
     ask: 'Words such as Allegro, rit., or a tempo (empty removes them)',
     unanswered: 'Remove the tempo words here',
     edit: setTempoWords,
   },
   ...['rit.', 'accel.', 'a tempo'].map((words): Command => ({
-    title: `Tempo words: ${words}`,
+    title: `Tempo words here: ${words}, on or off`,
     said: words.replace('.', ''),
-    edit: (editor) => setTempoWords(editor, words),
+    edit: toggleTempoWords(words),
   })),
   ...SIGNS.map(([sign, name, said]): Command => ({
     title: `${name} here: on or off`,

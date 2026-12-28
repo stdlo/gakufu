@@ -58,6 +58,7 @@ import {
   toNormal,
   undo,
   MODE_WORD,
+  VIEW_ONLY,
   type Editor,
   type ModeName,
 } from '../src/editor.ts'
@@ -2445,7 +2446,32 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
   measures: [...PITCH_KEYS, ...TAKING_KEYS],
 }
 
-test('no key changes a note in a mode that is for something else, on any instrument', () => {
+// The keys that change anything else a score holds, whatever field it is in,
+// where the notes stay as they are.
+const EVERYWHERE_MARKED = [
+  ...['S', 'Shift+N', 'Shift+O', 'Shift+S', 'Shift+T', 'Shift+U', 'Shift+V'],
+]
+const FINGER_KEYS = {
+  piano: ['1', '2', '3', '4', '5'],
+  guitar: ['0', '1', '2', '3', '4', 'P', 'I', 'M', 'A'],
+  recorder: [],
+}
+function markingKeys(mode: ModeName, instrument: Instrument): string[] {
+  const hairpins = ['<', '>']
+  const pedal = instrument === 'piano' ? ['Shift+P'] : []
+  if (mode === 'view') return ['Shift+T']
+  if (mode === 'lyrics' || mode === 'chords') return []
+  if (mode === 'notes') return EVERYWHERE_MARKED
+  if (mode === 'fingers') {
+    return [...EVERYWHERE_MARKED, ...FINGER_KEYS[instrument]]
+  }
+  if (mode === 'measures') {
+    return [...EVERYWHERE_MARKED, ...hairpins, ...pedal, 'R']
+  }
+  return [...EVERYWHERE_MARKED, ...hairpins, ...pedal]
+}
+
+test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
   for (const instrument of INSTRUMENTS) {
     // The next note's length is another's, so that any letter changes one.
     const typed = keyed(scoreOf(instrument, 2), 'n', 'g', 'a', 'b', 'c', '4')
@@ -2466,6 +2492,18 @@ test('no key changes a note in a mode that is for something else, on any instrum
         changing.toSorted(),
         (CHANGING_KEYS[mode] ?? []).toSorted(),
         `in ${mode} on a ${instrument} staff`,
+      )
+      const marking = [...keys].filter((key) => {
+        const after = keyed(there, key)
+        return (
+          notesOf(after) === notesOf(there) &&
+          JSON.stringify(after.score) !== JSON.stringify(there.score)
+        )
+      })
+      assert.deepEqual(
+        marking.toSorted(),
+        markingKeys(mode, instrument).toSorted(),
+        `marks in ${mode} on a ${instrument} staff`,
       )
     }
   }
@@ -2654,6 +2692,53 @@ test('the line takes a dynamic by its letters, and removes it when typed again',
   assert.equal(dynamicOf(typedLine(loud, 'ff')), undefined)
 })
 
+test('no line, however far it is typed, can stop the app, whatever words are over the measure', () => {
+  const lines = [
+    ...['tempo 80', 'tempo Allegro', 'tempo Con moto', 'rit', 'accel.'],
+    ...['a tempo', 'D.S. al Coda', 'to coda', 'segno', 'mf', 'finger 1 2'],
+    ...['title A', 'composer B', 'key F#', 'time 3/4', 'clef bass'],
+    `tempo ${'x'.repeat(70)}`,
+  ]
+  const marks = [
+    { tempoWords: 'Moderately', tempo: 100 },
+    { tempoWords: 'Con moto' },
+    { tempoWords: 'rit.', tempo: 144 },
+    { tempoWords: 'Allegro' },
+    {},
+  ]
+  for (const mark of marks) {
+    const editor = select(piano(), eventOf(0, 0))
+    const marked = {
+      ...editor,
+      score: setMeasureMeta(editor.score, 0, mark),
+    }
+    for (const line of lines) {
+      for (let end = 0; end <= line.length; end += 1) {
+        const { says, run } = readLine(line.slice(0, end), marked)
+        assert.notEqual(says, '')
+        run?.command.edit?.(marked, run.answer)
+      }
+    }
+  }
+})
+
+test('"tempo" alone removes the number and the words of the tempo here, by the line and by the command list', () => {
+  const numbered = typedLine(select(piano(), eventOf(0, 0)), 'tempo 100')
+  const start = typedLine(numbered, 'tempo Moderately')
+  assert.equal(start.score.measures[0]?.tempo, 100)
+  assert.equal(start.score.measures[0]?.tempoWords, 'Moderately')
+  assert.equal(readLine('tempo', start).says, 'Remove the tempo here')
+  const listed = COMMANDS.find(({ title }) => title === 'Tempo here')
+  for (const removed of [
+    typedLine(start, 'tempo'),
+    listed?.edit?.(start, ''),
+  ]) {
+    assert.ok(removed)
+    assert.equal(removed.score.measures[0]?.tempo, undefined)
+    assert.equal(removed.score.measures[0]?.tempoWords, undefined)
+  }
+})
+
 test('the line takes tempo words after "tempo", and "rit", "accel", and "a tempo" alone', () => {
   const start = select(piano(2), eventOf(1, 0))
   const wordsOf = (text: string) =>
@@ -2663,17 +2748,25 @@ test('the line takes tempo words after "tempo", and "rit", "accel", and "a tempo
   assert.equal(wordsOf('rit'), 'rit.')
   assert.equal(wordsOf('accel.'), 'accel.')
   assert.equal(wordsOf('a tempo'), 'a tempo')
-  // Words that name no speed need the number that says it.
-  assert.deepEqual(readLine('tempo Dolce', start), {
-    says:
-      '“Dolce” names no tempo: a word such as Allegro or Andante does, and ' +
-      'so do rit., accel., and a tempo. Other words need the beats a minute ' +
-      'set first, as in “tempo 72”.',
-  })
-  const numbered = typedLine(start, 'tempo 72')
+  // Typed again they are removed, as a dynamic or a jump is.
+  const slowed = typedLine(start, 'rit')
   assert.equal(
-    typedLine(numbered, 'tempo Dolce').score.measures[1]?.tempoWords,
-    'Dolce',
+    typedLine(slowed, 'rit').score.measures[1]?.tempoWords,
+    undefined,
+  )
+  // Words that give no speed are kept, and what would give one is said.
+  const plain = typedLine(start, 'tempo Moderately')
+  assert.equal(plain.score.measures[1]?.tempoWords, 'Moderately')
+  assert.equal(
+    plain.notice,
+    '“Moderately” gives no speed of its own. Type the beats a minute to set ' +
+      'one, as in “tempo 72”.',
+  )
+  const numbered = typedLine(start, 'tempo 72')
+  assert.equal(typedLine(numbered, 'tempo Moderately').notice, undefined)
+  assert.equal(
+    readLine(`tempo ${'x'.repeat(61)}`, start).says,
+    'Tempo words are at most 60 letters long.',
   )
 })
 
@@ -2829,5 +2922,77 @@ test('< and > put a hairpin over the selected notes and Shift+P the pedal, in No
     recorder.notice,
     'Not in Normal: Shift+P is “Pedal: on or off” in Normal or Measures on ' +
       'a piano staff.',
+  )
+})
+
+test('the keys of the hairpins and the pedal do nothing in the other modes, and say where they work', () => {
+  const written = toNormal(type(toggleNotes(piano()), 'C', 'D', 'E', 'F'))
+  const start = select(written, eventOf(0, 0))
+  const refused = (way: string, key: string) => {
+    const there = keyed(start, way)
+    const after = keyed(there, key)
+    assert.equal(after.score, there.score)
+    return after.notice
+  }
+  const inBoth = 'in Normal or Measures'
+  assert.equal(
+    refused('n', '<'),
+    `Not in Notes: < is “Crescendo: on or off” ${inBoth}.`,
+  )
+  assert.equal(
+    refused('#', '>'),
+    `Not in Fingers: > is “Diminuendo: on or off” ${inBoth}.`,
+  )
+  for (const [way, mode] of [
+    ['n', 'Notes'],
+    ['#', 'Fingers'],
+  ] as const) {
+    assert.equal(
+      refused(way, 'Shift+P'),
+      `Not in ${mode}: Shift+P is “Pedal: on or off” ${inBoth} on a piano staff.`,
+    )
+  }
+  for (const key of ['<', '>', 'Shift+P'])
+    assert.equal(refused('v', key), VIEW_ONLY)
+  // A hairpin says something of notes, and a rest has none.
+  const resting = select(piano(), eventOf(0, 0))
+  assert.equal(keyed(resting, '<').score, resting.score)
+  assert.equal(keyed(resting, '<').notice, 'A hairpin needs a note to go with.')
+})
+
+test('both staves selected get one hairpin, on the upper, and one pedal, on the lower, and the same keys remove them', () => {
+  const written = toNormal(type(toggleNotes(piano()), 'C', 'D', 'E', 'F'))
+  const both = keyed(written, 'm', 'm')
+  const marksOf = ({ score }: Editor) =>
+    score.parts[0]?.staves.map(({ measures }) =>
+      (measures[0]?.voices[0]?.events ?? []).map((event) =>
+        (['hairpinStart', 'hairpinEnd', 'pedalStart', 'pedalEnd'] as const)
+          .filter((field) => event[field])
+          .join(),
+      ),
+    )
+  const marked = keyed(both, '<', 'Shift+P')
+  assert.deepEqual(marksOf(marked), [
+    ['hairpinStart', '', '', 'hairpinEnd'],
+    ['pedalStart,pedalEnd'],
+  ])
+  const none = [['', '', '', ''], ['']]
+  assert.deepEqual(marksOf(keyed(marked, '<', 'Shift+P')), none)
+  // The one pedal comes off from the staff that has it not, too.
+  assert.deepEqual(
+    marksOf(keyed(written, 'm', 'Shift+P', 'j', 'Shift+P')),
+    none,
+  )
+})
+
+test('an edit that leaves a jump with nowhere to go says so', () => {
+  let editor = select(piano(4), eventOf(1, 0))
+  editor = typedLine(typedLine(editor, 'to coda'), 'dc al coda')
+  editor = typedLine(select(editor, eventOf(3, 0)), 'coda')
+  assert.equal(editor.notice, undefined)
+  assert.equal(
+    keyed(editor, 'm', 'Ctrl+Backspace').notice,
+    'This score is played straight through: its To Coda has no coda sign ' +
+      'after it to go to.',
   )
 })

@@ -244,14 +244,9 @@ export function EditBar(props: {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="centred" />
-        <Tool
-          id="diminuendo"
-          run={run}
-          glyph={DIMINUENDO}
-          glyphKind="centred"
-        />
-        <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="centred" />
+        <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="low" />
+        <Tool id="diminuendo" run={run} glyph={DIMINUENDO} glyphKind="low" />
+        <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="low" />
       </div>
       <div className="group segmented" role="group" aria-label="Voice">
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />

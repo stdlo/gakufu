@@ -97,16 +97,20 @@ function atMeasure(
 }
 
 // Sets how many beats a minute are played from the selection on, counted in
-// the beat of the measure, or with no number takes the tempo set there off.
+// the beat of the measure, or the words that say how fast. With neither it
+// removes the tempo there, its number and its words.
 function setTempo(editor: Editor, answer: string): Editor {
   const { first } = selectedSpan(editor)
   const meta = measureMetaAt(editor.score, first)
   const typed = answer.trim()
   if (typed === '') {
-    return meta.tempo === undefined
+    return meta.tempo === undefined && meta.tempoWords === undefined
       ? refuse(editor, 'No tempo is set in this measure.')
       : apply(editor, (score) =>
-          setMeasureMeta(score, first, { tempo: undefined }),
+          setMeasureMeta(score, first, {
+            tempo: undefined,
+            tempoWords: undefined,
+          }),
         )
   }
   // What starts with a letter is the words of a tempo.

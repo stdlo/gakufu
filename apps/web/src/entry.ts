@@ -514,7 +514,7 @@ export function paste(editor: Editor): Editor {
 
 // An event as another instrument can have it: a finger's number is for
 // the instrument it was written for, and only a piano has a pedal. Its
-// other marks go with it, and one cut in two by the copy is taken off
+// other marks go with it, and one cut in two by the copy is removed
 // where the events are written, as any mark missing an end is.
 function forAnother(event: Event): Event {
   const copied = { ...event, notes: event.notes.map(unfingered) }

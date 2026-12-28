@@ -41,7 +41,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     id: 'line',
-    title: 'Type a line: a key, a time, a clef, a tempo, or a name',
+    title: 'Type a line: a key, a time, a clef, a tempo, a mark, or a name',
     key: ':',
     hint: 'a typed line',
     act: (shell) => shell.openLine(),

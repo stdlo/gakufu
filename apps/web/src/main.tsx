@@ -2,6 +2,7 @@ import { loadFonts } from '@gakufu/render'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { Failure } from './Failure.tsx'
 import { closeOnPressOutside } from './leaving.ts'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
@@ -24,7 +25,9 @@ closeOnPressOutside()
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Failure>
+      <App />
+    </Failure>
     <UpdateNotice />
   </StrictMode>,
 )

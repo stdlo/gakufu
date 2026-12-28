@@ -560,23 +560,29 @@ test('the tools that work in a mode come first in the editing bar, in one order 
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
+  const spans = [
+    ...['Crescendo: on or off', 'Diminuendo: on or off', 'Pedal: on or off'],
+  ]
   const whole = [
     ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
     ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
     ...['Length: 32nd note', 'Length: 64th note'],
     ...['Dot: on or off', 'Triplet: on or off', 'Stack'],
-    ...['Sharpen', 'Flatten', 'Tie', 'Slur', 'Voice 1', 'Voice 2'],
+    ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Voice 1', 'Voice 2'],
     ...['Measure', 'Line', 'Transpose', 'Play in'],
   ]
   const marks = ['Slur', 'Voice 1', 'Voice 2']
   const always = ['Measure', 'Line', 'Transpose', 'Play in']
   const working = {
     Normal: whole.filter((name) => name !== 'Stack'),
-    Notes: whole,
+    Notes: whole.filter((name) => !spans.includes(name)),
     Fingers: ['Undo', 'Redo', 'Tie', ...marks, ...always],
     Lyrics: ['Undo', 'Redo', ...marks, ...always],
     Chords: ['Undo', 'Redo', ...marks, ...always],
-    Measures: ['Undo', 'Redo', 'Sharpen', 'Flatten', ...marks, ...always],
+    Measures: [
+      ...['Undo', 'Redo', 'Sharpen', 'Flatten', 'Slur', ...spans],
+      ...['Voice 1', 'Voice 2', ...always],
+    ],
   }
   for (const [mode, expected] of Object.entries(working)) {
     await press(page, mode)

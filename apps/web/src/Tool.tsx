@@ -38,10 +38,11 @@ export function Tool(props: {
   run: Run
   icon?: IconName
   // A character of the music font to show. A note stands on its line of
-  // text; an accidental or a rest is centred on it, and a dot or a tuplet's
-  // number is small beside a note, so it is drawn larger.
+  // text; an accidental or a rest is centred on it, a hairpin or the pedal's
+  // mark is low over it, and a dot or a tuplet's number is small beside a
+  // note, so it is drawn larger.
   glyph?: string
-  glyphKind?: 'centred' | 'small'
+  glyphKind?: 'centred' | 'low' | 'small'
   // Words on the button, which are then its name.
   text?: string
   // A symbol on the button, which is named by its command or by `label`.

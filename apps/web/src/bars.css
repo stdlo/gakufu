@@ -61,6 +61,12 @@
   padding-top: 0;
 }
 
+.tool.glyph.low {
+  padding-top: var(--space-8);
+  /* The dot of the pedal's mark reaches past the sign's own width. */
+  overflow: visible;
+}
+
 .tool.glyph.small {
   padding-top: var(--space-6);
   font-size: 36px;
@@ -209,7 +215,7 @@
 
   .bar.edit .group {
     gap: 0;
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-2);
   }
 
   .bar.edit .lengths {
@@ -223,7 +229,12 @@
     font-size: var(--text-small);
   }
 
+  .bar.edit .undoing .tool {
+    padding-inline: var(--space-2);
+  }
+
   .bar.edit .tool.glyph {
+    min-width: 24px;
     padding-inline: 0;
     font-size: var(--text-music);
   }

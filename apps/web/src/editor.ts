@@ -25,6 +25,7 @@ import {
   type Pitch,
   type Score,
 } from '@gakufu/core'
+import { brokenJump } from './jumps.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -269,7 +270,8 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure a take was unsure of is no longer
-// marked once its notes are changed.
+// marked once its notes are changed. An edit that leaves a jump that cannot
+// be followed, such as by deleting its coda, says so.
 export function commit(
   editor: Editor,
   changed: Score,
@@ -285,6 +287,7 @@ export function commit(
   return {
     ...next,
     selection: head && anchor && { anchor, head },
+    notice: brokenJump(old, score),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
