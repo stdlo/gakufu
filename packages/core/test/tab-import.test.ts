@@ -401,6 +401,13 @@ describe('what the text says around the music', () => {
     assert.equal(playedIn(read(words).score)[0]?.chord, undefined)
   })
 
+  test('the name of a section is no title, however it is written', () => {
+    for (const name of ['Instrumental:', '(Chorus)', 'Hook', 'VERSE II']) {
+      const text = `${name}\n${rows('0---1---3---0---')}`
+      assert.equal(read(text).score.title, '', name)
+    }
+  })
+
   test('letters give the time signature when the text does not', () => {
     const { score } = read(AMAZING_GRACE.replace('3/4', ''))
     assert.deepEqual(score.measures[0]?.time, { beats: 3, beatType: 4 })

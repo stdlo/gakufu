@@ -87,8 +87,14 @@ export function timeIn(line: string): TimeSignature | undefined {
   return undefined
 }
 
-const SECTION =
-  /^\s*((?:pre-?|post-?)?(?:intro|verse|chorus|bridge|solo|outro|interlude|refrain|riff|coda|ending)(?: ?\d+)?)\s*(?:\([^)]*\))?\s*:?\s*$/i
+const SECTION_KIND = String.raw`(?:(?:repeat|first|last|final|main|guitar|pre|post)[ -]?)?(?:intro|verse|chorus|bridge|solo|outro|interlude|instrumental|refrain|riff|break|tag|hook|coda|ending|end)`
+const SECTION_NUMBER = String.raw`(?: ?\d+| (?:[ivx]+|one|two|three|four|five|six))`
+// A section's name on a line of its own, as "Verse 1", "Pre-Chorus:",
+// "(Chorus)", "VERSE II", or "Repeat Chorus (softly)".
+const SECTION = new RegExp(
+  String.raw`^\s*\(?(${SECTION_KIND}${SECTION_NUMBER}?)\)?\s*(?:\([^()]*\))?\s*:?\s*$`,
+  'i',
+)
 
 export function sectionIn(line: string): string | undefined {
   const [, name] =

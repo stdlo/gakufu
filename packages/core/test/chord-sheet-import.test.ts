@@ -376,6 +376,52 @@ describe('the guess at measures', () => {
   })
 })
 
+describe('the names of sections', () => {
+  test('are not sung, however they are written', () => {
+    const names = [
+      'Instrumental:',
+      '(Chorus)',
+      'Repeat Chorus',
+      'Break',
+      'Tag:',
+      'Hook',
+      'Verse One',
+      'VERSE II',
+      'Pre Chorus 2',
+      'End',
+    ]
+    const sheet = names.flatMap((name) => [name, 'G', 'la']).join('\n')
+    assert.deepEqual(
+      written(sheet),
+      names.map(() => '8 [G] la'),
+    )
+    assert.deepEqual(
+      reported(sheet).slice(4),
+      [
+        'Instrumental',
+        'Chorus',
+        'Repeat Chorus',
+        'Break',
+        'Tag',
+        'Hook',
+        'Verse One',
+        'VERSE II',
+        'Pre Chorus 2',
+        'End',
+      ].map(
+        (name, index) => `Section name "${name}": dropped 1 in ${index + 1}`,
+      ),
+    )
+  })
+
+  test('are words when more words follow on the line', () => {
+    assert.deepEqual(written('G\nBreak my heart\nG\nHook and line'), [
+      '2 [G] Break | 2 my | 4 heart',
+      '2 [G] Hook | 2 and | 4 line',
+    ])
+  })
+})
+
 describe('what the lines before the music say', () => {
   test('a key in words, and a tuning', () => {
     const sheet = (line: string) => read(`${line}\n\nG  D`).score
