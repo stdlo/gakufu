@@ -1,7 +1,7 @@
 // The syllables of a line of words, and which chord stands on which.
 
+import { chordsInBracket } from '../tab/chordLine.ts'
 import type { Above, IsChordName } from '../tab/words.ts'
-import { isChord } from './lines.ts'
 
 export type Syllable = { text: string; hyphenAfter: boolean }
 
@@ -72,12 +72,13 @@ export function slotsInline(
   let waiting: string | undefined
   // The syllable a word is at, while nothing but brackets has come since.
   let open: Syllable | undefined
-  for (const [piece, inside] of line.matchAll(/\[([^\][]*)\]|\s+|[^\s[]+/g)) {
-    if (inside !== undefined) {
-      if (!isChord(inside.trim(), isChordName)) notes += 1
-      else {
+  for (const [piece] of line.matchAll(/\[[^\][]*\]|\s+|[^\s[]+/g)) {
+    if (piece.startsWith('[') && piece.endsWith(']')) {
+      const chords = chordsInBracket(piece, isChordName)
+      if (chords.length === 0) notes += 1
+      for (const chord of chords) {
         if (waiting) slots.push({ chord: waiting })
-        waiting = inside.trim()
+        waiting = chord
       }
     } else if (!piece.trim()) open = undefined
     else {

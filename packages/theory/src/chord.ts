@@ -154,6 +154,13 @@ export function chordSemitones(chord: Chord): Set<number> {
   return new Set([...chord.tones, chord.bass].map(semitoneOf))
 }
 
+// The same for the chord a symbol names, or undefined for text that names
+// none.
+export function chordTones(symbol: string): number[] | undefined {
+  const chord = parseChord(symbol)
+  return chord && [...chordSemitones(chord)]
+}
+
 const FIFTHS_FROM_C: Record<PitchClass['step'], number> = {
   F: -1,
   C: 0,

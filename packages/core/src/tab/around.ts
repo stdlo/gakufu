@@ -4,12 +4,12 @@
 import type { TimeSignature } from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import type { TabBar } from './bars.ts'
+import { chordLineIn, chordsAbove } from './chordLine.ts'
 import { areLettered } from './rhythm.ts'
 import type { System } from './systems.ts'
 import { tuningIn } from './tuning.ts'
 import {
   capoIn,
-  chordsIn,
   lengthsIn,
   sectionIn,
   timeIn,
@@ -21,7 +21,8 @@ import {
 // What is written right over a system, and which of its lines that was.
 export type Over = {
   chords: Above<string>[]
-  unknownChords: number
+  // Words among the chords.
+  strays: number
   letters: Above<number>[] | undefined
   used: Set<string>
 }
@@ -35,7 +36,7 @@ export function readOver(
 ): Over {
   const over: Over = {
     chords: [],
-    unknownChords: 0,
+    strays: 0,
     letters: undefined,
     used: new Set(),
   }
@@ -49,10 +50,10 @@ export function readOver(
       continue
     }
     const found =
-      over.chords.length > 0 ? undefined : chordsIn(line, isChordName)
+      over.chords.length > 0 ? undefined : chordLineIn(line, isChordName)
     if (found) {
-      over.chords = found.chords
-      over.unknownChords = found.unknown
+      over.chords = chordsAbove(found)
+      over.strays = found.strays
       over.used.add(line)
     }
   }
@@ -94,7 +95,7 @@ export function readFacts(
     (line) =>
       !facts.used.has(line) &&
       !sectionIn(line) &&
-      !chordsIn(line, isChordName) &&
+      !chordLineIn(line, isChordName) &&
       !lengthsIn(line) &&
       titleIn(line),
   )
@@ -117,7 +118,7 @@ export function reportWords(
     if (!line.trim() || used.some((those) => those.has(line))) continue
     const section = sectionIn(line)
     if (section) reporter.dropped(`Section name "${section}"`, bar)
-    else if (chordsIn(line, isChordName)) {
+    else if (chordLineIn(line, isChordName)) {
       reporter.dropped('Lines of chord names that are not over a tab', bar)
     } else {
       reporter.dropped('Lines of words, such as lyrics and comments', bar)

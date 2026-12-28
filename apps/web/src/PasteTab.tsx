@@ -4,14 +4,9 @@ import {
   importGuitarText,
   type ImportReport,
 } from '@gakufu/core'
-import { chordSemitones, parseChord } from '@gakufu/theory'
+import { chordTones } from '@gakufu/theory'
 import { useEffect, useRef, useState } from 'react'
 import { newId, saveScore } from './db.ts'
-
-function chordTones(name: string): number[] | undefined {
-  const chord = parseChord(name)
-  return chord ? [...chordSemitones(chord)] : undefined
-}
 
 function isTextBox(target: EventTarget | null): boolean {
   return (

@@ -1,26 +1,20 @@
 // What each line of a chord sheet is: a line of chord names, words with
 // chords in brackets among them, words alone, or something about the song.
 
-import { isWrittenAsChord } from '../pitch.ts'
-import { sectionIn, type Above, type IsChordName } from '../tab/words.ts'
-
-// What stands on a line of chords, from left to right.
-export type Mark =
-  | { kind: 'chord'; column: number; name: string }
-  | { kind: 'bar' }
-  // A "." or "/" between bar lines: a beat on which the chord before it
-  // goes on.
-  | { kind: 'beat' }
-  // A "%": the measure before, played again.
-  | { kind: 'again' }
-
-export type ChordLine = {
-  marks: Mark[]
-  // Bar lines with a colon, which make a repeat.
-  repeatSigns: number
-  // Words that are no chord's name, and remarks in parentheses.
-  strays: number
-}
+import {
+  chordLineIn,
+  chordsInBracket,
+  hasChordInBrackets,
+  type ChordLine,
+} from '../tab/chordLine.ts'
+import {
+  blanked,
+  capoIn,
+  isFact,
+  sectionIn,
+  timeIn,
+  type IsChordName,
+} from '../tab/words.ts'
 
 export type SheetLine = {
   // The name of the section the line starts, such as "Verse 1".
@@ -30,95 +24,78 @@ export type SheetLine = {
   // The line without its section name and repeat counts, with everything
   // else in the column it was in.
   text: string
-  kind: 'blank' | 'remark' | 'directive' | 'chords' | 'inline' | 'words'
+  kind:
+    | 'blank'
+    | 'remark'
+    | 'directive'
+    // It tells of the song, as "Tuning: E A D G B E" does.
+    | 'fact'
+    // Where the fingers go for a chord, as "Am  x02210".
+    | 'shape'
+    | 'chords'
+    | 'inline'
+    | 'words'
   // The chords of a line of the kind "chords".
   chords: ChordLine | undefined
 }
 
-const NO_CHORD = /^N\.?C\.?$/i
+const REPEAT_COUNT = /(?<!\S)\(?(?:x\d{1,2}|\d{1,2}x)\)?(?!\S)/gi
 
-// Whether some text is a chord symbol to put over the staff: a chord the app
-// knows, one written like a chord, such as "Dadd4", or "N.C." for none.
-export function isChord(text: string, isChordName: IsChordName): boolean {
-  return isChordName(text) || NO_CHORD.test(text) || isWrittenAsChord(text)
-}
+// The frets of a chord on six strings, "x" for one that is not played, as
+// "x02210" or "x-10-12-12-11-10".
+const SHAPE =
+  /(?<![^\s([:=])(?:[x\d]{6}|[x\d]{1,2}(?:[ ,-][x\d]{1,2}){5})(?![^\s)\],;])/gi
 
-// A chord in brackets among the words of a line.
-const BRACKET = /\[([^\][]*)\]/g
-
-function hasChordInBrackets(text: string, isChordName: IsChordName): boolean {
-  return [...text.matchAll(BRACKET)].some(([, inside = '']) =>
-    isChord(inside.trim(), isChordName),
+// Whether a line tells of chords' shapes, with no chord on it that has none.
+// Six digits may be a number that is sung, so beside other words a shape has
+// an "x" in it.
+function isAboutShapes(text: string, isChordName: IsChordName): boolean {
+  const shapes = [...text.matchAll(SHAPE)]
+  if (shapes.length === 0) return false
+  const others = blanked(text, SHAPE)
+    .text.split(/[\s:=]+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word) && !/^m(aj|in)or$/i.test(word))
+  const names = others.filter(
+    (word) => chordsInBracket(word, isChordName).length > 0,
+  )
+  return (
+    names.length <= shapes.length &&
+    (names.length === others.length ||
+      shapes.some(([shape]) => /x/i.test(shape)))
   )
 }
 
-function blanked(
-  text: string,
-  pattern: RegExp,
-): { text: string; count: number } {
-  let count = 0
-  const without = text.replaceAll(pattern, (found) => {
-    count += 1
-    return ' '.repeat(found.length)
-  })
-  return { text: without, count }
+const FACT_NAME =
+  /^\s*(?:(?:standard )?tuning|chords(?: used)?|key|capo|time)\b/i
+
+// Whether a line tells of the song with no colon after the name of what it
+// tells: "Capo 2" and "Tuning E A D G B E", but not "Time after time".
+function isPlainFact(text: string, isChordName: IsChordName): boolean {
+  const [name] = FACT_NAME.exec(text) ?? []
+  return (
+    name !== undefined &&
+    (capoIn(text) !== undefined ||
+      timeIn(text) !== undefined ||
+      chordLineIn(text.slice(name.length), isChordName) !== undefined)
+  )
 }
 
-const REPEAT_COUNT = /(?<!\S)\(?(?:x\d+|\d+x)\)?(?!\S)/gi
-
 // The section a line starts with, as "[Verse 1]", "Chorus", or "Intro:",
-// and how many characters of the line that takes. A chord in brackets is
-// no section.
+// and how many characters of the line that takes. Chords in brackets are no
+// section.
 function sectionAtStart(
   text: string,
   isChordName: IsChordName,
 ): { name: string; length: number } | undefined {
-  const [head = '', inside] =
-    /^\s*(?:\[([^\][]*)\]|[^:[\]]*:?)/.exec(text) ?? []
+  const [head = '', bracket] =
+    /^\s*(?:(\[[^\][]*\])|[^:[\]]*:?)/.exec(text) ?? []
   // ChordPro writes a note over the words as "[*Coda]".
-  const isNote = inside?.startsWith('*') === true
-  if (isNote || (inside !== undefined && isChord(inside.trim(), isChordName))) {
+  const isNote = bracket?.startsWith('[*') === true
+  if (isNote || (bracket && chordsInBracket(bracket, isChordName).length > 0)) {
     return undefined
   }
   const name = sectionIn(head)
   return name ? { name, length: head.length } : undefined
-}
-
-const BAR = /^:?\|[|:.]*$/
-const REMARK = /(?<!\S)\([^()]*\)/g
-
-// The chords of a line that has more names of known chords than other
-// words, or undefined for a line of words: "A" and "Am" are words too.
-function chordsOf(
-  text: string,
-  isChordName: IsChordName,
-): ChordLine | undefined {
-  const remarks = blanked(text, REMARK)
-  const line: ChordLine = { marks: [], repeatSigns: 0, strays: remarks.count }
-  let known = 0
-  let words = 0
-  for (const { 0: token, index } of remarks.text.matchAll(
-    /:?\|[|:.]*|[^\s|]+/g,
-  )) {
-    if (BAR.test(token)) {
-      line.marks.push({ kind: 'bar' })
-      if (token.includes(':')) line.repeatSigns += 1
-    } else if (token === '%') line.marks.push({ kind: 'again' })
-    else if (token === '.' || token === '/') line.marks.push({ kind: 'beat' })
-    else if (isChord(token, isChordName)) {
-      line.marks.push({ kind: 'chord', column: index, name: token })
-      if (isChordName(token) || NO_CHORD.test(token)) known += 1
-    } else if (!/^-+$/.test(token)) words += 1
-  }
-  line.strays += words
-  return known > words ? line : undefined
-}
-
-// The chords of a line of chords, each at its column.
-export function chordsAbove(line: ChordLine): Above<string>[] {
-  return line.marks.flatMap((mark) =>
-    mark.kind === 'chord' ? [{ column: mark.column, value: mark.name }] : [],
-  )
 }
 
 export function readLine(raw: string, isChordName: IsChordName): SheetLine {
@@ -131,6 +108,10 @@ export function readLine(raw: string, isChordName: IsChordName): SheetLine {
   }
   if (/^\s*#/.test(raw)) return { ...line, kind: 'remark' }
   if (/^\s*\{.*\}\s*$/.test(raw)) return { ...line, kind: 'directive' }
+  if (isFact(raw) || isPlainFact(raw, isChordName)) {
+    return { ...line, kind: 'fact' }
+  }
+  if (isAboutShapes(raw, isChordName)) return { ...line, kind: 'shape' }
   const counted = blanked(raw, REPEAT_COUNT)
   line.repeatCounts = counted.count
   line.text = counted.text
@@ -140,9 +121,8 @@ export function readLine(raw: string, isChordName: IsChordName): SheetLine {
     line.text = ' '.repeat(section.length) + line.text.slice(section.length)
   }
   if (!line.text.trim()) return line
-  if (hasChordInBrackets(line.text, isChordName)) {
-    return { ...line, kind: 'inline' }
-  }
-  line.chords = chordsOf(line.text, isChordName)
-  return { ...line, kind: line.chords ? 'chords' : 'words' }
+  line.chords = chordLineIn(line.text, isChordName)
+  if (line.chords) return { ...line, kind: 'chords' }
+  const isInline = hasChordInBrackets(line.text, isChordName)
+  return { ...line, kind: isInline ? 'inline' : 'words' }
 }

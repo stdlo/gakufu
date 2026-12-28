@@ -17,6 +17,7 @@ import { pitchFromMidi } from '../pitch.ts'
 import { eventStarts, measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
 import { readFacts, readOver, reportWords, type Over } from './around.ts'
 import { readBars, type Onset, type TabBar } from './bars.ts'
+import { chordLineIn } from './chordLine.ts'
 import type { Timed } from './rhythm.ts'
 import { findSystems, TabError } from './systems.ts'
 import {
@@ -27,7 +28,7 @@ import {
   type Timing,
 } from './timing.ts'
 import { chooseTuning } from './tuning.ts'
-import { chordsIn, type IsChordName } from './words.ts'
+import type { IsChordName } from './words.ts'
 
 const COMMON_TIME: TimeSignature = { beats: 4, beatType: 4 }
 
@@ -127,7 +128,7 @@ function refuseWithoutTab(lines: string[], isChordName: IsChordName): never {
   if (!lines.some((line) => line.trim())) {
     throw new TabError('There is no text here. Paste a tab.')
   }
-  if (lines.some((line) => chordsIn(line, isChordName))) {
+  if (lines.some((line) => chordLineIn(line, isChordName))) {
     throw new TabError(
       'This is a chord sheet, words with chord names over them, and has no ' +
         'notes to put on a staff. Paste a tab, with a line for each string.',
@@ -235,8 +236,12 @@ export function importTab(
     const over = overs[index]
     const used = [facts.used, ...(over ? [over.used] : [])]
     reportWords(above, used, bar, isChordName, details)
-    if (over && over.unknownChords > 0) {
-      details.dropped('Chord names not known here', bar, over.unknownChords)
+    if (over && over.strays > 0) {
+      details.dropped(
+        'Words on a line of chords, such as "(hold)"',
+        bar,
+        over.strays,
+      )
     }
     for (const { after } of strings) {
       if (after) details.dropped('Words after a string, such as "x2"', bar)

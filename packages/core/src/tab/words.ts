@@ -9,32 +9,27 @@ export type Above<T> = { column: number; value: T }
 
 export type IsChordName = (name: string) => boolean
 
+// A text with spaces for what a pattern finds, so that the rest keeps its
+// columns, and how many times it was found. `isMeant` may pass over some.
+export function blanked(
+  text: string,
+  pattern: RegExp,
+  isMeant: (found: string) => boolean = () => true,
+): { text: string; count: number } {
+  let count = 0
+  const without = text.replaceAll(pattern, (found) => {
+    if (!isMeant(found)) return found
+    count += 1
+    return ' '.repeat(found.length)
+  })
+  return { text: without, count }
+}
+
 function tokensOf(line: string): Above<string>[] {
   return [...line.matchAll(/\S+/g)].map(({ 0: value, index }) => ({
     column: index,
     value,
   }))
-}
-
-// What stands between chord names without being one.
-const BETWEEN_CHORDS = /^([|%-]+|N\.?C\.?|\(?x\d+\)?)$/i
-
-// The chord names of a line that has nothing else, or undefined for a line of
-// words. "A" and "Am" are words too, so every other word must look like a
-// chord, and at least half of them must be one that is known.
-export function chordsIn(
-  line: string,
-  isChordName: IsChordName,
-): { chords: Above<string>[]; unknown: number } | undefined {
-  const tokens = tokensOf(line).filter(
-    ({ value }) => !BETWEEN_CHORDS.test(value),
-  )
-  const chords = tokens.filter(({ value }) => isChordName(value))
-  const isLine =
-    chords.length > 0 &&
-    chords.length * 2 >= tokens.length &&
-    tokens.every(({ value }) => /^[A-G]\S{0,11}$/.test(value))
-  return isLine ? { chords, unknown: tokens.length - chords.length } : undefined
 }
 
 const LETTER_TICKS: Record<string, number> = {
@@ -102,15 +97,27 @@ export function sectionIn(line: string): string | undefined {
   return name?.trim()
 }
 
-const NO_TITLE =
-  /^(artist|album|author|by|key|tempo|difficulty|legend|chords|strumming|note)\s*:|^(tabbed|transcribed|arranged) by\b|https?:|www\.|--|^\W*$/i
+// What a line tells of when it starts with its name and a colon, as
+// "Tuning: E A D G B E" and "Chords used:" do. Such a line is never sung or
+// played.
+const FACT =
+  /^\s*(?:(?:standard |guitar )?tuning|tuned(?: to)?|tune|capo|key|time(?: signature)?|tempo|bpm|chords?(?: used| shapes)?|strum(?:ming)?(?: pattern)?|rhythm|difficulty|level|legend|notes?|artist|album|author|composer|by|genre|year)\s*(?:\([^()]*\)\s*)?[:=]/i
+
+export function isFact(line: string): boolean {
+  return FACT.test(line)
+}
+
+const NO_TITLE = /^(tabbed|transcribed|arranged) by\b|https?:|www\.|--|^\W*$/i
 const LONGEST_TITLE = 80
 
 // The title a line gives: "Greensleeves", "Song - Artist", or "Title: Song".
 export function titleIn(line: string): string | undefined {
   const text = line.replace(/^\s*(title|song)\s*:/i, '').trim()
   const isSentence = /[.!?:,]$/.test(text) && text.split(/\s+/).length > 5
-  return NO_TITLE.test(text) || text.length > LONGEST_TITLE || isSentence
+  return isFact(text) ||
+    NO_TITLE.test(text) ||
+    text.length > LONGEST_TITLE ||
+    isSentence
     ? undefined
     : text
 }

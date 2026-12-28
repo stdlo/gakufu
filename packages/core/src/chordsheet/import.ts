@@ -12,9 +12,10 @@ import {
   type ImportReport,
   type Reporter,
 } from '../musicxml/report.ts'
+import { chordsAbove } from '../tab/chordLine.ts'
 import { plainLines, TabError } from '../tab/systems.ts'
 import { readFacts, reportDirective, sectionOf, type Facts } from './facts.ts'
-import { chordsAbove, readLine } from './lines.ts'
+import { readLine } from './lines.ts'
 import {
   eventsOf,
   measuresOfChords,
@@ -77,6 +78,12 @@ function readSheet(text: string, chordTones: ChordTones): Sheet {
     if (line.kind === 'directive') reportDirective(line, at, details)
     else if (line.kind === 'remark') {
       details.dropped('Lines that are not sung, such as comments', at)
+    } else if (line.kind === 'shape') {
+      details.dropped('Chord shapes, such as "x02210"', at)
+    } else if (line.kind === 'fact') {
+      if (index >= heading) {
+        details.dropped('Lines that are not sung, such as comments', at)
+      }
     } else if (line.kind === 'words') {
       if (index >= heading) addLine(slotsOfWords(line.text))
     } else if (line.kind === 'inline') {

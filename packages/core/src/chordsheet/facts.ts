@@ -132,7 +132,11 @@ export function reportDirective(
 
 // What a line before the music says of the whole piece: its capo, time,
 // key, or tuning, or else its title, when it has none yet.
-function readHeading(line: string, facts: Facts, reporter: Reporter): void {
+function readHeading(
+  { kind, text: line }: SheetLine,
+  facts: Facts,
+  reporter: Reporter,
+): void {
   const capo = capoIn(line)
   const time = timeIn(line)
   const [, keyName] = /^\s*key\b\s*(?:of\b|:)?(.*)$/i.exec(line) ?? []
@@ -143,7 +147,7 @@ function readHeading(line: string, facts: Facts, reporter: Reporter): void {
   facts.key ??= key
   facts.tuning ??= tuning
   if (capo || time || key || tuning) return
-  const title = facts.title ? undefined : titleIn(line)
+  const title = facts.title || kind === 'fact' ? undefined : titleIn(line)
   if (title) facts.title = title
   else {
     reporter.dropped('Lines of words before the music, such as the artist', 0)
@@ -170,8 +174,11 @@ export function readFacts(
     if (line.kind === 'directive') {
       const { name, value } = directiveIn(line.text)
       FACT_DIRECTIVES.get(name)?.(facts, value)
-    } else if (line.kind === 'words' && index < heading) {
-      readHeading(line.text, facts, reporter)
+    } else if (
+      (line.kind === 'words' || line.kind === 'fact') &&
+      index < heading
+    ) {
+      readHeading(line, facts, reporter)
     }
   })
   return facts

@@ -10,7 +10,7 @@ import {
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
 import { restsFor } from '../write.ts'
-import type { Mark } from './lines.ts'
+import type { Mark } from '../tab/chordLine.ts'
 import type { Slot, Syllable } from './slots.ts'
 
 // A measure as the slots that share it, each an even step after the one
