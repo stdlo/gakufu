@@ -694,6 +694,126 @@ test('Escape in a lyric box keeps the word, and a click on another note moves th
   assert.deepEqual(errors, [])
 })
 
+test('a lyric box clicked over to the other staff is empty, and each staff keeps its own word', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  await page.keyboard.type('Freu')
+  // The first event of the lower staff: the chord under the first note.
+  const { x, y } = await page.evaluate(() => {
+    const [upper, lower] = document.querySelectorAll('.systems .vf-stave')
+    const head = document.querySelector('.systems .vf-notehead')
+    if (!upper || !lower || !head) throw new Error('The page has no staves')
+    const under = lower.getBoundingClientRect()
+    const note = head.getBoundingClientRect()
+    return { x: note.x + note.width / 2, y: under.y + under.height / 2 }
+  })
+  await page.mouse.click(x, y)
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), '')
+  await page.keyboard.type('Bass')
+  await page.keyboard.press('Escape')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    score.parts[0]?.staves.map(({ measures }) =>
+      measures[0]?.voices[0]?.events[0]?.lyrics?.map(({ text }) => text),
+    ),
+    [['Freu'], ['Bass']],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a word undone from the button is undone in the lyric box too', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  await page.keyboard.type('Freu de')
+  await page.keyboard.press('Shift+Tab')
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), 'Freu')
+  await box.fill('Tag')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  assert.equal(await box.inputValue(), 'Freu')
+  await box.press('Escape')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
+    ['Freu', 'de', undefined, undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('Escape does one thing: it leaves the look-up box, or closes an open menu, and the mode stays', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'p', 'n']) await page.keyboard.press(key)
+  const mode = page.locator('.status .mode')
+  const lookUp = page.getByLabel('Look up a chord')
+  await lookUp.fill('Am7')
+  await lookUp.press('Escape')
+  assert.equal(await lookUp.inputValue(), 'Am7')
+  assert.equal(await mode.textContent(), 'Notes')
+  // The keys are the score's again.
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'Normal')
+
+  await page.keyboard.press('n')
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  const menu = page.getByRole('heading', { name: 'Transpose', exact: true })
+  await menu.waitFor()
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
+  assert.equal(await mode.textContent(), 'Notes')
+  // Tab is the browser's, and nothing is said of it.
+  await page.keyboard.press('Tab')
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'Normal')
+  assert.deepEqual(errors, [])
+})
+
+test('on a window 1200 wide the editing bar is whole in every mode, and Normal says how to enter each', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const bar = page.locator('.bar.edit')
+  const lengths = page.getByRole('button', { name: /^Length: / })
+  const shown: [string | null, number, number][] = []
+  for (const key of ['Escape', 'n', '#', 'm', 'w', 'Escape', 'q']) {
+    await page.keyboard.press(key)
+    shown.push([
+      await page.locator('.status .mode').textContent(),
+      await bar.evaluate((el) => el.scrollWidth - el.clientWidth),
+      await lengths.count(),
+    ])
+  }
+  assert.deepEqual(shown, [
+    ['Normal', 0, 7],
+    ['Notes', 0, 7],
+    ['Fingers', 0, 0],
+    ['Measures', 0, 0],
+    ['Lyrics', 0, 0],
+    ['Normal', 0, 7],
+    ['Chords', 0, 0],
+  ])
+  await page.keyboard.press('Escape')
+  const lastSeen = await page.locator('.status .hints').evaluate((hints) => {
+    const text = hints.firstChild
+    const end = (hints.textContent ?? '').indexOf(': a typed line')
+    if (!text || end === -1) throw new Error('The hints have no typed line')
+    const range = document.createRange()
+    range.setStart(text, 0)
+    range.setEnd(text, end + ': a typed line'.length)
+    const { right } = hints.getBoundingClientRect()
+    return range.getBoundingClientRect().right <= right
+  })
+  assert.equal(lastSeen, true)
+  assert.deepEqual(errors, [])
+})
+
 test('U undoes and Y redoes in every mode, and both are letters in a text box', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Undone')

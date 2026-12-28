@@ -256,9 +256,13 @@ export function EditorScreen(props: {
         else playIn?.hidePopover()
         return
       }
-      if (belongsToControl(event)) return
-      // An open popover has the keyboard: the browser closes it on
-      // Escape, and no key reaches the score behind it. The ones for
+      // The browser closes an open popover at Escape, which then does
+      // nothing else.
+      const isClosing =
+        event.key === 'Escape' && document.querySelector(':popover-open')
+      if (isClosing || belongsToControl(event)) return
+      // An open popover has the keyboard, and no key reaches the score
+      // behind it. The ones for
       // transposing and for playing in work on the score while they are
       // open, so undo and the other keys still work under them.
       if (

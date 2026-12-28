@@ -7,11 +7,11 @@ import {
   type EventRef,
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { BoxAction } from './command.ts'
 import { apply, select, type Editor } from './editor.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
-import { getEditor, update } from './store.ts'
+import { getEditor, update, useEditor } from './store.ts'
 
 type TextKind = 'lyrics' | 'chords'
 
@@ -49,6 +49,7 @@ export function TextEntry(props: {
   // Set once the box has saved its text, so that losing the focus
   // afterwards doesn't save it again.
   const settled = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
   const event = eventAt(getEditor().score, props.at)
   const lyric = event.lyrics?.find((l) => l.verse === verse)
   const existing =
@@ -57,6 +58,13 @@ export function TextEntry(props: {
       : lyric
         ? lyric.text + (lyric.hyphenAfter ? '-' : '')
         : ''
+
+  // Undone or redone from a button, the note's text is not what the box
+  // last kept.
+  useEditor((editor) => editor.future)
+  useEffect(() => {
+    if (settled.current && input.current) input.current.value = existing
+  })
 
   function save(text: string, go: 1 | -1 | 0) {
     settled.current = true
@@ -132,6 +140,7 @@ export function TextEntry(props: {
   const above = !lyrics
   return (
     <input
+      ref={input}
       className="text-entry"
       aria-label={above ? 'Chord symbol' : `Lyric, verse ${verse}`}
       placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}

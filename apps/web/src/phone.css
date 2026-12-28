@@ -211,10 +211,43 @@
     padding: 20px 6px 32px;
   }
 
+  /* The mode and what is said of it share the first row with the measure,
+     and a notice has a row of its own under them, clear of the mode's
+     block. */
   .status {
     flex-wrap: wrap;
     gap: 0 12px;
+    padding-bottom: 0;
     white-space: normal;
+  }
+
+  .status .gap {
+    display: none;
+  }
+
+  .status .place {
+    margin-left: auto;
+  }
+
+  .status .mode {
+    align-self: stretch;
+    margin-bottom: 0;
+  }
+
+  .status .mode-detail {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .status .notice {
+    flex-basis: 100%;
+    order: 1;
+    padding-block: 3px;
+  }
+
+  /* What Fingers says takes the row, and the note is in sight. */
+  .editor[data-mode='fingers'] .status .place {
+    display: none;
   }
 
   /* Room is left under it for a phone's keyboard. */

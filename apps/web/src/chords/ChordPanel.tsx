@@ -92,6 +92,13 @@ export function ChordPanel(props: ChordPanelProps) {
           spellCheck={false}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
+          // Escape gives the keyboard back to the score, and leaves what is
+          // looked up, which the browser would clear.
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.currentTarget.blur()
+          }}
         />
         <Transpose semitones={semitones} onChange={setSemitones} />
         <div role="group" aria-label="Instruments shown">

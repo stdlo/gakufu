@@ -586,6 +586,103 @@ for (const width of [390, 360]) {
   })
 }
 
+for (const width of [390, 360]) {
+  test(`the status line keeps the mode's word clear of what it says on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
+    // What of the line's text the mode's block lies over.
+    const covered = () =>
+      page.evaluate(() => {
+        const block = document.querySelector('.status .mode')
+        if (!block) throw new Error('The page has no status line')
+        const { right, bottom } = block.getBoundingClientRect()
+        return [...document.querySelectorAll('.status > :not(.mode)')]
+          .filter((text) => {
+            const box = text.getBoundingClientRect()
+            return box.width > 0 && box.left < right && box.top < bottom - 1
+          })
+          .map((text) => text.textContent)
+      })
+    const line = page.locator('.status')
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Measures', 'Measures')
+    assert.deepEqual(await covered(), [])
+    // The measure is said once.
+    assert.equal(await line.getByText('Measure 1 of 16').count(), 0)
+    await page.getByRole('link', { name: 'Back to the library' }).tap()
+    await openSample(page, 'Study in A minor')
+    await press(page, 'Edit', 'Fingers')
+    assert.deepEqual(await covered(), [])
+    // A notice has a row of its own.
+    await press(page, 'Open string', 'Undo', 'Measures', 'Measures')
+    await line.getByText('This part has one staff.').waitFor()
+    assert.deepEqual(await covered(), [])
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('in Measures the repeat signs and the endings have their keys under the score', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Measures')
+  await press(page, 'Repeat signs around the selected measures: on or off')
+  await press(page, 'Next measure')
+  await press(page, 'Next measure', 'Next measure')
+  await page.getByRole('button', { name: /^First ending/ }).tap()
+  await press(page, 'Next measure', 'Next measure')
+  await page.getByRole('button', { name: /^Second ending/ }).tap()
+  const { measures } = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    measures
+      .slice(0, 7)
+      .map(({ repeatStart, ending, repeatEnd }) => [
+        repeatStart,
+        ending?.join(),
+        repeatEnd,
+      ]),
+    [
+      [true, undefined, true],
+      [undefined, undefined, undefined],
+      [undefined, undefined, undefined],
+      [undefined, '1', true],
+      [undefined, '2', undefined],
+      [undefined, '2', undefined],
+      [undefined, undefined, undefined],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('while words are typed, the keys under the score move the box and change no note', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Lyrics')
+  const bar = page.getByRole('toolbar', { name: 'Notes' })
+  assert.deepEqual(
+    await bar
+      .getByRole('button')
+      .evaluateAll((keys) => keys.map((key) => key.ariaLabel)),
+    ['Previous note', 'Next note'],
+  )
+  await page.keyboard.insertText('Freu')
+  await press(page, 'Next note')
+  await page.keyboard.insertText('de')
+  await page.keyboard.press('Enter')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(
+      ({ lyrics }) => lyrics?.[0]?.text,
+    ),
+    ['Freu', 'de', undefined, undefined],
+  )
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 quarter',
+    'E4 quarter',
+    'F4 quarter',
+    'G4 quarter',
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('on the narrowest phones nothing slides sideways', async () => {
   const { page, errors } = await openApp(320)
   assert.deepEqual(await sliding(page), [])

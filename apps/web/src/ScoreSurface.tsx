@@ -9,6 +9,7 @@ import {
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  EVENT_PLACE,
   sameEvent,
   select,
   selectMeasure,
@@ -433,7 +434,11 @@ export function ScoreSurface() {
             head &&
             textBox && (
               <TextEntry
-                key={`${mode.name}-${head.measure}-${head.voice}-${head.event}-${verse}`}
+                key={[
+                  mode.name,
+                  verse,
+                  ...EVENT_PLACE.map((field) => head[field]),
+                ].join()}
                 kind={mode.name}
                 at={head}
                 box={textBox}

@@ -83,8 +83,12 @@
 - Playing in from a MIDI instrument: in time to a click, written as notes on an eighth, sixteenth, or triplet grid from the cursor's measure, or in steps, each key writing a note at the cursor.
 - Playing one line in from a microphone, in time to a click, with no recording kept or sent.
 - Editing is done in modes, as in a modal text editor: View, Normal, Notes, Fingers, Lyrics, Chords, and Measures. The mode's word stands at the start of the status line in a block of the mode's colour, the cursor on the page has the same colour and a shape of its own in each mode, hiding the key hints hides neither, and the editing bar has a button for each mode.
-- Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on, and on a touch screen the fingers are keys under the score.
-- Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures. Delete, the marks, a slur, and transposing act on both staves when measures are selected on both.
+- Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` or `X` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on, and on a touch screen the fingers are keys under the score.
+- Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures, always as print has them. Delete, the marks, a slur, transposing, copying, and pasting act on both staves when measures are selected on both, and on a touch screen the signs are keys under the score.
+- The editing bar shows only the tools that do something in the mode that is on, and all of them fit a window 1200 pixels wide.
+- A tempo that is no number of beats a minute, or one no score holds, is refused, where it took the tempo off or was kept.
+- A guitar note with a fretting finger is marked as wide as its note when it is selected, where the mark reached the corner of the page.
+- A word undone from the button is undone in the lyric box too, which kept it and wrote it again.
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
 - `Y` redoes, as `U` undoes.
 - `Shift+U` puts a fermata on the selected notes, or takes it off.

@@ -14,7 +14,7 @@ import { PopoverHeading } from './PopoverHeading.tsx'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
-import { commandById, keysText, whereOf } from './lookup.ts'
+import { commandById, isOffered, keysText, whereOf } from './lookup.ts'
 import { measuresDetail } from './measures.ts'
 import { useEditor } from './store.ts'
 
@@ -29,6 +29,9 @@ const LENGTHS: [DurationBase, string][] = [
   ['half', '\uE1D3'],
   ['whole', '\uE1D2'],
 ]
+
+// The repeat signs at the start and the end, in the music font.
+const REPEAT_SIGNS = '\uE040 \uE041'
 
 // A quarter rest in the music font.
 const REST = '\uE4E5'
@@ -47,8 +50,9 @@ function keepFocus(event: React.PointerEvent): void {
   event.preventDefault()
 }
 
-// A button that runs one command. It takes its hint and its key from
-// the command, so the bar and the command list never disagree.
+// A button that runs one command, there only where the command is offered.
+// It takes its hint and its key from the command, so the bar and the
+// command list never disagree.
 function Tool(props: {
   id: string
   run: Run
@@ -64,6 +68,8 @@ function Tool(props: {
   disabled?: boolean
 }) {
   const command = commandById(props.id)
+  const offered = useEditor((editor) => isOffered(command, whereOf(editor)))
+  if (!offered) return null
   return (
     <button
       className={props.glyph ? 'tool glyph' : 'tool'}
@@ -177,11 +183,11 @@ export function TopBar(props: {
 }
 
 // The bar for changing the score, shown only while editing: undo, the
-// modes, the length of the next note, and the marks a note can carry.
+// modes, the length of the next note, and the marks a note can carry, each
+// only in the modes where it does something.
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
-  const entering = mode === 'notes'
   const stacking = useEditor(
     ({ mode }) => mode.name === 'notes' && mode.stacking,
   )
@@ -210,7 +216,7 @@ export function EditBar(props: { run: Run }) {
       </div>
       <div className="group modes" role="group" aria-label="Mode">
         <Tool id="normal" run={run} text="Normal" pressed={mode === 'normal'} />
-        <Tool id="notes" run={run} text="Notes" pressed={entering} />
+        <Tool id="notes" run={run} text="Notes" pressed={mode === 'notes'} />
         <Tool
           id="fingers"
           run={run}
@@ -247,15 +253,9 @@ export function EditBar(props: { run: Run }) {
           pressed={duration.tuplet !== undefined}
         />
         <div className="rest">
-          <Tool id="rest" run={run} glyph={REST} disabled={!entering} />
+          <Tool id="rest" run={run} glyph={REST} />
         </div>
-        <Tool
-          id="stacking"
-          run={run}
-          text="Stack"
-          pressed={stacking}
-          disabled={!entering}
-        />
+        <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} symbol="♯" />
@@ -286,8 +286,8 @@ export function EditBar(props: { run: Run }) {
       <div id="transpose" popover="auto" className="transpose-menu">
         <PopoverHeading title="Transpose" popover="transpose" />
         <p>
-          The whole piece with its key signatures, or only the selected notes
-          when more than one is selected.
+          The whole piece with its key signatures, or only what is selected:
+          several notes, or whole measures in Measures mode.
         </p>
         {TRANSPOSITIONS.map(([semitones, name]) => (
           <div key={semitones} className="segmented">
@@ -307,8 +307,9 @@ export function EditBar(props: { run: Run }) {
 
 // The bar under the score that stands in for a keyboard while editing on
 // a touch screen; the stylesheet shows it only there. It holds what a
-// keyboard's arrows and Backspace do, and a mode's own keys: the letters
-// in Notes, and the fingers in Fingers.
+// keyboard's arrows and Backspace do, where they do it, and a mode's own
+// keys: the letters in Notes, the fingers in Fingers, and the repeat signs
+// and endings in Measures.
 export function TouchBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
@@ -348,6 +349,13 @@ export function TouchBar(props: { run: Run }) {
           )}
         </div>
       )}
+      {mode === 'measures' && (
+        <div className="keys">
+          <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
+          <Tool id="firstEnding" run={run} symbol="1." />
+          <Tool id="secondEnding" run={run} symbol="2." />
+        </div>
+      )}
       <div className="keys">
         {fingering &&
           instrument === 'guitar' &&
@@ -356,17 +364,12 @@ export function TouchBar(props: { run: Run }) {
           ))}
         <Tool id={back} run={run} icon="left" />
         <Tool id={on} run={run} icon="right" />
-        {fingering ? (
-          <Tool id="removeFingers" run={run} icon="erase" />
-        ) : (
-          <>
-            <Tool id="up" run={run} icon="up" />
-            <Tool id="down" run={run} icon="down" />
-            <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-            <Tool id="octaveDown" run={run} icon="down" symbol="8" />
-            <Tool id="delete" run={run} icon="erase" />
-          </>
-        )}
+        {fingering && <Tool id="removeFingers" run={run} icon="erase" />}
+        <Tool id="up" run={run} icon="up" />
+        <Tool id="down" run={run} icon="down" />
+        <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+        <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+        <Tool id="delete" run={run} icon="erase" />
       </div>
     </div>
   )
@@ -399,11 +402,11 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   const where = { mode, instrument }
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
-  const measure = useEditor((editor) =>
-    editor.mode.name === 'notes'
-      ? editor.cursor.measure
-      : editor.selection?.head.measure,
-  )
+  // Measures says its measures beside its word.
+  const measure = useEditor(({ mode, cursor, selection }) => {
+    if (mode.name === 'measures') return undefined
+    return mode.name === 'notes' ? cursor.measure : selection?.head.measure
+  })
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   return (
     <footer className="status">
@@ -424,7 +427,7 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
         </span>
       )}
       {measure !== undefined && (
-        <span>
+        <span className="place">
           {numbers[measure] === 0
             ? 'Pickup measure'
             : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
