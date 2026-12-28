@@ -8,20 +8,21 @@ import {
   type Take,
   type VoiceRef,
 } from '@gakufu/core'
-import { commit, refuse, type Editor } from './editor.ts'
+import { commit, refuse, selectedSpan, type Editor } from './editor.ts'
 import { attempt } from './entry.ts'
 
 const DOES_NOT_FIT = "The take doesn't fit over what is written there."
 
 // The measure a take is written from, and its staff and voice: the
-// cursor's in Notes mode, and the selected note's otherwise.
+// cursor's in Notes mode, and otherwise the first of those selected.
 export function takeStart(editor: Editor): VoiceRef {
   const { score, mode, cursor, selection } = editor
   const at =
     mode.name !== 'notes' && selection
       ? cursorAt(score, selection.head)
       : cursor
-  const measure = Math.min(at.measure, score.measures.length - 1)
+  const from = at === cursor ? cursor.measure : selectedSpan(editor).first
+  const measure = Math.min(from, score.measures.length - 1)
   return { part: at.part, staff: at.staff, measure, voice: at.voice }
 }
 

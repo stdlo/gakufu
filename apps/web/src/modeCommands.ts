@@ -27,13 +27,8 @@ import {
   typeFinger,
   typePluck,
 } from './fingers.ts'
-import {
-  enterMeasures,
-  firstEnding,
-  repeatMeasures,
-  secondEnding,
-  toggleStaves,
-} from './measures.ts'
+import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
+import { enterMeasures, toggleStaves } from './measures.ts'
 
 export const MODE_COMMANDS: Command[] = [
   {
@@ -291,6 +286,7 @@ export const MODE_COMMANDS: Command[] = [
     edit: (e) => moveMeasure(e, 1, true),
   },
   {
+    id: 'repeats',
     in: 'measures',
     title: 'Repeat signs around the selected measures: on or off',
     key: 'R',
@@ -298,6 +294,7 @@ export const MODE_COMMANDS: Command[] = [
     edit: repeatMeasures,
   },
   {
+    id: 'firstEnding',
     in: 'measures',
     title:
       'First ending on the selected measures, with its repeat sign and ' +
@@ -307,6 +304,7 @@ export const MODE_COMMANDS: Command[] = [
     edit: firstEnding,
   },
   {
+    id: 'secondEnding',
     in: 'measures',
     title: 'Second ending on the selected measures: on or off',
     key: '2',

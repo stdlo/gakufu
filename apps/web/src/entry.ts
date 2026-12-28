@@ -433,32 +433,74 @@ function withWholeTuplets(events: Event[]): Event[] {
   return whole
 }
 
-// Writes the copied events from the cursor on in Notes mode, and from
-// the start of the selection otherwise.
-export function paste(editor: Editor): Editor {
+// Where copied events go: from the cursor on in Notes mode, from the start
+// of the first selected measure in Measures, and otherwise from the start of
+// the selection. Several voices are whole measures, and start with one.
+function pasteStart(editor: Editor): Cursor | undefined {
+  const { score, mode, cursor, clipboard } = editor
   const start = selected(editor)[0]
-  const at =
-    editor.mode.name === 'notes'
-      ? editor.cursor
-      : start && cursorAt(editor.score, start)
-  if (!at || editor.clipboard.length === 0) return editor
-  const isSameInstrument =
-    partAt(editor.score, at.part).instrument === editor.copiedFrom
-  const copied = isSameInstrument
-    ? editor.clipboard
-    : editor.clipboard.map((event) => ({
-        ...event,
-        notes: event.notes.map(unfingered),
-      }))
-  const fitting = eventAtCursor(editor.score, at)
-  const events =
-    fitting && eventAt(editor.score, fitting).duration.tuplet
-      ? copied
-      : withWholeTuplets(copied)
-  const written = attempt(() => writeEvents(editor.score, at, events))
+  const at = mode.name === 'notes' ? cursor : start && cursorAt(score, start)
+  if (!at) return undefined
+  const head = editor.selection?.head
+  const place =
+    mode.name === 'measures' && head
+      ? { ...at, staff: head.staff, voice: head.voice }
+      : at
+  return clipboard.length > 1 ? { ...place, tick: 0 } : place
+}
+
+// Writes what was copied. A run of one voice goes where the selection or
+// the cursor is; several voices go each into its own, and two staves into
+// the two staves of a piano part.
+export function paste(editor: Editor): Editor {
+  const { score, clipboard, copiedFrom } = editor
+  const at = pasteStart(editor)
+  if (!at || clipboard.length === 0) return editor
+  const part = partAt(score, at.part)
+  const hasTwoStaves = new Set(clipboard.map(({ staff }) => staff)).size > 1
+  if (hasTwoStaves && part.staves.length === 1) {
+    return refuse(editor, 'What was copied has two staves, and this part one.')
+  }
+  const places = clipboard.map(({ staff, voice }) => ({
+    ...at,
+    staff: hasTwoStaves ? staff : at.staff,
+    voice: clipboard.length > 1 ? voice : at.voice,
+  }))
+  const isSameInstrument = part.instrument === copiedFrom
+  const written = attempt(() =>
+    clipboard.reduce<{ score: Score; ends: Cursor[] }>(
+      (before, { events }, index) => {
+        const copied = isSameInstrument ? events : events.map(withoutFingers)
+        const place = places[index] ?? at
+        const fitting = eventsFitting(before.score, place, copied)
+        const { score: after, cursor } = writeEvents(
+          before.score,
+          place,
+          fitting,
+        )
+        return { score: after, ends: [...before.ends, cursor] }
+      },
+      { score, ends: [] },
+    ),
+  )
   if (!written) return refuse(editor, DOES_NOT_FIT)
+  // Of several voices, the first on the staff pasted at goes on.
+  const shown = places.findIndex(({ staff }) => staff === at.staff)
   return commit(editor, written.score, {
-    cursor: written.cursor,
-    selection: single(writtenAt(written.score, at)),
+    cursor: written.ends[shown] ?? at,
+    selection: single(writtenAt(written.score, places[shown] ?? at)),
   })
+}
+
+function withoutFingers(event: Event): Event {
+  return { ...event, notes: event.notes.map(unfingered) }
+}
+
+// Copied events as they can be written at a place: a tuplet cut short goes
+// into a tuplet as it is, and is made whole anywhere else.
+function eventsFitting(score: Score, at: Cursor, events: Event[]): Event[] {
+  const under = eventAtCursor(score, at)
+  return under && eventAt(score, under).duration.tuplet
+    ? events
+    : withWholeTuplets(events)
 }

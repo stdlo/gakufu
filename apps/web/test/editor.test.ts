@@ -5,8 +5,11 @@ import {
   eventAt,
   newScore,
   odeToJoy,
+  partAt,
+  performScore,
   setClef,
   setLyric,
+  setMeasureMeta,
   setRecorderSize,
   setTime,
   voiceAt,
@@ -70,7 +73,7 @@ import {
   typeLetter,
   typeRest,
 } from '../src/entry.ts'
-import { withTake } from '../src/take.ts'
+import { takeStart, withTake } from '../src/take.ts'
 import { COMMANDS } from '../src/commands.ts'
 import {
   commandById,
@@ -87,6 +90,7 @@ import {
 import { fingersDetail } from '../src/fingers.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 import { readLine } from '../src/line.ts'
+import { measuresDetail } from '../src/measures.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 
 // A new score for a soprano recorder, in G.
@@ -1215,9 +1219,184 @@ test('in Measures 1 makes a first ending with its repeat sign and the second end
     [undefined, undefined],
   ])
   assert.deepEqual(endings(keyed(first, '1')), endings(ode()))
-  const second = keyed(ode(), 'm', '2')
-  assert.deepEqual(endings(second)[1], ['2', undefined])
-  assert.deepEqual(endings(keyed(second, '2')), endings(ode()))
+  // On the measure after it, 2 makes the second ending longer.
+  const second = keyed(first, 'l', 'l', '2')
+  assert.deepEqual(endings(second).slice(3), [
+    ['2', undefined],
+    ['2', undefined],
+  ])
+  assert.deepEqual(endings(keyed(second, '2')), endings(first))
+})
+
+// The signs over the first seven measures, '1' and '2' for the endings, and
+// the measures in the order they are played up to the seventh.
+function repeats(editor: Editor): [string, string] {
+  const signs = editor.score.measures
+    .slice(0, 7)
+    .map(
+      ({ repeatStart, ending, repeatEnd }) =>
+        (repeatStart ? '|:' : '') +
+        (ending?.join() ?? '.') +
+        (repeatEnd ? ':|' : ''),
+    )
+  const played = performScore(editor.score).measures.map(
+    ({ measure }) => measure + 1,
+  )
+  return [signs.join(' '), played.slice(0, played.lastIndexOf(7) + 1).join(' ')]
+}
+
+// Ode to Joy in Measures, with these measures selected, counted from one.
+function measuresTaken(editor: Editor, from: number, to = from): Editor {
+  const start = keyed(select(editor, eventOf(from - 1, 0)), 'Escape', 'm')
+  return Array.from({ length: to - from }).reduce<Editor>(
+    (before) => keyed(before, 'Shift+L'),
+    start,
+  )
+}
+
+test('a first ending is made, made longer either way, and taken off, always with one end sign and a second after it', () => {
+  const made = keyed(measuresTaken(ode(), 4), '1')
+  const fourth = ['. . . 1:| 2 . .', '1 2 3 4 1 2 3 5 6 7']
+  assert.deepEqual(repeats(made), fourth)
+  const both = ['. . 1 1:| 2 . .', '1 2 3 4 1 2 5 6 7']
+  assert.deepEqual(repeats(keyed(measuresTaken(made, 3), '1')), both)
+  assert.deepEqual(repeats(keyed(measuresTaken(made, 3, 4), '1')), both)
+  const longer = keyed(measuresTaken(made, 5), '1')
+  assert.deepEqual(repeats(longer), ['. . . 1 1:| 2 .', '1 2 3 4 5 1 2 3 6 7'])
+  // From any measure of it, 1 takes off the whole of it and its second.
+  const none = ['. . . . . . .', '1 2 3 4 5 6 7']
+  for (const measure of [4, 5]) {
+    const off = keyed(measuresTaken(longer, measure), '1')
+    assert.deepEqual(repeats(off), none)
+  }
+})
+
+test('a first ending in a repeat takes over its end sign, and taken off leaves the repeat', () => {
+  const repeat = keyed(measuresTaken(ode(), 1, 4), 'r')
+  const plain = ['|:. . . .:| . . .', '1 2 3 4 1 2 3 4 5 6 7']
+  assert.deepEqual(repeats(repeat), plain)
+  const last = keyed(measuresTaken(repeat, 4), '1')
+  const ended = ['|:. . . 1:| 2 . .', '1 2 3 4 1 2 3 5 6 7']
+  assert.deepEqual(repeats(last), ended)
+  assert.deepEqual(repeats(keyed(last, '1')), plain)
+  // A measure earlier, the sign moves to it, and is not left behind.
+  const third = keyed(measuresTaken(repeat, 3), '1')
+  const earlier = ['|:. . 1:| 2 . . .', '1 2 3 1 2 4 5 6 7']
+  assert.deepEqual(repeats(third), earlier)
+})
+
+test('R around measures with endings keeps the end sign at the first, and off takes the endings too', () => {
+  const made = keyed(measuresTaken(ode(), 4), '1')
+  const around = keyed(measuresTaken(made, 2, 5), 'r')
+  const signs = ['. |:. . 1:| 2 . .', '1 2 3 4 2 3 5 6 7']
+  assert.deepEqual(repeats(around), signs)
+  const none = ['. . . . . . .', '1 2 3 4 5 6 7']
+  assert.deepEqual(repeats(keyed(around, 'r')), none)
+})
+
+test('2 moves where the second ending starts and ends, and leaves the first its own', () => {
+  const made = keyed(measuresTaken(ode(), 3, 4), '1')
+  const shorter = keyed(measuresTaken(made, 4), '2')
+  const moved = ['. . 1:| 2 2 . .', '1 2 3 1 2 4 5 6 7']
+  assert.deepEqual(repeats(shorter), moved)
+  assert.deepEqual(repeats(keyed(measuresTaken(shorter, 5), '2')), [
+    '. . 1:| 2 . . .',
+    '1 2 3 1 2 4 5 6 7',
+  ])
+})
+
+test('an ending that print does not have is refused in words, with the score as it was', () => {
+  const made = keyed(measuresTaken(ode(), 4), '1')
+  const refused = (start: Editor, key: string, notice: RegExp) => {
+    const pressed = keyed(start, key)
+    assert.equal(pressed.score, start.score)
+    assert.match(pressed.notice ?? '', notice)
+  }
+  refused(measuresTaken(ode(), 1), '1', /needs music before it/)
+  refused(measuresTaken(ode(), 16), '1', /needs a measure after it/)
+  refused(measuresTaken(made, 6), '1', /needs music before it/)
+  refused(measuresTaken(made, 2), '1', /nothing left before it/)
+  refused(measuresTaken(ode(), 1), '2', /goes right after a first/)
+  refused(measuresTaken(made, 7), '2', /goes right after a first/)
+  refused(measuresTaken(made, 4), '2', /all of the first ending/)
+  refused(measuresTaken(made, 5), '2', /needs its second/)
+  refused(measuresTaken(made, 4), 'r', /starts before its endings/)
+  refused(measuresTaken(made, 2, 3), 'r', /nothing left before it/)
+  const repeat = keyed(measuresTaken(ode(), 3, 4), 'r')
+  refused(measuresTaken(repeat, 2, 3), '1', /repeat starts inside/)
+  const next = keyed(measuresTaken(made, 6, 7), 'r')
+  refused(measuresTaken(next, 6, 7), '2', /repeat ends inside/)
+})
+
+test('a third ending of an opened file is left alone by 1 and 2', () => {
+  const made = keyed(measuresTaken(ode(), 4), '1')
+  const third = apply(made, (score) =>
+    setMeasureMeta(score, 5, { ending: [3] }),
+  )
+  for (const key of ['1', '2']) {
+    const pressed = keyed(measuresTaken(third, 5), key)
+    assert.equal(pressed.score, third.score)
+    assert.match(pressed.notice ?? '', /other than a first and a second/)
+  }
+})
+
+test('in Measures a measure is one, however few notes it has', () => {
+  const lower = { part: 0, staff: 1, measure: 1, voice: 0, event: 0 }
+  const one = keyed(select(ode(), lower), 'm')
+  assert.equal(selected(one).length, 1)
+  const moved = transpose(one, 2)
+  assert.deepEqual(stavesAt(moved, 1), ['G F E D', 'C+E+A'])
+  assert.deepEqual(stavesAt(moved, 0), stavesAt(ode(), 0))
+  assert.equal(moved.score.measures[0]?.key.fifths, 0)
+  // A slur does not leave the measure for the one after.
+  const slurred = keyed(one, 's')
+  assert.equal(slurred.score, one.score)
+  assert.equal(slurred.notice, 'A slur here needs two notes in one voice.')
+})
+
+test('what is set or added at selected measures goes by their first and last, whichever way they were selected', () => {
+  const forward = measuresTaken(ode(), 2, 4)
+  const backward = keyed(measuresTaken(ode(), 4), 'Shift+H', 'Shift+H')
+  for (const start of [forward, backward]) {
+    const keyed3 = typedLine(start, 'key D')
+    assert.deepEqual(
+      keyed3.score.measures.slice(0, 3).map(({ key }) => key.fifths),
+      [0, 2, 2],
+    )
+    const more = addMeasure(start, 'after')
+    assert.deepEqual(stavesAt(more, 4), ['r', 'r'])
+    assert.equal(takeStart(start).measure, 1)
+  }
+})
+
+test('in Measures going from measure to measure does not stop where a voice does', () => {
+  const start = keyed(select(twoVoices(), { ...eventOf(0, 0), voice: 1 }), 'm')
+  assert.deepEqual(measuresOf(start), ['staff 0, measure 0'])
+  assert.deepEqual(measuresOf(keyed(start, 'l')), ['staff 0, measure 1'])
+  assert.deepEqual(measuresOf(keyed(start, '$')), ['staff 0, measure 2'])
+  const more = keyed(start, 'Shift+L', 'Shift+L')
+  assert.deepEqual(measuresOf(more), [
+    'staff 0, measure 0',
+    'staff 0, measure 1',
+    'staff 0, measure 2',
+  ])
+  // The selection left for Normal is a run of one voice.
+  const { anchor, head } = keyed(more, 'Escape').selection ?? {}
+  assert.equal(anchor?.voice, head?.voice)
+})
+
+test('every mode but Notes has something selected, however it was come to', () => {
+  // In Notes the cursor waits past the last note with nothing selected.
+  const past = keyed(blank(2), 'n', '7', 'g', 'a', 'l')
+  assert.equal(past.selection, undefined)
+  for (const key of ['Escape', 'm', 'w', 'q', '#', 'v']) {
+    assert.deepEqual(keyed(past, key).selection?.head, eventOf(1, 0), key)
+  }
+  assert.equal(measuresDetail(keyed(past, 'm')), '2 of 2')
+  // Undo and redo go back to states of Notes, in whatever mode is on.
+  const written = keyed(past, 'g', 'Escape', 'm', 'u')
+  assert.deepEqual(written.selection?.head, eventOf(1, 0))
+  assert.ok(keyed(written, 'y').selection)
 })
 
 test('a length key is refused in Measures, with the modes where it is one', () => {
@@ -1255,11 +1434,67 @@ test('delete and slur in Measures act on every selected staff, and U and Y work 
   assert.equal(voiceAt(slurred.score, lower).events[0]?.slurStart, undefined)
 })
 
-test('copying measures selected on both staves takes the staff the selection is on', () => {
-  const copied = copy(keyed(ode(), 'm', 'm'))
-  assert.deepEqual(
-    copied.clipboard.map(({ notes }) => notes.map(({ step }) => step).join()),
-    ['G', 'F', 'E', 'D'],
+// A measure's notes on each staff of the first part, one line a voice.
+function stavesAt(editor: Editor, measure: number): string[] {
+  const { staves } = partAt(editor.score, 0)
+  return staves.flatMap((staff) =>
+    (staff.measures[measure]?.voices ?? []).map((voice) =>
+      voice.events
+        .map(({ notes }) => notes.map((n) => n.step).join('+') || 'r')
+        .join(' '),
+    ),
+  )
+}
+
+test('measures copied or cut on both staves are pasted on both', () => {
+  const both = keyed(ode(), 'm', 'm')
+  assert.deepEqual(stavesAt(both, 1), ['G F E D', 'B+D+G'])
+  const pasted = keyed(paste(keyed(copy(both), 'l', 'l')), 'Escape')
+  assert.deepEqual(stavesAt(pasted, 3), ['G F E D', 'B+D+G'])
+  // The one beside it is left as it was.
+  assert.deepEqual(stavesAt(pasted, 4), stavesAt(ode(), 4))
+  // From the lower staff it is the same, and cutting leaves rests on both.
+  const lower = keyed(both, 'j')
+  const emptied = cut(lower)
+  assert.deepEqual(stavesAt(emptied, 1), ['r r r r', 'r'])
+  assert.deepEqual(stavesAt(paste(emptied), 1), ['G F E D', 'B+D+G'])
+})
+
+test('one staff copied is pasted on the staff selected, whether or not both are', () => {
+  const copied = copy(keyed(ode(), 'm'))
+  const onLower = paste(keyed(copied, 'l', 'j'))
+  assert.deepEqual(stavesAt(onLower, 2), ['C C D E', 'G F E D'])
+  const headOnLower = paste(keyed(copied, 'l', 'j', 'm'))
+  assert.deepEqual(stavesAt(headOnLower, 2), ['C C D E', 'G F E D'])
+})
+
+// Two measures of two voices, the second voice in the first of them only.
+function twoVoices(): Editor {
+  const upper = type(setBase(toggleNotes(piano(3)), 'whole'), 'G', 'A')
+  const first = select(toNormal(upper), eventOf(0, 0))
+  const lower = type(setVoice(toggleNotes(first), 1), 'C')
+  return toNormal(lower)
+}
+
+test('both voices of copied measures are pasted, each from the measure it is in', () => {
+  const start = keyed(select(twoVoices(), eventOf(0, 0)), 'm', 'Shift+L')
+  const pasted = paste(keyed(copy(start), 'Escape', 'm'))
+  assert.deepEqual(stavesAt(pasted, 1), ['G', 'C', 'r'])
+  assert.deepEqual(stavesAt(pasted, 2), ['A', 'r', 'r'])
+})
+
+test('two staves are not pasted into a part of one, and it says why', () => {
+  const recorderPart = blank().score.parts[0]
+  assert.ok(recorderPart)
+  const { score } = piano(2)
+  const start = openScore({ ...score, parts: [...score.parts, recorderPart] })
+  const copied = copy(keyed(start, 'm', 'm'))
+  const there = select(toNormal(copied), { ...eventOf(0, 0), part: 1 })
+  const refused = paste(there)
+  assert.equal(refused.score, there.score)
+  assert.equal(
+    refused.notice,
+    'What was copied has two staves, and this part one.',
   )
 })
 

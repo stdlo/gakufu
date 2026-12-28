@@ -83,9 +83,13 @@ export function PlayIn() {
   const [grid, setGrid] = useState<TakeGrid>('eighth')
   const [countIn, setCountIn] = useState(1)
   const [clickThrough, setClickThrough] = useState(true)
-  // A selection is always in one staff, so a take goes there unless both
-  // hands are asked for.
-  const [hands, setHands] = useState<PlayInChoices['hands']>('staff')
+  // Until it is chosen, a take goes to the staff of the selection, or to
+  // both when measures are selected on both.
+  const [chosenHands, setHands] = useState<PlayInChoices['hands']>()
+  const onBothStaves = useEditor(
+    ({ mode }) => mode.name === 'measures' && mode.staves === 'part',
+  )
+  const hands = chosenHands ?? (onBothStaves ? 'hands' : 'staff')
   const isIdle = phase === 'idle'
   // An instrument that is no longer connected can't be chosen.
   const isThere =

@@ -77,6 +77,10 @@ export const MODE_WORD: Record<ModeName, string> = {
 const VIEW: Mode = { name: 'view' }
 const NORMAL: Mode = { name: 'normal' }
 
+// Copied events that follow one another in a voice, and the staff and the
+// voice they were in.
+export type CopiedLine = { staff: number; voice: number; events: Event[] }
+
 export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
@@ -86,7 +90,7 @@ export type Editor = Snapshot & {
   // The chord being stacked, and where writing it left the cursor. It is
   // the chord only while it is selected with the cursor still there.
   chord: { at: EventRef; after: Cursor } | undefined
-  clipboard: Event[]
+  clipboard: CopiedLine[]
   // The instrument the copied notes were written for. Its fingers are not
   // another's, so they are pasted only into a part of the same instrument.
   copiedFrom: Instrument | undefined
@@ -147,13 +151,17 @@ export function sameEvent(a: EventRef, b: EventRef): boolean {
 }
 
 // The event the keys that go somewhere start from: the selected one, or
-// with none selected the one at or before the cursor.
+// with none selected the one at or before the cursor, in the first voice
+// when the cursor's has none.
 export function here(editor: Editor): EventRef | undefined {
   const { score, selection, cursor } = editor
+  if (selection) return selection.head
+  const inFirstVoice = { ...cursor, voice: 0 }
   return (
-    selection?.head ??
     eventAtCursor(score, cursor) ??
-    lastEventOf(score, cursor)
+    lastEventOf(score, cursor) ??
+    eventAtCursor(score, inFirstVoice) ??
+    lastEventOf(score, inFirstVoice)
   )
 }
 
@@ -296,12 +304,18 @@ export function undo(editor: Editor): Editor {
   if (!snapshot) return editor
   if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
-  return {
+  return restored({
     ...editor,
     ...snapshot,
     past: editor.past.slice(0, -1),
     future: [...editor.future, { score, selection, cursor }],
-  }
+  })
+}
+
+// An earlier or later state, which may be from Notes with nothing selected
+// and be brought back in another mode.
+function restored(editor: Editor): Editor {
+  return editor.mode.name === 'notes' ? editor : withSelection(editor)
 }
 
 export function redo(editor: Editor): Editor {
@@ -309,17 +323,19 @@ export function redo(editor: Editor): Editor {
   if (!snapshot) return editor
   if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
-  return {
+  return restored({
     ...editor,
     ...snapshot,
     past: [...editor.past, { score, selection, cursor }],
     future: editor.future.slice(0, -1),
-  }
+  })
 }
 
 // Goes between viewing and editing. The selection stays.
 export function setEditing(editor: Editor, editing: boolean): Editor {
-  if (!editing) return { ...editor, mode: VIEW, notice: undefined }
+  if (!editing) {
+    return { ...withSelection(editor), mode: VIEW, notice: undefined }
+  }
   return editor.mode.name === 'view'
     ? { ...editor, mode: NORMAL, notice: undefined }
     : editor
@@ -350,7 +366,9 @@ export function display(editor: Editor, show: (score: Score) => Score): Editor {
 
 // Leaves a mode for Normal. Viewing stays viewing.
 export function toNormal(editor: Editor): Editor {
-  return editor.mode.name === 'view' ? editor : { ...editor, mode: NORMAL }
+  return editor.mode.name === 'view'
+    ? editor
+    : { ...withSelection(editor), mode: NORMAL }
 }
 
 // Notes mode starts at the selected event; leaving it keeps the
@@ -420,19 +438,28 @@ export function lastEventOf(
   return previousEvent(score, { part, staff, measure, voice, event })
 }
 
+// The selection from its anchor to an event: undefined when the two are in
+// different voices, but for whole measures, which are from one to the other
+// on their staff whatever the voices.
+function extended(editor: Editor, ref: EventRef): Selection | undefined {
+  const anchor = editor.selection?.anchor
+  if (anchor?.part !== ref.part || anchor.staff !== ref.staff) return undefined
+  if (anchor.voice === ref.voice) return { anchor, head: ref }
+  if (editor.mode.name !== 'measures') return undefined
+  const inFirstVoice = { voice: 0, event: 0 }
+  return {
+    anchor: { ...anchor, ...inFirstVoice },
+    head: { ...ref, ...inFirstVoice },
+  }
+}
+
 // Selects an event, as a click does; with `extend`, selects from the
 // current selection's anchor to it when both are in one voice.
 export function select(editor: Editor, ref: EventRef, extend = false): Editor {
   if (!hasEvent(editor.score, ref)) return editor
-  const anchor = editor.selection?.anchor
-  const sameVoice =
-    anchor &&
-    anchor.part === ref.part &&
-    anchor.staff === ref.staff &&
-    anchor.voice === ref.voice
   return {
     ...editor,
-    selection: extend && sameVoice ? { anchor, head: ref } : single(ref),
+    selection: (extend ? extended(editor, ref) : undefined) ?? single(ref),
     cursor: cursorAt(editor.score, ref),
     // The next typed note is placed near the one selected, or near the
     // middle of its staff when a rest is.
@@ -472,7 +499,7 @@ export function toggleStacking(editor: Editor): Editor {
 
 // Starts typing the words under the selected note, in the first verse.
 export function enterLyrics(editor: Editor): Editor {
-  return { ...editor, mode: { name: 'lyrics', verse: 1 } }
+  return { ...withSelection(editor), mode: { name: 'lyrics', verse: 1 } }
 }
 
 // Goes to another verse of the words being typed.
@@ -484,7 +511,7 @@ export function setVerse(editor: Editor, verse: number): Editor {
 
 // Starts typing the chord symbol over the selected note.
 export function enterChords(editor: Editor): Editor {
-  return { ...editor, mode: { name: 'chords' } }
+  return { ...withSelection(editor), mode: { name: 'chords' } }
 }
 
 // Selects the whole measure the selection is in, in its voice.
@@ -509,7 +536,7 @@ export function moveMeasure(
 }
 
 // Moves to the first event of a measure, on the staff and in the voice the
-// selection is in.
+// selection is in. Whole measures are gone to whatever voices they have.
 export function goToMeasure(
   editor: Editor,
   measure: number,
@@ -517,10 +544,10 @@ export function goToMeasure(
 ): Editor {
   const head = here(editor)
   if (!head) return editor
-  const target = { ...head, measure, event: 0 }
-  return hasEvent(editor.score, target)
-    ? select(editor, target, extend)
-    : editor
+  const target = [head.voice, ...(editor.mode.name === 'measures' ? [0] : [])]
+    .map((voice) => ({ ...head, measure, voice, event: 0 }))
+    .find((ref) => hasEvent(editor.score, ref))
+  return target ? select(editor, target, extend) : editor
 }
 
 // Moves to the staff above or below, to what is on the same beat there.

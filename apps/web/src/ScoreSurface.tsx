@@ -365,8 +365,11 @@ export function ScoreSurface() {
   }
 
   function extendTo(hit: Hit | undefined) {
-    const anchor = getEditor().selection?.anchor
-    const to = hit && anchor && refAt(hit, anchor.voice)
+    const { selection, mode } = getEditor()
+    const anchor = selection?.anchor
+    // Whole measures are selected whatever voices they have.
+    const voice = mode.name === 'measures' ? undefined : anchor?.voice
+    const to = hit && anchor && refAt(hit, voice)
     if (to) update((current) => select(current, to, true))
   }
 

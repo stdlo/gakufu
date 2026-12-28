@@ -16,23 +16,28 @@ import {
   partAt,
   PLUCKING_FINGERS,
   previousEvent,
+  restsFor,
   setFinger,
   setInstrument,
   setPluck,
   setRecorderSize,
   setRecorderSystem,
   shiftSteps,
+  staffMeasureAt,
   tiedChain,
   toggleArticulation,
   toggleFermata,
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
+  voiceTicks,
   type Articulation,
+  type Event,
   type EventRef,
   type Finger,
   type Instrument,
   type Interval,
+  type MeasureRef,
   type Part,
   type PluckingFinger,
   type Score,
@@ -47,7 +52,10 @@ import {
   lastEventOf,
   refuse,
   selected,
+  selectedMeasures,
+  selectedSpan,
   single,
+  type CopiedLine,
   type Editor,
   partAtSelection,
 } from './editor.ts'
@@ -128,11 +136,12 @@ export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
   return repitchSelected(editor, (score, refs) => alterNotes(score, refs, by))
 }
 
-// Moves the selection by semitones when it covers more than one event,
-// and the whole score, key signatures included, when it doesn't.
+// Moves the selection by semitones when it covers more than one event or
+// is of whole measures, and otherwise the whole score, key signatures
+// included.
 export function transpose(editor: Editor, semitones: number): Editor {
   const refs = selected(editor)
-  if (refs.length <= 1) {
+  if (refs.length <= 1 && editor.mode.name !== 'measures') {
     return commit(editor, transposeScoreBy(editor.score, semitones), {})
   }
   const key = measureMetaAt(editor.score, refs[0]?.measure ?? 0).key
@@ -191,6 +200,9 @@ function fingersTyped(
 // answer is left with none, so an empty answer clears them all. A note cut
 // by a barline has its fingers where it is struck, on its first piece.
 export function finger(editor: Editor, answer: string): Editor {
+  if (editor.mode.name === 'measures') {
+    return refuse(editor, 'Fingers go on one note: select it in Normal.')
+  }
   const selectedHead = editor.selection?.head
   if (!selectedHead) return editor
   const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
@@ -218,15 +230,22 @@ export function finger(editor: Editor, answer: string): Editor {
   )
 }
 
+function isAlone(refs: EventRef[]): boolean {
+  return refs.length === 1
+}
+
 // Slurs the selection from its first event to its last; a single
-// selected event is slurred to the one after it. Measures selected on
-// several staves or with two voices get a slur in each voice that has
-// more than one event there.
+// selected event is slurred to the one after it. Selected measures get a
+// slur in each voice that has more than one event there, and none that
+// leaves them.
 export function slur(editor: Editor): Editor {
   const voices = selectedByVoice(editor)
+  if (editor.mode.name === 'measures' && voices.every(isAlone)) {
+    return refuse(editor, 'A slur here needs two notes in one voice.')
+  }
   const [only] = voices
   const first = only?.[0]
-  if (voices.length === 1 && only?.length === 1 && first) {
+  if (only && first && isAlone(only)) {
     const next = nextEvent(editor.score, first)
     return next
       ? commit(editor, toggleSlur(editor.score, first, next), {})
@@ -235,7 +254,7 @@ export function slur(editor: Editor): Editor {
   const score = voices.reduce((slurred, refs) => {
     const from = refs[0]
     const to = refs.at(-1)
-    return from && to && refs.length > 1
+    return from && to && !isAlone(refs)
       ? toggleSlur(slurred, from, to)
       : slurred
   }, editor.score)
@@ -259,20 +278,47 @@ export function remove(editor: Editor): Editor {
   return editSelected(editor, deleteEvents)
 }
 
-// The events copying takes. Copied notes are pasted as one voice, so of
-// measures selected on several staves or with two voices they are those
-// of the voice the selection is in.
-function copiedEvents(editor: Editor): EventRef[] {
-  const head = editor.selection?.head
-  return selected(editor).filter(
-    (ref) => ref.staff === head?.staff && ref.voice === head.voice,
-  )
+// A voice of these measures of a staff as copying takes it: whole, with
+// rests in a measure it is not in, so that voices stay together when they
+// are pasted.
+function copiedVoice(
+  score: Score,
+  measures: MeasureRef[],
+  voice: number,
+): Event[] {
+  return measures.flatMap((ref) => {
+    const { voices } = staffMeasureAt(score, ref)
+    const events = voices[voice]?.events ?? []
+    if (events.length > 0) return events
+    const { time } = measureMetaAt(score, ref.measure)
+    return restsFor(0, Math.max(...voices.map(voiceTicks)), time)
+  })
+}
+
+// What copying takes: the selected run, or of whole measures every voice
+// of every selected staff.
+function copiedLines(editor: Editor): CopiedLine[] {
+  const { score, mode } = editor
+  const refs = selected(editor)
+  if (mode.name !== 'measures') {
+    const [first] = refs
+    if (!first) return []
+    const { staff, voice } = first
+    return [{ staff, voice, events: refs.map((ref) => eventAt(score, ref)) }]
+  }
+  const staves = Map.groupBy(selectedMeasures(editor), ({ staff }) => staff)
+  return selectedByVoice(editor).flatMap(([first]) => {
+    if (!first) return []
+    const { staff, voice } = first
+    const measures = staves.get(staff) ?? []
+    return [{ staff, voice, events: copiedVoice(score, measures, voice) }]
+  })
 }
 
 export function copy(editor: Editor): Editor {
   return {
     ...editor,
-    clipboard: copiedEvents(editor).map((ref) => eventAt(editor.score, ref)),
+    clipboard: copiedLines(editor),
     copiedFrom: partAt(editor.score, partAtSelection(editor)).instrument,
   }
 }
@@ -283,20 +329,23 @@ export function cut(editor: Editor): Editor {
   const copied = copy(editor)
   return editor.mode.name === 'view'
     ? copied
-    : editEvents(copied, copiedEvents(editor), deleteEvents)
+    : editSelected(copied, deleteEvents)
 }
 
-// Adds an empty measure before the selected one, or after it.
+// Adds an empty measure before the selected ones, or after them. What was
+// selected still is.
 export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
-  const measure = editor.selection?.head.measure ?? 0
-  const at = where === 'before' ? measure : measure + 1
-  const score = insertMeasures(editor.score, at, 1)
-  const head = editor.selection?.head
-  return commit(editor, score, {
-    selection:
-      head && where === 'before'
-        ? single({ ...head, measure: head.measure + 1 })
-        : editor.selection,
+  const { first, last } = selectedSpan(editor)
+  const { score, selection } = editor
+  if (where === 'after') {
+    return commit(editor, insertMeasures(score, last + 1, 1), {})
+  }
+  const moved = (ref: EventRef) => ({ ...ref, measure: ref.measure + 1 })
+  return commit(editor, insertMeasures(score, first, 1), {
+    selection: selection && {
+      anchor: moved(selection.anchor),
+      head: moved(selection.head),
+    },
   })
 }
 

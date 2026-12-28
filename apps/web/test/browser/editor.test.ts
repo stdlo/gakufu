@@ -1777,6 +1777,22 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
   assert.deepEqual(errors, [])
 })
 
+test('with measures selected on both staves, a take goes to both unless told otherwise', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await openSample(page, 'Ode to Joy')
+  await openPlayIn(page)
+  const both = page.getByLabel('Both, split at middle C')
+  assert.equal(await both.isChecked(), false)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('m')
+  await page.keyboard.press('m')
+  await page.getByRole('button', { name: 'Play in' }).click()
+  assert.equal(await both.isChecked(), true)
+  await page.getByText('This staff only').click()
+  assert.equal(await both.isChecked(), false)
+  assert.deepEqual(errors, [])
+})
+
 test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
   const { page, errors } = await openApp(() => {
     Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')
