@@ -3584,6 +3584,23 @@ test('Delete on a rest holds the note before it through it, or says why the rest
   assert.deepEqual(errors, [])
 })
 
+test('Delete held down takes the selected rest out and nothing after it', async () => {
+  const { page, errors } = await openApp()
+  await openAccompaniment(page)
+  for (const key of ['j', 'l']) await page.keyboard.press(key)
+  // Pressed again without being let go, a key repeats.
+  for (let press = 0; press < 5; press += 1) await page.keyboard.down('Delete')
+  await page.keyboard.up('Delete')
+  assert.deepEqual(await savedVoices(page, 1, 0), [
+    'C1:half G1:quarter r:quarter',
+  ])
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'The note before the rest lasts through it now.',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('Ctrl+A selects the whole score, and Shift+R and Shift+X change every selected note in one undo step', async () => {
   const { page, errors } = await openApp()
   await openAccompaniment(page)
