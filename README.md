@@ -2,7 +2,7 @@
 
 A sheet music editor for one person who plays piano, recorder, and guitar. Gakufu (楽譜) is Japanese for sheet music.
 
-It writes new scores from the keyboard, imports MusicXML, MuseScore files, MIDI, and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else: a script from `tools/pdf-to-score` run on your own computer, or the import service in `services/omr`.
+It writes new scores from the keyboard, imports MusicXML, MuseScore files, MIDI, guitar tabs pasted as text, and PDFs of sheet music and helps fix what an import got wrong, transposes, sets lyrics under the notes, and plays a score back. It is a web app that keeps its scores in the browser; only reading a PDF needs anything else: a script from `tools/pdf-to-score` run on your own computer, or the import service in `services/omr`.
 
 ## Working on it
 
@@ -32,6 +32,7 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 - `Ctrl+K`, then "Export MusicXML", writes the score for another program. It carries everything but the recorder's fingering system, which MusicXML has no place for.
 - `Ctrl+K`, then "Export MIDI", writes the score as it is played, with its repeats written out, for a program that plays or practises along. Dynamics and articulations are not in it: every note is equally loud and held for its written length.
 - A MIDI file opened from the library has no written notes, only keys struck and let go, so Gakufu works out how to write them: each quarter is divided into sixteenths or a triplet, whichever its notes are nearest to (or into thirty-seconds, in a file that is exactly in time), a piano on one track is split between the hands at middle C, and a staff has at most two voices. The import's report says how many notes were moved and how far, what was guessed, such as a key the file leaves out, and what was left out, such as drums and lyrics. How loud each note was played is not kept.
+- "Paste a tab" in the library, or a paste anywhere on its page, makes a guitar score of a tab in plain text: four to eight lines of dashes, one for each string, with frets on them. Tunings, a capo, a time signature, and chord names over the frets are taken from the text. A tab does not say how long its notes last, so that is guessed from how far apart they are, unless it has a letter for each note over the strings (`W`, `H`, `Q`, `E`, `S`, and `T` for a whole note to a thirty-second, with `.` for a dot). Triplets are never guessed. Techniques, such as hammer-ons and bends, words, and repeat signs are left out, and the import's report counts them. A chord sheet, words with chord names and no strings, is refused.
 - A measure whose notes don't add up to its time signature gets a red bar over it. A pickup may be short, and so may the measure that makes a whole one with it. `F8` and `Shift+F8` go from one such measure to the next. In a score read from a PDF, the original page is shown beside it, the measures the engine was unsure of are tinted, and `Enter` passes the selected measure as right and goes to the next.
 
 Scores are kept in the browser they were made in, as Gakufu's own JSON, and saved as they change. `Ctrl+S` saves a copy of the open score as a Gakufu file, which "Open a file" in the library opens again, there or in another browser; the same button opens MusicXML or MIDI from another program and MuseScore's own `.mscz` and `.mscx` files, saved by MuseScore 3 or 4. An import opens with a report of what it left out or changed. In the library, the three dots on a score's row change its instrument, save a copy, export MusicXML, MIDI, or a PDF through the browser's print window, or delete it; an instrument change can be taken back from the row until the score is edited.
@@ -40,7 +41,7 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 
 ## Layout
 
-- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore import, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore and text tab import, the notes a score sounds, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
 - `packages/render` draws a score with VexFlow, one SVG to a system, and says where each note is on the page. It redraws only the systems whose measures changed.
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API.
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.

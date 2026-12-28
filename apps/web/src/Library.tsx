@@ -21,6 +21,7 @@ import { Icon } from './icons.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { INSTRUMENTS } from './instrument.ts'
 import { Options } from './Options.tsx'
+import { PasteTab, usePastedTab } from './PasteTab.tsx'
 import { dropPrintRequest } from './print.ts'
 import { ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
@@ -131,12 +132,15 @@ export function Library(props: {
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [reading, setReading] = useState(false)
+  // What the panel for a tab opens with, while it is open.
+  const [tab, setTab] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])
+  usePastedTab(setTab)
 
   useEffect(() => {
     listScores()
@@ -285,6 +289,12 @@ export function Library(props: {
         <button onClick={() => setReading(!reading)} aria-expanded={reading}>
           Import PDF
         </button>
+        <button
+          onClick={() => setTab(tab === undefined ? '' : undefined)}
+          aria-expanded={tab !== undefined}
+        >
+          Paste a tab
+        </button>
         <button popoverTarget="options" aria-label="Options" title="Options">
           <Icon name="sliders" />
         </button>
@@ -303,6 +313,9 @@ export function Library(props: {
           onImported={props.onImported}
           onChooseFiles={() => filePicker.current?.click()}
         />
+      )}
+      {tab !== undefined && (
+        <PasteTab key={tab} text={tab} onImported={props.onImported} />
       )}
       {problem && (
         <p className="problem" role="alert">

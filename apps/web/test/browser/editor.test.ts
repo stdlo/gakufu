@@ -712,6 +712,62 @@ test('a MIDI file that was cut off is refused in words', async () => {
   assert.deepEqual(errors, [])
 })
 
+const TAB = [
+  'e|-0---0---1---3---|-3---1---0-------|',
+  'B|-----------------|-------------3---|',
+  'G|-----------------|-----------------|',
+  'D|-----------------|-----------------|',
+  'A|-----------------|-----------------|',
+  'E|-----------------|-----------------|',
+].join('\n')
+
+test('a pasted tab opens as a score with its tablature and its report', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  const make = page.getByRole('button', { name: 'Make a score' })
+
+  await box.fill('Am      G\nwords to sing')
+  await make.click()
+  await page.getByText('This is a chord sheet').waitFor()
+
+  await box.fill(TAB)
+  await make.click()
+  await page.getByText('The text gives no title.').waitFor()
+  assert.equal(await box.inputValue(), TAB)
+  await page.getByRole('textbox', { name: 'Title' }).fill('Ode')
+  await make.click()
+
+  await page.getByRole('heading', { name: 'Ode', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.locator('.systems .vf-notehead').count(), 8)
+  const frets = await page.locator('.systems .vf-tabnote').allTextContents()
+  assert.deepEqual(frets, ['0', '0', '1', '3', '3', '1', '0', '3'])
+  const report = page.getByLabel('Import report')
+  await report.locator('summary').click()
+  await report.getByText('Rhythm: a text tab does not say').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a tab pasted on the library page opens the panel with it, and other text does not', async () => {
+  const { page, errors } = await openApp()
+  const paste = (text: string) =>
+    page.evaluate((pasted) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', pasted)
+      document.body.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, bubbles: true }),
+      )
+    }, text)
+  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  await paste('Dear Sir')
+  assert.equal(await box.count(), 0)
+  await paste(TAB)
+  await box.waitFor()
+  assert.equal(await box.inputValue(), TAB)
+  assert.deepEqual(errors, [])
+})
+
 test('the save key saves a copy while a lyric is being typed', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')

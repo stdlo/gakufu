@@ -9,6 +9,7 @@
 - Opening MuseScore's own files (`.mscz` and `.mscx`), saved by MuseScore 3 or 4, with the same report.
 - Exporting a score as a MIDI file, with its repeats written out as they are played.
 - Opening a MIDI file as a score, with a report of how its notes were moved to fit the page and what was dropped.
+- Making a guitar score with tablature from a text tab pasted into the library, with a report of what was guessed, such as the rhythm, and what was left out.
 - Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
 - Turning a PDF into a score on your own computer, with a script for Windows, Mac, Linux, or WSL that "Import PDF" links to.
 - Opening an `.mxl` file together with its `.omr` file shows the original pages beside the score, with the unsure measures tinted.
