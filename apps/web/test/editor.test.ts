@@ -134,7 +134,7 @@ function eventOf(measure: number, event: number): EventRef {
   return { part: 0, staff: 0, measure, voice: 0, event }
 }
 
-test('letters typed in entry mode write a melody near the note before', () => {
+test('letters typed in Notes write a melody near the note before', () => {
   const editor = type(toggleNotes(blank()), 'G', 'A', 'B', 'C')
   assert.deepEqual(written(editor.score, 0), [
     'G4:quarter',
@@ -155,7 +155,7 @@ test('a typed letter takes the sharp its key signature gives it', () => {
   ])
 })
 
-test('letters do nothing outside entry mode', () => {
+test('letters do nothing outside Notes', () => {
   const before = blank()
   assert.equal(typeLetter(before, 'G').score, before.score)
 })
@@ -194,12 +194,12 @@ test('shift and a letter stack a note onto the one just typed', () => {
   ])
 })
 
-// Note entry with chord entry on, and these letters typed.
+// Notes mode with stacking on, and these letters typed.
 function stacked(measures: number, ...steps: Step[]): Editor {
   return type(toggleStacking(toggleNotes(blank(measures))), ...steps)
 }
 
-test('in chord entry, letters stack into one chord until the cursor goes on', () => {
+test('while stacking, letters stack into one chord until the cursor goes on', () => {
   let editor = stacked(2, 'G', 'B', 'D')
   assert.deepEqual(written(editor.score, 0), [
     'G4+B4+D5:quarter',
@@ -223,7 +223,7 @@ test('a stacked letter goes above the chord, and the same letter is its octave',
   ])
 })
 
-test('with chord entry off again, each letter is the next note', () => {
+test('with stacking off again, each letter is the next note', () => {
   const editor = type(toggleStacking(stacked(2, 'G', 'B')), 'A', 'B')
   assert.deepEqual(written(editor.score, 0), [
     'G4+B4:quarter',
@@ -265,7 +265,7 @@ test('a note typed after undoing a chord is written afresh, not stacked', () => 
   ])
 })
 
-test('leaving note entry ends the chord, and going on from it skips nothing', () => {
+test('leaving Notes ends the chord, and going on from it skips nothing', () => {
   let editor = toggleNotes(toggleNotes(stacked(2, 'G', 'B')))
   editor = type(move(editor, 'right'), 'A')
   assert.deepEqual(written(editor.score, 0), [
@@ -353,12 +353,13 @@ test('with nothing selected, the measure and staff keys start from the cursor', 
   assert.deepEqual(selectMeasure(editor).selection?.head, eventOf(1, 0))
 })
 
-// A key press as a browser reports it.
+// Where a key is pressed: in a mode, on an instrument's staff.
 // A mode, on a staff of an instrument: a recorder's unless said.
 function at(mode: ModeName, instrument: Instrument = 'recorder'): Where {
   return { mode, instrument }
 }
 
+// A key press as a browser reports it.
 function press(
   key: string,
   held: {
@@ -688,13 +689,13 @@ test('a triplet goes in as a group whose rests the next letters fill', () => {
   ])
 })
 
-test('the tie key in entry mode types the same note again, tied', () => {
+test('the tie key in Notes types the same note again, tied', () => {
   let editor = type(setBase(toggleNotes(blank()), 'half'), 'G')
   editor = tie(editor)
   assert.deepEqual(written(editor.score, 0), ['G4:half~', 'G4:half'])
 })
 
-test('backspace in entry mode takes back the note before the cursor', () => {
+test('backspace in Notes takes back the note before the cursor', () => {
   let editor = type(toggleNotes(blank()), 'G', 'A')
   editor = remove(editor)
   assert.deepEqual(written(editor.score, 0), [
@@ -839,7 +840,7 @@ test('the tie key writes after the selected note, not over it', () => {
   ])
 })
 
-test('paste in entry mode writes at the cursor', () => {
+test('paste in Notes writes at the cursor', () => {
   let editor = type(toggleNotes(blank()), 'G', 'A')
   editor = copy(select(toggleNotes(editor), eventOf(0, 0)))
   editor = paste({
@@ -1042,7 +1043,7 @@ test('editing is turned on and off again, and the selection stays', () => {
   assert.equal(setEditing(moved, false).mode.name, 'view')
 })
 
-test('a part changed to an alto in note entry takes the next note beside the moved one', () => {
+test('a part changed to an alto in Notes takes the next note beside the moved one', () => {
   let editor = type(toggleNotes(openScore(sopranoScore(1))), 'G')
   assert.deepEqual(written(editor.score, 0), [
     'G5:quarter',
@@ -1447,7 +1448,7 @@ test('a note picked on the neck replaces the note a selected chord has on that s
   assert.deepEqual(event.lyrics, [{ verse: 1, text: 'la' }])
 })
 
-test('a note picked on the neck in note entry is written at the cursor', () => {
+test('a note picked on the neck in Notes is written at the cursor', () => {
   const editor = pickOnNeck(toggleNotes(guitar()), A3_ON_THIRD, () => false)
   assert.deepEqual(eventAt(editor.score, eventOf(0, 0)).notes, [A3_ON_THIRD])
   assert.equal(editor.cursor.tick, 6720)
@@ -1660,7 +1661,7 @@ test('a key struck while another is held goes into its chord', () => {
   ])
 })
 
-test('a played note is not written outside note entry', () => {
+test('a played note is not written outside Notes', () => {
   const editing = setEditing(blank(), true)
   assert.equal(playNote(editing, 60, false), editing)
 })

@@ -421,7 +421,7 @@ export function select(editor: Editor, ref: EventRef, extend = false): Editor {
 }
 
 // Moves to a voice of the staff: its event at the cursor's place, or in
-// entry mode the same place in a voice that has nothing there yet.
+// Notes mode the same place in a voice that has nothing there yet.
 export function setVoice(editor: Editor, voice: number): Editor {
   const { score, cursor, selection } = editor
   const isWriting = editor.mode.name === 'notes'

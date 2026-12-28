@@ -185,7 +185,7 @@ export function placeNote(
   return { ...startingChord(editor, written), lastPitch: pitch }
 }
 
-// Writes notes as one event where the selection or the entry cursor is,
+// Writes notes as one event where the selection or the cursor is,
 // on the first staff of the part that plays the instrument when the
 // score has one, and where the cursor is otherwise.
 export function insertNotes(

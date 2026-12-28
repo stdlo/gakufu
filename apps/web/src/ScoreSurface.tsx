@@ -98,7 +98,7 @@ function slotBox(
   return { left, top, ...size }
 }
 
-// Lays the selection and the entry cursor over the drawn score. The
+// Lays the selection and the writing cursor over the drawn score. The
 // notation itself is not touched, so moving through a score draws
 // nothing but these boxes.
 function drawOverlay(
@@ -155,13 +155,11 @@ function drawOverlay(
 
 // The event a pointer is on: in Notes mode the nearest one in the voice
 // being written, and otherwise the nearest one in any voice.
-function refAt(hit: Hit, entryVoice: number | undefined): EventRef | undefined {
+function refAt(hit: Hit, inVoice: number | undefined): EventRef | undefined {
   const found = hit.events
     .map((nearest, voice) => nearest && { ...nearest, voice })
     .filter((nearest) => nearest !== undefined)
-    .filter(
-      (nearest) => entryVoice === undefined || nearest.voice === entryVoice,
-    )
+    .filter((nearest) => inVoice === undefined || nearest.voice === inVoice)
     .toSorted((a, b) => a.distance - b.distance)[0]
   if (!found) return undefined
   const { part, staff, measure } = hit
