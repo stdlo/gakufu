@@ -4,6 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
+import './bars.css'
+import './score.css'
+import './popovers.css'
+import './library.css'
+import './print.css'
 import './phone.css'
 
 const root = document.getElementById('root')

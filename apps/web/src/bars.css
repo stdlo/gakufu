@@ -1,0 +1,355 @@
+/* The editor: bars above, the score filling the rest, a line below. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.bar {
+  -webkit-user-select: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+  overflow-x: auto;
+  flex: none;
+}
+
+/* On a narrow screen a bar scrolls sideways; its buttons keep their
+   size. */
+.bar > * {
+  flex: none;
+}
+
+/* Holds the words that a narrow bar keeps for a screen reader alone,
+   which would otherwise lie outside the bar and make the page wider. */
+.tool,
+.bar .segmented > button {
+  position: relative;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--control);
+  height: var(--control);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--round);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A note from the music font, which sits on its text baseline. */
+.tool.glyph {
+  font-family: Bravura, system-ui;
+  font-size: 22px;
+  line-height: 1;
+  padding: 16px 0 0;
+  overflow: hidden;
+}
+
+.score-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 8px 0 2px;
+  max-width: 34ch;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The title gives way before the controls do. */
+.bar > .score-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.score-name h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.score-name span {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+/* Each mode has a colour, which its word on the status line and the
+   cursor on the page both take. They are made from the look's own
+   colours, so they follow the theme and the accent chosen: View has the
+   grey of small print, Normal the accent, and the others the accent
+   turned round the colour wheel, as strong as it is. On a light page a
+   turned colour is a little darker than the accent, since white letters
+   on a green as light as a blue are too faint to read; on a dark page
+   it is as light. A browser that cannot turn a colour shows them all in
+   the accent, and the word still says the mode. */
+.editor {
+  --mode: var(--accent);
+  --mode-soft: color-mix(in srgb, var(--mode) 16%, transparent);
+  --turned-lightness: 0.88;
+}
+
+:root[data-dark] .editor {
+  --turned-lightness: 1;
+}
+
+.editor[data-mode='view'] {
+  --mode: var(--soft);
+}
+
+@supports (color: oklch(from red l c h)) {
+  .editor[data-mode='notes'] {
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 120)
+    );
+  }
+
+  .editor[data-mode='fingers'] {
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 240)
+    );
+  }
+
+  .editor[data-mode='lyrics'] {
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 300)
+    );
+  }
+
+  .editor[data-mode='chords'] {
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 60)
+    );
+  }
+
+  .editor[data-mode='measures'] {
+    --mode: oklch(
+      from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 180)
+    );
+  }
+}
+
+.bar.edit {
+  gap: 0;
+  padding: 4px 10px;
+}
+
+.lengths {
+  display: flex;
+  gap: 2px;
+}
+
+.bar.edit .group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 0;
+}
+
+.bar.edit .group + .group {
+  border-left: 1px solid var(--edge);
+}
+
+/* A mode in which none of a group's tools do anything has no group. */
+.bar.edit .group:not(:has(button)) {
+  display: none;
+}
+
+.bar.edit .group:first-child {
+  padding-left: 0;
+}
+
+/* Every tool of the fullest mode, Notes, is in sight on a window 1200
+   pixels wide: the tools stand closer, and the plus sign says "Measure"
+   without its word. */
+@media (max-width: 1660px) and (pointer: fine) {
+  .bar.edit {
+    padding-inline: 6px;
+  }
+
+  .bar.edit .group {
+    gap: 0;
+    padding: 0 4px;
+  }
+
+  .bar.edit .lengths {
+    gap: 0;
+  }
+
+  .bar.edit .tool {
+    min-width: 26px;
+    padding-inline: 5px;
+    font-size: 0.88rem;
+  }
+
+  .bar.edit .tool.glyph {
+    padding-inline: 0;
+    font-size: 22px;
+  }
+
+  .bar.edit .icon + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The mode that is on has its colour under its word. */
+.bar.edit .modes .tool[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--mode);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 3px 12px;
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+  color: var(--soft);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: none;
+}
+
+/* The typed line, over the status line: what is typed, and what Enter
+   will do with it. */
+.typed-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 12px;
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+  flex: none;
+}
+
+.typed-line label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, monospace;
+}
+
+.typed-line input {
+  width: 24ch;
+  font-family: inherit;
+}
+
+.typed-line output {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.typed-line output.does {
+  color: var(--ink);
+}
+
+.status .mode {
+  flex: none;
+  margin: -3px 0 -3px -12px;
+  padding: 3px 12px;
+  background: var(--mode);
+  color: var(--on-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.status .mode-detail {
+  flex: none;
+  margin-left: -8px;
+}
+
+.status .hints {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+  max-height: 30dvh;
+  overflow: auto;
+}
+
+/* The playback speed, named so its percentage isn't taken for a zoom. */
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.speed input {
+  width: 96px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  accent-color: var(--accent);
+}
+
+.speed output {
+  min-width: 3.2em;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Transposing, in a popover under the editing bar. */
+.transpose-menu {
+  position: fixed;
+  inset: auto;
+  /* Under the two bars, however tall the controls are. */
+  top: calc(var(--control) * 2 + 30px);
+  right: 10px;
+  width: min(380px, 94vw);
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.transpose-menu p {
+  margin: 6px 0 10px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.transpose-menu .segmented {
+  display: flex;
+  margin-bottom: 6px;
+}
+
+.transpose-menu .segmented .tool {
+  flex: 1;
+}
+
+/* The keys under the score, which only a touch screen has: phone.css
+   shows them. */
+.bar.touch {
+  display: none;
+}

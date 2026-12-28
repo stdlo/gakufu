@@ -1,0 +1,168 @@
+/* A popover's heading and its Close button, which stay in sight while a
+   long popover scrolls under them. */
+.popover-heading {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -14px 0 0;
+  padding: 8px 0;
+  background: var(--paper);
+}
+
+/* Options: how the app looks, in a popover under the bar. */
+.options {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--control) + 20px);
+  right: 10px;
+  width: min(380px, 94vw);
+  max-height: 80dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+/* A setting with many choices goes onto a second line. */
+.options .segmented {
+  flex-wrap: wrap;
+}
+
+.options fieldset {
+  margin: 10px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.options legend {
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.options .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.options .check input {
+  min-height: 0;
+}
+
+/* Every command, searched by typing. */
+.palette {
+  position: fixed;
+  top: 12dvh;
+  left: 50%;
+  translate: -50%;
+  width: min(560px, 92vw);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  padding: 8px;
+  z-index: 3;
+}
+
+.palette input {
+  width: 100%;
+}
+
+.palette ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 50dvh;
+  overflow: auto;
+}
+
+.palette li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--round-small);
+  cursor: pointer;
+}
+
+/* When a command is offered, said between its name and its keys. */
+.palette li small {
+  margin-left: auto;
+  color: var(--soft);
+}
+
+.palette li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+kbd {
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* A newer build is ready: said over whatever is open, at the bottom. */
+.update {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px 8px 14px;
+  background: var(--paper);
+  border: 1px solid var(--accent);
+  border-radius: var(--round-large);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+/* Playing in: the look of Options, under the editing bar, and only as
+   tall as its Stop while a take is played. */
+.play-in {
+  top: calc(var(--control) * 2 + 30px);
+}
+
+.play-in p {
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.play-in .field {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.play-in .field > span {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.play-in .check {
+  margin-top: 10px;
+}
+
+.play-in > button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+@media (pointer: coarse) {
+  .play-in p > button {
+    min-height: var(--control);
+  }
+}

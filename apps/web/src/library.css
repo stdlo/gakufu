@@ -1,0 +1,252 @@
+/* The library: the scores, newest first. */
+.library {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.library header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.library h1 {
+  margin-right: 8px;
+}
+
+/* The app's name, which a click turns between Latin letters and kanji.
+   The kanji are a drawing, as tall as the letters' capitals and a little
+   more. */
+.wordmark {
+  display: flex;
+  align-items: center;
+  min-width: 4.6rem;
+  padding: 0;
+  font-family: Academico, Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 400;
+  background: none;
+  border: none;
+}
+
+.wordmark svg {
+  height: 1.45rem;
+  fill: currentColor;
+}
+
+@media (hover: hover) {
+  .library .wordmark:hover {
+    background: none;
+    color: var(--accent);
+  }
+}
+
+.library input[type='search'] {
+  flex: 1;
+  min-width: 12ch;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+}
+
+.form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.form label {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85rem;
+  color: var(--soft);
+}
+
+.form .tab-text {
+  flex-basis: 100%;
+}
+
+.form textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+
+.form input[type='number'] {
+  width: 8ch;
+}
+
+.library ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.library li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 0;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+}
+
+@media (hover: hover) {
+  .library li:hover {
+    border-color: var(--accent);
+  }
+}
+
+.library li a {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.library li .title {
+  font-weight: 600;
+}
+
+/* What else is done with a score: a quiet button at the end of its row,
+   and its menu under it. */
+.menu {
+  position: relative;
+}
+
+.menu > button {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+}
+
+/* Three dots drawn at a line's weight would be too faint to find. */
+.menu > button .icon {
+  stroke-width: 3.5;
+}
+
+.menu [role='menu'] {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 13rem;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.menu [role='menuitem'] {
+  text-align: left;
+  border: none;
+  border-radius: var(--round-small);
+}
+
+.menu .danger {
+  color: var(--warn);
+}
+
+/* What a choice from the menu did, under the score it was made on. */
+.library li {
+  flex-wrap: wrap;
+}
+
+.library .row-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+.library .row-note.problem {
+  color: var(--warn);
+}
+
+/* That the browser may delete the library, and how to keep a score. */
+.library .at-risk {
+  margin: 0 14px;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+/* How to import a PDF. Its steps are plain list items with links in the
+   text, not cards like the library's scores. */
+.import-pdf {
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round-large);
+}
+
+.import-pdf > p {
+  margin: 0;
+}
+
+.import-pdf ol {
+  margin: 12px 0;
+  padding-left: 1.5em;
+}
+
+.library .import-pdf li {
+  display: list-item;
+  padding: 0 0 12px 4px;
+  background: none;
+  border: none;
+}
+
+.library .import-pdf a {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.import-pdf dl {
+  margin: 8px 0;
+}
+
+.import-pdf dt {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.import-pdf dd {
+  margin: 2px 0 8px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  background: var(--desk);
+  border-radius: var(--round);
+}
+
+.import-pdf code {
+  display: block;
+  white-space: nowrap;
+}
+
+.import-pdf summary {
+  color: var(--soft);
+  cursor: pointer;
+}

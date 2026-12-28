@@ -1,5 +1,42 @@
-/* The app under a finger, and on a narrow screen. It comes after
-   styles.css, which it changes, and says nothing of paper. */
+/* The app under a finger, and on a narrow screen. It comes after the other
+   styles, which it changes, and says nothing of paper. */
+
+@media (max-width: 800px) {
+  .work {
+    flex-direction: column;
+  }
+
+  .score-name span,
+  .bar.top .speed span {
+    display: none;
+  }
+
+  /* The bars keep to icons, and the words stay for a screen reader. */
+  .bar .icon + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .speed input {
+    width: 64px;
+  }
+
+  .source {
+    flex: 0 0 38%;
+    border-right: none;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .side {
+    flex: 0 0 42%;
+    border-left: none;
+    border-top: 1px solid var(--edge);
+  }
+}
 
 @media screen and (pointer: coarse) {
   :root {

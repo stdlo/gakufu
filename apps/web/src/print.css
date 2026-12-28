@@ -1,0 +1,62 @@
+/* The score on paper, with nothing of the app around it. It comes after the
+   styles it takes back. */
+
+@media print {
+  .bar,
+  .typed-line,
+  .status,
+  .report,
+  .source,
+  .side,
+  .music,
+  .palette,
+  .options,
+  .update,
+  .sticker {
+    display: none;
+  }
+
+  /* Paper is white and ink black, whatever the screen's theme and look:
+     the selectors are doubled to win over a look's own colours. */
+  :root:root:root {
+    color-scheme: light !important;
+    --paper: #fff;
+  }
+
+  :root:root body {
+    background: #fff;
+  }
+
+  .editor,
+  .sheet {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .page {
+    box-shadow: none;
+    margin-bottom: 0;
+    padding: 0;
+  }
+
+  .printed {
+    display: block;
+  }
+
+  /* A line is drawn at a size of its own, set on it as it is drawn. On
+     paper with less room it is made smaller, and its height with it. */
+  .printed .system {
+    width: auto !important;
+    height: auto !important;
+    break-inside: avoid;
+  }
+
+  .printed svg {
+    display: block;
+    max-width: 100%;
+    height: auto !important;
+    margin: 0 auto;
+  }
+}

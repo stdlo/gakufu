@@ -1,0 +1,310 @@
+/* The score, with the original pages on one side when it has them and
+   the fingering panel on the other. */
+.work {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.sheet {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 20px clamp(8px, 2.5vw, 32px) 0;
+}
+
+/* A double click selects a measure, not the glyphs under it. */
+.systems {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The score is a sheet of paper on a desk. The room under it lets its end be
+   scrolled up the screen. It is the page's own, since padding of the desk
+   would keep that from being less high beside a panel. */
+.page {
+  max-width: 1100px;
+  margin: 0 auto 40dvh;
+  padding: 28px clamp(10px, 2.5vw, 32px) 48px;
+  background: var(--paper);
+  border-radius: var(--round-small);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.heading {
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.heading h2 {
+  font-family: Academico, Georgia, serif;
+  font-size: 1.9rem;
+  font-weight: 400;
+}
+
+.heading p {
+  margin: 4px 0 0;
+  text-align: right;
+  font-family: Academico, Georgia, serif;
+  font-style: italic;
+}
+
+/* A finger drawn sideways over the music selects notes, so only up and
+   down scrolls there, and two fingers zoom. */
+.music {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+}
+
+.music.entry {
+  cursor: crosshair;
+}
+
+.systems {
+  position: relative;
+}
+
+.systems svg {
+  display: block;
+}
+
+/* VexFlow draws in black: on a dark page the drawing is turned over. */
+:root[data-dark] .systems svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* A measure whose notes don't add up to its time signature. */
+:is(.systems, .printed) :is(.vf-short, .vf-long) rect {
+  fill: var(--warn);
+}
+
+.printed {
+  display: none;
+}
+
+.overlay,
+.ghost,
+.playhead {
+  position: absolute;
+  pointer-events: none;
+}
+
+.overlay {
+  inset: 0;
+}
+
+.overlay div {
+  position: absolute;
+}
+
+/* The cursor on the page has the mode's colour and a shape of its own in
+   each mode: a tint over what is selected, and while viewing only its
+   outline. */
+.selected {
+  background: var(--mode-soft);
+  border-radius: var(--round-small);
+}
+
+.editor[data-mode='view'] .selected {
+  background: none;
+  outline: 1px solid var(--mode);
+}
+
+/* In Measures, a box round each selected measure, barline to barline. */
+.overlay .measure {
+  background: color-mix(in srgb, var(--mode) 8%, transparent);
+  outline: 2px solid var(--mode);
+  border-radius: var(--round-small);
+}
+
+/* In Fingers, an empty box where the note's number will go, and every
+   number already written in the mode's colour. */
+.overlay .slot {
+  border: 1.5px dashed var(--mode);
+  border-radius: 2px;
+}
+
+.editor[data-mode='fingers']
+  .systems
+  :is(.vf-finger, .vf-pluck, .vf-fretting-finger)
+  :is(text, path) {
+  fill: var(--mode);
+}
+
+/* A dark page turns the drawing over, so what is coloured in it is
+   turned over once more to come out as it was meant. */
+:root[data-dark]
+  .editor[data-mode='fingers']
+  .systems
+  :is(.vf-finger, .vf-pluck, .vf-fretting-finger) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* In Notes, a bar where the next note goes. */
+.cursor {
+  border-left: 2px solid var(--mode);
+  margin-left: 6px;
+}
+
+.cursor.stacking::before {
+  content: '+';
+  position: absolute;
+  top: -16px;
+  left: -5px;
+  color: var(--mode);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ghost {
+  width: 13px;
+  height: 9px;
+  margin: -4.5px 0 0 -6.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.5;
+  transform: rotate(-20deg);
+}
+
+/* Shown under the pointer in Notes, it is part of that mode's cursor. */
+.editor[data-mode='notes'] .ghost {
+  background: var(--mode);
+}
+
+.playhead {
+  border-left: 2px solid var(--warn);
+  margin-left: 8px;
+}
+
+/* In Lyrics and Chords, the box that is typed in. */
+.text-entry {
+  position: absolute;
+  width: 9ch;
+  min-height: 0;
+  padding: 1px 4px;
+  z-index: 2;
+  border-color: var(--mode);
+}
+
+.text-entry:focus-visible {
+  outline-color: var(--mode);
+}
+
+/* The original pages a score was read from. */
+.source {
+  flex: 0 0 42%;
+  overflow: auto;
+  border-right: 1px solid var(--edge);
+  background: var(--chrome);
+  padding: 8px;
+}
+
+.source-page {
+  position: relative;
+  margin-bottom: 8px;
+  background: #fff;
+}
+
+.source-page img {
+  display: block;
+  width: 100%;
+}
+
+.source-page div {
+  position: absolute;
+  cursor: pointer;
+  border-radius: var(--round-small);
+}
+
+.source-page .unsure,
+.overlay .unsure {
+  background: rgb(230 150 0 / 0.22);
+}
+
+.source-page .current {
+  outline: 2px solid var(--accent);
+}
+
+/* The fingering panel: the guitar's neck, then chords. */
+.side {
+  flex: 0 0 360px;
+  overflow: auto;
+  border-left: 1px solid var(--edge);
+  background: var(--chrome);
+}
+
+.side .neck {
+  padding: 12px 12px 4px;
+}
+
+.side .neck .detail {
+  margin: 6px 0 0;
+}
+
+.neck-slide {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.fretboard {
+  display: block;
+  width: 100%;
+}
+
+/* Every place on it is a fingertip wide, so it is wider than the panel. */
+.for-fingers .fretboard {
+  width: auto;
+  max-width: none;
+}
+
+.fretboard .string {
+  stroke: var(--soft);
+  stroke-width: 1;
+}
+
+.fretboard .fret {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.fretboard .nut {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.fretboard .inlay,
+.fretboard .capo {
+  fill: var(--edge);
+}
+
+.fretboard text {
+  font-size: 9px;
+  fill: var(--soft);
+}
+
+.for-fingers .fretboard text {
+  font-size: 14px;
+}
+
+.fretboard .held circle {
+  fill: var(--accent);
+}
+
+.fretboard .held text {
+  fill: var(--on-accent);
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.fretboard .pick {
+  fill: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fretboard .pick:hover {
+    fill: var(--accent-soft);
+  }
+}
