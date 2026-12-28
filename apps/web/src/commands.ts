@@ -645,7 +645,7 @@ export type KeyPress = Pick<
 // The editor saying why a command its mode doesn't offer did nothing.
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
   return command.in === 'entry' && editor.mode !== 'view'
-    ? refuse(editor, 'Press N to write notes first.')
+    ? refuse(editor, 'Press Write notes, or N, first.')
     : refuseWhileViewing(editor)
 }
 

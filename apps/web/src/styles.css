@@ -150,15 +150,11 @@
   }
 }
 
-:root[data-density='compact'] {
-  --control: 28px;
-  font-size: 14px;
-}
-
-@media (pointer: coarse) {
-  :root,
+/* Small buttons are for a mouse. */
+@media not (pointer: coarse) {
   :root[data-density='compact'] {
-    --control: 44px;
+    --control: 28px;
+    font-size: 14px;
   }
 }
 
@@ -1220,209 +1216,14 @@ kbd {
   cursor: pointer;
 }
 
-/* The keys under the score, which only a touch screen has. */
+/* The keys under the score, which only a touch screen has: phone.css
+   shows them. */
 .bar.touch {
   display: none;
 }
 
-@media (pointer: coarse) {
-  /* Safari on a phone zooms the page into a text box or a choice whose
-     letters are under 16 pixels, and leaves it zoomed. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
-  }
-
-  .bar.touch {
-    display: grid;
-    gap: 2px;
-    padding: 2px 4px;
-    border-top: 1px solid var(--edge);
-    border-bottom: none;
-  }
-
-  .bar.touch .keys {
-    display: flex;
-    justify-content: center;
-    gap: 2px;
-  }
-
-  .bar.touch .tool {
-    flex: 1;
-    max-width: 72px;
-    gap: 0;
-    padding: 0;
-    background: var(--paper);
-    border-color: var(--edge);
-  }
-
-  .bar.touch .tool.glyph {
-    padding-top: 16px;
-  }
-
-  /* The common lengths come first, where a narrow bar shows them before
-     it is scrolled. */
-  .lengths {
-    flex-direction: row-reverse;
-  }
-
-  .segmented > button,
-  .segmented > label > span {
-    justify-content: center;
-    min-width: var(--control);
-    min-height: var(--control);
-  }
-
-  .menu > button {
-    min-width: var(--control);
-  }
-
-  .speed input {
-    min-height: var(--control);
-  }
-
-  .options .check,
-  .palette li,
-  .text-entry,
-  summary {
-    min-height: var(--control);
-  }
-
-  summary {
-    padding-block: 10px;
-  }
-
-  .palette li {
-    align-items: center;
-  }
-
-  /* Over the bars that are under the score. */
-  .update {
-    bottom: calc(var(--control) * 2 + 48px);
-    width: max-content;
-    max-width: 94vw;
-  }
-
-  /* Keys to press, and the two settings that change nothing here: the
-     hints that name keys, and smaller buttons. */
-  kbd,
-  .status .hints,
-  [data-setting='hints'],
-  [data-setting='density'] {
-    display: none;
-  }
-}
-
-/* A phone on its side has room for one row of keys. */
-@media (pointer: coarse) and (max-height: 500px) {
-  .bar.touch {
-    display: flex;
-    justify-content: safe center;
-  }
-
-  .bar.touch .tool {
-    min-width: var(--control);
-  }
-
-  .update {
-    bottom: calc(var(--control) + 48px);
-  }
-}
-
-/* A phone held upright. */
-@media (max-width: 520px) {
-  /* The bar's first row stays the same while viewing and editing, so its
-     buttons stay put. Under it is the speed while viewing, and the
-     editing bar otherwise. The title is on the page just below. */
-  .bar.top {
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px;
-  }
-
-  .bar.top .score-name {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .bar.top .speed {
-    display: none;
-  }
-
-  .bar.top.viewing .speed {
-    display: flex;
-    order: 1;
-    flex: 1 0 100%;
-    padding: 0 6px;
-  }
-
-  .bar.top.viewing .speed span {
-    display: inline;
-  }
-
-  .bar.top.viewing .speed input {
-    flex: 1;
-  }
-
-  .bar.edit {
-    padding: 4px 6px;
-  }
-
-  .bar.edit .group {
-    padding: 0 4px;
-  }
-
-  .sheet {
-    padding: 8px 4px 40dvh;
-  }
-
-  .page {
-    padding: 20px 6px 32px;
-  }
-
-  .status {
-    flex-wrap: wrap;
-    gap: 0 12px;
-    white-space: normal;
-  }
-
-  /* Room is left under it for a phone's keyboard. */
-  .palette {
-    top: 8px;
-  }
-
-  .palette ul {
-    max-height: 40dvh;
-  }
-
-  /* The name, what makes a new score, and Options on the first row; the
-     search on the second; the ways to bring a score in on the third. */
-  .library header > button {
-    order: 2;
-    flex: 1 0 auto;
-    padding: 0 8px;
-  }
-
-  .library header > :is(.primary, [popovertarget]) {
-    order: 0;
-    flex: none;
-    padding: 0 12px;
-  }
-
-  .library h1 {
-    margin-right: auto;
-  }
-
-  .library input[type='search'] {
-    order: 1;
-    flex-basis: 100%;
-  }
-}
-
 @media print {
   .bar,
-  .bar.touch,
   .status,
   .report,
   .source,

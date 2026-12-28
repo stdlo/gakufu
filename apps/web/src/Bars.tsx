@@ -221,7 +221,9 @@ export function EditBar(props: { run: Run }) {
           symbol="3"
           pressed={duration.tuplet !== undefined}
         />
-        <Tool id="rest" run={run} glyph={REST} disabled={!entering} />
+        <div className="rest">
+          <Tool id="rest" run={run} glyph={REST} disabled={!entering} />
+        </div>
         <Tool id="chordEntry" run={run} text="Stack" pressed={chordEntry} />
       </div>
       <div className="group">

@@ -31,9 +31,10 @@ afterEach(async () => {
   await Promise.all(browser.contexts().map((context) => context.close()))
 })
 
-async function openApp(): Promise<{ page: Page; errors: string[] }> {
+// The app on a phone, in pixels as wide as most iPhones unless said.
+async function openApp(width = 390): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width, height: 844 },
     hasTouch: true,
     isMobile: true,
   })
@@ -376,8 +377,8 @@ test('an option is applied where the browser refuses to store it', async () => {
 })
 
 // What on the page a finger or a screen reader would have trouble with:
-// a control with no name, one smaller than a fingertip, a text box that
-// Safari would zoom into, and anything that makes the page slide sideways.
+// a control with no name, one smaller than a fingertip, and a text box that
+// Safari would zoom into.
 function troubles(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = []
@@ -404,39 +405,61 @@ function troubles(page: Page): Promise<string[]> {
         found.push(`${name} has letters under 16 pixels`)
       }
     }
-    for (const selector of ['html', '.sheet', '.bar.top', '.bar.touch']) {
-      const box = document.querySelector(selector)
-      if (box && box.scrollWidth > box.clientWidth) {
-        found.push(`${selector} is wider than the screen`)
-      }
-    }
     return found
   })
 }
 
-test('on the library every control is named, large enough, and on the screen', async () => {
-  const { page, errors } = await openApp()
-  assert.deepEqual(await troubles(page), [])
-  for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
-    await press(page, panel)
-    assert.deepEqual(await troubles(page), [], panel)
-    await press(page, panel === 'Options' ? 'Close' : panel)
-  }
-  await press(page, 'More for Ode to Joy')
-  assert.deepEqual(await troubles(page), [])
-  assert.deepEqual(errors, [])
-})
+// What is wider than the screen, and so slides sideways.
+function sliding(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    ['html', '.sheet', '.bar.top', '.bar.touch'].filter((selector) => {
+      const box = document.querySelector(selector)
+      return box && box.scrollWidth > box.clientWidth
+    }),
+  )
+}
 
-test('in the editor every control is named, large enough, and on the screen', async () => {
-  const { page, errors } = await openApp()
+async function assertUsable(page: Page, shown: string): Promise<void> {
+  assert.deepEqual(await troubles(page), [], shown)
+  assert.deepEqual(await sliding(page), [], shown)
+}
+
+for (const width of [390, 360]) {
+  test(`on the library every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
+    await assertUsable(page, 'The library')
+    for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
+      await press(page, panel)
+      await assertUsable(page, panel)
+      await press(page, panel === 'Options' ? 'Close' : panel)
+    }
+    await press(page, 'More for Ode to Joy')
+    await assertUsable(page, 'The menu')
+    assert.deepEqual(errors, [])
+  })
+
+  test(`in the editor every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Study in A minor')
+    await assertUsable(page, 'Viewing')
+    await press(page, 'Edit', 'Fingering', 'Write notes')
+    await assertUsable(page, 'Writing notes')
+    await press(page, 'Fingering', 'Transpose')
+    await assertUsable(page, 'Transpose')
+    await press(page, 'Close', 'Options')
+    await assertUsable(page, 'Options')
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('on the narrowest phones nothing slides sideways', async () => {
+  const { page, errors } = await openApp(320)
+  assert.deepEqual(await sliding(page), [])
   await openSample(page, 'Study in A minor')
-  assert.deepEqual(await troubles(page), [])
-  await press(page, 'Edit', 'Fingering', 'Write notes')
-  assert.deepEqual(await troubles(page), [])
-  await press(page, 'Fingering', 'Transpose')
-  assert.deepEqual(await troubles(page), [])
-  await press(page, 'Close', 'Options')
-  assert.deepEqual(await troubles(page), [])
+  assert.deepEqual(await sliding(page), [])
+  await press(page, 'Edit', 'Write notes')
+  assert.deepEqual(await sliding(page), [])
+  assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
   assert.deepEqual(errors, [])
 })
 
@@ -448,7 +471,7 @@ test('words are typed under the last note of a line without the page sliding', a
   await press(page, 'Edit', 'Lyrics')
   const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
   await box.fill('joy')
-  assert.deepEqual(await troubles(page), [])
+  await assertUsable(page, 'The box for words')
   await box.press('Enter')
   await page.getByText('joy', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
@@ -485,5 +508,36 @@ test('lyrics move from note to note with a keyboard that names no key', async ()
       [{ verse: 1, text: 'ful' }],
     ],
   )
+  assert.deepEqual(errors, [])
+})
+
+test('keys are named in the command list on a tablet, and not on a phone', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Commands')
+  const key = page
+    .getByRole('option', { name: 'Undo' })
+    .getByText('Ctrl+Z', { exact: false })
+  assert.equal(await key.isVisible(), false)
+  await page.setViewportSize({ width: 820, height: 1180 })
+  assert.equal(await key.isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
+test('small buttons, chosen on a computer, change nothing under a finger', async () => {
+  const { page, errors } = await openApp()
+  const sizes = () =>
+    page.evaluate(() => {
+      const { fontSize } = getComputedStyle(document.documentElement)
+      const search = document.querySelector('input[type=search]')
+      return { fontSize, height: search?.getBoundingClientRect().height }
+    })
+  const roomy = await sizes()
+  await page.evaluate(() =>
+    localStorage.setItem('gakufu.settings', '{"density":"compact"}'),
+  )
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.deepEqual(await sizes(), roomy)
   assert.deepEqual(errors, [])
 })

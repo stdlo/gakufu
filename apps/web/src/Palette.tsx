@@ -4,11 +4,10 @@ import type { Editor } from './editor.ts'
 import { useLeaving } from './leaving.ts'
 
 // When a command that is not offered now would be.
-const OFFERED = {
-  view: 'while viewing',
-  select: 'while editing',
-  entry: 'in note entry',
-  any: '',
+function offeredWhen(command: Command): string {
+  if (command.in === 'view') return 'while viewing'
+  if (command.in === 'entry') return 'in note entry'
+  return 'while editing'
 }
 
 function matches(command: Command, words: string[]): boolean {
@@ -113,7 +112,7 @@ export function Palette(props: {
           >
             <span>{command.title}</span>
             {!isOffered(command, props.mode) && (
-              <small>{OFFERED[command.in ?? 'select']}</small>
+              <small>{offeredWhen(command)}</small>
             )}
             {keysText(command) && <kbd>{keysText(command)}</kbd>}
           </li>
