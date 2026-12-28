@@ -97,6 +97,10 @@ export function writeMeasure(
 
 function writeStaff(writer: Writer, measure: TimedMeasure): void {
   const end = measureEnd(measure)
+  const isAmongVoices =
+    measure.voices.filter((voice) =>
+      voice.some(({ element: placed }) => childText(placed, 'durationType')),
+    ).length > 1
   measure.voices.forEach((voice, index) => {
     // A fermata stands before its note or rest, ahead of any grace notes,
     // and one with neither after it is on the barline.
@@ -114,7 +118,7 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
         moveTo(writer, placed.tick)
         writer.written.push(
           ...writeChord(
-            { ...writer, voice: index },
+            { ...writer, voice: index, isAmongVoices },
             placed,
             isHeld ? fermata : undefined,
           ),

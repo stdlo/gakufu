@@ -57,6 +57,24 @@ export function measuresDetail(editor: Editor): string {
   )
 }
 
+// Measures by their numbers, as 'measure 4' or 'measures 1, 3 to 5, and 9'.
+export function measureList(measures: number[], numbers: number[]): string {
+  const runs: [number, number][] = []
+  for (const measure of measures) {
+    const run = runs.at(-1)
+    if (run?.[1] === measure - 1) run[1] = measure
+    else runs.push([measure, measure])
+  }
+  const names = runs.map(([first, last]) =>
+    first === last
+      ? `${numbers[first]}`
+      : `${numbers[first]} to ${numbers[last]}`,
+  )
+  const listed = new Intl.ListFormat('en').format(names)
+  if (listed === '0') return 'the pickup measure'
+  return `${measures.length === 1 ? 'measure' : 'measures'} ${listed}`
+}
+
 // Why the measure the cursor is in has a bar over it on this staff: how much
 // of its time signature its notes fill, as 'Measure 1 has 1 beat of 4', or
 // nothing when they fill it.

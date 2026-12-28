@@ -156,11 +156,20 @@ function writeEvent(
       element('type', {}, event.duration.base),
       ...Array.from({ length: event.duration.dots }, () => element('dot')),
       ...timeModification(event.duration.tuplet),
+      ...(note ? stem(event, place) : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
       ...(isFirst ? lyrics : []),
     ])
   })
+}
+
+// The stems tell a reader which of two voices is the upper, whatever their
+// numbers. A voice alone has them by the height of its notes, which is left
+// to whoever draws it.
+function stem(event: Event, place: VoicePlace): XmlElement[] {
+  if (place.voices === 1 || event.duration.base === 'whole') return []
+  return [element('stem', {}, place.voice === 0 ? 'up' : 'down')]
 }
 
 function pitchElement(note: Note): XmlElement {

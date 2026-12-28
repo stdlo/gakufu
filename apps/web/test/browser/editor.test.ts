@@ -207,6 +207,39 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
+test('the import report names every measure whose voices it tidied', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'turns.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(voicesTakingTurns(3)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const report = page.getByLabel('Import report')
+  await report.getByText('left out or changed on import.').click()
+  await report.getByRole('heading', { name: 'Tidied' }).waitFor()
+  await report
+    .getByText('Voices that take turns, now one voice, in measures 1 to 3')
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// A file whose measures have a half note in one voice and then a half note in
+// another.
+function voicesTakingTurns(measures: number): string {
+  const half = (step: string, voice: number) =>
+    `<note><pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `<duration>2</duration><voice>${voice}</voice><type>half</type></note>`
+  const measure =
+    '<measure><attributes><divisions>1</divisions></attributes>' +
+    `${half('G', 1)}${half('E', 5)}</measure>`
+  return (
+    '<score-partwise><part-list><score-part id="P1">' +
+    '<part-name>Recorder</part-name></score-part></part-list>' +
+    `<part id="P1">${measure.repeat(measures)}</part></score-partwise>`
+  )
+}
+
 test('a MuseScore file opens with its notes drawn and a report', async () => {
   const { page, errors } = await openApp()
   const file = fileURLToPath(

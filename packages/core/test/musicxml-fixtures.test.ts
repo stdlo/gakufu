@@ -248,6 +248,8 @@ test('the report lists what a score lost, how often, and where first', () => {
         'its start',
       'dropped 1 from measure 9: Double, dashed, and other special barlines',
       'dropped 2 from measure 3: Notes in a third or later voice of a staff',
+      'tidied 1 from measure 8: Voices whose lower one came first, changed ' +
+        'round',
       'changed 1 from measure 8: Dynamics between notes, now on the next note',
       'dropped 1 from measure 8: Slurs that overlap another, cross voices, ' +
         'or miss an end',

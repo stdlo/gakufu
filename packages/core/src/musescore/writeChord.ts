@@ -25,6 +25,8 @@ export type ChordPlace = {
   staff: PartStaff
   // Its voice on its staff, from 0.
   voice: number
+  // Whether its staff has more than one voice in the measure.
+  isAmongVoices: boolean
   measure: number
   reporter: Reporter
 }
@@ -93,7 +95,15 @@ export function writeChord(
   if (chord.name !== 'Chord') {
     const fillsMeasure = placed.value === undefined
     const rest = element('rest', fillsMeasure ? { measure: 'yes' } : {})
-    return [element('note', {}, [...lead, rest, ...written, ...marks])]
+    const isHidden = childText(chord, 'visible') === '0'
+    return [
+      element('note', isHidden ? { 'print-object': 'no' } : {}, [
+        ...lead,
+        rest,
+        ...written,
+        ...marks,
+      ]),
+    ]
   }
   const point = { measure: place.measure, tick }
   const shift =
@@ -122,9 +132,10 @@ export function writeChord(
 }
 
 function writeLength(
-  { staff, voice }: ChordPlace,
+  place: ChordPlace,
   { element: chord, ticks, value, tuplet, grace }: Placed,
 ): XmlElement[] {
+  const { staff, voice } = place
   // A rest is kept on its voice's own staff, wherever it is drawn.
   const isMoved = chord.name === 'Chord'
   const move = isMoved ? (childNumber(chord, 'staffMove') ?? 0) : 0
@@ -146,8 +157,28 @@ function writeLength(
           ]),
         ]
       : []),
+    ...(isMoved ? writeStem(place, chord, move) : []),
     element('staff', {}, staff.number + move),
   ]
+}
+
+// Which way a stem points, as MuseScore draws it: the way it was turned, or
+// with several voices on the staff by the voice, or from a chord on the other
+// staff towards its own. Otherwise it goes by the height of the notes, which
+// tells voices apart no more than they do.
+function writeStem(
+  { voice, isAmongVoices }: ChordPlace,
+  chord: XmlElement,
+  move: number,
+): XmlElement[] {
+  const turned = childText(chord, 'StemDirection')
+  if (turned === 'up' || turned === 'down') {
+    return [element('stem', {}, turned)]
+  }
+  if (isAmongVoices) {
+    return [element('stem', {}, voice % 2 === 0 ? 'up' : 'down')]
+  }
+  return move === 0 ? [] : [element('stem', {}, move > 0 ? 'up' : 'down')]
 }
 
 function writeNoteMarks(place: ChordPlace, note: XmlElement): XmlElement[] {

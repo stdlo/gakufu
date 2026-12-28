@@ -27,6 +27,10 @@ export type RawEvent = {
   // The note values it is written in: several when the file's length is
   // no single one, tied together.
   durations: Duration[]
+  // A rest that the file does not show.
+  isHidden: boolean
+  // Which way its stem is printed, where the file says.
+  stem: 'up' | 'down' | undefined
 }
 
 // A dynamic or a chord symbol, which the file places at a time and the

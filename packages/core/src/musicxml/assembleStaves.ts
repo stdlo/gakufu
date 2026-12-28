@@ -14,12 +14,12 @@ import {
   type Staff,
   type StaffMeasure,
   type TimeSignature,
-  type Tuplet,
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
-import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
+import { gapRests, MAX_VOICES, tiedPieces } from '../write.ts'
 import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
+import { keptVoices } from './staffVoices.ts'
 
 export const FILLED_GAPS = 'Empty time in a voice, now rests'
 
@@ -94,46 +94,6 @@ function keepOtherSides(measure: StaffMeasure, staff: number): void {
   })
 }
 
-// The voices of one staff that are kept, measure by measure. The voices
-// of the file have numbers of the part's own; on the staff they are in
-// the order they first appear in.
-function keptVoices(
-  part: RawPart,
-  staff: number,
-  reporter: Reporter,
-): RawEvent[][][] {
-  const order = [
-    ...new Set(
-      part.measures.flatMap((measure) =>
-        (measure.staves[staff] ?? []).map((raw) => raw.voice),
-      ),
-    ),
-  ]
-  return part.measures.map((measure, index) => {
-    const events = measure.staves[staff] ?? []
-    const present = order
-      .map((voice) => events.filter((raw) => raw.voice === voice))
-      .filter((voice) => voice.length > 0)
-    if (present.length <= MAX_VOICES) return present
-    // A voice of nothing but rests gives way to one with notes.
-    const sounding = present.filter((voice) => countNotes(voice) > 0)
-    const choice = sounding.length > 0 ? sounding : present
-    const lost = countNotes(choice.slice(MAX_VOICES).flat())
-    if (lost > 0) {
-      reporter.dropped(
-        'Notes in a third or later voice of a staff',
-        index,
-        lost,
-      )
-    }
-    return choice.slice(0, MAX_VOICES)
-  })
-}
-
-function countNotes(events: RawEvent[]): number {
-  return events.reduce((total, raw) => total + raw.event.notes.length, 0)
-}
-
 const MARKING_NAMES: Record<Marking['field'], string> = {
   dynamic: 'Dynamics',
   chordSymbol: 'Chord symbols',
@@ -151,7 +111,9 @@ function attachMarkings(
   const moving: Marking[] = []
   for (const marking of measure.markings) {
     const voices = staves[marking.staff] ?? []
-    const own = voices.filter((voice) => voice[0]?.voice === marking.voice)
+    const own = voices.filter((voice) =>
+      voice.some((raw) => raw.voice === marking.voice),
+    )
     const here = [...own, ...voices]
       .flat()
       .filter((raw) => Math.abs(raw.start - marking.tick) < 1)
@@ -344,8 +306,8 @@ function pedalsOf(part: RawPart, staffVoices: RawEvent[][][][]): RawPedal[] {
     if (open) open.up = here
     open = undefined
     if (type === 'stop') continue
-    const named = staffVoices[staff]?.[measure]?.findIndex(
-      (events) => events[0]?.voice === voice,
+    const named = staffVoices[staff]?.[measure]?.findIndex((events) =>
+      events.some((raw) => raw.voice === voice),
     )
     open = {
       staff,
@@ -382,18 +344,4 @@ function writeVoice(
     end = raw.end
   }
   return events
-}
-
-// Rests for time a voice leaves empty: plain ones, or where those don't
-// fit, ones of the tuplet beside it.
-export function gapRests(
-  start: number,
-  length: number,
-  time: TimeSignature,
-  tuplet: Tuplet | undefined,
-): Event[] {
-  const plain = fillerRests(start, length, time, undefined)
-  return plain.remainder === 0
-    ? plain.rests
-    : fillerRests(start, length, time, tuplet).rests
 }

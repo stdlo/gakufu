@@ -2,11 +2,14 @@
 
 export type ImportReportItem = {
   what: string
-  // Left out of the score, or kept in another form.
-  outcome: 'dropped' | 'changed'
+  // Left out of the score, kept in another form, or cleared up: written as
+  // the page has it where the file has it another way.
+  outcome: 'dropped' | 'changed' | 'tidied'
   count: number
   // The index in the score of the first measure it happened in.
   firstMeasure: number
+  // Every measure it was tidied in, to be held against the page.
+  measures?: number[]
 }
 
 export type ImportReport = { items: ImportReportItem[] }
@@ -15,6 +18,7 @@ export type Reporter = {
   report: ImportReport
   dropped: (what: string, measure: number, count?: number) => void
   changed: (what: string, measure: number, count?: number) => void
+  tidied: (what: string, measure: number) => void
   // The same for what every part of a file repeats about a measure, such
   // as its barlines: it counts once, however many parts say it.
   shared: {
@@ -25,21 +29,32 @@ export type Reporter = {
 
 export function createReporter(): Reporter {
   const report: ImportReport = { items: [] }
+  const itemOf = (outcome: ImportReportItem['outcome'], what: string) =>
+    report.items.find(
+      (candidate) => candidate.what === what && candidate.outcome === outcome,
+    )
   const add = (
     outcome: ImportReportItem['outcome'],
     what: string,
     measure: number,
     count: number,
   ) => {
-    const item = report.items.find(
-      (candidate) => candidate.what === what && candidate.outcome === outcome,
-    )
+    const item = itemOf(outcome, what)
     if (item) {
       item.count += count
       item.firstMeasure = Math.min(item.firstMeasure, measure)
     } else {
       report.items.push({ what, outcome, count, firstMeasure: measure })
     }
+  }
+  // The staves of a part are tidied one by one, and a measure is named once.
+  const tidied = (what: string, measure: number) => {
+    const item = itemOf('tidied', what)
+    const before = item?.measures ?? []
+    if (before.includes(measure)) return
+    add('tidied', what, measure, 1)
+    const added = itemOf('tidied', what)
+    if (added) added.measures = [...before, measure].toSorted((a, b) => a - b)
   }
   const seen = new Set<string>()
   const addShared = (
@@ -55,6 +70,7 @@ export function createReporter(): Reporter {
     report,
     dropped: (what, measure, count = 1) => add('dropped', what, measure, count),
     changed: (what, measure, count = 1) => add('changed', what, measure, count),
+    tidied,
     shared: {
       dropped: (what, measure) => addShared('dropped', what, measure),
       changed: (what, measure) => addShared('changed', what, measure),

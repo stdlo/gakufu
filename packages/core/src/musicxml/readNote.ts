@@ -226,9 +226,16 @@ function placeNote(
     end: start + ticks,
     event: { duration, notes },
     durations,
+    isHidden: notes.length === 0 && element.attributes['print-object'] === 'no',
+    stem: readStem(element),
   }
   events.push(raw)
   return raw
+}
+
+function readStem(note: XmlElement): 'up' | 'down' | undefined {
+  const stem = childText(note, 'stem')
+  return stem === 'up' || stem === 'down' ? stem : undefined
 }
 
 function readFrettedNote(reader: MeasureReader, element: XmlElement): void {

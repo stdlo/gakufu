@@ -143,3 +143,5 @@
 - The `:` line takes a dynamic, as `mf`.
 - When showing the page fails, it says so with a button to reload, and the score is saved as it was left, where the page went blank.
 - On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too.
+- A score read from a PDF no longer has a second voice where the page has one: stray rests beside the notes are taken off, voices that take turns are one, the upper of two is the first, in any imported score, and the import report names the measures.
+- MusicXML files say which way the stems of two voices point, so other programs know the upper one.

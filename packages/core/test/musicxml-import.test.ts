@@ -443,9 +443,159 @@ test('time a voice leaves empty becomes rests', () => {
     'id',
   )
   assert.deepEqual(voicesAt(score, 0), [
-    ['C4', 'D4', 'E4', 'F4'],
     ['rest quarter', 'A4', 'rest half'],
+    ['C4', 'D4', 'E4', 'F4'],
   ])
+})
+
+describe('the voices of a staff', () => {
+  const back = (quarters: number) =>
+    `<backup><duration>${quarters * 4}</duration></backup>`
+  const forward = (quarters: number) =>
+    `<forward><duration>${quarters * 4}</duration></forward>`
+  const rests = (voice: string, type: string, duration: number, shown = '') =>
+    `<note${shown}><rest/><duration>${duration}</duration>` +
+    `<voice>${voice}</voice><type>${type}</type></note>`
+  const notes = (steps: string, voice: string, stem = '') =>
+    [...steps].map((step) => quarter(step, stem, voice)).join('')
+  const UP = '<stem>up</stem>'
+  const DOWN = '<stem>down</stem>'
+  const imported = (...measures: string[]) => {
+    const [first = '', ...others] = measures
+    const { score, report } = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + first, ...others),
+      'id',
+    )
+    return {
+      voices: score.measures.map((_, measure) => voicesAt(score, measure)),
+      tidied: report.items.filter(({ outcome }) => outcome === 'tidied'),
+    }
+  }
+
+  test('a stray rest beside the notes is no voice, and the notes are the first', () => {
+    const { voices, tidied } = imported(
+      rests('1', 'eighth', 2) + back(0.5) + notes('CDEF', '2', UP),
+      notes('GABC', '1', UP),
+    )
+    assert.deepEqual(voices, [
+      [['C4', 'D4', 'E4', 'F4']],
+      [['G4', 'A4', 'B4', 'C4']],
+    ])
+    assert.deepEqual(tidied, [
+      {
+        what: 'Rests of a voice with no notes, taken off',
+        outcome: 'tidied',
+        count: 1,
+        firstMeasure: 0,
+        measures: [0],
+      },
+    ])
+  })
+
+  test('a whole rest beside the notes is taken off', () => {
+    const { voices } = imported(
+      rests('1', 'whole', 16) + back(4) + notes('CDEF', '2'),
+    )
+    assert.deepEqual(voices, [[['C4', 'D4', 'E4', 'F4']]])
+  })
+
+  test('two voices that both rest are one', () => {
+    const { voices } = imported(
+      rests('1', 'whole', 16) + back(4) + rests('2', 'whole', 16),
+    )
+    assert.deepEqual(voices, [[['rest whole']]])
+  })
+
+  test('rests that the file hides are no voice, and nothing is said of them', () => {
+    const hidden = rests('2', 'half', 8, ' print-object="no"')
+    const { voices, tidied } = imported(
+      notes('CDEF', '1', UP) + back(4) + hidden + hidden,
+    )
+    assert.deepEqual(voices, [[['C4', 'D4', 'E4', 'F4']]])
+    assert.deepEqual(tidied, [])
+  })
+
+  test('voices that take turns are one, with rests in the time between', () => {
+    const { voices, tidied } = imported(
+      notes('CDEF', '1'),
+      forward(3) + notes('G', '1') + back(3) + notes('E', '5'),
+    )
+    assert.deepEqual(voices[1], [['rest quarter', 'E4', 'rest quarter', 'G4']])
+    assert.deepEqual(
+      tidied.map(({ what, measures }) => [what, measures]),
+      [['Voices that take turns, now one voice', [1]]],
+    )
+  })
+
+  test('voices that take turns with their rests printed are two', () => {
+    const { voices, tidied } = imported(
+      notes('GA', '1', UP) +
+        rests('1', 'half', 8) +
+        back(4) +
+        rests('2', 'half', 8) +
+        notes('DC', '2', DOWN),
+    )
+    assert.deepEqual(voices, [
+      [
+        ['G4', 'A4', 'rest half'],
+        ['rest half', 'D4', 'C4'],
+      ],
+    ])
+    assert.deepEqual(tidied, [])
+  })
+
+  test('the voice with its stems up is the first, whatever the numbers and the pitches', () => {
+    const { voices, tidied } = imported(
+      notes('AAAA', '1', DOWN) + back(4) + notes('GGGG', '2', UP),
+    )
+    assert.deepEqual(voices, [
+      [
+        ['G4', 'G4', 'G4', 'G4'],
+        ['A4', 'A4', 'A4', 'A4'],
+      ],
+    ])
+    assert.deepEqual(
+      tidied.map(({ what, measures }) => [what, measures]),
+      [['Voices whose lower one came first, changed round', [0]]],
+    )
+  })
+
+  test('with no stems the voice that is higher throughout is the first', () => {
+    const { voices } = imported(
+      notes('CCCC', '1') + back(4) + notes('BBBB', '2'),
+      notes('EEEE', '1') + back(4) + notes('DFFF', '2'),
+    )
+    assert.deepEqual(
+      voices.map(([first]) => first?.[0]),
+      ['B4', 'E4'],
+    )
+  })
+
+  test('a mark in a voice that joined another is on its note', () => {
+    const accent =
+      '<notations><articulations><accent/></articulations></notations>'
+    const { score } = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          forward(1) +
+          notes('G', '1') +
+          back(2) +
+          '<direction><direction-type><dynamics><mf/></dynamics>' +
+          '</direction-type><voice>5</voice></direction>' +
+          quarter('E', accent, '5'),
+      ),
+      'id',
+    )
+    const { voices } = staffMeasureAt(score, {
+      part: 0,
+      staff: 0,
+      measure: 0,
+    })
+    assert.equal(voices.length, 1)
+    assert.equal(voices[0]?.events[0]?.dynamic, 'mf')
+    assert.deepEqual(voices[0]?.events[0]?.articulations, ['accent'])
+  })
 })
 
 const BASS_CLEF =

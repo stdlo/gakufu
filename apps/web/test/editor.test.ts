@@ -94,7 +94,7 @@ import { fingersDetail } from '../src/fingers.ts'
 import { keyName } from '../src/keyNames.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 import { readLine } from '../src/line.ts'
-import { lengthNotice, measuresDetail } from '../src/measures.ts'
+import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 
 // A new score for a soprano recorder, in G.
@@ -870,6 +870,16 @@ test('the second voice is entered beside the first, from the same beat', () => {
     ],
   )
   assert.deepEqual(written(editor.score, 0), ['G4:half', 'A4:half'])
+})
+
+test('measures are listed by their numbers, those in a row as a span', () => {
+  const numbers = [0, 1, 2, 3, 4, 5]
+  assert.equal(measureList([4], numbers), 'measure 4')
+  assert.equal(
+    measureList([0, 1, 3, 4, 5], numbers),
+    'measures 0 to 1 and 3 to 5',
+  )
+  assert.equal(measureList([0], numbers), 'the pickup measure')
 })
 
 test('a note cut by a barline moves whole, and stays tied', () => {
