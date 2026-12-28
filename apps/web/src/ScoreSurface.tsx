@@ -13,8 +13,13 @@ import { TextEntry, type TextKind } from './TextEntry.tsx'
 // A place on the screen, as a mouse or pointer event gives it.
 type Point = { clientX: number; clientY: number }
 
-// A finger on the score, from when it comes down.
-type Touch = { x: number; y: number; isSelecting: boolean }
+// A finger or a pen on the score, from when it comes down.
+type Contact = {
+  pointerId: number
+  x: number
+  y: number
+  isSelecting: boolean
+}
 
 // How far, in CSS pixels, a finger goes sideways before it is selecting
 // notes and not tapping one.
@@ -184,7 +189,8 @@ export function ScoreSurface(props: {
     )
   }
 
-  const touch = useRef<Touch>(undefined)
+  // Undefined while a mouse is used, and once two fingers are down.
+  const contact = useRef<Contact>(undefined)
   const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
 
   // Selects the note at a click or a tap, or in entry mode writes one.
@@ -219,19 +225,23 @@ export function ScoreSurface(props: {
   }
 
   function onPointerDown(event: React.PointerEvent) {
-    if (event.button !== 0) return
-    // A finger that comes down may be about to scroll, so it does nothing
-    // until the browser calls it a click.
-    touch.current =
-      event.pointerType === 'touch'
-        ? { x: event.clientX, y: event.clientY, isSelecting: false }
-        : undefined
-    if (!touch.current) press(event)
+    contact.current = undefined
+    // A second finger zooms, and the first then does nothing more.
+    if (event.button !== 0 || !event.isPrimary) return
+    if (event.pointerType === 'mouse') return press(event)
+    // A finger or a pen that comes down may be about to scroll, so it does
+    // nothing until the browser calls it a click.
+    contact.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      isSelecting: false,
+    }
   }
 
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
-    if (!touch.current || touch.current.isSelecting) return
+    if (!contact.current || contact.current.isSelecting) return
     // The second of two taps is found here and not left to a double click,
     // since a phone's browser may keep double taps for zooming.
     const { clientX: x, clientY: y, timeStamp: time } = event
@@ -244,9 +254,14 @@ export function ScoreSurface(props: {
     else press(event)
   }
 
+  function onDoubleClick(event: React.MouseEvent) {
+    // A double tap was already found by its clicks.
+    if (!contact.current) pressTwice(event)
+  }
+
   // A finger drawn sideways selects from the note it came down on to the
   // one it is over. Up and down, it scrolls the page.
-  function onTouchMove(event: React.PointerEvent, from: Touch) {
+  function onContactMove(event: React.PointerEvent, from: Contact) {
     if (getEditor().mode === 'entry') return
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
@@ -258,19 +273,21 @@ export function ScoreSurface(props: {
       from.isSelecting = true
       update((current) => select(current, ref))
     }
-    extendTo(event)
+    extendTo(hitAt(event))
   }
 
-  function extendTo(point: Point) {
-    const hit = hitAt(point)
+  function extendTo(hit: Hit | undefined) {
     const anchor = getEditor().selection?.anchor
     const to = hit && anchor && refAt(hit, anchor.voice)
     if (to) update((current) => select(current, to, true))
   }
 
   function onPointerMove(event: React.PointerEvent) {
-    if (event.pointerType === 'touch') {
-      if (touch.current) onTouchMove(event, touch.current)
+    // A pen held over the screen moves as a mouse does.
+    if (event.pointerType !== 'mouse' && event.buttons !== 0) {
+      if (contact.current?.pointerId === event.pointerId) {
+        onContactMove(event, contact.current)
+      }
       return
     }
     const editor = getEditor()
@@ -291,7 +308,7 @@ export function ScoreSurface(props: {
     }
     // Dragging with the button down selects a run of notes in the voice
     // the drag started in.
-    if (editor.mode !== 'entry' && event.buttons === 1) extendTo(event)
+    if (editor.mode !== 'entry' && event.buttons === 1) extendTo(hit)
   }
 
   const head = selection?.head
@@ -307,8 +324,11 @@ export function ScoreSurface(props: {
           className={mode === 'entry' ? 'music entry' : 'music'}
           onPointerDown={onPointerDown}
           onClick={onClick}
-          onDoubleClick={pressTwice}
+          onDoubleClick={onDoubleClick}
           onPointerMove={onPointerMove}
+          onPointerCancel={() => {
+            contact.current = undefined
+          }}
           onPointerLeave={() => {
             if (ghost.current) ghost.current.hidden = true
           }}

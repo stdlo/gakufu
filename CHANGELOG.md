@@ -64,7 +64,7 @@
 - Every command in one searchable list, light and dark themes, and printing.
 - Light or Dark chosen in Options colours the whole page when the system is set to the other, where only the music changed.
 - On a phone, a bar under the score with the letters, a rest, the arrows, octaves, and delete, for writing and changing notes with no keyboard.
-- On a phone, a finger scrolls the score without writing notes on it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
+- On a phone, a finger or a pen scrolls the score without writing notes on it, two fingers zoom it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - On a phone, a score's menu and the command list stay open until something is chosen, and exported files can be saved.
 - A score is printed in the same lines from a phone as from a wide screen, as wide as the paper, and the app says when the browser did not print.

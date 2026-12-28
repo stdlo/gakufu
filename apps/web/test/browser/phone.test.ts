@@ -99,6 +99,13 @@ function selectedCount(page: Page): Promise<number> {
   return page.locator('.overlay .selected').count()
 }
 
+// Where the selection is laid over the music, which a zoom does not move.
+function selectionPlaces(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator('.overlay .selected')
+    .evaluateAll((marks) => marks.map((mark) => mark.getAttribute('style')))
+}
+
 // The middle of the nth notehead of the page.
 async function notehead(page: Page, index: number) {
   const box = await page
@@ -111,22 +118,32 @@ async function notehead(page: Page, index: number) {
 
 type Point = { x: number; y: number }
 
-// Draws a finger from one place to another, as a touch screen reports it.
-async function swipe(page: Page, from: Point, to: Point): Promise<void> {
+// Draws a finger, or each of two, from one place to another, as a touch
+// screen reports it. The second comes down after the first.
+async function swipe(
+  page: Page,
+  ...fingers: { from: Point; to: Point }[]
+): Promise<void> {
   const session = await page.context().newCDPSession(page)
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: Point) =>
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: Point[]) =>
     session.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: at ? [at] : [],
+      touchPoints: at.map((point, id) => ({ ...point, id })),
     })
-  await send('touchStart', from)
-  for (let step = 1; step <= 10; step += 1) {
-    await send('touchMove', {
-      x: from.x + ((to.x - from.x) * step) / 10,
-      y: from.y + ((to.y - from.y) * step) / 10,
-    })
+  const starts = fingers.map(({ from }) => from)
+  for (const [index] of fingers.entries()) {
+    await send('touchStart', starts.slice(0, index + 1))
   }
-  await send('touchEnd')
+  for (let step = 1; step <= 10; step += 1) {
+    await send(
+      'touchMove',
+      fingers.map(({ from, to }) => ({
+        x: from.x + ((to.x - from.x) * step) / 10,
+        y: from.y + ((to.y - from.y) * step) / 10,
+      })),
+    )
+  }
+  await send('touchEnd', [])
 }
 
 test('a note is written and changed with taps alone', async () => {
@@ -168,7 +185,7 @@ test('while writing, a tap on the staff writes a note there and a scroll writes 
   // From another note's line, so that writing where the finger comes down
   // would show.
   const from = { x: third.x, y: first.y }
-  await swipe(page, from, { x: from.x, y: from.y - 150 })
+  await swipe(page, { from, to: { x: from.x, y: from.y - 150 } })
   assert.notEqual(
     await page.locator('.sheet').evaluate((sheet) => sheet.scrollTop),
     0,
@@ -192,35 +209,66 @@ test('while writing, a tap on the staff writes a note there and a scroll writes 
   assert.deepEqual(errors, [])
 })
 
-test('a tap selects a note, a second its measure, and a finger drawn sideways a run', async () => {
+test('a tap selects a note, a double tap its measure, and a finger drawn sideways a run', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const second = await notehead(page, 1)
   const fourth = await notehead(page, 3)
-  await page.touchscreen.tap(second.x, second.y)
+  // A score opens with its first note selected.
+  const opened = await selectionPlaces(page)
+  await page.touchscreen.tap(fourth.x, fourth.y)
   assert.equal(await selectedCount(page), 1)
+  assert.notDeepEqual(await selectionPlaces(page), opened)
+  // Nothing is asked of the page between the two, which have to be close
+  // together in time.
+  await page.touchscreen.tap(second.x, second.y)
   await page.touchscreen.tap(second.x, second.y)
   assert.equal(await selectedCount(page), 4)
-  await swipe(page, second, fourth)
+  await swipe(page, { from: second, to: fourth })
   assert.equal(await selectedCount(page), 3)
   assert.deepEqual(errors, [])
 })
 
-test('a double tap zooms nothing and pinching still does', async () => {
+test('two fingers spread on the music zoom it and select nothing', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  const actions = await page.evaluate(() => [
-    ...new Set(
-      [...document.querySelectorAll('body *')].map(
-        (element) => getComputedStyle(element).touchAction,
-      ),
-    ),
-  ])
-  assert.deepEqual(actions.toSorted(), ['manipulation', 'pan-y pinch-zoom'])
-  assert.equal(
-    await page.locator('meta[name=viewport]').getAttribute('content'),
-    'width=device-width, initial-scale=1.0',
+  const third = await notehead(page, 2)
+  const opened = await selectionPlaces(page)
+  await swipe(
+    page,
+    { from: third, to: { x: third.x - 80, y: third.y } },
+    {
+      from: { x: third.x + 40, y: third.y },
+      to: { x: third.x + 120, y: third.y },
+    },
   )
+  const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1)
+  assert.ok(scale > 1.5, `zoomed ${scale} times`)
+  assert.deepEqual(await selectionPlaces(page), opened)
+  assert.deepEqual(errors, [])
+})
+
+test('a pen that scrolls the music selects nothing, and one that taps selects', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const { x, y } = await notehead(page, 2)
+  const music = page.locator('.music')
+  const opened = await selectionPlaces(page)
+  const pen = {
+    pointerType: 'pen',
+    pointerId: 7,
+    isPrimary: true,
+    clientX: x,
+    clientY: y,
+  }
+  await music.dispatchEvent('pointerdown', { ...pen, buttons: 1 })
+  await music.dispatchEvent('pointercancel', pen)
+  assert.deepEqual(await selectionPlaces(page), opened)
+
+  await music.dispatchEvent('pointerdown', { ...pen, buttons: 1 })
+  await music.dispatchEvent('pointerup', pen)
+  await music.dispatchEvent('click', { clientX: x, clientY: y })
+  assert.notDeepEqual(await selectionPlaces(page), opened)
   assert.deepEqual(errors, [])
 })
 
