@@ -11,23 +11,29 @@ import {
   setChordSymbol,
   setClef,
   setDynamic,
+  setFinger,
   setKey,
   setLyric,
+  setPluck,
   setTime,
   toggleArticulation,
+  toggleFermata,
   setMeasureMeta,
   setPickup,
   type Alter,
   type DurationBase,
   type Event,
+  type EventRef,
+  type Finger,
   type Instrument,
   type Part,
+  type PluckingFinger,
   type Score,
   type Step,
 } from '@gakufu/core'
 import { chromium, type Browser } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
-import { readMarks, type Mark } from './drawn.ts'
+import { isHead, readMarks, type Mark } from './drawn.ts'
 
 let server: ViteDevServer
 let browser: Browser
@@ -209,6 +215,7 @@ const G_CLEF = 'e050'
 const F_CLEF = 'e062'
 const FLAT = 'e260'
 const NATURAL = 'e261'
+const SHARP = 'e262'
 
 // The barlines of the first staff of a system, from the left: where each
 // starts, and its strokes.
@@ -759,4 +766,366 @@ test('the rows take room only while they are on, and leave no trace when off', a
   assert.ok(plain < names)
   assert.ok(names < fingerings)
   assert.ok(fingerings < both)
+})
+
+// A voice's events in a staff's first measure, each note of each given a
+// finger, a plucking finger's letter, or both as '2i', or '-' for none.
+function fingered(
+  score: Score,
+  voice: Omit<EventRef, 'event'>,
+  fingers: string[][],
+): Score {
+  let next = score
+  fingers.forEach((notes, event) => {
+    notes.forEach((typed, note) => {
+      const [, number, letter] = /^(\d?)([pima]?)$/.exec(typed) ?? []
+      const at = { ...voice, event }
+      if (number) next = setFinger(next, at, note, Number(number) as Finger)
+      if (letter) next = setPluck(next, at, note, letter as PluckingFinger)
+    })
+  })
+  return next
+}
+
+const UPPER = { part: 0, staff: 0, measure: 0, voice: 0 }
+const LOWER = { part: 0, staff: 1, measure: 0, voice: 0 }
+const SECOND_VOICE = { part: 0, staff: 0, measure: 0, voice: 1 }
+
+// A staff's top and bottom lines. A line is drawn half a unit under its y.
+function edgesOf(staff: number[] | undefined): { top: number; bottom: number } {
+  return {
+    top: Math.floor(staff?.[0] ?? NaN),
+    bottom: Math.floor(staff?.at(-1) ?? NaN),
+  }
+}
+
+// A finger's number is about half as wide as a notehead, a staff space
+// high, and stands on its y. A fermata is two heads wide and a space and a
+// half high, and its y is its edge nearer the note.
+const NUMBER_WIDTH = 7
+const NUMBER_HEIGHT = 10
+const FERMATA_WIDTH = 24
+const FERMATA_HEIGHT = 15
+const FERMATA_OVER = 'e4c0'
+const FORTE = 'e522'
+const FERMATA_UNDER = 'e4c1'
+
+test("a five-finger scale has each hand's numbers outside its staff, over the right hand's notes and under the left's", async () => {
+  const scale = written(
+    [['C4/q D4/q E4/q F4/q G4/q'], ['C3/q D3/q E3/q F3/q G3/q']],
+    { instrument: 'piano', time: [5, 4] },
+  )
+  const upward = [['1'], ['2'], ['3'], ['4'], ['5']]
+  const score = fingered(
+    fingered(scale, UPPER, upward),
+    LOWER,
+    upward.toReversed(),
+  )
+  const [system = []] = await draw(score)
+  const numbers = marksIn(system, 'finger')
+  assert.deepEqual(
+    numbers.map(({ text }) => text),
+    ['1', '2', '3', '4', '5', '5', '4', '3', '2', '1'],
+  )
+  assertUnderHeads(
+    numbers.map(({ x }) => x + NUMBER_WIDTH / 2),
+    headsOf(system, 10),
+  )
+  const [upper, lower] = staffLines(system).map(edgesOf)
+  assert.ok(upper && lower)
+  // A number is half a space clear of the staff, or of the end of a stem
+  // that reaches out of it. A stem is three and a half spaces long, so the
+  // one up from G4, on the second line, ends half a space over the staff.
+  assert.deepEqual(
+    numbers.slice(0, 5).map(({ y }) => upper.top - y),
+    [5, 5, 5, 5, 10],
+  )
+  // Under the left hand a number's foot is a space farther than its head.
+  // C3 has its stem up. D3, on the middle line, has it down, to a space
+  // and a half under the staff, and each note above it half a space less.
+  assert.deepEqual(
+    numbers.slice(5).map(({ y }) => y - lower.bottom),
+    [15, 30, 25, 20, 15],
+  )
+})
+
+test("the numbers of a chord stack in the order of its notes, the lowest note's at the bottom", async () => {
+  const chords = written([['C4+E4+G4/w'], ['C3+E3+G3/w']], {
+    instrument: 'piano',
+  })
+  const score = fingered(fingered(chords, UPPER, [['1', '3', '5']]), LOWER, [
+    ['5', '3', '1'],
+  ])
+  const [system = []] = await draw(score)
+  const numbers = marksIn(system, 'finger')
+  const [upper, lower] = staffLines(system).map(edgesOf)
+  assert.ok(upper && lower)
+  // From the staff outward, a space and a half from one to the next.
+  assert.deepEqual(
+    numbers.slice(0, 3).map(({ text, y }) => [text, upper.top - y]),
+    [
+      ['1', 5],
+      ['3', 20],
+      ['5', 35],
+    ],
+  )
+  assert.deepEqual(
+    numbers.slice(3).map(({ text, y }) => [text, y - lower.bottom]),
+    [
+      ['1', 15],
+      ['3', 30],
+      ['5', 45],
+    ],
+  )
+  const [right = NaN, , , left = NaN] = headsOf(system, 6)
+  assertUnderHeads(
+    numbers.map(({ x }) => x + NUMBER_WIDTH / 2),
+    [right, right, right, left, left, left],
+  )
+})
+
+test("a crossing hand's number stands on the side it is given", async () => {
+  const crossing = written([['r/w'], ['C4/w']], { instrument: 'piano' })
+  const [part] = crossing.parts
+  const event = part?.staves[1]?.measures[0]?.voices[0]?.events[0]
+  assert.ok(part && event)
+  const [system = []] = await draw({
+    ...crossing,
+    parts: [
+      {
+        ...part,
+        staves: part.staves.map((staff, index) =>
+          index === 0
+            ? staff
+            : {
+                measures: [
+                  {
+                    clef: 'bass',
+                    voices: [
+                      {
+                        events: [
+                          {
+                            ...event,
+                            notes: [
+                              {
+                                step: 'C',
+                                alter: 0,
+                                octave: 4,
+                                finger: 2,
+                                fingerSide: 'above',
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+        ),
+      },
+    ],
+  })
+  const [number] = marksIn(system, 'finger')
+  const [, lower] = staffLines(system).map(edgesOf)
+  const head = marksIn(system, 'notehead').find(({ text }) => isHead(text))
+  assert.ok(number && lower && head)
+  // Middle C is a space over the bass staff, and its head half a space
+  // more: the number is half a space clear of the head.
+  assert.equal(head.y, lower.top - 10)
+  assert.equal(lower.top - number.y, 20)
+})
+
+test("a guitar's fretting fingers stand left of their heads and signs, and its plucking fingers over the notes", async () => {
+  const notes = written([['E3/q G#3/q B3/q E4/q']], { instrument: 'guitar' })
+  const score = fingered(notes, UPPER, [['0p'], ['1i'], ['0m'], ['0a']])
+  const [system = []] = await draw(score)
+  const heads = marksIn(system, 'notehead').filter(({ text }) => isHead(text))
+  const sharp = marksIn(system, 'notehead').find(({ text }) => text === SHARP)
+  const fretting = marksIn(system, 'notehead').filter(({ text }) =>
+    /^\d$/.test(text),
+  )
+  assert.deepEqual(
+    fretting.map(({ text }) => text),
+    ['0', '1', '0', '0'],
+  )
+  assert.ok(sharp)
+  fretting.forEach((number, index) => {
+    const head = heads[index]
+    assert.ok(head)
+    // The number ends before the head begins, or before the sharp does,
+    // within a head's width of it.
+    const before = index === 1 ? sharp.x : head.x
+    const gap = before - (number.x + NUMBER_WIDTH)
+    assert.ok(gap > 0 && gap < HEAD_WIDTH, `${number.text} is ${gap} before`)
+    // Its middle is level with the head's: it stands half its height under.
+    assert.ok(Math.abs(number.y - NUMBER_HEIGHT / 2 - head.y) < 1.5)
+  })
+  const letters = marksIn(system, 'pluck')
+  assert.deepEqual(
+    letters.map(({ text }) => text),
+    ['p', 'i', 'm', 'a'],
+  )
+  assertUnderHeads(
+    letters.map(({ x }) => x + NUMBER_WIDTH / 2),
+    heads.map(({ x }) => x),
+  )
+  const [staff] = staffLines(system).map(edgesOf)
+  assert.ok(staff)
+  // A letter stands 3 over the foot of its room for the tail of the p. Its
+  // room is half a space clear of the staff, or of the stem up from the
+  // G sharp, which ends half a space over the staff.
+  assert.deepEqual(
+    letters.map(({ y }) => staff.top - y),
+    [8, 13, 8, 8],
+  )
+})
+
+test('a fermata stands over a note, over a rest, and under the note of a lower voice', async () => {
+  const two = written([['B4/h r/h | r/h E4/h', 'r/w']])
+  const score = toggleFermata(two, [
+    { ...UPPER, event: 0 },
+    { ...UPPER, event: 1 },
+    { ...SECOND_VOICE, event: 1 },
+    { ...UPPER, measure: 1, event: 0 },
+  ])
+  const [system = []] = await draw(score)
+  const fermatas = marksIn(system, 'fermata')
+  assert.deepEqual(
+    fermatas.map(({ text }) => text),
+    [FERMATA_OVER, FERMATA_OVER, FERMATA_UNDER, FERMATA_OVER],
+  )
+  const [staff] = staffLines(system).map(edgesOf)
+  const heads = marksIn(system, 'notehead').filter(({ text }) => isHead(text))
+  const rests = marksIn(system, 'stavenote').filter(({ text }) =>
+    /^e4e[34]$/.test(text),
+  )
+  const [upper, lower] = heads
+  const [restBeside, , wholeRest] = rests
+  assert.ok(staff && upper && lower && restBeside && wholeRest)
+  const [overNote, overRest, underNote, overMeasure] = fermatas
+  assert.ok(overNote && overRest && underNote && overMeasure)
+  // With two voices the upper one's stems go up: from the B on the middle
+  // line, to a space and a half over the staff. The fermata is half a
+  // space clear of it.
+  assert.equal(staff.top - overNote.y, 20)
+  assert.ok(Math.abs(overNote.x + FERMATA_WIDTH / 2 - (upper.x + 6)) < 1.5)
+  // The upper voice's rest stands on the top line, a space out of it.
+  assert.ok(overRest.y < staff.top - 5)
+  assert.ok(Math.abs(overRest.x + FERMATA_WIDTH / 2 - (restBeside.x + 6)) < 3)
+  // The lower voice's stems go down: from the E on the bottom line, to
+  // three and a half spaces under the staff.
+  assert.equal(underNote.y - staff.bottom, 40)
+  assert.ok(Math.abs(underNote.x + FERMATA_WIDTH / 2 - (lower.x + 6)) < 1.5)
+  // A measure of rest is one centred rest, with the fermata over it, half a
+  // space clear of the staff.
+  assert.equal(staff.top - overMeasure.y, 5)
+  assert.ok(Math.abs(overMeasure.x + FERMATA_WIDTH / 2 - (wholeRest.x + 6)) < 3)
+})
+
+// Where a slur, drawn as a curve from its first two numbers to its seventh
+// and eighth, is at an x.
+function slurAt(slur: Mark, x: number): number {
+  const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN] = slur.path
+  const [x2 = NaN, y2 = NaN, x3 = NaN, y3 = NaN] = slur.path.slice(4)
+  const along = (a: number, b: number, c: number, d: number, t: number) =>
+    (1 - t) ** 3 * a +
+    3 * (1 - t) ** 2 * t * b +
+    3 * (1 - t) * t ** 2 * c +
+    t ** 3 * d
+  let [low, high] = [0, 1]
+  for (let step = 0; step < 30; step += 1) {
+    const middle = (low + high) / 2
+    if (along(x0, x1, x2, x3, middle) < x) low = middle
+    else high = middle
+  }
+  return along(y0, y1, y2, y3, low)
+}
+
+test('finger numbers and a fermata keep clear of a slur, a dynamic, and a chord symbol over the staff', async () => {
+  const first = { ...UPPER, event: 0 }
+  let score = written([['(C5/q D5/q E5/q) G5/q'], ['C3/w']], {
+    instrument: 'piano',
+  })
+  score = fingered(score, UPPER, [['1'], ['2'], ['3'], ['5']])
+  score = toggleFermata(score, [{ ...UPPER, event: 3 }])
+  score = setChordSymbol(score, first, 'C')
+  // A dynamic stands over sung notes.
+  score = setLyric(score, first, 1, 'la')
+  score = setDynamic(score, first, 'f')
+  const [system = []] = await draw(score)
+  const [slur] = marksIn(system, 'slur')
+  const numbers = marksIn(system, 'finger')
+  const [fermata] = marksIn(system, 'fermata')
+  const [, d5] = marksIn(system, 'notehead').filter(({ text }) => isHead(text))
+  const [one, two, three, five] = numbers
+  assert.ok(slur && d5 && one && two && three && five && fermata)
+  assert.equal(numbers.length, 4)
+  // The slur lies over the heads of these stems down, and the 2 in the
+  // middle of it stands over the slur.
+  for (const x of [two.x, two.x + NUMBER_WIDTH]) {
+    assert.ok(slurAt(slur, x) < d5.y, 'the slur is over the head')
+    assert.ok(two.y < slurAt(slur, x), 'the 2 is over the slur')
+  }
+  // From the notes up: the numbers, the fermata over the 5, then the
+  // dynamic and the chord symbol.
+  assert.equal(fermata.text, FERMATA_OVER)
+  assert.ok(fermata.y < five.y - NUMBER_HEIGHT)
+  const highest = Math.min(
+    fermata.y - FERMATA_HEIGHT,
+    ...numbers.map(({ y }) => y - NUMBER_HEIGHT),
+  )
+  const dynamic = system.find(({ text }) => text === FORTE)
+  const symbol = system.find(({ text }) => text === 'C')
+  assert.ok(dynamic && symbol)
+  assert.ok(dynamic.y < highest, 'the dynamic is over the marks')
+  assert.ok(symbol.y < highest, 'the chord symbol is over the marks')
+})
+
+test("a lower voice's number and fermata keep clear of the words and the rows under the staff", async () => {
+  let score = written([['G5/h G5/h | r/h E4/h'], ['C3/w']], {
+    instrument: 'piano',
+  })
+  score = fingered(score, SECOND_VOICE, [[], ['1']])
+  score = toggleFermata(score, [{ ...SECOND_VOICE, event: 1 }])
+  score = setLyric(score, { ...UPPER, event: 0 }, 1, 'la')
+  score = showing(score, { showNoteNames: true, showFingerings: true })
+  const [system = []] = await draw(score)
+  const [number] = marksIn(system, 'finger')
+  const [fermata] = marksIn(system, 'fermata')
+  const [upper] = staffLines(system).map(edgesOf)
+  assert.ok(number && fermata && upper)
+  // From the notes down: the number under the stem's end, the fermata,
+  // then the words, the names of the notes, and the fingerings.
+  assert.equal(fermata.text, FERMATA_UNDER)
+  assert.ok(number.y - NUMBER_HEIGHT > upper.bottom)
+  assert.ok(fermata.y > number.y)
+  const lowest = fermata.y + FERMATA_HEIGHT
+  const word = system.find(({ text }) => text === 'la')
+  const [name] = marksIn(system, 'note-name')
+  const holes = marksIn(system, 'fingering').map(({ y }) => y)
+  assert.ok(word && name && holes.length > 0)
+  // A word and a name are a space high over their y.
+  assert.ok(word.y - 10 > lowest, 'the words are under the marks')
+  assert.ok(name.y - 10 > lowest, 'the names are under the marks')
+  assert.ok(Math.min(...holes) - 5 > lowest, 'the fingerings are under them')
+})
+
+test("a guitar's lower voice has its plucking fingers and fermata over its tablature", async () => {
+  let score = written([['E4/h G4/h | E3/h A3/h']], { instrument: 'guitar' })
+  score = fingered(score, SECOND_VOICE, [['p'], ['p']])
+  score = toggleFermata(score, [{ ...SECOND_VOICE, event: 1 }])
+  const [system = []] = await draw(showing(score, { showTab: true }))
+  const letters = marksIn(system, 'pluck')
+  const [fermata] = marksIn(system, 'fermata')
+  const [staff, tablature] = staffLines(system).map(edgesOf)
+  assert.ok(fermata && staff && tablature)
+  assert.equal(letters.length, 2)
+  assert.equal(fermata.text, FERMATA_UNDER)
+  const [, held] = letters
+  assert.ok(held)
+  // Under the staff, the letter is nearer its note than the fermata is.
+  for (const { y } of letters) assert.ok(y > staff.bottom)
+  assert.ok(fermata.y > held.y - NUMBER_HEIGHT)
+  assert.ok(fermata.y + FERMATA_HEIGHT < tablature.top)
 })

@@ -22,6 +22,8 @@ import {
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
+import { marksReach } from './markRoom.ts'
+import { drawMarks, type Marked } from './marks.ts'
 import {
   drawExtenders,
   drawHyphens,
@@ -110,8 +112,9 @@ export function planSystem(
   const slots = staffSlots(score)
   const rows = slots.map((slot, index) => {
     const part = partOf(score, slot)
+    const measures = measuresOf(score, slot).slice(first, first + widths.length)
     return staffRows(
-      measuresOf(score, slot).slice(first, first + widths.length),
+      measures,
       metas,
       {
         isTop: index === 0,
@@ -120,6 +123,7 @@ export function planSystem(
         hasNoteNames: slot.staff === 0 && part.showNoteNames === true,
         hasFingerings: slot.staff === 0 && part.showFingerings === true,
       },
+      marksReach(measures, { instrument: part.instrument, staff: slot.staff }),
     )
   })
   const heldVerses = slots.map((slot, index) =>
@@ -247,6 +251,8 @@ export function drawSystem(
   const sung: Sung[][] = slots.map(() => [])
   // For each staff, what stands under its notes across the system.
   const placed: PlacedUnder[][] = slots.map(() => [])
+  // For each staff, its notes and rests across the system, for their marks.
+  const marked: Marked[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
     const index = plan.first + offset
@@ -344,11 +350,27 @@ export function drawSystem(
         const note = engraved.notes[under.voice]?.[under.event]
         if (note) placed[k]?.push({ under, x: eventGeometry(note).x })
       }
+      const slot = slots[k]
+      const voices = measure.voices.filter((v) => v.events.length > 0).length
       measure.voices.forEach((voice, v) => {
         voice.events.forEach((event, e) => {
           const syllables = engraved.syllables[v]?.[e] ?? []
           const note = engraved.notes[v]?.[e]
           played[k]?.[v]?.push({ event, note, stave, syllables })
+          // A measure drawn as one rest shows the marks of its rests there.
+          const shown = note ?? engraved.measureRest
+          if (!shown || !slot) return
+          const { instrument } = partOf(score, slot)
+          const { staff } = slot
+          marked[k]?.push({
+            event,
+            note: shown,
+            stave,
+            instrument,
+            staff,
+            voice: v,
+            voices,
+          })
         })
       })
     })
@@ -373,7 +395,10 @@ export function drawSystem(
     if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
-  for (const events of played.flat()) drawSlurs(ctx, events)
+  played.forEach((voices, k) => {
+    const slurs = voices.flatMap((events) => drawSlurs(ctx, events))
+    drawMarks(ctx, marked[k] ?? [], slurs)
+  })
   score.parts.forEach((part, partIndex) => {
     const own = notes.map((staves) =>
       staves.filter((_, k) => slots[k]?.part === partIndex),

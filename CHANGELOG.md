@@ -78,3 +78,5 @@
 - The notice of a newer version can be put off with Later.
 - The small crosses in the corners of the library and the page are gone.
 - A fermata in an opened file is kept, and is held when the score plays and in an exported MIDI file: the time under it passes at half speed, for every voice and staff alike.
+- Finger numbers on a piano's notes, and a guitar's fretting numbers and plucking letters p, i, m, and a, are kept from an opened MusicXML or MuseScore file, written to MusicXML, and drawn clear of the notes, the slurs, and the rows under the staff.
+- A fermata over a note or rest, or under a lower voice's, is kept from an opened MusicXML or MuseScore file, written to MusicXML, drawn, and held when the score plays and in an exported MIDI file: the time under it passes at half speed, for every voice and staff alike.

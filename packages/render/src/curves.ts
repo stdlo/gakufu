@@ -4,6 +4,7 @@ import type { Event, Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
+  type BoundingBox,
   type CurveOptions,
   type RenderContext,
   type StaveNote,
@@ -39,13 +40,13 @@ function riseOver(notes: StaveNote[]): number {
 }
 
 // A slur lies along the heads when all its stems go one way, and over the
-// notes when they are mixed.
+// notes when they are mixed. Gives back where it runs, as boxes along it.
 function drawSlur(
   ctx: RenderContext,
   from: StaveNote | undefined,
   to: StaveNote | undefined,
   under: StaveNote[],
-): void {
+): BoundingBox[] {
   const directions = new Set(under.map((note) => note.getStemDirection()))
   const rise = riseOver(under)
   const options: CurveOptions =
@@ -59,14 +60,18 @@ function drawSlur(
           ],
         }
       : {}
+  const curve = new Curve(from, to, options).setContext(ctx)
   ctx.openGroup('slur')
-  new Curve(from, to, options).setContext(ctx).draw()
+  curve.draw()
   ctx.closeGroup()
+  return curve.getRouteParts()
 }
 
 // The slurs along one voice of one staff, across the system's measures. One
-// that leaves or enters the system is drawn to its edge.
-export function drawSlurs(ctx: RenderContext, played: Played[]): void {
+// that leaves or enters the system is drawn to its edge. Gives back where
+// they run.
+export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
+  const parts: BoundingBox[] = []
   let from: StaveNote | undefined
   // The notes since the slur started, or since the system did.
   let under: StaveNote[] = []
@@ -74,7 +79,7 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): void {
     if (!note) continue
     if (event.notes.length > 0) under.push(note)
     if (event.slurEnd) {
-      drawSlur(ctx, from, note, under)
+      parts.push(...drawSlur(ctx, from, note, under))
       from = undefined
     }
     if (event.slurStart) {
@@ -82,7 +87,8 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): void {
       under = [note]
     }
   }
-  if (from) drawSlur(ctx, from, undefined, under)
+  if (from) parts.push(...drawSlur(ctx, from, undefined, under))
+  return parts
 }
 
 // The ties of one part across a system that starts at measure `first`.

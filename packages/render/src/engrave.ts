@@ -27,6 +27,7 @@ import {
   Modifier,
   StaveNote,
   Stem,
+  StringNumber,
   TabNote,
   TextDynamics,
   TextNote,
@@ -38,6 +39,7 @@ import { accidentalsOf, type Accidental } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamRuns } from './beams.ts'
 import { widthUnder } from './learnerRows.ts'
+import { FINGER_SIZE } from './markRoom.ts'
 import type { Syllable } from './lyrics.ts'
 import { partOf, tabTuning, type StaffSlot } from './staff.ts'
 import { underNotes, type UnderNote } from './underNotes.ts'
@@ -78,6 +80,11 @@ const ARTICULATION = {
   tenuto: 'a-',
   marcato: 'a^',
 } as const
+
+// The room a fretting finger's number takes beside its head, and how far
+// it is moved toward the head from where a circled string number stands.
+const FRETTING_FINGER_WIDTH = 9
+const FRETTING_FINGER_SHIFT = 4
 
 // VexFlow names a key signature by its major key.
 export function keyName(key: KeySignature): string {
@@ -135,6 +142,8 @@ export type EngravedStaff = {
   // The drawn note of each event of each voice of the measure. A measure
   // of nothing but rests is drawn as one centred rest and has none here.
   notes: StaveNote[][]
+  // That one centred rest.
+  measureRest: StaveNote | undefined
   tabVoices: Voice[]
   textVoices: Voice[]
   // The syllables drawn under each event of each voice.
@@ -285,14 +294,13 @@ function isMeasureRest(measure: StaffMeasure): boolean {
   )
 }
 
-function measureRest(meta: MeasureMeta, clef: Clef): Voice {
-  const rest = new StaveNote({
+function measureRest(clef: Clef): StaveNote {
+  return new StaveNote({
     keys: [restKey(clef, 'whole', 0, 1)],
     duration: 'wr',
     clef: vexClef(clef),
     alignCenter: true,
   })
-  return softVoice(meta, [rest])
 }
 
 function tabVoice(
@@ -360,6 +368,25 @@ function addAccidentals(
   })
 }
 
+// A guitar's fretting fingers, each to the left of the head it stops and of
+// any sign before that head. VexFlow's own modifier for a fretting finger
+// stands between the sign and the head, which parts the sign from its
+// note, so the number is its modifier for a string's number, which keeps
+// outside the signs, drawn without its circle.
+function addFrettingFingers(drawn: StaveNote, event: Event): void {
+  const heads = headIndexes(event)
+  event.notes.forEach(({ finger }, index) => {
+    if (finger === undefined) return
+    const number = new StringNumber(String(finger))
+      .setDrawCircle(false)
+      .setPosition(Modifier.Position.LEFT)
+      .setOffsetX(FRETTING_FINGER_SHIFT)
+    number.setFont(undefined, FINGER_SIZE, 'normal')
+    number.setWidth(FRETTING_FINGER_WIDTH)
+    drawn.addModifier(number, heads[index])
+  })
+}
+
 // Adds the text over and under one voice: chord symbols, dynamics, and
 // lyrics.
 function addText(
@@ -421,11 +448,12 @@ export function engraveStaff(
 ): EngravedStaff {
   const measure = staffMeasureAt(score, { ...slot, measure: index })
   const meta = measureMetaAt(score, index)
-  const { capo } = partOf(score, slot)
+  const { capo, instrument } = partOf(score, slot)
   const tuning = tabTuning(score, slot)
   const engraved: EngravedStaff = {
     noteVoices: [],
     notes: measure.voices.map(() => []),
+    measureRest: undefined,
     tabVoices: [],
     textVoices: [],
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
@@ -435,7 +463,8 @@ export function engraveStaff(
     isMeasureRest: isMeasureRest(measure),
   }
   if (engraved.isMeasureRest) {
-    engraved.noteVoices.push(measureRest(meta, measure.clef))
+    engraved.measureRest = measureRest(measure.clef)
+    engraved.noteVoices.push(softVoice(meta, [engraved.measureRest]))
     measure.voices.forEach((_, voice) => {
       addText(engraved, measure, voice, meta, rows)
     })
@@ -450,6 +479,7 @@ export function engraveStaff(
     const notes = events.map((event, e) => {
       const note = staveNote(event, measure.clef, voiceIndex, sounding)
       addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
+      if (instrument === 'guitar') addFrettingFingers(note, event)
       return note
     })
     engraved.tuplets.push(...tuplets(notes, runs))

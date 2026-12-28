@@ -8,6 +8,7 @@ import {
   TICKS_PER_QUARTER,
   type Event,
   type MeasureMeta,
+  type Side,
   type StaffMeasure,
 } from '@gakufu/core'
 import type { TextRows } from './engrave.ts'
@@ -64,6 +65,8 @@ export function staffRows(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
   { isTop, isLower, hasSetup, hasNoteNames, hasFingerings }: StaffPlace,
+  // How far the marks by its notes reach over and under it, in spaces.
+  marks: Record<Side, number> = { above: 0, below: 0 },
 ): StaffRows {
   let highest = 0
   let lowest = 8
@@ -90,8 +93,9 @@ export function staffRows(
   const hasMarks =
     isTop &&
     metas.some((meta) => meta.tempo !== undefined || meta.ending !== undefined)
-  const notesAbove = -highest / 2
-  const notesBelow = (lowest - 8) / 2
+  // The text keeps clear of the notes and of the marks that stand by them.
+  const notesAbove = Math.max(-highest / 2, marks.above)
+  const notesBelow = Math.max((lowest - 8) / 2, marks.below)
   const chordRoom = hasChordSymbols ? 2.2 : 0
   // Dynamics stand under a staff, but between the staves of a piano, and
   // over sung notes, clear of the words.
