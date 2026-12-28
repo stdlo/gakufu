@@ -940,20 +940,21 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.context().close()
 })
 
-// A piano piece of 333 measures, gone round until it has 1,000.
-async function longScore(): Promise<Score> {
+// A piano piece of 333 measures, gone round or cut short until it has as
+// many measures as asked for.
+async function pieceOf(count: number): Promise<Score> {
   const file = new URL(
     '../../../../fixtures/musicxml/kralik-einleitung.mxl',
     import.meta.url,
   )
-  const { score } = importMusicXml(readMxl(await readFile(file)), 'long')
+  const { score } = importMusicXml(readMxl(await readFile(file)), 'piece')
   const round = <T>(measures: T[]): T[] =>
-    Array.from({ length: 1000 }, (_, index) =>
+    Array.from({ length: count }, (_, index) =>
       structuredClone(measures[index % measures.length] as T),
     )
   return {
     ...score,
-    title: 'A thousand measures',
+    title: `${count} measures`,
     measures: round(score.measures),
     parts: score.parts.map((part) => ({
       ...part,
@@ -1025,17 +1026,22 @@ async function workOf(
   return (await taskTime()) - before
 }
 
-function median(values: number[]): number {
+// The work an edit takes when the machine has nothing else to do: of the
+// times taken, the one a quarter of the way up from the fastest. A busy
+// machine makes edits slower, some of them much slower, and none faster.
+function unhurried(values: number[]): number {
   const sorted = values.toSorted((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  return ((sorted[middle - 1] ?? NaN) + (sorted[middle] ?? NaN)) / 2
+  return sorted[Math.floor(sorted.length / 4)] ?? NaN
 }
 
 // One time is held against another taken in turn with it, so a slow or busy
-// machine slows both alike: no time is held to a number.
-test('changing a pitch in a score of 1,000 measures takes no more than twice the work it takes in Ode to Joy', async (t) => {
-  const short = await openToEdit(odeToJoy())
-  const long = await openToEdit(await longScore())
+// machine slows both alike: no time is held to a number. Both scores are
+// the same music, so that a line of one costs what a line of the other
+// does: against a sparser score the denser one costs nearly twice as much
+// to draw, whatever its length.
+test('changing a pitch in a score of 1,000 measures takes no more than half again the work it takes in its first 12', async (t) => {
+  const short = await openToEdit(await pieceOf(12))
+  const long = await openToEdit(await pieceOf(1000))
   const work = { short: [] as number[], long: [] as number[] }
   // The first changes run code the browser has not compiled yet.
   for (let round = -2; round < 5; round += 1) {
@@ -1050,16 +1056,16 @@ test('changing a pitch in a score of 1,000 measures takes no more than twice the
       }
     }
   }
-  const [shortWork, longWork] = [median(work.short), median(work.long)]
+  const [shortWork, longWork] = [unhurried(work.short), unhurried(work.long)]
   const seen = `${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`
   t.diagnostic(seen)
-  assert.ok(longWork <= 2 * shortWork, seen)
+  assert.ok(longWork <= 1.5 * shortWork, seen)
   await short.page.context().close()
   await long.page.context().close()
 })
 
 test('changing a pitch draws one system again, and no other', async () => {
-  const { page } = await openToEdit(await longScore())
+  const { page } = await openToEdit(await pieceOf(1000))
   // The note is in the middle measure of its line: one at an end of a line
   // is also what its neighbour's ties and accidentals are drawn from.
   await page.keyboard.press(']')
@@ -1100,13 +1106,13 @@ async function longestTask(page: Page, title: string): Promise<number> {
 }
 
 test('opening a score of 1,000 measures never holds the page for 200 ms', async (t) => {
-  const { page } = await openToEdit(await longScore())
+  const { page } = await openToEdit(await pieceOf(1000))
   // A busy machine can hold any page that long, so the score is opened
   // three times: one clean opening shows that the app does not.
   const longest: number[] = []
   for (let opening = 0; opening < 3; opening += 1) {
     await page.goBack()
-    longest.push(await longestTask(page, 'A thousand measures'))
+    longest.push(await longestTask(page, '1000 measures'))
   }
   t.diagnostic(`longest tasks: ${longest.map(Math.round).join(', ')} ms`)
   assert.ok(Math.min(...longest) < 200, `${longest.join(', ')} ms`)
