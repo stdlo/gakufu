@@ -89,3 +89,5 @@
 - Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures.
 - Delete, the marks, a slur, and transposing act on both staves when measures are selected on both.
 - Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on.
+- `Shift+U` puts a fermata on the selected notes, or takes it off.
+- `^` and `$` go to the first and the last measure.

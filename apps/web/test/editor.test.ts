@@ -597,6 +597,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'M selects the measure',
     '? every key',
     'H L go from note to note',
+    '^ $ go to the first and the last measure',
     'J K change staff',
     'Space plays from the selected note',
   ])
@@ -1496,7 +1497,7 @@ function commandTitled(title: string) {
 
 test('the fermata command holds the selected notes and rests, and lets them go again', () => {
   const { edit, key } = commandTitled('Fermata: on or off')
-  assert.equal(key, undefined)
+  assert.equal(key, 'Shift+U')
   let editor = toggleNotes(type(toggleNotes(blank()), 'G', 'A'))
   editor = select(select(editor, eventOf(0, 1)), eventOf(0, 2), true)
   editor = edit(editor, '')
@@ -1837,4 +1838,43 @@ test('U and Y undo and redo a finger in Fingers', () => {
   assert.deepEqual(fingersIn(undone).slice(0, 2), ['1', '-'])
   assert.equal(undone.mode.name, 'fingers')
   assert.deepEqual(fingersIn(keyed(undone, 'y')).slice(0, 2), ['1', '2'])
+})
+
+test('Shift+U puts a fermata on the note just written, on the selected notes, and on both staves of selected measures', () => {
+  const held = (editor: Editor, ref: EventRef) =>
+    eventAt(editor.score, ref).fermata
+  const writing = keyed(blank(), 'n', 'g', 'a', 'Shift+U')
+  assert.equal(writing.mode.name, 'notes')
+  assert.deepEqual(
+    [held(writing, eventOf(0, 0)), held(writing, eventOf(0, 1))],
+    [undefined, true],
+  )
+  const normal = keyed(ode(), 'Shift+L', 'Shift+U')
+  assert.deepEqual(
+    [0, 1, 2, 3].map((event) => held(normal, eventOf(1, event))),
+    [undefined, undefined, true, true],
+  )
+  assert.equal(held(keyed(normal, 'Shift+U'), eventOf(1, 3)), undefined)
+  const lower = { part: 0, staff: 1, measure: 1, voice: 0, event: 0 }
+  const both = keyed(ode(), 'm', 'm', 'Shift+U')
+  assert.deepEqual(
+    [held(both, eventOf(1, 0)), held(both, eventOf(1, 3)), held(both, lower)],
+    [true, true, true],
+  )
+})
+
+test('^ and $ go to the first and the last measure, in any mode', () => {
+  const last = keyed(ode(), '$')
+  assert.deepEqual(last.selection, single(eventOf(15, 0)))
+  assert.deepEqual(keyed(last, '^').selection, single(eventOf(0, 0)))
+  const viewing = keyed(ode(), 'v', '$')
+  assert.equal(viewing.mode.name, 'view')
+  assert.deepEqual(viewing.selection, single(eventOf(15, 0)))
+  // In Notes the cursor goes with it, and in Measures the measure is taken.
+  const writing = keyed(ode(), 'n', '$')
+  assert.deepEqual([writing.cursor.measure, writing.cursor.tick], [15, 0])
+  assert.deepEqual(measuresOf(keyed(ode(), 'm', '$')), ['staff 0, measure 15'])
+  assert.deepEqual(measuresOf(keyed(ode(), 'm', '$', '^')), [
+    'staff 0, measure 0',
+  ])
 })

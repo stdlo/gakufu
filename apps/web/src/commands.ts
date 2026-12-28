@@ -50,6 +50,7 @@ import {
   display,
   enterChords,
   enterLyrics,
+  goToMeasure,
   move,
   moveMeasure,
   moveStaff,
@@ -401,7 +402,7 @@ export const COMMANDS: Command[] = [
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
-  { title: 'Fermata: on or off', edit: hold },
+  { title: 'Fermata: on or off', key: 'Shift+U', edit: hold },
   {
     title: 'Finger for this note',
     ask:
@@ -531,6 +532,20 @@ export const COMMANDS: Command[] = [
     key: 'Ctrl+ArrowRight',
     alsoKey: ']',
     edit: (e) => moveMeasure(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'First measure',
+    key: '^',
+    hint: 'go to the first and the last measure',
+    edit: (e) => goToMeasure(e, 0),
+  },
+  {
+    in: 'any',
+    title: 'Last measure',
+    key: '$',
+    hint: 'go to the first and the last measure',
+    edit: (e) => goToMeasure(e, e.score.measures.length - 1),
   },
   {
     id: 'voice1',

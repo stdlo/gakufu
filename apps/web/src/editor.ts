@@ -490,7 +490,11 @@ export function moveMeasure(
 
 // Moves to the first event of a measure, on the staff and in the voice the
 // selection is in.
-function goToMeasure(editor: Editor, measure: number, extend = false): Editor {
+export function goToMeasure(
+  editor: Editor,
+  measure: number,
+  extend = false,
+): Editor {
   const head = here(editor)
   if (!head) return editor
   const target = { ...head, measure, event: 0 }
