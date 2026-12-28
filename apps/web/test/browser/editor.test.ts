@@ -14,6 +14,7 @@ import {
 } from '@gakufu/core'
 import { chromium, type Browser, type Download, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
 import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
@@ -3513,5 +3514,170 @@ test("with a sound that drowns the delay's clicks, the take says so and goes on"
   // A steady tone drowns the test's clicks, as headphones would.
   await page.getByText('The microphone didn’t hear the clicks').waitFor()
   await page.locator('.playhead').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// Opens the accompaniment from a file, ready to edit, with the first rest
+// of its right hand selected.
+async function openAccompaniment(page: Page): Promise<void> {
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Accompaniment.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(accompaniment())),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+}
+
+// Each voice of a measure of a staff of the saved accompaniment, as
+// 'r:quarter C3+E3+G3:half', with a rest that is not printed in
+// parentheses.
+async function savedVoices(
+  page: Page,
+  staff: number,
+  measure: number,
+): Promise<string[]> {
+  const score = await savedScore(page, 'Accompaniment')
+  const voices = score.parts[0]?.staves[staff]?.measures[measure]?.voices ?? []
+  return voices.map(({ events }) =>
+    events
+      .map((event) => {
+        const names =
+          event.notes.map((n) => `${n.step}${n.octave}`).join('+') || 'r'
+        const { base, dots } = event.duration
+        const one = `${names}:${base}${'.'.repeat(dots)}`
+        return event.hidden ? `(${one})` : one
+      })
+      .join(' '),
+  )
+}
+
+// How many rests of the saved accompaniment are printed.
+async function savedRests(page: Page): Promise<number> {
+  const score = await savedScore(page, 'Accompaniment')
+  return (score.parts[0]?.staves ?? [])
+    .flatMap(({ measures }) => measures)
+    .flatMap(({ voices }) => voices)
+    .flatMap(({ events }) => events)
+    .filter(({ notes, hidden }) => notes.length === 0 && !hidden).length
+}
+
+test('Delete on a rest holds the note before it through it, or says why the rest stays', async () => {
+  const { page, errors } = await openApp()
+  await openAccompaniment(page)
+  for (const key of ['j', 'l', 'Delete']) await page.keyboard.press(key)
+  assert.deepEqual(await savedVoices(page, 1, 0), [
+    'C1:half G1:quarter r:quarter',
+  ])
+  await page.keyboard.press('u')
+  assert.deepEqual(await savedVoices(page, 1, 0), [
+    'C1:quarter r:quarter G1:quarter r:quarter',
+  ])
+  // The rest that starts the right hand's second measure has no note
+  // before it.
+  for (const key of ['k', ']', 'Backspace']) await page.keyboard.press(key)
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'Type a note over this rest in Notes to replace it: no note comes ' +
+      'before it in its measure to hold through it.',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('Ctrl+A selects the whole score, and Shift+R and Shift+X change every selected note in one undo step', async () => {
+  const { page, errors } = await openApp()
+  await openAccompaniment(page)
+  assert.equal(await savedRests(page), 122)
+  await page.keyboard.press('Control+a')
+  assert.equal(
+    await page.locator('.status .mode-detail').textContent(),
+    '1 to 37 of 37 · both staves',
+  )
+  await page.keyboard.press('Shift+R')
+  assert.equal(await savedRests(page), 35)
+  assert.deepEqual(await savedVoices(page, 0, 1), [
+    'r:quarter C3+E3+A3:half E3+A3+C4:quarter',
+  ])
+  await page.keyboard.press('u')
+  assert.equal(await savedRests(page), 122)
+
+  // The same from the command list, on the first three measures of the
+  // left hand.
+  for (const key of ['Escape', 'Home', 'j', 'm', '}', '}', 'Control+k']) {
+    await page.keyboard.press(key)
+  }
+  await page
+    .getByRole('combobox', { name: 'Search commands' })
+    .fill('hold notes through')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await savedVoices(page, 1, 2), ['F1:half C2:half'])
+  assert.deepEqual(await savedVoices(page, 1, 3), [
+    'G1:quarter r:quarter D2:quarter r:quarter',
+  ])
+  await page.keyboard.press('Shift+X')
+  assert.deepEqual(await savedVoices(page, 1, 2), [
+    'F1:quarter r:quarter C2:quarter r:quarter',
+  ])
+  assert.equal(await savedRests(page), 122)
+  assert.deepEqual(errors, [])
+})
+
+test('Shift+M makes one voice of two, from the command list too, and a deleted rest of a second voice is no longer drawn', async () => {
+  const { page, errors } = await openApp()
+  await openAccompaniment(page)
+  await page.keyboard.press('Control+k')
+  await page
+    .getByRole('combobox', { name: 'Search commands' })
+    .fill('make this staff one voice')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await savedVoices(page, 0, 0), [
+    'r:quarter C3+E3+G3:quarter r:quarter E3+G3+C4:quarter',
+  ])
+  await page.keyboard.press('Shift+M')
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'The staff has one voice here already.',
+  )
+
+  await page.keyboard.press('$')
+  for (let back = 0; back < 5; back += 1) await page.keyboard.press('[')
+  await page.keyboard.press('Control+Alt+2')
+  const quarterRests = () =>
+    page
+      .locator('.systems svg text')
+      .evaluateAll(
+        (all) =>
+          all.filter((text) => text.textContent?.includes('\uE4E5')).length,
+      )
+  const drawn = await quarterRests()
+  await page.keyboard.press('Backspace')
+  assert.deepEqual(await savedVoices(page, 0, 31), [
+    'r:half r:quarter D3+G3+B3:quarter',
+    '(r:quarter) B2+D3+G3:quarter r:half',
+  ])
+  assert.equal(await quarterRests(), drawn - 1)
+  await page.keyboard.press('Shift+M')
+  assert.deepEqual(await savedVoices(page, 0, 31), [
+    'r:quarter B2+D3+G3:quarter r:quarter D3+G3+B3:quarter',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a length key gives its length to every selected note, and the measure keys select to the ends of the score', async () => {
+  const { page, errors } = await openApp()
+  await openAccompaniment(page)
+  for (const key of ['j', 'Shift+L', 'Shift+L', 'Shift+L', '6']) {
+    await page.keyboard.press(key)
+  }
+  assert.deepEqual(await savedVoices(page, 1, 0), ['C1:half G1:half'])
+  const detail = page.locator('.status .mode-detail')
+  for (const key of [']', ']', 'm', '}', '}']) await page.keyboard.press(key)
+  assert.equal(await detail.textContent(), '3 to 5 of 37')
+  await page.keyboard.press('{')
+  assert.equal(await detail.textContent(), '3 to 4 of 37')
+  await page.keyboard.press('Shift+End')
+  assert.equal(await detail.textContent(), '3 to 37 of 37')
+  await page.keyboard.press('Shift+Home')
+  assert.equal(await detail.textContent(), '1 to 3 of 37')
   assert.deepEqual(errors, [])
 })

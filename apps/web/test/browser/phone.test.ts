@@ -785,6 +785,17 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   assert.deepEqual(errors, [])
 })
 
+test('in Measures the All key under the score selects every measure on both staves', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Measures', 'All')
+  assert.equal(
+    await page.locator('.status .mode-detail').textContent(),
+    '1 to 16 of 16 · both staves',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('in Measures the repeat signs and the endings have their keys under the score', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

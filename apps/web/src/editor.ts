@@ -577,6 +577,37 @@ export function moveStaff(editor: Editor, by: 1 | -1): Editor {
   return select(editor, { ...there, event: Math.max(0, event) })
 }
 
+// The event of a voice that sounds at a tick of its measure, or the one of
+// the first voice when that voice has nothing there.
+function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
+  const { part, staff, measure } = at
+  const { voices } = staffMeasureAt(score, at)
+  for (const voice of [at.voice, 0]) {
+    const found = voices[voice]
+    if (!found) continue
+    const event = eventStarts(found)
+      .slice(0, -1)
+      .findLastIndex((start) => start <= at.tick)
+    if (event !== -1) return { part, staff, measure, voice, event }
+  }
+  return undefined
+}
+
+// Takes in a score whose measures have the same time but other events, as
+// when rests are taken out or voices made one: the selection stays on the
+// beats it was on, in the first voice where its own is gone.
+export function commitInPlace(editor: Editor, changed: Score): Editor {
+  const { score, selection } = editor
+  const moved = (ref: EventRef) =>
+    eventAtTick(changed, cursorAt(score, ref)) ?? ref
+  return commit(editor, changed, {
+    selection: selection && {
+      anchor: moved(selection.anchor),
+      head: moved(selection.head),
+    },
+  })
+}
+
 // Applies a change of the score that leaves the selection where it is:
 // a lyric, a chord symbol, a key, a time, a tempo.
 export function apply(editor: Editor, edit: (score: Score) => Score): Editor {

@@ -146,4 +146,8 @@
 - MusicXML files say which way the stems of two voices point, so other programs know the upper one.
 - "Tidy the voices" takes the voices of nothing but rests off a score already in the library, or off the selected measures.
 - On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too, where View and Edit show the one that is not on.
+- Delete pressed on a rest takes it out: one of the first voice goes into the note before it, which is held through it, and one of a second voice is no longer printed. A second voice with no note left is gone.
+- `Shift+R` holds every selected note through the rests after it, `Shift+X` cuts every selected note in half with a rest after it, and a length key gives its length to every selected note, each in one step for Undo.
+- `Shift+M` makes one voice of a staff's two in the selected measures, and names the measures where notes of both sound together, which keep both.
+- `{` and `}` select a measure back and on, `Shift+Home` and `Shift+End` to the first and the last measure, and `Ctrl+A` every measure on every staff.
 - A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests.

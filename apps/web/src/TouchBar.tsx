@@ -56,6 +56,7 @@ export function TouchBar(props: { run: Run }) {
           <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
           <Tool id="firstEnding" run={run} symbol="1." />
           <Tool id="secondEnding" run={run} symbol="2." />
+          <Tool id="selectAll" run={run} text="All" />
         </div>
       )}
       <div className="keys">

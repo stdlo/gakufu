@@ -13,6 +13,7 @@ import {
   voiceTicks,
 } from '@gakufu/core'
 import {
+  hasEvent,
   here,
   refuse,
   select,
@@ -27,6 +28,24 @@ export function enterMeasures(editor: Editor): Editor {
   const head = here(editor)
   if (!head) return editor
   return { ...select(editor, head), mode: { name: 'measures', staves: 'one' } }
+}
+
+// Selects every measure of the score, on every staff of the part the
+// selection is in, and goes to Measures mode.
+export function selectAll(editor: Editor): Editor {
+  const head = here(editor)
+  if (!head) return editor
+  const place = { part: head.part, staff: head.staff, voice: 0, event: 0 }
+  const first = { ...place, measure: 0 }
+  const last = { ...place, measure: editor.score.measures.length - 1 }
+  if (!hasEvent(editor.score, first) || !hasEvent(editor.score, last)) {
+    return editor
+  }
+  return {
+    ...select(editor, last),
+    selection: { anchor: first, head: last },
+    mode: { name: 'measures', staves: 'part' },
+  }
 }
 
 // Takes the selected measures on every staff of the part, and on one staff

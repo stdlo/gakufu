@@ -13,6 +13,7 @@ import {
   remove,
   slur,
 } from './changes.ts'
+import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   goToMeasure,
@@ -23,7 +24,9 @@ import {
   setVoice,
   undo,
   type Editor,
+  type ModeName,
 } from './editor.ts'
+import { selectAll } from './measures.ts'
 import {
   paste,
   setBase,
@@ -50,6 +53,10 @@ const ARTICULATIONS: [Articulation, string][] = [
   ['tenuto', 'Shift+N'],
   ['marcato', 'Shift+O'],
 ]
+
+// What is done to every selected note, a run of them in Normal or whole
+// measures in Measures.
+const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
 export const NOTE_COMMANDS: Command[] = [
   ...BASES.map((base, index): Command => ({
@@ -131,6 +138,27 @@ export const NOTE_COMMANDS: Command[] = [
     key: 'T',
     edit: tie,
   },
+  {
+    id: 'holdThrough',
+    in: OVER_SELECTION,
+    title: 'Hold notes through the rests after them',
+    key: 'Shift+R',
+    edit: holdThrough,
+  },
+  {
+    id: 'halve',
+    in: OVER_SELECTION,
+    title: 'Halve notes, with a rest after each',
+    key: 'Shift+X',
+    edit: halve,
+  },
+  {
+    id: 'oneVoice',
+    in: OVER_SELECTION,
+    title: 'Make this staff one voice',
+    key: 'Shift+M',
+    edit: oneVoice,
+  },
   { id: 'slur', title: 'Slur', key: 'S', edit: slur },
   ...ARTICULATIONS.map(([articulation, key]) => ({
     title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
@@ -192,6 +220,36 @@ export const NOTE_COMMANDS: Command[] = [
     key: 'Ctrl+ArrowRight',
     alsoKey: ']',
     edit: (e) => moveMeasure(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'Select back to the previous measure',
+    key: '{',
+    edit: (e) => moveMeasure(e, -1, true),
+  },
+  {
+    in: 'any',
+    title: 'Select on to the next measure',
+    key: '}',
+    edit: (e) => moveMeasure(e, 1, true),
+  },
+  {
+    in: 'any',
+    title: 'Select back to the first measure',
+    key: 'Shift+Home',
+    edit: (e) => goToMeasure(e, 0, true),
+  },
+  {
+    in: 'any',
+    title: 'Select on to the last measure',
+    key: 'Shift+End',
+    edit: (e) => goToMeasure(e, e.score.measures.length - 1, true),
+  },
+  {
+    id: 'selectAll',
+    title: 'Select every measure, on every staff',
+    key: 'Ctrl+A',
+    edit: selectAll,
   },
   {
     in: 'any',

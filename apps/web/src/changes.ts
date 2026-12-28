@@ -66,6 +66,7 @@ import {
 } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
 import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
+import { removeRests } from './restChanges.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
@@ -312,8 +313,9 @@ function stretches(voices: EventRef[][]): Stretch[] {
   })
 }
 
-// Turns the selection into rests. In Notes mode it takes back the event
-// before the cursor instead, and the cursor returns to it.
+// Turns the selected notes into rests, or deletes the rests when rests are
+// all that is selected. In Notes mode it takes back the event before the
+// cursor instead, and the cursor returns to it.
 export function remove(editor: Editor): Editor {
   if (editor.mode.name === 'notes') {
     const at = eventAtCursor(editor.score, editor.cursor)
@@ -326,7 +328,13 @@ export function remove(editor: Editor): Editor {
       selection: single(before),
     })
   }
-  return editSelected(editor, deleteEvents)
+  const refs = selected(editor)
+  const areRests =
+    refs.length > 0 &&
+    refs.every((ref) => eventAt(editor.score, ref).notes.length === 0)
+  return areRests
+    ? removeRests(editor, refs)
+    : editSelected(editor, deleteEvents)
 }
 
 // A voice of these measures of a staff as copying takes it: whole, with
