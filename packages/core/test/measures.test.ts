@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { describe, test } from 'node:test'
 import { produce } from 'immer'
 import {
   deleteMeasures,
@@ -169,4 +169,106 @@ test('setting the time or the key a measure already has changes nothing', () => 
   const score = waltz(2)
   assert.equal(setTime(score, 1, { beats: 3, beatType: 4 }), score)
   assert.equal(setKey(score, 1, { fifths: -1, mode: 'major' }), score)
+})
+
+// A score with a measure for each of these signs: '|:' and ':|' for the
+// repeat signs, a number for an ending, and '.' for a measure with none.
+function signed(signs: string): Score {
+  return signs.split(' ').reduce(
+    (score, sign, measure) => {
+      const ending = /\d/.exec(sign)?.[0]
+      return setMeasureMeta(score, measure, {
+        repeatStart: sign.startsWith('|:'),
+        repeatEnd: sign.endsWith(':|'),
+        ending: ending ? [Number(ending)] : undefined,
+      })
+    },
+    waltz(signs.split(' ').length),
+  )
+}
+
+function signsOf(score: Score): string {
+  return score.measures
+    .map(
+      ({ repeatStart, ending, repeatEnd }) =>
+        (repeatStart ? '|:' : '') +
+        (ending?.join() ?? '.') +
+        (repeatEnd ? ':|' : ''),
+    )
+    .join(' ')
+}
+
+// Each line is what the signs were, the measures deleted, counted from one,
+// and what the signs are then.
+describe('deleting measures leaves a repeat and its endings as print has them', () => {
+  const cases: [string, string, number, number, string][] = [
+    ['its first measure', '. |:. . .:| .', 2, 2, '. |:. .:| .'],
+    ['its last measure', '. |:. . .:| .', 4, 4, '. |:. .:| .'],
+    ['all of it', '. |:. . .:| .', 2, 4, '. .'],
+    [
+      'the end of one and the start of the next',
+      '|:. .:| |:. .:|',
+      2,
+      3,
+      '|:.:| |:.:|',
+    ],
+    [
+      'one of two measures of the first ending',
+      '|:. 1 1:| 2 .',
+      3,
+      3,
+      '|:. 1:| 2 .',
+    ],
+    ['the first ending', '|:. . 1:| 2 .', 3, 3, '|:. .:| . .'],
+    ['the second ending', '|:. . 1:| 2 .', 4, 4, '|:. . 1:| 2'],
+    [
+      'the second ending with nothing after it',
+      '|:. . 1:| 2',
+      4,
+      4,
+      '|:. . .:|',
+    ],
+    [
+      'the second ending with a repeat after it',
+      '|:. 1:| 2 |:. .:|',
+      3,
+      3,
+      '|:. .:| |:. .:|',
+    ],
+    ['both endings', '|:. . 1:| 2 .', 3, 4, '|:. .:| .'],
+    [
+      'the end of the first and the start of the second',
+      '|:. 1 1:| 2 2 .',
+      3,
+      4,
+      '|:. 1:| 2 .',
+    ],
+    ['all before the endings', '. |:. 1:| 2 .', 2, 2, '. . . .'],
+    ['the first of three endings', '|:. 1:| 2:| 3 .', 2, 2, '|:. 1:| 2 .'],
+    ['the last of three endings', '|:. 1:| 2:| 3 .', 4, 4, '|:. 1:| 2:| 3'],
+  ]
+  for (const [what, before, from, to, after] of cases) {
+    test(what, () => {
+      const score = deleteMeasures(signed(before), from - 1, to - from + 1)
+      assert.equal(signsOf(score), after)
+    })
+  }
+
+  test('a repeat with no start sign gets one when music that is played once comes before it', () => {
+    // The second repeat went back to the end of the first.
+    const score = deleteMeasures(signed('. |:.:| . .:|'), 1, 1)
+    assert.equal(signsOf(score), '. |:. .:|')
+    const unended = deleteMeasures(signed('|:. 1:| 2 . .:|'), 1, 1)
+    assert.equal(signsOf(unended), '|:.:| . |:. .:|')
+  })
+})
+
+test('measures put in among the endings of a repeat are under an ending too', () => {
+  const inserted = (at: number) =>
+    signsOf(insertMeasures(signed('|:. 1 1:| 2 .'), at, 1))
+  assert.equal(inserted(0), '. |:. 1 1:| 2 .')
+  assert.equal(inserted(1), '|:. . 1 1:| 2 .')
+  assert.equal(inserted(2), '|:. 1 1 1:| 2 .')
+  assert.equal(inserted(3), '|:. 1 1:| 2 2 .')
+  assert.equal(inserted(4), '|:. 1 1:| 2 . .')
 })

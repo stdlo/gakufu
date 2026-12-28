@@ -84,7 +84,7 @@ function sectionEnd(measures: MeasureMeta[], start: number): number {
 
 // Measures from `start` up to but not including `end`, played this many
 // times, and for each of them the passes it is played on when not on all.
-type Section = {
+export type Section = {
   start: number
   end: number
   passes: number
@@ -113,7 +113,7 @@ function ownEndings(
 
 // A repeat barline with no start of its own goes back to the end of the
 // repeat before it, or to the start of the score.
-function sections(measures: MeasureMeta[]): Section[] {
+export function sections(measures: MeasureMeta[]): Section[] {
   const found: Section[] = []
   let start = 0
   while (start < measures.length) {

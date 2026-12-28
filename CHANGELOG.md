@@ -99,3 +99,4 @@
 - A click on another note while typing lyrics or a chord symbol moves the box there.
 - A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part.
 - A pasted chord sheet no longer plays the list of chords under "Chords:" or sings the words inside a ChordPro tab, reads a key such as "A (shapes G)", and keeps a verse without chords that stands before a tab.
+- Deleting or adding measures in a repeat keeps its signs and endings whole: a sign on a deleted measure moves to the nearest one left, and a measure added among the endings is under one.

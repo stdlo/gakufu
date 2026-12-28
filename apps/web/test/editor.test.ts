@@ -1350,6 +1350,20 @@ test('an ending that print does not have is refused in words, with the score as 
   refused(measuresTaken(next, 6, 7), '2', /repeat ends inside/)
 })
 
+test('measures deleted, added, and pasted among endings leave a first and a second right after it', () => {
+  const made = keyed(measuresTaken(ode(), 3, 4), '1')
+  assert.deepEqual(repeats(made)[0], '. . 1 1:| 2 . .')
+  const noFirst = keyed(measuresTaken(made, 3, 4), 'Ctrl+Backspace')
+  assert.deepEqual(repeats(noFirst)[0], '. .:| . . . . .')
+  const noSecond = keyed(measuresTaken(made, 5), 'Ctrl+Backspace')
+  assert.deepEqual(repeats(noSecond)[0], '. . 1 1:| 2 . .')
+  const between = keyed(measuresTaken(made, 4), 'Ctrl+b')
+  assert.deepEqual(repeats(between)[0], '. . 1 1:| 2 2 .')
+  // Copied measures bring their notes and not their signs.
+  const pasted = paste(measuresTaken(copy(measuresTaken(made, 3, 4)), 5))
+  assert.deepEqual(repeats(pasted), repeats(made))
+})
+
 test('a third ending of an opened file is left alone by 1 and 2', () => {
   const made = keyed(measuresTaken(ode(), 4), '1')
   const third = apply(made, (score) =>

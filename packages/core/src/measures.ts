@@ -16,6 +16,7 @@ import {
   type TimeSignature,
 } from './model.ts'
 import { repairAtMeasure } from './repair.ts'
+import { endingAt, withoutMeasures } from './repeats.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
 import { emptyStaffMeasure, restsFor } from './write.ts'
 
@@ -71,13 +72,16 @@ export function newScore(options: {
 
 // Adds empty measures before the measure at `at` (or at the end, when
 // `at` is the number of measures), in the time, key, and clefs of the
-// measure they follow.
+// measure they follow. Among the endings of a repeat they are under the
+// ending of the measure they go before, as a gap would part the two.
 export function insertMeasures(score: Score, at: number, count: number): Score {
   const inserted = produce(score, (draft) => {
     const model = measureMetaAt(draft, Math.max(0, at - 1))
+    const ending = endingAt(score.measures, at)
     const metas: MeasureMeta[] = Array.from({ length: count }, () => ({
       time: { ...model.time },
       key: { ...model.key },
+      ...(ending && { ending: [...ending] }),
     }))
     draft.measures.splice(at, 0, ...metas)
     for (const part of draft.parts) {
@@ -98,7 +102,8 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
 // Removes measures. A score keeps at least one: when every measure is
 // removed, one empty measure is left in the first one's time, key, and
 // clefs. A tempo set in a removed measure carries on from the measure
-// that follows, unless that one sets its own.
+// that follows, unless that one sets its own, and the signs of a repeat move
+// to what is left of it.
 export function deleteMeasures(
   score: Score,
   from: number,
@@ -107,7 +112,8 @@ export function deleteMeasures(
   const removed = produce(score, (draft) => {
     const first = measureMetaAt(draft, from)
     const kept = { time: { ...first.time }, key: { ...first.key } }
-    const gone = draft.measures.splice(from, count)
+    const gone = score.measures.slice(from, from + count)
+    draft.measures = withoutMeasures(score.measures, from, count)
     const set = gone.findLast((meta) => meta.tempo !== undefined)
     if (draft.measures.length === 0) draft.measures.push(kept)
     const following = draft.measures[from]
