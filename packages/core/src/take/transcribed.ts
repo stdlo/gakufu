@@ -34,7 +34,7 @@ const CLEAR_ATTACK = 0.7
 // Notes that sound together for no longer than this follow each other.
 const OVERLAP_SECONDS = 0.05
 
-// A note heard twice in a row, as one.
+// A note heard twice in a row, as one, which is as sure as the surer.
 function heldNotes(notes: TranscribedNote[]): TranscribedNote[] {
   const last = new Map<number, TranscribedNote>()
   return notes
@@ -47,6 +47,7 @@ function heldNotes(notes: TranscribedNote[]): TranscribedNote[] {
         note.attack < CLEAR_ATTACK
       if (isHeldOn) {
         before.end = Math.max(before.end, note.end)
+        before.confidence = Math.max(before.confidence, note.confidence)
         return []
       }
       const own = { ...note }

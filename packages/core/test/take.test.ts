@@ -382,6 +382,16 @@ describe('what a transcriber heard is made into the notes of a take', () => {
     ])
   })
 
+  test('and is as sure as the surer of the two, so a faint start loses no strong note', () => {
+    const notes = [
+      { ...heard(60, 0, 0.2), confidence: 0.4 },
+      { ...heard(60, 0.2, 1), confidence: 0.8, attack: 0.3 },
+    ]
+    assert.deepEqual(playedNotes(notes, partOf('piano')), [
+      { midi: 60, start: 0, end: 1 },
+    ])
+  })
+
   test('a note struck again as it ends, with a clear attack, is two notes', () => {
     const notes = [heard(60, 0, 1), { ...heard(60, 1, 1.6), attack: 0.7 }]
     assert.deepEqual(playedNotes(notes, partOf('piano')), [
