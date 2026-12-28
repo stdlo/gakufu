@@ -1,6 +1,8 @@
-// The microphone's sound, for hearing one line played into it, and how
-// late it hears the speakers. Nothing it hears is kept or sent anywhere:
-// the samples are handed on as they come and dropped.
+// The microphone's sound, for hearing what is played into it, and how late
+// it hears the speakers. The samples are handed on as they come, and none
+// is kept here. Those of one line are dropped once they are heard, and
+// those of a recorded take once its notes are written; none leaves the
+// page.
 
 import { clickDelay, LONGEST_DELAY_SECONDS } from '@gakufu/core'
 import { Click } from '@gakufu/playback'
