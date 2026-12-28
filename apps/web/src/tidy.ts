@@ -1,5 +1,5 @@
-// Tidying the voices of a score, as an import does those it reads: for one
-// that was imported before, or whose voices were typed so.
+// Tidying the voices of a score, as an import does those it reads, for one
+// that was imported before.
 
 import {
   cursorAt,
@@ -8,7 +8,6 @@ import {
   tidyVoices,
   type EventRef,
   type MeasureRef,
-  type Score,
 } from '@gakufu/core'
 import {
   commit,
@@ -41,41 +40,46 @@ function chosen(editor: Editor): MeasureRef[] {
   )
 }
 
-// The event at the time of one of a measure that has one voice now.
-function inOneVoice(before: Score, after: Score, ref: EventRef): EventRef {
-  const cursor = { ...cursorAt(before, ref), voice: 0 }
-  return eventAtCursor(after, cursor) ?? { ...ref, voice: 0, event: 0 }
-}
-
-// Gives the chosen measures one voice where their two never sound at once,
-// and puts the upper voice first where they do. Says which measures it
-// changed.
+// Takes the voices of nothing but rests off the chosen measures, and says
+// which it changed and which it left.
 export function tidy(editor: Editor): Editor {
-  const { score, joined, changedRound } = tidyVoices(
-    editor.score,
-    chosen(editor),
-  )
-  if (score === editor.score) return refuse(editor, 'No voices here to tidy.')
-  const isIn = (refs: MeasureRef[], at: MeasureRef) =>
-    refs.some(
+  const { score, tidied, left } = tidyVoices(editor.score, chosen(editor))
+  const numbers = measureNumbers(score.measures)
+  const listed = (refs: MeasureRef[]) => {
+    const measures = new Set(refs.map(({ measure }) => measure))
+    return measureList(
+      [...measures].toSorted((a, b) => a - b),
+      numbers,
+    )
+  }
+  const isTidied = (at: MeasureRef) =>
+    tidied.some(
       ({ part, staff, measure }) =>
         part === at.part && staff === at.staff && measure === at.measure,
     )
-  const moved = (ref: EventRef) => {
-    if (isIn(joined, ref)) return inOneVoice(editor.score, score, ref)
-    return isIn(changedRound, ref) ? { ...ref, voice: 1 - ref.voice } : ref
+  // The event at the time of one that may have been in a voice that is gone.
+  const moved = (ref: EventRef): EventRef => {
+    if (!isTidied(ref)) return ref
+    const cursor = { ...cursorAt(editor.score, ref), voice: 0 }
+    return eventAtCursor(score, cursor) ?? { ...ref, voice: 0, event: 0 }
   }
-  const head = editor.selection && moved(editor.selection.head)
-  const anchor = editor.selection && moved(editor.selection.anchor)
-  const numbers = measureNumbers(score.measures)
-  const said = (what: string, refs: MeasureRef[]) => {
-    const changed = [...new Set(refs.map(({ measure }) => measure))]
-    if (changed.length === 0) return []
-    const list = measureList(
-      changed.toSorted((a, b) => a - b),
-      numbers,
+  const { selection } = editor
+  const head = selection && moved(selection.head)
+  const anchor = selection && moved(selection.anchor)
+  const said: string[] = []
+  if (tidied.length > 0) said.push(`One voice now in ${listed(tidied)}.`)
+  if (left.length > 0) {
+    const count = new Set(left.map(({ measure }) => measure)).size
+    const were =
+      count === 1
+        ? '1 measure left as it was'
+        : `${count} measures left as they were`
+    said.push(
+      `${were}: ${listed(left)}, where a slur or another mark would be lost.`,
     )
-    return [`${what} in ${list}.`]
+  }
+  if (tidied.length === 0) {
+    return refuse(editor, said[0] ?? 'No voice of only rests to take off.')
   }
   return {
     ...commit(editor, score, {
@@ -87,9 +91,6 @@ export function tidy(editor: Editor): Editor {
           : single(head),
       cursor: head ? cursorAt(score, head) : { ...editor.cursor, voice: 0 },
     }),
-    notice: [
-      ...said('One voice now', joined),
-      ...said('The upper voice is now the first', changedRound),
-    ].join(' '),
+    notice: said.join(' '),
   }
 }

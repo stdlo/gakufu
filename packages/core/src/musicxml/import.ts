@@ -17,8 +17,12 @@ import {
   TICKS_PER_QUARTER,
   voiceTicks,
 } from '../ticks.ts'
-import { assembleStaves, FILLED_GAPS, type RawPedal } from './assembleStaves.ts'
-import { gapRests } from '../write.ts'
+import {
+  assembleStaves,
+  FILLED_GAPS,
+  gapRests,
+  type RawPedal,
+} from './assembleStaves.ts'
 import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
 import type { PartReader, RawMeasure } from './rawPart.ts'

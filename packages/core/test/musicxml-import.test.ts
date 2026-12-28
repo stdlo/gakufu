@@ -506,6 +506,49 @@ describe('the voices of a staff', () => {
     assert.deepEqual(voices, [[['rest whole']]])
   })
 
+  test('a voice of rests is kept with the fermata that one of them has', () => {
+    const hold = '<notations><fermata/></notations>'
+    const resting = (voice: string) =>
+      rests(voice, 'whole', 16).replace('</note>', `${hold}</note>`)
+    const fermatas = (measure: string) => {
+      const { score, report } = importMusicXml(
+        document('Recorder', PLAIN_ATTRIBUTES + measure),
+        'id',
+      )
+      const { voices } = staffMeasureAt(score, {
+        part: 0,
+        staff: 0,
+        measure: 0,
+      })
+      return {
+        held: voices.map(({ events }) => events.some((one) => one.fermata)),
+        items: report.items.map(({ what }) => what),
+      }
+    }
+    assert.deepEqual(
+      fermatas(notes('CDEF', '1', DOWN) + back(4) + resting('2')),
+      { held: [false, true], items: [] },
+    )
+    assert.deepEqual(fermatas(resting('1') + back(4) + notes('CDEF', '2')), {
+      held: [true, false],
+      items: [],
+    })
+    assert.deepEqual(
+      fermatas(rests('1', 'whole', 16) + back(4) + resting('2')),
+      { held: [true], items: ['Rests of a voice with no notes, taken off'] },
+    )
+    assert.deepEqual(
+      fermatas(
+        ['1', '2'].map((voice) => notes('CDEF', voice) + back(4)).join('') +
+          resting('3'),
+      ),
+      {
+        held: [false, false],
+        items: ['Marks on the rests of a third or later voice'],
+      },
+    )
+  })
+
   test('rests that the file hides are no voice, and nothing is said of them', () => {
     const hidden = rests('2', 'half', 8, ' print-object="no"')
     const { voices, tidied } = imported(

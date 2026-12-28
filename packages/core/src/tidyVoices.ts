@@ -1,113 +1,111 @@
-// Tidies the voices of a score's measures as an import does those of a file:
-// a measure whose two voices never sound at once has one, and of two the one
-// with all its notes higher is the first.
+// Takes off a score's voices of nothing but rests, as an import does those of
+// a file, for a score that was imported before. The rests a score has are all
+// printed, so nothing else an import does for a file's voices is left to do.
 
 import { produce } from 'immer'
 import {
-  measureMetaAt,
+  SPANS,
   staffMeasureAt,
   type Event,
   type MeasureRef,
   type Score,
-  type TimeSignature,
   type Voice,
 } from './model.ts'
-import { midiNumber } from './pitch.ts'
-import { repairVoice } from './repair.ts'
-import { eventStarts, voiceTicks } from './ticks.ts'
-import { gapRests } from './write.ts'
+import { eventsOf, repairVoice } from './repair.ts'
 
 export type TidiedVoices = {
   score: Score
-  // The measures with one voice now, and those whose two changed places.
-  joined: MeasureRef[]
-  changedRound: MeasureRef[]
+  // The measures that have one voice now.
+  tidied: MeasureRef[]
+  // Those whose voice of rests stays: it has a mark of its own, or a slur, a
+  // hairpin, or a pedal would be parted from its other end without it.
+  left: MeasureRef[]
 }
 
-// A measure is left as it is where tidying it would lose a mark on a rest, or
-// part a slur, a hairpin, or a pedal from its other end.
+// Tidies some measures, those of a staff in their order. The notes that a mark
+// joins over a barline are in one voice, so their measures are tidied
+// together or not at all.
 export function tidyVoices(score: Score, measures: MeasureRef[]): TidiedVoices {
-  const tidied: TidiedVoices = { score, joined: [], changedRound: [] }
-  for (const ref of measures) {
-    const [first, second] = staffMeasureAt(score, ref).voices
-    if (!first?.events.length || !second?.events.length) continue
-    const { time } = measureMetaAt(score, ref.measure)
-    const one = oneVoice(first, second, time)
-    const isLowerFirst = isAllHigher(second.events, first.events)
-    if (!one && !isLowerFirst) continue
-    const changed = produce(tidied.score, (draft) => {
-      staffMeasureAt(draft, ref).voices = one ? [one] : [second, first]
-    })
-    const isWhole = [0, 1].every(
-      (voice) =>
-        repairVoice(changed, { ...ref, voice }, () => false) === changed,
-    )
-    if (!isWhole) continue
-    tidied.score = changed
-    if (one) tidied.joined.push(ref)
-    else tidied.changedRound.push(ref)
-  }
-  return tidied
-}
-
-// Whether every note of some events is higher than every note of others.
-export function isAllHigher(events: Event[], others: Event[]): boolean {
-  const pitches = (some: Event[]) =>
-    some.flatMap(({ notes }) => notes.map(midiNumber))
-  const [own, lower] = [pitches(events), pitches(others)]
-  if (own.length === 0 || lower.length === 0) return false
-  return Math.min(...own) > Math.max(...lower)
-}
-
-type Timed = { event: Event; start: number; end: number }
-
-function notesOf(voice: Voice): Timed[] {
-  const starts = eventStarts(voice)
-  return voice.events.flatMap((event, index) =>
-    event.notes.length > 0
-      ? [{ event, start: starts[index] ?? 0, end: starts[index + 1] ?? 0 }]
-      : [],
-  )
-}
-
-// The one voice that two make, or undefined where they sound at once or a
-// rest that would go has a mark.
-function oneVoice(
-  first: Voice,
-  second: Voice,
-  time: TimeSignature,
-): Voice | undefined {
-  const [own, others] = [notesOf(first), notesOf(second)]
-  if (others.length === 0) return hasMarkedRests(second) ? undefined : first
-  if (own.length === 0) return hasMarkedRests(first) ? undefined : second
-  const soundAtOnce = own.some((one) =>
-    others.some((other) => one.start < other.end && other.start < one.end),
-  )
-  if (soundAtOnce || hasMarkedRests(first) || hasMarkedRests(second)) {
-    return undefined
-  }
-  const events: Event[] = []
-  let tick = 0
-  const fillTo = (end: number) => {
-    const tuplet = events.at(-1)?.duration.tuplet
-    events.push(...gapRests(tick, end - tick, time, tuplet))
-    tick = end
-  }
-  for (const note of [...own, ...others].toSorted(
-    (a, b) => a.start - b.start,
+  const result: TidiedVoices = { score, tidied: [], left: [] }
+  for (const run of linkedRuns(
+    score,
+    measures.filter(hasRestingVoice(score)),
   )) {
-    fillTo(note.start)
-    events.push(note.event)
-    tick = note.end
+    const changed = produce(result.score, (draft) => {
+      for (const ref of run) {
+        const measure = staffMeasureAt(draft, ref)
+        measure.voices = soundingVoices(measure.voices, ({ events }) => events)
+      }
+    })
+    const isWhole = run.every(
+      (ref) =>
+        staffMeasureAt(changed, ref).voices.length === 1 &&
+        [0, 1].every(
+          (voice) =>
+            repairVoice(changed, { ...ref, voice }, () => false) === changed,
+        ),
+    )
+    if (isWhole) result.score = changed
+    result[isWhole ? 'tidied' : 'left'].push(...run)
   }
-  fillTo(Math.max(voiceTicks(first), voiceTicks(second)))
-  // A gap that no rests fill, as in a tuplet that two voices share, is left.
-  return voiceTicks({ events }) === tick ? { events } : undefined
+  return result
 }
 
-function hasMarkedRests({ events }: Voice): boolean {
-  return events.some(
-    ({ notes, duration: _, ...marks }) =>
-      notes.length === 0 && Object.keys(marks).length > 0,
+// The voices of a staff's measure without those of nothing but rests, unless
+// a rest has a mark. Where all of them only rest, one is left.
+export function soundingVoices<Line>(
+  voices: Line[],
+  eventsIn: (voice: Line) => Event[],
+): Line[] {
+  const sounding = voices.filter((voice) =>
+    eventsIn(voice).some((event) => event.notes.length > 0 || hasMarks(event)),
   )
+  return sounding.length > 0 ? sounding : voices.slice(0, 1)
+}
+
+// Whether an event has anything but its notes and its length.
+export function hasMarks({ notes: _, duration: __, ...marks }: Event): boolean {
+  return Object.keys(marks).length > 0
+}
+
+function hasRestingVoice(score: Score): (ref: MeasureRef) => boolean {
+  const onlyRests = ({ events }: Voice) =>
+    events.every(({ notes }) => notes.length === 0)
+  return (ref) => {
+    const voices = staffMeasureAt(score, ref).voices.filter(
+      ({ events }) => events.length > 0,
+    )
+    return voices.length > 1 && voices.some(onlyRests)
+  }
+}
+
+// Measures as runs of those that a mark of the second voice, whose notes may
+// move, joins over the barlines between them.
+function linkedRuns(score: Score, measures: MeasureRef[]): MeasureRef[][] {
+  const runs: MeasureRef[][] = []
+  for (const ref of measures) {
+    const run = runs.at(-1)
+    const before = run?.at(-1)
+    const isNext =
+      before?.part === ref.part &&
+      before.staff === ref.staff &&
+      before.measure === ref.measure - 1
+    if (run && isNext && goesOn(score, before)) run.push(ref)
+    else runs.push([ref])
+  }
+  return runs
+}
+
+// Whether a slur, a hairpin, or a pedal of a staff's second voice goes on past
+// the end of a measure.
+function goesOn(score: Score, ref: MeasureRef): boolean {
+  const events = eventsOf(score, { ...ref, voice: 1 })
+    .filter((placed) => placed.ref.measure <= ref.measure)
+    .map(({ event }) => event)
+  return SPANS.some(({ start, end }) => {
+    const last = events.findLast((event) => event[start] || event[end])
+    // On one event a slur ends before the next starts, and the others start
+    // before they end.
+    return last?.[start] && (start === 'slurStart' || !last[end])
+  })
 }

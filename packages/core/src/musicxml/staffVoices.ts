@@ -4,12 +4,14 @@
 // voices are told by what is printed:
 //
 // 1. Voices with nothing printed at the same time are one.
-// 2. A voice of nothing but rests beside another is none.
-// 3. The voice with its stems up is the first, or where the file gives no
-//    stems, the one with all its notes higher.
+// 2. A voice of nothing but rests beside another is none, unless a rest has a
+//    mark.
+// 3. The voice with its stems up is the first, or where the file says nothing
+//    of stems, the one with all its notes higher.
 
+import { midiNumber } from '../pitch.ts'
+import { hasMarks, soundingVoices } from '../tidyVoices.ts'
 import { MAX_VOICES } from '../write.ts'
-import { isAllHigher } from '../tidyVoices.ts'
 import type { RawEvent, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 
@@ -28,10 +30,21 @@ export function keptVoices(
       index,
       reporter,
     )
-    const sounding = voices.filter((voice) => countNotes(voice) > 0)
-    const choice = sounding.length > 0 ? sounding : voices.slice(0, 1)
-    if (choice.length < voices.length) {
+    const sounding = soundingVoices(voices, (raws) =>
+      raws.map(({ event }) => event),
+    )
+    if (sounding.length < voices.length) {
       reporter.tidied('Rests of a voice with no notes, taken off', index)
+    }
+    // Of too many, those with notes are kept before one with only a mark.
+    const [playing, marked] = [
+      sounding.filter((voice) => countNotes(voice) > 0),
+      sounding.filter((voice) => countNotes(voice) === 0),
+    ]
+    const choice =
+      sounding.length > MAX_VOICES ? [...playing, ...marked] : sounding
+    if (sounding.length > MAX_VOICES && marked.length > 0) {
+      reporter.dropped('Marks on the rests of a third or later voice', index)
     }
     const lost = countNotes(choice.slice(MAX_VOICES).flat())
     if (lost > 0) {
@@ -54,7 +67,8 @@ function countNotes(events: RawEvent[]): number {
 }
 
 // Puts the voices together that never have anything printed at the same time.
-// Rests that are not printed only fill a voice up, and give way.
+// Rests that are not printed, nor any mark on them, only fill a voice up and
+// give way.
 function joined(
   voices: RawEvent[][],
   index: number,
@@ -62,13 +76,14 @@ function joined(
 ): RawEvent[][] {
   const apart: RawEvent[][] = []
   for (const voice of voices) {
-    const printed = voice.filter((raw) => !raw.isHidden)
-    const place = apart.findIndex((other) =>
-      other.every(
-        (raw) => raw.isHidden || !printed.some((one) => overlap(raw, one)),
-      ),
+    const printed = voice.filter(isPrinted)
+    const place = apart.findIndex(
+      (other) =>
+        !other
+          .filter(isPrinted)
+          .some((raw) => printed.some((one) => overlap(raw, one))),
     )
-    const other = apart[place]?.filter((raw) => !raw.isHidden)
+    const other = apart[place]?.filter(isPrinted)
     if (!other) {
       apart.push(voice)
     } else if (printed.length > 0) {
@@ -83,22 +98,31 @@ function joined(
   return apart
 }
 
+function isPrinted({ isHidden, event }: RawEvent): boolean {
+  return !isHidden || hasMarks(event)
+}
+
 // Whether two events have time in common. A tick is far shorter than any
 // note, so this only forgives rounding.
 function overlap(a: RawEvent, b: RawEvent): boolean {
   return a.start < b.end - 1 && b.start < a.end - 1
 }
 
+// Whether a voice stands over another by which way their stems point, or by
+// their notes where the file says of neither.
 function isUpper(voice: RawEvent[], other: RawEvent[]): boolean {
-  const stemsOf = (events: RawEvent[]) =>
-    new Set(events.flatMap(({ stem }) => stem ?? []))
-  const own = stemsOf(voice)
-  const others = stemsOf(other)
-  if (own.size === 0 && others.size === 0) {
-    return isAllHigher(
-      voice.map(({ event }) => event),
-      other.map(({ event }) => event),
-    )
-  }
-  return !own.has('down') && !others.has('up')
+  const stemsOf = (raws: RawEvent[]) =>
+    new Set(raws.flatMap(({ stem }) => stem ?? []))
+  const [own, others] = [stemsOf(voice), stemsOf(other)]
+  if (own.size === 0 && others.size === 0) return isAllHigher(voice, other)
+  if (own.has('down') || others.has('up')) return false
+  return countNotes(voice) > 0 && (own.has('up') || others.has('down'))
+}
+
+function isAllHigher(voice: RawEvent[], other: RawEvent[]): boolean {
+  const pitches = (raws: RawEvent[]) =>
+    raws.flatMap(({ event }) => event.notes.map(midiNumber))
+  const [own, others] = [pitches(voice), pitches(other)]
+  if (own.length === 0 || others.length === 0) return false
+  return Math.min(...own) > Math.max(...others)
 }

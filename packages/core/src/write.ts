@@ -119,20 +119,6 @@ export function fillerRests(
   return { rests: split.durations.map(rest), remainder: split.remainder }
 }
 
-// Rests for time a voice leaves empty: plain ones, or where those don't
-// fit, ones of the tuplet beside it.
-export function gapRests(
-  start: number,
-  length: number,
-  time: TimeSignature,
-  tuplet: Tuplet | undefined,
-): Event[] {
-  const plain = fillerRests(start, length, time, undefined)
-  return plain.remainder === 0
-    ? plain.rests
-    : fillerRests(start, length, time, tuplet).rests
-}
-
 // A rest that carries nothing and is in no tuplet.
 function isPlainRest(event: Event): boolean {
   const { duration, notes, ...marks } = event

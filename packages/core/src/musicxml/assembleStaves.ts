@@ -14,9 +14,10 @@ import {
   type Staff,
   type StaffMeasure,
   type TimeSignature,
+  type Tuplet,
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
-import { gapRests, MAX_VOICES, tiedPieces } from '../write.ts'
+import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
 import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'
@@ -344,4 +345,18 @@ function writeVoice(
     end = raw.end
   }
   return events
+}
+
+// Rests for time a voice leaves empty: plain ones, or where those don't
+// fit, ones of the tuplet beside it.
+export function gapRests(
+  start: number,
+  length: number,
+  time: TimeSignature,
+  tuplet: Tuplet | undefined,
+): Event[] {
+  const plain = fillerRests(start, length, time, undefined)
+  return plain.remainder === 0
+    ? plain.rests
+    : fillerRests(start, length, time, tuplet).rests
 }

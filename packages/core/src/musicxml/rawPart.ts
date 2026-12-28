@@ -29,8 +29,8 @@ export type RawEvent = {
   durations: Duration[]
   // A rest that the file does not show.
   isHidden: boolean
-  // Which way its stem is printed, where the file says.
-  stem: 'up' | 'down' | undefined
+  // Which way its stem is printed, or that it has none, where the file says.
+  stem: 'up' | 'down' | 'none' | undefined
 }
 
 // A dynamic or a chord symbol, which the file places at a time and the

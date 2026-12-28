@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
+  importMuseScore,
+  importMusicXml,
   newScore,
+  readMscz,
+  readMxl,
   staffMeasureAt,
   tidyVoices,
   type Event,
@@ -56,62 +61,107 @@ function everyMeasure(score: Score): MeasureRef[] {
 }
 
 function tidied(score: Score) {
-  const { score: after, ...changed } = tidyVoices(score, everyMeasure(score))
+  const result = tidyVoices(score, everyMeasure(score))
   return {
-    written: written(after),
-    joined: changed.joined.map(({ measure }) => measure),
-    changedRound: changed.changedRound.map(({ measure }) => measure),
+    written: written(result.score),
+    tidied: result.tidied.map(({ measure }) => measure),
+    left: result.left.map(({ measure }) => measure),
   }
 }
 
+function eventOf(score: Score, measure: number, voice: number, event: number) {
+  const { voices } = staffMeasureAt(score, { part: 0, staff: 0, measure })
+  const found = voices[voice]?.events[event]
+  assert.ok(found)
+  return found
+}
+
 test('notes beside a voice of rests are the one voice, with their own rests', () => {
-  const score = scoreOf(['C D E F'], ['- - - -', '- C - D'], ['C D E F'])
+  const score = scoreOf(
+    ['C D E F'],
+    ['- - - -', '- C - D'],
+    ['C D E F', '- - - -'],
+  )
   assert.deepEqual(tidied(score), {
     written: [['C D E F'], ['- C - D'], ['C D E F']],
-    joined: [1],
-    changedRound: [],
+    tidied: [1, 2],
+    left: [],
   })
 })
 
-test('voices that take turns are one', () => {
-  assert.deepEqual(tidied(scoreOf(['- - - G', '- E - -'])).written, [
-    ['- E - G'],
-  ])
+test('two voices that both have notes are left, whichever is higher and though they take turns', () => {
+  const score = scoreOf(['C C C C', 'G G G G'], ['- - - G', '- E - -'])
+  const result = tidyVoices(score, everyMeasure(score))
+  assert.equal(result.score, score)
+  assert.deepEqual([result.tidied, result.left], [[], []])
 })
 
-test('an upper voice that is second becomes the first', () => {
-  const score = scoreOf(['C C C C', 'G G G G'], ['D - D D', 'A A A A'])
+test('a voice of rests with a mark is left', () => {
+  const score = scoreOf(['- - - -', 'C D E F'])
+  eventOf(score, 0, 0, 3).fermata = true
   assert.deepEqual(tidied(score), {
-    written: [
-      ['G G G G', 'C C C C'],
-      ['A A A A', 'D - D D'],
-    ],
-    joined: [],
-    changedRound: [0, 1],
+    written: written(score),
+    tidied: [],
+    left: [0],
   })
 })
 
-test('voices that cross keep their places', () => {
-  const score = scoreOf(['E E E E', 'D F F F'])
-  assert.deepEqual(tidied(score).changedRound, [])
-})
-
-test('a measure that a slur of the voice runs out of, or a rest with a mark, is left', () => {
-  const slurred = scoreOf(['- - - -', 'C D E F'], ['G G G G', 'C C C C'])
-  const [first, second] = [0, 1].map(
-    (measure) =>
-      staffMeasureAt(slurred, { part: 0, staff: 0, measure }).voices[1],
+test('measures joined by a slur are tidied together, and the slur goes with its notes', () => {
+  const score = scoreOf(
+    ['- - - -', 'C D E F'],
+    ['- - - -', 'G F E D'],
+    ['- - - -', 'C D E F'],
   )
-  Object.assign(first?.events[3] ?? {}, { slurStart: true })
-  Object.assign(second?.events[0] ?? {}, { slurEnd: true })
-  assert.deepEqual(tidied(slurred).joined, [])
-  const marked = scoreOf(['- - - -', 'C D E F'])
-  const { voices } = staffMeasureAt(marked, { part: 0, staff: 0, measure: 0 })
-  Object.assign(voices[0]?.events[0] ?? {}, { fermata: true })
-  assert.deepEqual(tidied(marked).joined, [])
+  eventOf(score, 0, 1, 3).slurStart = true
+  eventOf(score, 1, 1, 0).slurEnd = true
+  const result = tidyVoices(score, everyMeasure(score))
+  assert.deepEqual(written(result.score), [
+    ['C D E F'],
+    ['G F E D'],
+    ['C D E F'],
+  ])
+  assert.equal(eventOf(result.score, 0, 0, 3).slurStart, true)
+  assert.equal(eventOf(result.score, 1, 0, 0).slurEnd, true)
 })
 
-test('a score with nothing to tidy is the same score', () => {
-  const score = scoreOf(['G G G G', 'C C C C'])
-  assert.equal(tidyVoices(score, everyMeasure(score)).score, score)
+test('a measure is left when its slur ends in a measure of two voices', () => {
+  const score = scoreOf(
+    ['- - - -', 'C D E F'],
+    ['- - - -', 'C D E F'],
+    ['G G G G', 'C C C C'],
+  )
+  eventOf(score, 1, 1, 3).slurStart = true
+  eventOf(score, 2, 1, 0).slurEnd = true
+  const { tidied: done, left } = tidied(score)
+  assert.deepEqual([done, left], [[0], [1]])
+})
+
+const FIXTURES = new URL('../../../fixtures/', import.meta.url)
+
+function importFixture(file: string): Score {
+  const bytes = readFileSync(new URL(file, FIXTURES))
+  if (file.endsWith('.mscz'))
+    return importMuseScore(readMscz(bytes), 'id').score
+  if (file.endsWith('.mscx')) {
+    return importMuseScore({ mscx: bytes.toString() }, 'id').score
+  }
+  const xml = file.endsWith('.mxl') ? readMxl(bytes) : bytes.toString()
+  return importMusicXml(xml, 'id').score
+}
+
+test('a score that was just imported has nothing to tidy, in every fixture', () => {
+  const files = readdirSync(FIXTURES, {
+    recursive: true,
+    encoding: 'utf8',
+  }).filter((file) => /\.(mxl|mscz|mscx|musicxml)$/.test(file))
+  assert.notEqual(files.length, 0)
+  for (const file of files) {
+    const score = importFixture(file)
+    const measures = score.parts.flatMap(({ staves }, part) =>
+      staves.flatMap((_, staff) =>
+        score.measures.map((_meta, measure) => ({ part, staff, measure })),
+      ),
+    )
+    assert.equal(tidyVoices(score, measures).score, score, file)
+  }
 })

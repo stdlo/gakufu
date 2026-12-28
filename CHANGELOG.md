@@ -142,7 +142,7 @@
 - Jumps: segno, coda, To Coda, Fine, D.C., and D.S. with al Fine or al Coda are set on a measure, typed as `dc al fine`, files keep them, and playing follows them.
 - The `:` line takes a dynamic, as `mf`.
 - When showing the page fails, it says so with a button to reload, and the score is saved as it was left, where the page went blank.
-- A score read from a PDF no longer has a second voice where the page has one: stray rests beside the notes are taken off, voices that take turns are one, the upper of two is the first, in any imported score, and the import report names the measures.
+- An imported score, such as one read from a PDF, has one voice where the page shows one: a voice of nothing but rests is taken off, voices that take turns are joined, and of two the upper is the first. The import report names the measures.
 - MusicXML files say which way the stems of two voices point, so other programs know the upper one.
-- "Tidy the voices" does the same for a score already in the library, or for the selected measures.
+- "Tidy the voices" takes the voices of nothing but rests off a score already in the library, or off the selected measures.
 - On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too.

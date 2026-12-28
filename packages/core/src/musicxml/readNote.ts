@@ -233,9 +233,9 @@ function placeNote(
   return raw
 }
 
-function readStem(note: XmlElement): 'up' | 'down' | undefined {
+function readStem(note: XmlElement): RawEvent['stem'] {
   const stem = childText(note, 'stem')
-  return stem === 'up' || stem === 'down' ? stem : undefined
+  return stem === 'up' || stem === 'down' || stem === 'none' ? stem : undefined
 }
 
 function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
