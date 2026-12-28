@@ -65,6 +65,7 @@ function noteAt(editor: Editor, guitar: Guitar, place: TabPosition): Note {
 export function SidePanel() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
+  const mode = useEditor((editor) => editor.mode)
   const editing = useEditor((editor) => editor.mode.name !== 'view')
   const [sounding, setSounding] = useState<NoteGroup[]>()
 
@@ -81,13 +82,13 @@ export function SidePanel() {
   const groups = useMemo(
     (): NoteGroup[] =>
       sounding ??
-      selected({ score, selection }).map((ref) => ({
+      selected({ score, selection, mode }).map((ref) => ({
         part: ref.part,
         clef: staffMeasureAt(score, ref).clef,
         measure: ref.measure,
         notes: eventAt(score, ref).notes,
       })),
-    [score, selection, sounding],
+    [score, selection, mode, sounding],
   )
   const shown = useMemo((): Shown | undefined => {
     // A chord symbol is shown for the one event it stands on.

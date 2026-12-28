@@ -11,6 +11,7 @@ import {
   eventsBetween,
   eventStarts,
   nextEvent,
+  partAt,
   previousEvent,
   staffMeasureAt,
   voiceAt,
@@ -19,6 +20,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type MeasureRef,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -47,6 +49,9 @@ export type Mode =
   | { name: 'lyrics'; verse: number }
   // A chord symbol is typed over the selected note.
   | { name: 'chords' }
+  // Whole measures are selected: those from the selection's anchor to its
+  // head, on the head's staff or on every staff of its part.
+  | { name: 'measures'; staves: 'one' | 'part' }
 
 export type ModeName = Mode['name']
 
@@ -57,6 +62,7 @@ export const MODE_WORD: Record<ModeName, string> = {
   notes: 'Notes',
   lyrics: 'Lyrics',
   chords: 'Chords',
+  measures: 'Measures',
 }
 
 const VIEW: Mode = { name: 'view' }
@@ -119,7 +125,13 @@ export function openScore(score: Score): Editor {
   }
 }
 
-const EVENT_PLACE = ['part', 'staff', 'measure', 'voice', 'event'] as const
+export const EVENT_PLACE = [
+  'part',
+  'staff',
+  'measure',
+  'voice',
+  'event',
+] as const
 
 export function sameEvent(a: EventRef, b: EventRef): boolean {
   return EVENT_PLACE.every((field) => a[field] === b[field])
@@ -127,7 +139,7 @@ export function sameEvent(a: EventRef, b: EventRef): boolean {
 
 // The event the keys that go somewhere start from: the selected one, or
 // with none selected the one at or before the cursor.
-function here(editor: Editor): EventRef | undefined {
+export function here(editor: Editor): EventRef | undefined {
   const { score, selection, cursor } = editor
   return (
     selection?.head ??
@@ -148,10 +160,33 @@ export function hasEvent(score: Score, ref: EventRef): boolean {
   )
 }
 
-// The events a selection covers, in score order.
-export function selected(
-  editor: Pick<Editor, 'score' | 'selection'>,
-): EventRef[] {
+type Selecting = Pick<Editor, 'score' | 'selection' | 'mode'>
+
+// The measures selected in Measures mode, staff by staff.
+export function selectedMeasures(editor: Selecting): MeasureRef[] {
+  const { selection, score, mode } = editor
+  if (mode.name !== 'measures' || !selection) return []
+  const { anchor, head } = selection
+  const { part } = head
+  const first = Math.min(anchor.measure, head.measure)
+  const count = Math.abs(anchor.measure - head.measure) + 1
+  const staves =
+    mode.staves === 'part'
+      ? partAt(score, part).staves.map((_, staff) => staff)
+      : [head.staff]
+  return staves.flatMap((staff) =>
+    Array.from({ length: count }, (_, index) => ({
+      part,
+      staff,
+      measure: first + index,
+    })),
+  )
+}
+
+// The events a selection covers: from its anchor to its head in their
+// voice, or in Measures mode everything in the selected measures, a staff
+// and then a voice at a time.
+export function selected(editor: Selecting): EventRef[] {
   const { selection, score } = editor
   if (!selection) return []
   // A selection is kept in step with the score by `commit`; one that
@@ -159,7 +194,14 @@ export function selected(
   if (!hasEvent(score, selection.anchor) || !hasEvent(score, selection.head)) {
     return []
   }
-  return eventsBetween(score, selection.anchor, selection.head)
+  if (editor.mode.name !== 'measures') {
+    return eventsBetween(score, selection.anchor, selection.head)
+  }
+  return selectedMeasures(editor).flatMap((ref) =>
+    staffMeasureAt(score, ref).voices.flatMap((voice, voiceIndex) =>
+      voice.events.map((_, event) => ({ ...ref, voice: voiceIndex, event })),
+    ),
+  )
 }
 
 // The nearest event to a place that an edit removed: the last event of
@@ -420,19 +462,30 @@ export function selectMeasure(editor: Editor): Editor {
   if (!head) return editor
   const last = voiceAt(editor.score, head).events.length - 1
   const first = select(editor, { ...head, event: 0 })
-  // Notes mode writes at one place, so selecting more than that leaves it.
-  const selecting = editor.mode.name === 'notes' ? toNormal(first) : first
-  return select(selecting, { ...head, event: last }, last > 0)
+  return select(first, { ...head, event: last }, last > 0)
 }
 
-// Moves to the first event of the measure before or after.
-export function moveMeasure(editor: Editor, by: 1 | -1): Editor {
+// Moves to the first event of the measure before or after; with `extend`,
+// selects from the current selection's anchor to it.
+export function moveMeasure(
+  editor: Editor,
+  by: 1 | -1,
+  extend = false,
+): Editor {
   const head = here(editor)
   if (!head) return editor
-  const measure = head.measure + by
-  if (measure < 0 || measure >= editor.score.measures.length) return editor
+  return goToMeasure(editor, head.measure + by, extend)
+}
+
+// Moves to the first event of a measure, on the staff and in the voice the
+// selection is in.
+function goToMeasure(editor: Editor, measure: number, extend = false): Editor {
+  const head = here(editor)
+  if (!head) return editor
   const target = { ...head, measure, event: 0 }
-  return hasEvent(editor.score, target) ? select(editor, target) : editor
+  return hasEvent(editor.score, target)
+    ? select(editor, target, extend)
+    : editor
 }
 
 // Moves to the staff above or below, to what is on the same beat there.

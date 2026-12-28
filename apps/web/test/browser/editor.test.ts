@@ -292,8 +292,9 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
   await page.keyboard.press('?')
   await page.getByRole('combobox', { name: 'Keys in View' }).waitFor()
   const viewing = await listed(page)
-  assert.deepEqual(viewing.slice(0, 2), [
+  assert.deepEqual(viewing.slice(0, 3), [
     'Edit the scoreE',
+    'Select this measureM',
     'Every key of this mode?',
   ])
   // Nothing that changes the score has a key while viewing.
@@ -686,6 +687,35 @@ test('a whole measure selected with M is fingered note by note for guitar and re
       .evaluate((control) => getComputedStyle(control).position),
     'static',
   )
+  assert.deepEqual(errors, [])
+})
+
+test('M twice selects the measure on both staves, and the fingering panel then shows both hands', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'p', ']', 'm']) await page.keyboard.press(key)
+  const status = page.locator('.status')
+  assert.equal(await status.locator('.mode').textContent(), 'Measures')
+  assert.equal(await status.locator('.mode-detail').textContent(), '2 of 16')
+  const piano = page.getByRole('region', { name: 'Piano' })
+  const keys = () => piano.getByRole('img').getAttribute('aria-label')
+  assert.equal(await keys(), 'Keys D4 E4 F4 G4')
+  assert.equal(await page.locator('.overlay .measure').count(), 1)
+
+  await page.keyboard.press('m')
+  assert.equal(
+    await status.locator('.mode-detail').textContent(),
+    '2 of 16 · both staves',
+  )
+  // The left hand's B, D, and G with the right hand's notes, which the
+  // panel brings down beside them as it does any passage's.
+  assert.equal(await keys(), 'Keys B2 D3 E3 F3 G3')
+  assert.equal(await page.locator('.overlay .measure').count(), 2)
+  // No note is marked by itself: the measures are the selection.
+  assert.equal(await page.locator('.overlay .selected').count(), 0)
+
+  await page.keyboard.press('m')
+  assert.equal(await keys(), 'Keys D4 E4 F4 G4')
   assert.deepEqual(errors, [])
 })
 

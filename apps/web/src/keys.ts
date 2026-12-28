@@ -21,7 +21,9 @@ import { MODE_WORD, VIEW_ONLY } from './editor.ts'
 export type LiveKeys = { command: Command; keys: string[] }
 
 // Every key that is live where the editor is, with its command: the
-// mode's own before those of every mode.
+// mode's own before those of every mode. Commands that do one thing, as
+// going on a measure does with `]` in every mode and with `L` in
+// Measures, are one line under the first of them.
 export function keysIn(where: Where): LiveKeys[] {
   const live = COMMANDS.filter((command) => isOffered(command, where))
     .map((command) => ({
@@ -29,10 +31,17 @@ export function keysIn(where: Where): LiveKeys[] {
       keys: keysOf(command).filter((key) => commandOn(key, where) === command),
     }))
     .filter(({ keys }) => keys.length > 0)
-  return [
-    ...live.filter(({ command }) => isOwn(command)),
-    ...live.filter(({ command }) => !isOwn(command)),
-  ]
+  const lines = new Map<string, LiveKeys>()
+  for (const row of live.toSorted((a, b) => rank(a) - rank(b))) {
+    const line = lines.get(row.command.title)
+    if (line) line.keys.push(...row.keys)
+    else lines.set(row.command.title, row)
+  }
+  return [...lines.values()]
+}
+
+function rank({ command }: LiveKeys): number {
+  return isOwn(command) ? 0 : 1
 }
 
 // The key a hint names a command by: a single character before a longer

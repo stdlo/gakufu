@@ -41,10 +41,10 @@ import {
   apply,
   commit,
   display,
+  EVENT_PLACE,
   firstEvent,
   hasEvent,
   lastEventOf,
-  NORMAL,
   refuse,
   selected,
   single,
@@ -59,7 +59,14 @@ function editSelected(
   editor: Editor,
   edit: (score: Score, refs: EventRef[]) => Score,
 ): Editor {
-  const refs = selected(editor)
+  return editEvents(editor, selected(editor), edit)
+}
+
+function editEvents(
+  editor: Editor,
+  refs: EventRef[],
+  edit: (score: Score, refs: EventRef[]) => Score,
+): Editor {
   if (refs.length === 0) return editor
   const score = edit(editor.score, refs)
   const head = editor.selection?.head
@@ -69,14 +76,22 @@ function editSelected(
   })
 }
 
-// Each of these events once, in the order they are first named. They are all
-// of one voice.
+// Each of these events once, in the order they are first named.
 function distinct(refs: EventRef[]): EventRef[] {
   const seen = new Set<string>()
   return refs.filter((ref) => {
-    const key = `${ref.measure}:${ref.event}`
+    const key = EVENT_PLACE.map((field) => ref[field]).join(':')
     return !seen.has(key) && seen.add(key)
   })
+}
+
+// The selected events a voice at a time, each voice's in their order.
+function selectedByVoice(editor: Editor): EventRef[][] {
+  const voices = Map.groupBy(
+    selected(editor),
+    ({ part, staff, voice }) => `${part}:${staff}:${voice}`,
+  )
+  return [...voices.values()]
 }
 
 // Changes the pitch of the selected notes, and of the pieces each is
@@ -209,14 +224,27 @@ export function finger(editor: Editor, answer: string): Editor {
 }
 
 // Slurs the selection from its first event to its last; a single
-// selected event is slurred to the one after it.
+// selected event is slurred to the one after it. Measures selected on
+// several staves or with two voices get a slur in each voice that has
+// more than one event there.
 export function slur(editor: Editor): Editor {
-  const refs = selected(editor)
-  const first = refs[0]
-  const last =
-    refs.length > 1 ? refs.at(-1) : first && nextEvent(editor.score, first)
-  if (!first || !last) return editor
-  return commit(editor, toggleSlur(editor.score, first, last), {})
+  const voices = selectedByVoice(editor)
+  const [only] = voices
+  const first = only?.[0]
+  if (voices.length === 1 && only?.length === 1 && first) {
+    const next = nextEvent(editor.score, first)
+    return next
+      ? commit(editor, toggleSlur(editor.score, first, next), {})
+      : editor
+  }
+  const score = voices.reduce((slurred, refs) => {
+    const from = refs[0]
+    const to = refs.at(-1)
+    return from && to && refs.length > 1
+      ? toggleSlur(slurred, from, to)
+      : slurred
+  }, editor.score)
+  return commit(editor, score, {})
 }
 
 // Turns the selection into rests. In Notes mode it takes back the event
@@ -236,21 +264,31 @@ export function remove(editor: Editor): Editor {
   return editSelected(editor, deleteEvents)
 }
 
+// The events copying takes. Copied notes are pasted as one voice, so of
+// measures selected on several staves or with two voices they are those
+// of the voice the selection is in.
+function copiedEvents(editor: Editor): EventRef[] {
+  const head = editor.selection?.head
+  return selected(editor).filter(
+    (ref) => ref.staff === head?.staff && ref.voice === head.voice,
+  )
+}
+
 export function copy(editor: Editor): Editor {
   return {
     ...editor,
-    clipboard: selected(editor).map((ref) => eventAt(editor.score, ref)),
+    clipboard: copiedEvents(editor).map((ref) => eventAt(editor.score, ref)),
     copiedFrom: partAt(editor.score, partAtSelection(editor)).instrument,
   }
 }
 
+// Copies, and turns what was copied into rests. While viewing it only
+// copies.
 export function cut(editor: Editor): Editor {
-  // Out of Notes mode first, where delete takes back the note before the
-  // cursor instead of the selection. While viewing it only copies.
   const copied = copy(editor)
   return editor.mode.name === 'view'
     ? copied
-    : remove({ ...copied, mode: NORMAL })
+    : editEvents(copied, copiedEvents(editor), deleteEvents)
 }
 
 // Adds an empty measure before the selected one, or after it.
@@ -272,7 +310,7 @@ export function removeMeasures(editor: Editor): Editor {
   const refs = selected(editor)
   const first = refs[0]
   if (!first) return editor
-  const last = refs.at(-1)?.measure ?? first.measure
+  const last = Math.max(...refs.map(({ measure }) => measure))
   const score = deleteMeasures(
     editor.score,
     first.measure,

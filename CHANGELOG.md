@@ -86,3 +86,5 @@
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
 - `Y` redoes, as `U` undoes.
 - A click on another note while typing lyrics or a chord symbol moves the box there.
+- Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures.
+- Delete, the marks, a slur, and transposing act on both staves when measures are selected on both.

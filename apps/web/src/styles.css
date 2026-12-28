@@ -481,6 +481,10 @@ button[aria-pressed='true'] {
   .editor[data-mode='chords'] {
     --mode: oklch(from var(--accent) l c calc(h + 60));
   }
+
+  .editor[data-mode='measures'] {
+    --mode: oklch(from var(--accent) l c calc(h + 180));
+  }
 }
 
 .bar.edit {
@@ -666,6 +670,13 @@ button[aria-pressed='true'] {
 .editor[data-mode='view'] .selected {
   background: none;
   outline: 1px solid var(--mode);
+}
+
+/* In Measures, a box round each selected measure, barline to barline. */
+.overlay .measure {
+  background: color-mix(in srgb, var(--mode) 8%, transparent);
+  outline: 2px solid var(--mode);
+  border-radius: var(--round-small);
 }
 
 /* In Notes, a bar where the next note goes. */

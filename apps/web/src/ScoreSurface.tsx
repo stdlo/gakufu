@@ -6,6 +6,7 @@ import {
   select,
   selectMeasure,
   selected,
+  selectedMeasures,
   setVerse,
   toNormal,
   type Editor,
@@ -63,7 +64,18 @@ function drawOverlay(
   const marks: HTMLElement[] = []
   const head = editor.selection?.head
   let focus: HTMLElement | undefined
-  for (const ref of selected(editor)) {
+  // In Measures the selected measures are boxed whole, and in every other
+  // mode each selected note is marked.
+  for (const ref of selectedMeasures(editor)) {
+    const isHead = ref.staff === head?.staff && ref.measure === head.measure
+    const box = view.measureBox(ref, !isHead)
+    if (!box) continue
+    const mark = marker('measure', box, 2)
+    if (isHead) focus = mark
+    marks.push(mark)
+  }
+  const notes = editor.mode.name === 'measures' ? [] : selected(editor)
+  for (const ref of notes) {
     const isHead = ref.measure === head?.measure && ref.event === head.event
     const box = view.eventBox(ref, !isHead)
     if (!box) continue

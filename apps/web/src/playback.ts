@@ -31,7 +31,8 @@ export function isPlaying(): boolean {
 // Plays from the first selected note, or pauses. After a pause with nothing
 // changed, it carries on from where it stopped.
 export function togglePlayback(): void {
-  const { score, selection } = getEditor()
+  const editor = getEditor()
+  const { score, selection } = editor
   if (player.isPlaying) {
     player.pause()
     paused = { score, selection }
@@ -45,7 +46,7 @@ export function togglePlayback(): void {
   paused = undefined
   performance = performScore(score)
   player.load(performance)
-  const [first] = selected({ score, selection })
+  const [first] = selected(editor)
   const from = first && timeOfEvent(score, performance, first)
   void player.play(from ?? 0)
 }

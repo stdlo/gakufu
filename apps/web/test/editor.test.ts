@@ -41,6 +41,8 @@ import {
   redo,
   refuse,
   select,
+  selected,
+  selectedMeasures,
   selectMeasure,
   setEditing,
   setVoice,
@@ -414,7 +416,7 @@ test('each letter key runs what it stands for', () => {
       'Up a step',
       'Previous measure',
       'Next measure',
-      'Select this measure',
+      'Measures mode, where whole measures are selected',
       'Notes mode, where letters write notes: on or off',
       'Undo',
       'Lyrics mode, for the words under the notes',
@@ -578,9 +580,9 @@ test("a mode's keys are listed with its own first, each key once", () => {
 test('the key hints are made from the same commands as the keys', () => {
   assert.deepEqual(hintsIn({ mode: 'view' }), [
     'E edits',
+    'M selects the measure',
     '? every key',
     'H L go from note to note',
-    'M selects the measure',
     'J K change staff',
     'Space plays from the selected note',
   ])
@@ -1075,17 +1077,166 @@ test('a fingering system chosen while viewing moves no note and keeps undo whole
   ])
 })
 
-test('the measure key selects every note of the measure in its voice', () => {
+test('the measure key while viewing selects every note of the measure in its voice', () => {
   const typed = type(toggleNotes(blank()), 'G', 'A', 'B', 'C', 'D')
-  const editor = selectMeasure(select(typed, eventOf(0, 2)))
+  const viewing = select(setEditing(typed, false), eventOf(0, 2))
+  const editor = keyed(viewing, 'm')
   assert.deepEqual(editor.selection, {
     anchor: eventOf(0, 0),
     head: eventOf(0, 3),
   })
-  // Note entry writes at one place, so a wider selection leaves it.
-  assert.equal(editor.mode.name, 'normal')
+  assert.equal(editor.mode.name, 'view')
   const whole = selectMeasure(select(openScore(sopranoScore(1)), eventOf(0, 0)))
   assert.equal(whole.selection?.anchor, whole.selection?.head)
+})
+
+// Ode to Joy for piano, in Normal with the third note of its second
+// measure selected: four quarters in the right hand over a whole chord.
+function ode(): Editor {
+  const editing = setEditing(openScore(odeToJoy()), true)
+  return select(editing, eventOf(1, 2))
+}
+
+// The selected measures, each as its staff and its measure.
+function measuresOf(editor: Editor): string[] {
+  return selectedMeasures(editor).map(
+    ({ staff, measure }) => `staff ${staff}, measure ${measure}`,
+  )
+}
+
+test("M selects the measure on its staff, M again on both of a piano's staves, and a third M on one again", () => {
+  const once = keyed(ode(), 'm')
+  assert.deepEqual(once.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(measuresOf(once), ['staff 0, measure 1'])
+  assert.equal(selected(once).length, 4)
+  const twice = keyed(once, 'm')
+  assert.deepEqual(twice.mode, { name: 'measures', staves: 'part' })
+  assert.deepEqual(measuresOf(twice), [
+    'staff 0, measure 1',
+    'staff 1, measure 1',
+  ])
+  // The right hand's four quarters and the left hand's whole chord.
+  assert.deepEqual(
+    selected(twice).map(({ staff, event }) => `${staff}:${event}`),
+    ['0:0', '0:1', '0:2', '0:3', '1:0'],
+  )
+  const thrice = keyed(twice, 'm')
+  assert.deepEqual(thrice.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(measuresOf(thrice), ['staff 0, measure 1'])
+})
+
+test('M from Notes enters Measures too, and a part of one staff has no second staff to take', () => {
+  const once = keyed(blank(), 'n', 'g', 'a', 'm')
+  assert.deepEqual(once.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(measuresOf(once), ['staff 0, measure 0'])
+  const twice = keyed(once, 'm')
+  assert.deepEqual(twice.mode, { name: 'measures', staves: 'one' })
+  assert.equal(twice.notice, 'This part has one staff.')
+  assert.deepEqual(measuresOf(keyed(twice, 'm')), ['staff 0, measure 0'])
+})
+
+test('in Measures H and L go by measure, Shift selects more, and Escape goes back to Normal', () => {
+  const start = ode()
+  const on = keyed(start, 'm', 'l')
+  assert.deepEqual(measuresOf(on), ['staff 0, measure 2'])
+  assert.deepEqual(measuresOf(keyed(on, 'h', 'h')), ['staff 0, measure 0'])
+  const more = keyed(on, 'm', 'Shift+L', 'Shift+L')
+  assert.deepEqual(measuresOf(more), [
+    'staff 0, measure 2',
+    'staff 0, measure 3',
+    'staff 0, measure 4',
+    'staff 1, measure 2',
+    'staff 1, measure 3',
+    'staff 1, measure 4',
+  ])
+  assert.deepEqual(measuresOf(keyed(more, 'Shift+H')), [
+    'staff 0, measure 2',
+    'staff 0, measure 3',
+    'staff 1, measure 2',
+    'staff 1, measure 3',
+  ])
+  // The bracket keys go by measure in every mode, and here take it whole.
+  assert.deepEqual(measuresOf(keyed(on, ']')), ['staff 0, measure 3'])
+  const back = keyed(more, 'Escape')
+  assert.deepEqual(back.mode, { name: 'normal' })
+  assert.equal(back.score, start.score)
+})
+
+test('in Measures R puts repeat signs around the selected measures, and R again takes them off', () => {
+  const repeated = keyed(ode(), 'm', 'Shift+L', 'r')
+  const signs = (editor: Editor) =>
+    editor.score.measures
+      .slice(0, 4)
+      .map(({ repeatStart, repeatEnd }) => [repeatStart, repeatEnd])
+  assert.deepEqual(signs(repeated), [
+    [undefined, undefined],
+    [true, undefined],
+    [undefined, true],
+    [undefined, undefined],
+  ])
+  assert.deepEqual(signs(keyed(repeated, 'r')), signs(ode()))
+})
+
+test('in Measures 1 makes a first ending with its repeat sign and the second ending after it, and 2 a second ending', () => {
+  const endings = (editor: Editor) =>
+    editor.score.measures
+      .slice(0, 5)
+      .map(({ ending, repeatEnd }) => [ending?.join(), repeatEnd])
+  const first = keyed(ode(), 'm', 'Shift+L', '1')
+  assert.deepEqual(endings(first), [
+    [undefined, undefined],
+    ['1', undefined],
+    ['1', true],
+    ['2', undefined],
+    [undefined, undefined],
+  ])
+  assert.deepEqual(endings(keyed(first, '1')), endings(ode()))
+  const second = keyed(ode(), 'm', '2')
+  assert.deepEqual(endings(second)[1], ['2', undefined])
+  assert.deepEqual(endings(keyed(second, '2')), endings(ode()))
+})
+
+test('a length key is refused in Measures, with the modes where it is one', () => {
+  const start = ode()
+  const editor = keyed(start, 'm', '5')
+  assert.equal(editor.score, start.score)
+  assert.equal(
+    editor.notice,
+    'Not in Measures: 5 is “Length: quarter note” in Normal or Notes.',
+  )
+})
+
+test('delete and slur in Measures act on every selected staff, and U and Y work there', () => {
+  const both = keyed(ode(), 'm', 'm')
+  const emptied = keyed(both, 'Backspace')
+  const upper = { part: 0, staff: 0, measure: 1, voice: 0 }
+  const lower = { ...upper, staff: 1 }
+  const notesIn = (editor: Editor, voice: typeof upper) =>
+    voiceAt(editor.score, voice).events.map(({ notes }) => notes.length)
+  assert.deepEqual(notesIn(emptied, upper), [0, 0, 0, 0])
+  assert.deepEqual(notesIn(emptied, lower), [0])
+  assert.deepEqual(notesIn(keyed(emptied, 'u'), upper), [1, 1, 1, 1])
+  assert.equal(keyed(emptied, 'u', 'y').score, emptied.score)
+  // The right hand's four notes get the slur; one chord alone gets none.
+  const slurred = keyed(both, 's')
+  const marks = voiceAt(slurred.score, upper).events.map(
+    ({ slurStart, slurEnd }) => [slurStart, slurEnd],
+  )
+  assert.deepEqual(marks, [
+    [true, undefined],
+    [undefined, undefined],
+    [undefined, undefined],
+    [undefined, true],
+  ])
+  assert.equal(voiceAt(slurred.score, lower).events[0]?.slurStart, undefined)
+})
+
+test('copying measures selected on both staves takes the staff the selection is on', () => {
+  const copied = copy(keyed(ode(), 'm', 'm'))
+  assert.deepEqual(
+    copied.clipboard.map(({ notes }) => notes.map(({ step }) => step).join()),
+    ['G', 'F', 'E', 'D'],
+  )
 })
 
 test('a piano part made a recorder part reads the same, and undo brings the piano back', () => {

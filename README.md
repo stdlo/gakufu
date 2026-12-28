@@ -22,14 +22,15 @@ A score opens for viewing: nothing you press or click changes it. `E`, or the Ed
 On a phone or a tablet, a tap selects a note, a second tap its measure, and a finger drawn sideways a run of notes; up and down scrolls, and two fingers zoom. While editing, a bar under the score goes from note to note, moves the selected notes a step or an octave, and deletes. With "Write notes" on, it has the letters and a rest too, and a tap on the staff writes a note there, which the arrows put right if the finger missed. The editing bar slides sideways to its other tools, and the magnifying glass lists every command. The foot of Options says which build is running. Options and Transpose open as popovers, which Safari has from version 17, Chrome from 114, and Firefox from 125.
 
 - `N`, or `I`, turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, and the empty time around a note is filled with rests that show the beats, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, `O` turns stacking on, where the letters you type, the places you click, and the frets you pick stack into one chord, each above the last, until `L` or the right arrow goes on or note entry is left, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
-- The arrow keys go from note to note and move the selected notes a step in the key. The letters under the right hand do the same without leaving the home row: `H` and `L` go back and on, `J` and `K` go to the staff below and above at the same beat, and `Shift+J` and `Shift+K` move the notes down and up a step, so no plain letter changes the music. `Ctrl+Up` and `Ctrl+Down` move an octave; `Shift` with left or right, or with `H` or `L`, selects more; `[` and `]` go a measure back and on; `M`, or a double click on a note, selects the measure; `U` undoes and `Y` redoes, as `Ctrl+Z` and `Ctrl+Shift+Z` do; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
+- The arrow keys go from note to note and move the selected notes a step in the key. The letters under the right hand do the same without leaving the home row: `H` and `L` go back and on, `J` and `K` go to the staff below and above at the same beat, and `Shift+J` and `Shift+K` move the notes down and up a step, so no plain letter changes the music. `Ctrl+Up` and `Ctrl+Down` move an octave; `Shift` with left or right, or with `H` or `L`, selects more; `[` and `]` go a measure back and on; a double click on a note selects its measure; `U` undoes and `Y` redoes, as `Ctrl+Z` and `Ctrl+Shift+Z` do; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
+- `M` goes to Measures mode, with the measure the selection is in selected whole on its staff and boxed from barline to barline. `M` again takes it on both staves of a piano part, where the fingering panel shows both hands, and a third `M` on one staff again. There `H` and `L` go from measure to measure and `Shift` with them selects more, `R` puts repeat signs around the selected measures, `1` makes them a first ending, with the repeat sign after them and a second ending on the measure that follows, and `2` a second ending; each takes its signs off when pressed again. Delete, the marks, a slur, and transposing act on every note in the selected measures; copying takes the staff the selection is on. While viewing, `M` selects the notes of the measure.
 - `W` types lyrics, the words, under the selected note: a space goes to the next note, a hyphen carries the word on, `Down` starts the next verse, a click on another note moves the box there, and `Esc` or `Enter` keeps the word and leaves. A syllable held over notes that a slur or tie joins gets a line to the last of them, and the verses are numbered when there are several. `Q` types a chord symbol.
 - `?` lists the keys of the mode you are in, the mode's own first, and `Ctrl+K` every command with its keys and the mode it needs. A key that does nothing in a mode says so at the bottom, with the mode where it works. `Shift+T` shows and hides guitar tablature under the staff.
 - The Transpose button, while editing, moves the piece up or down a semitone, a tone, or an octave. Transposing by other distances, keys, times, clefs, tempo, repeats, endings, a pickup measure, and dynamics are commands in `Ctrl+K`. A tempo is counted in the beat of its measure: a dotted quarter in 6/8, a half note in 2/2. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
 - `Ctrl+K`, then "Finger for this note", asks which finger plays the selected note: 1 to 5 on a piano, and on a guitar the fretting finger, 0 for an open string to 4, a plucking finger's letter, `p`, `i`, `m`, or `a`, or both together as `2i`. A chord takes one for each note from the lowest, with spaces between, and `-` for a note with none; an empty answer clears them. A piano's numbers stand over the notes of the upper staff and under those of the lower, outside the staff and clear of stems, beams, and slurs, and a chord's are stacked with the lowest note's at the bottom. A triplet's number, or its bracket, goes outside its fingers. A guitar's fretting number stands left of its head and of any sharp or flat, those of notes a second apart moved up and down just enough to be read, and its plucking letters over the notes, or on the side an opened file prints them. With two voices on a staff, each voice's stand on its own side. A recorder part takes none: its fingerings are the chart under the notes.
 - `Ctrl+K`, then "Fermata: on or off", puts a fermata over the selected notes and rests, or under those of a lower voice, outside everything else there. A note tied over a barline has it on its last piece. Played, and in an exported MIDI file, it holds its note twice as long, which is what MuseScore does: the time passes at half speed until the next note or rest starts in any voice or staff, so the parts stay together.
 - `Space` plays from the selected note, and the Speed slider beside the play button slows it down or speeds it up. A recorder's notes are tongued, with a breath before the next, and notes under a slur are joined.
-- `P` opens the fingering panel beside the score. A guitar score says over its first line which capo and tuning it is for, if not the standard one. On such a score the panel shows the neck with each selected note's string and fret, and while editing a click on a string at a fret writes that note. Below it, the chord symbol at the selection, or the selected notes, are shown as guitar shapes, piano keys, and recorder fingerings, each of which can be heard or put into the score. It follows the music while it plays, and has its own box to look a chord up. `M` selects the whole measure, and several notes selected one after another are shown as a passage: as tablature for guitar, and as recorder fingerings in their order. A recorder's fingerings read each note from its own staff as that recorder's player would read the page: a soprano a plain treble staff an octave up, and a guitar's staff two.
+- `P` opens the fingering panel beside the score. A guitar score says over its first line which capo and tuning it is for, if not the standard one. On such a score the panel shows the neck with each selected note's string and fret, and while editing a click on a string at a fret writes that note. Below it, the chord symbol at the selection, or the selected notes, are shown as guitar shapes, piano keys, and recorder fingerings, each of which can be heard or put into the score. It follows the music while it plays, and has its own box to look a chord up. `M` while viewing selects the whole measure, and several notes selected one after another are shown as a passage: as tablature for guitar, and as recorder fingerings in their order. A recorder's fingerings read each note from its own staff as that recorder's player would read the page: a soprano a plain treble staff an octave up, and a guitar's staff two.
 - A new recorder score is for a soprano, whose music sounds an octave above where it is written: its clef carries a small 8, the notes play at the recorder's pitch, and the fingering panel fingers them as the page reads. `Ctrl+K`, then "Recorder: this part is for an alto", changes the part to an alto, which sounds as written: the page stays the same and the sound moves an octave. An imported part under a plain treble clef is kept at the pitch its file gives, and a soprano's fingerings read it an octave up, as a player would; "Recorder: this part is for a soprano" moves such a part up to where a soprano sounds. "Recorder fingering: German" and "baroque (English)" choose the fingerings the panel shows, and move no note.
 - `Ctrl+K`, then "Instrument: this part is for piano", recorder, or guitar, changes what a part is written for: the page reads the same, and the notes move to where that instrument sounds them. A piano part gives up its lower staff only when nothing is written on it, a part in the bass clef stays as it is, and the status line says how many notes the new instrument cannot play.
 - Options, the sliders button, holds how the app looks on this device: the style (a record label's look, or a plain one), theme, colour, paper, the size of the music, the size of the buttons, measure numbers, the small 8 on a guitar or recorder clef, and the key hints at the bottom. With a score open it also has three switches for what is shown under the staff.
@@ -62,7 +63,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `ArrowRight` or `L` | Next note |
 | `Shift+ArrowLeft` or `Shift+H` | Select back to the previous note |
 | `Shift+ArrowRight` or `Shift+L` | Select on to the next note |
-| `M` | Select this measure |
 | `Ctrl+ArrowLeft` or `[` | Previous measure |
 | `Ctrl+ArrowRight` or `]` | Next measure |
 | `Ctrl+Alt+1` | Voice 1 |
@@ -103,6 +103,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Shift+V` | Accent: on or off |
 | `Shift+N` | Tenuto: on or off |
 | `Shift+O` | Marcato: on or off |
+| `M` | Measures mode, where whole measures are selected |
 | `Backspace` | Delete |
 | `Ctrl+Z` or `U` | Undo |
 | `Ctrl+Shift+Z` or `Y` | Redo |
@@ -119,6 +120,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | Key | What it does |
 | --- | --- |
 | `E` | Edit the score |
+| `M` | Select this measure |
 
 #### Normal mode
 
@@ -178,6 +180,19 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Shift+Tab` | Keep the text and go to the note before |
 | `Backspace` | In an empty box, go back to the note before |
 | `Escape` or `Enter` | Keep the text and go back to Normal |
+
+#### Measures mode
+
+| Key | What it does |
+| --- | --- |
+| `M` | Both staves of the part, or one |
+| `ArrowLeft` or `H` | Previous measure |
+| `ArrowRight` or `L` | Next measure |
+| `Shift+ArrowLeft` or `Shift+H` | Select back to the previous measure |
+| `Shift+ArrowRight` or `Shift+L` | Select on to the next measure |
+| `R` | Repeat signs around the selected measures: on or off |
+| `1` | First ending on the selected measures, with its repeat sign and a second ending after it: on or off |
+| `2` | Second ending on the selected measures: on or off |
 
 ## Layout
 

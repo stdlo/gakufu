@@ -64,6 +64,13 @@ import {
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import {
+  enterMeasures,
+  firstEnding,
+  repeatMeasures,
+  secondEnding,
+  toggleStaves,
+} from './measures.ts'
+import {
   paste,
   setBase,
   tie,
@@ -416,11 +423,81 @@ export const COMMANDS: Command[] = [
     edit: (e) => move(e, 'right', true),
   },
   {
-    in: 'any',
+    in: 'view',
     title: 'Select this measure',
     key: 'M',
     hint: 'selects the measure',
     edit: selectMeasure,
+  },
+  {
+    id: 'measures',
+    title: 'Measures mode, where whole measures are selected',
+    key: 'M',
+    hint: 'measures',
+    edit: enterMeasures,
+  },
+  {
+    id: 'staves',
+    in: 'measures',
+    title: 'Both staves of the part, or one',
+    key: 'M',
+    hint: 'both staves, or one',
+    edit: toggleStaves,
+  },
+  {
+    id: 'previousMeasure',
+    in: 'measures',
+    title: 'Previous measure',
+    key: 'ArrowLeft',
+    alsoKey: 'H',
+    hint: 'go from measure to measure',
+    edit: (e) => moveMeasure(e, -1),
+  },
+  {
+    id: 'nextMeasure',
+    in: 'measures',
+    title: 'Next measure',
+    key: 'ArrowRight',
+    alsoKey: 'L',
+    hint: 'go from measure to measure',
+    edit: (e) => moveMeasure(e, 1),
+  },
+  {
+    in: 'measures',
+    title: 'Select back to the previous measure',
+    key: 'Shift+ArrowLeft',
+    alsoKey: 'Shift+H',
+    edit: (e) => moveMeasure(e, -1, true),
+  },
+  {
+    in: 'measures',
+    title: 'Select on to the next measure',
+    key: 'Shift+ArrowRight',
+    alsoKey: 'Shift+L',
+    edit: (e) => moveMeasure(e, 1, true),
+  },
+  {
+    in: 'measures',
+    title: 'Repeat signs around the selected measures: on or off',
+    key: 'R',
+    hint: 'repeat signs',
+    edit: repeatMeasures,
+  },
+  {
+    in: 'measures',
+    title:
+      'First ending on the selected measures, with its repeat sign and ' +
+      'a second ending after it: on or off',
+    key: '1',
+    hint: 'a first ending',
+    edit: firstEnding,
+  },
+  {
+    in: 'measures',
+    title: 'Second ending on the selected measures: on or off',
+    key: '2',
+    hint: 'a second ending',
+    edit: secondEnding,
   },
   {
     in: 'any',

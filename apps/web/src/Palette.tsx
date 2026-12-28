@@ -112,7 +112,7 @@ export function Palette(props: {
       <ul id="palette-list" role="listbox">
         {found.map((row, position) => (
           <li
-            key={row.command.title}
+            key={`${row.command.title} ${row.keys.join()}`}
             id={`command-${position}`}
             role="option"
             aria-selected={row === chosen}
