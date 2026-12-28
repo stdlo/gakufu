@@ -1,0 +1,67 @@
+// The tuplets of a voice, and how they are drawn.
+
+import { durationTicks, type Event, type Side } from '@gakufu/core'
+import { Tuplet, type Note } from 'vexflow/bravura'
+
+// A tuplet's events in their voice, from one index up to another.
+export type TupletRun = {
+  from: number
+  to: number
+  actual: number
+  normal: number
+}
+
+// The tuplet groups of a voice: each run of events in one tuplet, closed
+// as soon as it adds up to a whole number of its plain note values.
+export function tupletRuns(events: Event[]): TupletRun[] {
+  const runs: TupletRun[] = []
+  let open: (TupletRun & { ticks: number; smallest: number }) | undefined
+  events.forEach((event, index) => {
+    const tuplet = event.duration.tuplet
+    if (
+      open &&
+      (!tuplet ||
+        tuplet.actual !== open.actual ||
+        tuplet.normal !== open.normal)
+    ) {
+      runs.push(open)
+      open = undefined
+    }
+    if (!tuplet) return
+    const plain = durationTicks({ base: event.duration.base, dots: 0 })
+    open ??= { from: index, to: index, ...tuplet, ticks: 0, smallest: plain }
+    open.to = index + 1
+    open.ticks += durationTicks(event.duration)
+    open.smallest = Math.min(open.smallest, plain)
+    if (open.ticks % (open.normal * open.smallest) === 0) {
+      runs.push(open)
+      open = undefined
+    }
+  })
+  if (open) runs.push(open)
+  return runs
+}
+
+// A tuplet's number, with its bracket when no beam joins its notes. VexFlow
+// places it by its notes' stems, and knows nothing of the marks drawn there.
+export class StaffTuplet extends Tuplet {
+  // The side of its staff it stands on.
+  getSide(): Side {
+    return this.options.location === Tuplet.LOCATION_TOP ? 'above' : 'below'
+  }
+
+  // Moves it down the page, or up by less than nothing.
+  moveBy(distance: number): void {
+    this.options.yOffset += distance
+  }
+}
+
+export function tuplets(notes: Note[], runs: TupletRun[]): StaffTuplet[] {
+  return runs.map(
+    (run) =>
+      new StaffTuplet(notes.slice(run.from, run.to), {
+        numNotes: run.actual,
+        notesOccupied: run.normal,
+      }),
+  )
+}

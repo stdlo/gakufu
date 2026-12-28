@@ -8,16 +8,19 @@ import {
   durationTicks,
   fermataSide,
   fingerSide,
+  MAX_VOICES,
   midiNumber,
   pluckSide,
   staffLine,
   TICKS_PER_QUARTER,
+  voicesIn,
   type Clef,
   type Event,
   type Instrument,
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
+import { tupletRuns } from './tuplets.ts'
 
 // How far a stem reaches from its note's head, in spaces.
 const STEM = 3.5
@@ -34,6 +37,8 @@ export const FINGER_HEIGHT = 1
 export const PLUCK_HEIGHT = 1.3
 export const FERMATA_HEIGHT = 1.5
 export const MARK_GAP = 0.5
+// The room a tuplet's number takes, with its bracket.
+const TUPLET_HEIGHT = 1.7
 // The most a beam lengthens a stem, an articulation takes, and a slur
 // rises over the notes under it, in spaces.
 const BEAM_SLACK = 1.5
@@ -100,7 +105,7 @@ function linesOf({ event, clef }: Placed): number[] {
 }
 
 function isBeamed({ duration }: Event): boolean {
-  return durationTicks(duration) < TICKS_PER_QUARTER
+  return durationTicks({ base: duration.base, dots: 0 }) < TICKS_PER_QUARTER
 }
 
 // Whether a note's stem may point to a side. Which way a beam turns its
@@ -170,35 +175,104 @@ function slurReach(span: Placed[], side: Side): number {
   return Math.max(...span.map((placed) => reachOf(placed, side))) + SLUR_ROOM
 }
 
-// How far the marks of a staff's notes may reach over and under it on one
+// The room marks take one outside the other, each with its gap.
+function stackHeight(marks: { kind: MarkKind }[]): number {
+  return marks.reduce(
+    (height, { kind }) => height + MARK_GAP + MARK_HEIGHT[kind],
+    0,
+  )
+}
+
+// Whether a tuplet has its bracket on a side: always over the notes, and only
+// when no beam joins them all.
+function hasBracket(tuplet: Placed[], side: Side): boolean {
+  return side === 'above' && !tuplet.every(({ event }) => isBeamed(event))
+}
+
+// Whether a tuplet's number may stand on a side. Beamed notes have it by their
+// stems.
+function mayHoldTuplet(tuplet: Placed[], side: Side): boolean {
+  return (
+    hasBracket(tuplet, side) ||
+    tuplet.some((placed) => isBeamed(placed.event) && mayPointTo(placed, side))
+  )
+}
+
+// The notes and rests of one voice of a staff across a system, and the
+// tuplets among them.
+function eventsOf(
+  measures: StaffMeasure[],
+  place: Omit<MarkPlace, 'voices'>,
+): { events: Placed[]; tuplets: Placed[][] } {
+  const inMeasures = measures.map((measure) => {
+    const at = { ...place, voices: voicesIn(measure) }
+    const written = measure.voices[place.voice]?.events ?? []
+    const events = written.map((event) => ({ event, clef: measure.clef, at }))
+    const tuplets = tupletRuns(written).map(({ from, to }) =>
+      events.slice(from, to),
+    )
+    return { events, tuplets }
+  })
+  return {
+    events: inMeasures.flatMap(({ events }) => events),
+    tuplets: inMeasures.flatMap(({ tuplets }) => tuplets),
+  }
+}
+
+// How far the marks and tuplets of one voice may reach on a side.
+function voiceReach(
+  { events, tuplets }: { events: Placed[]; tuplets: Placed[][] },
+  side: Side,
+): number {
+  const spans = slurSpans(events)
+  const marks = (placed: Placed) => marksOn(placed.event, side, placed.at)
+  const isHeld = (placed: Placed) =>
+    marks(placed).some(({ kind }) => kind === 'fermata')
+  const pastFingers = (placed: Placed) => {
+    const slurs = spans
+      .filter((span) => span.includes(placed))
+      .map((span) => slurReach(span, side))
+    const fingers = marks(placed).filter(({ kind }) => kind !== 'fermata')
+    return Math.max(reachOf(placed, side), ...slurs) + stackHeight(fingers)
+  }
+  // A tuplet's number stands out past the fingers of all its notes.
+  const around = tuplets
+    .filter((tuplet) => mayHoldTuplet(tuplet, side))
+    .map((tuplet) => ({
+      tuplet,
+      reach: Math.max(...tuplet.map(pastFingers)) + MARK_GAP + TUPLET_HEIGHT,
+    }))
+  const reaches = events.map((placed, index) => {
+    if (marks(placed).length === 0) return 0
+    const own = around.find(({ tuplet }) => tuplet.includes(placed))
+    const from = own?.reach ?? pastFingers(placed)
+    if (!isHeld(placed)) return from
+    // Where notes stand close, a fermata reaches over the ones beside its own,
+    // and those of two in a row take turns to stand farther out.
+    const beside = events.filter((_, other) => Math.abs(other - index) === 1)
+    return (
+      Math.max(from, ...beside.map(pastFingers)) +
+      (beside.some(isHeld) ? 2 : 1) * (MARK_GAP + FERMATA_HEIGHT)
+    )
+  })
+  // The side of a number by a beam is not known yet. With no marks by its
+  // notes, it stands in the room every staff has.
+  const brackets = around
+    .filter(({ tuplet }) => hasBracket(tuplet, side))
+    .map(({ reach }) => reach)
+  return Math.max(0, ...reaches, ...brackets)
+}
+
+// How far the marks and tuplets of a staff may reach over and under it on one
 // system, in spaces out from its top and bottom lines.
 export function marksReach(
   measures: StaffMeasure[],
   place: Pick<MarkPlace, 'instrument' | 'staff'>,
 ): Record<Side, number> {
-  const reach = { above: 0, below: 0 }
-  for (let voice = 0; voice < 2; voice += 1) {
-    const events = measures.flatMap(({ clef, voices }) => {
-      const sounding = voices.filter((one) => one.events.length > 0).length
-      const at = { ...place, voice, voices: sounding }
-      return (voices[voice]?.events ?? []).map((event) => ({ event, clef, at }))
-    })
-    const spans = slurSpans(events)
-    for (const side of ['above', 'below'] as const) {
-      for (const placed of events) {
-        const marks = marksOn(placed.event, side, placed.at)
-        if (marks.length === 0) continue
-        const stack = marks.reduce(
-          (height, { kind }) => height + MARK_GAP + MARK_HEIGHT[kind],
-          0,
-        )
-        const slurs = spans
-          .filter((span) => span.includes(placed))
-          .map((span) => slurReach(span, side))
-        const from = Math.max(reachOf(placed, side), ...slurs)
-        reach[side] = Math.max(reach[side], from + stack)
-      }
-    }
-  }
-  return reach
+  const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
+    eventsOf(measures, { ...place, voice }),
+  )
+  const reach = (side: Side) =>
+    Math.max(...voices.map((voice) => voiceReach(voice, side)))
+  return { above: reach('above'), below: reach('below') }
 }

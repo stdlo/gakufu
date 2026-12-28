@@ -79,3 +79,4 @@
 - The small crosses in the corners of the library and the page are gone.
 - Finger numbers on a piano's notes, and a guitar's fretting numbers and plucking letters p, i, m, and a: typed with "Finger for this note", kept from an opened MusicXML or MuseScore file, written to MusicXML, and drawn clear of the notes, the slurs, and the rows under the staff.
 - Fermatas over a note or rest, or under a lower voice's: set with "Fermata: on or off", kept from an opened MusicXML or MuseScore file, written to MusicXML, and held when the score plays and in an exported MIDI file, where the time under one passes at half speed for every voice and staff alike.
+- A triplet's number over high notes at the top of the page is no longer cut off.

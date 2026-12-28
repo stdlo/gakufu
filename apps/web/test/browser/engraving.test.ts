@@ -91,13 +91,18 @@ const ALTERS: Record<string, Alter> = { b: -1, '': 0, '#': 1 }
 
 // 'C#4+E4/q.' is a dotted quarter chord and 'r/h' a half rest. '~' after
 // one ties it on, '(' before it starts a slur, and ')' after it ends one.
+// 'C4/e3' is an eighth of a triplet.
 function event(token: string): Event {
   const [names = '', length = ''] = token.replaceAll(/[()~]/g, '').split('/')
   const base = BASES[length[0] ?? '']
   if (!base) throw new RangeError(`${token} has no length`)
   const isTied = token.includes('~')
   return {
-    duration: { base, dots: length.endsWith('.') ? 1 : 0 },
+    duration: {
+      base,
+      dots: length.endsWith('.') ? 1 : 0,
+      ...(length.endsWith('3') ? { tuplet: { actual: 3, normal: 2 } } : {}),
+    },
     notes:
       names === 'r'
         ? []
@@ -788,6 +793,7 @@ function fingered(
 }
 
 const UPPER = { part: 0, staff: 0, measure: 0, voice: 0 }
+const UPPER_FIRST = { ...UPPER, event: 0 }
 const LOWER = { part: 0, staff: 1, measure: 0, voice: 0 }
 const SECOND_VOICE = { part: 0, staff: 0, measure: 0, voice: 1 }
 
@@ -809,6 +815,7 @@ const FERMATA_HEIGHT = 15
 const FERMATA_OVER = 'e4c0'
 const FORTE = 'e522'
 const FERMATA_UNDER = 'e4c1'
+const TUPLET_THREE = 'e883'
 
 test("a five-finger scale has each hand's numbers outside its staff, over the right hand's notes and under the left's", async () => {
   const scale = written(
@@ -1128,4 +1135,174 @@ test("a guitar's lower voice has its plucking fingers and fermata over its tabla
   for (const { y } of letters) assert.ok(y > staff.bottom)
   assert.ok(fermata.y > held.y - NUMBER_HEIGHT)
   assert.ok(fermata.y + FERMATA_HEIGHT < tablature.top)
+})
+
+// A tuplet's number, and the lines of its bracket: each half of it, then the
+// legs at its ends.
+function tupletOf(system: Mark[]): { number: Mark; bracket: Mark[] } {
+  const marks = marksIn(system, 'tuplet')
+  const number = marks.find(({ text }) => text === TUPLET_THREE)
+  assert.ok(number)
+  return { number, bracket: marks.filter(({ text }) => text === '') }
+}
+
+test("a right hand's triplet has its fingers next to the beam and its number over them", async () => {
+  const triplet = written([['E4/e3 F4/e3 G4/e3 r/q r/h'], ['r/w']], {
+    instrument: 'piano',
+  })
+  const [system = []] = await draw(
+    fingered(triplet, UPPER, [['1'], ['2'], ['3']]),
+  )
+  const fingers = marksIn(system, 'finger')
+  const { number, bracket } = tupletOf(system)
+  const [upper] = staffLines(system).map(edgesOf)
+  assert.ok(upper)
+  assert.deepEqual(bracket, [])
+  // The beam ends half a space over the staff, and the fingers stand half a
+  // space over that, in a line.
+  assert.deepEqual(
+    fingers.map(({ text, y }) => [text, upper.top - Math.round(y)]),
+    [
+      ['1', 10],
+      ['2', 10],
+      ['3', 10],
+    ],
+  )
+  // A finger's number is a space high, and the triplet's stands half a space
+  // over it.
+  assert.equal(upper.top - Math.round(number.y), 26)
+})
+
+test("a left hand's triplet has its fingers next to the beam and its number under them", async () => {
+  const triplet = written([['r/w'], ['F3/e3 G3/e3 A3/e3 r/q r/h']], {
+    instrument: 'piano',
+  })
+  const [system = []] = await draw(
+    fingered(triplet, LOWER, [['3'], ['2'], ['1']]),
+  )
+  const fingers = marksIn(system, 'finger')
+  const { number } = tupletOf(system)
+  const [, lower] = staffLines(system).map(edgesOf)
+  assert.ok(lower)
+  assert.deepEqual(
+    fingers.map(({ text, y }) => [text, Math.round(y) - lower.bottom]),
+    [
+      ['3', 20],
+      ['2', 20],
+      ['1', 20],
+    ],
+  )
+  // The triplet's number is a space and a half high over its y.
+  assert.equal(Math.round(number.y) - lower.bottom, 40)
+})
+
+test("a second voice's triplet has its fingers and its number under the staff", async () => {
+  const two = written([['C5/w | C4/e3 D4/e3 E4/e3 r/q r/h'], ['r/w']], {
+    instrument: 'piano',
+  })
+  const [system = []] = await draw(
+    fingered(two, SECOND_VOICE, [['1'], ['2'], ['3']]),
+  )
+  const fingers = marksIn(system, 'finger')
+  const { number } = tupletOf(system)
+  const [upper] = staffLines(system).map(edgesOf)
+  assert.ok(upper)
+  // The stems go down from middle C, a space under the staff.
+  assert.deepEqual(
+    fingers.map(({ text, y }) => [text, Math.round(y) - upper.bottom]),
+    [
+      ['1', 60],
+      ['2', 60],
+      ['3', 60],
+    ],
+  )
+  assert.equal(Math.round(number.y) - upper.bottom, 80)
+})
+
+test("a quarter triplet's bracket goes over its fingers, and a fermata over the bracket", async () => {
+  const triplet = written([['E4/q3 F4/q3 G4/q3 r/h'], ['r/w']], {
+    instrument: 'piano',
+  })
+  const score = fingered(triplet, UPPER, [['1'], ['2'], ['3']])
+  const [system = []] = await draw(score)
+  const [upper] = staffLines(system).map(edgesOf)
+  assert.ok(upper)
+  const fingers = marksIn(system, 'finger')
+  // A number is half a space over the staff, or over the stem of the G.
+  assert.deepEqual(
+    fingers.map(({ y }) => upper.top - y),
+    [5, 5, 10],
+  )
+  // The bracket's legs are a space long, and end half a space over the
+  // highest finger's head.
+  const { bracket } = tupletOf(system)
+  assert.deepEqual(
+    bracket.map(({ y, height }) => [upper.top - y, height]),
+    [
+      [35, 1],
+      [35, 1],
+      [35, 10],
+      [35, 10],
+    ],
+  )
+  const over = async (held: Score) => {
+    const [drawn = []] = await draw(
+      toggleFermata(held, [{ ...UPPER, event: 1 }]),
+    )
+    const [fermata] = marksIn(drawn, 'fermata')
+    const [line] = tupletOf(drawn).bracket
+    const [staff] = staffLines(drawn).map(edgesOf)
+    assert.ok(fermata && line && staff)
+    return {
+      bracket: staff.top - line.y,
+      fermata: staff.top - Math.round(fermata.y),
+    }
+  }
+  // The number in the middle of the bracket rises nine over its line, and the
+  // fermata stands half a space over that.
+  assert.deepEqual(await over(score), { bracket: 35, fermata: 49 })
+  // With no fingers the bracket is a space and a half over the staff.
+  assert.deepEqual(await over(triplet), { bracket: 15, fermata: 29 })
+})
+
+test('fermatas on short notes in a row never touch, nor the number of their triplet', async () => {
+  const triplet = written([['E4/e3 F4/e3 E4/e3 r/q r/h'], ['r/w']], {
+    instrument: 'piano',
+  })
+  const [system = []] = await draw(
+    toggleFermata(
+      triplet,
+      [0, 1, 2].map((event) => ({ ...UPPER, event })),
+    ),
+  )
+  const [upper] = staffLines(system).map(edgesOf)
+  const fermatas = marksIn(system, 'fermata')
+  const [first, second] = fermatas
+  assert.ok(upper && first && second)
+  // The notes are as far apart as a fermata is wide, so side by side they
+  // would touch.
+  assert.ok(second.x - first.x < FERMATA_WIDTH + 2)
+  // The first is over the beam, the second over the triplet's number, and the
+  // third, which reaches over the number too, over the second.
+  assert.deepEqual(
+    fermatas.map(({ y }) => upper.top - Math.round(y)),
+    [5, 29, 49],
+  )
+})
+
+test('a fermata over a tied note stands over the tie', async () => {
+  const held = async (note: string) => {
+    const [system = []] = await draw(
+      toggleFermata(written([[`${note} A5/q r/h`]]), [UPPER_FIRST]),
+    )
+    const [staff] = staffLines(system).map(edgesOf)
+    const [fermata] = marksIn(system, 'fermata')
+    assert.ok(staff && fermata)
+    return staff.top - Math.round(fermata.y)
+  }
+  // The A stands a space over the staff, and its head half a space more. The
+  // tie starts beside the head and rises over it, where a wide fermata meets
+  // it.
+  assert.equal(await held('A5/q'), 20)
+  assert.equal(await held('A5/q~'), 28)
 })

@@ -3,11 +3,11 @@
 // are built afresh for every measuring and every drawing.
 
 import {
-  durationTicks,
   measureMetaAt,
   midiNumber,
   staffMeasureAt,
   tabPositions,
+  voicesIn,
   type Clef,
   type DurationBase,
   type Event,
@@ -31,7 +31,6 @@ import {
   TabNote,
   TextDynamics,
   TextNote,
-  Tuplet,
   Voice,
   type Note,
 } from 'vexflow/bravura'
@@ -42,6 +41,12 @@ import { widthUnder } from './learnerRows.ts'
 import { FINGER_SIZE } from './markRoom.ts'
 import type { Syllable } from './lyrics.ts'
 import { partOf, tabTuning, type StaffSlot } from './staff.ts'
+import {
+  tupletRuns,
+  tuplets,
+  type StaffTuplet,
+  type TupletRun,
+} from './tuplets.ts'
 import { underNotes, type UnderNote } from './underNotes.ts'
 
 const DURATION = {
@@ -150,56 +155,13 @@ export type EngravedStaff = {
   syllables: Syllable[][][]
   under: UnderNote[]
   beams: Beam[]
-  tuplets: Tuplet[]
+  tuplets: StaffTuplet[]
   isMeasureRest: boolean
 }
 
 // VexFlow breaks beams at every stretch of this length, longer than any
 // measure's run of notes: where beams break is decided in `beams.ts`.
 const ONE_BEAM = new Fraction(1000, 1)
-
-type Run = { from: number; to: number; actual: number; normal: number }
-
-// The tuplet groups of a voice: each run of events in one tuplet, closed
-// as soon as it adds up to a whole number of its plain note values.
-function tupletRuns(events: Event[]): Run[] {
-  const runs: Run[] = []
-  let open: (Run & { ticks: number; smallest: number }) | undefined
-  events.forEach((event, index) => {
-    const tuplet = event.duration.tuplet
-    if (
-      open &&
-      (!tuplet ||
-        tuplet.actual !== open.actual ||
-        tuplet.normal !== open.normal)
-    ) {
-      runs.push(open)
-      open = undefined
-    }
-    if (!tuplet) return
-    const plain = durationTicks({ base: event.duration.base, dots: 0 })
-    open ??= { from: index, to: index, ...tuplet, ticks: 0, smallest: plain }
-    open.to = index + 1
-    open.ticks += durationTicks(event.duration)
-    open.smallest = Math.min(open.smallest, plain)
-    if (open.ticks % (open.normal * open.smallest) === 0) {
-      runs.push(open)
-      open = undefined
-    }
-  })
-  if (open) runs.push(open)
-  return runs
-}
-
-function tuplets(notes: Note[], runs: Run[]): Tuplet[] {
-  return runs.map(
-    (run) =>
-      new Tuplet(notes.slice(run.from, run.to), {
-        numNotes: run.actual,
-        notesOccupied: run.normal,
-      }),
-  )
-}
 
 function softVoice(meta: MeasureMeta, notes: Note[]): Voice {
   return new Voice({
@@ -306,7 +268,7 @@ function measureRest(clef: Clef): StaveNote {
 function tabVoice(
   meta: MeasureMeta,
   voice: ScoreVoice,
-  runs: Run[],
+  runs: TupletRun[],
   tuning: number[],
   capo: number | undefined,
 ): Voice {
@@ -327,7 +289,7 @@ function tabVoice(
 function roomVoice(
   meta: MeasureMeta,
   events: Event[],
-  runs: Run[],
+  runs: TupletRun[],
   under: UnderNote[],
 ): Voice {
   const notes = events.map((event, index) => {
@@ -470,7 +432,7 @@ export function engraveStaff(
     })
     return engraved
   }
-  const sounding = measure.voices.filter((v) => v.events.length > 0).length
+  const sounding = voicesIn(measure)
   const accidentals = accidentalsOf(score, slot, index, meta.key)
   measure.voices.forEach((scoreVoice, voiceIndex) => {
     const { events } = scoreVoice

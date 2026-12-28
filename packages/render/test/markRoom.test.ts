@@ -87,6 +87,46 @@ test('a staff with no marks is given no room for them, and each mark adds its ow
   })
 })
 
+test('a tuplet has room outside the fingers of its notes, and a fermata outside the tuplet', () => {
+  const triplet = {
+    base: 'quarter',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  } as const
+  const plain: Event = { duration: triplet, notes: [note('B', 4, {})] }
+  const fingered = { ...plain, notes: [note('B', 4, { finger: 3 })] }
+  // The stem ends a space and a half out of the staff. Then half a space and
+  // the bracket with the tuplet's number, 1.7 high.
+  assert.equal(reach([plain, plain, plain]).above, 3.7)
+  // A finger's number takes a space and a half more.
+  assert.equal(reach([fingered, plain, plain]).above, 5.2)
+  // And half a space and a fermata, over a note with no finger too.
+  assert.equal(reach([fingered, plain, { ...plain, fermata: true }]).above, 7.2)
+})
+
+test('a triplet under a beam takes no room of its own where no mark stands by its notes', () => {
+  const eighth = {
+    base: 'eighth',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  } as const
+  const plain: Event = { duration: eighth, notes: [note('E', 4, {})] }
+  assert.deepEqual(reach([plain, plain, plain]), { above: 0, below: 0 })
+})
+
+test('fermatas on short notes in a row have room to stand one outside the other', () => {
+  const eighth = { base: 'eighth', dots: 0 } as const
+  const held: Event = {
+    duration: eighth,
+    notes: [note('E', 4, {})],
+    fermata: true,
+  }
+  // The stem goes up, under a beam as much as five spaces from the bottom line:
+  // a space out of the staff. Then half a space and a fermata.
+  assert.equal(reach([held]).above, 3)
+  assert.equal(reach([held, held]).above, 5)
+})
+
 test('a mark under a slur that may lie on its side is given room past the slur', () => {
   const fingered = (
     step: Note['step'],

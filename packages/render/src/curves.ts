@@ -94,13 +94,14 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
 // The ties of one part across a system that starts at measure `first`.
 // `notes` holds the drawn notes of each of its measures: each staff, each
 // voice, each event. A tie that leaves or enters the system is drawn to its
-// edge.
+// edge. Gives back where they run.
 export function drawTies(
   ctx: RenderContext,
   part: Part,
   first: number,
   notes: StaveNote[][][][],
-): void {
+): BoundingBox[] {
+  const parts: BoundingBox[] = []
   // The drawn note at a place, and which of its heads the place is.
   const headAt = (offset: number, place: NotePlace | undefined) => {
     if (!place) return undefined
@@ -117,14 +118,15 @@ export function drawTies(
       const end = headAt(offset + (to?.isInNext ? 1 : 0), to)
       const leaves = start && !end && offset === notes.length - 1
       if (!end && !leaves) continue
-      new StaveTie({
+      const tie = new StaveTie({
         firstNote: start?.note ?? null,
         lastNote: end?.note ?? null,
         firstIndexes: [start?.head ?? end?.head ?? 0],
         lastIndexes: [end?.head ?? start?.head ?? 0],
-      })
-        .setContext(ctx)
-        .draw()
+      }).setContext(ctx)
+      tie.draw()
+      parts.push(...tie.getRouteParts())
     }
   }
+  return parts
 }

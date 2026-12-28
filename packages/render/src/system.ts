@@ -1,7 +1,12 @@
 // One system: a line of measures across every staff of the score, laid
 // out, drawn, and measured so clicks and cursors can be placed on it.
 
-import { MAX_VOICES, type Score, type StaffMeasure } from '@gakufu/core'
+import {
+  MAX_VOICES,
+  voicesIn,
+  type Score,
+  type StaffMeasure,
+} from '@gakufu/core'
 import {
   Barline,
   Element,
@@ -49,6 +54,7 @@ import {
   warningStave,
   type PartStaves,
 } from './stave.ts'
+import type { StaffTuplet } from './tuplets.ts'
 
 const STAFF_HEIGHT = 4 * SPACE
 const TAB_GAP = 3 * SPACE
@@ -251,8 +257,10 @@ export function drawSystem(
   const sung: Sung[][] = slots.map(() => [])
   // For each staff, what stands under its notes across the system.
   const placed: PlacedUnder[][] = slots.map(() => [])
-  // For each staff, its notes and rests across the system, for their marks.
+  // For each staff, its notes and rests across the system, for their marks,
+  // and the tuplets those stand among.
   const marked: Marked[][] = slots.map(() => [])
+  const tuplets: StaffTuplet[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
     const index = plan.first + offset
@@ -319,7 +327,6 @@ export function drawSystem(
     for (const voice of voices) voice.draw(ctx)
     for (const { engraved } of drawn) {
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
-      for (const tuplet of engraved.tuplets) tuplet.setContext(ctx).draw()
     }
     connect(ctx, parts, score, index, offset === 0)
     drawn.forEach(({ stave }, k) => {
@@ -343,6 +350,7 @@ export function drawSystem(
     })
     notes.push(drawn.map(({ engraved }) => engraved.notes))
     drawn.forEach(({ engraved, stave, measure }, k) => {
+      tuplets[k]?.push(...engraved.tuplets)
       for (const syllable of engraved.syllables.flat(2)) {
         sung[k]?.push({ ...syllable, stave })
       }
@@ -351,14 +359,16 @@ export function drawSystem(
         if (note) placed[k]?.push({ under, x: eventGeometry(note).x })
       }
       const slot = slots[k]
-      const voices = measure.voices.filter((v) => v.events.length > 0).length
+      const voices = voicesIn(measure)
       measure.voices.forEach((voice, v) => {
+        const held = voice.events.findIndex(({ fermata }) => fermata)
         voice.events.forEach((event, e) => {
           const syllables = engraved.syllables[v]?.[e] ?? []
           const note = engraved.notes[v]?.[e]
           played[k]?.[v]?.push({ event, note, stave, syllables })
-          // A measure drawn as one rest shows the marks of its rests there.
-          const shown = note ?? engraved.measureRest
+          // A measure drawn as one rest shows the fermata of its rests there,
+          // once.
+          const shown = note ?? (e === held ? engraved.measureRest : undefined)
           if (!shown || !slot) return
           const { instrument } = partOf(score, slot)
           const { staff } = slot
@@ -395,15 +405,18 @@ export function drawSystem(
     if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
-  played.forEach((voices, k) => {
-    const slurs = voices.flatMap((events) => drawSlurs(ctx, events))
-    drawMarks(ctx, marked[k] ?? [], slurs)
-  })
-  score.parts.forEach((part, partIndex) => {
+  const slurs = played.map((voices) =>
+    voices.flatMap((events) => drawSlurs(ctx, events)),
+  )
+  const ties = score.parts.map((part, partIndex) => {
     const own = notes.map((staves) =>
       staves.filter((_, k) => slots[k]?.part === partIndex),
     )
-    drawTies(ctx, part, plan.first, own)
+    return drawTies(ctx, part, plan.first, own)
+  })
+  slots.forEach(({ part }, k) => {
+    const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
+    drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
   })
   return geometry
 }

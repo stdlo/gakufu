@@ -1,16 +1,16 @@
 // What is printed over or under a note besides its articulations: a
-// keyboard player's finger numbers, a guitarist's plucking fingers, and
-// fermatas. They are placed once the notes, beams, and slurs have theirs,
-// so each stands clear of them.
+// keyboard player's finger numbers, a guitarist's plucking fingers, tuplets,
+// and fermatas. They are placed once the notes, beams, slurs, and ties have
+// theirs, so each stands clear of them.
 
-import type { Event, Side } from '@gakufu/core'
+import { SIDES, type Event, type Side } from '@gakufu/core'
 import {
   Element,
-  type BoundingBox,
   type RenderContext,
   type Stave,
   type StaveNote,
 } from 'vexflow/bravura'
+import { clearOf, type Box } from './clearance.ts'
 import {
   FERMATA_HEIGHT,
   FINGER_HEIGHT,
@@ -18,15 +18,19 @@ import {
   MARK_GAP,
   marksOn,
   PLUCK_HEIGHT,
+  type MarkKind,
   type MarkPlace,
 } from './markRoom.ts'
 import { SPACE } from './rows.ts'
+import type { StaffTuplet } from './tuplets.ts'
 
 // The fermata's two characters in the music font.
 const FERMATA_ABOVE = '\uE4C0'
 const FERMATA_BELOW = '\uE4C1'
 // How far a letter such as p hangs under the line it is written on.
 const DESCENDER = 0.3 * SPACE
+// Which way on the page is out from the staff.
+const OUTWARD: Record<Side, number> = { above: -1, below: 1 }
 
 // A drawn note or rest, with its place among the staves and voices.
 export type Marked = MarkPlace & {
@@ -95,77 +99,126 @@ function edgeOf({ note, stave }: Marked, side: Side): number {
     : Math.max(stave.getYForLine(4), ...ys)
 }
 
+// A note's heads and its stem, which a fermata over the next note may reach.
+function shapeOf(note: StaveNote): Box[] {
+  if (note.isRest()) return []
+  const left = note.getNoteHeadBeginX()
+  const heads = note.getYs().map((y) => ({
+    x: left,
+    y: y - SPACE / 2,
+    w: note.getNoteHeadEndX() - left,
+    h: SPACE,
+  }))
+  if (!note.hasStem()) return heads
+  const { topY, baseY } = note.getStemExtents()
+  const stem = {
+    x: note.getStemX(),
+    y: Math.min(topY, baseY),
+    w: 0,
+    h: Math.abs(topY - baseY),
+  }
+  return [...heads, stem]
+}
+
 // The signs by a note's heads that a mark may meet: its articulations, and
 // the accidentals a wide fermata reaches over.
-function signsOf(note: StaveNote): BoundingBox[] {
+function signsOf(note: StaveNote): Box[] {
   return ['Articulation', 'Accidental'].flatMap((kind) =>
     note.getModifiersByType(kind).map((sign) => sign.getBoundingBox()),
   )
 }
 
-// Moves a span of `height` that starts at `edge` and goes outward past
-// everything in its way that it would lie on.
-function clearOf(
-  inTheWay: BoundingBox[],
-  side: Side,
-  edge: number,
-  { left, right, height }: { left: number; right: number; height: number },
-): number {
-  const over = inTheWay.filter(
-    (box) => box.getX() < right && box.getX() + box.getW() > left,
-  )
-  let from = edge
-  for (;;) {
-    const [near, far] =
-      side === 'above' ? [from - height, from] : [from, from + height]
-    const hit = over.find(
-      (box) =>
-        box.getY() < far + MARK_GAP * SPACE &&
-        box.getY() + box.getH() > near - MARK_GAP * SPACE,
-    )
-    if (!hit) return from
-    from =
-      side === 'above'
-        ? hit.getY() - MARK_GAP * SPACE
-        : hit.getY() + hit.getH() + MARK_GAP * SPACE
-  }
+// The marks on one side of a note, and where the next of them starts.
+type Stack = {
+  marked: Marked
+  side: Side
+  marks: ReturnType<typeof marksOn>
+  edge: number
 }
 
-function drawSide(
+function stacksOf(marked: Marked): Stack[] {
+  return SIDES.map((side) => ({
+    marked,
+    side,
+    marks: marksOn(marked.event, side, marked),
+    edge: edgeOf(marked, side) + OUTWARD[side] * MARK_GAP * SPACE,
+  })).filter(({ marks }) => marks.length > 0)
+}
+
+// Draws the marks of these kinds in a stack, from the nearest to its note
+// outward, and gives back where they stand.
+function drawStack(
   ctx: RenderContext,
-  marked: Marked,
-  side: Side,
-  slurs: BoundingBox[],
-): void {
-  const marks = marksOn(marked.event, side, marked)
-  if (marks.length === 0) return
+  stack: Stack,
+  kinds: MarkKind[],
+  inTheWay: Box[],
+): Box[] {
+  const { marked, side, marks } = stack
   const { note } = marked
-  const inTheWay = [...slurs, ...signsOf(note)]
   const x = (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2
-  const outward = side === 'above' ? -1 : 1
-  let edge = edgeOf(marked, side) + outward * MARK_GAP * SPACE
-  for (const { kind, text: written } of marks) {
-    const { text, height, baseline } =
-      kind === 'fermata' ? fermataMark(side) : MARKS[kind](written)
-    const width = text.getWidth()
-    const span = { left: x - width / 2, right: x + width / 2, height }
-    edge = clearOf(inTheWay, side, edge, span)
-    ctx.openGroup(kind)
-    text.renderText(ctx, span.left, edge + outward * baseline(side))
-    ctx.closeGroup()
-    edge += outward * (height + MARK_GAP * SPACE)
-  }
+  return marks
+    .filter(({ kind }) => kinds.includes(kind))
+    .map(({ kind, text: written }) => {
+      const { text, height, baseline } =
+        kind === 'fermata' ? fermataMark(side) : MARKS[kind](written)
+      const width = text.getWidth()
+      const left = x - width / 2
+      const span = { left, right: left + width, height }
+      const from = clearOf(inTheWay, side, stack.edge, span)
+      ctx.openGroup(kind)
+      text.renderText(ctx, left, from + OUTWARD[side] * baseline(side))
+      ctx.closeGroup()
+      const to = from + OUTWARD[side] * height
+      stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
+      return { x: left, y: Math.min(from, to), w: width, h: height }
+    })
 }
 
-// Draws the marks of one staff's notes across a system. `slurs` is where
-// the slurs of that staff run.
+// Moves a tuplet's number and bracket out past the fingers of its notes. It
+// keeps clear of them from its first note to its last, though a number alone
+// is narrower, so it never stands in line with them to be read as one.
+function clearFingers(
+  tuplet: StaffTuplet,
+  fingers: Box[],
+  inTheWay: Box[],
+): void {
+  const side = tuplet.getSide()
+  const { x, y, w, h } = tuplet.getBoundingBox()
+  const notes = tuplet.getNotes()
+  const span = {
+    left: Math.min(x, ...notes.map((note) => note.getTieLeftX())),
+    right: Math.max(x + w, ...notes.map((note) => note.getTieRightX())),
+    height: h,
+  }
+  const edge = side === 'above' ? y + h : y
+  if (clearOf(fingers, side, edge, span) === edge) return
+  tuplet.moveBy(clearOf([...fingers, ...inTheWay], side, edge, span) - edge)
+}
+
+// Draws the tuplets of one staff's notes across a system, and the notes'
+// marks. A finger belongs to its note and stands next to it, a tuplet's number
+// and bracket go around the fingers, and a fermata is outside them all.
+// `curves` is where the slurs and ties by the staff run.
 export function drawMarks(
   ctx: RenderContext,
   notes: Marked[],
-  slurs: BoundingBox[],
+  tuplets: StaffTuplet[],
+  curves: Box[],
 ): void {
-  for (const marked of notes) {
-    drawSide(ctx, marked, 'above', slurs)
-    drawSide(ctx, marked, 'below', slurs)
+  const stacks = notes.flatMap(stacksOf)
+  const inTheWay = [...curves, ...notes.flatMap(({ note }) => signsOf(note))]
+  const fingers = stacks.flatMap((stack) =>
+    drawStack(ctx, stack, ['finger', 'pluck'], inTheWay),
+  )
+  for (const tuplet of tuplets) {
+    clearFingers(tuplet, fingers, inTheWay)
+    tuplet.setContext(ctx).draw()
+  }
+  const around = tuplets.map((tuplet) => tuplet.getBoundingBox())
+  const shapes = notes.flatMap(({ note }) => shapeOf(note))
+  inTheWay.push(...fingers, ...around, ...shapes)
+  for (const stack of stacks) {
+    // Fermatas on short notes in a row are wider than the notes are apart.
+    inTheWay.push(...drawStack(ctx, stack, ['fermata'], inTheWay))
   }
 }
