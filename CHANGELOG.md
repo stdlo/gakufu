@@ -123,3 +123,4 @@
 - The composer is set with `:` and `composer`, or with “Name the composer” in the command list.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - The original pages go to the selected measure at once, with no sliding.
+- Chord symbols stand clear of the beams and stems under them.

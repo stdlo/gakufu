@@ -1089,6 +1089,21 @@ test('finger numbers and a fermata keep clear of a slur, a dynamic, and a chord 
   assert.ok(symbol.y < highest, 'the chord symbol is over the marks')
 })
 
+test('a chord symbol stands clear of a beam over the notes under it', async () => {
+  // The low A turns the stems of the high E up, and its beam over the staff.
+  const score = setChordSymbol(
+    written([['E5+A3/e C5/e A4/q r/h']]),
+    { ...UPPER, event: 0 },
+    'Am',
+  )
+  const [system = []] = await draw(score)
+  const symbol = system.find(({ text }) => text === 'Am')
+  const [bar] = marksIn(system, 'beam').filter(({ isOutline }) => !isOutline)
+  assert.ok(symbol && bar)
+  const heights = bar.path.filter((_, index) => index % 2 === 1)
+  assert.ok(symbol.y < Math.min(...heights))
+})
+
 test("a lower voice's number and fermata keep clear of the words and the rows under the staff", async () => {
   let score = written([['G5/h G5/h | r/h E4/h'], ['C3/w']], {
     instrument: 'piano',

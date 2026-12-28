@@ -10,7 +10,9 @@ import {
   type MeasureMeta,
   type Side,
   type StaffMeasure,
+  voicesIn,
 } from '@gakufu/core'
+import { beamRuns } from './beams.ts'
 import type { TextRows } from './engrave.ts'
 import { mostNames } from './underNotes.ts'
 
@@ -23,6 +25,8 @@ export const NAME_STEP = 1.4
 const FINGERING_HEIGHT = 5.6
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
+// The middle line, in half spaces from the top one.
+const MIDDLE_LINE = 4
 
 export type StaffRows = {
   // Drawing units from the top line up, and from the bottom line down.
@@ -59,6 +63,33 @@ function lowestStem({ clef, voices }: StaffMeasure): number {
   )
   const turned = beamed.some((line) => line <= 4) ? beamed : []
   return Math.max(...second, ...turned) + STEM
+}
+
+// How far the stems of a measure's first voice reach over the staff, in half
+// spaces out from its top line. The notes under one beam all have their stems
+// the way most of them lie from the middle line, and end at the beam, over
+// the highest of them.
+function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
+  const [voice] = measure.voices
+  if (!voice) return 0
+  const linesOf = (event: Event) =>
+    event.notes.map((note) => staffLine(measure.clef, note))
+  const beamed = beamRuns(voice, time).map(({ from, to }) =>
+    voice.events.slice(from, to),
+  )
+  const alone = voice.events.filter(
+    (event) =>
+      event.duration.base !== 'whole' &&
+      !beamed.some((events) => events.includes(event)),
+  )
+  const tops = [...beamed, ...alone.map((event) => [event])]
+    .map((events) => events.flatMap(linesOf))
+    .filter((lines) => {
+      const below = lines.reduce((sum, line) => sum + line - MIDDLE_LINE, 0)
+      return lines.length > 0 && (below > 0 || voicesIn(measure) > 1)
+    })
+    .map((lines) => STEM - Math.min(...lines))
+  return Math.max(0, ...tops)
 }
 
 export function staffRows(
@@ -103,7 +134,17 @@ export function staffRows(
   const dynamicsAbove = hasDynamics && areDynamicsAbove ? 2.5 : 0
   const dynamicsBelow = hasDynamics && !areDynamicsAbove ? 2.5 : 0
   const marksRoom = hasMarks ? 3 : 0
-  const overNotes = notesAbove + 1.5 + dynamicsAbove
+  // Chord symbols keep clear of the stems and beams they stand over too.
+  const stemsAbove = hasChordSymbols
+    ? Math.max(
+        0,
+        ...measures.map((measure, index) => {
+          const meta = metas[index]
+          return meta ? stemsOver(measure, meta) / 2 : 0
+        }),
+      )
+    : 0
+  const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
   const lyricsRoom = verses > 0 ? verses * VERSE_STEP + 1.2 : 0
   const belowText = notesBelow + 2.5 + dynamicsBelow + lyricsRoom
   // The learner's rows start clear of the stems too.

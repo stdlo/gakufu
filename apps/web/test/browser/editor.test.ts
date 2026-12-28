@@ -180,10 +180,22 @@ test('an imported file opens with a report of what the import left out', async (
   )
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
-  await page.getByLabel('Import report').waitFor()
+  const report = page.getByLabel('Import report')
+  await report.getByText('2 things left out or changed on import.').click()
+  assert.deepEqual(await report.locator('h2, li').allTextContents(), [
+    'Left out',
+    'Credits other than the composer',
+    'Changed',
+    'The part without a name, now a recorder part',
+  ])
   await page
     .getByRole('heading', { name: 'Auld Lang Syne', level: 1 })
     .waitFor()
+  // Its first measure is marked, and the status line says why.
+  const place = page.locator('.status .place')
+  assert.equal(await place.textContent(), 'Measure 1 has 1 beat of 4')
+  await page.keyboard.press(']')
+  assert.equal(await place.textContent(), 'Measure 2 of 33')
   assert.deepEqual(errors, [])
 })
 
@@ -1124,9 +1136,10 @@ test('the command list while viewing finds an editing command and says what it n
   const option = page.getByRole('option', { name: /Transpose up a tone/ })
   assert.match((await option.textContent()) ?? '', /while editing$/)
   await page.keyboard.press('Enter')
-  await page
-    .getByText('Viewing only: press Edit, or E, to change it.')
-    .waitFor()
+  const notice = page.getByText('Viewing only: press Edit, or E, to change it.')
+  await notice.waitFor()
+  await page.keyboard.press('Escape')
+  await notice.waitFor({ state: 'detached' })
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(score.measures[0]?.key, { fifths: 0, mode: 'major' })
   assert.deepEqual(errors, [])
