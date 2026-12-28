@@ -68,22 +68,25 @@ function editSelected(
   })
 }
 
+// Each of these events once, in the order they are first named. They are all
+// of one voice.
+function distinct(refs: EventRef[]): EventRef[] {
+  const seen = new Set<string>()
+  return refs.filter((ref) => {
+    const key = `${ref.measure}:${ref.event}`
+    return !seen.has(key) && seen.add(key)
+  })
+}
+
 // Changes the pitch of the selected notes, and of the pieces each is
 // tied into, so a note cut by a barline moves whole.
 function repitchSelected(
   editor: Editor,
   edit: (score: Score, refs: EventRef[]) => Score,
 ): Editor {
-  return editSelected(editor, (score, refs) => {
-    const seen = new Set<string>()
-    const all = refs
-      .flatMap((ref) => tiedChain(score, ref))
-      .filter((ref) => {
-        const key = `${ref.measure}:${ref.event}`
-        return !seen.has(key) && seen.add(key)
-      })
-    return edit(score, all)
-  })
+  return editSelected(editor, (score, refs) =>
+    edit(score, distinct(refs.flatMap((ref) => tiedChain(score, ref)))),
+  )
 }
 
 export function pitchSteps(editor: Editor, steps: number): Editor {
@@ -127,9 +130,15 @@ export function articulate(editor: Editor, articulation: Articulation): Editor {
 }
 
 // Puts a fermata on the selected notes and rests, or takes it off when
-// all of them have one.
+// all of them have one. A note cut by a barline is held at its end, so its
+// last piece has the fermata, whichever of them are selected.
 export function hold(editor: Editor): Editor {
-  return editSelected(editor, toggleFermata)
+  return editSelected(editor, (score, refs) =>
+    toggleFermata(
+      score,
+      distinct(refs.map((ref) => tiedChain(score, ref).at(-1) ?? ref)),
+    ),
+  )
 }
 
 const NO_FINGERS: Record<Instrument, string> = {
@@ -168,10 +177,12 @@ function fingersTyped(
 
 // Says anew which fingers play the selected note: of a chord, one answer
 // for each note from the lowest up, with spaces between. A note with no
-// answer is left with none, so an empty answer clears them all.
+// answer is left with none, so an empty answer clears them all. A note cut
+// by a barline has its fingers where it is struck, on its first piece.
 export function finger(editor: Editor, answer: string): Editor {
-  const head = editor.selection?.head
-  if (!head) return editor
+  const selectedHead = editor.selection?.head
+  if (!selectedHead) return editor
+  const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
   const { instrument } = partAt(editor.score, head.part)
   if (instrument === 'recorder') return refuse(editor, NO_FINGERS.recorder)
   const { notes } = eventAt(editor.score, head)

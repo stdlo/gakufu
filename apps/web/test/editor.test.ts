@@ -1062,7 +1062,7 @@ test('a note picked on the neck in note entry is written at the cursor', () => {
   assert.equal(editor.cursor.tick, 6720)
 })
 
-function piano(): Editor {
+function piano(measures = 1): Editor {
   return openScore(
     newScore({
       id: 'test',
@@ -1070,7 +1070,7 @@ function piano(): Editor {
       instrument: 'piano',
       key: { fifths: 0, mode: 'major' },
       time: { beats: 4, beatType: 4 },
-      measures: 1,
+      measures,
     }),
   )
 }
@@ -1102,6 +1102,36 @@ test('the fermata command holds the selected notes and rests, and lets them go a
   editor = hold(editor)
   assert.deepEqual([held(1), held(2)], [undefined, undefined])
   assert.equal(eventAt(undo(editor).score, eventOf(0, 1)).fermata, true)
+})
+
+// A half note on the fourth beat, cut by the barline into two tied quarters.
+function cutByTheBarline(): Editor {
+  let editor = type(toggleEntry(piano(2)), 'C', 'D', 'E')
+  editor = toggleEntry(type(setBase(editor, 'half'), 'F'))
+  assert.equal(written(editor.score, 0)[3], 'F5:quarter~')
+  assert.equal(written(editor.score, 1)[0], 'F5:quarter')
+  return editor
+}
+
+test('a fermata on a note cut by a barline is on its last piece, whichever is selected', () => {
+  const cut = cutByTheBarline()
+  const [struck, held] = [eventOf(0, 3), eventOf(1, 0)]
+  const both = select(select(cut, struck), held, true)
+  for (const selection of [select(cut, struck), select(cut, held), both]) {
+    const on = hold(selection)
+    assert.equal(eventAt(on.score, struck).fermata, undefined)
+    assert.equal(eventAt(on.score, held).fermata, true)
+    assert.equal(eventAt(hold(on).score, held).fermata, undefined)
+  }
+})
+
+test('the finger of a note cut by a barline is on its first piece, whichever is selected', () => {
+  const cut = cutByTheBarline()
+  for (const piece of [eventOf(0, 3), eventOf(1, 0)]) {
+    const fingered = finger(select(cut, piece), '4')
+    assert.deepEqual(fingersAt(fingered, eventOf(0, 3)), ['4'])
+    assert.deepEqual(fingersAt(fingered, eventOf(1, 0)), ['-'])
+  }
 })
 
 test('the finger command asks, and gives a piano note the finger typed', () => {
