@@ -1250,6 +1250,41 @@ test('a take played to the click on a MIDI instrument is written into its measur
   assert.deepEqual(errors, [])
 })
 
+test('a take leaves the playback at the speed its slider shows', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Slow')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
+  await page.keyboard.press('Escape')
+  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.5')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.evaluate(() => {
+    const { standIn } = window
+    standIn.clicks = []
+    const { start } = AudioScheduledSourceNode.prototype
+    AudioScheduledSourceNode.prototype.start = function noted(when = 0) {
+      standIn.clicks.push({ rate: 1, time: when })
+      start.call(this, when)
+    }
+  })
+  for (let note = 0; note < 3; note += 1) await page.keyboard.press('ArrowLeft')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForTimeout(1200)
+  const starts = await page.evaluate(() => [
+    ...new Set(
+      window.standIn.clicks.map(({ time }) => Math.round(time * 100) / 100),
+    ),
+  ])
+  const [first = 0, second = 0] = starts.toSorted((a, b) => a - b)
+  // A quarter at 120 lasts half a second, and twice that at half speed.
+  assert.equal(Math.round((second - first) * 10) / 10, 1)
+  assert.deepEqual(errors, [])
+})
+
 test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
   const { page, errors } = await openApp(() => {
     Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')

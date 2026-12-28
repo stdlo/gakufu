@@ -50,11 +50,17 @@ export function togglePlayback(): void {
   void player.play(from ?? 0)
 }
 
-// Stops, and puts the speed back to what the score says.
+// Stops, and keeps the speed chosen for the score.
 export function stopPlayback(): void {
   player.stop()
-  player.setTempoScale(1)
   paused = undefined
+}
+
+// Stops for good, as its score is closed. The next one starts at its own
+// speed.
+export function closePlayback(): void {
+  stopPlayback()
+  player.setTempoScale(1)
 }
 
 export function setSpeed(scale: number): void {
