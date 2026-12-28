@@ -91,20 +91,28 @@ export type Section = {
   endings: (number[] | undefined)[]
 }
 
-// Each measure's ending, as far as it is one of this section's own. The last
-// ending of a repeat may hold the start of the next one, whose passes it says
-// nothing about.
+// The last ending of the repeat before `start`, when the next repeat starts
+// in it. It says nothing about that one's passes.
+function carriedEnding(
+  measures: MeasureMeta[],
+  start: number,
+): number[] | undefined {
+  const ending = measures[start]?.ending
+  return measures[start - 1]?.repeatEnd && !ending?.includes(1)
+    ? ending
+    : undefined
+}
+
+// Each measure's ending, as far as it is one of this section's own.
 function ownEndings(
   measures: MeasureMeta[],
   start: number,
   end: number,
 ): (number[] | undefined)[] {
   const written = measures.slice(start, end).map(({ ending }) => ending)
-  const [first] = written
-  if (!measures[start - 1]?.repeatEnd || !first || first.includes(1)) {
-    return written
-  }
-  const after = written.findIndex((ending) => ending?.join() !== first.join())
+  const carried = carriedEnding(measures, start)
+  if (!carried) return written
+  const after = written.findIndex((ending) => ending?.join() !== carried.join())
   const carriedOver = after === -1 ? written.length : after
   return written.map((ending, index) =>
     index < carriedOver ? undefined : ending,
@@ -120,8 +128,11 @@ export function sections(measures: MeasureMeta[]): Section[] {
     const end = sectionEnd(measures, start)
     const section = measures.slice(start, end)
     const endings = ownEndings(measures, start, end)
+    const numbered = endings.flatMap((ending) => ending ?? [])
+    // The pass that goes on into the next repeat is one of this one's.
+    const last = numbered.length > 0 ? carriedEnding(measures, end) : undefined
     const passes = section.some((meta) => meta.repeatEnd)
-      ? Math.max(2, ...endings.flatMap((ending) => ending ?? []))
+      ? Math.max(2, ...numbered, ...(last ?? []))
       : 1
     found.push({ start, end, passes, endings })
     start = end

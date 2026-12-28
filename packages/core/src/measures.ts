@@ -16,7 +16,7 @@ import {
   type TimeSignature,
 } from './model.ts'
 import { repairAtMeasure } from './repair.ts'
-import { endingAt, withoutMeasures } from './repeats.ts'
+import { withMeasures, withoutMeasures } from './repeats.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
 import { emptyStaffMeasure, restsFor } from './write.ts'
 
@@ -72,18 +72,16 @@ export function newScore(options: {
 
 // Adds empty measures before the measure at `at` (or at the end, when
 // `at` is the number of measures), in the time, key, and clefs of the
-// measure they follow. Among the endings of a repeat they are under the
-// ending of the measure they go before, as a gap would part the two.
+// measure they follow, and under an ending where they go in among those of a
+// repeat.
 export function insertMeasures(score: Score, at: number, count: number): Score {
   const inserted = produce(score, (draft) => {
     const model = measureMetaAt(draft, Math.max(0, at - 1))
-    const ending = endingAt(score.measures, at)
     const metas: MeasureMeta[] = Array.from({ length: count }, () => ({
       time: { ...model.time },
       key: { ...model.key },
-      ...(ending && { ending: [...ending] }),
     }))
-    draft.measures.splice(at, 0, ...metas)
+    draft.measures = withMeasures(score.measures, at, metas)
     for (const part of draft.parts) {
       for (const staff of part.staves) {
         const clef = staff.measures[Math.max(0, at - 1)]?.clef ?? 'treble'

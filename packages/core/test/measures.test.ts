@@ -7,6 +7,7 @@ import {
   measureMetaAt,
   newScore,
   odeToJoy,
+  performScore,
   setClef,
   setKey,
   setMeasureMeta,
@@ -221,20 +222,29 @@ describe('deleting measures leaves a repeat and its endings as print has them', 
     ],
     ['the first ending', '|:. . 1:| 2 .', 3, 3, '|:. .:| . .'],
     ['the second ending', '|:. . 1:| 2 .', 4, 4, '|:. . 1:| 2'],
-    [
-      'the second ending with nothing after it',
-      '|:. . 1:| 2',
-      4,
-      4,
-      '|:. . .:|',
-    ],
+    ['the second ending with nothing after it', '|:. . 1:| 2', 4, 4, '. . .'],
     [
       'the second ending with a repeat after it',
       '|:. 1:| 2 |:. .:|',
       3,
       3,
-      '|:. .:| |:. .:|',
+      '|:. 1:| |:2 .:|',
     ],
+    [
+      'music before endings the next repeat starts in',
+      '. . 1:| |:2 .:|',
+      1,
+      1,
+      '. 1:| |:2 .:|',
+    ],
+    [
+      'an ending the next repeat starts in',
+      '. 1:| |:2 . .:|',
+      3,
+      3,
+      '. 1:| |:2 .:|',
+    ],
+    ['all but one of three endings', '|:. 1:| 2:| 3', 3, 4, '. .'],
     ['both endings', '|:. . 1:| 2 .', 3, 4, '|:. .:| .'],
     [
       'the end of the first and the start of the second',
@@ -271,4 +281,127 @@ test('measures put in among the endings of a repeat are under an ending too', ()
   assert.equal(inserted(2), '|:. 1 1 1:| 2 .')
   assert.equal(inserted(3), '|:. 1 1:| 2 2 .')
   assert.equal(inserted(4), '|:. 1 1:| 2 . .')
+})
+
+test('measures put in before an ending the next repeat starts in are that ending', () => {
+  const score = insertMeasures(signed('. 1:| |:2 2 .:|'), 2, 1)
+  assert.equal(signsOf(score), '. 1:| 2 |:. . .:|')
+})
+
+// Music played once, a repeat, or a repeat with two endings: the measures of
+// each, by number. Where the next repeat starts in the second ending, that
+// is also the start of the next one's body.
+type Passage = { body: number[]; first?: number[]; second?: number[] }
+
+// The same numbers in the same order on every run, each from 0 up to `count`.
+function numbersFrom(seed: number): (count: number) => number {
+  let state = seed
+  return (count) => {
+    state = (state * 1664525 + 1013904223) % 2 ** 32
+    return Math.floor((state / 2 ** 32) * count)
+  }
+}
+
+function passagesFrom(pick: (count: number) => number): {
+  passages: Passage[]
+  signs: string
+} {
+  const signs: string[] = []
+  const add = (sign: string): number => signs.push(sign) - 1
+  const passages: Passage[] = []
+  let shared: number[] = []
+  const wanted = 1 + pick(4)
+  while (passages.length < wanted || shared.length > 0) {
+    const isPlain = shared.length === 0 && pick(3) === 0
+    const body = [...shared]
+    for (let more = 1 + pick(3); more > 0; more -= 1) body.push(add('.'))
+    shared = []
+    if (isPlain) {
+      passages.push({ body })
+      continue
+    }
+    const [start = 0] = body
+    signs[start] = `|:${signs[start]}`
+    if (pick(3) === 0) {
+      signs[signs.length - 1] += ':|'
+      passages.push({ body, first: [], second: [] })
+      continue
+    }
+    const first = Array.from({ length: 1 + pick(2) }, () => add('1'))
+    signs[signs.length - 1] += ':|'
+    const second = Array.from({ length: 1 + pick(2) }, () => add('2'))
+    if (pick(3) === 0) shared = second
+    passages.push({ body, first, second })
+  }
+  return { passages, signs: signs.join(' ') }
+}
+
+function playedOrder(score: Score): number[] {
+  return performScore(score).measures.map(({ measure }) => measure)
+}
+
+// What is played of the measures left, by their numbers before the change.
+function leftInOrder(
+  passages: Passage[],
+  isLeft: (measure: number) => boolean,
+): number[] {
+  return passages.flatMap(({ body, first, second }, index) => {
+    if (!first || !second) return body.filter(isLeft)
+    const next = passages[index + 1]
+    const isShared = second.some((measure) => next?.body.includes(measure))
+    // The next repeat plays the measures it shares.
+    const passes = [
+      [...body, ...first],
+      isShared ? body : [...body, ...second],
+    ].map((pass) => pass.filter(isLeft))
+    const isOnlyFirst = first.some(isLeft) && !second.some(isLeft)
+    const following = passages
+      .slice(index + 1)
+      .flatMap((passage) => [
+        ...passage.body.map((measure) => ({ measure, isEnding: false })),
+        ...(passage.first ?? []).map((measure) => ({
+          measure,
+          isEnding: passage.body.some(isLeft),
+        })),
+        ...(passage.second ?? []).map((measure) => ({
+          measure,
+          isEnding: false,
+        })),
+      ])
+      .filter(({ measure }) => isLeft(measure))
+    const canStandIn =
+      following.length > 0 && !following[0]?.isEnding && !following[1]?.isEnding
+    return isOnlyFirst && !canStandIn ? (passes[0] ?? []) : passes.flat()
+  })
+}
+
+test('what is left when measures are deleted or put in is played in the order it was', () => {
+  for (let seed = 0; seed < 3000; seed += 1) {
+    const pick = numbersFrom(seed * 7919)
+    const { passages, signs } = passagesFrom(pick)
+    const score = signed(signs)
+    const length = score.measures.length
+    const all = leftInOrder(passages, () => true)
+    assert.deepEqual(playedOrder(score), all, signs)
+
+    const from = pick(length)
+    // One stays, as a score has at least one measure.
+    const count = Math.min(1 + pick(4), length - from, length - 1)
+    const deleted = deleteMeasures(score, from, count)
+    assert.deepEqual(
+      playedOrder(deleted).map((at) => (at < from ? at : at + count)),
+      leftInOrder(passages, (at) => at < from || at >= from + count),
+      `${signs}, without ${count} from measure ${from + 1}`,
+    )
+
+    const at = pick(length + 1)
+    const longer = insertMeasures(score, at, 2)
+    assert.deepEqual(
+      playedOrder(longer)
+        .filter((measure) => measure < at || measure >= at + 2)
+        .map((measure) => (measure < at ? measure : measure - 2)),
+      all,
+      `${signs}, with 2 put in before measure ${at + 1}`,
+    )
+  }
 })

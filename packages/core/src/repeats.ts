@@ -1,8 +1,9 @@
 // The repeat signs and endings of a score that measures are added to or
-// taken from. What is left is played in the order it was, without what is
-// gone and any pass with no ending left of its own, under signs that print
-// has: every repeat has music and its end sign, and its endings follow one
-// another, each but the last with an end sign.
+// taken from. What is left is played in the order it was, under signs that
+// print has: every repeat has music and its end sign, and its endings follow
+// one another, each but the last with an end sign. Where print has no signs
+// for that order, whole passes go: one whose ending is gone while others
+// have theirs, and those past the second of a repeat left with no endings.
 
 import type { MeasureMeta } from './model.ts'
 import { sections } from './performance.ts'
@@ -11,7 +12,8 @@ import { sections } from './performance.ts'
 type Ending = { passes: number[]; measures: number[] }
 
 type Repeat = {
-  // From its start to its last end sign or ending.
+  // From its start to its last end sign or ending. A last ending in which
+  // the next repeat starts is that one's.
   measures: number[]
   // Those before its endings.
   body: number[]
@@ -116,16 +118,19 @@ function signRepeat(
   const body = repeat.body.filter(isLeft)
   const first = at(body[0])
   if (!first) return
-  if (hadStartSign) first.repeatStart = true
 
   const left = endingsLeft(endings, isLeft, after)
   const last = left.at(-1)
   const [start] = last?.measures ?? []
   const isOldLast =
     start !== undefined && endings.at(-1)?.measures.includes(start) === true
-  if (!last || (left.length === 1 && endings.length > 1)) {
-    // An ending left alone is played each time, as music after the repeat
-    // when it was the last and as a part of the repeat when it was not.
+  const isAlone = left.length === 1 && endings.length > 1
+  // The music is played once when one pass alone still has its ending.
+  if (isAlone && !isOldLast && last?.passes.length === 1) return
+  if (hadStartSign) first.repeatStart = true
+  if (!last || isAlone) {
+    // An ending left alone is music after the repeat when it was the last,
+    // and a part of the repeat when it was not.
     signEnd(!last || isOldLast ? body.at(-1) : last.measures.at(-1))
     return
   }
@@ -134,10 +139,29 @@ function signRepeat(
       const meta = at(index)
       if (meta) meta.ending = [...ending.passes]
     }
-    const isSigned =
-      ending !== last || left.length === 1 || (isOldLast && hadLastSign)
-    if (isSigned) signEnd(ending.measures.at(-1))
+    // The end sign of a last ending in which the next repeat starts is that
+    // repeat's.
+    const isLastSigned =
+      left.length === 1 ||
+      (isOldLast && hadLastSign && measures.includes(start))
+    if (ending !== last || isLastSigned) signEnd(ending.measures.at(-1))
   }
+}
+
+// The measure that can stand in for the last ending of a repeat when all of
+// that is gone: the first one left after it. It can't when it is under an
+// ending already, or when it is all that the ending after it goes back over.
+function standIn(
+  signed: MeasureMeta[],
+  repeat: Repeat,
+  isLeft: (index: number) => boolean,
+): number | undefined {
+  const last = repeat.endings.at(-1)?.measures.at(-1)
+  if (last === undefined) return undefined
+  const next = signed.findIndex((_, index) => index > last && isLeft(index))
+  return next === -1 || signed[next]?.ending || signed[next + 1]?.ending
+    ? undefined
+    : next
 }
 
 // What the measures that are left say once `count` of them from `from` on
@@ -151,23 +175,26 @@ export function withoutMeasures(
   const isLeft = (index: number) => index < from || index >= from + count
   const signed = measures.map((meta) => ({ ...meta }))
   const repeats = repeatsIn(measures)
-  // Where the next repeat goes back to when it has no start sign.
-  let start = 0
-  for (const repeat of repeats) {
+  // From the last to the first, as the music after a repeat, once signed
+  // anew, says what can stand in for its last ending.
+  for (const repeat of repeats.toReversed()) {
     const all = [
       ...repeat.measures,
       ...repeat.endings.flatMap((ending) => ending.measures),
     ]
-    if (!all.every(isLeft)) {
-      const next = Math.max(...all.map((index) => index + 1), from + count)
-      const { ending, repeatStart } = measures[next] ?? {}
-      const isFree =
-        next < measures.length &&
-        !ending &&
-        !repeatStart &&
-        !repeats.some((other) => other.measures.includes(next))
-      signRepeat(signed, repeat, isLeft, isFree ? next : undefined)
-    }
+    if (all.every(isLeft)) continue
+    const after = standIn(signed, repeat, isLeft)
+    signRepeat(signed, repeat, isLeft, after)
+    const isInNext = repeats.some(
+      ({ body }) => after !== undefined && body.includes(after),
+    )
+    // Without its sign, the next repeat would be read as more endings.
+    const meta = signed[after ?? -1]
+    if (meta?.ending && isInNext) meta.repeatStart = true
+  }
+  // Where the next repeat goes back to when it has no start sign.
+  let start = 0
+  for (const repeat of repeats) {
     const left = repeat.measures.filter(isLeft)
     const first = signed[left[0] ?? -1]
     const end = left.findLast((index) => {
@@ -184,14 +211,25 @@ export function withoutMeasures(
   return signed.filter((_, index) => isLeft(index))
 }
 
-// The ending that measures put in at an index are under: that of the one
-// they go before, when they go in among a repeat's endings.
-export function endingAt(
+// What the measures say with new ones put in at an index, given without
+// repeat signs. Among a repeat's endings the new ones are under the ending of
+// the measure they go before, as a gap would part the two. A last ending in
+// which the next repeat starts is left to them, and the repeat starts after
+// it.
+export function withMeasures(
   measures: MeasureMeta[],
   at: number,
-): number[] | undefined {
+  added: MeasureMeta[],
+): MeasureMeta[] {
   const after = measures[at]
-  return measures[at - 1]?.ending && !after?.repeatStart
-    ? after?.ending
-    : undefined
+  const ending = measures[at - 1]?.ending && after?.ending
+  if (!ending) return measures.toSpliced(at, 0, ...added)
+  const under = added.map((meta) => ({ ...meta, ending: [...ending] }))
+  if (!after.repeatStart) return measures.toSpliced(at, 0, ...under)
+  const carried = measures.findIndex(
+    (meta, index) => index > at && meta.ending?.join() !== ending.join(),
+  )
+  const end = carried === -1 ? measures.length : carried
+  const freed = measures.slice(at, end).map(({ ending: _, ...meta }) => meta)
+  return [...measures.slice(0, at), ...under, ...freed, ...measures.slice(end)]
 }

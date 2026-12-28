@@ -166,6 +166,26 @@ test('an ending for two passes and one for a third make three passes', () => {
   ])
 })
 
+test('a third ending in which the next repeat starts is a third pass', () => {
+  let score = wholeNotes('C', 'D', 'E', 'F')
+  score = setMeasureMeta(score, 1, { ending: [1], repeatEnd: true })
+  score = setMeasureMeta(score, 2, { ending: [2], repeatEnd: true })
+  score = setMeasureMeta(score, 3, {
+    ending: [3],
+    repeatStart: true,
+    repeatEnd: true,
+  })
+  assert.deepEqual(order(score), [
+    [0, 0],
+    [1, 2],
+    [0, 4],
+    [2, 6],
+    [0, 8],
+    [3, 10],
+    [3, 12],
+  ])
+})
+
 test('endings with no repeat barline are each played once', () => {
   let score = wholeNotes('C', 'D', 'E', 'F')
   score = setMeasureMeta(score, 1, { ending: [1] })
