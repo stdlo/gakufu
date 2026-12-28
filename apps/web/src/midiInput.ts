@@ -19,10 +19,17 @@ export function hasMidi(): boolean {
 }
 
 function instrumentsOf(access: MIDIAccess): MidiInstrument[] {
-  return [...access.inputs.values()].map((input) => ({
+  return connectedInputs(access).map((input) => ({
     id: input.id,
     name: input.name ?? 'MIDI instrument',
   }))
+}
+
+// A browser may go on listing one that has been unplugged.
+function connectedInputs(access: MIDIAccess): MIDIInput[] {
+  return [...access.inputs.values()].filter(
+    ({ state }) => state !== 'disconnected',
+  )
 }
 
 // The instruments connected, when the owner has already let the site use
@@ -40,18 +47,27 @@ export async function knownInstruments(): Promise<MidiInstrument[]> {
   }
 }
 
-// Listens to one instrument, or to every one connected with no `id`. The
-// browser asks the owner the first time. Rejects when the owner or the
-// browser refuses.
+// Listens to one instrument, or to every one connected with no `id`, until
+// the signal is aborted. The browser asks the owner the first time. Rejects
+// when the owner or the browser refuses, or when it is allowed too late.
+// `on.gone` is called with those still connected when one listened to is
+// unplugged. Settles with every instrument connected, and whether any of
+// them is listened to.
 export async function listenToMidi(
   id: string | undefined,
-  onKey: (key: MidiKey) => void,
-): Promise<{ instruments: MidiInstrument[]; stop: () => void }> {
+  on: {
+    key: (key: MidiKey) => void
+    gone: (left: MidiInstrument[]) => void
+  },
+  signal: AbortSignal,
+): Promise<{ instruments: MidiInstrument[]; isListening: boolean }> {
   const access = await navigator.requestMIDIAccess()
-  const inputs = [...access.inputs.values()].filter(
+  signal.throwIfAborted()
+  const inputs = connectedInputs(access).filter(
     (input) => id === undefined || input.id === id,
   )
-  const listening = new AbortController()
+  const instruments = instrumentsOf(access)
+  if (inputs.length === 0) return { instruments, isListening: false }
   for (const input of inputs) {
     input.addEventListener(
       'midimessage',
@@ -61,15 +77,22 @@ export async function listenToMidi(
         if (kind !== NOTE_ON && kind !== NOTE_OFF) return
         // A key let go is often sent as one pressed with no force.
         const isDown = kind === NOTE_ON && velocity > 0
-        onKey({ midi, isDown, time: timeStamp })
+        on.key({ midi, isDown, time: timeStamp })
       },
-      { signal: listening.signal },
+      { signal },
     )
     // A port sends nothing until it is open.
     void input.open()
   }
-  return {
-    instruments: instrumentsOf(access),
-    stop: () => listening.abort(),
-  }
+  access.addEventListener(
+    'statechange',
+    ({ port }) => {
+      const isGone =
+        port?.state === 'disconnected' &&
+        inputs.some((input) => input.id === port.id)
+      if (isGone) on.gone(instrumentsOf(access))
+    },
+    { signal },
+  )
+  return { instruments, isListening: true }
 }

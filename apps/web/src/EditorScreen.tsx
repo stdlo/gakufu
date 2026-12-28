@@ -38,6 +38,7 @@ import {
   isBusy,
   isTaking,
   stopPlayIn,
+  TAKING,
 } from './playIn.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
@@ -67,8 +68,6 @@ function goToProblem(direction: 1 | -1): void {
     select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
   )
 }
-
-const TAKING = 'Playing in: press Stop, or Escape, to end the take.'
 
 const SLIDER_KEYS = [
   'ArrowLeft',
@@ -235,9 +234,9 @@ export function EditorScreen(props: {
         run(save)
         return
       }
-      // Escape first ends a take or step entry, then closes the panel
-      // it was started from, wherever the keys are going. A take ends
-      // so even with the panel closed while it was starting.
+      // Escape first ends a take or step entry, or one that is starting,
+      // then closes the panel it was started from, wherever the keys are
+      // going.
       const playIn = document.getElementById('play-in')
       const isOpen = playIn?.matches(':popover-open') === true
       if (event.key === 'Escape' && (isBusy() || isOpen)) {

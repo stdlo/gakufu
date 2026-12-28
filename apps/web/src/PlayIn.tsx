@@ -20,10 +20,17 @@ const GRID_NAMES: Record<TakeGrid, string> = {
 
 const STATUS: Record<string, string> = {
   starting: 'Starting…',
+  measuring:
+    'Measuring how late the microphone hears the speakers: four clicks.',
   counting: 'Counting in…',
   playing: 'Playing in. Stop, or Escape, ends the take.',
   steps: 'Each key writes a note. Stop, or Escape, ends it.',
 }
+
+const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
 
 const SLOWEST = 30
 const FASTEST = 240
@@ -61,11 +68,11 @@ function Segments<Choice extends string | number>(props: {
 // showing only its Stop then. The browser is asked for the instrument or
 // the microphone when Start is pressed, never before.
 export function PlayIn() {
-  const { phase, message, instruments } = usePlayIn()
+  const { phase, message, instruments, delayMeasured } = usePlayIn()
   const scoreTempo = useEditor((editor) =>
     tempoAt(editor.score, takeStart(editor).measure),
   )
-  const [source, setSource] = useState('')
+  const [chosenSource, setSource] = useState('')
   const [way, setWay] = useState<PlayInChoices['way']>('time')
   // The tempo as it is typed, and none while it is the score's.
   const [tempo, setTempo] = useState<string>()
@@ -73,6 +80,11 @@ export function PlayIn() {
   const [countIn, setCountIn] = useState(1)
   const [clickThrough, setClickThrough] = useState(true)
   const isIdle = phase === 'idle'
+  // An instrument that is no longer connected can't be chosen.
+  const isThere =
+    chosenSource === MICROPHONE ||
+    instruments.some(({ id }) => id === chosenSource)
+  const source = isThere ? chosenSource : ''
   const isMicrophone = source === MICROPHONE
   const inTime = isMicrophone || way === 'time'
 
@@ -115,11 +127,24 @@ export function PlayIn() {
           </select>
         </label>
         {isMicrophone ? (
-          <p>
-            One note at a time, in the range of the part&rsquo;s instrument. The
-            first take measures how late the microphone hears the speakers.{' '}
-            <button onClick={forgetDelay}>Measure it again next time</button>
-          </p>
+          <>
+            <p>
+              One note at a time, in the range of the part&rsquo;s instrument.
+              The same note again is heard when it is tongued or plucked afresh.
+            </p>
+            <p>
+              {delayMeasured
+                ? 'How late the microphone hears the speakers was last ' +
+                  `measured on ${MEASURED_AT.format(delayMeasured)}. ` +
+                  'Headphones need a measurement of their own, when put on ' +
+                  'and when taken off.'
+                : 'The first take measures how late the microphone hears the ' +
+                  'speakers.'}
+            </p>
+            <p>
+              <button onClick={forgetDelay}>Measure it again next time</button>
+            </p>
+          </>
         ) : (
           <Segments
             legend="Notes are written"
@@ -171,24 +196,20 @@ export function PlayIn() {
           <p>
             A measure you play notes in is replaced whole, in this voice. One
             you rest through is kept.
+            {!isMicrophone && ' The sustain pedal is ignored.'}
           </p>
         </div>
         {!inTime && (
           <p>
             Each note or chord goes in at the cursor with the length the editing
-            bar shows.
+            bar shows. The sustain pedal is ignored.
           </p>
         )}
-        {!isMicrophone && <p>The sustain pedal is ignored.</p>}
       </div>
       <p role="status">
         {message} {STATUS[phase]}
       </p>
-      <button
-        className="primary"
-        disabled={phase === 'starting'}
-        onClick={isIdle ? start : stopPlayIn}
-      >
+      <button className="primary" onClick={isIdle ? start : stopPlayIn}>
         {isIdle ? 'Start' : 'Stop'}
       </button>
     </div>

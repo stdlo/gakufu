@@ -1277,6 +1277,68 @@ test('a take played to the click on a MIDI instrument is written into its measur
   assert.deepEqual(errors, [])
 })
 
+test('a MIDI instrument that is unplugged ends the take, with what was played kept', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Pulled')
+  await openPlayIn(page)
+  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Playing in. Stop').waitFor()
+  // The first beat's key is still down when the cable is pulled.
+  await page.evaluate(({ on, g5 }) => {
+    const { clicks, send, unplug } = window.standIn
+    send([on, g5, 90], (clicks[0]?.time ?? 0) + 1)
+    unplug()
+  }, KEYS)
+  await page.getByText('The MIDI instrument was disconnected').waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  const [first] = namesAndLengths(await savedScore(page, 'Pulled'), 0) ?? []
+  assert.equal(first?.[0], 'G5')
+  assert.deepEqual(errors, [])
+})
+
+test('with the chosen MIDI instrument gone and another connected, Start says so', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Another')
+  await openPlayIn(page)
+  // The first Start is when the browser tells the page their names.
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByLabel('From').selectOption('Test Keys')
+  await page.evaluate(() => window.standIn.unplug('Other Keys'))
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('is no longer connected, but another is').waitFor()
+  assert.equal(await page.getByLabel('From').inputValue(), '')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('during a take nothing else changes the score, and the reason stays in sight', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Held')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Fingering' }).click()
+  await page.getByLabel('Look up a chord').fill('C')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Playing in. Stop').waitFor()
+  await page
+    .getByRole('button', { name: /^Insert C/ })
+    .first()
+    .click()
+  const reason = page.getByText('Playing in: press Stop, or Escape')
+  await reason.waitFor()
+  // The notes played so far are written again four times a second.
+  await page.waitForTimeout(900)
+  assert.equal(await reason.isVisible(), true)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await reason.waitFor({ state: 'hidden' })
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Held'), 0), [
+    ['', 'whole'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a take leaves the playback at the speed its slider shows', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Slow')
@@ -1515,6 +1577,137 @@ async function startFromMicrophone(page: Page): Promise<void> {
   await page.getByLabel('From').selectOption('microphone')
   await page.getByRole('button', { name: 'Start' }).click()
 }
+
+// The ways out of a take, each leaving the page where a take that went on
+// would be seen.
+const WAYS_OUT: [string, (page: Page) => Promise<void>][] = [
+  ['Stop', (page) => page.getByRole('button', { name: 'Stop' }).click()],
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['Close', (page) => page.getByRole('button', { name: 'Close' }).click()],
+  [
+    'leaving the score',
+    async (page) => {
+      await page.getByRole('link', { name: 'Back to the library' }).click()
+      await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+    },
+  ],
+]
+
+for (const [way, leave] of WAYS_OUT) {
+  test(`${way} while the browser asks for the microphone keeps the take from starting`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newRecorderScore(page, 'Asked')
+    await startFromMicrophone(page)
+    await page.waitForFunction(() => window.standIn.asked.length === 1)
+    await leave(page)
+    await page.evaluate(() => window.standIn.allow())
+    await page.waitForFunction(() => window.standIn.tracks.length === 1)
+    await page.waitForTimeout(600)
+    const { state, clicks } = await page.evaluate(() => ({
+      state: window.standIn.tracks[0]?.readyState,
+      clicks: window.standIn.clicks.length,
+    }))
+    assert.equal(state, 'ended')
+    assert.equal(clicks, 0)
+    assert.equal(await page.locator('.playhead').isVisible(), false)
+    assert.deepEqual(errors, [])
+  })
+
+  test(`${way} while the delay is measured keeps the take from starting`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newRecorderScore(page, 'Measured')
+    await startFromMicrophone(page)
+    await page.evaluate(() => window.standIn.allow())
+    await page.getByText('Measuring how late the microphone').waitFor()
+    await leave(page)
+    const clicks = () => page.evaluate(() => window.standIn.clicks.length)
+    const before = await clicks()
+    // The measuring would have ended by now, and the count begun.
+    await page.waitForTimeout(3200)
+    assert.equal(await clicks(), before)
+    assert.equal(
+      await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+      'ended',
+    )
+    assert.equal(await page.locator('.playhead').isVisible(), false)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('the delay is measured once for the speakers in use, and again for others', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Delay')
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  const measuring = page.getByText('Measuring how late the microphone')
+  await measuring.waitFor()
+  await page.getByText('Counting in').waitFor()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByText('was last measured on').waitFor()
+
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').or(measuring).waitFor()
+  assert.equal(await measuring.isVisible(), false)
+  await page.getByRole('button', { name: 'Stop' }).click()
+
+  await page.evaluate(() => {
+    window.standIn.speakers = 'Headphones'
+  })
+  await page.getByRole('button', { name: 'Start' }).click()
+  await measuring.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a microphone that is unplugged ends the take and says so', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Unplugged microphone')
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  await page.getByText('Counting in').waitFor()
+  await page.evaluate(() =>
+    window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
+  )
+  await page.getByText('The microphone was disconnected').waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+for (const [name, message] of [
+  ['NotAllowedError', "The browser didn't allow it."],
+  ['NotReadableError', 'another program may be using it'],
+  ['NotFoundError', 'No microphone was found.'],
+] as const) {
+  test(`a microphone refused with ${name} is told in its own words`, async () => {
+    const { page, errors } = await openApp()
+    await page.evaluate((refusal) => {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: () => Promise.reject(new DOMException('', refusal)),
+      })
+    }, name)
+    await newRecorderScore(page, 'Refused')
+    await startFromMicrophone(page)
+    await page.getByText(message).waitFor()
+    await page.getByRole('button', { name: 'Start' }).waitFor()
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a part of the app that fails to load is told as that, and the microphone is let go', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Not loaded')
+  await page.evaluate(() => {
+    AudioWorklet.prototype.addModule = () =>
+      Promise.reject(new DOMException('', 'AbortError'))
+    window.standIn.allow()
+  })
+  await startFromMicrophone(page)
+  await page.getByText("hears the microphone didn't load").waitFor()
+  assert.equal(
+    await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+    'ended',
+  )
+  assert.deepEqual(errors, [])
+})
 
 test('a line played into the microphone is written at its pitches, a note tongued again as another', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
