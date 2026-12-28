@@ -1285,6 +1285,26 @@ test('a take leaves the playback at the speed its slider shows', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('the tempo box can be emptied and typed in, and left empty takes the score’s tempo', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Tempo')
+  await openPlayIn(page)
+  const box = page.getByLabel('Quarter notes a minute')
+  assert.equal(await box.inputValue(), '120')
+  await box.focus()
+  for (let key = 0; key < 3; key += 1) await page.keyboard.press('Delete')
+  await page.keyboard.press('End')
+  for (let key = 0; key < 3; key += 1) await page.keyboard.press('Backspace')
+  assert.equal(await box.inputValue(), '')
+  await page.keyboard.type('90')
+  assert.equal(await box.inputValue(), '90')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Tab')
+  assert.equal(await box.inputValue(), '120')
+  assert.deepEqual(errors, [])
+})
+
 test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
   const { page, errors } = await openApp(() => {
     Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')

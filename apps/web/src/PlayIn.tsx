@@ -67,8 +67,8 @@ export function PlayIn() {
   )
   const [source, setSource] = useState('')
   const [way, setWay] = useState<PlayInChoices['way']>('time')
-  // The tempo typed, until which the take is at the score's.
-  const [tempo, setTempo] = useState<number>()
+  // The tempo as it is typed, and none while it is the score's.
+  const [tempo, setTempo] = useState<string>()
   const [grid, setGrid] = useState<TakeGrid>('eighth')
   const [countIn, setCountIn] = useState(1)
   const [clickThrough, setClickThrough] = useState(true)
@@ -77,7 +77,7 @@ export function PlayIn() {
   const inTime = isMicrophone || way === 'time'
 
   function start() {
-    const chosen = tempo ?? scoreTempo
+    const chosen = Number(tempo) || scoreTempo
     void startPlayIn({
       source,
       way,
@@ -139,9 +139,9 @@ export function PlayIn() {
               min={SLOWEST}
               max={FASTEST}
               value={tempo ?? scoreTempo}
-              onChange={(event) =>
-                setTempo(event.target.valueAsNumber || undefined)
-              }
+              onChange={(event) => setTempo(event.target.value)}
+              // Left empty, it is the score's again.
+              onBlur={() => setTempo(tempo || undefined)}
             />
           </label>
           <Segments
@@ -168,6 +168,10 @@ export function PlayIn() {
             />
             <span>Click while playing, after the count</span>
           </label>
+          <p>
+            A measure you play notes in is replaced whole, in this voice. One
+            you rest through is kept.
+          </p>
         </div>
         {!inTime && (
           <p>
