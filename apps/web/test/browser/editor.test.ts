@@ -238,7 +238,9 @@ test('a score opens for viewing, where typing changes nothing until Edit', async
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Backspace')
-  await page.getByText('Viewing only: press E to edit.').waitFor()
+  await page
+    .getByText('Viewing only: press Edit, or E, to change it.')
+    .waitFor()
   const untouched = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(firstVoice(untouched, 0)?.[0]?.notes, [
     { step: 'E', alter: 0, octave: 4 },
@@ -454,7 +456,9 @@ test('the command list while viewing finds an editing command and says what it n
   const option = page.getByRole('option', { name: /Transpose up 2 semitones/ })
   assert.match((await option.textContent()) ?? '', /while editing$/)
   await page.keyboard.press('Enter')
-  await page.getByText('Viewing only: press E to edit.').waitFor()
+  await page
+    .getByText('Viewing only: press Edit, or E, to change it.')
+    .waitFor()
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(score.measures[0]?.key, { fifths: 0, mode: 'major' })
   assert.deepEqual(errors, [])
@@ -626,20 +630,18 @@ test("Export PDF in a score's menu prints the score with every line drawn", asyn
   assert.deepEqual(errors, [])
 })
 
-test("on paper, the look's marks, grain, and tinted ground are gone", async () => {
+test("on paper, the look's grain and tinted ground are gone", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.emulateMedia({ media: 'print' })
   const printed = await page.evaluate(() => {
     const sheet = document.querySelector('.page')
     return {
-      mark: sheet && getComputedStyle(sheet, '::before').content,
       grain: getComputedStyle(document.body).backgroundImage,
       paper: sheet && getComputedStyle(sheet).backgroundColor,
     }
   })
   assert.deepEqual(printed, {
-    mark: 'none',
     grain: 'none',
     paper: 'rgb(255, 255, 255)',
   })

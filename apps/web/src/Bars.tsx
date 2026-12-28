@@ -1,8 +1,9 @@
-import { eventAt, measureNumbers, type DurationBase } from '@gakufu/core'
+import { eventAt, measureNumbers, STEPS, type DurationBase } from '@gakufu/core'
 import { useState } from 'react'
 import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
+import { PopoverHeading } from './PopoverHeading.tsx'
 import { useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -16,6 +17,9 @@ const LENGTHS: [DurationBase, string][] = [
   ['half', '\uE1D3'],
   ['whole', '\uE1D2'],
 ]
+
+// A quarter rest in the music font.
+const REST = '\uE4E5'
 
 type Run = (command: Command) => void
 
@@ -80,7 +84,7 @@ export function TopBar(props: {
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode === 'view')
   return (
-    <header className="bar top">
+    <header className={viewing ? 'bar top viewing' : 'bar top'}>
       <a
         className="tool"
         href="#/"
@@ -199,15 +203,17 @@ export function EditBar(props: { run: Run }) {
         />
       </div>
       <div className="group">
-        {LENGTHS.map(([base, glyph]) => (
-          <Tool
-            key={base}
-            id={`length-${base}`}
-            run={run}
-            glyph={glyph}
-            pressed={duration.base === base}
-          />
-        ))}
+        <div className="lengths">
+          {LENGTHS.map(([base, glyph]) => (
+            <Tool
+              key={base}
+              id={`length-${base}`}
+              run={run}
+              glyph={glyph}
+              pressed={duration.base === base}
+            />
+          ))}
+        </div>
         <Tool id="dot" run={run} symbol="•" pressed={duration.dots > 0} />
         <Tool
           id="triplet"
@@ -215,7 +221,7 @@ export function EditBar(props: { run: Run }) {
           symbol="3"
           pressed={duration.tuplet !== undefined}
         />
-        <Tool id="rest" run={run} glyph={'\uE4E5'} disabled={!entering} />
+        <Tool id="rest" run={run} glyph={REST} disabled={!entering} />
         <Tool id="chordEntry" run={run} text="Stack" pressed={chordEntry} />
       </div>
       <div className="group">
@@ -243,7 +249,7 @@ export function EditBar(props: { run: Run }) {
         </button>
       </div>
       <div id="transpose" popover="auto" className="transpose-menu">
-        <h2>Transpose</h2>
+        <PopoverHeading title="Transpose" popover="transpose" />
         <p>
           The whole piece with its key signatures, or only the selected notes
           when more than one is selected.
@@ -259,6 +265,35 @@ export function EditBar(props: { run: Run }) {
           </div>
         ))}
         <p>Other distances are in the command list: type "transpose".</p>
+      </div>
+    </div>
+  )
+}
+
+// The bar under the score that stands in for a keyboard while editing on
+// a touch screen; the stylesheet shows it only there. It holds what a
+// keyboard's arrows and Backspace do, and while writing, its letters.
+export function TouchBar(props: { run: Run }) {
+  const { run } = props
+  const entering = useEditor((editor) => editor.mode === 'entry')
+  return (
+    <div className="bar touch" role="toolbar" aria-label="Notes">
+      {entering && (
+        <div className="keys">
+          {STEPS.map((step) => (
+            <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
+          ))}
+          <Tool id="rest" run={run} glyph={REST} />
+        </div>
+      )}
+      <div className="keys">
+        <Tool id="previous" run={run} icon="left" />
+        <Tool id="next" run={run} icon="right" />
+        <Tool id="up" run={run} icon="up" />
+        <Tool id="down" run={run} icon="down" />
+        <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+        <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+        <Tool id="delete" run={run} icon="erase" />
       </div>
     </div>
   )

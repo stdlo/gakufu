@@ -25,6 +25,20 @@ import { getEditor, update, useEditor } from './store.ts'
 
 export type TextKind = 'lyrics' | 'chord'
 
+// A place on the screen, as a mouse or pointer event gives it.
+type Point = { clientX: number; clientY: number }
+
+// A finger on the score, from when it comes down.
+type Touch = { x: number; y: number; isSelecting: boolean }
+
+// How far, in CSS pixels, a finger goes sideways before it is selecting
+// notes and not tapping one.
+const DRAG_START = 10
+// Two taps this near each other, in milliseconds and CSS pixels, are a
+// double tap.
+const DOUBLE_TAP_MS = 350
+const DOUBLE_TAP_REACH = 30
+
 function place(element: HTMLElement, box: Box, pad = 0): void {
   element.style.left = `${box.left - pad}px`
   element.style.top = `${box.top - pad}px`
@@ -184,18 +198,21 @@ export function ScoreSurface(props: {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  function hitAt(event: React.MouseEvent): Hit | undefined {
+  function hitAt(point: Point): Hit | undefined {
     const root = systems.current
     if (!root) return undefined
     const rect = root.getBoundingClientRect()
     return view.current?.hit(
-      event.clientX - rect.left,
-      event.clientY - rect.top,
+      point.clientX - rect.left,
+      point.clientY - rect.top,
     )
   }
 
-  function onPointerDown(event: React.PointerEvent) {
-    if (event.button !== 0) return
+  const touch = useRef<Touch>(undefined)
+  const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
+
+  // Selects the note at a click or a tap, or in entry mode writes one.
+  function press(event: React.MouseEvent) {
     // A lyric or chord symbol being typed is kept before the click moves
     // the selection away from its note.
     if (document.activeElement instanceof HTMLInputElement) {
@@ -217,15 +234,69 @@ export function ScoreSurface(props: {
     if (ref) update((current) => select(current, ref, event.shiftKey))
   }
 
-  // A double click selects the whole measure of the note under it.
-  function onDoubleClick(event: React.MouseEvent) {
+  // Selects the whole measure of the note at a double click or tap.
+  function pressTwice(event: React.MouseEvent) {
     const hit = hitAt(event)
     const ref = hit && refAt(hit, undefined)
     if (!ref || getEditor().mode === 'entry') return
     update((current) => selectMeasure(select(current, ref)))
   }
 
+  function onPointerDown(event: React.PointerEvent) {
+    if (event.button !== 0) return
+    // A finger that comes down may be about to scroll, so it does nothing
+    // until the browser calls it a click.
+    touch.current =
+      event.pointerType === 'touch'
+        ? { x: event.clientX, y: event.clientY, isSelecting: false }
+        : undefined
+    if (!touch.current) press(event)
+  }
+
+  function onClick(event: React.MouseEvent) {
+    // A mouse has already pressed, and a drag has selected.
+    if (!touch.current || touch.current.isSelecting) return
+    // The second of two taps is found here and not left to a double click,
+    // since a phone's browser may keep double taps for zooming.
+    const { clientX: x, clientY: y, timeStamp: time } = event
+    const last = lastTap.current
+    const isSecond =
+      time - last.time < DOUBLE_TAP_MS &&
+      Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_REACH
+    lastTap.current = { x, y, time }
+    if (isSecond && getEditor().mode !== 'entry') pressTwice(event)
+    else press(event)
+  }
+
+  // A finger drawn sideways selects from the note it came down on to the
+  // one it is over. Up and down, it scrolls the page.
+  function onTouchMove(event: React.PointerEvent, from: Touch) {
+    if (getEditor().mode === 'entry') return
+    const across = Math.abs(event.clientX - from.x)
+    const along = Math.abs(event.clientY - from.y)
+    if (!from.isSelecting) {
+      if (across < DRAG_START || across < along) return
+      const start = hitAt({ clientX: from.x, clientY: from.y })
+      const ref = start && refAt(start, undefined)
+      if (!ref) return
+      from.isSelecting = true
+      update((current) => select(current, ref))
+    }
+    extendTo(event)
+  }
+
+  function extendTo(point: Point) {
+    const hit = hitAt(point)
+    const anchor = getEditor().selection?.anchor
+    const to = hit && anchor && refAt(hit, anchor.voice)
+    if (to) update((current) => select(current, to, true))
+  }
+
   function onPointerMove(event: React.PointerEvent) {
+    if (event.pointerType === 'touch') {
+      if (touch.current) onTouchMove(event, touch.current)
+      return
+    }
     const editor = getEditor()
     const mark = ghost.current
     if (!mark) return
@@ -244,11 +315,7 @@ export function ScoreSurface(props: {
     }
     // Dragging with the button down selects a run of notes in the voice
     // the drag started in.
-    const anchor = editor.selection?.anchor
-    if (editor.mode !== 'entry' && event.buttons === 1 && hit && anchor) {
-      const to = refAt(hit, anchor.voice)
-      if (to) update((current) => select(current, to, true))
-    }
+    if (editor.mode !== 'entry' && event.buttons === 1) extendTo(event)
   }
 
   const head = selection?.head
@@ -263,7 +330,8 @@ export function ScoreSurface(props: {
         <div
           className={mode === 'entry' ? 'music entry' : 'music'}
           onPointerDown={onPointerDown}
-          onDoubleClick={onDoubleClick}
+          onClick={onClick}
+          onDoubleClick={pressTwice}
           onPointerMove={onPointerMove}
           onPointerLeave={() => {
             if (ghost.current) ghost.current.hidden = true
@@ -391,6 +459,9 @@ function TextEntry(props: {
       placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
       defaultValue={existing}
       autoFocus
+      autoCapitalize="none"
+      autoComplete="off"
+      autoCorrect="off"
       onKeyDown={onKeyDown}
       // The box stays open after some keys; what is typed next is new.
       onInput={() => {
@@ -402,8 +473,10 @@ function TextEntry(props: {
         props.onDone()
       }}
       style={{
-        left: props.box.left - 6,
-        top: above ? props.box.top - 34 : props.box.top + props.box.height + 8,
+        // Never over the edge of the page, where a phone would slide it.
+        left: `min(${props.box.left - 6}px, 100% - 9ch)`,
+        top: above ? props.box.top - 10 : props.box.top + props.box.height + 8,
+        translate: above ? '0 -100%' : undefined,
       }}
     />
   )

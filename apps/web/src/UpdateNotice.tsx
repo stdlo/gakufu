@@ -42,7 +42,8 @@ function subscribe(listener: () => void): () => void {
 export function UpdateNotice() {
   const ready = useSyncExternalStore(subscribe, () => isReady)
   const [isRefused, setRefused] = useState(false)
-  if (!ready) return null
+  const [isPutOff, setPutOff] = useState(false)
+  if (!ready || isPutOff) return null
   return (
     <p className="update" role="status">
       {isRefused
@@ -58,6 +59,7 @@ export function UpdateNotice() {
       >
         Reload
       </button>
+      <button onClick={() => setPutOff(true)}>Later</button>
     </p>
   )
 }

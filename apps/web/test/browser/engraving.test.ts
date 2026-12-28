@@ -259,7 +259,7 @@ test('a line ends with a warning of a new key, time, or clef on the next', async
     const inThree = setTime(inFlats, measure, { beats: 3, beatType: 4 })
     return setClef(inThree, place, 'bass')
   }
-  const [first = [], second = []] = await draw(change(3), 440)
+  const [first = [], second = []] = await draw(change(3), 420)
   assert.equal(numberOf(second), '4')
   const lastBarline = barlines(first).at(-1)
   const after = marksIn(first, 'warning').filter(({ text }) => text !== '')
@@ -319,7 +319,7 @@ test("a repeat's lines run through both staves where its sign stands", async () 
   const score = written([whole, whole], { instrument: 'piano' })
   const [, second = []] = await draw(
     setMeasureMeta(score, 4, { repeatStart: true }),
-    400,
+    380,
   )
   assert.equal(numberOf(second), '5')
   const sign = barlines(second).find(({ strokes }) => strokes === 'thick thin')
@@ -724,7 +724,7 @@ test('fingerings of quick notes on a narrow page are smaller and do not meet', a
   const measure = sixteenths.join(' ')
   const widthsOf = async (measures: string[]) => {
     const score = showing(written([measures]), { showFingerings: true })
-    const systems = (await draw(score, 400)).map(fingeringsOf)
+    const systems = (await draw(score, 380)).map(fingeringsOf)
     for (const line of systems) {
       line.slice(1).forEach(({ left }, index) => {
         assert.ok((line[index]?.right ?? NaN) < left)

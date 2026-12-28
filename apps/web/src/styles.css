@@ -157,8 +157,12 @@
   }
 }
 
+/* A double tap never zooms the page: it selects a measure in the score,
+   and two quick presses of a button are two presses. Pinching still
+   zooms. */
 * {
   box-sizing: border-box;
+  touch-action: manipulation;
 }
 
 body {
@@ -192,9 +196,13 @@ select {
   cursor: pointer;
 }
 
-button:hover:not(:disabled),
-.tool:hover {
-  background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+/* Only where a pointer hovers. A phone leaves the last button tapped as
+   if hovered, which would hide that it is now pressed. */
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  .tool:hover {
+    background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  }
 }
 
 button:disabled {
@@ -255,29 +263,9 @@ button[aria-pressed='true'] {
 }
 
 /* The label look's ground has the grain of paper that went through a
-   copier, and registration marks in two corners, as a printer's sheet
-   has. The grain is one small tile drawn once. */
+   copier. It is one small tile drawn once. */
 :root[data-look='label'] body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
-}
-
-:root[data-look='label'] :is(.library, .page)::before,
-:root[data-look='label'] :is(.library, .page)::after {
-  content: '+';
-  position: absolute;
-  color: var(--accent);
-  font: 300 22px/1 var(--small-font);
-  pointer-events: none;
-}
-
-:root[data-look='label'] :is(.library, .page)::before {
-  top: 4px;
-  left: 6px;
-}
-
-:root[data-look='label'] :is(.library, .page)::after {
-  right: 6px;
-  bottom: 4px;
 }
 
 /* A round label on the library, as a record's sleeve has: what this is
@@ -355,18 +343,24 @@ button[aria-pressed='true'] {
   border-left: 1px solid var(--edge);
 }
 
+.segmented > label {
+  position: relative;
+}
+
 .segmented > label > input {
   position: absolute;
+  inset: 0;
   opacity: 0;
+  pointer-events: none;
 }
 
 .segmented > button[aria-pressed='true'],
-.segmented > label:has(input:checked) > span {
+.segmented > label > input:checked + span {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.segmented > label:has(input:focus-visible) > span {
+.segmented > label > input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -380,6 +374,8 @@ button[aria-pressed='true'] {
 }
 
 .bar {
+  -webkit-user-select: none;
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -396,8 +392,9 @@ button[aria-pressed='true'] {
   flex: none;
 }
 
-.bar .gap {
-  flex: 1 0 8px;
+.tool,
+.bar .segmented > button {
+  position: relative;
 }
 
 .tool {
@@ -453,6 +450,11 @@ button[aria-pressed='true'] {
 .bar.edit {
   gap: 0;
   padding: 4px 10px;
+}
+
+.lengths {
+  display: flex;
+  gap: 2px;
 }
 
 .bar.edit .group {
@@ -518,14 +520,14 @@ button[aria-pressed='true'] {
   padding: 20px clamp(8px, 2.5vw, 32px) 40dvh;
 }
 
-/* The score is a sheet of paper on a desk. */
 /* A double click selects a measure, not the glyphs under it. */
 .systems {
+  -webkit-user-select: none;
   user-select: none;
 }
 
+/* The score is a sheet of paper on a desk. */
 .page {
-  position: relative;
   max-width: 1100px;
   margin: 0 auto;
   padding: 28px clamp(10px, 2.5vw, 32px) 48px;
@@ -554,9 +556,11 @@ button[aria-pressed='true'] {
   font-style: italic;
 }
 
+/* A finger drawn sideways over the music selects notes, so only up and
+   down scrolls there, and two fingers zoom. */
 .music {
   position: relative;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .music.entry {
@@ -792,12 +796,19 @@ button[aria-pressed='true'] {
     flex-direction: column;
   }
 
-  /* The top bar keeps to icons, so all of it fits a phone. */
   .score-name span,
-  .bar.top .tool span,
-  .bar.top .speed span,
-  .bar.top .segmented span {
+  .bar.top .speed span {
     display: none;
+  }
+
+  /* The bars keep to icons, and the words stay for a screen reader. */
+  .bar .icon + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .speed input {
@@ -815,6 +826,20 @@ button[aria-pressed='true'] {
     border-left: none;
     border-top: 1px solid var(--edge);
   }
+}
+
+/* A popover's heading and its Close button, which stay in sight while a
+   long popover scrolls under them. */
+.popover-heading {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -14px 0 0;
+  padding: 8px 0;
+  background: var(--paper);
 }
 
 /* Options: how the app looks, in a popover under the bar. */
@@ -838,10 +863,6 @@ button[aria-pressed='true'] {
 /* A setting with many choices goes onto a second line. */
 .options .segmented {
   flex-wrap: wrap;
-}
-
-.options h2 {
-  margin-bottom: 6px;
 }
 
 .options fieldset {
@@ -1180,8 +1201,209 @@ kbd {
   cursor: pointer;
 }
 
+/* The keys under the score, which only a touch screen has. */
+.bar.touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  /* Safari on a phone zooms the page into a text box or a choice whose
+     letters are under 16 pixels, and leaves it zoomed. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .bar.touch {
+    display: grid;
+    gap: 2px;
+    padding: 2px 4px;
+    border-top: 1px solid var(--edge);
+    border-bottom: none;
+  }
+
+  .bar.touch .keys {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .bar.touch .tool {
+    flex: 1;
+    max-width: 72px;
+    gap: 0;
+    padding: 0;
+    background: var(--paper);
+    border-color: var(--edge);
+  }
+
+  .bar.touch .tool.glyph {
+    padding-top: 16px;
+  }
+
+  /* The common lengths come first, where a narrow bar shows them before
+     it is scrolled. */
+  .lengths {
+    flex-direction: row-reverse;
+  }
+
+  .segmented > button,
+  .segmented > label > span {
+    justify-content: center;
+    min-width: var(--control);
+    min-height: var(--control);
+  }
+
+  .menu > button {
+    min-width: var(--control);
+  }
+
+  .speed input {
+    min-height: var(--control);
+  }
+
+  .options .check,
+  .palette li,
+  .text-entry,
+  summary {
+    min-height: var(--control);
+  }
+
+  summary {
+    padding-block: 10px;
+  }
+
+  .palette li {
+    align-items: center;
+  }
+
+  /* Over the bars that are under the score. */
+  .update {
+    bottom: calc(var(--control) * 2 + 48px);
+    width: max-content;
+    max-width: 94vw;
+  }
+
+  /* Keys to press, and the two settings that change nothing here: the
+     hints that name keys, and smaller buttons. */
+  kbd,
+  .status .hints,
+  [data-setting='hints'],
+  [data-setting='density'] {
+    display: none;
+  }
+}
+
+/* A phone on its side has room for one row of keys. */
+@media (pointer: coarse) and (max-height: 500px) {
+  .bar.touch {
+    display: flex;
+    justify-content: safe center;
+  }
+
+  .bar.touch .tool {
+    min-width: var(--control);
+  }
+
+  .update {
+    bottom: calc(var(--control) + 48px);
+  }
+}
+
+/* A phone held upright. */
+@media (max-width: 520px) {
+  /* The bar's first row stays the same while viewing and editing, so its
+     buttons stay put. Under it is the speed while viewing, and the
+     editing bar otherwise. The title is on the page just below. */
+  .bar.top {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .bar.top .score-name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .bar.top .speed {
+    display: none;
+  }
+
+  .bar.top.viewing .speed {
+    display: flex;
+    order: 1;
+    flex: 1 0 100%;
+    padding: 0 6px;
+  }
+
+  .bar.top.viewing .speed span {
+    display: inline;
+  }
+
+  .bar.top.viewing .speed input {
+    flex: 1;
+  }
+
+  .bar.edit {
+    padding: 4px 6px;
+  }
+
+  .bar.edit .group {
+    padding: 0 4px;
+  }
+
+  .sheet {
+    padding: 8px 4px 40dvh;
+  }
+
+  .page {
+    padding: 20px 6px 32px;
+  }
+
+  .status {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    white-space: normal;
+  }
+
+  /* Room is left under it for a phone's keyboard. */
+  .palette {
+    top: 8px;
+  }
+
+  .palette ul {
+    max-height: 40dvh;
+  }
+
+  /* The name, what makes a new score, and Options on the first row; the
+     search on the second; the ways to bring a score in on the third. */
+  .library header > button {
+    order: 2;
+    flex: 1 0 auto;
+    padding: 0 8px;
+  }
+
+  .library header > :is(.primary, [popovertarget]) {
+    order: 0;
+    flex: none;
+    padding: 0 12px;
+  }
+
+  .library h1 {
+    margin-right: auto;
+  }
+
+  .library input[type='search'] {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 @media print {
   .bar,
+  .bar.touch,
   .status,
   .report,
   .source,
@@ -1205,11 +1427,6 @@ kbd {
 
   :root:root body {
     background: #fff;
-  }
-
-  :root:root :is(.library, .page)::before,
-  :root:root :is(.library, .page)::after {
-    content: none;
   }
 
   .editor,

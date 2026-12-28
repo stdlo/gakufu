@@ -785,7 +785,7 @@ test('a score with notes opens for viewing, and viewing changes nothing', () => 
   assert.equal(viewing.mode, 'view')
   const pressed = pitchSteps(viewing, 1)
   assert.equal(pressed.score, viewing.score)
-  assert.equal(pressed.notice, 'Viewing only: press E to edit.')
+  assert.equal(pressed.notice, 'Viewing only: press Edit, or E, to change it.')
 })
 
 test('editing is turned on and off again, and the selection stays', () => {

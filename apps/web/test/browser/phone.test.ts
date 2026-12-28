@@ -1,0 +1,333 @@
+// The app on a phone: a narrow touch screen, tapped and never clicked or
+// typed on but for text.
+
+import assert from 'node:assert/strict'
+import { after, afterEach, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import type { Score } from '@gakufu/core'
+import { chromium, type Browser, type Page } from 'playwright'
+import { createServer, type ViteDevServer } from 'vite'
+
+let server: ViteDevServer
+let browser: Browser
+
+before(async () => {
+  server = await createServer({
+    root: fileURLToPath(new URL('../..', import.meta.url)),
+    logLevel: 'warn',
+  })
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  })
+})
+
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+afterEach(async () => {
+  await Promise.all(browser.contexts().map((context) => context.close()))
+})
+
+async function openApp(): Promise<{ page: Page; errors: string[] }> {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return { page, errors }
+}
+
+async function press(page: Page, ...names: string[]): Promise<void> {
+  for (const name of names) {
+    await page.getByRole('button', { name, exact: true }).tap()
+  }
+}
+
+async function openSample(page: Page, title: string): Promise<void> {
+  await page.getByRole('link', { name: new RegExp(title) }).tap()
+  await page.locator('.systems svg').first().waitFor()
+}
+
+async function newScore(page: Page, title: string): Promise<void> {
+  await press(page, 'New score')
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Measures').fill('2')
+  await press(page, 'Create')
+  await page.locator('.systems svg').first().waitFor()
+}
+
+// The first staff's notes in a measure, as the browser has them stored
+// once the editor's autosave has run: 'G4 quarter', or 'rest half'.
+async function stored(page: Page, title: string, measure = 0) {
+  await page.waitForTimeout(700)
+  const score = await page.evaluate(
+    (wanted) =>
+      new Promise<Score>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () => {
+            const found = all.result.find((kept) => kept.title === wanted)
+            if (found) resolve(found.score)
+            else reject(new Error(`No saved score is titled ${wanted}`))
+          }
+        }
+      }),
+    title,
+  )
+  const events =
+    score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events ?? []
+  return events.map(({ notes, duration }) => {
+    const names = notes.map(({ step, octave }) => `${step}${octave}`).join(' ')
+    return `${names || 'rest'} ${duration.base}`
+  })
+}
+
+// How many notes, rests, or chords are selected.
+function selectedCount(page: Page): Promise<number> {
+  return page.locator('.overlay .selected').count()
+}
+
+// The middle of the nth notehead of the page.
+async function notehead(page: Page, index: number) {
+  const box = await page
+    .locator('.systems .vf-notehead')
+    .nth(index)
+    .boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+type Point = { x: number; y: number }
+
+// Draws a finger from one place to another, as a touch screen reports it.
+async function swipe(page: Page, from: Point, to: Point): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: Point) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at ? [at] : [],
+    })
+  await send('touchStart', from)
+  for (let step = 1; step <= 10; step += 1) {
+    await send('touchMove', {
+      x: from.x + ((to.x - from.x) * step) / 10,
+      y: from.y + ((to.y - from.y) * step) / 10,
+    })
+  }
+  await send('touchEnd')
+}
+
+test('a note is written and changed with taps alone', async () => {
+  const { page, errors } = await openApp()
+  await newScore(page, 'Tapped')
+  await press(page, 'Write notes', 'Note C', 'Note E')
+  await press(page, 'Length: half note', 'Note G')
+  assert.deepEqual(await stored(page, 'Tapped'), [
+    'C5 quarter',
+    'E5 quarter',
+    'G5 half',
+  ])
+
+  await press(page, 'Write notes', 'Previous note', 'Up a step')
+  await press(page, 'Previous note', 'Down an octave', 'Down a step')
+  await press(page, 'Next note', 'Next note', 'Delete')
+  assert.deepEqual(await stored(page, 'Tapped'), [
+    'B3 quarter',
+    'F5 quarter',
+    'rest half',
+  ])
+
+  await press(page, 'Undo', 'Up an octave')
+  assert.deepEqual(await stored(page, 'Tapped'), [
+    'B3 quarter',
+    'F5 quarter',
+    'G6 half',
+  ])
+  await press(page, 'Undo', 'Redo')
+  assert.equal((await stored(page, 'Tapped'))[2], 'G6 half')
+  assert.deepEqual(errors, [])
+})
+
+test('while writing, a tap on the staff writes a note there and a scroll writes nothing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Write notes')
+  const [first, third] = [await notehead(page, 0), await notehead(page, 2)]
+  // From another note's line, so that writing where the finger comes down
+  // would show.
+  const from = { x: third.x, y: first.y }
+  await swipe(page, from, { x: from.x, y: from.y - 150 })
+  assert.notEqual(
+    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTop),
+    0,
+  )
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 quarter',
+    'E4 quarter',
+    'F4 quarter',
+    'G4 quarter',
+  ])
+
+  // On the first note's line, where the third note is.
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+  await page.touchscreen.tap(third.x, first.y)
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 quarter',
+    'E4 quarter',
+    'E4 quarter',
+    'G4 quarter',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a tap selects a note, a second its measure, and a finger drawn sideways a run', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const second = await notehead(page, 1)
+  const fourth = await notehead(page, 3)
+  await page.touchscreen.tap(second.x, second.y)
+  assert.equal(await selectedCount(page), 1)
+  await page.touchscreen.tap(second.x, second.y)
+  assert.equal(await selectedCount(page), 4)
+  await swipe(page, second, fourth)
+  assert.equal(await selectedCount(page), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('a double tap zooms nothing and pinching still does', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const actions = await page.evaluate(() => [
+    ...new Set(
+      [...document.querySelectorAll('body *')].map(
+        (element) => getComputedStyle(element).touchAction,
+      ),
+    ),
+  ])
+  assert.deepEqual(actions.toSorted(), ['manipulation', 'pan-y pinch-zoom'])
+  assert.equal(
+    await page.locator('meta[name=viewport]').getAttribute('content'),
+    'width=device-width, initial-scale=1.0',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('Options and Transpose have a button that closes them', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  for (const name of ['Options', 'Transpose']) {
+    await press(page, name)
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+    await press(page, 'Close')
+    await page
+      .getByRole('heading', { name, exact: true })
+      .waitFor({ state: 'hidden' })
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a button turned on looks turned on right after the tap', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const write = page.getByRole('button', { name: 'Write notes' })
+  await write.tap()
+  const quarter = page.getByRole('button', { name: 'Length: quarter note' })
+  const ground = (button: typeof write) =>
+    button.evaluate((element) => getComputedStyle(element).backgroundColor)
+  // The quarter is on too, and was not the button tapped last.
+  assert.equal(await ground(write), await ground(quarter))
+  assert.deepEqual(errors, [])
+})
+
+// What on the page a finger or a screen reader would have trouble with:
+// a control with no name, one smaller than a fingertip, a text box that
+// Safari would zoom into, and anything that makes the page slide sideways.
+function troubles(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = []
+    const controls = document.querySelectorAll<HTMLElement>(
+      'button, input, select, textarea, summary, a:not(.import-pdf a)',
+    )
+    for (const control of controls) {
+      if (!control.checkVisibility()) continue
+      const label = control.closest('label')
+      const name =
+        control.getAttribute('aria-label') ??
+        (label ?? control).textContent?.trim() ??
+        ''
+      if (name === '') found.push(`no name: ${control.outerHTML}`)
+      const target = (label ?? control).getBoundingClientRect()
+      if (target.width < 44 || target.height < 44) {
+        found.push(`${name} is ${target.width} by ${target.height}`)
+      }
+      const isText = control.matches('input, select, textarea')
+      if (
+        isText &&
+        Number.parseFloat(getComputedStyle(control).fontSize) < 16
+      ) {
+        found.push(`${name} has letters under 16 pixels`)
+      }
+    }
+    for (const selector of ['html', '.sheet', '.bar.top', '.bar.touch']) {
+      const box = document.querySelector(selector)
+      if (box && box.scrollWidth > box.clientWidth) {
+        found.push(`${selector} is wider than the screen`)
+      }
+    }
+    return found
+  })
+}
+
+test('on the library every control is named, large enough, and on the screen', async () => {
+  const { page, errors } = await openApp()
+  assert.deepEqual(await troubles(page), [])
+  for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
+    await press(page, panel)
+    assert.deepEqual(await troubles(page), [], panel)
+    await press(page, panel === 'Options' ? 'Close' : panel)
+  }
+  await press(page, 'More for Ode to Joy')
+  assert.deepEqual(await troubles(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('in the editor every control is named, large enough, and on the screen', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  assert.deepEqual(await troubles(page), [])
+  await press(page, 'Edit', 'Fingering', 'Write notes')
+  assert.deepEqual(await troubles(page), [])
+  await press(page, 'Fingering', 'Transpose')
+  assert.deepEqual(await troubles(page), [])
+  await press(page, 'Close', 'Options')
+  assert.deepEqual(await troubles(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('words are typed under the last note of a line without the page sliding', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const last = await notehead(page, 3)
+  await page.touchscreen.tap(last.x, last.y)
+  await press(page, 'Edit', 'Lyrics')
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  await box.fill('joy')
+  assert.deepEqual(await troubles(page), [])
+  await box.press('Enter')
+  await page.getByText('joy', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})

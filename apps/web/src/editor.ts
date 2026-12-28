@@ -178,7 +178,7 @@ export function commit(
   }
 }
 
-const VIEW_ONLY = 'Viewing only: press E to edit.'
+const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'
 
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {

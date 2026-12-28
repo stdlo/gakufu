@@ -240,6 +240,7 @@ export const COMMANDS: Command[] = [
     edit: toggleEntry,
   },
   ...STEPS.map((step): Command => ({
+    id: `note-${step}`,
     in: 'entry',
     title: `Note ${step}`,
     key: step,
@@ -271,23 +272,27 @@ export const COMMANDS: Command[] = [
     edit: toggleTriplet,
   },
   {
+    id: 'up',
     title: 'Up a step',
     key: 'ArrowUp',
     alsoKey: 'Shift+K',
     edit: (e) => pitchSteps(e, 1),
   },
   {
+    id: 'down',
     title: 'Down a step',
     key: 'ArrowDown',
     alsoKey: 'Shift+J',
     edit: (e) => pitchSteps(e, -1),
   },
   {
+    id: 'octaveUp',
     title: 'Up an octave',
     key: 'Ctrl+ArrowUp',
     edit: (e) => pitchOctave(e, 1),
   },
   {
+    id: 'octaveDown',
     title: 'Down an octave',
     key: 'Ctrl+ArrowDown',
     edit: (e) => pitchOctave(e, -1),
@@ -302,6 +307,7 @@ export const COMMANDS: Command[] = [
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
   {
+    id: 'previous',
     in: 'any',
     title: 'Previous note',
     key: 'ArrowLeft',
@@ -309,6 +315,7 @@ export const COMMANDS: Command[] = [
     edit: (e) => move(e, 'left'),
   },
   {
+    id: 'next',
     in: 'any',
     title: 'Next note',
     key: 'ArrowRight',
@@ -377,7 +384,7 @@ export const COMMANDS: Command[] = [
     alsoKey: 'J',
     edit: (e) => moveStaff(e, 1),
   },
-  { title: 'Delete', key: 'Backspace', edit: remove },
+  { id: 'delete', title: 'Delete', key: 'Backspace', edit: remove },
   { id: 'undo', title: 'Undo', key: 'Ctrl+Z', alsoKey: 'U', edit: undo },
   { id: 'redo', title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
   { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },

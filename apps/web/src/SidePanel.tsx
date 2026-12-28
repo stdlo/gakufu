@@ -161,7 +161,7 @@ export function SidePanel() {
           />
           <p className="detail">
             {editing
-              ? 'The selected guitar notes. Click a string at a fret to put that note there.'
+              ? 'The selected guitar notes. Press a string at a fret to put that note there.'
               : 'The selected guitar notes, or the ones sounding as the score plays.'}
           </p>
         </section>

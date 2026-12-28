@@ -7,7 +7,7 @@ import {
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
-import { EditBar, StatusLine, TopBar } from './Bars.tsx'
+import { EditBar, StatusLine, TopBar, TouchBar } from './Bars.tsx'
 import { download, fileName } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -109,8 +109,11 @@ export function EditorScreen(props: {
   const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
   // The fingering panel starts open on a guitar score, where it shows
-  // the neck.
-  const [sidePanel, setSidePanel] = useState(hasGuitar)
+  // the neck. On a narrow screen it would take half the music's room, so
+  // there it waits to be asked for.
+  const [sidePanel, setSidePanel] = useState(
+    () => hasGuitar && window.matchMedia('(min-width: 801px)').matches,
+  )
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -260,6 +263,7 @@ export function EditorScreen(props: {
         <ScoreSurface text={text} onTextDone={() => setText(undefined)} />
         {sidePanel && <SidePanel />}
       </div>
+      {mode !== 'view' && <TouchBar run={run} />}
       <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
       <Options
         rows={[

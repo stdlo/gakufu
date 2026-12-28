@@ -3,6 +3,11 @@
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7',
+  left: 'M20 12H4M10 6l-6 6 6 6',
+  right: 'M4 12h16M14 6l6 6-6 6',
+  up: 'M12 20V4M6 10l6-6 6 6',
+  down: 'M12 4v16M6 14l6 6 6-6',
+  erase: 'M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6',
   play: 'M8 5v14l11-7z',
   pause: 'M8 5v14M16 5v14',
   undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',

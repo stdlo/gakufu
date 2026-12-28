@@ -63,3 +63,9 @@
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.
 - Light or Dark chosen in Options colours the whole page when the system is set to the other, where only the music changed.
+- On a phone, a bar under the score with the letters, a rest, the arrows, octaves, and delete, for writing and changing notes with no keyboard.
+- On a phone, a finger scrolls the score without writing notes on it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
+- On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
+- Options and Transpose have a Close button, and a button that was just tapped shows whether it is on.
+- The notice of a newer version can be put off with Later.
+- The small crosses in the corners of the library and the page are gone.

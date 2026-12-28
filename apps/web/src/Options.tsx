@@ -1,3 +1,4 @@
+import { PopoverHeading } from './PopoverHeading.tsx'
 import {
   CHOICES,
   chooseSetting,
@@ -45,7 +46,7 @@ function Choice(props: { setting: Setting; settings: Settings }) {
   const { key, label, names } = props.setting
   const choices: readonly string[] = CHOICES[key]
   return (
-    <fieldset>
+    <fieldset data-setting={key}>
       <legend>{label}</legend>
       <div className="segmented">
         {choices.map((choice, index) => (
@@ -75,7 +76,7 @@ export function Options(props: {
   const settings = useSettings()
   return (
     <div id="options" popover="auto" className="options">
-      <h2>Options</h2>
+      <PopoverHeading title="Options" popover="options" />
       {APPEARANCE.map((setting) => (
         <Choice key={setting.key} setting={setting} settings={settings} />
       ))}
