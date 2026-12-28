@@ -16,6 +16,7 @@ import {
   partAt,
   pitchAtStaffLine,
   pitchFromMidi,
+  removeTies,
   setDuration,
   setNotes,
   staffMeasureAt,
@@ -48,6 +49,8 @@ import {
   single,
   type Editor,
 } from './editor.ts'
+
+const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 
 const TRIPLET = { actual: 3, normal: 2 }
 
@@ -388,19 +391,36 @@ export function toggleTriplet(editor: Editor): Editor {
   }
 }
 
-// Ties the selected note to the next. In Notes mode, when the next note
-// isn't the same pitch, the note is typed again right after it and tied.
+// Ties the selected note to the next when that is the same pitch, and takes
+// a tie it has off. The note just typed in Notes mode is tied on instead:
+// when the next is another pitch, the note is typed again after it.
 export function tie(editor: Editor): Editor {
-  const selectedHead = editor.selection?.head
-  if (!selectedHead) return editor
-  // A note cut by a barline is one note: its tie is its last piece's.
-  const head = tiedChain(editor.score, selectedHead).at(-1) ?? selectedHead
+  const { score, mode, cursor } = editor
+  const head = editor.selection?.head
+  if (!head) return editor
+  const isJustTyped =
+    mode.name === 'notes' && !isSamePlace(cursor, cursorAt(score, head))
+  if (isJustTyped) return tieOn(editor, head)
+  const toggled = toggleTie(score, head)
+  const changed = toggled === score ? removeTies(score, head) : toggled
+  if (changed !== score) return commit(editor, changed, {})
+  return mode.name === 'notes'
+    ? tieOn(editor, head)
+    : refuse(editor, NOT_ONE_PITCH)
+}
+
+function isSamePlace(a: Cursor, b: Cursor): boolean {
+  return a.measure === b.measure && a.tick === b.tick
+}
+
+// Ties a note to the next, or to itself typed again after it.
+function tieOn(editor: Editor, ref: EventRef): Editor {
+  // A note cut by a barline is one note: it goes on from its last piece.
+  const head = tiedChain(editor.score, ref).at(-1) ?? ref
   const tied = toggleTie(editor.score, head)
   if (tied !== editor.score) return commit(editor, tied, {})
   const source = eventAt(editor.score, head)
-  if (editor.mode.name !== 'notes' || source.notes.length === 0) {
-    return refuse(editor, 'A tie joins two notes of the same pitch.')
-  }
+  if (source.notes.length === 0) return refuse(editor, NOT_ONE_PITCH)
   const start = cursorAt(editor.score, head)
   const after = { ...start, tick: start.tick + durationTicks(source.duration) }
   const notes = source.notes.map(({ step, alter, octave }) => ({

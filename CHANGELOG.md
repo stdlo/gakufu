@@ -123,5 +123,6 @@
 - The composer is set with `:` and `composer`, or with “Name the composer” in the command list.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - The original pages go to the selected measure at once, with no sliding.
+- `T` on either of two tied notes takes the tie off, and `S` on a note under a slur takes the slur off, where a slur could be left with one end. A slur drawn over another takes its place.
 - Chord symbols stand clear of the beams and stems under them.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.

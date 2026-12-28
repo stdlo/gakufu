@@ -22,7 +22,7 @@ type Loose =
 // An event of a voice with where it lies in its measure.
 export type Placed = { ref: EventRef; event: Event; start: number; end: number }
 
-function eventsOf(score: Score, voice: VoiceRef): Placed[] {
+export function eventsOf(score: Score, voice: VoiceRef): Placed[] {
   const measures = score.parts[voice.part]?.staves[voice.staff]?.measures ?? []
   return measures.flatMap((measure, measureIndex) => {
     const inVoice = measure.voices[voice.voice]

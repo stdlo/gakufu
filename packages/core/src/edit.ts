@@ -22,7 +22,7 @@ import {
   type Score,
   type Side,
 } from './model.ts'
-import { cursorAt, nextEvent } from './navigate.ts'
+import { cursorAt, nextEvent, previousEvent } from './navigate.ts'
 import {
   intervalFittingKeys,
   intervalForSemitones,
@@ -263,6 +263,26 @@ export function toggleTie(score: Score, ref: EventRef): Score {
   })
 }
 
+// Takes off the ties out of an event or, when it has none, those that reach
+// its notes from the event before it. Returns the score unchanged when it is
+// not tied.
+export function removeTies(score: Score, ref: EventRef): Score {
+  const { notes } = eventAt(score, ref)
+  if (notes.some((note) => note.tieToNext)) {
+    return editEvents(score, [ref], (event) => {
+      for (const note of event.notes) delete note.tieToNext
+    })
+  }
+  const before = previousEvent(score, ref)
+  if (!before) return score
+  const pitches = notes.map(midiNumber)
+  return editEvents(score, [before], (event) => {
+    for (const note of event.notes) {
+      if (pitches.includes(midiNumber(note))) delete note.tieToNext
+    }
+  })
+}
+
 // Puts an articulation on every one of these notes, or takes it off
 // when they all have it. Rests are left alone.
 export function toggleArticulation(
@@ -411,22 +431,5 @@ export function setLyric(
     }
     if (others.length > 0) event.lyrics = others
     else delete event.lyrics
-  })
-}
-
-// Draws a slur from one event to another, or removes the slur that
-// already runs between exactly those two.
-export function toggleSlur(score: Score, from: EventRef, to: EventRef): Score {
-  const exists = eventAt(score, from).slurStart && eventAt(score, to).slurEnd
-  return produce(score, (draft) => {
-    const first = eventAt(draft, from)
-    const last = eventAt(draft, to)
-    if (exists) {
-      delete first.slurStart
-      delete last.slurEnd
-    } else {
-      first.slurStart = true
-      last.slurEnd = true
-    }
   })
 }

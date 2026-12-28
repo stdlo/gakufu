@@ -946,6 +946,98 @@ test('the slur key joins the first and last notes of the selection', () => {
   assert.equal(eventAt(editor.score, eventOf(0, 2)).slurEnd, true)
 })
 
+// A mark for each event of the first voice: a letter for a note or 'r', with
+// '(' where a slur starts and ')' where one ends.
+function slursIn(editor: Editor): string {
+  return [0, 1]
+    .flatMap((measure) => {
+      const place = { part: 0, staff: 0, measure, voice: 0 }
+      return voiceAt(editor.score, place).events.map(
+        ({ notes, slurStart, slurEnd }) =>
+          (notes[0]?.step ?? 'r') +
+          (slurEnd ? ')' : '') +
+          (slurStart ? '(' : ''),
+      )
+    })
+    .join(' ')
+}
+
+test('the slur key on notes under a slur takes it off or draws one in its place', () => {
+  const plain = keyed(blank(), 'n', 'g', 'a', 'b', 'c', 'd', 'Escape')
+  const run = (from: Editor, first: EventRef, last: EventRef) =>
+    keyed(select(select(from, first), last, true), 's')
+  const slurred = run(plain, eventOf(0, 0), eventOf(0, 2))
+  assert.equal(slursIn(slurred), 'G( A B) C D r r')
+  for (const event of [0, 1, 2]) {
+    const off = keyed(select(slurred, eventOf(0, event)), 's')
+    assert.equal(slursIn(off), 'G A B C D r r')
+  }
+  const past = run(slurred, eventOf(0, 1), eventOf(0, 3))
+  assert.equal(slursIn(past), 'G A( B C) D r r')
+  const inside = run(slurred, eventOf(0, 0), eventOf(0, 1))
+  assert.equal(slursIn(inside), 'G( A) B C D r r')
+  const next = run(slurred, eventOf(0, 2), eventOf(1, 0))
+  assert.equal(slursIn(next), 'G( A B)( C D) r r')
+  // Where two slurs meet, a note loses the one that starts on it.
+  const met = keyed(select(next, eventOf(0, 2)), 's')
+  assert.equal(slursIn(met), 'G( A B) C D r r')
+  assert.equal(
+    slursIn(run(next, eventOf(0, 0), eventOf(1, 0))),
+    'G( A B C D) r r',
+  )
+})
+
+test('whatever is selected when the slur key is pressed, every slur has two ends', () => {
+  const places = [0, 1, 2, 3].map((event) => eventOf(0, event))
+  places.push(...[0, 1, 2].map((event) => eventOf(1, event)))
+  const pairs = places.flatMap((first, index) =>
+    places.slice(index).map((last) => [first, last] as const),
+  )
+  const slurred = (editor: Editor, [first, last]: (typeof pairs)[number]) => {
+    const pressed = keyed(select(select(editor, first), last, true), 's')
+    const marks = slursIn(pressed).replaceAll(/[^()]/g, '')
+    assert.match(marks, /^(\(\))*$/, slursIn(editor))
+    return pressed
+  }
+  // Every two selections one after the other, and a third after each.
+  const plain = keyed(blank(), 'n', 'g', 'a', 'b', 'c', 'd', 'Escape')
+  for (const one of pairs) {
+    const first = slurred(plain, one)
+    for (const two of pairs) {
+      const second = slurred(first, two)
+      for (const three of pairs) slurred(second, three)
+    }
+  }
+})
+
+test('the tie key on either of two tied notes takes the tie off', () => {
+  const plain = keyed(blank(), 'n', 'g', 'g', 'a', 'Escape')
+  const tied = keyed(select(plain, eventOf(0, 0)), 't')
+  assert.equal(written(tied.score, 0)[0], 'G4:quarter~')
+  for (const event of [0, 1]) {
+    const off = keyed(select(tied, eventOf(0, event)), 't')
+    assert.equal(off.notice, undefined)
+    assert.deepEqual(written(off.score, 0), written(plain.score, 0))
+  }
+  // Three in a row are tied from left to right, and lose one tie at a time.
+  const three = keyed(blank(), 'n', 'g', 'g', 'g', 'Escape')
+  const both = keyed(
+    keyed(select(three, eventOf(0, 0)), 't'),
+    ...['ArrowRight', 't'],
+  )
+  assert.deepEqual(written(both.score, 0).slice(0, 3), [
+    'G4:quarter~',
+    'G4:quarter~',
+    'G4:quarter',
+  ])
+  const last = keyed(select(both, eventOf(0, 2)), 't')
+  assert.deepEqual(written(last.score, 0).slice(0, 3), [
+    'G4:quarter~',
+    'G4:quarter',
+    'G4:quarter',
+  ])
+})
+
 test('a slur or a tie with no note to go to is refused in words', () => {
   // G, A, and a rest.
   const editor = keyed(blank(), 'n', 'g', 'a', 'Escape')

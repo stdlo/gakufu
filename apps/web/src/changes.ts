@@ -23,6 +23,7 @@ import {
   setRecorderSize,
   setRecorderSystem,
   shiftSteps,
+  slurOver,
   staffMeasureAt,
   tiedChain,
   toggleArticulation,
@@ -234,10 +235,11 @@ function isAlone(refs: EventRef[]): boolean {
   return refs.length === 1
 }
 
-// Slurs the selection from its first event to its last; a single
-// selected event is slurred to the one after it. Selected measures get a
-// slur in each voice that has more than one event there, and none that
-// leaves them.
+// Slurs the selection from its first note to its last, in place of any slur
+// it would run into, and takes that slur off when it is there already. A
+// single note under a slur loses it, and any other is slurred to the note
+// after it. Selected measures get a slur in each voice that has more than
+// one note there, and none that leaves them.
 export function slur(editor: Editor): Editor {
   const voices = selectedByVoice(editor)
   const hasNotes = (ref: EventRef) =>
@@ -248,11 +250,13 @@ export function slur(editor: Editor): Editor {
   const [only] = voices
   const first = only?.[0]
   if (only && first && isAlone(only)) {
+    const over = slurOver(editor.score, first)
+    if (over) {
+      return commit(editor, toggleSlur(editor.score, over.from, over.to), {})
+    }
     if (!hasNotes(first)) return refuse(editor, 'A rest has no slur.')
     const next = nextEvent(editor.score, first)
-    // A saved score may have a slur that ends on a rest, to be taken off.
-    const isEnd = next && eventAt(editor.score, next).slurEnd === true
-    return next && (hasNotes(next) || isEnd)
+    return next && hasNotes(next)
       ? commit(editor, toggleSlur(editor.score, first, next), {})
       : refuse(editor, 'A slur needs a note after this one.')
   }
