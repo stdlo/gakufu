@@ -6,6 +6,7 @@ import {
   JUMP_WORDS,
   jumpProblem,
   measureMetaAt,
+  readTempoWords,
   setMeasureMeta,
   type Jump,
   type MeasureMeta,
@@ -55,7 +56,9 @@ export function setTempoWords(editor: Editor, answer: string): Editor {
           setMeasureMeta(score, first, { tempoWords: undefined }),
         )
   }
-  if (!areTempoWords(words, meta.tempo)) {
+  const givesNoSpeed =
+    meta.tempo === undefined && readTempoWords(words) === undefined
+  if (givesNoSpeed || !areTempoWords(words)) {
     return refuse(
       editor,
       `“${words}” names no tempo: a word such as Allegro or Andante does, ` +

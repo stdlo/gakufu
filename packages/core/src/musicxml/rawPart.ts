@@ -41,19 +41,14 @@ export type Marking = {
 )
 
 // Where a pedal or a hairpin starts or stops, which the file places at a
-// time and the model on the events it runs from and to. A pedal's `change`
-// is a stop and a start in one. `number` tells apart the hairpins a file
-// has open at once.
-export type RunMark = {
-  staff: number
-  tick: number
-  voice?: string
-  number: string
-} & (
-  | { run: 'pedal'; type: 'start' | 'stop' | 'change' }
-  | { run: 'hairpin'; type: 'start'; hairpin: Hairpin }
-  | { run: 'hairpin'; type: 'stop' }
-)
+// time and the model on the events it runs from and to. `number` tells apart
+// the hairpins a file has open at once.
+type RunPlace = { staff: number; tick: number; voice?: string }
+export type HairpinMark = RunPlace & { number: string } & (
+    | { type: 'start'; hairpin: Hairpin }
+    | { type: 'stop' }
+  )
+export type PedalMark = RunPlace & { type: 'start' | 'stop' }
 
 // Where a tablature staff has a note, at its sounding pitch.
 export type FrettedNote = TabPosition & { start: number; midi: number }
@@ -62,7 +57,8 @@ export type RawMeasure = {
   // The events of each kept staff, all its voices together.
   staves: RawEvent[][]
   markings: Marking[]
-  runs: RunMark[]
+  hairpins: HairpinMark[]
+  pedals: PedalMark[]
   // The notes of the part's tablature staves.
   fretted: FrettedNote[]
   // Each staff's clef, where it is set.
@@ -124,11 +120,20 @@ export type MeasureReader = {
   // Where the last note that isn't in a chord with another started.
   lastStart: number
   changes: Change[]
-  // In quarter notes a minute, with the note the page gives each in.
-  tempos: { tick: number; value: number; beat?: NoteValue }[]
-  // The words printed over the measure that say its speed, and whether a
-  // metronome mark gives a number beside them.
-  tempoWords: { tick: number; words: string; hasNumber: boolean }[]
+  // In quarter notes a minute, with the note the page gives each in. One that
+  // is not printed is only for how a program plays the file.
+  tempos: {
+    tick: number
+    value: number
+    beat?: NoteValue
+    isPrinted: boolean
+  }[]
+  // The words printed over the measure that say its speed.
+  tempoWords: { tick: number; words: string }[]
+  // The segno and coda signs that no `sound` explains, and the words of
+  // jumps, which may have such a sign printed as a part of them.
+  signs: { tick: number; name: 'segno' | 'coda' }[]
+  jumpWords: { tick: number; said: Partial<MeasureMeta> }[]
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>

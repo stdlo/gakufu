@@ -110,13 +110,12 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         number: String(firstNumber + measure),
       }
       if (meta.pickup) attributes['implicit'] = 'yes'
-      const isLast = measure === score.measures.length - 1
       // What every part shares is said once, in the first.
       return element('measure', attributes, [
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
         ...(index === 0 ? [...signs(meta), ...tempoMark(meta)] : []),
-        ...writeStaves(part, staves, measure, lines, isLast),
+        ...writeStaves(part, staves, measure, lines),
         ...(index === 0 ? jumpWords(meta) : []),
         ...endBarline(score, measure),
       ])
@@ -131,7 +130,6 @@ function writeStaves(
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
-  isLastMeasure: boolean,
 ): XmlElement[] {
   const written: XmlElement[] = []
   let position = 0
@@ -151,7 +149,9 @@ function writeStaves(
           instrument,
           voice: voiceIndex,
           voices,
-          isLastMeasure,
+          isPedalledNext:
+            staff.measures[measure + 1]?.voices[voiceIndex]?.events[0]
+              ?.pedalStart === true,
         }),
       )
       position += voiceTicks(voice)
@@ -312,27 +312,30 @@ function tempoMark(meta: MeasureMeta): XmlElement[] {
   const beat = tempoBeatOf(meta)
   const words = tempoWords && readTempoWords(tempoWords)
   const played = tempo ?? (words && words.kind === 'tempo' && words.tempo)
-  return [
-    element('direction', { placement: 'above' }, [
-      ...(tempoWords
-        ? [element('direction-type', {}, [element('words', {}, tempoWords)])]
-        : []),
-      ...(tempo === undefined
-        ? []
-        : [
-            element('direction-type', {}, [
-              element('metronome', {}, [
-                element('beat-unit', {}, beat.base),
-                ...Array.from({ length: beat.dots }, () =>
-                  element('beat-unit-dot'),
-                ),
-                element('per-minute', {}, tempo / quartersIn(beat)),
-              ]),
+  const sound = played ? [element('sound', { tempo: String(played) })] : []
+  const said = tempoWords
+    ? [element('direction-type', {}, [element('words', {}, tempoWords)])]
+    : []
+  const number =
+    tempo === undefined
+      ? []
+      : [
+          element('direction-type', {}, [
+            element('metronome', {}, [
+              element('beat-unit', {}, beat.base),
+              ...Array.from({ length: beat.dots }, () =>
+                element('beat-unit-dot'),
+              ),
+              element('per-minute', {}, tempo / quartersIn(beat)),
             ]),
           ]),
-      ...(played ? [element('sound', { tempo: String(played) })] : []),
-    ]),
-  ]
+        ]
+  const direction = (...content: XmlElement[]) =>
+    element('direction', { placement: 'above' }, content)
+  // A "rit." is a mark of its own, which starts from the number.
+  return words && words.kind === 'change' && number.length > 0
+    ? [direction(...number, ...sound), direction(...said)]
+    : [direction(...said, ...number, ...sound)]
 }
 
 // The signs a jump goes to, at the measure's start. Each names itself in

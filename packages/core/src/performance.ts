@@ -1,18 +1,12 @@
 // A score as it sounds: repeats unrolled, ties joined, and every note
 // given its time in seconds.
 
-import {
-  DYNAMIC_VELOCITIES,
-  loudness,
-  type DynamicMark,
-  type Swell,
-} from './loudness.ts'
+import { DYNAMIC_VELOCITIES, loudness } from './loudness.ts'
 import {
   measureMetaAt,
   voiceAt,
   type Event,
   type EventRef,
-  type Hairpin,
   type Instrument,
   type Part,
   type Score,
@@ -20,6 +14,12 @@ import {
 } from './model.ts'
 import { DEFAULT_TEMPO, measureTempos, type TempoStep } from './pace.ts'
 import { midiNumber } from './pitch.ts'
+import {
+  holdByPedal,
+  pedalsOf,
+  swellsOf,
+  type PedalSpan,
+} from './playedSpans.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -56,10 +56,6 @@ export type PerformedNote = {
   // Seconds it sounds for when the pedal holds it past its own length.
   sounds?: number
 }
-
-// The sustain pedal of a part, held down from one moment to another, in
-// seconds. One that goes down as another lifts is a retake.
-export type PedalSpan = { part: number; down: number; up: number }
 
 // One playing of a measure. A repeated measure has one for each pass.
 export type PerformedMeasure = {
@@ -217,7 +213,12 @@ function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
 }
 
 // An event of a part as it is played: once for each pass through it.
-type Played = { event: Event; source: EventRef; start: number; end: number }
+export type Played = {
+  event: Event
+  source: EventRef
+  start: number
+  end: number
+}
 
 // A part's events through the whole performance, in the order they start.
 function playedEvents(
@@ -266,8 +267,7 @@ function isArrival({ from }: Tie, played: Played, midi: number): boolean {
 }
 
 // The moments the playing leaves the order the measures are written in,
-// and its end. A pedal or a hairpin still open then ends there: its end is
-// written somewhere the playing does not go next.
+// and its end.
 function turnsOf(measures: PerformedMeasure[]): number[] {
   return measures.flatMap((played, index) => {
     const next = measures[index + 1]
@@ -276,100 +276,31 @@ function turnsOf(measures: PerformedMeasure[]): number[] {
   })
 }
 
-// What the marks that run from one event to another come to in a part's
-// playing: when its pedal is down, and where its hairpins swell.
-type Spans = { pedals: Omit<PedalSpan, 'part'>[]; swells: Swell[] }
-
-// Pedals that are down at the same time in two voices are one pedal.
-function asOnePedal(pedals: Spans['pedals']): Spans['pedals'] {
-  const joined: Spans['pedals'] = []
-  for (const pedal of pedals.toSorted((a, b) => a.down - b.down)) {
-    const last = joined.at(-1)
-    if (last && pedal.down < last.up - SAME_TIME) {
-      last.up = Math.max(last.up, pedal.up)
-    } else {
-      joined.push({ ...pedal })
-    }
-  }
-  return joined
-}
-
-// The pedal holds a note whose key is let go while it is down, until it
-// lifts. A retake lets go of what the pedal before it held: the pedal that
-// goes down as a note ends does not catch it.
-function heldByPedal(notes: PerformedNote[], pedals: Spans['pedals']): void {
-  for (const note of notes) {
-    const end = note.start + note.length
-    const holding = pedals.find(
-      ({ down, up }) => down < end - SAME_TIME && up > end + SAME_TIME,
-    )
-    if (holding) note.sounds = holding.up - note.start
-  }
-}
-
-function performPart(
-  part: Part,
-  index: number,
-  measures: PerformedMeasure[],
-): { notes: PerformedNote[]; pedals: PedalSpan[] } {
-  const performed: PerformedNote[] = []
-  const events = playedEvents(part, index, measures)
-  const turns = turnsOf(measures)
-  const endOf = (start: number, end = Infinity) =>
-    Math.min(end, turns.find((turn) => turn > start + SAME_TIME) ?? end)
-  let tied: Tie[] = []
-  // The voices that are inside a slur as the events go by, and for those
-  // with the pedal down or under a hairpin, since when.
+// How each event of a voice lies under a slur, if it does.
+function slursOver(events: Played[]): Map<Played, PerformedNote['slur']> {
   const slurring = new Set<string>()
-  const pedalling = new Map<string, number>()
-  const swelling = new Map<string, { start: number; hairpin: Hairpin }>()
-  const spans: Spans = { pedals: [], swells: [] }
-  const dynamics: DynamicMark[] = []
+  return new Map(
+    events.map((played) => {
+      const { event, source } = played
+      const voice = `${source.staff}:${source.voice}`
+      const fromBefore = slurring.has(voice)
+      if (event.slurEnd) slurring.delete(voice)
+      if (event.slurStart) slurring.add(voice)
+      const toNext = slurring.has(voice)
+      return [played, fromBefore || toNext ? { fromBefore, toNext } : undefined]
+    }),
+  )
+}
+
+// A part's notes in the order they start, each with those tied to it joined
+// into it.
+function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
+  const performed: PerformedNote[] = []
+  const slurs = slursOver(events)
+  let tied: Tie[] = []
   for (const played of events) {
     const { event, source, start, end } = played
-    const voice = `${source.staff}:${source.voice}`
-    const fromBefore = slurring.has(voice)
-    if (event.slurEnd) slurring.delete(voice)
-    if (event.slurStart) slurring.add(voice)
-    const toNext = slurring.has(voice)
-    const slur = fromBefore || toNext ? { fromBefore, toNext } : undefined
-    if (event.dynamic) {
-      dynamics.push({
-        time: start,
-        velocity: DYNAMIC_VELOCITIES[event.dynamic],
-      })
-    }
-    // A pedal or a hairpin that is still open where the next one starts,
-    // or where this event ends it, stops there.
-    const down = pedalling.get(voice)
-    const closesPedal = event.pedalStart
-      ? start
-      : event.pedalEnd
-        ? end
-        : undefined
-    if (down !== undefined && closesPedal !== undefined) {
-      spans.pedals.push({ down, up: endOf(down, closesPedal) })
-      pedalling.delete(voice)
-    }
-    const swell = swelling.get(voice)
-    const closesSwell = event.hairpinStart
-      ? start
-      : event.hairpinEnd
-        ? end
-        : undefined
-    if (swell && closesSwell !== undefined) {
-      spans.swells.push({ ...swell, end: endOf(swell.start, closesSwell) })
-      swelling.delete(voice)
-    }
-    if (event.pedalStart) {
-      if (event.pedalEnd) spans.pedals.push({ down: start, up: end })
-      else pedalling.set(voice, start)
-    }
-    if (event.hairpinStart) {
-      const opened = { start, hairpin: event.hairpinStart }
-      if (event.hairpinEnd) spans.swells.push({ ...opened, end })
-      else swelling.set(voice, opened)
-    }
+    const slur = slurs.get(played)
     for (const written of event.notes) {
       const midi = midiNumber(written)
       // A tie goes to the note of the same sound that starts as it ends:
@@ -395,12 +326,11 @@ function performPart(
         if (note.slur ?? slur) {
           note.slur = {
             fromBefore: note.slur?.fromBefore ?? false,
-            toNext,
+            toNext: slur?.toNext ?? false,
           }
         }
         tied = tied.filter((other) => other !== tie)
       } else {
-        const { instrument } = part
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
         performed.push(note)
@@ -409,23 +339,28 @@ function performPart(
     }
     tied = tied.filter(({ from }) => from.end > start - SAME_TIME)
   }
-  for (const down of pedalling.values()) {
-    spans.pedals.push({ down, up: endOf(down) })
-  }
-  for (const swell of swelling.values()) {
-    spans.swells.push({ ...swell, end: endOf(swell.start) })
-  }
-  const pedals = asOnePedal(spans.pedals)
-  heldByPedal(performed, pedals)
-  const loudnessAt = loudness(dynamics, spans.swells)
-  for (const note of performed) {
+  return performed
+}
+
+function performPart(
+  part: Part,
+  index: number,
+  measures: PerformedMeasure[],
+): { notes: PerformedNote[]; pedals: PedalSpan[] } {
+  const events = playedEvents(part, index, measures)
+  const turns = turnsOf(measures)
+  const notes = joinTied(events, part.instrument)
+  const pedals = pedalsOf(events, turns)
+  holdByPedal(notes, pedals)
+  const dynamics = events.flatMap(({ event: { dynamic }, start }) =>
+    dynamic ? [{ time: start, velocity: DYNAMIC_VELOCITIES[dynamic] }] : [],
+  )
+  const loudnessAt = loudness(dynamics, swellsOf(events, turns))
+  for (const note of notes) {
     const velocity = loudnessAt(note.start)
     if (velocity !== undefined) note.velocity = velocity
   }
-  return {
-    notes: performed,
-    pedals: pedals.map((pedal) => ({ part: index, ...pedal })),
-  }
+  return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
 }
 
 // The tempo a measure starts at, in quarter notes a minute: what the last

@@ -486,6 +486,20 @@ describe('pedals, hairpins, tempo words, and jumps survive export and import', (
     sameAgain(score)
   })
 
+  test('a pedal that ends with a voice that the next measure has not', () => {
+    const half: Event = {
+      duration: { base: 'half', dots: 0 },
+      notes: [{ step: 'A', alter: 0, octave: 2 }],
+    }
+    const written = writeEvents(
+      quarters('piano'),
+      { ...START, staff: 1, voice: 1 },
+      [half, { ...half, duration: { base: 'quarter', dots: 0 } }],
+    ).score
+    const second = (event: number) => ({ ...at(0, event, 1), voice: 1 })
+    sameAgain(togglePedal(written, second(0), second(1)))
+  })
+
   test('a crescendo across a barline, a diminuendo right after it, and a hairpin under one note', () => {
     let score = toggleHairpin(
       quarters('recorder'),
@@ -509,6 +523,22 @@ describe('pedals, hairpins, tempo words, and jumps survive export and import', (
     sameAgain(score)
   })
 
+  test('two hairpins at the same time in the two voices of a staff', () => {
+    const half = {
+      duration: { base: 'half', dots: 0 },
+      notes: [{ step: 'A', alter: 0, octave: 3 }],
+    } as const
+    const written = writeEvents(
+      quarters('recorder'),
+      { ...START, voice: 1 },
+      Array(6).fill(half),
+    ).score
+    const second = (event: number) => ({ ...at(0, event), voice: 1 })
+    let score = toggleHairpin(written, at(0, 0), at(0, 3), 'crescendo')
+    score = toggleHairpin(score, second(0), second(1), 'diminuendo')
+    sameAgain(score)
+  })
+
   const tempos: [string, Partial<MeasureMeta>][] = [
     ['a word that names a tempo', { tempoWords: 'Allegro' }],
     ['a word with a number', { tempoWords: 'Andante', tempo: 72 }],
@@ -521,6 +551,7 @@ describe('pedals, hairpins, tempo words, and jumps survive export and import', (
       { tempoWords: 'Con moto', tempo: 96 },
     ],
     ['rit.', { tempoWords: 'rit.' }],
+    ['rit. from a number', { tempoWords: 'rit.', tempo: 144 }],
     ['accel.', { tempoWords: 'accel.' }],
     ['a tempo', { tempoWords: 'a tempo' }],
   ]

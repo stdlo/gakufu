@@ -158,17 +158,29 @@ function routeOf(measures: MeasureMeta[]): Route | string | undefined {
   const to = goesToSegno && segno !== undefined ? segno : 0
   const isBetween = (measure: number | undefined): measure is number =>
     measure !== undefined && measure >= to && measure <= from
-  if (STOPS_AT_FINE.includes(jump)) {
-    return isBetween(fine)
-      ? { from, to, until: { kind: 'fine', measure: fine } }
-      : 'it is played back to a Fine that is not there.'
-  }
+  // On the way back only the last ending of a repeat is played.
+  const playedBack = repeatedOrder(measures, true)
+  const passedBy = (sign: string) =>
+    `its ${sign} is under an ending that is not played again after the jump.`
+  if (goesToSegno && !playedBack.includes(to)) return passedBy('segno')
   if (GOES_TO_CODA.includes(jump)) {
-    return isBetween(toCoda) && coda !== undefined
+    if (!isBetween(toCoda) || coda === undefined) {
+      return 'it is played back to a To Coda that is not there.'
+    }
+    return playedBack.includes(toCoda)
       ? { from, to, until: { kind: 'coda', toCoda, coda } }
-      : 'it is played back to a To Coda that is not there.'
+      : passedBy('To Coda')
   }
-  return { from, to, until: { kind: 'end' } }
+  // A Fine is where the music ends after a jump back, whether or not the
+  // jump's words name it: it is there for nothing else.
+  if (isBetween(fine)) {
+    return playedBack.includes(fine)
+      ? { from, to, until: { kind: 'fine', measure: fine } }
+      : passedBy('Fine')
+  }
+  return STOPS_AT_FINE.includes(jump)
+    ? 'it is played back to a Fine that is not there.'
+    : { from, to, until: { kind: 'end' } }
 }
 
 // Why a score's jumps cannot be followed, as the end of a sentence that

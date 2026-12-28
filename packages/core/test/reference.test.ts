@@ -170,6 +170,7 @@ const PLAYED_OTHERWISE = [
   'brahms-scheiden-und-meiden',
   'kralik-einleitung',
   'puget-adieu-cousine',
+  'quilter-interlude',
   'quilter-prelude',
   'zumsteeg-sehnsucht',
 ]

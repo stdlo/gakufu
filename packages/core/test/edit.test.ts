@@ -614,7 +614,7 @@ test('a pedal that starts on the event after another ends is a lift and retake',
 
 test('a pedal put where one is already down lifts it there and takes it again', () => {
   const long = togglePedal(fiveQuarters('piano'), FIRST, FOURTH)
-  assert.equal(runs(togglePedal(long, THIRD, THIRD)), 'P. .^ P.^ P.^ . . .')
+  assert.equal(runs(togglePedal(long, SECOND, THIRD)), 'P.^ P. .^ P.^ . . .')
 })
 
 test('a pedal on one event comes off again, and no other instrument takes one', () => {
@@ -626,6 +626,41 @@ test('a pedal on one event comes off again, and no other instrument takes one', 
       message: `A ${instrument} has no sustain pedal`,
     })
   }
+})
+
+test('one event under a hairpin or a pedal takes it off whole, as it does a slur', () => {
+  const louder = toggleHairpin(fiveQuarters('piano'), FIRST, THIRD, 'crescendo')
+  assert.equal(
+    runs(toggleHairpin(louder, SECOND, SECOND, 'crescendo')),
+    '. . . . . . .',
+  )
+  // One of the other kind goes there instead.
+  assert.equal(
+    runs(toggleHairpin(louder, SECOND, SECOND, 'diminuendo')),
+    '<.) >.) <.) . . . .',
+  )
+  const pedalled = togglePedal(fiveQuarters('piano'), FIRST, FIFTH)
+  assert.equal(runs(togglePedal(pedalled, THIRD, THIRD)), '. . . . . . .')
+})
+
+test('a piano has one pedal: put on one staff it takes the place of the other staff’s, and it comes off from either', () => {
+  const lower = { ...FIRST, staff: 1 }
+  const upperRuns = (score: Score) => runs(score)
+  const lowerPedal = ({ parts }: Score) =>
+    (parts[0]?.staves[1]?.measures ?? []).flatMap(({ voices }) =>
+      (voices[0]?.events ?? []).map(({ pedalStart, pedalEnd }) =>
+        [pedalStart && 'P', pedalEnd && '^'].filter(Boolean).join(''),
+      ),
+    )
+  // The lower staff has a whole measure's rest in each measure.
+  const below = togglePedal(fiveQuarters('piano'), lower, lower)
+  assert.deepEqual(lowerPedal(below), ['P^', ''])
+  const off = togglePedal(below, FIRST, FOURTH)
+  assert.deepEqual(lowerPedal(off), ['', ''])
+  assert.equal(upperRuns(off), '. . . . . . .')
+  const above = togglePedal(below, FIRST, SECOND)
+  assert.deepEqual(lowerPedal(above), ['', ''])
+  assert.equal(upperRuns(above), 'P. .^ . . . . .')
 })
 
 test('a deleted event takes the hairpin and the pedal that started or ended on it', () => {

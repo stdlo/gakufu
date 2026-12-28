@@ -2,7 +2,7 @@
 // written over it.
 
 import type { MeasureMeta } from './model.ts'
-import { readTempoWords, TEMPO_CHANGE_FACTORS } from './tempoWords.ts'
+import { readTempoWords } from './tempoWords.ts'
 import { TICKS_PER_QUARTER } from './ticks.ts'
 
 export const DEFAULT_TEMPO = 120
@@ -15,14 +15,38 @@ export type TempoStep = { from: number; tempo: number }
 const FEWEST_STEPS = 8
 
 // The tempo a measure's own marks set at its start, if they set one.
-function setTempo(meta: MeasureMeta): number | undefined {
+export function speedSet(meta: MeasureMeta): number | undefined {
   if (meta.tempo !== undefined) return meta.tempo
   const words = meta.tempoWords && readTempoWords(meta.tempoWords)
   return words && words.kind === 'tempo' ? words.tempo : undefined
 }
 
-function hasTempoMark(meta: MeasureMeta): boolean {
+// The tempo that "Tempo I" goes back to.
+export function firstTempo(measures: MeasureMeta[]): number {
+  return (
+    measures.map(speedSet).find((set) => set !== undefined) ?? DEFAULT_TEMPO
+  )
+}
+
+export function hasTempoMark(meta: MeasureMeta): boolean {
   return meta.tempo !== undefined || meta.tempoWords !== undefined
+}
+
+// Whether the music before a measure comes to a close there, and what follows
+// is not its continuation: at a Fine, a jump, a repeat sign, the start of the
+// coda, and the double barline before a new key.
+export function closesBefore(measures: MeasureMeta[], index: number): boolean {
+  const before = measures[index - 1]
+  const after = measures[index]
+  if (!before || !after) return false
+  return Boolean(
+    before.fine ||
+    before.jump ||
+    before.repeatEnd ||
+    after.repeatStart ||
+    after.coda ||
+    before.key.fifths !== after.key.fifths,
+  )
 }
 
 // The tempo each measure is played at: where it starts, and each step a
@@ -31,32 +55,40 @@ function hasTempoMark(meta: MeasureMeta): boolean {
 //
 // A tempo belongs to the place in the score where it is written, so a
 // repeat goes back to the tempo its first measure had. A "rit." or an
-// "accel." lasts until the next tempo mark, or the end of the score, and
-// by then the music is as much slower or faster as MuseScore makes it. "A
-// tempo" goes back to the last tempo a number or a word set.
+// "accel." lasts until the next tempo mark, or until the music comes to a
+// close, and by then it is as much slower or faster as MuseScore makes it.
+// After that close the last tempo a number or a word set holds again, and so
+// it does at "a tempo" and at words that give no speed of their own. "Tempo
+// I" goes back to the first tempo of the score.
 export function measureTempos(
   measures: MeasureMeta[],
   ticks: number[],
 ): TempoStep[][] {
   const steps: TempoStep[][] = []
+  const first = firstTempo(measures)
   let settled = DEFAULT_TEMPO
   let now = settled
   measures.forEach((meta, index) => {
     // A measure inside a gradual change has its steps already.
     if (steps[index]) return
     const words = meta.tempoWords ? readTempoWords(meta.tempoWords) : undefined
-    const set = setTempo(meta)
+    const set =
+      speedSet(meta) ?? (words?.kind === 'tempoPrimo' ? first : undefined)
     if (set !== undefined) settled = set
-    if (set !== undefined || words?.kind === 'aTempo') now = settled
+    const goesOnChanged = hasTempoMark(meta)
+      ? words?.kind === 'change' && set === undefined
+      : true
+    if (!goesOnChanged || closesBefore(measures, index)) now = settled
     if (words?.kind !== 'change') {
       steps.push([{ from: 0, tempo: now }])
       return
     }
     const next = measures.findIndex(
-      (later, at) => at > index && hasTempoMark(later),
+      (later, at) =>
+        at > index && (hasTempoMark(later) || closesBefore(measures, at)),
     )
     const lengths = ticks.slice(index, next === -1 ? measures.length : next)
-    const target = now * TEMPO_CHANGE_FACTORS[words.change]
+    const target = now * words.factor
     steps.push(...gradually(now, target, lengths))
     now = target
   })

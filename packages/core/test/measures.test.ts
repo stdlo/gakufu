@@ -12,10 +12,16 @@ import {
   setKey,
   setMeasureMeta,
   setTime,
+  toggleHairpin,
+  togglePedal,
   voiceAt,
   writeEvents,
+  type Event,
+  type EventRef,
+  type MeasureMeta,
   type Score,
 } from '../src/index.ts'
+import { numbersFrom } from './numbers.ts'
 
 function waltz(measures: number): Score {
   return newScore({
@@ -166,7 +172,7 @@ test('a tempo that goes takes the note it was counted in along', () => {
   assert.deepEqual(removed.measures[0], waltz(1).measures[0])
 })
 
-test('a deleted measure leaves its tempo words to the next one, and takes its "rit." and its jump along', () => {
+test('a deleted measure leaves its speed to the next one, its jump to the one before, and a "rit." that was over to none', () => {
   const marked = produce(waltz(3), (draft) => {
     Object.assign(measureMetaAt(draft, 0), { tempoWords: 'Allegro' })
     Object.assign(measureMetaAt(draft, 1), {
@@ -177,19 +183,154 @@ test('a deleted measure leaves its tempo words to the next one, and takes its "r
   })
   assert.deepEqual(deleteMeasures(marked, 0, 1).measures[0], {
     ...waltz(1).measures[0],
+    // Allegro's own number, as the words over the measure are the "rit.".
+    tempo: 144,
     tempoWords: 'rit.',
     jump: 'dc',
     segno: true,
   })
   const [first, second] = deleteMeasures(marked, 1, 1).measures
-  assert.deepEqual(first, { ...waltz(1).measures[0], tempoWords: 'Allegro' })
-  assert.deepEqual(second, waltz(3).measures[2])
+  assert.deepEqual(first, {
+    ...waltz(1).measures[0],
+    tempoWords: 'Allegro',
+    jump: 'dc',
+  })
+  assert.deepEqual(second, { ...waltz(3).measures[2], segno: true })
   const carried = deleteMeasures(
     setMeasureMeta(marked, 1, { tempoWords: undefined }),
     0,
     1,
   )
   assert.equal(carried.measures[0]?.tempoWords, 'Allegro')
+})
+
+// Whole notes with these marks on their measures, and what is played: each
+// measure by its number in `marks`, with the tempo it starts at.
+function played(marks: Partial<MeasureMeta>[], gone?: [number, number]) {
+  const score = produce(waltz(marks.length), (draft) => {
+    marks.forEach((mark, index) => {
+      Object.assign(measureMetaAt(draft, index), mark)
+    })
+  })
+  const [from, count] = gone ?? [0, 0]
+  const left = gone ? deleteMeasures(score, from, count) : score
+  return performScore(left).measures.map(({ measure, tempo }) => [
+    (gone && measure >= from ? measure + count : measure) + 1,
+    Math.round(tempo),
+  ])
+}
+
+test('what is left when a measure is deleted keeps the speed it had', () => {
+  const speeds = (
+    marks: Partial<MeasureMeta>[],
+    gone: [number, number],
+  ): number[] => played(marks, gone).map(([, tempo = 0]) => tempo)
+  // Without the Allegro the "rit." slows from its 144 all the same.
+  assert.deepEqual(
+    speeds(
+      [{ tempo: 60 }, { tempoWords: 'Allegro' }, { tempoWords: 'rit.' }, {}],
+      [1, 1],
+    ),
+    [60, 144, 126],
+  )
+  // A "rit." goes on in what is left of the measures under it.
+  assert.deepEqual(
+    speeds([{ tempo: 80 }, { tempoWords: 'rit.' }, {}, {}], [1, 1]),
+    [80, 80, 70],
+  )
+  // Nothing brings back the "rit." that an "a tempo" ended.
+  assert.deepEqual(
+    speeds(
+      [{ tempo: 80 }, { tempoWords: 'rit.' }, { tempoWords: 'a tempo' }, {}],
+      [2, 1],
+    ),
+    [80, 80, 80],
+  )
+  assert.deepEqual(
+    speeds(
+      [{ tempo: 80 }, { tempoWords: 'rit.' }, { tempoWords: 'a tempo' }, {}],
+      [1, 2],
+    ),
+    [80, 80],
+  )
+  assert.deepEqual(
+    speeds([{ tempo: 72, tempoWords: 'Con moto' }, {}, {}], [0, 1]),
+    [72, 72],
+  )
+})
+
+test('what is left when a measure with a sign of a jump is deleted is played in the order it was', () => {
+  const numbers = (marks: Partial<MeasureMeta>[], gone?: [number, number]) =>
+    played(marks, gone).map(([number]) => number)
+  const alFine = [{}, { fine: true }, {}, { jump: 'dcAlFine' as const }]
+  assert.deepEqual(numbers(alFine), [1, 2, 3, 4, 1, 2])
+  assert.deepEqual(numbers(alFine, [1, 1]), [1, 3, 4, 1])
+  assert.deepEqual(numbers(alFine, [3, 1]), [1, 2, 3, 1, 2])
+  const alCoda = [
+    {},
+    { segno: true },
+    { toCoda: true },
+    { jump: 'dsAlCoda' as const },
+    { coda: true },
+    {},
+  ]
+  assert.deepEqual(numbers(alCoda), [1, 2, 3, 4, 2, 3, 5, 6])
+  assert.deepEqual(numbers(alCoda, [1, 1]), [1, 3, 4, 3, 5, 6])
+  assert.deepEqual(numbers(alCoda, [2, 1]), [1, 2, 4, 2, 5, 6])
+  assert.deepEqual(numbers(alCoda, [4, 1]), [1, 2, 3, 4, 2, 3, 6])
+  // All that was played again is gone, and the jump with it.
+  assert.deepEqual(numbers(alCoda, [1, 3]), [1, 5, 6])
+  assert.deepEqual(numbers(alFine, [0, 2]), [3, 4])
+})
+
+test('a hairpin and a pedal that ran into deleted measures end where those began', () => {
+  const note: Event = {
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 4 }],
+  }
+  const held = writeEvents(
+    newScore({
+      id: 'held',
+      title: 'Held',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 3,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [note, note, note],
+  ).score
+  const at = (measure: number): EventRef => ({
+    part: 0,
+    staff: 0,
+    measure,
+    voice: 0,
+    event: 0,
+  })
+  const marked = togglePedal(
+    toggleHairpin(held, at(0), at(2), 'crescendo'),
+    at(0),
+    at(1),
+  )
+  const marksOf = (score: Score) =>
+    (score.parts[0]?.staves[0]?.measures ?? []).map(({ voices }) => {
+      const { hairpinStart, hairpinEnd, pedalStart, pedalEnd } =
+        voices[0]?.events[0] ?? {}
+      return [hairpinStart, hairpinEnd, pedalStart, pedalEnd]
+    })
+  const no = undefined
+  assert.deepEqual(marksOf(deleteMeasures(marked, 1, 1)), [
+    ['crescendo', no, true, true],
+    [no, true, no, no],
+  ])
+  assert.deepEqual(marksOf(deleteMeasures(marked, 2, 1)), [
+    ['crescendo', no, true, no],
+    [no, true, no, true],
+  ])
+  assert.deepEqual(marksOf(deleteMeasures(marked, 0, 1)), [
+    ['crescendo', no, true, true],
+    [no, true, no, no],
+  ])
 })
 
 test('setting the time or the key a measure already has changes nothing', () => {
@@ -318,15 +459,6 @@ test('measures put in before an ending the next repeat starts in are that ending
 // each, by number. Where the next repeat starts in the second ending, that
 // is also the start of the next one's body.
 type Passage = { body: number[]; first?: number[]; second?: number[] }
-
-// The same numbers in the same order on every run, each from 0 up to `count`.
-function numbersFrom(seed: number): (count: number) => number {
-  let state = seed
-  return (count) => {
-    state = (state * 1664525 + 1013904223) % 2 ** 32
-    return Math.floor((state / 2 ** 32) * count)
-  }
-}
 
 function passagesFrom(pick: (count: number) => number): {
   passages: Passage[]

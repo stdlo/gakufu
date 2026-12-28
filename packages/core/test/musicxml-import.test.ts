@@ -1177,6 +1177,48 @@ describe('pedal marks', () => {
     assert.deepEqual(runsAt(imported.score, 1), ['. . P. .^'])
   })
 
+  test('a pedal that starts on one staff and stops on another, or on none, is one pedal', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          pedal('type="start" line="yes"') +
+          lower('C') +
+          lower('D') +
+          direction('<pedal type="stop" line="yes"/>') +
+          lower('E') +
+          lower('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score, 0), ['. . . .'])
+    assert.deepEqual(runsAt(imported.score, 1), ['P. .^ . .'])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('each "Ped." with no star before it is a retake', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          pedal('type="start" sign="yes"') +
+          lower('C') +
+          lower('D') +
+          pedal('type="start" sign="yes"') +
+          lower('E') +
+          pedal('type="start" sign="yes"') +
+          lower('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score, 1), ['P. .^ P.^ P.^'])
+    assert.deepEqual(reported(imported), [])
+  })
+
   test('a sostenuto pedal, and a pedal on a part that is no piano\u2019s, are dropped and named', () => {
     const sostenuto = importMusicXml(
       document(
@@ -1341,8 +1383,60 @@ describe('tempo words', () => {
     )
   })
 
-  test('"rit.", "accel.", and "a tempo" are kept and played, and other words are dropped and named', () => {
-    for (const said of ['rit.', 'accel.', 'a tempo', 'Rallentando']) {
+  test('a number at the start of a measure and a "rit." inside it are both kept, and how a program plays the "rit." is not', () => {
+    const inside = (start: string, later: string) => {
+      const imported = importMusicXml(
+        document(
+          'Recorder',
+          PLAIN_ATTRIBUTES +
+            start +
+            quarter('C') +
+            quarter('D') +
+            later +
+            quarter('E') +
+            quarter('F'),
+        ),
+        'id',
+      )
+      const { tempo, tempoWords } = imported.score.measures[0] ?? {}
+      return { tempo, tempoWords, reported: reported(imported) }
+    }
+    const kept = {
+      tempo: 144,
+      tempoWords: 'rit.',
+      reported: [
+        'changed 1 from measure 0: Tempo changes inside a measure, now at its start',
+      ],
+    }
+    const number = direction(metronome('144'), '<sound tempo="144"/>')
+    assert.deepEqual(inside(number, direction(words('rit.'))), kept)
+    assert.deepEqual(
+      inside(number, direction(words('rit.'), '<sound tempo="60"/>')),
+      kept,
+    )
+    assert.deepEqual(
+      inside('<sound tempo="144"/>', direction(words('rit.'))),
+      kept,
+    )
+  })
+
+  test('words about speed that give none are kept, and the report says that they change nothing', () => {
+    for (const said of ['Moderately', 'Slowly', 'Lively', 'Molto allegro']) {
+      assert.deepEqual(tempoOf(direction(words(said))), {
+        tempo: undefined,
+        tempoWords: said,
+        reported: [
+          'changed 1 from measure 0: Tempo words that give no speed, kept with no change of speed',
+        ],
+      })
+    }
+  })
+
+  test('words that change the speed or go back to one are kept and played, and words about something else are dropped and named', () => {
+    for (const said of [
+      ...['rit.', 'accel.', 'a tempo', 'Rallentando'],
+      ...['ritenuto', 'riten.', 'poco rit.', 'Tempo I', 'Tempo primo'],
+    ]) {
       assert.deepEqual(tempoOf(direction(words(said))), {
         tempo: undefined,
         tempoWords: said,
@@ -1419,6 +1513,45 @@ describe('jumps', () => {
       })
     })
   }
+
+  test('the words of a jump count beside a sound that says something else, or says less', () => {
+    for (const sound of ['tempo="100"', 'dynamics="80"', 'dacapo="yes"']) {
+      assert.deepEqual(marksOf(words('D.C. al Fine', sound)).marks, [
+        ['dcAlFine'],
+      ])
+    }
+    assert.deepEqual(marksOf(words('Fine', 'tempo="100"')).marks, [['fine']])
+    // The sound may stand by itself after the words, or before them.
+    const alone = direction('<words>D.C. al Fine</words>')
+    const sound = '<sound dacapo="yes"/>'
+    assert.deepEqual(marksOf(alone + sound, sound + alone).marks, [
+      ['dcAlFine'],
+      ['dcAlFine'],
+    ])
+  })
+
+  test('a sign printed as a part of a jump\u2019s words is no place to go to', () => {
+    const typed = (...marks: string[]) =>
+      direction(marks.join('</direction-type><direction-type>'))
+    assert.deepEqual(
+      marksOf(
+        direction('<segno/>'),
+        typed('<words>To Coda</words>', '<coda/>'),
+        typed('<words>To</words>', '<coda/>'),
+        direction('<words>To Coda</words>') + direction('<coda/>'),
+        typed('<words>D.S.</words>', '<segno/>', '<words>al Coda</words>'),
+        direction('<coda/>'),
+      ).marks,
+      [['segno'], ['toCoda'], ['toCoda'], ['toCoda'], ['dsAlCoda'], ['coda']],
+    )
+  })
+
+  test('a sound that says no to a D.C. is none', () => {
+    assert.deepEqual(marksOf(words('dolce', 'dacapo="no"')), {
+      marks: [[]],
+      reported: ['dropped 1 from measure 0: Text directions'],
+    })
+  })
 
   test('a segno on a left barline is at its measure\u2019s start', () => {
     assert.deepEqual(

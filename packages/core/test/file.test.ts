@@ -359,9 +359,9 @@ test('a pedal, a hairpin, tempo words, and every mark of a jump are saved and op
   assert.deepEqual(scoreFromFile(scoreToFile(marked), 'marks'), marked)
 })
 
-test('tempo words that name a tempo or change it need no number, and are kept as written', () => {
+test('tempo words need no number, and are kept as written', () => {
   const plain = withEvent('recorder', { duration: HALF, notes: [C4] })
-  for (const tempoWords of ['Allegro', 'rit.', 'accel.', 'a tempo', 'Largo']) {
+  for (const tempoWords of ['Allegro', 'rit.', 'a tempo', 'Con moto']) {
     const score = {
       ...plain,
       measures: plain.measures.map((meta) => ({ ...meta, tempoWords })),
@@ -370,7 +370,7 @@ test('tempo words that name a tempo or change it need no number, and are kept as
   }
 })
 
-test('a file with a pedal off a piano, a hairpin of no kind, words that say no tempo, or a jump of no kind is refused as damaged', () => {
+test('a file with a pedal off a piano, a hairpin of no kind, tempo words that are empty or too long, or a jump of no kind is refused as damaged', () => {
   const on = (instrument: Instrument) =>
     withEvent(instrument, { duration: HALF, notes: [C4] })
   const withMeta = (meta: object) => {
@@ -390,7 +390,6 @@ test('a file with a pedal off a piano, a hairpin of no kind, words that say no t
     broken(on('piano'), { event: { hairpinEnd: 'yes' } }),
     withMeta({ tempoWords: '' }),
     withMeta({ tempoWords: 7 }),
-    withMeta({ tempoWords: 'Con moto' }),
     withMeta({ tempoWords: ' Allegro' }),
     withMeta({ tempoWords: 'Allegro '.repeat(9).trim() }),
     withMeta({ segno: 'yes' }),
@@ -406,8 +405,4 @@ test('a file with a pedal off a piano, a hairpin of no kind, words that say no t
       message: 'This Gakufu file is damaged.',
     })
   }
-  // Words that name no tempo open when a number stands with them.
-  const numbered = withMeta({ tempoWords: 'Con moto', tempo: 96 })
-  const text = JSON.stringify({ format: 'gakufu', score: numbered })
-  assert.equal(scoreFromFile(text, 'id').measures[0]?.tempoWords, 'Con moto')
 })

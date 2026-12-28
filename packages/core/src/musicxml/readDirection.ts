@@ -9,7 +9,7 @@ import {
   type NoteValue,
 } from '../model.ts'
 import { transposeChordSymbol } from '../pitch.ts'
-import { readTempoWords } from '../tempoWords.ts'
+import { areAboutSpeed } from '../tempoWords.ts'
 import { readHarmony } from './harmony.ts'
 import { staffIndex, type Marking, type MeasureReader } from './rawPart.ts'
 import { readMetronome } from './readValues.ts'
@@ -60,6 +60,16 @@ const JUMPS_BY_WORDS: Record<string, Jump> = {
   dalsegnoalcoda: 'dsAlCoda',
 }
 
+// The words of a direction with its signs in their places, as in "To" and a
+// coda sign. The segno printed after "D.S." says nothing more than the words.
+function wordsWithSigns(marks: XmlElement[]): string {
+  return marks
+    .map(({ name, text }) =>
+      name === 'words' ? text : name === 'coda' ? 'coda' : '',
+    )
+    .join(' ')
+}
+
 // What the words of a direction say about a jump, if anything.
 function jumpWords(words: string): Partial<MeasureMeta> | undefined {
   const said = words.toLowerCase().replaceAll(/[^a-z]/g, '')
@@ -90,19 +100,22 @@ export function readDirection(
     .filter((text) => text !== '')
     .join(' ')
     .replaceAll(/\s+/g, ' ')
-  if (sound) readSound(reader, sound, place.tick, written?.beat, words)
+  if (sound) readSound(reader, sound, place.tick, written)
   const hasSoundTempo = sound?.attributes['tempo'] !== undefined
-  const jump = jumpWords(words)
-  if (jump && !sound) Object.assign(reader.raw.meta, jump)
-  const isJump = jump !== undefined || (sound && saysJump(sound))
+  const said =
+    words === ''
+      ? undefined
+      : (jumpWords(words) ?? jumpWords(wordsWithSigns(marks)))
+  if (said) reader.jumpWords.push({ tick: place.tick, said })
   const hasTempo = metronome !== undefined || hasSoundTempo
-  const isTempo =
-    !isJump && words !== '' && (hasTempo || readTempoWords(words) !== undefined)
-  if (isTempo) {
-    reader.tempoWords.push({ tick: place.tick, words, hasNumber: !!written })
-  }
+  const isAboutSpeed = areAboutSpeed(words)
+  const isJump =
+    said !== undefined ||
+    (sound !== undefined && saysJump(sound) && !isAboutSpeed)
+  const isTempo = !isJump && words !== '' && (hasTempo || isAboutSpeed)
+  if (isTempo) reader.tempoWords.push({ tick: place.tick, words })
   const dashes = marks.find(({ name }) => name === 'dashes')
-  const isHairpin = HAIRPIN_WORDS.test(words) && !isTempo && !isJump
+  const isHairpin = HAIRPIN_WORDS.test(words) && !isJump
   for (const mark of marks) {
     if (mark.name === 'dynamics') {
       readDynamics(reader, mark, place)
@@ -110,7 +123,7 @@ export function readDirection(
       // The tempo in `sound` is the same one, already in quarter notes.
       // A mark with no number leaves its words to say the tempo.
       if (!hasSoundTempo && written) {
-        reader.tempos.push({ tick: place.tick, ...written })
+        reader.tempos.push({ tick: place.tick, ...written, isPrinted: true })
       } else if (!written && !isTempo) {
         reporter.dropped(
           'Metronome marks with no number or words',
@@ -133,53 +146,69 @@ export function readDirection(
         reader.index,
       )
     } else if (mark.name === 'segno' || mark.name === 'coda') {
-      // The sign alone says where a jump goes when no `sound` does.
-      if (!sound || !saysJump(sound)) reader.raw.meta[mark.name] = true
+      if (!sound || !saysJump(sound)) {
+        reader.signs.push({ tick: place.tick, name: mark.name })
+      }
     } else if (!['stop', 'continue'].includes(mark.attributes['type'] ?? '')) {
       reporter.dropped(elementName(mark.name), reader.index)
     }
   }
 }
 
-const JUMP_SOUNDS = ['dacapo', 'dalsegno', 'tocoda', 'fine', 'segno', 'coda']
+const JUMP_SOUNDS = [
+  'dacapo',
+  'dalsegno',
+  'tocoda',
+  'fine',
+  'segno',
+  'coda',
+] as const
+
+// Whether a `sound` tells a player to jump, or names a place for it. A D.C.
+// and a Fine may be said with "no", which is as if they were not.
+function says(sound: XmlElement, name: (typeof JUMP_SOUNDS)[number]): boolean {
+  const value = sound.attributes[name]
+  if (name === 'dacapo' || name === 'fine') {
+    return value !== undefined && value !== 'no'
+  }
+  return value !== undefined
+}
 
 function saysJump(sound: XmlElement): boolean {
-  return JUMP_SOUNDS.some((name) => sound.attributes[name] !== undefined)
+  return JUMP_SOUNDS.some((name) => says(sound, name))
 }
 
 // What a `sound` says to a player: a tempo, and the jumps. Whether a jump
-// back stops at Fine or goes on to the coda is in the words printed with
-// it.
+// back stops at Fine or goes on to the coda is in the words printed for it,
+// in the same direction or in another of the measure.
 export function readSound(
   reader: MeasureReader,
   sound: XmlElement,
   tick: number,
-  beat?: NoteValue,
-  words = '',
+  written?: { beat: NoteValue },
 ): void {
   const value = toNumber(sound.attributes['tempo'])
   if (value !== undefined && value > 0) {
-    reader.tempos.push({ tick, value, ...(beat && { beat }) })
+    reader.tempos.push({
+      tick,
+      value,
+      ...(written && { beat: written.beat }),
+      isPrinted: written !== undefined,
+    })
   }
   const { meta } = reader.raw
-  const says = (name: string) => sound.attributes[name] !== undefined
-  if (says('segno')) meta.segno = true
-  if (says('coda')) meta.coda = true
-  if (says('tocoda')) meta.toCoda = true
-  if (says('fine')) meta.fine = true
-  if (!says('dacapo') && !says('dalsegno')) return
-  const isToFine = /fine/i.test(words)
-  const isToCoda = /coda/i.test(words)
-  if (says('dacapo')) {
-    meta.jump = isToFine ? 'dcAlFine' : isToCoda ? 'dcAlCoda' : 'dc'
-  } else {
-    meta.jump = isToFine ? 'dsAlFine' : isToCoda ? 'dsAlCoda' : 'ds'
-  }
+  if (says(sound, 'segno')) meta.segno = true
+  if (says(sound, 'coda')) meta.coda = true
+  if (says(sound, 'tocoda')) meta.toCoda = true
+  if (says(sound, 'fine')) meta.fine = true
+  if (says(sound, 'dacapo')) meta.jump = 'dc'
+  if (says(sound, 'dalsegno')) meta.jump = 'ds'
 }
 
 // The sustain pedal's line: where it starts, where it stops, and where the
 // foot lifts and retakes. A file's "Ped." and star are the same pedal, and
-// are read as the line.
+// are read as the line. So is a line drawn without its hook, which resumes and
+// is discontinued.
 function readPedal(reader: MeasureReader, pedal: XmlElement, place: Place) {
   const { reporter, instrument } = reader.part
   const type = pedal.attributes['type']
@@ -189,13 +218,11 @@ function readPedal(reader: MeasureReader, pedal: XmlElement, place: Place) {
     if (type !== 'stop' && type !== 'discontinue') {
       reporter.dropped('Pedal marks on a part that is no piano’s', reader.index)
     }
-  } else if (type === 'start' || type === 'stop' || type === 'change') {
-    reader.raw.runs.push({ ...place, run: 'pedal', number: '1', type })
-  } else if (type === 'resume' || type === 'discontinue') {
-    // A line drawn without its hook: the pedal is down under it all the
-    // same.
-    const drawn = type === 'resume' ? 'start' : 'stop'
-    reader.raw.runs.push({ ...place, run: 'pedal', number: '1', type: drawn })
+  } else if (type === 'stop' || type === 'discontinue') {
+    reader.raw.pedals.push({ ...place, type: 'stop' })
+  } else if (type === 'start' || type === 'change' || type === 'resume') {
+    // One that starts while the pedal is down is a retake, as a `change` is.
+    reader.raw.pedals.push({ ...place, type: 'start' })
   } else {
     reporter.dropped('Pedal marks other than the sustain pedal’s', reader.index)
   }
@@ -205,10 +232,10 @@ function readWedge(reader: MeasureReader, wedge: XmlElement, place: Place) {
   const type = wedge.attributes['type']
   const number = wedge.attributes['number'] ?? '1'
   if (type === 'crescendo' || type === 'diminuendo') {
-    const start = { run: 'hairpin', type: 'start', hairpin: type } as const
-    reader.raw.runs.push({ ...place, ...start, number })
+    const start = { type: 'start', hairpin: type } as const
+    reader.raw.hairpins.push({ ...place, ...start, number })
   } else if (type === 'stop') {
-    reader.raw.runs.push({ ...place, run: 'hairpin', type, number })
+    reader.raw.hairpins.push({ ...place, type, number })
   }
 }
 
@@ -224,11 +251,10 @@ function readDashes(
   const type = dashes.attributes['type']
   const number = `dashes ${dashes.attributes['number'] ?? '1'}`
   if (type === 'stop') {
-    reader.raw.runs.push({ ...place, run: 'hairpin', type, number })
+    reader.raw.hairpins.push({ ...place, type, number })
   } else if (type === 'start' && words !== undefined) {
     const hairpin = /^cresc/i.test(words) ? 'crescendo' : 'diminuendo'
-    const start = { run: 'hairpin', type, hairpin } as const
-    reader.raw.runs.push({ ...place, ...start, number })
+    reader.raw.hairpins.push({ ...place, type, hairpin, number })
     reader.part.reporter.changed(
       'The words cresc. and dim. with a line, now hairpins',
       reader.index,

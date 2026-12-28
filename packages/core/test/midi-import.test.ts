@@ -471,6 +471,86 @@ describe('tracks become parts', () => {
     assert.deepEqual(report.items, [])
   })
 
+  // Where the pedal goes down and lifts on each staff's first voice: 'P'
+  // before the event it goes down on and '^' after the one it lifts after.
+  const pedalsIn = (file: Uint8Array): string[] => {
+    const { score, report } = importMidi(file, 'score')
+    assert.deepEqual(report.items, [])
+    return (score.parts[0]?.staves ?? []).map(({ measures }) =>
+      measures
+        .flatMap(({ voices }) => voices[0]?.events ?? [])
+        .map(
+          ({ pedalStart, pedalEnd }) =>
+            (pedalStart ? 'P' : '') + '.' + (pedalEnd ? '^' : ''),
+        )
+        .join(' '),
+    )
+  }
+
+  test('a pedal that goes down just after each note and lifts just after the next is under each note', () => {
+    const file = fileOf([
+      FOUR_FOUR,
+      C_MAJOR,
+      '00 c000',
+      // Two half notes. The foot goes down a sixteenth after each and lifts
+      // a little after the next is struck.
+      '00 903050',
+      '18 b0407f',
+      '8128 803000',
+      '00 903250',
+      '0a b04000',
+      '0e b0407f',
+      '8128 803200',
+      '0a b04000',
+    ])
+    assert.deepEqual(pedalsIn(file), ['.', 'P.^ P.^'])
+  })
+
+  test('a pedal on the track of either hand is the piano’s', () => {
+    const right = ['00 c000', '00 904850', '8300 804800']
+    const left = ['00 c000', '00 903050', '8300 803000']
+    const pedalled = (hand: string[]) => [
+      ...hand.slice(0, 1),
+      '00 b0407f',
+      ...hand.slice(1),
+      '00 b04000',
+    ]
+    for (const hands of [
+      [pedalled(right), left],
+      [right, pedalled(left)],
+      [pedalled(right), pedalled(left)],
+    ]) {
+      assert.deepEqual(pedalsIn(fileOf([FOUR_FOUR, C_MAJOR], ...hands)), [
+        '.',
+        'P.^',
+      ])
+    }
+  })
+
+  test('a pedal taken again while the lower hand holds one note is on the upper hand’s', () => {
+    const file = fileOf([
+      FOUR_FOUR,
+      C_MAJOR,
+      '00 c000',
+      // A whole note under four quarter notes, with a pedal for each half.
+      '00 b0407f',
+      '00 903050',
+      '00 904850',
+      '60 804800',
+      '00 904a50',
+      '60 804a00',
+      '00 b04000',
+      '00 b0407f',
+      '00 904c50',
+      '60 804c00',
+      '00 904d50',
+      '60 804d00',
+      '00 803000',
+      '00 b04000',
+    ])
+    assert.deepEqual(pedalsIn(file), ['P. .^ P. .^', '.'])
+  })
+
   test('a pedal on a part that is no piano’s is left out, and the report says so', () => {
     const file = fileOf(
       [FOUR_FOUR, C_MAJOR],

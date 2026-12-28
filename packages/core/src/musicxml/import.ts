@@ -8,6 +8,7 @@ import {
   type Part,
   type Score,
 } from '../model.ts'
+import { placePedals } from '../pedalPlaces.ts'
 import { passesThrough } from '../unfold.ts'
 import {
   beatOf,
@@ -16,7 +17,12 @@ import {
   TICKS_PER_QUARTER,
   voiceTicks,
 } from '../ticks.ts'
-import { assembleStaves, FILLED_GAPS, gapRests } from './assembleStaves.ts'
+import {
+  assembleStaves,
+  FILLED_GAPS,
+  gapRests,
+  type RawPedal,
+} from './assembleStaves.ts'
 import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
 import type { PartReader, RawMeasure } from './rawPart.ts'
@@ -106,7 +112,46 @@ export function importScoreElement(
     ),
     reporter,
   )
-  return { score, report: reporter.report }
+  return {
+    score: withPedals(
+      score,
+      read.map(({ pedals }) => pedals),
+      reporter,
+    ),
+    report: reporter.report,
+  }
+}
+
+// Puts each part's pedals on its notes, once every measure is as long as it
+// will be.
+function withPedals(
+  score: Score,
+  pedals: RawPedal[][],
+  reporter: Reporter,
+): Score {
+  const starts = [0]
+  for (const [index, { time }] of score.measures.entries()) {
+    const voices = score.parts.flatMap((part) =>
+      part.staves.flatMap((staff) => staff.measures[index]?.voices ?? []),
+    )
+    const longest = Math.max(...voices.map(voiceTicks))
+    starts.push((starts[index] ?? 0) + (longest || measureTicks(time)))
+  }
+  const end = starts.at(-1) ?? 0
+  const at = ({ measure, tick }: RawPedal['down']) =>
+    (starts[measure] ?? 0) + tick
+  return pedals.reduce((written, ofPart, part) => {
+    const timed = ofPart.map(({ staff, voice, down, up }) => ({
+      staff,
+      voice,
+      down: at(down),
+      up: up ? at(up) : end,
+    }))
+    return placePedals(written, part, timed, starts, ({ down }) => {
+      const measure = starts.findLastIndex((start) => start <= down)
+      reporter.dropped('Pedal marks with no note of their own', measure)
+    })
+  }, score)
 }
 
 function importPart(
@@ -115,7 +160,7 @@ function importPart(
   measureCount: number,
   reporter: Reporter,
   length: ScoreLength,
-): { part: Part; measures: RawMeasure[] } {
+): { part: Part; measures: RawMeasure[]; pedals: RawPedal[] } {
   const setup = setUpPart(element, description, reporter)
   const staffCount = setup.staffNumbers.length
   const reader: PartReader = {
@@ -140,12 +185,11 @@ function importPart(
   if (setup.tabStaffNumbers.length > 0) {
     applyTablature(setup.part, reader.measures, reporter)
   }
+  const { staves, pedals } = assembleStaves(reader, setup.startClefs, reporter)
   return {
-    part: {
-      ...setup.part,
-      staves: assembleStaves(reader, setup.startClefs, reporter),
-    },
+    part: { ...setup.part, staves },
     measures: reader.measures,
+    pedals,
   }
 }
 

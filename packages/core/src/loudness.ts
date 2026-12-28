@@ -32,13 +32,32 @@ export type Swell = { start: number; end: number; hairpin: Hairpin }
 
 type Ramp = Swell & { from: number; to: number }
 
+function partedAt(swell: Swell, dynamics: DynamicMark[]): Swell[] {
+  const inside = dynamics
+    .map(({ time }) => time)
+    .filter(
+      (time, index, times) =>
+        time > swell.start + SAME_TIME &&
+        time < swell.end - SAME_TIME &&
+        times.indexOf(time) === index,
+    )
+  const edges = [swell.start, ...inside, swell.end]
+  return edges.slice(1).map((end, index) => ({
+    ...swell,
+    start: edges[index] ?? swell.start,
+    end,
+  }))
+}
+
 // The loudness at each moment, or undefined before any dynamic or hairpin
 // has said. `dynamics` are in the order they come.
 //
 // Under a hairpin the loudness moves evenly from what it was to the
 // dynamic that stands where the hairpin ends, when that is louder for a
 // crescendo and softer for a diminuendo, and by one step of dynamic
-// otherwise. That is what MuseScore plays.
+// otherwise. That is what MuseScore plays. A dynamic inside a hairpin parts it
+// in two, as it does on the page: the first leads to it, and the second goes
+// on from it.
 export function loudness(
   dynamics: DynamicMark[],
   swells: Swell[],
@@ -54,7 +73,8 @@ export function loudness(
     // Rounded down, as MuseScore's MIDI files have it.
     return Math.floor(ramp.from + (ramp.to - ramp.from) * share)
   }
-  for (const swell of swells.toSorted((a, b) => a.start - b.start)) {
+  const parted = swells.flatMap((swell) => partedAt(swell, dynamics))
+  for (const swell of parted.toSorted((a, b) => a.start - b.start)) {
     const from = at(swell.start) ?? DEFAULT_VELOCITY
     const isLouder = swell.hairpin === 'crescendo'
     const after = dynamics.find(

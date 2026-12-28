@@ -1,6 +1,7 @@
 // A new score, and changes to its measures as a whole.
 
 import { produce } from 'immer'
+import { withMarksOfGone } from './marksLeft.ts'
 import {
   measureMetaAt,
   SCHEMA_VERSION,
@@ -17,7 +18,8 @@ import {
 } from './model.ts'
 import { repairAtMeasure } from './repair.ts'
 import { withMeasures, withoutMeasures } from './repeats.ts'
-import { areTempoWords, readTempoWords } from './tempoWords.ts'
+import { cutAtMeasures } from './spans.ts'
+import { areTempoWords } from './tempoWords.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
 import { emptyStaffMeasure, restsFor } from './write.ts'
 
@@ -98,44 +100,22 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
   return repairAtMeasure(inserted, at)
 }
 
-// Whether a measure says how fast the music is from there on: by a number,
-// or by a word such as "Allegro" that is played at its usual one.
-function setsSpeed({ tempo, tempoWords }: MeasureMeta): boolean {
-  return (
-    tempo !== undefined ||
-    (tempoWords !== undefined && readTempoWords(tempoWords)?.kind === 'tempo')
-  )
-}
-
 // Removes measures. A score keeps at least one: when every measure is
 // removed, one empty measure is left in the first one's time, key, and
-// clefs. A tempo set in a removed measure, with the words that stand with
-// it, carries on from the measure that follows, unless that one sets its
-// own, and the signs of a repeat move to what is left of it. A "rit." or an
-// "a tempo" and the signs and words of a jump go with their measure: they
-// are about that place in the music, and would say something else anywhere
-// else.
+// clefs. What is left is played in the order and at the speed it was, so the
+// tempo marks and the signs of repeats and jumps move to what is left, and a
+// hairpin or a pedal that ran into the removed measures ends at them.
 export function deleteMeasures(
   score: Score,
   from: number,
   count: number,
 ): Score {
-  const removed = produce(score, (draft) => {
+  const removed = produce(cutAtMeasures(score, from, count), (draft) => {
     const first = measureMetaAt(draft, from)
     const kept = { time: { ...first.time }, key: { ...first.key } }
-    const gone = score.measures.slice(from, from + count)
-    draft.measures = withoutMeasures(score.measures, from, count)
-    const set = gone.findLast(setsSpeed)
+    const left = withoutMeasures(score.measures, from, count)
+    draft.measures = withMarksOfGone(score.measures, left, from, count)
     if (draft.measures.length === 0) draft.measures.push(kept)
-    const following = draft.measures[from]
-    if (set && following && !setsSpeed(following)) {
-      if (set.tempo !== undefined) following.tempo = set.tempo
-      if (set.tempoBeat) following.tempoBeat = set.tempoBeat
-      // The measure's own "rit." or "a tempo" is not written over.
-      if (set.tempoWords && !following.tempoWords) {
-        following.tempoWords = set.tempoWords
-      }
-    }
     for (const part of draft.parts) {
       for (const staff of part.staves) {
         const clef = staff.measures[from]?.clef ?? 'treble'
@@ -301,7 +281,6 @@ const FLAGS = [
 // Changes what the parts share about one measure: its tempo and tempo
 // words, repeat barlines, ending, or the signs and words of a jump. A
 // value given as undefined or false is removed; one not given stays.
-// Tempo words that name no speed need a number to stand with.
 export function setMeasureMeta(
   score: Score,
   measure: number,
@@ -329,8 +308,8 @@ export function setMeasureMeta(
       if (change.tempoWords === undefined) delete meta.tempoWords
       else meta.tempoWords = change.tempoWords
     }
-    if (meta.tempoWords && !areTempoWords(meta.tempoWords, meta.tempo)) {
-      throw new RangeError(`"${meta.tempoWords}" names no tempo`)
+    if (meta.tempoWords && !areTempoWords(meta.tempoWords)) {
+      throw new RangeError('Tempo words are one line, and not empty')
     }
     if ('jump' in change) {
       if (change.jump === undefined) delete meta.jump

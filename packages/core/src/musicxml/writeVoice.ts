@@ -7,6 +7,7 @@ import {
   pluckSide,
   type Articulation,
   type Event,
+  type Hairpin,
   type Instrument,
   type Note,
   type Tuplet,
@@ -42,8 +43,8 @@ export type VoicePlace = {
   instrument: Instrument
   voice: number
   voices: number
-  // Nothing follows the measure, so what is still open ends in it.
-  isLastMeasure: boolean
+  // The voice goes on in the next measure with the pedal going down.
+  isPedalledNext: boolean
 }
 
 const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
@@ -68,9 +69,9 @@ export function writeVoice(
     ...dynamicMark(event, place),
     ...runStarts(event, line, place),
     ...writeEvent(event, marks[index] ?? [], line, place),
-    ...(event.hairpinEnd ? [below(place, 'wedge', { type: 'stop' })] : []),
+    ...(event.hairpinEnd ? [wedge(place, 'stop')] : []),
   ])
-  if (!place.isLastMeasure || !line.pedalLifts) return written
+  if (place.isPedalledNext || !line.pedalLifts) return written
   line.pedalLifts = false
   return [...written, below(place, 'pedal', { type: 'stop', line: 'yes' })]
 }
@@ -88,6 +89,12 @@ function below(
   ])
 }
 
+// A voice has one hairpin at a time, so its own number tells it from those of
+// the other voices.
+function wedge(place: VoicePlace, type: Hairpin | 'stop'): XmlElement {
+  return below(place, 'wedge', { type, number: String(place.number) })
+}
+
 // What starts as an event does: a hairpin, and the pedal's line. A pedal
 // that lifted as the event before ended is stopped here, or retaken with a
 // `change` when this event takes it again.
@@ -103,7 +110,7 @@ function runStarts(
   else if (event.pedalStart) starts.push(pedal('start'))
   line.pedalLifts = event.pedalEnd === true
   if (event.hairpinStart) {
-    starts.push(below(place, 'wedge', { type: event.hairpinStart }))
+    starts.push(wedge(place, event.hairpinStart))
   }
   return starts
 }

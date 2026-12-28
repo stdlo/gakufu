@@ -1,6 +1,7 @@
 // Reads one measure of a part, element by element in the file's order:
 // `backup` and `forward` move the time at which the next element applies.
 
+import type { MeasureMeta } from '../model.ts'
 import { transposeKey } from '../pitch.ts'
 import { areTempoWords, readTempoWords } from '../tempoWords.ts'
 import { measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
@@ -48,6 +49,8 @@ export function readMeasure(
     changes: [],
     tempos: [],
     tempoWords: [],
+    signs: [],
+    jumpWords: [],
     earlySlurStops: new Map(),
   }
   // An ending goes on until it is stopped, in this measure or a later one.
@@ -57,6 +60,7 @@ export function readMeasure(
   raw.end = reader.end
   applyChanges(reader)
   applyTempo(reader)
+  applySigns(reader)
 }
 
 function readElement(reader: MeasureReader, element: XmlElement): void {
@@ -212,34 +216,39 @@ function applyChanges(reader: MeasureReader): void {
   }
 }
 
-// A measure holds one tempo, at its start: a number, words, or both.
-// Words that name a tempo say the number themselves, so a file's number is
-// kept beside them only where a metronome mark prints it or it is another
-// than theirs. A "rit." or an "a tempo" is played as Gakufu plays it.
+// A measure holds one tempo, at its start: a number, words, or both. Words
+// that name a speed say the number themselves, so one that is not printed is
+// kept beside them only when it is another. How a program plays a "rit." or an
+// "a tempo" is not kept: that is a number that comes with the words or after
+// them, and is not printed.
 function applyTempo(reader: MeasureReader): void {
   const { shared } = reader.part.reporter
   const { meta } = reader.raw
   const byTick = <Marked extends { tick: number }>(marks: Marked[]) =>
     marks.toSorted((a, b) => a.tick - b.tick)
   const [words, ...moreWords] = byTick(reader.tempoWords)
-  const [first, ...later] = byTick(reader.tempos)
   const meaning = words && readTempoWords(words.words)
-  const isSaidByWords =
+  const isOfWords = ({ tick, value }: { tick: number; value: number }) =>
     words !== undefined &&
-    !words.hasNumber &&
     meaning !== undefined &&
-    (meaning.kind !== 'tempo' || meaning.tempo === first?.value)
-  if (first && !isSaidByWords) {
+    (meaning.kind === 'tempo' ? meaning.tempo === value : tick > words.tick - 1)
+  const [first, ...later] = byTick(reader.tempos).filter(
+    (tempo) => tempo.isPrinted || !isOfWords(tempo),
+  )
+  if (first) {
     meta.tempo = first.value
     if (first.beat) meta.tempoBeat = first.beat
   }
-  if (words && areTempoWords(words.words, meta.tempo)) {
+  if (words && areTempoWords(words.words)) {
     meta.tempoWords = words.words
+    if (!meaning && !first) {
+      shared.changed(
+        'Tempo words that give no speed, kept with no change of speed',
+        reader.index,
+      )
+    }
   } else if (words) {
-    shared.dropped(
-      'Tempo words too long to keep, or with no speed',
-      reader.index,
-    )
+    shared.dropped('Tempo words too long to keep', reader.index)
   }
   if ((first?.tick ?? 0) >= 1 || (words?.tick ?? 0) >= 1) {
     shared.changed(
@@ -253,6 +262,25 @@ function applyTempo(reader: MeasureReader): void {
   ) {
     shared.dropped('Tempo changes after the first in a measure', reader.index)
   }
+}
+
+// A sign that no `sound` explains is where a jump goes to, unless it is
+// printed with the words of one: the coda sign of "To Coda", or the segno of
+// "D.S.".
+function applySigns({ signs, jumpWords, raw }: MeasureReader): void {
+  for (const { said } of jumpWords) Object.assign(raw.meta, said)
+  for (const { name, tick } of signs) {
+    const isInWords = jumpWords.some(
+      ({ said, tick: at }) =>
+        Math.abs(at - tick) < 1 &&
+        (name === 'segno' ? said.jump?.startsWith('ds') : namesCoda(said)),
+    )
+    if (!isInWords) raw.meta[name] = true
+  }
+}
+
+function namesCoda({ toCoda, jump }: Partial<MeasureMeta>): boolean {
+  return toCoda === true || jump === 'dcAlCoda' || jump === 'dsAlCoda'
 }
 
 function readBarline(reader: MeasureReader, barline: XmlElement): void {
@@ -302,7 +330,8 @@ export function emptyRawMeasure(staves: number): RawMeasure {
   return {
     staves: Array.from({ length: staves }, () => []),
     markings: [],
-    runs: [],
+    hairpins: [],
+    pedals: [],
     fretted: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},

@@ -6,6 +6,7 @@ import {
   newScore,
   odeToJoy,
   performScore,
+  setKey,
   setMeasureMeta,
   tempoAt,
   setPickup,
@@ -21,6 +22,7 @@ import {
   type Score,
   type Step,
 } from '../src/index.ts'
+import { numbersFrom } from './numbers.ts'
 
 function note(step: Step, base: DurationBase, tieToNext = false): Event {
   return {
@@ -505,6 +507,26 @@ test('the pedal holds every note of both hands until it lifts, and a retake lets
   ])
 })
 
+test('a key struck again under the pedal ends the note it held, so no key sounds twice', () => {
+  const held = piano(
+    1,
+    [
+      note('C', 'quarter'),
+      note('D', 'quarter'),
+      note('C', 'quarter'),
+      note('D', 'quarter'),
+    ],
+    [{ ...note('G', 'whole'), pedalStart: true, pedalEnd: true }],
+  )
+  assert.deepEqual(sounding(performScore(held)), [
+    [60, 0, 0.5, 1],
+    [67, 0, 2, undefined],
+    [62, 0.5, 0.5, 1],
+    [60, 1, 0.5, 1],
+    [62, 1.5, 0.5, undefined],
+  ])
+})
+
 test('a pedal with no end written lifts where the playing turns back, and at the end', () => {
   // An edit never leaves a pedal without its end, but a file may.
   const score = structuredClone(
@@ -559,6 +581,24 @@ test('a hairpin with no dynamic after it moves the loudness by one step of dynam
     [64, 72],
     [65, 68],
     [67, 64],
+  ])
+})
+
+test('a dynamic inside a hairpin is led to, and the hairpin goes on from it', () => {
+  const score = melody(2, [
+    { ...note('C', 'quarter'), dynamic: 'p', hairpinStart: 'crescendo' },
+    note('D', 'quarter'),
+    { ...note('E', 'quarter'), dynamic: 'mf' },
+    { ...note('F', 'quarter'), hairpinEnd: true },
+    { ...note('G', 'whole'), dynamic: 'f' },
+  ])
+  // From piano, 49, to mezzo forte, 80, and on from there to forte, 96.
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 49],
+    [62, 64],
+    [64, 80],
+    [65, 88],
+    [67, 96],
   ])
 })
 
@@ -667,6 +707,112 @@ test('an accel. with nothing after it ends a third faster and the music stays th
   ])
 })
 
+// The tempo each measure starts at, in a score of whole notes.
+function tempos(marks: Partial<MeasureMeta>[]): number[] {
+  const steps = marks.map(() => 'C' as const)
+  const score = withMarks(wholeNotes(...steps), marks)
+  return marks.map((_, measure) => Math.round(tempoAt(score, measure)))
+}
+
+test('a rit. is over where the music comes to a close, and what follows is at the tempo before it', () => {
+  const rit = [{}, { tempoWords: 'rit.' }]
+  assert.deepEqual(tempos([...rit, { fine: true }, {}]), [120, 120, 105, 120])
+  assert.deepEqual(
+    tempos([...rit, { repeatEnd: true }, {}]),
+    [120, 120, 105, 120],
+  )
+  assert.deepEqual(
+    tempos([...rit, {}, { repeatStart: true }]),
+    [120, 120, 105, 120],
+  )
+  assert.deepEqual(tempos([...rit, {}, { coda: true }]), [120, 120, 105, 120])
+  assert.deepEqual(
+    tempos([{ segno: true }, ...rit, { jump: 'ds' }, {}]),
+    [120, 120, 120, 105, 120],
+  )
+  // Before a new key stands a double barline.
+  const score = withMarks(wholeNotes('C', 'D', 'E', 'F'), rit)
+  assert.equal(tempoAt(setKey(score, 3, { fifths: 2, mode: 'major' }), 3), 120)
+  // A plain barline ends nothing.
+  assert.deepEqual(tempos([...rit, {}, {}]), [120, 120, 110, 100])
+})
+
+test('a repeat with a rit. in its last measure slows there each time and nowhere else', () => {
+  const score = withMarks(wholeNotes('C', 'D', 'E', 'F'), [
+    {},
+    { tempoWords: 'rit.', repeatEnd: true },
+  ])
+  assert.deepEqual(
+    performScore(score).measures.map((m) => [
+      m.measure,
+      m.tempo,
+      m.steps?.length ?? 0,
+    ]),
+    [
+      [0, 120, 0],
+      [1, 120, 7],
+      [0, 120, 0],
+      [1, 120, 7],
+      [2, 120, 0],
+      [3, 120, 0],
+    ],
+  )
+})
+
+test('"Tempo I" goes back to the first tempo of the score, and other words end a rit. at the tempo before it', () => {
+  for (const words of ['Tempo I', 'tempo primo', 'Tempo 1°']) {
+    assert.deepEqual(
+      tempos([
+        { tempo: 100 },
+        { tempo: 60 },
+        { tempoWords: 'rit.' },
+        { tempoWords: words },
+      ]),
+      [100, 60, 60, 100],
+      words,
+    )
+  }
+  assert.deepEqual(
+    tempos([
+      { tempo: 100 },
+      { tempoWords: 'rit.' },
+      { tempoWords: 'Moderately' },
+    ]),
+    [100, 100, 100],
+  )
+})
+
+test('a number and a "rit." over one measure slow from that number', () => {
+  assert.deepEqual(
+    tempos([{ tempo: 160, tempoWords: 'rit.' }, { tempoWords: 'a tempo' }, {}]),
+    [160, 160, 160],
+  )
+  const score = withMarks(wholeNotes('C', 'D'), [
+    { tempo: 160, tempoWords: 'rit.' },
+  ])
+  assert.equal(Math.round(tempoAt(score, 1)), 140)
+})
+
+test('a rit. is understood however it is written, and words that give no speed are not', () => {
+  // Three quarters of the tempo by the end of two measures is 105 of 120
+  // after the first, 1.33 times is 139.8, and one and a half times is 150.
+  const after = (tempoWords: string) => tempos([{ tempoWords }, {}])[1]
+  for (const words of [
+    ...['rit.', 'riten.', 'ritenuto', 'poco rit.', 'molto rit.'],
+    ...['rit. poco a poco', 'rall.', 'poco rallentando', 'allarg.'],
+  ]) {
+    assert.equal(after(words), 105, words)
+  }
+  assert.equal(after('accelerando poco a poco'), 140)
+  assert.equal(after('stringendo'), 150)
+  for (const words of [
+    ...['Moderately', 'Slowly', 'Lively', 'Gravely', 'Con moto'],
+    ...['senza rit.', 'Tempo di minuetto', 'Spirited'],
+  ]) {
+    assert.deepEqual(tempos([{ tempoWords: words }, {}]), [120, 120], words)
+  }
+})
+
 test('a moment inside a rit. is found in its measure, and the measure in the time', () => {
   const score = withMarks(wholeNotes('C', 'D'), [{ tempoWords: 'rit.' }])
   const [first] = performScore(score).measures
@@ -714,6 +860,25 @@ test('D.S. al Coda goes back to the segno, on to To Coda, and then to the coda',
     [4, 12],
     [5, 14],
   ])
+})
+
+test('a plain D.C. or D.S. stops at a Fine it plays again, and goes to the end past one it does not', () => {
+  const numbers = (marks: Partial<MeasureMeta>[]) =>
+    order(withMarks(wholeNotes('C', 'D', 'E', 'F'), marks)).map(
+      ([measure = 0]) => measure + 1,
+    )
+  assert.deepEqual(
+    numbers([{}, { fine: true }, {}, { jump: 'dc' }]),
+    [1, 2, 3, 4, 1, 2],
+  )
+  assert.deepEqual(
+    numbers([{}, { segno: true }, { fine: true }, { jump: 'ds' }]),
+    [1, 2, 3, 4, 2, 3],
+  )
+  assert.deepEqual(
+    numbers([{}, {}, { jump: 'dc' }, { fine: true }]),
+    [1, 2, 3, 1, 2, 3, 4],
+  )
 })
 
 test('after a D.C. a repeat is not taken again, and only its last ending is played', () => {
@@ -774,48 +939,82 @@ test('a score whose jumps cannot be followed plays straight through and says why
       [{ segno: true }, { segno: true }, {}, { jump: 'ds' }],
       'it has more than one segno.',
     ],
+    [
+      [
+        {},
+        { ending: [1], repeatEnd: true, fine: true },
+        { ending: [2] },
+        { jump: 'dcAlFine' },
+      ],
+      'its Fine is under an ending that is not played again after the jump.',
+    ],
+    [
+      [
+        {},
+        { ending: [1], repeatEnd: true, toCoda: true },
+        { ending: [2], jump: 'dcAlCoda' },
+        { coda: true },
+      ],
+      'its To Coda is under an ending that is not played again after the jump.',
+    ],
+    [
+      [
+        {},
+        { ending: [1], repeatEnd: true, segno: true },
+        { ending: [2] },
+        { jump: 'ds' },
+      ],
+      'its segno is under an ending that is not played again after the jump.',
+    ],
   ]
   for (const [marks, why] of broken) {
     const score = withMarks(wholeNotes('C', 'D', 'E', 'F'), marks)
     assert.equal(jumpProblem(score.measures), why)
+    const hasRepeat = marks.some(({ repeatEnd }) => repeatEnd)
     assert.deepEqual(
       order(score).map(([measure]) => measure),
-      [0, 1, 2, 3],
+      hasRepeat ? [0, 1, 0, 2, 3] : [0, 1, 2, 3],
     )
   }
 })
 
-test('no marks on six measures make the playing longer than thirty-six measures', () => {
-  // Every measure is given marks by a count that runs through all of them:
-  // repeat barlines, first and second endings, the signs, and each jump.
-  const jumps = [
-    undefined,
-    'dc',
-    'dcAlFine',
-    'dcAlCoda',
-    'ds',
-    'dsAlFine',
-    'dsAlCoda',
-  ] as const
+const JUMPS = [
+  'dc',
+  'dcAlCoda',
+  'dcAlFine',
+  'ds',
+  'dsAlCoda',
+  'dsAlFine',
+] as const
+
+test('playing always ends, with every jump followed, whatever the marks', () => {
+  // Six measures with repeats and endings anywhere, one jump, and each sign
+  // on one of them or on none.
+  const plain = wholeNotes('C', 'D', 'E', 'F', 'G', 'A')
   let longest = 0
+  const followed = new Set<string>()
   for (let seed = 0; seed < 20_000; seed += 1) {
-    const marks = Array.from({ length: 6 }, (_, measure) => {
-      const bits = (seed * 2_654_435_761 + measure * 40_503) >>> 7
+    const pick = numbersFrom(seed * 7919)
+    const marks = Array.from({ length: 6 }, () => {
       const mark: Partial<MeasureMeta> = {}
-      if (bits % 5 === 0) mark.repeatStart = true
-      if ((bits >> 3) % 4 === 0) mark.repeatEnd = true
-      if ((bits >> 5) % 4 === 1) mark.ending = [1]
-      if ((bits >> 5) % 4 === 2) mark.ending = [2]
-      if ((bits >> 7) % 4 === 0) mark.segno = true
-      if ((bits >> 9) % 4 === 0) mark.coda = true
-      if ((bits >> 11) % 4 === 0) mark.toCoda = true
-      if ((bits >> 13) % 4 === 0) mark.fine = true
-      const jump = jumps[(bits >> 15) % 14]
-      if (jump) mark.jump = jump
+      if (pick(5) === 0) mark.repeatStart = true
+      if (pick(4) === 0) mark.repeatEnd = true
+      const ending = [[1], [2], undefined, undefined][pick(4)]
+      if (ending) mark.ending = ending
       return mark
     })
-    const score = withMarks(wholeNotes('C', 'D', 'E', 'F', 'G', 'A'), marks)
+    for (const sign of ['segno', 'coda', 'toCoda', 'fine'] as const) {
+      const mark = marks[pick(8)]
+      if (mark) mark[sign] = true
+    }
+    const jump = JUMPS[pick(JUMPS.length)]
+    Object.assign(marks[pick(6)] ?? {}, { jump })
+    const score = withMarks(plain, marks)
+    if (jump && !jumpProblem(score.measures)) followed.add(jump)
     longest = Math.max(longest, performScore(score).measures.length)
   }
-  assert.ok(longest <= 36, `${longest} measures were played`)
+  assert.deepEqual([...followed].toSorted(), [...JUMPS])
+  // Two passes through all six, once more after the jump, and the coda's
+  // own two passes.
+  assert.ok(longest <= 30, `${longest} measures were played`)
 })

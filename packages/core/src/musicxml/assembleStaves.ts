@@ -1,6 +1,7 @@
 // Makes the model's staves from a part as it was read: at most two voices
 // to a staff, with no gaps, and dynamics, chord symbols, and slurs on the
-// events they belong to.
+// events they belong to. Pedals are left to be put on them, since the voices
+// may still be filled up with rests.
 
 import {
   fermataSide,
@@ -17,13 +18,7 @@ import {
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
 import { fillerRests, MAX_VOICES, tiedPieces } from '../write.ts'
-import type {
-  Marking,
-  RawEvent,
-  RawMeasure,
-  RawPart,
-  RunMark,
-} from './rawPart.ts'
+import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 
 export const FILLED_GAPS = 'Empty time in a voice, now rests'
@@ -33,7 +28,7 @@ export function assembleStaves(
   part: RawPart,
   startClefs: Clef[],
   reporter: Reporter,
-): Staff[] {
+): { staves: Staff[]; pedals: RawPedal[] } {
   const staffVoices = startClefs.map((_, staff) =>
     keptVoices(part, staff, reporter),
   )
@@ -47,9 +42,9 @@ export function assembleStaves(
   })
   attachSlurs(part, staffVoices, reporter)
   staffVoices.forEach((measures, staff) => {
-    attachRuns(part, measures, staff, reporter)
+    attachHairpins(part, measures, staff, reporter)
   })
-  return startClefs.map((startClef, staff) => {
+  const staves = startClefs.map((startClef, staff) => {
     const voices = staffVoices[staff] ?? []
     let clef = startClef
     let time: TimeSignature = { beats: 4, beatType: 4 }
@@ -68,6 +63,7 @@ export function assembleStaves(
     })
     return { measures }
   })
+  return { staves, pedals: pedalsOf(part, staffVoices) }
 }
 
 // A finger's number, a plucking finger's letter, and a fermata have a side of
@@ -237,28 +233,21 @@ function attachSlurs(
   }
 }
 
-const RUN_NAMES: Record<RunMark['run'], string> = {
-  pedal: 'Pedal marks',
-  hairpin: 'Crescendo and diminuendo hairpins',
-}
-
-// A pedal or a hairpin whose start is read and whose stop is still to
-// come: the voice of its staff it is in, and which of that voice's events
-// it starts on.
-type OpenRun = {
-  run: RunMark['run']
+// A hairpin whose start is read and whose stop is still to come: the voice of
+// its staff it is in, and which of that voice's events it starts on.
+type OpenHairpin = {
   voice: number
   from: number
   measure: number
-  hairpin?: Hairpin
+  hairpin: Hairpin
 }
 
-// Puts each pedal and hairpin of one staff on the events it runs from and
-// to. It starts on the event at its place, or the next one of the measure,
-// in the voice the file names or else the first. It ends on the last event
-// of that voice that has started when the file stops it, since the model
-// ends one where an event does.
-function attachRuns(
+// Puts each hairpin of one staff on the events it runs from and to. It starts
+// on the event at its place, or the next one of the measure, in the voice the
+// file names or else the first. It ends on the last event of that voice that
+// has started when the file stops it, since the model ends one where an event
+// does.
+function attachHairpins(
   part: RawPart,
   measures: RawEvent[][][],
   staff: number,
@@ -269,49 +258,39 @@ function attachRuns(
       (voices[voice] ?? []).map((raw) => ({ raw, measure })),
     ),
   )
-  const open = new Map<string, OpenRun>()
-  // For each kind and voice, the last event one of the kind ends on.
-  const lastEnd = new Map<string, number>()
-  const dropped = (run: OpenRun, why: string) => {
-    reporter.dropped(`${RUN_NAMES[run.run]} that ${why}`, run.measure)
+  const open = new Map<string, OpenHairpin>()
+  // For each voice, the last event one ends on.
+  const lastEnd = new Map<number, number>()
+  const dropped = (measure: number, why: string) => {
+    reporter.dropped(`Crescendo and diminuendo hairpins that ${why}`, measure)
   }
-  const finish = (run: OpenRun, to: number) => {
-    const line = lines[run.voice] ?? []
-    const first = line[run.from]?.raw.event
+  const finish = (one: OpenHairpin, to: number) => {
+    const line = lines[one.voice] ?? []
+    const first = line[one.from]?.raw.event
     const last = line[to]?.raw.event
-    const kind = `${run.run} ${run.voice}`
-    if (!first || !last || to < run.from) {
-      dropped(run, 'end before their first note')
-    } else if (run.from <= (lastEnd.get(kind) ?? -1)) {
-      dropped(run, 'overlap another')
+    if (!first || !last || to < one.from) {
+      dropped(one.measure, 'end before their first note')
+    } else if (one.from <= (lastEnd.get(one.voice) ?? -1)) {
+      dropped(one.measure, 'overlap another')
     } else {
-      if (run.run === 'pedal') first.pedalStart = true
-      else if (run.hairpin) first.hairpinStart = run.hairpin
-      last[run.run === 'pedal' ? 'pedalEnd' : 'hairpinEnd'] = true
-      lastEnd.set(kind, to)
+      first.hairpinStart = one.hairpin
+      last.hairpinEnd = true
+      lastEnd.set(one.voice, to)
     }
   }
-  // In the order of their time, and one that stops before one that starts
-  // where it does: a file writes its voices one after another.
-  const order = { stop: 0, change: 1, start: 2 }
-  const marks = part.measures.flatMap((measure, index) =>
-    measure.runs
-      .filter((mark) => mark.staff === staff)
-      .map((mark) => ({ ...mark, measure: index }))
-      .toSorted((a, b) => a.tick - b.tick || order[a.type] - order[b.type]),
-  )
-  for (const mark of marks) {
-    const key = `${mark.run} ${mark.number}`
-    const running = open.get(key)
-    if (mark.type !== 'start' && running) {
+  for (const mark of inOrder(part, 'hairpins')) {
+    if (mark.staff !== staff) continue
+    const running = open.get(mark.number)
+    open.delete(mark.number)
+    if (mark.type === 'stop') {
+      if (!running) continue
       const hasStarted = (at: { raw: RawEvent; measure: number }) =>
         at.measure < mark.measure ||
         (at.measure === mark.measure && at.raw.start < mark.tick - 1)
       finish(running, (lines[running.voice] ?? []).findLastIndex(hasStarted))
-      open.delete(key)
+      continue
     }
-    if (mark.type === 'stop') continue
-    if (open.has(key)) dropped({ ...mark, voice: 0, from: 0 }, 'miss an end')
+    if (running) dropped(running.measure, 'miss an end')
     const isHere = (at: { raw: RawEvent; measure: number }) =>
       at.measure === mark.measure && at.raw.start > mark.tick - 1
     const own = lines.findIndex((line) =>
@@ -319,24 +298,64 @@ function attachRuns(
     )
     const voice = own >= 0 ? own : lines.findIndex((line) => line.some(isHere))
     const from = (lines[voice] ?? []).findIndex(isHere)
-    const starting: OpenRun = {
-      run: mark.run,
-      voice,
-      from,
-      measure: mark.measure,
-    }
-    if (mark.run === 'hairpin' && mark.type === 'start') {
-      starting.hairpin = mark.hairpin
-    }
-    if (from < 0) dropped(starting, 'have no note to start on')
-    else open.set(key, starting)
+    const { measure, hairpin } = mark
+    if (from < 0) dropped(measure, 'have no note to start on')
+    else open.set(mark.number, { voice, from, measure, hairpin })
   }
-  for (const run of open.values()) {
-    // A pedal with no stop is held to the end, as a page that leaves out
-    // the last lift means. A hairpin with none has no length to give it.
-    if (run.run === 'pedal') finish(run, (lines[run.voice] ?? []).length - 1)
-    else dropped(run, 'miss an end')
+  // One with no stop has no length to give it.
+  for (const { measure } of open.values()) dropped(measure, 'miss an end')
+}
+
+// The marks of one kind in the order of their time, and one that stops before
+// one that starts where it does: a file writes its voices one after another.
+function inOrder<Kind extends 'hairpins' | 'pedals'>(
+  part: RawPart,
+  kind: Kind,
+): (RawMeasure[Kind][number] & { measure: number })[] {
+  const isStart = ({ type }: { type: string }) => Number(type === 'start')
+  return part.measures.flatMap((raw, measure) =>
+    raw[kind]
+      .map((mark) => ({ ...mark, measure }))
+      .toSorted((a, b) => a.tick - b.tick || isStart(a) - isStart(b)),
+  )
+}
+
+// A pedal from one place of the file to another, or to the end when it has no
+// stop, as a page that leaves out the last lift means.
+export type RawPedal = {
+  staff: number
+  // Which of its staff's voices the file names, if it names one.
+  voice: number | undefined
+  down: { measure: number; tick: number }
+  up: { measure: number; tick: number } | undefined
+}
+
+// The pedals of a piano, whichever staves the file has their ends on: it has
+// one. A file may leave out where the foot lifts before it goes down again,
+// and may say one pedal on both staves.
+function pedalsOf(part: RawPart, staffVoices: RawEvent[][][][]): RawPedal[] {
+  const pedals: RawPedal[] = []
+  let open: RawPedal | undefined
+  for (const { staff, measure, tick, voice, type } of inOrder(part, 'pedals')) {
+    const here = { measure, tick }
+    const isSaidAgain =
+      open?.down.measure === measure && Math.abs(open.down.tick - tick) < 1
+    if (isSaidAgain) continue
+    if (open) open.up = here
+    open = undefined
+    if (type === 'stop') continue
+    const named = staffVoices[staff]?.[measure]?.findIndex(
+      (events) => events[0]?.voice === voice,
+    )
+    open = {
+      staff,
+      voice: named === -1 ? undefined : named,
+      down: here,
+      up: undefined,
+    }
+    pedals.push(open)
   }
+  return pedals
 }
 
 function writeVoice(

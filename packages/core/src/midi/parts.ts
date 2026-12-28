@@ -86,6 +86,18 @@ function handStaves(hands: MidiLine[]): MidiNote[][] {
   return splitHands(first ?? [])
 }
 
+// The pedal of a piano whose hands are on two lines. Either line may have it,
+// or both the same.
+function onePedal(pedals: MidiPedal[]): MidiPedal[] {
+  const joined: MidiPedal[] = []
+  for (const { down, up } of pedals.toSorted((a, b) => a.down - b.down)) {
+    const last = joined.at(-1)
+    if (last && down < last.up) last.up = Math.max(last.up, up)
+    else joined.push({ down, up })
+  }
+  return joined
+}
+
 function planPiano(hands: MidiLine[]): PartPlan {
   const [upper = [], lower = []] = handStaves(hands)
   const [upperClef = 'treble', lowerClef = 'bass'] = HOME_CLEFS.piano
@@ -95,8 +107,7 @@ function planPiano(hands: MidiLine[]): PartPlan {
       { clef: upperClef, notes: upper },
       { clef: lowerClef, notes: lower },
     ],
-    // Two hands on two channels say the one pedal twice.
-    pedals: hands[0]?.pedals ?? [],
+    pedals: onePedal(hands.flatMap(({ pedals = [] }) => pedals)),
   }
 }
 

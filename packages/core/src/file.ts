@@ -232,7 +232,7 @@ function isPart(value: unknown, measures: number): value is Part {
 
 function isMeasureMeta(value: unknown): value is MeasureMeta {
   if (!isObject(value)) return false
-  const { time, key, ending, tempo, tempoWords } = value
+  const { time, key, ending, tempoWords } = value
   return (
     isObject(time) &&
     isWithin(time.beats, 1, MOST.beats) &&
@@ -255,11 +255,7 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
     (value.recognized === undefined ||
       isWithin(value.recognized, 0, MOST.measures)) &&
     (tempoWords === undefined ||
-      (typeof tempoWords === 'string' &&
-        areTempoWords(
-          tempoWords,
-          typeof tempo === 'number' ? tempo : undefined,
-        ))) &&
+      (typeof tempoWords === 'string' && areTempoWords(tempoWords))) &&
     isOptional(value.segno, 'boolean') &&
     isOptional(value.coda, 'boolean') &&
     isOptional(value.toCoda, 'boolean') &&

@@ -35,6 +35,15 @@ function spelled(event: Event): string {
   return `${notes.join('+') || 'rest'} ${base}${'.'.repeat(dots)}`
 }
 
+// What the report says of a score each time it is imported, as it says
+// something of the score and not of what the import lost.
+const SAID_AGAIN: Record<string, string[]> = {
+  // Its "più mosso".
+  'kralik-einleitung': [
+    'Tempo words that give no speed, kept with no change of speed',
+  ],
+}
+
 describe('every fixture is the same score after export and import', () => {
   for (const name of [
     'arne-family-quarrel',
@@ -54,7 +63,10 @@ describe('every fixture is the same score after export and import', () => {
       const { score } = importFixture(name)
       const again = importMusicXml(exportMusicXml(score), name)
       assert.deepEqual(again.score, score)
-      assert.deepEqual(again.report.items, [])
+      assert.deepEqual(
+        again.report.items.map(({ what }) => what),
+        SAID_AGAIN[name] ?? [],
+      )
     })
   }
 })
@@ -129,7 +141,7 @@ test('key, time, and tempo changes land on their measures', () => {
     before,
     before,
     before,
-    before,
+    { ...before, tempoWords: 'poco rit.' },
     { ...before, fine: true },
     { ...after, tempo: 96, tempoWords: 'Allegro' },
     after,
@@ -230,7 +242,7 @@ test('the report lists what a score lost, how often, and where first', () => {
         `${outcome} ${count} from measure ${firstMeasure}: ${what}`,
     ),
     [
-      'dropped 4 from measure 3: Text directions',
+      'dropped 3 from measure 3: Text directions',
       'dropped 5 from measure 3: Arpeggio signs',
       'changed 1 from measure 8: Tempo changes inside a measure, now at ' +
         'its start',

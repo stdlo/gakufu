@@ -8,6 +8,7 @@ import {
   type ImportReport,
   type Reporter,
 } from '../musicxml/report.ts'
+import { placePedals } from '../pedalPlaces.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { emptyStaffMeasure } from '../write.ts'
@@ -29,7 +30,6 @@ import {
 import { onOneKeyboard } from './keyboard.ts'
 import { writeChords } from './notate.ts'
 import { planParts, type PartPlan } from './parts.ts'
-import { writePedals } from './pedals.ts'
 import { MidiError, readMidi, type MidiFile, type MidiPedal } from './read.ts'
 import { inTwoVoices } from './voices.ts'
 
@@ -264,7 +264,13 @@ export function importMidi(
       const ref = { part: partIndex, staff }
       score = writeStaff(score, ref, notes, bars, reporter)
     })
-    score = writePedals(score, partIndex, part.pedals, bars, reporter)
+    const starts = bars.map(({ start }) => start)
+    score = placePedals(score, partIndex, part.pedals, starts, ({ down }) =>
+      reporter.dropped(
+        'Pedal marks too short to write on a note',
+        barAt(bars, down),
+      ),
+    )
   })
   return { score, report: reporter.report }
 }
