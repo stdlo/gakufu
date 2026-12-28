@@ -69,7 +69,9 @@ function pasteStart(editor: Editor): Cursor | undefined {
 
 // Writes what was copied. A run of one voice goes where the selection or
 // the cursor is; several voices go each into its own, and two staves into
-// the two staves of a piano part.
+// the two staves of a piano part. An octave line is its staff's and not its
+// notes', so none is copied: the notes sound as they did, and are written
+// under whatever line is where they land.
 export function paste(editor: Editor): Editor {
   const { score, clipboard, copiedFrom } = editor
   const at = pasteStart(editor)

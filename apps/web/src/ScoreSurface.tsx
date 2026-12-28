@@ -1,6 +1,7 @@
 import {
   cursorAt,
   eventAt,
+  octavesAboveWritten,
   partAt,
   staffLine,
   staffMeasureAt,
@@ -81,11 +82,18 @@ function slotBox(
   editor: Editor,
   { at, note: index }: FingerPlace,
 ): Box | undefined {
-  const { instrument } = partAt(editor.score, at.part)
+  const { instrument, staves } = partAt(editor.score, at.part)
   const note = view.eventBox(at)
-  const staff = view.cursorBox(cursorAt(editor.score, at))
-  const pitch = eventAt(editor.score, at).notes[index]
-  if (!note || !staff || !pitch || instrument === 'recorder') return undefined
+  const cursor = cursorAt(editor.score, at)
+  const staff = view.cursorBox(cursor)
+  const sounding = eventAt(editor.score, at).notes[index]
+  if (!note || !staff || !sounding || instrument === 'recorder') {
+    return undefined
+  }
+  // The head is where the note is written, which an octave line moves.
+  const lines = staves[at.staff]
+  const octaves = lines ? octavesAboveWritten(lines, cursor) : 0
+  const pitch = { ...sounding, octave: sounding.octave - octaves }
   const size = { width: SLOT_SIZE, height: SLOT_SIZE }
   if (instrument === 'guitar') {
     const { clef } = staffMeasureAt(editor.score, at)

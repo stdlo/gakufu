@@ -18,6 +18,7 @@ import {
   staffMeasureAt,
   unsureOfTakes,
   voiceAt,
+  writeEvents,
   type EventRef,
   type Instrument,
   type Score,
@@ -2577,6 +2578,7 @@ const FINGER_KEYS = {
 }
 function markingKeys(mode: ModeName, instrument: Instrument): string[] {
   const hairpins = ['<', '>']
+  const octaveLines = ['8', '9']
   const pedal = instrument === 'piano' ? ['Shift+P'] : []
   if (mode === 'view') return ['Shift+T']
   if (mode === 'lyrics' || mode === 'chords') return []
@@ -2585,9 +2587,9 @@ function markingKeys(mode: ModeName, instrument: Instrument): string[] {
     return [...EVERYWHERE_MARKED, ...FINGER_KEYS[instrument]]
   }
   if (mode === 'measures') {
-    return [...EVERYWHERE_MARKED, ...hairpins, ...pedal, 'R']
+    return [...EVERYWHERE_MARKED, ...hairpins, ...octaveLines, ...pedal, 'R']
   }
-  return [...EVERYWHERE_MARKED, ...hairpins, ...pedal]
+  return [...EVERYWHERE_MARKED, ...hairpins, ...octaveLines, ...pedal]
 }
 
 test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
@@ -2931,7 +2933,7 @@ test('a jump that cannot be followed is said once, where it is made', () => {
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -2940,7 +2942,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”. “barre” is none of these.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”. “barre” is none of these.',
   })
 })
 
@@ -3102,6 +3104,175 @@ test('both staves selected get one hairpin, on the upper, and one pedal, on the 
     marksOf(keyed(written, 'm', 'Shift+P', 'j', 'Shift+P')),
     none,
   )
+})
+
+// A piano's octave lines, staff by staff, each with the quarter of its
+// measure it runs from and up to, counted from 0: '8va 0:0-0:3'.
+function octaveLinesOf({ score }: Editor): string[][] {
+  return (score.parts[0]?.staves ?? []).map((staff) =>
+    (staff.octaveLines ?? []).map(
+      ({ kind, from, to }) =>
+        `${kind} ${from.measure}:${from.tick / 6720}-` +
+        `${to.measure}:${to.tick / 6720}`,
+    ),
+  )
+}
+
+// A piano in Normal with four quarter notes in each hand, the left hand's
+// far under its staff, and the right hand's first note selected.
+function twoHands(): Editor {
+  const written = toNormal(type(toggleNotes(piano()), 'C', 'D', 'E', 'F'))
+  const low = ['B', 'D', 'F', 'B'].map((step, index) => ({
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: [{ step: step as Step, alter: 0 as const, octave: index ? 1 : 0 }],
+  }))
+  const lower = { part: 0, staff: 1, measure: 0, voice: 0, tick: 0 }
+  const score = writeEvents(written.score, lower, low).score
+  return select({ ...written, score }, eventOf(0, 0))
+}
+
+test('8 puts an 8va over the selected notes and 9 an 8vb under them, in Normal and Measures, and the same key takes the line off', () => {
+  const three = keyed(twoHands(), 'Shift+l', 'Shift+l')
+  assert.deepEqual(octaveLinesOf(keyed(three, '8')), [['8va 0:0-0:3'], []])
+  assert.deepEqual(octaveLinesOf(keyed(three, '9')), [['8vb 0:0-0:3'], []])
+  assert.deepEqual(octaveLinesOf(keyed(three, '8', '9')), [['8vb 0:0-0:3'], []])
+  assert.deepEqual(keyed(three, '8', '8').score, three.score)
+  assert.deepEqual(keyed(three, '9', '9').score, three.score)
+  const measure = keyed(twoHands(), 'm')
+  assert.deepEqual(octaveLinesOf(keyed(measure, '8')), [['8va 0:0-0:4'], []])
+  assert.deepEqual(keyed(measure, '8', '8').score, measure.score)
+  assert.deepEqual(octaveLinesOf(keyed(measure, 'j', '9')), [
+    [],
+    ['8vb 0:0-0:4'],
+  ])
+  // Each press is one step to undo.
+  assert.deepEqual(undo(keyed(three, '8')).score, three.score)
+})
+
+test('a click under an 8va writes the note an octave over the place clicked, where it is then drawn', () => {
+  const lined = keyed(twoHands(), 'm', '8', 'Escape', 'n')
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  // The bottom line of a treble staff is E4, 8 half spaces under its top.
+  const clicked = placeNote(lined, start, 8)
+  assert.deepEqual(eventAt(clicked.score, eventOf(0, 0)).notes, [
+    { step: 'E', alter: 0, octave: 5 },
+  ])
+  const off = placeNote(keyed(twoHands(), 'n'), start, 8)
+  assert.deepEqual(eventAt(off.score, eventOf(0, 0)).notes, [
+    { step: 'E', alter: 0, octave: 4 },
+  ])
+})
+
+test('on one note under a line its key takes the whole line off, and on some of its notes takes those out from under it', () => {
+  const lined = keyed(twoHands(), 'm', '8', 'Escape')
+  const one = select(lined, eventOf(0, 2))
+  assert.deepEqual(octaveLinesOf(keyed(one, '8')), [[], []])
+  assert.deepEqual(octaveLinesOf(keyed(one, 'Shift+l', '8')), [
+    ['8va 0:0-0:2'],
+    [],
+  ])
+  // The other key puts its own line over the one note.
+  assert.deepEqual(octaveLinesOf(keyed(one, '9')), [
+    ['8va 0:0-0:2', '8vb 0:2-0:3', '8va 0:3-0:4'],
+    [],
+  ])
+})
+
+test('the keys of the octave lines refuse both staves at once and a rest, in words, and say where they work in another mode', () => {
+  const both = keyed(twoHands(), 'm', 'm')
+  for (const key of ['8', '9']) {
+    const after = keyed(both, key)
+    assert.equal(after.score, both.score)
+    assert.equal(
+      after.notice,
+      'Select the measures of one staff with M, or use “Fewer ledger lines ' +
+        'here”: an octave line is for one staff.',
+    )
+  }
+  const resting = select(piano(), eventOf(0, 0))
+  assert.equal(keyed(resting, '8').score, resting.score)
+  assert.equal(
+    keyed(resting, '8').notice,
+    'An octave line needs a note to go over.',
+  )
+  const start = twoHands()
+  const refused = (way: string, key: string) => {
+    const there = keyed(start, way)
+    const after = keyed(there, key)
+    assert.equal(after.score, there.score)
+    return after.notice
+  }
+  assert.equal(
+    refused('n', '8'),
+    'Not in Notes: 8 is “8va, an octave line over the staff: on or off” in ' +
+      'Normal or Measures.',
+  )
+  // In Fingers a number is a finger, and is refused as one.
+  assert.equal(
+    refused('#', '9'),
+    '9 does nothing in Fingers here. A piano finger is 1 to 5.',
+  )
+  for (const key of ['8', '9']) assert.equal(refused('v', key), VIEW_ONLY)
+})
+
+test('the typed line takes 8va, 8vb, 15ma, and 15mb, and says which line before Enter', () => {
+  const three = keyed(twoHands(), 'Shift+l', 'Shift+l')
+  assert.deepEqual(
+    ['8va', '8vb', '15ma', '15mb'].map((said) =>
+      octaveLinesOf(typedLine(three, said)),
+    ),
+    [
+      [['8va 0:0-0:3'], []],
+      [['8vb 0:0-0:3'], []],
+      [['15ma 0:0-0:3'], []],
+      [['15mb 0:0-0:3'], []],
+    ],
+  )
+  assert.equal(
+    readLine('15MA', three).says,
+    '15ma, a line of two octaves over the staff: on or off',
+  )
+  assert.deepEqual(
+    typedLine(typedLine(three, '15mb'), '15mb').score,
+    three.score,
+  )
+})
+
+test('“Fewer ledger lines here” puts the staff of the selected note under the lines it needs, says which, and is undone in one step', () => {
+  const { edit, key } = commandTitled('Fewer ledger lines here')
+  assert.equal(key, undefined)
+  const lower = { ...eventOf(0, 1), staff: 1 }
+  const start = select(twoHands(), lower)
+  const fewer = edit(start, '')
+  assert.deepEqual(octaveLinesOf(fewer), [[], ['8vb 0:0-0:4']])
+  assert.equal(fewer.notice, 'Now under an octave line: 8vb in measure 1.')
+  assert.deepEqual(undo(fewer).score, start.score)
+  // A second time there is nothing left for it to do.
+  const again = edit(fewer, '')
+  assert.equal(again.score, fewer.score)
+  assert.equal(
+    again.notice,
+    'No run of notes on this staff is written more than three ledger lines ' +
+      'from its staff. To put a line anyway, select the notes and press 8 ' +
+      'or 9.',
+  )
+})
+
+test('“Fewer ledger lines here” looks at the selected notes only, and in Measures at every selected staff', () => {
+  const { edit } = commandTitled('Fewer ledger lines here')
+  const lower = { ...eventOf(0, 0), staff: 1 }
+  const two = keyed(select(twoHands(), lower), 'Shift+l')
+  const few = edit(two, '')
+  assert.equal(few.score, two.score)
+  assert.equal(
+    few.notice,
+    'No run of notes in the selection is written more than three ledger ' +
+      'lines from its staff. To put a line anyway, select the notes and ' +
+      'press 8 or 9.',
+  )
+  const both = edit(keyed(twoHands(), 'm', 'm'), '')
+  assert.deepEqual(octaveLinesOf(both), [[], ['8vb 0:0-0:4']])
+  assert.deepEqual(octaveLinesOf(undo(both)), [[], []])
 })
 
 test('an edit that leaves a jump with nowhere to go says so', () => {

@@ -3,15 +3,21 @@
 
 import {
   alterNotes,
+  cursorAt,
   deleteEvents,
   deleteMeasures,
+  durationTicks,
   eventAt,
   eventAtCursor,
+  fewerLedgerLines,
   fingersOf,
   insertMeasures,
   intervalForSemitones,
+  isEarlier,
   measureMetaAt,
+  measureNumbers,
   nextEvent,
+  octaveLineAt,
   partAt,
   PLUCKING_FINGERS,
   previousEvent,
@@ -23,6 +29,7 @@ import {
   toggleArticulation,
   toggleFermata,
   toggleHairpin,
+  toggleOctaveLine,
   togglePedal,
   toggleSlur,
   transposeEvents,
@@ -33,9 +40,13 @@ import {
   type Hairpin,
   type Instrument,
   type Interval,
+  type OctaveLine,
+  type OctaveLineKind,
   type PluckingFinger,
   type Score,
   type Stretch,
+  type StaffRef,
+  type StaffStretch,
 } from '@gakufu/core'
 import {
   apply,
@@ -43,6 +54,7 @@ import {
   EVENT_PLACE,
   firstEvent,
   hasEvent,
+  here,
   lastEventOf,
   refuse,
   selected,
@@ -289,6 +301,103 @@ export function pedal(editor: Editor): Editor {
   return own
     ? commit(editor, togglePedal(editor.score, own.from, own.to), {})
     : editor
+}
+
+// The stretch of each staff that the selected notes take, from where the
+// first of them starts to where the last ends. An octave line is for notes,
+// so the rests at either end of a selection stay outside it.
+function selectedStretches(
+  editor: Editor,
+): { ref: StaffRef; stretch: StaffStretch }[] {
+  const { score } = editor
+  const staves = Map.groupBy(
+    selected(editor).filter((ref) => eventAt(score, ref).notes.length > 0),
+    ({ part, staff }) => `${part}:${staff}`,
+  )
+  return [...staves.values()].flatMap((refs) => {
+    const times = refs.map((ref) => {
+      const { tick } = cursorAt(score, ref)
+      const end = tick + durationTicks(eventAt(score, ref).duration)
+      return {
+        from: { measure: ref.measure, tick },
+        to: { measure: ref.measure, tick: end },
+      }
+    })
+    const [first] = refs
+    const [one] = times
+    if (!first || !one) return []
+    const stretch = times.reduce(
+      (whole, { from, to }) => ({
+        from: isEarlier(from, whole.from) ? from : whole.from,
+        to: isEarlier(whole.to, to) ? to : whole.to,
+      }),
+      one,
+    )
+    return [{ ref: { part: first.part, staff: first.staff }, stretch }]
+  })
+}
+
+// Puts an octave line of a kind over the selected notes of a staff, in
+// place of any other there, or takes it off notes that are already under
+// one of that kind. One note under such a line takes the whole line off, as
+// one under a slur or a pedal does.
+export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
+  const { score } = editor
+  const [own, ...others] = selectedStretches(editor)
+  if (!own) return refuse(editor, 'An octave line needs a note to go over.')
+  if (others.length > 0) {
+    return refuse(
+      editor,
+      'Select the measures of one staff with M, or use “Fewer ledger ' +
+        'lines here”: an octave line is for one staff.',
+    )
+  }
+  const staff = partAt(score, own.ref.part).staves[own.ref.staff]
+  const over = staff && octaveLineAt(staff, own.stretch.from)
+  const isAlone = selected(editor).length === 1
+  const stretch = isAlone && over?.kind === kind ? over : own.stretch
+  return commit(editor, toggleOctaveLine(score, own.ref, stretch, kind), {})
+}
+
+// What a line is over, as the status line says it.
+function saidOf(score: Score, { kind, from, to }: OctaveLine): string {
+  const numbers = measureNumbers(score.measures)
+  const first = numbers[from.measure]
+  // A line that ends at a barline ends in the measure before it.
+  const last = numbers[to.tick === 0 ? to.measure - 1 : to.measure]
+  return first === last
+    ? `${kind} in measure ${first}`
+    : `${kind} from measure ${first} to ${last}`
+}
+
+// Puts the notes that are written far outside their staff under octave
+// lines: those of the selection, or with one note or none selected those of
+// its whole staff, and in Measures those of every selected staff.
+export function fewerLedgers(editor: Editor): Editor {
+  const chosen = selectedStretches(editor)
+  const head = here(editor)
+  const isWhole = editor.mode.name !== 'measures' && selected(editor).length < 2
+  const staves: { ref: StaffRef; stretch?: StaffStretch }[] =
+    isWhole && head ? [{ ref: { part: head.part, staff: head.staff } }] : chosen
+  let { score } = editor
+  const put: string[] = []
+  for (const { ref, stretch } of staves) {
+    const fewer = fewerLedgerLines(score, ref, stretch)
+    score = fewer.score
+    put.push(...fewer.lines.map((line) => saidOf(score, line)))
+  }
+  if (put.length === 0) {
+    return refuse(
+      editor,
+      `No run of notes ${isWhole ? 'on this staff' : 'in the selection'} ` +
+        'is written more than three ledger lines from its staff. To put a ' +
+        'line anyway, select the notes and press 8 or 9.',
+    )
+  }
+  return {
+    ...commit(editor, score, {}),
+    notice: `Now under an octave line: ${put.join(', ')}.`,
+  }
 }
 
 function stretches(voices: EventRef[][]): Stretch[] {

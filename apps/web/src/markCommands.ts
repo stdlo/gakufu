@@ -11,7 +11,7 @@ import {
   type Jump,
   type MeasureMeta,
 } from '@gakufu/core'
-import { pedal, swell } from './changes.ts'
+import { fewerLedgers, octaveLine, pedal, swell } from './changes.ts'
 import type { Command } from './command.ts'
 import {
   apply,
@@ -21,8 +21,8 @@ import {
   type ModeName,
 } from './editor.ts'
 
-// A hairpin or a pedal goes over the notes that are selected, which Normal
-// and Measures have.
+// A hairpin, a pedal, or an octave line goes over the notes that are
+// selected, which Normal and Measures have.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
 // Sets the tempo words of the first selected measure, or with none removes
@@ -125,6 +125,37 @@ export const MARK_COMMANDS: Command[] = [
     title: 'Pedal: on or off',
     key: 'Shift+P',
     edit: pedal,
+  },
+  {
+    in: OVER_SELECTION,
+    title: '8va, an octave line over the staff: on or off',
+    key: '8',
+    said: '8va',
+    edit: (editor) => octaveLine(editor, '8va'),
+  },
+  {
+    in: OVER_SELECTION,
+    title: '8vb, an octave line under the staff: on or off',
+    key: '9',
+    said: '8vb',
+    edit: (editor) => octaveLine(editor, '8vb'),
+  },
+  {
+    in: OVER_SELECTION,
+    title: '15ma, a line of two octaves over the staff: on or off',
+    said: '15ma',
+    edit: (editor) => octaveLine(editor, '15ma'),
+  },
+  {
+    in: OVER_SELECTION,
+    title: '15mb, a line of two octaves under the staff: on or off',
+    said: '15mb',
+    edit: (editor) => octaveLine(editor, '15mb'),
+  },
+  {
+    in: OVER_SELECTION,
+    title: 'Fewer ledger lines here',
+    edit: fewerLedgers,
   },
   {
     title: 'Tempo words here',

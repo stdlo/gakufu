@@ -13,6 +13,8 @@ import {
   midiNumber,
   nearestOctave,
   nextEvent,
+  octavesAboveWritten,
+  partAt,
   pitchAtStaffLine,
   pitchFromMidi,
   removeTies,
@@ -135,14 +137,23 @@ function clefAt(score: Score, ref: MeasureRef): Clef {
   return staffMeasureAt(score, ref).clef
 }
 
+// The pitch that sounds for a note written at a pitch where a cursor is:
+// under an octave line, that is an octave or two from where it is written.
+function soundingAt(score: Score, at: Cursor, written: Pitch): Pitch {
+  const staff = partAt(score, at.part).staves[at.staff]
+  const octaves = staff ? octavesAboveWritten(staff, at) : 0
+  return { ...written, octave: written.octave + octaves }
+}
+
 // Types a note by its letter, at the octave nearest the note before.
 function typeNote(editor: Editor, step: Step): Editor {
   if (editor.mode.name !== 'notes') return editor
   const { score, cursor } = editor
   const measure = Math.min(cursor.measure, score.measures.length - 1)
   const key = measureMetaAt(score, measure).key
+  const at = { ...cursor, measure }
   const reference =
-    editor.lastPitch ?? MIDDLE[clefAt(score, { ...cursor, measure })]
+    editor.lastPitch ?? soundingAt(score, at, MIDDLE[clefAt(score, at)])
   const pitch = nearestOctave(step, keyAlter(key, step), reference)
   return {
     ...write(editor, { duration: editor.duration, notes: [pitch] }),
@@ -159,7 +170,12 @@ export function placeNote(
   staffLine: number,
 ): Editor {
   const key = measureMetaAt(editor.score, at.measure).key
-  const pitch = pitchAtStaffLine(clefAt(editor.score, at), staffLine, key)
+  // The staff is clicked where the note is written.
+  const pitch = soundingAt(
+    editor.score,
+    at,
+    pitchAtStaffLine(clefAt(editor.score, at), staffLine, key),
+  )
   const { chord } = editor
   if (chord && isStacking(editor)) {
     const onChord = cursorAt(editor.score, chord.at)
