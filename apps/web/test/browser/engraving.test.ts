@@ -34,7 +34,7 @@ import {
   type Score,
   type Step,
 } from '@gakufu/core'
-import { chromium, type Browser } from 'playwright'
+import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { isHead, readMarks, type Mark } from './drawn.ts'
 
@@ -58,8 +58,8 @@ after(async () => {
 })
 
 // Opens a score in the app, in a window this wide and tall enough to have
-// every system drawn, and reads the marks of each.
-async function draw(score: Score, width = 1200): Promise<Mark[][]> {
+// every system drawn.
+async function openDrawn(score: Score, width: number): Promise<Page> {
   const context = await browser.newContext({
     viewport: { width, height: 10_000 },
   })
@@ -75,11 +75,17 @@ async function draw(score: Score, width = 1200): Promise<Mark[][]> {
     .locator('.system:not(:has(svg))')
     .first()
     .waitFor({ state: 'detached' })
+  return page
+}
+
+// Opens a score and reads the marks of each system.
+async function draw(score: Score, width = 1200): Promise<Mark[][]> {
+  const page = await openDrawn(score, width)
   const systems: Mark[][] = []
   for (const svg of await page.locator('.systems svg').all()) {
     systems.push(await svg.evaluate(readMarks))
   }
-  await context.close()
+  await page.context().close()
   return systems
 }
 
@@ -1892,4 +1898,40 @@ test('a rest that is not printed is not drawn, and the note after it stands on i
   assert.equal(heads.length, 5)
   assert.ok(g5 && c4)
   assert.ok(Math.abs(g5.x - c4.x) < 2)
+})
+
+test('ten words under one note stand in rows inside the page of a phone, over the next verse', async () => {
+  let score = setKey(written([['C4/w']]), 0, { fifths: 4, mode: 'major' })
+  const words = 'Met her on the mountain and there I took her'
+  score = setLyric(score, at(0, 0, 0), 1, words)
+  score = setLyric(score, at(0, 0, 0), 2, 'again')
+  for (const width of [390, 320]) {
+    const page = await openDrawn(score, width)
+    const rows = await page.locator('.systems svg text').evaluateAll((texts) =>
+      texts.flatMap((text) => {
+        const { left, right, bottom } = text.getBoundingClientRect()
+        const page = text.closest('svg')?.getBoundingClientRect()
+        const isInside = page && left >= page.left && right <= page.right
+        return /[a-z]{2}/.test(text.textContent)
+          ? [{ words: text.textContent, bottom, isInside }]
+          : []
+      }),
+    )
+    const [first] = rows
+    assert.deepEqual(
+      rows.map((row) => [
+        row.words,
+        Math.round(row.bottom - (first?.bottom ?? NaN)),
+        row.isInside,
+      ]),
+      [
+        ['Met her on the', 0, true],
+        ['mountain and', 18, true],
+        ['there I took', 36, true],
+        ['her', 54, true],
+        ['again', 72, true],
+      ],
+    )
+    await page.context().close()
+  }
 })

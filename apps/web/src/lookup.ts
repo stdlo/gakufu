@@ -1,7 +1,7 @@
 // Reading the table of commands: which command a key runs where the editor
 // is, and what a command's keys and modes are in words.
 
-import { partAt, type Instrument } from '@gakufu/core'
+import { eventAt, partAt, type Instrument } from '@gakufu/core'
 import { TEXT_BOXES, type Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import {
@@ -64,12 +64,24 @@ export type KeyPress = Pick<
 >
 
 // Where a key is pressed, as far as it decides what the key does: the
-// mode, and the instrument of the part the selection is in.
-export type Where = { mode: ModeName; instrument: Instrument }
+// mode, the instrument of the part the selection is in, and in Lyrics whether
+// the note has several words already, as those of a chord sheet do.
+export type Where = {
+  mode: ModeName
+  instrument: Instrument
+  hasSeveralWords?: boolean
+}
 
 export function whereOf(editor: Editor): Where {
-  const { instrument } = partAt(editor.score, partAtSelection(editor))
-  return { mode: editor.mode.name, instrument }
+  const { score, mode, selection } = editor
+  const { instrument } = partAt(score, partAtSelection(editor))
+  if (mode.name !== 'lyrics' || !selection) {
+    return { mode: mode.name, instrument }
+  }
+  const { lyrics } = eventAt(score, selection.head)
+  const lyric = lyrics?.find(({ verse }) => verse === mode.verse)
+  const hasSeveralWords = lyric?.text.includes(' ') === true
+  return { mode: mode.name, instrument, hasSeveralWords }
 }
 
 // Whether a command is a mode's own, and not one of every mode.
@@ -111,6 +123,7 @@ export function isOffered(command: Command, where: Where): boolean {
   if (command.on && ![command.on].flat().includes(where.instrument)) {
     return false
   }
+  if (command.isForOneWord && where.hasSeveralWords) return false
   if (command.in === 'any') return true
   if (command.in === undefined) return where.mode !== 'view'
   return [command.in].flat().includes(where.mode)

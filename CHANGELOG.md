@@ -151,7 +151,8 @@
 - `{` and `}` select a measure back and on, `Shift+Home` and `Shift+End` to the first and the last measure, and `Ctrl+A` every measure on every staff of the part.
 - A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests. A rest a file hides is not printed there either.
 - A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
-- A chord sheet's lines of three chords are played for four measures, the last chord held for two, which the import's report counts first and the panel can leave out.
+- In a chord sheet each chord written is one measure, and the last of three on a line is held for a second. The import says how many that adds, and tints them until each is changed or passed.
 - `A` in Measures mode holds a measure's chord for one measure more, and `Shift+A` for one less.
 - Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
+- A lyric of several words is set in rows that fit a phone, and a space or a hyphen is typed in it, where it moved on to the next note.

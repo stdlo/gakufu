@@ -30,7 +30,8 @@ import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
 import { widthUnder } from './learnerRows.ts'
-import type { Syllable } from './lyrics.ts'
+import { lyricRows, type Syllable } from './lyrics.ts'
+import { VERSE_STEP } from './rows.ts'
 import { partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
   addAccidentals,
@@ -64,17 +65,21 @@ export type TextRows = {
   dynamics: number
   // The pedal's line.
   pedal: number
-  // The line of the first verse; each further verse is `verseStep` lower.
+  // The line of the first row of words, and how many rows are over each
+  // verse.
   lyrics: number
-  verseStep: number
+  rowsOver: number[]
   // The line of the first name of a chord's notes, and the top of the
   // recorder fingerings.
   noteNames: number
   fingerings: number
 }
 
-export function lyricLine(rows: TextRows, verse: number): number {
-  return rows.lyrics + (verse - 1) * rows.verseStep
+// The staff line a row of a verse sits on, its first unless another is asked
+// for.
+export function lyricLine(rows: TextRows, verse: number, row = 0): number {
+  const over = rows.rowsOver[verse - 1] ?? verse - 1
+  return rows.lyrics + (over + row) * VERSE_STEP
 }
 
 // VexFlow draws a text note three lines above the line it is given.
@@ -206,24 +211,39 @@ function addText(
   const verses = new Set(
     events.flatMap((event) => (event.lyrics ?? []).map((l) => l.verse)),
   )
-  const lyrics = [...verses].map((verse) =>
-    textVoice(meta, events, (event, index) => {
+  const lyrics = [...verses].flatMap((verse) => {
+    const wrapped = events.map((event) => {
       const lyric = event.lyrics?.find((l) => l.verse === verse)
-      if (!lyric) return undefined
-      const line = lyricLine(rows, verse)
-      const note = new TextNote({ ...struct(event), text: lyric.text })
-        .setLine(line + TEXT_LINE_OFFSET)
-        .setJustification(TextNote.Justification.CENTER)
-      engraved.syllables[voice]?.[index]?.push({
-        note,
-        verse,
-        line,
-        text: lyric.text,
-        hyphenAfter: lyric.hyphenAfter === true,
-      })
-      return note
-    }),
-  )
+      return lyric && { lyric, texts: lyricRows(lyric.text) }
+    })
+    const rowCount = Math.max(...wrapped.map((one) => one?.texts.length ?? 0))
+    // The first row of each event, while its last is yet to be made.
+    const firsts = new Map<number, Syllable['first']>()
+    return Array.from({ length: rowCount }, (_, row) =>
+      textVoice(meta, events, (event, index) => {
+        const { lyric, texts = [] } = wrapped[index] ?? {}
+        const text = texts[row]
+        if (!lyric || text === undefined) return undefined
+        const line = lyricLine(rows, verse, row)
+        const note = new TextNote({ ...struct(event), text })
+          .setLine(line + TEXT_LINE_OFFSET)
+          .setJustification(TextNote.Justification.CENTER)
+        const first = firsts.get(index) ?? { note, line }
+        firsts.set(index, first)
+        if (row === texts.length - 1) {
+          engraved.syllables[voice]?.[index]?.push({
+            note,
+            first,
+            verse,
+            line,
+            text: lyric.text,
+            hyphenAfter: lyric.hyphenAfter === true,
+          })
+        }
+        return note
+      }),
+    )
+  })
   for (const text of [chordSymbols, dynamics, ...lyrics]) {
     if (text) engraved.textVoices.push(text)
   }

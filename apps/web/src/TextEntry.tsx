@@ -34,7 +34,8 @@ function soundingNeighbour(
 // A small box under a note for its lyric, or over it for its chord
 // symbol. What it does at a key is in the table of commands: Space or a
 // hyphen moves on to the next note, as words are typed under a melody,
-// and Down and Up change verse. What was typed is kept however the box
+// but is typed where the lyric has several words already, and Down and Up
+// change verse. What was typed is kept however the box
 // is left.
 export function TextEntry(props: {
   kind: TextKind

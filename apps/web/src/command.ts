@@ -40,6 +40,8 @@ export type Command = {
   // The instruments whose staff the command is for, when it is not for
   // every one: a piano's fingers are not a guitar's.
   on?: Instrument | Instrument[]
+  // It is not for a lyric of several words, where its key is typed as text.
+  isForOneWord?: boolean
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string

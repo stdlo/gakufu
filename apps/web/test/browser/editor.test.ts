@@ -1984,7 +1984,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const drawn = await page.locator('.systems text').allTextContents()
   assert.deepEqual(
     drawn.filter((text) => /^[A-Za-z, ]+$/.test(text) && text.trim()),
-    ['G', 'Amazing grace, how', 'C', 'sweet the', 'G', 'sound', 'G'],
+    ['G', 'Amazing grace,', 'how', 'C', 'sweet the', 'G', 'sound', 'G'],
   )
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
@@ -2029,6 +2029,26 @@ test('a chord sheet can open as chord names and words over rests, in as many mea
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
   await report.getByText('rests stand where it would be').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('where a note has several words, a space and a hyphen are typed, and Tab goes to the next note', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), 'Amazing grace, how')
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ve-ry')
+  await page.keyboard.press('Tab')
+  assert.equal(await box.inputValue(), 'sweet the')
+  const score = await savedScore(page, 'Amazing Grace')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.lyrics, [
+    { verse: 1, text: 'Amazing grace, how ve-ry' },
+  ])
   assert.deepEqual(errors, [])
 })
 

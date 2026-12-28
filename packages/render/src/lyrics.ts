@@ -11,10 +11,29 @@ import {
 } from 'vexflow/bravura'
 import { measuresOf, type StaffSlot } from './staff.ts'
 
+// Words sung under one note are set in rows of about this many letters, so
+// that they fit a phone.
+const LONGEST_ROW = 15
+
+// The rows a lyric is set in, broken between words.
+export function lyricRows(text: string): string[] {
+  if (text.length <= LONGEST_ROW) return [text]
+  return text.split(' ').reduce<string[]>((rows, word) => {
+    const last = rows.at(-1)
+    if (last === undefined || last.length + 1 + word.length > LONGEST_ROW) {
+      return [...rows, word]
+    }
+    return rows.with(-1, `${last} ${word}`)
+  }, [])
+}
+
 export type Syllable = {
+  // Its last row, which a hyphen or a line follows, and its first, which the
+  // number of its verse stands before.
   note: TextNote
+  first: { note: TextNote; line: number }
   verse: number
-  // The staff line its text sits on.
+  // The staff line its last row sits on.
   line: number
   text: string
   hyphenAfter: boolean
@@ -65,9 +84,9 @@ export function drawVerseNumbers(ctx: RenderContext, sung: Sung[]): void {
     if (!first || /^\d/.test(first.text)) continue
     const number = new Element(FONT)
     number.setText(`${first.verse}.`)
-    const x = textSpan(first.note).left - number.getWidth() - 5
+    const x = textSpan(first.first.note).left - number.getWidth() - 5
     ctx.openGroup('verse-number')
-    number.renderText(ctx, x, first.stave.getYForLine(first.line))
+    number.renderText(ctx, x, first.stave.getYForLine(first.first.line))
     ctx.closeGroup()
   }
 }
@@ -144,7 +163,7 @@ export function drawExtenders(
   const carries = carriesOn(voice.map(({ event }) => event))
   const syllableAt = (index: number, verse: number) =>
     voice[index]?.syllables.find((syllable) => syllable.verse === verse)
-  const extend = (verse: number, from: number, x: number) => {
+  const extend = (verse: number, from: number, x: number, line: number) => {
     let last = from
     while (
       (last < 0 || carries[last]) &&
@@ -160,16 +179,18 @@ export function drawExtenders(
     const right = leaves ? end.stave.getNoteEndX() : end.note.getNoteHeadEndX()
     if (right <= x) return
     ctx.openGroup('extender')
-    ctx.fillRect(x, end.stave.getYForLine(lineOf(verse)), right - x, 1)
+    ctx.fillRect(x, end.stave.getYForLine(line), right - x, 1)
     ctx.closeGroup()
   }
   const [first] = voice
   if (first) {
-    for (const verse of held) extend(verse, -1, first.stave.getNoteStartX())
+    for (const verse of held) {
+      extend(verse, -1, first.stave.getNoteStartX(), lineOf(verse))
+    }
   }
   voice.forEach(({ syllables }, index) => {
-    for (const { verse, hyphenAfter, note } of syllables) {
-      if (!hyphenAfter) extend(verse, index, textSpan(note).right + 2)
+    for (const { verse, hyphenAfter, note, line } of syllables) {
+      if (!hyphenAfter) extend(verse, index, textSpan(note).right + 2, line)
     }
   })
 }

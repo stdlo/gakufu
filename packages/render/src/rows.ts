@@ -15,13 +15,15 @@ import {
 } from '@gakufu/core'
 import { beamGoesUp, beamRuns } from './beams.ts'
 import type { TextRows } from './engrave.ts'
+import { lyricRows } from './lyrics.ts'
 import { changeWords, hasSigns } from './signWords.ts'
 import { mostNames } from './underNotes.ts'
 
 // One staff space in drawing units; VexFlow's staff lines are 10 apart.
 export const SPACE = 10
 
-const VERSE_STEP = 1.8
+// From one row of words to the next, of one verse or of two.
+export const VERSE_STEP = 1.8
 // From one name of a chord's notes to the next.
 export const NAME_STEP = 1.4
 const FINGERING_HEIGHT = 5.6
@@ -129,7 +131,8 @@ export function staffRows(
   const { isTop, isLower, hasSetup, hasNoteNames, hasFingerings } = place
   let highest = 0
   let lowest = 8
-  let verses = 0
+  // How many rows of words each verse has, by its number less one.
+  const verseRows: number[] = []
   let hasChordSymbols = false
   // A hairpin runs along the line the dynamics are on.
   let hasDynamics = place.hasHairpin === true
@@ -144,10 +147,20 @@ export function staffRows(
         hasChordSymbols ||= event.chordSymbol !== undefined
         hasDynamics ||= event.dynamic !== undefined
         for (const lyric of event.lyrics ?? []) {
-          verses = Math.max(verses, lyric.verse)
+          const rows = lyricRows(lyric.text).length
+          verseRows[lyric.verse - 1] = Math.max(
+            verseRows[lyric.verse - 1] ?? 1,
+            rows,
+          )
         }
       }
     }
+  }
+  const verses = verseRows.length
+  // The rows over each verse, and over what is under the last.
+  const rowsOver = [0]
+  for (let verse = 0; verse < verses; verse += 1) {
+    rowsOver.push((rowsOver[verse] ?? 0) + (verseRows[verse] ?? 1))
   }
   // Tempo marks and ending brackets are drawn over the top staff only, and
   // over them the signs and words of jumps and of changes of tempo.
@@ -202,7 +215,7 @@ export function staffRows(
       )
     : 0
   const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
-  const lyricsRoom = verses > 0 ? verses * VERSE_STEP + 1.2 : 0
+  const lyricsRoom = verses > 0 ? (rowsOver[verses] ?? 0) * VERSE_STEP + 1.2 : 0
   // The pedal's line runs nearest the notes of the staves it is under.
   const pedalRoom = place.hasPedal ? PEDAL_ROOM : 0
   const belowText = notesBelow + 2.5 + pedalRoom + dynamicsBelow + lyricsRoom
@@ -230,7 +243,7 @@ export function staffRows(
         : 4 + notesBelow + pedalRoom + 2.8,
       pedal: 4 + notesBelow + PEDAL_LINE,
       lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
-      verseStep: VERSE_STEP,
+      rowsOver,
       noteNames: 4 + rowsTop + 0.6,
       fingerings: 4 + rowsTop + namesRoom,
     },

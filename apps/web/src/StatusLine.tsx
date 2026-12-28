@@ -25,9 +25,13 @@ export function StatusLine(props: { hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   // Read from the whole table of commands, so only when it can differ.
+  const hasSeveralWords = useEditor(
+    (editor) => whereOf(editor).hasSeveralWords ?? false,
+  )
   const hints = useMemo(
-    () => (props.hints ? hintsIn({ mode, instrument }) : undefined),
-    [props.hints, mode, instrument],
+    () =>
+      props.hints ? hintsIn({ mode, instrument, hasSeveralWords }) : undefined,
+    [props.hints, mode, instrument, hasSeveralWords],
   )
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)

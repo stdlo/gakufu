@@ -624,7 +624,8 @@ test("a mode's keys are listed with its own first, each key once", () => {
       command.title,
     ]),
     [
-      [' ,Tab', 'Keep the word and go to the next note'],
+      [' ', 'Keep the word and go to the next note, unless several are there'],
+      ['Tab', 'Keep the words and go to the next note'],
       ['-', 'Carry the word on to the next note with a hyphen'],
       ['ArrowDown', 'Next verse'],
       ['ArrowUp', 'Previous verse'],
@@ -633,6 +634,15 @@ test("a mode's keys are listed with its own first, each key once", () => {
       ['Escape,Enter', 'Keep the text and go back to Normal'],
     ],
   )
+  // Under a note with several words a space and a hyphen are typed as text.
+  const several = { ...at('lyrics'), hasSeveralWords: true }
+  assert.deepEqual(
+    keysIn(several)
+      .slice(0, 2)
+      .map(({ keys }) => keys.join()),
+    ['Tab', 'ArrowDown'],
+  )
+  assert.equal(hintsAt(several)[0], 'Tab the next note')
   const notes = keysIn(at('notes')).map(({ keys }) => keys.join())
   assert.deepEqual(notes.slice(0, 9), [
     'A',
