@@ -297,6 +297,77 @@ test('a MuseScore file opens with its notes drawn and a report', async () => {
   assert.deepEqual(errors, [])
 })
 
+// Resolves once every line of the open score is laid out: the lines after
+// the first screen, and after a change to the whole score the lines away
+// from the screen, are laid out while the page is idle.
+async function laidOut(page: Page): Promise<void> {
+  let lines = ''
+  for (let stable = 0; stable < 5; stable += 1) {
+    await page.waitForTimeout(100)
+    const now = await page
+      .locator('.systems')
+      .evaluate((systems) =>
+        Array.from(systems.children, (system) =>
+          system.getBoundingClientRect().height.toFixed(1),
+        ).join(),
+      )
+    if (now !== lines) stable = 0
+    lines = now
+  }
+}
+
+test('transposing a long score from its middle leaves the lines on the screen where they are', async () => {
+  const { page, errors } = await openApp()
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  // The first line that is whole on the screen, and a note of it selected,
+  // so that nothing scrolls to show the selection.
+  const line = await page.evaluateHandle(() => {
+    const top = document.querySelector('.sheet')?.getBoundingClientRect().top
+    const lines = [...document.querySelectorAll('.systems .system')]
+    return lines.find(
+      (system) => system.getBoundingClientRect().top > (top ?? 0),
+    )
+  })
+  const shown = line.asElement()
+  assert.ok(shown)
+  await shown.waitForSelector('svg')
+  await (await shown.waitForSelector('.vf-notehead')).click({ force: true })
+  const place = () =>
+    shown.evaluate((system) => ({
+      top: Math.round(system.getBoundingClientRect().top),
+      isThere: system.isConnected,
+    }))
+  const before = await place()
+  const heights = () =>
+    page.locator('.systems').evaluate((systems) => {
+      const over = [...systems.children].filter(
+        (system) => system.getBoundingClientRect().bottom < 0,
+      )
+      return over.map((system) => system.getBoundingClientRect().height)
+    })
+  const heightsBefore = await heights()
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  assert.deepEqual(await place(), before)
+  await laidOut(page)
+  assert.deepEqual(await place(), before)
+  // The lines over the screen did change: the page was kept in its place.
+  assert.notDeepEqual(await heights(), heightsBefore)
+  assert.deepEqual(errors, [])
+})
+
 // Opens one of the sample scores an empty library starts with.
 async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()

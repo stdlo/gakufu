@@ -169,23 +169,39 @@ export class Column {
       if (count === undefined && here && before !== undefined) {
         here.isChecked = false
         made.push(here)
-        height += here.plan.height * look.scale
+        height += here.height
         first += before
         continue
       }
       if (count === undefined) break
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
-      height += system.plan.height * look.scale
+      height += system.height
       first += count
     }
-    this.replace(0, old.length, made)
+    if (this.movesLines(made)) {
+      this.keepPlace(() => this.replace(0, old.length, made))
+    } else {
+      this.replace(0, old.length, made)
+    }
     // A system away from the screen keeps its old drawing until it comes
     // near, however many systems an edit reflows.
     for (const system of made) {
       if (system.near) this.draw(system)
     }
     this.queueTurn()
+  }
+
+  // Whether putting `made` in the place of every system changes the
+  // height or the number of the lines down to the last one near the
+  // screen. Only such a change can move what is on the screen, and most
+  // edits make none.
+  private movesLines(made: System[]): boolean {
+    const last = this.systems.findLastIndex(({ near }) => near)
+    return this.systems.slice(0, last + 1).some((old, index) => {
+      const now = made[index]
+      return now?.element !== old.element || now.height !== old.height
+    })
   }
 
   // Breaks lines out of the measures as they are now, measuring those that
@@ -259,7 +275,10 @@ export class Column {
   // the column and on the page.
   private replace(from: number, to: number, made: System[]): void {
     const elements = new Set(made.map(({ element }) => element))
-    for (const { element } of this.systems.slice(from, to)) {
+    // How tall each element is now, so that none is read from the page.
+    const heights = new Map<HTMLDivElement, number>()
+    for (const { element, height } of this.systems.slice(from, to)) {
+      heights.set(element, height)
       if (elements.has(element)) continue
       this.observer.unobserve(element)
       element.remove()
@@ -269,24 +288,27 @@ export class Column {
       from === 0
         ? this.root.firstChild
         : (this.systems[from - 1]?.element.nextSibling ?? null)
-    for (const { element, plan } of made) {
-      const height = `${plan.height * this.shape.look.scale}px`
-      if (element.style.height !== height) element.style.height = height
+    for (const { element, height } of made) {
+      if (heights.get(element) !== height) {
+        element.style.height = `${height}px`
+      }
       if (element === next) next = element.nextSibling
       else this.root.insertBefore(element, next)
     }
   }
 
-  // The system across a height down the page, as its first measure and
-  // its own height down the page, in CSS pixels.
-  private placeAt(y: number): { measure: number; top: number } | undefined {
+  // The first line that starts at or under a height down the page, or
+  // where there is none the last line, as its first measure and how far
+  // down the page it starts, in CSS pixels.
+  private lineFrom(y: number): { measure: number; top: number } | undefined {
     let top = 0
+    let last: { measure: number; top: number } | undefined
     for (const system of this.systems) {
-      const bottom = top + system.plan.height * this.shape.look.scale
-      if (bottom > y) return { measure: startOf(system), top }
-      top = bottom
+      last = { measure: startOf(system), top }
+      if (top >= y) break
+      top += system.height
     }
-    return undefined
+    return last
   }
 
   // How far down the page the line with a measure starts, in CSS pixels.
@@ -294,27 +316,30 @@ export class Column {
     let top = 0
     for (const system of this.systems) {
       if (endOf(system) > measure) break
-      top += system.plan.height * this.shape.look.scale
+      top += system.height
     }
     return top
   }
 
   // Makes a change to the lines that may be over the screen, and scrolls
-  // by as much as it moved the line at the top of the screen, so the page
-  // stays where it is under the reader. Says whether the line moved.
+  // by as much as it moved the first line that is whole on the screen, so
+  // the page stays where it is under the reader. A line cut off by the top
+  // of the screen may change its height, and then it is its top that
+  // moves. Says whether the page was moved.
   private keepPlace(change: () => void): boolean {
     const edge =
       this.scroller.getBoundingClientRect().top -
       this.root.getBoundingClientRect().top
-    const held = this.placeAt(edge)
+    const held = this.lineFrom(edge)
     change()
     // With the first system's top on the screen, nothing is over it.
     if (!held || edge <= 0) return false
     const moved = this.topOf(held.measure) - held.top
-    // A scroll position may be kept in whole pixels only.
+    // A scroll position may be kept in whole pixels only, and setting one
+    // can end a scroll that is still gliding, so none is set for nothing.
     this.owed += moved
     const whole = Math.round(this.owed)
-    this.scroller.scrollTop += whole
+    if (whole !== 0) this.scroller.scrollTop += whole
     this.owed -= whole
     return moved !== 0
   }
@@ -360,7 +385,7 @@ export class Column {
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
     const { width, look } = this.shape
     const { scale } = look
-    renderer.resize(width, system.plan.height * scale)
+    renderer.resize(width, system.height)
     const context = renderer.getContext()
     context.scale(scale, scale)
     const marks = { number: system.number, octaveMarks: look.octaveMarks }

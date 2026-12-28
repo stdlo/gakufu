@@ -23,6 +23,8 @@ export type Look = {
 export type System = {
   element: HTMLDivElement
   plan: SystemPlan
+  // How tall it is on the page, in CSS pixels.
+  height: number
   // The number printed at its start, if one is.
   number: number | undefined
   // What decides the plan, but for the verses held into it: its measures
@@ -154,6 +156,7 @@ export function systemFor(
   return {
     element,
     plan,
+    height: plan.height * look.scale,
     number,
     plannedFrom,
     inputs: [
