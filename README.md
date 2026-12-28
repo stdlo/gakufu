@@ -137,13 +137,13 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 
 | Key | What it does |
 | --- | --- |
+| `A` | Note A |
+| `B` | Note B |
 | `C` | Note C |
 | `D` | Note D |
 | `E` | Note E |
 | `F` | Note F |
 | `G` | Note G |
-| `A` | Note A |
-| `B` | Note B |
 | `O` | Stacking, where notes go into one chord: on or off |
 | `0` | Rest |
 | `1` | Length: 64th note |

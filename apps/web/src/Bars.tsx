@@ -4,7 +4,7 @@ import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
-import { MODE_WORD } from './editor.ts'
+import { MODE_WORD, type Editor } from './editor.ts'
 import { hintsIn } from './keys.ts'
 import { useEditor } from './store.ts'
 
@@ -318,11 +318,20 @@ const TRANSPOSITIONS: [number, string][] = [
   [12, 'an octave'],
 ]
 
+// What a mode's word on the status line is followed by: what of the mode
+// can differ while it is on.
+function modeDetail({ mode }: Editor): string | undefined {
+  if (mode.name === 'notes' && mode.stacking) return 'stack'
+  if (mode.name === 'lyrics') return `verse ${mode.verse}`
+  return undefined
+}
+
 // The line at the bottom: the mode, what its keys do, where the selection
-// is, and anything that needs saying. The mode's word is no key hint, so
-// hiding the hints leaves it.
+// is, and anything that needs saying. The mode's word stands in a block of
+// the mode's colour and is no key hint, so hiding the hints leaves it.
 export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
+  const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
   const measure = useEditor((editor) =>
     editor.mode.name === 'notes'
@@ -333,6 +342,7 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   return (
     <footer className="status">
       <strong className="mode">{MODE_WORD[mode]}</strong>
+      {detail && <span className="mode-detail">{detail}</span>}
       {props.hints && (
         <span className="hints">{hintsIn({ mode }).join(' · ')}</span>
       )}

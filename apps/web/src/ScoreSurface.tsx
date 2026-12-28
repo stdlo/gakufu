@@ -73,7 +73,12 @@ function drawOverlay(
   if (editor.mode.name === 'notes') {
     const box = view.cursorBox(editor.cursor)
     if (box) {
-      focus = marker('cursor', box, 6)
+      // While stacking, the cursor carries a plus sign.
+      focus = marker(
+        editor.mode.stacking ? 'cursor stacking' : 'cursor',
+        box,
+        6,
+      )
       marks.push(focus)
     }
   }

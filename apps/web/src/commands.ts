@@ -280,7 +280,8 @@ export const COMMANDS: Command[] = [
     hint: 'writes notes',
     edit: toggleNotes,
   },
-  ...STEPS.map((step): Command => ({
+  // In the alphabet's order, as the list and the hints read them.
+  ...STEPS.toSorted().map((step): Command => ({
     id: `note-${step}`,
     in: 'notes',
     title: `Note ${step}`,

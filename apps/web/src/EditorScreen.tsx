@@ -241,7 +241,7 @@ export function EditorScreen(props: {
   })
 
   return (
-    <div className="editor">
+    <div className="editor" data-mode={mode}>
       <TopBar run={run} playing={playing} sidePanel={sidePanel} />
       {mode !== 'view' && <EditBar run={run} />}
       {props.report && props.report.items.length > 0 && (

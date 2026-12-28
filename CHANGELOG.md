@@ -82,3 +82,4 @@
 - A triplet's number over high notes at the top of the page is no longer cut off.
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
 - Stacking notes into a chord is part of writing notes: `O` turns it on only there, and it ends when note entry does.
+- The status line starts with the mode's word in a block of the mode's colour, the cursor on the page has the same colour and its own shape in each mode, and hiding the key hints leaves both.

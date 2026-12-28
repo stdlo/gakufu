@@ -453,6 +453,36 @@ button[aria-pressed='true'] {
   font-size: 0.85rem;
 }
 
+/* Each mode has a colour, which its word on the status line and the
+   cursor on the page both take. They are made from the look's own
+   colours, so they follow the theme and the accent chosen: View has the
+   grey of small print, Normal the accent, and the others the accent
+   turned round the colour wheel, as light and as strong as it is. A
+   browser that cannot turn a colour shows them all in the accent, and
+   the word still says the mode. */
+.editor {
+  --mode: var(--accent);
+  --mode-soft: color-mix(in srgb, var(--mode) 16%, transparent);
+}
+
+.editor[data-mode='view'] {
+  --mode: var(--soft);
+}
+
+@supports (color: oklch(from red l c h)) {
+  .editor[data-mode='notes'] {
+    --mode: oklch(from var(--accent) l c calc(h + 120));
+  }
+
+  .editor[data-mode='lyrics'] {
+    --mode: oklch(from var(--accent) l c calc(h + 300));
+  }
+
+  .editor[data-mode='chords'] {
+    --mode: oklch(from var(--accent) l c calc(h + 60));
+  }
+}
+
 .bar.edit {
   gap: 0;
   padding: 4px 10px;
@@ -492,6 +522,21 @@ button[aria-pressed='true'] {
   white-space: nowrap;
   overflow: hidden;
   flex: none;
+}
+
+.status .mode {
+  flex: none;
+  margin: -3px 0 -3px -12px;
+  padding: 3px 12px;
+  background: var(--mode);
+  color: var(--on-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.status .mode-detail {
+  flex: none;
+  margin-left: -8px;
 }
 
 .status .hints {
@@ -610,14 +655,33 @@ button[aria-pressed='true'] {
   position: absolute;
 }
 
+/* The cursor on the page has the mode's colour and a shape of its own in
+   each mode: a tint over what is selected, and while viewing only its
+   outline. */
 .selected {
-  background: var(--accent-soft);
+  background: var(--mode-soft);
   border-radius: var(--round-small);
 }
 
+.editor[data-mode='view'] .selected {
+  background: none;
+  outline: 1px solid var(--mode);
+}
+
+/* In Notes, a bar where the next note goes. */
 .cursor {
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid var(--mode);
   margin-left: 6px;
+}
+
+.cursor.stacking::before {
+  content: '+';
+  position: absolute;
+  top: -16px;
+  left: -5px;
+  color: var(--mode);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .ghost {
@@ -630,17 +694,28 @@ button[aria-pressed='true'] {
   transform: rotate(-20deg);
 }
 
+/* Shown under the pointer in Notes, it is part of that mode's cursor. */
+.editor[data-mode='notes'] .ghost {
+  background: var(--mode);
+}
+
 .playhead {
   border-left: 2px solid var(--warn);
   margin-left: 8px;
 }
 
+/* In Lyrics and Chords, the box that is typed in. */
 .text-entry {
   position: absolute;
   width: 9ch;
   min-height: 0;
   padding: 1px 4px;
   z-index: 2;
+  border-color: var(--mode);
+}
+
+.text-entry:focus-visible {
+  outline-color: var(--mode);
 }
 
 /* The original pages a score was read from. */

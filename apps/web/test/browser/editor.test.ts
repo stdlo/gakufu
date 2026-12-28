@@ -305,7 +305,7 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
   await page.keyboard.press('?')
   await page.getByRole('combobox', { name: 'Keys in Notes' }).waitFor()
   const writing = await listed(page)
-  assert.deepEqual(writing.slice(0, 3), ['Note CC', 'Note DD', 'Note EE'])
+  assert.deepEqual(writing.slice(0, 3), ['Note AA', 'Note BB', 'Note CC'])
   assert.equal(writing.includes('DeleteBackspace'), true)
   assert.equal(writing.includes('Edit the scoreE'), false)
   assert.deepEqual(errors, [])

@@ -479,13 +479,13 @@ test("a mode's keys are listed with its own first, each key once", () => {
   )
   const notes = keysIn({ mode: 'notes' }).map(({ keys }) => keys.join())
   assert.deepEqual(notes.slice(0, 9), [
+    'A',
+    'B',
     'C',
     'D',
     'E',
     'F',
     'G',
-    'A',
-    'B',
     'O',
     '0',
   ])
@@ -505,7 +505,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'Space plays from the selected note',
   ])
   assert.deepEqual(hintsIn({ mode: 'notes' }).slice(0, 5), [
-    'C to B a note',
+    'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
     '1 to 7 the length',
