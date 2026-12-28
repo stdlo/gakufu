@@ -16,6 +16,13 @@ function matches(command: Command, words: string[]): boolean {
   return words.every((word) => title.includes(word))
 }
 
+// Whether each word typed begins one of the title's, as 'tone' does in 'a
+// tone' and not in 'a semitone'.
+function beginsWords(command: Command, words: string[]): boolean {
+  const title = ` ${command.title.toLowerCase()}`
+  return words.every((word) => title.includes(` ${word}`))
+}
+
 // The commands, searched by typing: every one, where one the current mode
 // doesn't offer says so and choosing it explains instead of running, or
 // only the mode's keys. A command that needs a value asks for it in the
@@ -48,7 +55,13 @@ export function Palette(props: {
       : COMMANDS.map((command) => ({ command, keys: keysOf(command) }))
   const found = asking
     ? []
-    : rows.filter(({ command }) => matches(command, words))
+    : rows
+        .filter(({ command }) => matches(command, words))
+        .toSorted(
+          (a, b) =>
+            Number(beginsWords(b.command, words)) -
+            Number(beginsWords(a.command, words)),
+        )
   const chosen = found[Math.min(index, found.length - 1)]
   const search =
     props.listed === 'keys'

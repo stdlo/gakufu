@@ -256,7 +256,7 @@
 
   .bar.edit .modes .tool {
     flex: 1 1 auto;
-    min-width: 0;
+    min-width: 44px;
     padding: 0;
     font-size: var(--text-small);
   }
