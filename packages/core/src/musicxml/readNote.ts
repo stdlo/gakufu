@@ -9,7 +9,7 @@ import type {
   Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
-import { midiNumber, transposePitch } from '../pitch.ts'
+import { isSameNote, midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
 import { readDynamics } from './readDirection.ts'
@@ -248,16 +248,6 @@ function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
     string,
     fret,
   })
-}
-
-// Whether two notes of a chord are one note written twice. A guitar sounds the
-// same pitch on two strings.
-function isSameNote(a: Note, b: Note): boolean {
-  const areOnTwoStrings =
-    a.string !== undefined && b.string !== undefined && a.string !== b.string
-  return (
-    midiNumber(a) === midiNumber(b) && a.step === b.step && !areOnTwoStrings
-  )
 }
 
 function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {

@@ -162,3 +162,29 @@ test('no imported measure has a voice of rests with no mark beside another, in a
     assert.equal(resting.length, 0, file)
   }
 })
+
+test("a guitar's one pitch on two strings is kept twice, and on the same string once", () => {
+  const onString = (string: number, fret: number): Event => ({
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step: 'A', alter: 0, octave: 3, string, fret }],
+  })
+  const strings = (first: Event, second: Event) => {
+    const score = newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'guitar',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const place = { part: 0, staff: 0, measure: 0 }
+    staffMeasureAt(score, place).voices = [
+      { events: [first] },
+      { events: [second] },
+    ]
+    const { score: one } = joinVoices(score, [place])
+    return eventOf(one, 0, 0, 0).notes.map(({ string }) => string)
+  }
+  assert.deepEqual(strings(onString(3, 2), onString(2, 0)), [3, 2])
+  assert.deepEqual(strings(onString(3, 2), onString(3, 2)), [3])
+})

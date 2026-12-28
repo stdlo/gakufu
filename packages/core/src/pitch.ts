@@ -1,4 +1,4 @@
-import type { Alter, KeySignature, Pitch, Step } from './model.ts'
+import type { Alter, KeySignature, Note, Pitch, Step } from './model.ts'
 
 export const STEPS: Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const STEP_SEMITONES: Record<Step, number> = {
@@ -16,6 +16,16 @@ const FLAT_ORDER: Step[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
 // Middle C, C4, is MIDI note 60.
 export function midiNumber(pitch: Pitch): number {
   return (pitch.octave + 1) * 12 + STEP_SEMITONES[pitch.step] + pitch.alter
+}
+
+// Whether two notes of a chord are one note written twice. A guitar sounds the
+// same pitch on two strings.
+export function isSameNote(a: Note, b: Note): boolean {
+  const areOnTwoStrings =
+    a.string !== undefined && b.string !== undefined && a.string !== b.string
+  return (
+    midiNumber(a) === midiNumber(b) && a.step === b.step && !areOnTwoStrings
+  )
 }
 
 // A pitch's place on the staff, counted in steps from C0, whatever its

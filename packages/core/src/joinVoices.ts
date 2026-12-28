@@ -23,7 +23,7 @@ import {
   type TimeSignature,
 } from './model.ts'
 import { touchingEvent } from './navigate.ts'
-import { midiNumber } from './pitch.ts'
+import { isSameNote } from './pitch.ts'
 import { eventsOf } from './repair.ts'
 import { eventStarts, splitRest, tupletGroups } from './ticks.ts'
 import { asFirstVoice, rest } from './fill.ts'
@@ -60,10 +60,7 @@ function sameLength(a: Duration, b: Duration): boolean {
 function chordOf(first: Event, second: Event): Event {
   const notes = first.notes.map((note) => ({ ...note }))
   for (const note of second.notes) {
-    const has = notes.some(
-      (own) => midiNumber(own) === midiNumber(note) && own.step === note.step,
-    )
-    if (!has) notes.push({ ...note })
+    if (!notes.some((own) => isSameNote(own, note))) notes.push({ ...note })
   }
   sortLowToHigh(notes)
   const chord: Event = { ...second, ...first, notes }
