@@ -2202,17 +2202,28 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
   const editor = keyed(melody(), '#')
   assert.equal(editor.mode.name, 'fingers')
   assert.equal(fingersDetail(editor), 'a recorder part takes none')
-  const refused = keyed(editor, '1')
-  assert.equal(refused.score, editor.score)
-  assert.equal(
-    refused.notice,
-    '1 does nothing in Fingers here. A recorder part has no finger numbers.',
-  )
-  for (const key of ['-', 'Backspace']) {
-    const kept = keyed(editor, key)
-    assert.equal(kept.score, editor.score)
-    assert.equal(kept.notice, 'A recorder part has no finger numbers.')
+  for (const key of ['1', '-', 'Backspace']) {
+    const refused = keyed(editor, key)
+    assert.equal(refused.score, editor.score)
+    assert.equal(
+      refused.notice,
+      `${key} does nothing in Fingers here. A recorder part has no finger numbers.`,
+    )
   }
+  // Neither the hints nor the list of keys show a key of the mode.
+  const ownKeys = (instrument: Instrument) =>
+    keysIn(at('fingers', instrument)).filter(
+      ({ command }) => command.in === 'fingers',
+    )
+  assert.deepEqual(ownKeys('recorder'), [])
+  assert.deepEqual(hintsIn(at('fingers', 'recorder')).slice(0, 2), [
+    '? every key',
+    ': a typed line',
+  ])
+  assert.deepEqual(
+    ownKeys('piano').map(({ keys }) => keys.join()),
+    ['1', '2', '3', '4', '5', '~,X', '-', 'Backspace'],
+  )
 })
 
 // The notes of every voice with their lengths, and nothing marked on them.

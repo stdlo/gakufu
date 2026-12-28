@@ -178,6 +178,7 @@ export const MODE_COMMANDS: Command[] = [
   {
     id: 'noFinger',
     in: 'fingers',
+    on: ['piano', 'guitar'],
     title: 'No finger for this note',
     key: '-',
     hint: 'none',
@@ -186,6 +187,7 @@ export const MODE_COMMANDS: Command[] = [
   {
     id: 'removeFingers',
     in: 'fingers',
+    on: ['piano', 'guitar'],
     title: "Take the note's fingers off",
     key: 'Backspace',
     hint: 'takes them off',

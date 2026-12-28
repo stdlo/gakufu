@@ -63,11 +63,6 @@ export function fingerPlace(editor: Editor): FingerPlace | undefined {
 
 const OTHER_SIDE: Record<Side, Side> = { above: 'below', below: 'above' }
 
-function isOnRecorder(editor: Editor): boolean {
-  const { part } = editor.selection?.head ?? editor.cursor
-  return partAt(editor.score, part).instrument === 'recorder'
-}
-
 // Whether the next number was asked onto the side that is not its hand's.
 function isOtherSideAsked({ mode }: Editor): boolean {
   return mode.name === 'fingers' && mode.otherSide
@@ -128,7 +123,6 @@ function finger(
 ): Editor {
   const { selection } = editor
   if (!selection) return editor
-  if (isOnRecorder(editor)) return refuse(editor, FINGERS_OF.recorder)
   const place = fingerPlace(editor)
   if (!place) return refuse(editor, LAST_IS_DONE)
   const count = eventAt(editor.score, place.at).notes.length
@@ -187,7 +181,6 @@ export function toggleOtherSide(editor: Editor): Editor {
 export function removeFingers(editor: Editor): Editor {
   const at = fingeredEvent(editor)
   if (!at) return editor
-  if (isOnRecorder(editor)) return refuse(editor, FINGERS_OF.recorder)
   const { notes } = eventAt(editor.score, at)
   const bare = notes.reduce(
     (score, _, note) => unfinger(score, { at, note }),
@@ -206,12 +199,12 @@ export function removeFingers(editor: Editor): Editor {
 export function fingersDetail(editor: Editor): string {
   const at = fingeredEvent(editor)
   if (!at) return ''
-  if (isOnRecorder(editor)) return 'a recorder part takes none'
+  const { instrument } = partAt(editor.score, at.part)
+  if (instrument === 'recorder') return 'a recorder part takes none'
   const place = fingerPlace(editor)
   if (!place) return 'last note done'
   const count = eventAt(editor.score, at).notes.length
   const chord = count > 1 ? ` · note ${place.note + 1} of ${count}` : ''
-  const { instrument } = partAt(editor.score, at.part)
   if (instrument === 'guitar') return `0 to 4 left · p i m a right${chord}`
   const hand = at.staff === 0 ? 'right hand' : 'left hand'
   return `${hand}, ${sideAt(editor, at)}${chord}`

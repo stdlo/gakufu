@@ -162,7 +162,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `M` | Plucking finger m |
 | `A` | Plucking finger a |
 
-#### Fingers mode
+#### Fingers mode, on a piano or guitar staff
 
 | Key | What it does |
 | --- | --- |
