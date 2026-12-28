@@ -70,15 +70,16 @@ type System = {
   near: boolean
 }
 
-const FONTS = ['Bravura', 'Academico']
+// The faces the music is measured and drawn with.
+const FONTS = ['16px Bravura', '16px Academico', 'bold 16px Academico']
 
 // Resolves once the music and text fonts are ready to measure with. They
-// are part of VexFlow's build with Bravura, which adds them to the page as
-// it is loaded, so nothing is fetched for them: the app starts with no
-// network, and asks no other site for anything.
+// are inside the script: VexFlow's Bravura entry chooses them and starts
+// loading them from there as it is imported, so nothing is fetched. These
+// alone are waited for: another font of the page may be slow, or never
+// come.
 export async function loadFonts(): Promise<void> {
-  // These alone: another font of the page may be slow, or never come.
-  await Promise.all(FONTS.map((font) => document.fonts.load(`16px ${font}`)))
+  await Promise.all(FONTS.map((font) => document.fonts.load(font)))
 }
 
 function sameInputs(a: unknown[] | undefined, b: unknown[]): boolean {

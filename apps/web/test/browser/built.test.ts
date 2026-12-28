@@ -774,6 +774,26 @@ test('a font fetched before the service worker took over is there with no networ
   await context.close()
 })
 
+test('the built app starts and draws a score with every other host refused, and asks none for anything', async () => {
+  const context = await browser.newContext()
+  const askedOfOthers: string[] = []
+  const own = new URL(address).origin
+  await context.route(
+    (url) => url.protocol.startsWith('http') && url.origin !== own,
+    (route) => {
+      askedOfOthers.push(route.request().url())
+      return route.abort('internetdisconnected')
+    },
+  )
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  // A notehead is a character of the music font.
+  await page.locator('.systems .vf-notehead').first().waitFor()
+  assert.deepEqual(askedOfOthers, [])
+  await context.close()
+})
+
 // The build rewrites the stylesheet, so a colour that follows the choice
 // on the development server may not follow it here.
 test('the built page and its music are light or dark as chosen, or as the system is', async () => {
