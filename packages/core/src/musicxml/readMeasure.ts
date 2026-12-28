@@ -2,6 +2,7 @@
 // `backup` and `forward` move the time at which the next element applies.
 
 import { transposeKey } from '../pitch.ts'
+import { areTempoWords, readTempoWords } from '../tempoWords.ts'
 import { measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
 import { readTransposition, staffNumberOf } from './partSetup.ts'
@@ -46,6 +47,7 @@ export function readMeasure(
     lastStart: 0,
     changes: [],
     tempos: [],
+    tempoWords: [],
     earlySlurStops: new Map(),
   }
   // An ending goes on until it is stopped, in this measure or a later one.
@@ -210,19 +212,45 @@ function applyChanges(reader: MeasureReader): void {
   }
 }
 
+// A measure holds one tempo, at its start: a number, words, or both.
+// Words that name a tempo say the number themselves, so a file's number is
+// kept beside them only where a metronome mark prints it or it is another
+// than theirs. A "rit." or an "a tempo" is played as Gakufu plays it.
 function applyTempo(reader: MeasureReader): void {
   const { shared } = reader.part.reporter
-  const [first, ...later] = reader.tempos.toSorted((a, b) => a.tick - b.tick)
-  if (!first) return
-  reader.raw.meta.tempo = first.value
-  if (first.beat) reader.raw.meta.tempoBeat = first.beat
-  if (first.tick >= 1) {
+  const { meta } = reader.raw
+  const byTick = <Marked extends { tick: number }>(marks: Marked[]) =>
+    marks.toSorted((a, b) => a.tick - b.tick)
+  const [words, ...moreWords] = byTick(reader.tempoWords)
+  const [first, ...later] = byTick(reader.tempos)
+  const meaning = words && readTempoWords(words.words)
+  const isSaidByWords =
+    words !== undefined &&
+    !words.hasNumber &&
+    meaning !== undefined &&
+    (meaning.kind !== 'tempo' || meaning.tempo === first?.value)
+  if (first && !isSaidByWords) {
+    meta.tempo = first.value
+    if (first.beat) meta.tempoBeat = first.beat
+  }
+  if (words && areTempoWords(words.words, meta.tempo)) {
+    meta.tempoWords = words.words
+  } else if (words) {
+    shared.dropped(
+      'Tempo words too long to keep, or with no speed',
+      reader.index,
+    )
+  }
+  if ((first?.tick ?? 0) >= 1 || (words?.tick ?? 0) >= 1) {
     shared.changed(
       'Tempo changes inside a measure, now at its start',
       reader.index,
     )
   }
-  if (later.some((tempo) => tempo.value !== first.value)) {
+  if (
+    later.some((tempo) => tempo.value !== first?.value) ||
+    moreWords.length > 0
+  ) {
     shared.dropped('Tempo changes after the first in a measure', reader.index)
   }
 }
@@ -257,7 +285,12 @@ function readBarline(reader: MeasureReader, barline: XmlElement): void {
     reader.raw.repeatTimes = toNumber(repeat.attributes['times'])
   }
   for (const mark of barline.children) {
-    if (['segno', 'coda', 'wavy-line'].includes(mark.name)) {
+    // A sign on a measure's left barline is at its start, where the model
+    // has it. One on a right barline belongs to the measure after.
+    const isSign = mark.name === 'segno' || mark.name === 'coda'
+    if (isSign && barline.attributes['location'] === 'left') {
+      meta[mark.name === 'segno' ? 'segno' : 'coda'] = true
+    } else if (isSign || mark.name === 'wavy-line') {
       shared.dropped(elementName(mark.name), index)
     }
     // A fermata is kept on a note or a rest, which a barline is not.
@@ -269,6 +302,7 @@ export function emptyRawMeasure(staves: number): RawMeasure {
   return {
     staves: Array.from({ length: staves }, () => []),
     markings: [],
+    runs: [],
     fretted: [],
     clefs: Array.from({ length: staves }, () => undefined),
     meta: {},

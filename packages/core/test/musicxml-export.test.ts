@@ -20,8 +20,13 @@ import {
   setPluck,
   staffMeasureAt,
   toggleFermata,
+  toggleHairpin,
+  togglePedal,
   writeEvents,
   writeMxl,
+  type Event,
+  type Jump,
+  type MeasureMeta,
   type Part,
   type Score,
 } from '../src/index.ts'
@@ -439,5 +444,156 @@ test("a guitar's fingers are exported on the notes, not again on the tablature",
   ])
   assert.deepEqual(compact.match(/<pluck.*?<\/pluck>/g), [
     '<pluck placement="above">i</pluck>',
+  ])
+})
+
+describe('pedals, hairpins, tempo words, and jumps survive export and import', () => {
+  const quarter = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 4 }],
+  } as const
+  const at = (measure: number, event: number, staff = 0) => ({
+    ...FIRST,
+    staff,
+    measure,
+    event,
+  })
+  // Three measures of quarter notes for an instrument, on its last staff.
+  const quarters = (instrument: 'piano' | 'recorder') => {
+    const empty = newScore({
+      id: 'id',
+      title: 'Marks',
+      instrument,
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 3,
+    })
+    const staff = instrument === 'piano' ? 1 : 0
+    return writeEvents(empty, { ...START, staff }, Array(12).fill(quarter))
+      .score
+  }
+  const sameAgain = (score: Score) => {
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  }
+
+  test('a pedal, a retake across a barline, a pedal on one note, and one held to the end', () => {
+    let score = togglePedal(quarters('piano'), at(0, 0, 1), at(0, 3, 1))
+    score = togglePedal(score, at(1, 0, 1), at(1, 1, 1))
+    score = togglePedal(score, at(1, 3, 1), at(1, 3, 1))
+    score = togglePedal(score, at(2, 2, 1), at(2, 3, 1))
+    sameAgain(score)
+  })
+
+  test('a crescendo across a barline, a diminuendo right after it, and a hairpin under one note', () => {
+    let score = toggleHairpin(
+      quarters('recorder'),
+      at(0, 1),
+      at(1, 0),
+      'crescendo',
+    )
+    score = toggleHairpin(score, at(1, 1), at(1, 3), 'diminuendo')
+    score = toggleHairpin(score, at(2, 3), at(2, 3), 'crescendo')
+    sameAgain(score)
+  })
+
+  test('a hairpin and a pedal on a piano, in both staves', () => {
+    let score = toggleHairpin(
+      quarters('piano'),
+      at(0, 0, 1),
+      at(0, 3, 1),
+      'diminuendo',
+    )
+    score = togglePedal(score, at(0, 0, 0), at(1, 0, 0))
+    sameAgain(score)
+  })
+
+  const tempos: [string, Partial<MeasureMeta>][] = [
+    ['a word that names a tempo', { tempoWords: 'Allegro' }],
+    ['a word with a number', { tempoWords: 'Andante', tempo: 72 }],
+    [
+      'a word with a number that is not its own',
+      { tempoWords: 'Allegro', tempo: 120 },
+    ],
+    [
+      'words that name no tempo, with a number',
+      { tempoWords: 'Con moto', tempo: 96 },
+    ],
+    ['rit.', { tempoWords: 'rit.' }],
+    ['accel.', { tempoWords: 'accel.' }],
+    ['a tempo', { tempoWords: 'a tempo' }],
+  ]
+  for (const [name, mark] of tempos) {
+    test(`tempo words: ${name}`, () => {
+      sameAgain(setMeasureMeta(quarters('recorder'), 1, mark))
+    })
+  }
+
+  const jumps: Jump[] = [
+    'dc',
+    'dcAlFine',
+    'dcAlCoda',
+    'ds',
+    'dsAlFine',
+    'dsAlCoda',
+  ]
+  for (const jump of jumps) {
+    test(`a jump: ${jump}, with the signs and words it goes by`, () => {
+      let score = setMeasureMeta(quarters('piano'), 0, { segno: true })
+      score = setMeasureMeta(score, 0, { toCoda: true, fine: true })
+      score = setMeasureMeta(score, 1, { jump })
+      sameAgain(setMeasureMeta(score, 2, { coda: true }))
+    })
+  }
+})
+
+test('a pedal is exported as its line, with a change where the foot retakes', () => {
+  const piano = newScore({
+    id: 'id',
+    title: 'Pedal',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const half: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 3 }],
+  }
+  const lower = { ...FIRST, staff: 1 }
+  let score = writeEvents(piano, { ...START, staff: 1 }, [half, half]).score
+  score = togglePedal(score, lower, lower)
+  score = togglePedal(score, { ...lower, event: 1 }, { ...lower, event: 1 })
+  const xml = exportMusicXml(score)
+  assert.deepEqual(xml.match(/<pedal [^>]*>/g), [
+    '<pedal type="start" line="yes"/>',
+    '<pedal type="change" line="yes"/>',
+    '<pedal type="stop" line="yes"/>',
+  ])
+})
+
+test('a jump tells a player where to go, and tempo words how fast they are', () => {
+  const score = newScore({
+    id: 'id',
+    title: 'Jumps',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  let marked = setMeasureMeta(score, 0, { segno: true, tempoWords: 'Adagio' })
+  marked = setMeasureMeta(marked, 1, { jump: 'dsAlFine', fine: true })
+  const xml = exportMusicXml(marked)
+  assert.deepEqual(xml.match(/<sound [^>]*>/g), [
+    '<sound segno="segno"/>',
+    '<sound tempo="71"/>',
+    '<sound fine="yes"/>',
+    '<sound dalsegno="segno"/>',
+  ])
+  assert.deepEqual(xml.match(/<words>[^<]*<\/words>/g), [
+    '<words>Adagio</words>',
+    '<words>Fine</words>',
+    '<words>D.S. al Fine</words>',
   ])
 })

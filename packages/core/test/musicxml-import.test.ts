@@ -1065,3 +1065,365 @@ describe('fermatas', () => {
     ])
   })
 })
+
+// What stands between notes, as a file writes it. `after` holds the voice,
+// the staff, and the sound.
+function direction(type: string, after = ''): string {
+  return `<direction><direction-type>${type}</direction-type>${after}</direction>`
+}
+
+// Where the hairpins and pedals of a staff's first voice start and end,
+// measure by measure: '<' or '>' where a hairpin starts and 'P' where the
+// pedal goes down, before the event's '.', and ')' or '^' after it where
+// one ends.
+function runsAt(score: Score, staff = 0): string[] {
+  return score.measures.map((_, measure) =>
+    (staffMeasureAt(score, { part: 0, staff, measure }).voices[0]?.events ?? [])
+      .map(
+        (event) =>
+          (event.hairpinStart === 'crescendo' ? '<' : '') +
+          (event.hairpinStart === 'diminuendo' ? '>' : '') +
+          (event.pedalStart ? 'P' : '') +
+          '.' +
+          (event.hairpinEnd ? ')' : '') +
+          (event.pedalEnd ? '^' : ''),
+      )
+      .join(' '),
+  )
+}
+
+function reported({ report }: ReturnType<typeof importMusicXml>): string[] {
+  return report.items.map(
+    (item) =>
+      `${item.outcome} ${item.count} from measure ${item.firstMeasure}: ${item.what}`,
+  )
+}
+
+describe('pedal marks', () => {
+  const lower = (step: string) =>
+    quarter(step, '<staff>2</staff>', '2').replace(
+      '<octave>4</octave>',
+      '<octave>3</octave>',
+    )
+  const pedal = (attributes: string) =>
+    direction(`<pedal ${attributes}/>`, '<staff>2</staff>')
+  const upper = ['C', 'D', 'E', 'F']
+    .map((step) => quarter(step, '<staff>1</staff>'))
+    .join('')
+
+  test('a start, a change, and a stop are a pedal, a retake, and a lift', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          pedal('type="start" line="yes"') +
+          lower('C') +
+          lower('D') +
+          pedal('type="change" line="yes"') +
+          lower('E') +
+          lower('F') +
+          pedal('type="stop" line="yes"'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score, 1), ['P. .^ P. .^'])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('"Ped." and a star are the same pedal, read as the line, and a line that only continues says nothing', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          pedal('type="start" sign="yes" line="no"') +
+          lower('C') +
+          lower('D') +
+          lower('E') +
+          lower('F'),
+        upper +
+          BACK_A_MEASURE +
+          pedal('type="continue" line="yes"') +
+          lower('C') +
+          lower('D') +
+          pedal('type="stop" sign="yes" line="no"') +
+          lower('E') +
+          lower('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score, 1), ['P. . . .', '. .^ . .'])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a pedal with no stop is held to the end', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          lower('C') +
+          lower('D') +
+          pedal('type="start" line="yes"') +
+          lower('E') +
+          lower('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score, 1), ['. . P. .^'])
+  })
+
+  test('a sostenuto pedal, and a pedal on a part that is no piano\u2019s, are dropped and named', () => {
+    const sostenuto = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          upper +
+          BACK_A_MEASURE +
+          pedal('type="sostenuto"') +
+          ['C', 'D', 'E', 'F'].map(lower).join(''),
+      ),
+      'id',
+    )
+    assert.deepEqual(reported(sostenuto), [
+      'dropped 1 from measure 0: Pedal marks other than the sustain pedal\u2019s',
+    ])
+    const recorder = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + direction('<pedal type="start"/>') + FOUR_NOTES,
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(recorder.score), ['. . . .'])
+    assert.deepEqual(reported(recorder), [
+      'dropped 1 from measure 0: Pedal marks on a part that is no piano\u2019s',
+    ])
+  })
+})
+
+describe('hairpins', () => {
+  const wedge = (type: string, number = '1') =>
+    direction(`<wedge type="${type}" number="${number}"/>`)
+
+  test('a wedge runs from the note at its start to the last note before its stop, across a barline', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          wedge('crescendo') +
+          quarter('D') +
+          quarter('E') +
+          quarter('F'),
+        quarter('C') +
+          wedge('stop') +
+          wedge('diminuendo') +
+          quarter('D') +
+          quarter('E') +
+          quarter('F') +
+          wedge('stop'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score), ['. <. . .', '.) >. . .)'])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a second wedge under the first, and one with no stop, are dropped and named', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          wedge('crescendo') +
+          quarter('C') +
+          wedge('diminuendo', '2') +
+          quarter('D') +
+          wedge('stop', '2') +
+          quarter('E') +
+          wedge('stop') +
+          quarter('F'),
+        wedge('crescendo') + FOUR_NOTES,
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score), ['. >.) . .', '. . . .'])
+    assert.deepEqual(reported(imported), [
+      'dropped 1 from measure 0: Crescendo and diminuendo hairpins that overlap another',
+      'dropped 1 from measure 1: Crescendo and diminuendo hairpins that miss an end',
+    ])
+  })
+
+  test('"cresc." with a dashed line is a hairpin as long as the line, and without one it is dropped and named', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          direction(
+            '<words>cresc.</words></direction-type><direction-type>' +
+              '<dashes type="start" number="1"/>',
+          ) +
+          quarter('C') +
+          quarter('D') +
+          quarter('E') +
+          direction('<dashes type="stop" number="1"/>') +
+          quarter('F'),
+        direction('<words>dim.</words>') + FOUR_NOTES,
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score), ['<. . .) .', '. . . .'])
+    assert.deepEqual(reported(imported), [
+      'changed 1 from measure 0: The words cresc. and dim. with a line, now hairpins',
+      'dropped 1 from measure 1: The words cresc. and dim. with no line to say how far they go',
+    ])
+  })
+})
+
+describe('tempo words', () => {
+  const words = (text: string) => `<words>${text}</words>`
+  const metronome = (perMinute: string) =>
+    '<metronome><beat-unit>quarter</beat-unit>' +
+    `<per-minute>${perMinute}</per-minute></metronome>`
+  const tempoOf = (inside: string, measure = 0) => {
+    const imported = importMusicXml(
+      document('Recorder', PLAIN_ATTRIBUTES + inside + FOUR_NOTES, FOUR_NOTES),
+      'id',
+    )
+    const { tempo, tempoWords } = imported.score.measures[measure] ?? {}
+    return { tempo, tempoWords, reported: reported(imported) }
+  }
+
+  test('a word that names a tempo is kept, with the number only where the page prints one', () => {
+    assert.deepEqual(tempoOf(direction(words('Allegro'))), {
+      tempo: undefined,
+      tempoWords: 'Allegro',
+      reported: [],
+    })
+    assert.deepEqual(
+      tempoOf(direction(words('Allegro'), '<sound tempo="144"/>')),
+      { tempo: undefined, tempoWords: 'Allegro', reported: [] },
+    )
+    assert.deepEqual(
+      tempoOf(
+        direction(
+          `${words('Andante')}</direction-type><direction-type>${metronome('72')}`,
+          '<sound tempo="72"/>',
+        ),
+      ),
+      { tempo: 72, tempoWords: 'Andante', reported: [] },
+    )
+  })
+
+  test('a word played at another speed than its own keeps the file\u2019s number', () => {
+    assert.deepEqual(
+      tempoOf(direction(words('Allegro'), '<sound tempo="126"/>')),
+      { tempo: 126, tempoWords: 'Allegro', reported: [] },
+    )
+  })
+
+  test('words that name no tempo are kept beside a number, and a metronome mark with no number leaves the words to say the tempo', () => {
+    assert.deepEqual(
+      tempoOf(direction(words('Con moto'), '<sound tempo="96"/>')),
+      { tempo: 96, tempoWords: 'Con moto', reported: [] },
+    )
+    assert.deepEqual(
+      tempoOf(
+        direction(
+          `${words('Andante')}</direction-type><direction-type>${metronome('')}`,
+        ),
+      ),
+      { tempo: undefined, tempoWords: 'Andante', reported: [] },
+    )
+  })
+
+  test('"rit.", "accel.", and "a tempo" are kept and played, and other words are dropped and named', () => {
+    for (const said of ['rit.', 'accel.', 'a tempo', 'Rallentando']) {
+      assert.deepEqual(tempoOf(direction(words(said))), {
+        tempo: undefined,
+        tempoWords: said,
+        reported: [],
+      })
+    }
+    assert.deepEqual(tempoOf(direction(words('dolce'))), {
+      tempo: undefined,
+      tempoWords: undefined,
+      reported: ['dropped 1 from measure 0: Text directions'],
+    })
+  })
+})
+
+describe('jumps', () => {
+  const marksOf = (...measures: string[]) => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        ...measures.map(
+          (inside, index) =>
+            (index === 0 ? PLAIN_ATTRIBUTES : '') + FOUR_NOTES + inside,
+        ),
+      ),
+      'id',
+    )
+    return {
+      marks: imported.score.measures.map(
+        ({ segno, coda, toCoda, fine, jump }) =>
+          [
+            segno && 'segno',
+            coda && 'coda',
+            toCoda && 'toCoda',
+            fine && 'fine',
+            jump,
+          ].filter(Boolean),
+      ),
+      reported: reported(imported),
+    }
+  }
+  const words = (text: string, sound: string) =>
+    direction(`<words>${text}</words>`, `<sound ${sound}/>`)
+
+  test('the signs, the words, and what a sound tells a player are each read on their measure', () => {
+    assert.deepEqual(
+      marksOf(
+        direction('<segno/>', '<sound segno="1"/>'),
+        words('To Coda', 'tocoda="2"'),
+        words('Fine', 'fine="yes"'),
+        words('D.S. al Coda', 'dalsegno="1"'),
+        direction('<coda/>', '<sound coda="2"/>'),
+      ),
+      {
+        marks: [['segno'], ['toCoda'], ['fine'], ['dsAlCoda'], ['coda']],
+        reported: [],
+      },
+    )
+  })
+
+  const jumps = [
+    ['D.C.', 'dacapo="yes"', 'dc'],
+    ['D.C. al Fine', 'dacapo="yes"', 'dcAlFine'],
+    ['D.C. al Coda', 'dacapo="yes"', 'dcAlCoda'],
+    ['D.S.', 'dalsegno="1"', 'ds'],
+    ['D.S. al Fine', 'dalsegno="1"', 'dsAlFine'],
+    ['Dal Segno al Coda', 'dalsegno="1"', 'dsAlCoda'],
+  ] as const
+  for (const [text, sound, jump] of jumps) {
+    test(`"${text}" is read with its sound, and from its words alone`, () => {
+      assert.deepEqual(marksOf(words(text, sound)).marks, [[jump]])
+      assert.deepEqual(marksOf(direction(`<words>${text}</words>`)), {
+        marks: [[jump]],
+        reported: [],
+      })
+    })
+  }
+
+  test('a segno on a left barline is at its measure\u2019s start', () => {
+    assert.deepEqual(
+      marksOf('', '<barline location="left"><segno/></barline>').marks,
+      [[], ['segno']],
+    )
+  })
+})

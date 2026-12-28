@@ -5,7 +5,6 @@ import { writeHarmony } from '../musicxml/harmony.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import {
   child,
-  childNumber,
   childText,
   descendants,
   element,
@@ -32,6 +31,12 @@ import {
   writeTime,
 } from './values.ts'
 import { writeChord } from './writeChord.ts'
+import {
+  writeDirection,
+  writeJump,
+  writeLine,
+  writeTempo,
+} from './writeDirection.ts'
 
 // What stands between the notes and the model has no place for, by the
 // MusicXML name the report knows it under.
@@ -46,11 +51,7 @@ const DROPPED: Record<string, string> = {
   Symbol: 'symbol',
   SystemText: 'words',
   // Lines, by the type of their `Spanner`.
-  GradualTempoChange: 'words',
-  HairPin: 'wedge',
   Ottava: 'octave-shift',
-  Pedal: 'pedal',
-  TextLine: 'dashes',
   Trill: 'wavy-line',
 }
 
@@ -217,15 +218,18 @@ function writeBetweenNotes(writer: Writer, placed: Placed, end: number): void {
     case 'InstrumentChange':
       writer.reporter.dropped('Changes of instrument', measure)
       break
-    case 'Spanner':
-      if (child(mark, 'next')) {
-        add(...droppedMark(writer, mark.attributes['type']))
+    case 'Spanner': {
+      const line = writeLine(staff.measures, staff.number, mark, point)
+      if (line) add(...line)
+      else if (child(mark, 'next')) {
+        add(...droppedMark(writer, mark, mark.attributes['type']))
       }
       break
+    }
     default:
       // The elements of a MuseScore file have a capital, and the settings of
       // each a small letter.
-      if (/^[A-Z]/.test(mark.name)) add(...droppedMark(writer, mark.name))
+      if (/^[A-Z]/.test(mark.name)) add(...droppedMark(writer, mark))
   }
 }
 
@@ -233,33 +237,21 @@ function isHidden(mark: XmlElement): boolean {
   return childText(mark, 'visible') === '0'
 }
 
+// Words go on with their text, which may be a tempo's or a jump's.
 function droppedMark(
   { staff, reporter, measure }: Writer,
-  name = '',
+  mark: XmlElement,
+  name = mark.name,
 ): XmlElement[] {
   if (READ_ELSEWHERE.includes(name)) return []
   const known = DROPPED[name]
+  if (known === 'words') {
+    const words = plainText(child(mark, 'text')).trim()
+    return [writeDirection(staff.number, element('words', {}, words))]
+  }
   if (known) return [writeDirection(staff.number, element(known))]
   reporter.dropped(`MuseScore “${name}” elements`, measure)
   return []
-}
-
-function writeDirection(staff: number, mark: XmlElement): XmlElement {
-  return element('direction', {}, [
-    element('direction-type', {}, [mark]),
-    element('staff', {}, staff),
-  ])
-}
-
-// The file gives a tempo in quarter notes a second. Its text is a metronome
-// mark, which says the same again, or words, or both.
-function writeTempo(tempo: XmlElement, staff: number): XmlElement[] {
-  const beats = (childNumber(tempo, 'tempo') ?? 0) * 60
-  const hasWords = /\p{L}/u.test(plainText(child(tempo, 'text')))
-  return [
-    element('sound', { tempo: String(Math.round(beats * 100) / 100) }),
-    ...(hasWords ? [writeDirection(staff, element('words'))] : []),
-  ]
 }
 
 const DYNAMIC =
@@ -301,17 +293,6 @@ function writeBarStyle(barLine: XmlElement, isInside: boolean): XmlElement[] {
       ...(style ? [element('bar-style', {}, style)] : []),
     ]),
   ]
-}
-
-function writeJump(mark: XmlElement): XmlElement[] {
-  if (mark.name === 'Jump') return [element('sound', { dacapo: 'yes' })]
-  if (mark.name !== 'Marker') return []
-  const label = childText(mark, 'label') ?? ''
-  if (label.includes('segno')) return [writeDirection(1, element('segno'))]
-  // `coda` alone is the place to jump from, which says "To Coda".
-  return /codab|varcoda|codetta/.test(label)
-    ? [writeDirection(1, element('coda'))]
-    : [element('sound', { fine: 'yes' })]
 }
 
 function writeLeftBarline(

@@ -45,8 +45,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-// Where the two are not the same, and why. What the MuseScore file gives is
-// right in each but the last.
+// Where the two are not the same, and why, by a file's name, or by its
+// folder and name where only one folder's file differs. What the MuseScore
+// file gives is right in each but the last.
 const KNOWN: Record<string, Difference[]> = {
   // MuseScore's kind of chord for a 7sus4 or a 69 is a plainer one with
   // notes added, which makes another name.
@@ -86,6 +87,14 @@ const KNOWN: Record<string, Difference[]> = {
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its
   // place in the MusicXML to the start of the measure.
+  // The word Fine is plain text at the end of the last measure in the
+  // files saved by MuseScore 4, and its MusicXML leaves that text out.
+  'version-4/quilter-interlude': [
+    change('measures.5.fine', { file: true, musicXml: undefined }),
+  ],
+  'version-4/quilter-prelude': [
+    change('measures.9.fine', { file: true, musicXml: undefined }),
+  ],
   '43e-Multistaff-ClefDynamics': [
     change('parts.0.staves.0.measures.0.voices.0.events.0.dynamic', {
       file: undefined,
@@ -114,7 +123,7 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
         const { score, report } = importFixture(file)
         assert.deepEqual(
           differences(score, importExport(file).score),
-          KNOWN[title] ?? [],
+          KNOWN[`${folder}/${title}`] ?? KNOWN[title] ?? [],
         )
         // The report calls things by what they are, and never by a MusicXML
         // name, which the file doesn't have.

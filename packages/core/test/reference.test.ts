@@ -166,6 +166,7 @@ describe('every note is read with the pitch, spelling, start, and length music21
 // Files whose playing differs from MuseScore's for a reason that
 // fixtures/expected/README.md gives.
 const PLAYED_OTHERWISE = [
+  '21d-Chords-SchubertStabatMater',
   'brahms-scheiden-und-meiden',
   'kralik-einleitung',
   'puget-adieu-cousine',

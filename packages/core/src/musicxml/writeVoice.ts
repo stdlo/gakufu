@@ -24,10 +24,13 @@ export type VoiceLine = {
   tied: number[]
   // The verses whose last syllable has a hyphen after it.
   hyphenated: Set<number>
+  // The pedal lifts where the last event written ends. What comes next
+  // says how: a retake where the next event takes it again, or a stop.
+  pedalLifts: boolean
 }
 
 export function newVoiceLine(): VoiceLine {
-  return { tied: [], hyphenated: new Set() }
+  return { tied: [], hyphenated: new Set(), pedalLifts: false }
 }
 
 // The numbers the file knows a voice and its staff by, and what decides
@@ -39,6 +42,8 @@ export type VoicePlace = {
   instrument: Instrument
   voice: number
   voices: number
+  // Nothing follows the measure, so what is still open ends in it.
+  isLastMeasure: boolean
 }
 
 const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
@@ -56,13 +61,51 @@ export function writeVoice(
   // A voice that is missing from a measure can't be tied into the next.
   if (voice.events.length === 0) line.tied = []
   const marks = tupletMarks(voice.events)
-  return voice.events.flatMap((event, index) => [
+  const written = voice.events.flatMap((event, index) => [
     ...(event.chordSymbol
       ? [writeHarmony(event.chordSymbol, place.staff)]
       : []),
     ...dynamicMark(event, place),
+    ...runStarts(event, line, place),
     ...writeEvent(event, marks[index] ?? [], line, place),
+    ...(event.hairpinEnd ? [below(place, 'wedge', { type: 'stop' })] : []),
   ])
+  if (!place.isLastMeasure || !line.pedalLifts) return written
+  line.pedalLifts = false
+  return [...written, below(place, 'pedal', { type: 'stop', line: 'yes' })]
+}
+
+// A mark under the staff at the time the next note is written at.
+function below(
+  place: VoicePlace,
+  name: string,
+  attributes: Record<string, string>,
+): XmlElement {
+  return element('direction', { placement: 'below' }, [
+    element('direction-type', {}, [element(name, attributes)]),
+    element('voice', {}, place.number),
+    element('staff', {}, place.staff),
+  ])
+}
+
+// What starts as an event does: a hairpin, and the pedal's line. A pedal
+// that lifted as the event before ended is stopped here, or retaken with a
+// `change` when this event takes it again.
+function runStarts(
+  event: Event,
+  line: VoiceLine,
+  place: VoicePlace,
+): XmlElement[] {
+  const starts: XmlElement[] = []
+  const pedal = (type: string) => below(place, 'pedal', { type, line: 'yes' })
+  if (line.pedalLifts && event.pedalStart) starts.push(pedal('change'))
+  else if (line.pedalLifts) starts.push(pedal('stop'))
+  else if (event.pedalStart) starts.push(pedal('start'))
+  line.pedalLifts = event.pedalEnd === true
+  if (event.hairpinStart) {
+    starts.push(below(place, 'wedge', { type: event.hairpinStart }))
+  }
+  return starts
 }
 
 function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {

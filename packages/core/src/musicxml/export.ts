@@ -1,6 +1,7 @@
 // A score as a MusicXML 4.0 document.
 
 import {
+  JUMP_WORDS,
   STANDARD_GUITAR_TUNING,
   unfingered,
   voicesIn,
@@ -14,6 +15,7 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { tabPositions } from '../staff.ts'
+import { readTempoWords } from '../tempoWords.ts'
 import {
   quartersIn,
   tempoBeatOf,
@@ -108,11 +110,14 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         number: String(firstNumber + measure),
       }
       if (meta.pickup) attributes['implicit'] = 'yes'
+      const isLast = measure === score.measures.length - 1
+      // What every part shares is said once, in the first.
       return element('measure', attributes, [
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
-        ...(index === 0 ? tempoMark(meta) : []),
-        ...writeStaves(part, staves, measure, lines),
+        ...(index === 0 ? [...signs(meta), ...tempoMark(meta)] : []),
+        ...writeStaves(part, staves, measure, lines, isLast),
+        ...(index === 0 ? jumpWords(meta) : []),
         ...endBarline(score, measure),
       ])
     }),
@@ -126,6 +131,7 @@ function writeStaves(
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
+  isLastMeasure: boolean,
 ): XmlElement[] {
   const written: XmlElement[] = []
   let position = 0
@@ -145,6 +151,7 @@ function writeStaves(
           instrument,
           voice: voiceIndex,
           voices,
+          isLastMeasure,
         }),
       )
       position += voiceTicks(voice)
@@ -222,7 +229,7 @@ function hasTabStaff(part: Part): boolean {
 // A guitar's tablature as one more staff, with the same notes and where
 // each is played: MusicXML has no setting for it, and other programs show
 // it so. What is written around the notes stays on the staff above, and so
-// do their fingers and fermatas, which are said once.
+// do their fingers, fermatas, hairpins, and pedals, which are said once.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []
   const { tuning = STANDARD_GUITAR_TUNING, capo } = part
@@ -296,20 +303,71 @@ function openString(midi: number, line: number): XmlElement {
   ])
 }
 
+// A measure's tempo: its words, its number as a metronome mark, or both.
+// Words that name a tempo with no number printed still tell a player the
+// number they stand for.
 function tempoMark(meta: MeasureMeta): XmlElement[] {
-  if (meta.tempo === undefined) return []
+  const { tempo, tempoWords } = meta
+  if (tempo === undefined && tempoWords === undefined) return []
   const beat = tempoBeatOf(meta)
+  const words = tempoWords && readTempoWords(tempoWords)
+  const played = tempo ?? (words && words.kind === 'tempo' && words.tempo)
   return [
     element('direction', { placement: 'above' }, [
-      element('direction-type', {}, [
-        element('metronome', {}, [
-          element('beat-unit', {}, beat.base),
-          ...Array.from({ length: beat.dots }, () => element('beat-unit-dot')),
-          element('per-minute', {}, meta.tempo / quartersIn(beat)),
-        ]),
-      ]),
-      element('sound', { tempo: String(meta.tempo) }),
+      ...(tempoWords
+        ? [element('direction-type', {}, [element('words', {}, tempoWords)])]
+        : []),
+      ...(tempo === undefined
+        ? []
+        : [
+            element('direction-type', {}, [
+              element('metronome', {}, [
+                element('beat-unit', {}, beat.base),
+                ...Array.from({ length: beat.dots }, () =>
+                  element('beat-unit-dot'),
+                ),
+                element('per-minute', {}, tempo / quartersIn(beat)),
+              ]),
+            ]),
+          ]),
+      ...(played ? [element('sound', { tempo: String(played) })] : []),
     ]),
+  ]
+}
+
+// The signs a jump goes to, at the measure's start. Each names itself in
+// `sound` for the player, as the jump that goes to it does.
+function signs(meta: MeasureMeta): XmlElement[] {
+  const sign = (name: 'segno' | 'coda') =>
+    element('direction', { placement: 'above' }, [
+      element('direction-type', {}, [element(name)]),
+      element('sound', { [name]: name }),
+    ])
+  return [
+    ...(meta.segno ? [sign('segno')] : []),
+    ...(meta.coda ? [sign('coda')] : []),
+  ]
+}
+
+// The words of a jump, after the measure's notes.
+function jumpWords(meta: MeasureMeta): XmlElement[] {
+  const words = (text: string, sound: Record<string, string>) =>
+    element('direction', { placement: 'above' }, [
+      element('direction-type', {}, [element('words', {}, text)]),
+      element('sound', sound),
+    ])
+  const goesBack =
+    meta.jump && (meta.jump.startsWith('dc') ? 'dacapo' : 'dalsegno')
+  return [
+    ...(meta.toCoda ? [words('To Coda', { tocoda: 'coda' })] : []),
+    ...(meta.fine ? [words('Fine', { fine: 'yes' })] : []),
+    ...(meta.jump && goesBack
+      ? [
+          words(JUMP_WORDS[meta.jump], {
+            [goesBack]: goesBack === 'dacapo' ? 'yes' : 'segno',
+          }),
+        ]
+      : []),
   ]
 }
 

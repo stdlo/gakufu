@@ -230,10 +230,18 @@ function mergeMetas(
       time: { ...carried.time },
       key: { ...carried.key },
     }
-    const { tempo, tempoBeat } =
-      said.find((one) => one.tempo !== undefined) ?? {}
+    const { tempo, tempoBeat, tempoWords } =
+      said.find(
+        (one) => one.tempo !== undefined || one.tempoWords !== undefined,
+      ) ?? {}
     const ending = said.find((one) => one.ending !== undefined)?.ending
+    const jump = said.find((one) => one.jump !== undefined)?.jump
     if (tempo !== undefined) meta.tempo = tempo
+    if (tempoWords !== undefined) meta.tempoWords = tempoWords
+    if (jump) meta.jump = jump
+    for (const sign of ['segno', 'coda', 'toCoda', 'fine'] as const) {
+      if (said.some((one) => one[sign])) meta[sign] = true
+    }
     // The time signature's own beat is left unsaid, so that it goes along
     // when the time signature is changed.
     if (tempoBeat && quartersIn(tempoBeat) !== quartersIn(beatOf(meta.time))) {

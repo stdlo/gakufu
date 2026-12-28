@@ -125,13 +125,13 @@ test('key, time, and tempo changes land on their measures', () => {
     key: { fifths: 2, mode: 'major' },
   }
   assert.deepEqual(score.measures, [
-    { ...before, tempo: 69 },
+    { ...before, tempo: 69, tempoWords: 'Andante con moto' },
     before,
     before,
     before,
     before,
-    before,
-    { ...after, tempo: 96 },
+    { ...before, fine: true },
+    { ...after, tempo: 96, tempoWords: 'Allegro' },
     after,
   ])
 })
@@ -230,15 +230,17 @@ test('the report lists what a score lost, how often, and where first', () => {
         `${outcome} ${count} from measure ${firstMeasure}: ${what}`,
     ),
     [
-      'dropped 7 from measure 0: Text directions',
+      'dropped 4 from measure 3: Text directions',
       'dropped 5 from measure 3: Arpeggio signs',
-      'dropped 2 from measure 6: Crescendo and diminuendo hairpins',
-      'dropped 1 from measure 9: Jumps such as da capo, dal segno, and fine',
+      'changed 1 from measure 8: Tempo changes inside a measure, now at ' +
+        'its start',
       'dropped 1 from measure 9: Double, dashed, and other special barlines',
       'dropped 2 from measure 3: Notes in a third or later voice of a staff',
       'changed 1 from measure 8: Dynamics between notes, now on the next note',
       'dropped 1 from measure 8: Slurs that overlap another, cross voices, ' +
         'or miss an end',
+      'dropped 2 from measure 6: Crescendo and diminuendo hairpins that ' +
+        'miss an end',
       'changed 7 from measure 2: Empty time in a voice, now rests',
       'dropped 1 from measure 0: The title of the whole work, To Julia, Op.8',
       'dropped 1 from measure 0: Credits other than the composer',

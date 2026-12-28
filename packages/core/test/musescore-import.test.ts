@@ -114,10 +114,6 @@ test('the report lists every kind of mark that was left out', () => {
       'an empty lower staff',
     'dropped 1 from measure 0: Rehearsal marks',
     'dropped 1 from measure 0: Breath marks',
-    'dropped 1 from measure 0: Segno signs',
-    'dropped 1 from measure 1: Pedal marks',
-    'dropped 1 from measure 1: Crescendo and diminuendo hairpins',
-    'dropped 3 from measure 1: Jumps such as da capo, dal segno, and fine',
     'dropped 1 from measure 2: Arpeggio signs',
     'dropped 1 from measure 2: Tremolos',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
@@ -128,14 +124,13 @@ test('the report lists every kind of mark that was left out', () => {
       'than a 64th, or with three dots, now written another way',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
-    'dropped 1 from measure 8: Coda signs',
     'dropped 1 from measure 8: Clef changes inside a measure',
     'dropped 1 from measure 9: Text directions',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
       'an empty lower staff',
-    'dropped 1 from measure 0: Text directions',
+    'dropped 1 from measure 0: Dashed lines',
     'dropped 1 from measure 1: Ties that let a note ring on',
     'dropped 2 from measure 1: Tremolos',
   ])

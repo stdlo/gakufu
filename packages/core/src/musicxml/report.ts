@@ -81,7 +81,6 @@ const ELEMENT_NAMES: Record<string, string> = {
   'non-arpeggiate': 'Non-arpeggio brackets',
   'octave-shift': 'Octave lines (the notes keep their pitch)',
   'other-dynamics': 'Text written as a dynamic',
-  pedal: 'Pedal marks',
   rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',
   slide: 'Slides',
@@ -92,7 +91,6 @@ const ELEMENT_NAMES: Record<string, string> = {
   'trill-mark': 'Trills',
   turn: 'Turns',
   'wavy-line': 'Wavy lines',
-  wedge: 'Crescendo and diminuendo hairpins',
   words: 'Text directions',
 }
 

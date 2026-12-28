@@ -6,6 +6,7 @@ import type {
   Duration,
   Dynamic,
   Event,
+  Hairpin,
   Instrument,
   KeySignature,
   MeasureMeta,
@@ -39,6 +40,21 @@ export type Marking = {
   | { field: 'chordSymbol'; value: string }
 )
 
+// Where a pedal or a hairpin starts or stops, which the file places at a
+// time and the model on the events it runs from and to. A pedal's `change`
+// is a stop and a start in one. `number` tells apart the hairpins a file
+// has open at once.
+export type RunMark = {
+  staff: number
+  tick: number
+  voice?: string
+  number: string
+} & (
+  | { run: 'pedal'; type: 'start' | 'stop' | 'change' }
+  | { run: 'hairpin'; type: 'start'; hairpin: Hairpin }
+  | { run: 'hairpin'; type: 'stop' }
+)
+
 // Where a tablature staff has a note, at its sounding pitch.
 export type FrettedNote = TabPosition & { start: number; midi: number }
 
@@ -46,6 +62,7 @@ export type RawMeasure = {
   // The events of each kept staff, all its voices together.
   staves: RawEvent[][]
   markings: Marking[]
+  runs: RunMark[]
   // The notes of the part's tablature staves.
   fretted: FrettedNote[]
   // Each staff's clef, where it is set.
@@ -109,6 +126,9 @@ export type MeasureReader = {
   changes: Change[]
   // In quarter notes a minute, with the note the page gives each in.
   tempos: { tick: number; value: number; beat?: NoteValue }[]
+  // The words printed over the measure that say its speed, and whether a
+  // metronome mark gives a number beside them.
+  tempoWords: { tick: number; words: string; hasNumber: boolean }[]
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>
