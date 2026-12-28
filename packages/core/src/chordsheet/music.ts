@@ -47,6 +47,11 @@ export function readSheet(
   reporter: Reporter,
 ): Sheet {
   const measures: SheetMeasure[] = []
+  // The words at a line, which a line of chords over them is sung to.
+  const wordsAt = (index: number): SheetLine | undefined => {
+    const line = lines[index]
+    return line?.kind === 'words' && !line.section ? line : undefined
+  }
   let hasBars = false
   // Whether the last measure has bar lines of the text's own.
   let isBarred = false
@@ -56,10 +61,19 @@ export function readSheet(
     hasBars ||= areBarred
   }
   const held: number[] = []
+  // The lines after one, and after the words sung to its chords.
+  const linesAfter = (line: SheetLine): SheetLine[] => {
+    const next = lines.indexOf(line) + 1
+    return lines.slice(line.chords && wordsAt(next) ? next + 1 : next)
+  }
   // Tells why a line of three chords holds none of them.
   const holdsOf = (line: SheetLine): number[] => {
     if (!holdsLast) return []
-    const { chords, held: holds, reason } = heldChords(line, isChordName)
+    const {
+      chords,
+      held: holds,
+      reason,
+    } = heldChords(line, linesAfter(line), isChordName)
     if (reason) {
       reporter.changed(
         `“${chords.join(' ')}”: no chord of this line is held for a second ` +
@@ -126,8 +140,7 @@ export function readSheet(
           again,
         )
       }
-      const next = lines[index + 1]
-      const under = next?.kind === 'words' && !next.section ? next : undefined
+      const under = wordsAt(index + 1)
       const before = measures.at(-1)
       if (marks.some(({ kind }) => kind === 'bar')) {
         holdsOf(line)

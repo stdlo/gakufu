@@ -548,9 +548,28 @@ describe('a line of three chords held for four measures', () => {
     const held = 'E G A A'
     assert.equal(chords('| E | G | A | A |', ...verse), `E G A A ${held}`)
     assert.equal(chords(...verse, 'E'), `${held} E`)
-    assert.equal(chords(...verse, 'D'), `${held} D`)
     assert.equal(chords('E  G  A  G', ...verse), `E G A G ${held}`)
     assert.equal(chords('D  D', ...verse), `D D ${held}`)
+  })
+
+  test('is as written before a line of one chord that is none of the three, and that alone', () => {
+    const verse = ['E       G     A', 'Morning comes slowly']
+    const fourth = ['', '        D', 'over the hills']
+    assert.equal(
+      chords(...verse, ...fourth, ...verse, 'A', 'home', ...verse),
+      'E G A D E G A A A E G A A',
+    )
+    assert.equal(chords(...verse, 'D  G'), 'E G A A D G')
+    assert.equal(chords(...verse, '[Chorus]', 'D'), 'E G A A D')
+    assert.equal(chords('[E]o [G]my [A]love', '[D]home'), 'E G A D')
+    assert.deepEqual(told(...verse, ...fourth, ...verse).slice(0, 1), [
+      'guessed 1 in 8: 1 measure is added to the 7 as written, which makes 8: a line of three chords is taken for four measures, its last chord held for two',
+    ])
+    assert.ok(
+      told(...verse, ...fourth).includes(
+        'changed 1 in 1: “E G A”: no chord of this line is held for a second measure, since the next line has a fourth chord alone, D',
+      ),
+    )
   })
 
   test('is as written where the line itself says how long its chords last, and that is told', () => {
