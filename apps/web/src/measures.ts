@@ -63,22 +63,31 @@ export function toggleStaves(editor: Editor): Editor {
   return { ...editor, mode: { name: 'measures', staves } }
 }
 
-// Plays the last of the selected measures once more after it, without its
-// words, so that its chord lasts another measure.
+// Holds the chord of the last selected measure for one measure more, or says
+// why not.
 export function holdLonger(editor: Editor): Editor {
   const { last } = selectedSpan(editor)
-  if (measureMetaAt(editor.score, last).pickup) {
-    return refuse(editor, 'A pickup is less than a measure, so it is not held.')
-  }
-  return apply(editor, (score) => holdMeasure(score, last))
+  const longer = holdMeasure(editor.score, last)
+  return longer === editor.score
+    ? refuse(
+        editor,
+        'Only a measure of one strummed chord, or one chord name over rests, ' +
+          'is held longer.',
+      )
+    : apply(editor, () => longer)
 }
 
-// Takes that measure away again.
+// Holds it for one measure less. The measure that goes is the one after, or
+// the selected one when that holds the chord before it.
 export function holdShorter(editor: Editor): Editor {
   const { last } = selectedSpan(editor)
   const shorter = shortenHold(editor.score, last)
   return shorter === editor.score
-    ? refuse(editor, 'The next measure is not this one’s chord held on.')
+    ? refuse(
+        editor,
+        'No chord is held here: neither this measure nor the next is the ' +
+          'chord before it once more.',
+      )
     : apply(editor, () => shorter)
 }
 

@@ -567,70 +567,181 @@ test('what is left when measures are deleted or put in is played in the order it
 })
 
 describe('a chord held for more measures', () => {
-  const A_MINOR: Event = {
+  // A strum of A minor for a measure of 3/4, with all that a strum may have.
+  const STRUM: Event = {
     duration: { base: 'half', dots: 1 },
     notes: [
-      { step: 'A', alter: 0, octave: 3 },
-      { step: 'E', alter: 0, octave: 4 },
+      { step: 'A', alter: 0, octave: 3, string: 3, fret: 2, finger: 3 },
+      { step: 'E', alter: 0, octave: 4, string: 1, fret: 0 },
     ],
     chordSymbol: 'Am',
     dynamic: 'p',
+    fermata: true,
     lyrics: [{ verse: 1, text: 'over the' }],
   }
-
-  // Three measures in 3/4, with the chord in the first.
-  function chorded(): Score {
-    return produce(waltz(3), (draft) => {
-      const voice = draft.parts[0]?.staves[0]?.measures[0]?.voices[0]
-      if (voice) voice.events = [structuredClone(A_MINOR)]
-    })
+  const HELD: Event = {
+    duration: { base: 'half', dots: 1 },
+    notes: [
+      { step: 'A', alter: 0, octave: 3, string: 3, fret: 2 },
+      { step: 'E', alter: 0, octave: 4, string: 1, fret: 0 },
+    ],
+    chordSymbol: 'Am',
   }
+  const QUARTER = { base: 'quarter', dots: 0 } as const
 
   function upper(score: Score, measure: number): Event[] {
     return voiceAt(score, { part: 0, staff: 0, measure, voice: 0 }).events
   }
 
-  test('is played again in a new measure after it, with no words and no new dynamic', () => {
-    const longer = holdMeasure(chorded(), 0)
+  // The score with other events in a measure of its upper staff.
+  function withEvents(score: Score, measure: number, events: Event[]): Score {
+    return produce(score, (draft) => {
+      const voice = draft.parts[0]?.staves[0]?.measures[measure]?.voices[0]
+      if (voice) voice.events = structuredClone(events)
+    })
+  }
+
+  const chorded = withEvents(waltz(3), 0, [STRUM])
+
+  test('is struck again in a measure after it, with no words, fermata, fingers, or dynamic', () => {
+    const longer = holdMeasure(chorded, 0)
     assert.equal(longer.measures.length, 4)
-    assert.deepEqual(upper(longer, 0), [A_MINOR])
-    const { duration, notes, chordSymbol } = A_MINOR
-    assert.deepEqual(upper(longer, 1), [{ duration, notes, chordSymbol }])
-    assert.deepEqual(longer.parts[0]?.staves[1]?.measures[1]?.voices, [
+    assert.deepEqual(upper(longer, 0), [STRUM])
+    assert.deepEqual(upper(longer, 1), [HELD])
+    assert.deepEqual(longer.parts[0]?.staves[1]?.measures[1], {
+      clef: 'bass',
+      voices: [
+        {
+          events: [
+            { duration: QUARTER, notes: [] },
+            { duration: QUARTER, notes: [] },
+            { duration: QUARTER, notes: [] },
+          ],
+        },
+      ],
+    })
+  })
+
+  test('as a name over rests has the name once more, and none of its words', () => {
+    const named = withEvents(waltz(2), 0, [
       {
-        events: voiceAt(waltz(1), { part: 0, staff: 1, measure: 0, voice: 0 })
-          .events,
+        duration: QUARTER,
+        notes: [],
+        chordSymbol: 'G',
+        lyrics: [{ verse: 1, text: 'so' }],
+      },
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [],
+        lyrics: [{ verse: 1, text: 'long' }],
       },
     ])
+    assert.deepEqual(upper(holdMeasure(named, 0), 1), [
+      { duration: QUARTER, notes: [], chordSymbol: 'G' },
+      { duration: QUARTER, notes: [] },
+      { duration: QUARTER, notes: [] },
+    ])
+    assert.deepEqual(shortenHold(holdMeasure(named, 0), 0), named)
   })
 
-  test('is as it was once the new measure is taken away', () => {
-    const score = chorded()
-    const twice = holdMeasure(holdMeasure(score, 0), 0)
-    assert.equal(twice.measures.length, 5)
-    assert.deepEqual(shortenHold(shortenHold(twice, 0), 0), score)
+  test('is held for one less from its first measure and from its last, and its words are kept', () => {
+    const longer = withEvents(holdMeasure(chorded, 0), 1, [
+      { ...HELD, lyrics: [{ verse: 1, text: 'hills', hyphenAfter: true }] },
+    ])
+    const words = [{ verse: 1, text: 'over the hills', hyphenAfter: true }]
+    for (const measure of [0, 1]) {
+      const shorter = shortenHold(longer, measure)
+      assert.equal(shorter.measures.length, 3)
+      assert.deepEqual(upper(shorter, 0)[0]?.lyrics, words)
+    }
   })
 
-  test('keeps the words of the measure taken away', () => {
-    const longer = produce(holdMeasure(chorded(), 0), (draft) => {
-      const [event] =
-        draft.parts[0]?.staves[0]?.measures[1]?.voices[0]?.events ?? []
-      if (event) event.lyrics = [{ verse: 1, text: 'hills', hyphenAfter: true }]
+  // Each line is the signs, the measure held, counted from one, the signs
+  // then, and the measures as they are played.
+  for (const [name, signs, at, then, played] of [
+    ['a repeat', '|:. .:| .', 2, '|:. . .:| .', '1 2 3 1 2 3 4'],
+    ['a repeat of one measure', '|:.:| .', 1, '|:. .:| .', '1 2 1 2 3'],
+    ['a first ending', '|:. 1:| 2 .', 2, '|:. 1 1:| 2 .', '1 2 3 1 4 5'],
+    ['a second ending', '|:. 1:| 2 .', 3, '|:. 1:| 2 2 .', '1 2 1 3 4 5'],
+    [
+      'the music before a first ending',
+      '|:. 1:| 2 .',
+      1,
+      '|:. . 1:| 2 .',
+      '1 2 3 1 2 4 5',
+    ],
+  ] as const) {
+    test(`stays inside ${name}, and is as it was once held for one less`, () => {
+      const score = withEvents(signed(signs), at - 1, [STRUM])
+      const longer = holdMeasure(score, at - 1)
+      assert.equal(signsOf(longer), then)
+      assert.equal(
+        performScore(longer)
+          .measures.map(({ measure }) => measure + 1)
+          .join(' '),
+        played,
+      )
+      assert.equal(signsOf(shortenHold(longer, at - 1)), signs)
     })
-    assert.deepEqual(upper(shortenHold(longer, 0), 0)[0]?.lyrics, [
-      { verse: 1, text: 'over the hills', hyphenAfter: true },
+  }
+
+  test('is before a Fine, a To Coda, and a jump back, and after a segno, a coda sign, and a tempo', () => {
+    const score = produce(chorded, (draft) => {
+      Object.assign(draft.measures[0] ?? {}, {
+        segno: true,
+        coda: true,
+        tempo: 90,
+        fine: true,
+        toCoda: true,
+        jump: 'dc',
+      })
+    })
+    const time = { beats: 3, beatType: 4 }
+    const key = { fifths: -1, mode: 'major' }
+    assert.deepEqual(holdMeasure(score, 0).measures.slice(0, 2), [
+      { time, key, segno: true, coda: true, tempo: 90 },
+      { time, key, fine: true, toCoda: true, jump: 'dc' },
     ])
   })
 
-  test('is not made shorter where the next measure is another chord, or empty, or there is none', () => {
-    const score = chorded()
-    assert.equal(shortenHold(score, 0), score)
-    assert.equal(shortenHold(score, 2), score)
-    const other = produce(holdMeasure(score, 0), (draft) => {
-      const [event] =
-        draft.parts[0]?.staves[0]?.measures[1]?.voices[0]?.events ?? []
-      if (event) event.chordSymbol = 'C'
+  test('is not made of a melody, two chords, notes in another part of the measure, or a pickup', () => {
+    const [low] = STRUM.notes
+    assert.ok(low)
+    const note: Event = { duration: { base: 'half', dots: 1 }, notes: [low] }
+    const pickup = produce(chorded, (draft) => {
+      if (draft.measures[0]) draft.measures[0].pickup = true
     })
-    assert.equal(shortenHold(other, 0), other)
+    const both = produce(chorded, (draft) => {
+      const voice = draft.parts[0]?.staves[1]?.measures[0]?.voices[0]
+      if (voice) voice.events = [structuredClone(note)]
+    })
+    const two = withEvents(waltz(1), 0, [
+      { duration: QUARTER, notes: [], chordSymbol: 'G' },
+      { duration: { base: 'half', dots: 0 }, notes: [], chordSymbol: 'C' },
+    ])
+    const others = [
+      withEvents(waltz(1), 0, [note]),
+      two,
+      both,
+      pickup,
+      waltz(1),
+    ]
+    for (const score of others) assert.equal(holdMeasure(score, 0), score)
+  })
+
+  test('is never taken from a melody that repeats itself, nor from another chord', () => {
+    const [low] = STRUM.notes
+    assert.ok(low)
+    const beat: Event = { duration: QUARTER, notes: [low] }
+    const melody = withEvents(withEvents(waltz(2), 0, [beat, beat, beat]), 1, [
+      beat,
+      beat,
+      beat,
+    ])
+    const other = withEvents(chorded, 1, [{ ...HELD, chordSymbol: 'C' }])
+    for (const score of [melody, other, chorded]) {
+      assert.equal(shortenHold(score, 0), score)
+      assert.equal(shortenHold(score, 1), score)
+    }
   })
 })

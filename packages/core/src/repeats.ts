@@ -211,6 +211,28 @@ export function withoutMeasures(
   return signed.filter((_, index) => isLeft(index))
 }
 
+// What the measures say with one played for twice as long, as two: the signs
+// that stand at a measure's end are on the second, those at its start stay on
+// the first, and an ending is over both.
+export function withMeasureHeld(
+  measures: MeasureMeta[],
+  at: number,
+): MeasureMeta[] {
+  const held = measures[at]
+  if (!held) return measures
+  const { repeatEnd, toCoda, fine, jump, ...first } = held
+  const second: MeasureMeta = {
+    time: { ...held.time },
+    key: { ...held.key },
+    ...(held.ending && { ending: [...held.ending] }),
+    ...(repeatEnd && { repeatEnd }),
+    ...(toCoda && { toCoda }),
+    ...(fine && { fine }),
+    ...(jump && { jump }),
+  }
+  return measures.toSpliced(at, 1, first, second)
+}
+
 // What the measures say with new ones put in at an index, given without
 // repeat signs. Among a repeat's endings the new ones are under the ending of
 // the measure they go before, as a gap would part the two. A last ending in
