@@ -1,0 +1,208 @@
+// Copying, cutting, and pasting.
+
+import {
+  cursorAt,
+  deleteEvents,
+  eventAt,
+  eventAtCursor,
+  measureMetaAt,
+  partAt,
+  restsFor,
+  staffMeasureAt,
+  tupletGroups,
+  unfingered,
+  unprinted,
+  voiceAt,
+  voiceTicks,
+  writeEvents,
+  type Cursor,
+  type Event,
+  type EventRef,
+  type MeasureRef,
+  type Score,
+} from '@gakufu/core'
+import { editSelected, selectedByVoice } from './changes.ts'
+import {
+  commit,
+  partAtSelection,
+  refuse,
+  selected,
+  selectedMeasures,
+  single,
+  type CopiedLine,
+  type Editor,
+} from './editor.ts'
+import { attempt, DOES_NOT_FIT, writtenAt } from './entry.ts'
+
+// Copied tuplet notes that are not a whole group, with the rests that
+// make them one, since only a whole group can be written where there is
+// no tuplet yet.
+function withWholeTuplets(events: Event[]): Event[] {
+  const whole = [...events]
+  for (const group of tupletGroups(events).toReversed()) {
+    if (group.complete) continue
+    const last = events[group.to - 1]
+    if (!last) continue
+    const rest: Event = { duration: last.duration, notes: [] }
+    const missing =
+      group.tuplet.actual - ((group.to - group.from) % group.tuplet.actual)
+    whole.splice(group.to, 0, ...Array.from({ length: missing }, () => rest))
+  }
+  return whole
+}
+
+// Where copied events go: from the cursor on in Notes mode, from the start
+// of the first selected measure in Measures, and otherwise from the start of
+// the selection. Several voices are whole measures, and start with one.
+function pasteStart(editor: Editor): Cursor | undefined {
+  const { score, mode, cursor, clipboard } = editor
+  const start = selected(editor)[0]
+  const at = mode.name === 'notes' ? cursor : start && cursorAt(score, start)
+  if (!at) return undefined
+  const head = editor.selection?.head
+  const place =
+    mode.name === 'measures' && head
+      ? { ...at, staff: head.staff, voice: head.voice }
+      : at
+  return clipboard.length > 1 ? { ...place, tick: 0 } : place
+}
+
+// Writes what was copied. A run of one voice goes where the selection or
+// the cursor is; several voices go each into its own, and two staves into
+// the two staves of a piano part.
+export function paste(editor: Editor): Editor {
+  const { score, clipboard, copiedFrom } = editor
+  const at = pasteStart(editor)
+  if (!at || clipboard.length === 0) return editor
+  const part = partAt(score, at.part)
+  const hasTwoStaves = new Set(clipboard.map(({ staff }) => staff)).size > 1
+  if (hasTwoStaves && part.staves.length === 1) {
+    return refuse(editor, 'What was copied has two staves, and this part one.')
+  }
+  const places = clipboard.map(({ staff, voice }) => ({
+    ...at,
+    staff: hasTwoStaves ? staff : at.staff,
+    voice: clipboard.length > 1 ? voice : at.voice,
+  }))
+  const isSameInstrument = part.instrument === copiedFrom
+  const written = attempt(() =>
+    clipboard.reduce<{ score: Score; ends: Cursor[] }>(
+      (before, { events }, index) => {
+        const copied = isSameInstrument ? events : events.map(forAnother)
+        const place = places[index] ?? at
+        const fitting = eventsFitting(before.score, place, copied)
+        const { score: after, cursor } = writeEvents(
+          before.score,
+          place,
+          fitting,
+        )
+        return { score: after, ends: [...before.ends, cursor] }
+      },
+      { score, ends: [] },
+    ),
+  )
+  if (!written) return refuse(editor, DOES_NOT_FIT)
+  // Of several voices, the first on the staff pasted at goes on.
+  const shown = places.findIndex(({ staff }) => staff === at.staff)
+  return commit(editor, written.score, {
+    cursor: written.ends[shown] ?? at,
+    selection: single(writtenAt(written.score, places[shown] ?? at)),
+  })
+}
+
+// An event as another instrument can have it: a finger's number is for
+// the instrument it was written for, and only a piano has a pedal. Its
+// other marks go with it, and one cut in two by the copy is removed
+// where the events are written, as any mark missing an end is.
+function forAnother(event: Event): Event {
+  const copied = { ...event, notes: event.notes.map(unfingered) }
+  delete copied.pedalStart
+  delete copied.pedalEnd
+  return copied
+}
+
+// Copied events as they can be written at a place: a tuplet cut short goes
+// into a tuplet as it is, and is made whole anywhere else.
+function eventsFitting(score: Score, at: Cursor, events: Event[]): Event[] {
+  const under = eventAtCursor(score, at)
+  return under && eventAt(score, under).duration.tuplet
+    ? events
+    : withWholeTuplets(events)
+}
+
+// A voice of these measures of a staff as copying takes it: whole, with
+// unprinted time from where it ends to the barline, so that what follows is
+// pasted on its own beat.
+function copiedVoice(
+  score: Score,
+  measures: MeasureRef[],
+  voice: number,
+): Event[] {
+  return measures.flatMap((ref) => {
+    const { voices } = staffMeasureAt(score, ref)
+    const events = voices[voice]?.events ?? []
+    return [...events, ...restsAfter(score, ref, voiceTicks({ events }))]
+  })
+}
+
+// Unprinted time from where a voice of a measure ends to where the longest
+// of its staff does.
+function restsAfter(score: Score, ref: MeasureRef, end: number): Event[] {
+  const { time } = measureMetaAt(score, ref.measure)
+  const { voices } = staffMeasureAt(score, ref)
+  const length = Math.max(...voices.map(voiceTicks)) - end
+  return restsFor(end, Math.max(0, length), time).map(unprinted)
+}
+
+// The events of a voice from one to another as copying takes them: every
+// measure but the last to its barline.
+function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
+  const measures = Array.from(
+    { length: to.measure - from.measure + 1 },
+    (_, index) => ({ ...from, measure: from.measure + index }),
+  )
+  const before = measures.slice(0, -1)
+  const all = [
+    ...copiedVoice(score, before, from.voice),
+    ...voiceAt(score, to).events.slice(0, to.event + 1),
+  ]
+  return all.slice(from.event)
+}
+
+// What copying takes: the selected run, or of whole measures every voice
+// of every selected staff.
+function copiedLines(editor: Editor): CopiedLine[] {
+  const { score, mode } = editor
+  const refs = selected(editor)
+  if (mode.name !== 'measures') {
+    const [first] = refs
+    const last = refs.at(-1)
+    if (!first || !last) return []
+    const { staff, voice } = first
+    return [{ staff, voice, events: copiedRun(score, first, last) }]
+  }
+  const staves = Map.groupBy(selectedMeasures(editor), ({ staff }) => staff)
+  return selectedByVoice(editor).flatMap(([first]) => {
+    if (!first) return []
+    const { staff, voice } = first
+    const measures = staves.get(staff) ?? []
+    return [{ staff, voice, events: copiedVoice(score, measures, voice) }]
+  })
+}
+
+export function copy(editor: Editor): Editor {
+  return {
+    ...editor,
+    clipboard: copiedLines(editor),
+    copiedFrom: partAt(editor.score, partAtSelection(editor)).instrument,
+  }
+}
+
+// Copies, and turns what was copied into rests. While viewing it only
+// copies.
+export function cut(editor: Editor): Editor {
+  const copied = copy(editor)
+  return editor.mode.name === 'view'
+    ? copied
+    : editSelected(copied, deleteEvents)
+}

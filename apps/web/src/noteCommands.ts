@@ -3,8 +3,6 @@
 import { STEPS, type Articulation, type DurationBase } from '@gakufu/core'
 import {
   articulate,
-  copy,
-  cut,
   finger,
   hold,
   pitchAlter,
@@ -13,6 +11,7 @@ import {
   remove,
   slur,
 } from './changes.ts'
+import { copy, cut, paste } from './clipboard.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
@@ -24,14 +23,8 @@ import {
 } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { selectAll } from './measures.ts'
-import {
-  paste,
-  setBase,
-  tie,
-  toggleDot,
-  toggleTriplet,
-  typeChordNote,
-} from './entry.ts'
+import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
+import { tie, typeChordNote } from './entry.ts'
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [

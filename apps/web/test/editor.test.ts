@@ -23,10 +23,6 @@ import {
 } from '@gakufu/core'
 import {
   addMeasure,
-  changeInstrument,
-  changeRecorderSize,
-  cut,
-  copy,
   finger,
   hold,
   pitchAlter,
@@ -34,10 +30,15 @@ import {
   pitchSteps,
   remove,
   removeMeasures,
-  showRecorderSystem,
   slur,
   transpose,
 } from '../src/changes.ts'
+import {
+  changeInstrument,
+  changeRecorderSize,
+  showRecorderSystem,
+} from '../src/partChanges.ts'
+import { cut, copy, paste } from '../src/clipboard.ts'
 import {
   apply,
   display,
@@ -69,18 +70,15 @@ import {
 } from '../src/selection.ts'
 import {
   insertNotes,
-  paste,
   pickOnNeck,
   placeNote,
   playNote,
-  setBase,
   tie,
-  toggleDot,
-  toggleTriplet,
   typeChordNote,
   typeLetter,
   typeRest,
 } from '../src/entry.ts'
+import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
 import { takeStart, withTake } from '../src/take.ts'
 import { COMMANDS } from '../src/commands.ts'
 import {

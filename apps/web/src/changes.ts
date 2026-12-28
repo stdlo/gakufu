@@ -1,5 +1,5 @@
 // Changes to what is already written: pitch, transposing, articulations,
-// slurs, deleting, copying, and adding and removing measures.
+// slurs, deleting, and adding and removing measures.
 
 import {
   alterNotes,
@@ -15,15 +15,10 @@ import {
   partAt,
   PLUCKING_FINGERS,
   previousEvent,
-  restsFor,
   setFinger,
-  setInstrument,
   setPluck,
-  setRecorderSize,
-  setRecorderSystem,
   shiftSteps,
   slurOver,
-  staffMeasureAt,
   tiedChain,
   toggleArticulation,
   toggleFermata,
@@ -32,47 +27,36 @@ import {
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
-  unprinted,
-  voiceAt,
-  voiceTicks,
   type Articulation,
-  type Event,
   type EventRef,
   type Finger,
+  type Hairpin,
   type Instrument,
   type Interval,
-  type MeasureRef,
-  type Part,
   type PluckingFinger,
-  type Hairpin,
-  type Stretch,
   type Score,
+  type Stretch,
 } from '@gakufu/core'
 import {
   apply,
   commit,
-  display,
   EVENT_PLACE,
   firstEvent,
   hasEvent,
   lastEventOf,
   refuse,
   selected,
-  selectedMeasures,
   selectedSpan,
   single,
-  type CopiedLine,
   type Editor,
-  partAtSelection,
 } from './editor.ts'
-import { atCursor } from './selection.ts'
 import { FINGERS_OF } from './fingers.ts'
-import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
 import { removeRests } from './restChanges.ts'
+import { atCursor } from './selection.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
-function editSelected(
+export function editSelected(
   editor: Editor,
   edit: (score: Score, refs: EventRef[]) => Score,
 ): Editor {
@@ -103,7 +87,7 @@ function distinct(refs: EventRef[]): EventRef[] {
 }
 
 // The selected events a voice at a time, each voice's in their order.
-function selectedByVoice(editor: Editor): EventRef[][] {
+export function selectedByVoice(editor: Editor): EventRef[][] {
   const voices = Map.groupBy(
     selected(editor),
     ({ part, staff, voice }) => `${part}:${staff}:${voice}`,
@@ -346,83 +330,6 @@ export function remove(editor: Editor): Editor {
     : editSelected(editor, deleteEvents)
 }
 
-// A voice of these measures of a staff as copying takes it: whole, with
-// unprinted time from where it ends to the barline, so that what follows is
-// pasted on its own beat.
-function copiedVoice(
-  score: Score,
-  measures: MeasureRef[],
-  voice: number,
-): Event[] {
-  return measures.flatMap((ref) => {
-    const { voices } = staffMeasureAt(score, ref)
-    const events = voices[voice]?.events ?? []
-    return [...events, ...restsAfter(score, ref, voiceTicks({ events }))]
-  })
-}
-
-// Unprinted time from where a voice of a measure ends to where the longest
-// of its staff does.
-function restsAfter(score: Score, ref: MeasureRef, end: number): Event[] {
-  const { time } = measureMetaAt(score, ref.measure)
-  const { voices } = staffMeasureAt(score, ref)
-  const length = Math.max(...voices.map(voiceTicks)) - end
-  return restsFor(end, Math.max(0, length), time).map(unprinted)
-}
-
-// The events of a voice from one to another as copying takes them: every
-// measure but the last to its barline.
-function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
-  const measures = Array.from(
-    { length: to.measure - from.measure + 1 },
-    (_, index) => ({ ...from, measure: from.measure + index }),
-  )
-  const before = measures.slice(0, -1)
-  const all = [
-    ...copiedVoice(score, before, from.voice),
-    ...voiceAt(score, to).events.slice(0, to.event + 1),
-  ]
-  return all.slice(from.event)
-}
-
-// What copying takes: the selected run, or of whole measures every voice
-// of every selected staff.
-function copiedLines(editor: Editor): CopiedLine[] {
-  const { score, mode } = editor
-  const refs = selected(editor)
-  if (mode.name !== 'measures') {
-    const [first] = refs
-    const last = refs.at(-1)
-    if (!first || !last) return []
-    const { staff, voice } = first
-    return [{ staff, voice, events: copiedRun(score, first, last) }]
-  }
-  const staves = Map.groupBy(selectedMeasures(editor), ({ staff }) => staff)
-  return selectedByVoice(editor).flatMap(([first]) => {
-    if (!first) return []
-    const { staff, voice } = first
-    const measures = staves.get(staff) ?? []
-    return [{ staff, voice, events: copiedVoice(score, measures, voice) }]
-  })
-}
-
-export function copy(editor: Editor): Editor {
-  return {
-    ...editor,
-    clipboard: copiedLines(editor),
-    copiedFrom: partAt(editor.score, partAtSelection(editor)).instrument,
-  }
-}
-
-// Copies, and turns what was copied into rests. While viewing it only
-// copies.
-export function cut(editor: Editor): Editor {
-  const copied = copy(editor)
-  return editor.mode.name === 'view'
-    ? copied
-    : editSelected(copied, deleteEvents)
-}
-
 // Adds an empty measure before the selected ones, or after them. What was
 // selected still is.
 export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
@@ -458,78 +365,4 @@ export function removeMeasures(editor: Editor): Editor {
     selection: single(hasEvent(score, head) ? head : firstEvent(score)),
     cursor: { part, staff, measure, voice: 0, tick: 0 },
   })
-}
-
-type RecorderOf = NonNullable<Part['recorder']>
-
-// Changes the instrument the part at the selection is written for.
-export function changeInstrument(
-  editor: Editor,
-  instrument: Instrument,
-): Editor {
-  const part = partAtSelection(editor)
-  const score = setInstrument(editor.score, part, instrument)
-  if (typeof score === 'string') {
-    return refuse(editor, INSTRUMENT_REFUSALS[score])
-  }
-  const changed = score.parts[part]
-  if (score === editor.score || !changed) return editor
-  // A piano part made a one-staff part has lost the staff the cursor and
-  // the selection may have been on: both go to the staff that is left,
-  // at the same measure.
-  const { cursor, selection } = editor
-  const head = selection?.head
-  const outOfRange = rangeNotice(changed)
-  const lostStaff = (staff: number) => changed.staves[staff] === undefined
-  const upper = { staff: 0, voice: 0 }
-  return {
-    ...commit(editor, score, {
-      cursor: lostStaff(cursor.staff)
-        ? { ...cursor, ...upper, tick: 0 }
-        : cursor,
-      selection:
-        head && lostStaff(head.staff)
-          ? single({ ...head, ...upper, event: 0 })
-          : selection,
-    }),
-    ...movedOctave,
-    notice: outOfRange && `Now a ${instrument} part. ${outOfRange}`,
-  }
-}
-
-// The notes have moved an octave: the one typed last no longer says
-// where the next goes, and copied notes would be pasted an octave off.
-const movedOctave = {
-  lastPitch: undefined,
-  clipboard: [],
-  copiedFrom: undefined,
-}
-
-const NOT_A_RECORDER = 'This part is not a recorder part.'
-
-// Changes which recorder the part at the selection is for.
-export function changeRecorderSize(
-  editor: Editor,
-  size: RecorderOf['size'],
-): Editor {
-  const part = partAtSelection(editor)
-  if (!editor.score.parts[part]?.recorder) {
-    return refuse(editor, NOT_A_RECORDER)
-  }
-  const score = setRecorderSize(editor.score, part, size)
-  if (!score) return refuse(editor, INSTRUMENT_REFUSALS['clef changes'])
-  return { ...commit(editor, score, {}), ...movedOctave }
-}
-
-// Changes how the part at the selection is fingered, which is how its
-// score is shown and no edit of the music.
-export function showRecorderSystem(
-  editor: Editor,
-  system: RecorderOf['system'],
-): Editor {
-  const part = partAtSelection(editor)
-  if (!editor.score.parts[part]?.recorder) {
-    return refuse(editor, NOT_A_RECORDER)
-  }
-  return display(editor, (score) => setRecorderSystem(score, part, system))
 }

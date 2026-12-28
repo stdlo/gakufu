@@ -18,14 +18,12 @@ import {
   type Dynamic,
   type Score,
 } from '@gakufu/core'
+import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
-  addMeasure,
   changeInstrument,
   changeRecorderSize,
-  removeMeasures,
   showRecorderSystem,
-  transpose,
-} from './changes.ts'
+} from './partChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   apply,
