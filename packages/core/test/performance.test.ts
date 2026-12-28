@@ -5,6 +5,7 @@ import {
   odeToJoy,
   performScore,
   setMeasureMeta,
+  tempoAt,
   setPickup,
   ticksPlayed,
   timeOfEvent,
@@ -75,6 +76,13 @@ test('a tempo holds from its measure on', () => {
     [62, 2, 4],
     [64, 6, 4],
   ])
+})
+
+test("a measure's tempo is the last one set at or before it, or 120", () => {
+  const score = setMeasureMeta(wholeNotes('C', 'D', 'E'), 1, { tempo: 60 })
+  assert.equal(tempoAt(score, 0), 120)
+  assert.equal(tempoAt(score, 1), 60)
+  assert.equal(tempoAt(score, 2), 60)
 })
 
 test('half speed doubles every time and length', () => {

@@ -362,6 +362,15 @@ function performPart(
   return performed
 }
 
+// The tempo a measure is played at, in quarter notes a minute: the last
+// one set at or before it.
+export function tempoAt(score: Score, measure: number): number {
+  const set = score.measures
+    .slice(0, measure + 1)
+    .findLast((meta) => meta.tempo !== undefined)
+  return set?.tempo ?? DEFAULT_TEMPO
+}
+
 // `tempoScale` multiplies every tempo: 0.5 is half speed.
 export function performScore(score: Score, tempoScale = 1): Performance {
   const measures = performMeasures(score, tempoScale)
