@@ -2,6 +2,7 @@
 
 import {
   eventAt,
+  staffMeasureAt,
   voiceAt,
   type Event,
   type EventRef,
@@ -9,7 +10,7 @@ import {
   type VoiceRef,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
-import { eventStarts } from './ticks.ts'
+import { eventStarts, voiceTicks } from './ticks.ts'
 import type { Cursor } from './write.ts'
 
 function eventsIn(score: Score, ref: VoiceRef): number {
@@ -29,6 +30,21 @@ export function nextEvent(score: Score, ref: EventRef): EventRef | undefined {
     }
   }
   return undefined
+}
+
+// The event that starts where this one ends in its voice, over a barline
+// too. There is none after a voice that stops before its barline.
+export function touchingEvent(
+  score: Score,
+  ref: EventRef,
+): EventRef | undefined {
+  const next = nextEvent(score, ref)
+  if (!next || next.measure === ref.measure) return next
+  const { voices } = staffMeasureAt(score, ref)
+  const [bar = 0, end = bar] = [voices[0], voices[ref.voice]].map((voice) =>
+    voice ? voiceTicks(voice) : 0,
+  )
+  return next.measure === ref.measure + 1 && end >= bar ? next : undefined
 }
 
 // The event before this one in its voice, in an earlier measure if need

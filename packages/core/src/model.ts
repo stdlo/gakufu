@@ -81,7 +81,8 @@ export type Event = {
   notes: Note[]
   // A rest that is not printed: time a second voice leaves empty before
   // one of its notes, as print does where a voice comes in during a
-  // measure. The first voice has none, since its rests show the beats.
+  // measure. It carries nothing but its length. The first voice has none,
+  // since its rests show the beats.
   hidden?: boolean
   articulations?: Articulation[]
   dynamic?: Dynamic
@@ -103,6 +104,13 @@ export type Event = {
   // lifts and retakes there.
   pedalStart?: boolean
   pedalEnd?: boolean
+}
+
+// Whether an event has anything but its notes, its length, and whether it
+// is printed.
+export function hasMarks(event: Event): boolean {
+  const { notes: _, duration: __, hidden: ___, ...marks } = event
+  return Object.keys(marks).length > 0
 }
 
 // The marks that run from one event of a voice to another, by the fields

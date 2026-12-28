@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { produce } from 'immer'
 import {
   guitarStudy,
   newScore,
@@ -7,6 +8,7 @@ import {
   scoreFromFile,
   ScoreFileError,
   scoreToFile,
+  staffMeasureAt,
   setLyric,
   setMeasureMeta,
   toggleSlur,
@@ -407,7 +409,7 @@ test('a file with a pedal off a piano, a hairpin of no kind, tempo words that ar
   }
 })
 
-test('a rest that is not printed is kept by a file, and a note that says so is refused', () => {
+test('a rest that is not printed is kept by a file, and refused where no voice has one: on a note, with a mark, alone, or in a first voice', () => {
   const second = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
   const unprinted: Event = {
     duration: { base: 'quarter', dots: 0 },
@@ -420,11 +422,24 @@ test('a rest that is not printed is kept by a file, and a note that says so is r
   }
   const gapped = writeEvents(odeToJoy(), second, [unprinted, sounding]).score
   assert.deepEqual(scoreFromFile(scoreToFile(gapped), gapped.id), gapped)
-  const wrong = writeEvents(odeToJoy(), second, [
-    { ...sounding, hidden: true },
-  ]).score
-  assert.throws(
-    () => scoreFromFile(scoreToFile(wrong), wrong.id),
-    ScoreFileError,
-  )
+  // The first measure with voices that no edit leaves.
+  const wrong = (first: Event[], later: Event[]) =>
+    produce(odeToJoy(), (draft) => {
+      staffMeasureAt(draft, second).voices = [
+        { events: first },
+        { events: later },
+      ]
+    })
+  const whole: Event = { ...sounding, duration: { base: 'whole', dots: 0 } }
+  for (const score of [
+    wrong([whole], [{ ...sounding, hidden: true }]),
+    wrong([whole], [{ ...unprinted, dynamic: 'p' }, sounding]),
+    wrong([whole], [unprinted]),
+    wrong([unprinted, sounding], []),
+  ]) {
+    assert.throws(
+      () => scoreFromFile(scoreToFile(score), score.id),
+      ScoreFileError,
+    )
+  }
 })

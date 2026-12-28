@@ -15,7 +15,8 @@ export type TimedPedal = {
   voice?: number | undefined
 }
 
-// A voice of the part all through the score, its events with their times.
+// A voice of the part all through the score, its printed events with their
+// times.
 type Line = {
   staff: number
   voice: number
@@ -75,11 +76,13 @@ export function placePedals(
             const ticks = eventStarts(written)
             const at = (index: number) =>
               (starts[measure] ?? 0) + (ticks[index] ?? 0)
-            return written.events.map((event, index) => ({
-              event,
-              start: at(index),
-              end: at(index + 1),
-            }))
+            return written.events
+              .map((event, index) => ({
+                event,
+                start: at(index),
+                end: at(index + 1),
+              }))
+              .filter(({ event }) => !event.hidden)
           }),
         }))
       },

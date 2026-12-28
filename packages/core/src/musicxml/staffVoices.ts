@@ -9,8 +9,9 @@
 // 3. The voice with its stems up is the first, or where the file says nothing
 //    of stems, the one with all its notes higher.
 
+import { hasMarks } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
-import { hasMarks, soundingVoices } from '../tidyVoices.ts'
+import { soundingVoices } from '../tidyVoices.ts'
 import { MAX_VOICES } from '../write.ts'
 import type { RawEvent, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'

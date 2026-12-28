@@ -22,7 +22,7 @@ import {
   type Score,
   type Side,
 } from './model.ts'
-import { cursorAt, nextEvent, previousEvent } from './navigate.ts'
+import { cursorAt, previousEvent, touchingEvent } from './navigate.ts'
 import {
   intervalFittingKeys,
   intervalForSemitones,
@@ -289,9 +289,9 @@ export function setNotes(score: Score, ref: EventRef, notes: Note[]): Score {
 
 // Ties each note of an event to the same pitch in the event after it,
 // or unties them when they are tied. Returns the score unchanged when
-// the next event has none of its pitches.
+// the next event has none of its pitches, or time lies between the two.
 export function toggleTie(score: Score, ref: EventRef): Score {
-  const next = nextEvent(score, ref)
+  const next = touchingEvent(score, ref)
   if (!next) return score
   const following = eventAt(score, next).notes.map(midiNumber)
   return editEvents(score, [ref], (event) => {

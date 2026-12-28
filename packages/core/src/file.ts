@@ -147,9 +147,9 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
     Array.isArray(notes) &&
     notes.length <= MOST.notes &&
     notes.every((note) => isNote(note, instrument)) &&
-    // Only a rest can be left unprinted.
+    // Only a rest that carries nothing can be left unprinted.
     (value.hidden === undefined ||
-      (typeof value.hidden === 'boolean' && notes.length === 0)) &&
+      (value.hidden === true && Object.keys(value).length === 3)) &&
     (articulations === undefined ||
       (Array.isArray(articulations) &&
         articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&
@@ -179,7 +179,8 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
 }
 
 // A staff's measure with one or two voices, the first of which is never
-// empty: the editor always leaves rests there.
+// empty: the editor always leaves rests there. Every rest of the first is
+// printed, and something of a second is.
 function isStaffMeasure(
   value: unknown,
   instrument: Instrument,
@@ -195,11 +196,14 @@ function isStaffMeasure(
         isObject(voice) &&
         Array.isArray(voice.events) &&
         voice.events.length <= MOST.events &&
-        voice.events.every((event) => isEvent(event, instrument)),
+        voice.events.every((event) => isEvent(event, instrument)) &&
+        (voice.events.length === 0 ||
+          voice.events.some((event) => !event.hidden)),
     ) &&
     isObject(first) &&
     Array.isArray(first.events) &&
-    first.events.length > 0
+    first.events.length > 0 &&
+    first.events.every((event) => isObject(event) && !event.hidden)
   )
 }
 

@@ -136,6 +136,53 @@ test('a tie to a different pitch is not made', () => {
   assert.equal(toggleTie(before, FIRST), before)
 })
 
+test('a tie is not made over time that a second voice leaves empty before the barline', () => {
+  const second = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
+  const whole = (base: 'whole' | 'half', notes: Note[], hidden?: boolean) => ({
+    duration: { base, dots: 0 as const },
+    notes,
+    ...(hidden && { hidden }),
+  })
+  const c: Note = { step: 'C', alter: 0, octave: 4 }
+  const from = { ...FIRST, voice: 1 }
+  const early = writeEvents(melody(), second, [
+    whole('half', [c]),
+    whole('half', [], true),
+    whole('whole', [c]),
+  ]).score
+  assert.equal(voiceAt(early, from).events.length, 1)
+  assert.equal(toggleTie(early, from), early)
+  const full = writeEvents(melody(), second, [
+    whole('whole', [c]),
+    whole('whole', [c]),
+  ]).score
+  assert.equal(eventAt(toggleTie(full, from), from).notes[0]?.tieToNext, true)
+})
+
+test('a pedal cut in two starts again on a printed note, never in time that is not printed', () => {
+  const second = { ...FIRST, staff: 1, voice: 1 }
+  const quarter = (step?: 'C') => ({
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: step ? [{ step, alter: 0 as const, octave: 3 }] : [],
+    ...(!step && { hidden: true }),
+  })
+  const gapped = writeEvents(odeToJoy(), { ...second, tick: 0 }, [
+    quarter('C'),
+    quarter('C'),
+    quarter(),
+    quarter('C'),
+  ]).score
+  const over = togglePedal(gapped, second, { ...second, event: 3 })
+  // One on the melody's first half takes the place of that much of it.
+  const half = togglePedal(over, FIRST, { ...FIRST, event: 1 })
+  assert.deepEqual(voiceAt(half, second).events, [
+    quarter('C'),
+    quarter('C'),
+    quarter(),
+    { ...quarter('C'), pedalStart: true, pedalEnd: true },
+  ])
+})
+
 test('an articulation goes on every selected note, then off them all', () => {
   const refs = eventsBetween(melody(), FIRST, { ...FIRST, event: 1 })
   const on = toggleArticulation(melody(), refs, 'staccato')

@@ -21,7 +21,7 @@ import { withMeasures, withoutMeasures } from './repeats.ts'
 import { cutAtMeasures } from './spans.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
-import { emptyStaffMeasure, restsFor } from './write.ts'
+import { emptyStaffMeasure, endedVoice, restsFor } from './write.ts'
 
 // The clefs a new part for each instrument is written on, a staff each.
 export const HOME_CLEFS: Record<Instrument, Clef[]> = {
@@ -233,8 +233,8 @@ export function setClef(score: Score, from: MeasureRef, clef: Clef): Score {
 
 // Makes a measure a pickup, which lasts only as long as its notes: every
 // voice is cut back to where the last note of the measure ends, the rests
-// after it gone. Taking the pickup off fills each voice out with rests
-// again. A measure with no notes at all can't be a pickup.
+// after it gone. Taking the pickup off fills each first voice out with rests
+// again; a voice after it may end before the barline. A measure with no notes at all can't be a pickup.
 export function setPickup(score: Score, measure: number, on: boolean): Score {
   const meta = measureMetaAt(score, measure)
   const staffMeasures = score.parts.flatMap((part) =>
@@ -255,12 +255,17 @@ export function setPickup(score: Score, measure: number, on: boolean): Score {
     else delete draftMeta.pickup
     for (const part of draft.parts) {
       for (const staff of part.staves) {
-        for (const voice of staff.measures[measure]?.voices ?? []) {
+        const voices = staff.measures[measure]?.voices ?? []
+        for (const [index, voice] of voices.entries()) {
           if (voice.events.length === 0) continue
           const starts = eventStarts(voice)
           const kept = voice.events.filter(
-            (_, index) => (starts[index + 1] ?? 0) <= length,
+            (_, event) => (starts[event + 1] ?? 0) <= length,
           )
+          if (index > 0) {
+            voice.events = endedVoice(kept)
+            continue
+          }
           const end = eventStarts({ events: kept }).at(-1) ?? 0
           voice.events = [...kept, ...restsFor(end, length - end, meta.time)]
         }

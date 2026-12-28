@@ -60,6 +60,18 @@ function runPast<Kind>(
   return undefined
 }
 
+// The nearest event of a voice after or before this one that is printed,
+// since time that is not printed carries no mark.
+function printedBeside(
+  score: Score,
+  ref: EventRef,
+  step: typeof nextEvent,
+): EventRef | undefined {
+  let at = step(score, ref)
+  while (at && eventAt(score, at).hidden) at = step(score, at)
+  return at
+}
+
 // Takes every run of a kind off events that follow one another in a voice.
 // One that starts before them ends before them, and what is left of one that
 // goes on past them starts again there.
@@ -67,8 +79,8 @@ function cleared<Kind>(score: Score, over: EventRef[], run: Run<Kind>): Score {
   const [first] = over
   const last = over.at(-1)
   if (!first || !last) return score
-  const before = previousEvent(score, first)
-  const after = nextEvent(score, last)
+  const before = printedBeside(score, first, previousEvent)
+  const after = printedBeside(score, last, nextEvent)
   const cutShort = runPast(score, before, run)
   const goesOn = runPast(score, last, run)
   return produce(score, (draft) => {

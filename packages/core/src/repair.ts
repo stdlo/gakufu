@@ -15,6 +15,7 @@ import {
   type SpanFields,
   type VoiceRef,
 } from './model.ts'
+import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
 import { eventStarts } from './ticks.ts'
 
@@ -64,7 +65,7 @@ function looseEnds(events: Placed[], { start, end }: SpanFields): Loose[] {
 }
 
 // The ties of the edited events, and of the event before each, that the
-// event after no longer has the pitch for. A tie out of the last note
+// event after no longer has the pitch for, or no longer touches. A tie out of the last note
 // before a repeat barline is left: it may lead back to the repeat's
 // start. So is a tie with nothing after it in its voice.
 function looseTies(
@@ -80,7 +81,8 @@ function looseTies(
       after.ref.measure !== placed.ref.measure &&
       score.measures[placed.ref.measure]?.repeatEnd
     if (endsRepeat) return
-    const held = after.event.notes.map(midiNumber)
+    const touches = touchingEvent(score, placed.ref) !== undefined
+    const held = touches ? after.event.notes.map(midiNumber) : []
     placed.event.notes.forEach((note, noteIndex) => {
       if (note.tieToNext && !held.includes(midiNumber(note))) {
         loose.push({ ref: placed.ref, mark: 'tie', note: noteIndex })

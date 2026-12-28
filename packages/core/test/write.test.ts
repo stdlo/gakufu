@@ -397,6 +397,39 @@ test('taking the pickup off fills the measure out with rests again', () => {
   assert.equal(score.measures[0]?.pickup, undefined)
 })
 
+test('a second voice that stops early gets no rests when the pickup comes off', () => {
+  const second = { ...START, voice: 1 }
+  const typed = writeEvents(emptyScore(1), START, [note('half')]).score
+  const short = writeEvents(typed, second, [
+    note('quarter', 0, 'G'),
+    ...Array.from({ length: 3 }, () => ({
+      ...note('quarter'),
+      notes: [],
+      hidden: true,
+    })),
+  ]).score
+  const score = setPickup(setPickup(short, 0, true), 0, false)
+  assert.deepEqual(describe(score, 0), ['C:half', 'r:half'])
+  assert.deepEqual(voiceAt(score, second).events, [note('quarter', 0, 'G')])
+})
+
+test('a note typed past the end of a second voice leaves the time between unprinted', () => {
+  const second = { ...START, voice: 1 }
+  const short = writeEvents(emptyScore(1), second, [
+    note('quarter'),
+    { ...note('half', 1), notes: [], hidden: true },
+  ]).score
+  assert.deepEqual(voiceAt(short, second).events, [note('quarter')])
+  const { score } = writeEvents(short, { ...second, tick: 13440 }, [
+    note('half', 0, 'G'),
+  ])
+  assert.deepEqual(voiceAt(score, second).events, [
+    note('quarter'),
+    { ...note('quarter'), notes: [], hidden: true },
+    note('half', 0, 'G'),
+  ])
+})
+
 test('a note that could not be cut at the barline is refused', () => {
   const triplet: Duration = { ...TRIPLET_EIGHTH, base: 'quarter' }
   const filled = writeEvents(emptyScore(2), { ...START, tick: 13440 }, [

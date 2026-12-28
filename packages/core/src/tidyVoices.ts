@@ -4,6 +4,7 @@
 
 import { produce } from 'immer'
 import {
+  hasMarks,
   SPANS,
   staffMeasureAt,
   type Event,
@@ -61,11 +62,6 @@ export function soundingVoices<Line>(
     eventsIn(voice).some((event) => event.notes.length > 0 || hasMarks(event)),
   )
   return sounding.length > 0 ? sounding : voices.slice(0, 1)
-}
-
-// Whether an event has anything but its notes and its length.
-export function hasMarks({ notes: _, duration: __, ...marks }: Event): boolean {
-  return Object.keys(marks).length > 0
 }
 
 function hasRestingVoice(score: Score): (ref: MeasureRef) => boolean {
