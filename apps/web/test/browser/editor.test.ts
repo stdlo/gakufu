@@ -448,11 +448,11 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   assert.equal((await popoversOpen(page)).length, 1)
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
   await page.getByRole('menu').waitFor()
   await page.keyboard.press('Tab')
   await page.getByRole('menu').waitFor({ state: 'detached' })
-  assert.match((await focusedName(page)) ?? '', /^Study in A minor/)
+  assert.match((await focusedName(page)) ?? '', /^Ode to Joy/)
   assert.deepEqual(errors, [])
 })
 
@@ -1190,6 +1190,43 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
     (await savedScore(page, 'Ode to Joy')).parts,
     odeToJoy().parts,
   )
+  assert.deepEqual(errors, [])
+})
+
+// How far the brightness of the editing bar's ground at its right edge is from
+// that further in, from 0 to 255.
+async function edgeShade(page: Page): Promise<number> {
+  const bar = await page.locator('.bar.edit').boundingBox()
+  assert.ok(bar)
+  const strip = await page.screenshot({
+    clip: { x: bar.width - 200, y: bar.y + 1, width: 200, height: 2 },
+  })
+  return page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('No canvas')
+    context.drawImage(image, 0, 0)
+    const bright = (x: number) => context.getImageData(x, 0, 1, 1).data[1] ?? 0
+    return Math.abs(bright(image.width - 2) - bright(0))
+  }, strip.toString('base64'))
+}
+
+test('an edge with more tools past it is shaded in a light theme and a dark one, until the end is reached', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const bar = page.locator('.bar.edit')
+    await bar.evaluate((el) => el.scrollTo(0, 0))
+    assert.ok((await edgeShade(page)) > 60, colorScheme)
+    await bar.evaluate((el) => el.scrollTo(el.scrollWidth, 0))
+    assert.ok((await edgeShade(page)) < 5, colorScheme)
+  }
   assert.deepEqual(errors, [])
 })
 

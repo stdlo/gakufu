@@ -162,7 +162,7 @@ export function EditBar(props: {
   )
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
-      <div className="group">
+      <div className="group undoing">
         <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
         <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
       </div>

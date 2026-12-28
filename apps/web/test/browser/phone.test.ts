@@ -556,6 +556,59 @@ for (const width of [390, 360]) {
   })
 }
 
+test('the tools that work in a mode come first in the editing bar, in one order in every mode', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const whole = [
+    ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
+    ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
+    ...['Length: 32nd note', 'Length: 64th note'],
+    ...['Dot: on or off', 'Triplet: on or off', 'Stack'],
+    ...['Sharpen', 'Flatten', 'Tie', 'Slur', 'Voice 1', 'Voice 2'],
+    ...['Measure', 'Line', 'Transpose', 'Play in'],
+  ]
+  const marks = ['Slur', 'Voice 1', 'Voice 2']
+  const always = ['Measure', 'Line', 'Transpose', 'Play in']
+  const working = {
+    Normal: whole.filter((name) => name !== 'Stack'),
+    Notes: whole,
+    Fingers: ['Undo', 'Redo', 'Tie', ...marks, ...always],
+    Lyrics: ['Undo', 'Redo', ...marks, ...always],
+    Chords: ['Undo', 'Redo', ...marks, ...always],
+    Measures: ['Undo', 'Redo', 'Sharpen', 'Flatten', ...marks, ...always],
+  }
+  for (const [mode, expected] of Object.entries(working)) {
+    await press(page, mode)
+    const tools = await page
+      .locator('.bar.edit > :not(.modes) button')
+      .evaluateAll((all) =>
+        all
+          .filter((tool) => tool.checkVisibility())
+          .toSorted(
+            (a, b) =>
+              a.getBoundingClientRect().left - b.getBoundingClientRect().left,
+          )
+          .map((tool) => ({
+            name: tool.getAttribute('aria-label') ?? tool.textContent ?? '',
+            isDimmed: tool.getAttribute('aria-disabled') === 'true',
+          })),
+      )
+    const first = tools.slice(0, expected.length)
+    assert.deepEqual(
+      first.map(({ name }) => name),
+      expected,
+      mode,
+    )
+    assert.equal(
+      tools.every(({ isDimmed }, at) => isDimmed === at >= expected.length),
+      true,
+      mode,
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a passage is fingered from the keys under the score, as notes are written from them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

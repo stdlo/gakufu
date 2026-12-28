@@ -159,17 +159,17 @@
    the edge is shaded: the shades stay with the bar, and covers over them,
    which slide with the tools, hide one once its end is reached. */
 .bar.edit {
-  --shade: color-mix(in srgb, var(--ink) 25%, transparent);
+  --shade: color-mix(in srgb, var(--ink) 45%, transparent);
   gap: 0;
   padding: var(--space-4) var(--space-12);
   background:
-    linear-gradient(to right, var(--chrome) 60%, transparent) left / 24px 100%
+    linear-gradient(to right, var(--chrome) 60%, transparent) left / 40px 100%
       no-repeat local,
-    linear-gradient(to left, var(--chrome) 60%, transparent) right / 24px 100%
+    linear-gradient(to left, var(--chrome) 60%, transparent) right / 40px 100%
       no-repeat local,
-    linear-gradient(to right, var(--shade), transparent) left / 12px 100%
+    linear-gradient(to right, var(--shade), transparent) left / 24px 100%
       no-repeat scroll,
-    linear-gradient(to left, var(--shade), transparent) right / 12px 100%
+    linear-gradient(to left, var(--shade), transparent) right / 24px 100%
       no-repeat scroll,
     var(--chrome);
 }

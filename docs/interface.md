@@ -33,8 +33,9 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - A tool of the top bar has one place, whatever the length of the score's title.
 
-- A tool has one place in every mode. One that the mode does not offer is dimmed where it stands.
-- What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded.
+- A tool of the editing bar has one place in every mode. One that the mode does not offer is dimmed where it stands.
+- What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.
+- A phone has room for about seven tools, so there the ones the mode offers come first, and the dimmed ones after them. The offered ones have one order in every mode: undo and redo, the lengths and what goes with them, the marks, the voices, then Measure, Line, Transpose, and Play in.
 - A tool has a word or a sign of music on it, and a tooltip with its command's name and key.
 
 ## What opens over the page

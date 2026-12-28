@@ -216,37 +216,28 @@
   /* The modes have a row of their own, which stays where it is while the
      tools under it slide sideways: a mode is one tap away wherever the
      bar has been slid to. The row is set across more columns than the
-     bar has groups, and the ones left over are empty and take no room. */
+     bar has tools, and the ones left over are empty and take no room. */
   .bar.edit {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     grid-template-rows: auto auto;
+    column-gap: 0;
     justify-content: start;
     padding: var(--space-4) var(--space-6);
     /* Only the tools slide, so only their row is shaded. */
     background-position-y: 100%;
     background-size:
+      40px 50%,
+      40px 50%,
       24px 50%,
       24px 50%,
-      12px 50%,
-      12px 50%,
       auto;
-  }
-
-  .bar.edit .group {
-    grid-row: 2;
-  }
-
-  /* The lengths come before the tools that every mode has, so they are in
-     sight before the bar is slid. */
-  .bar.edit .group.always {
-    order: 1;
   }
 
   .bar.edit .group.modes {
     grid-row: 1;
-    grid-column: 1 / span 24;
+    grid-column: 1 / span 40;
     position: sticky;
     left: 0;
     width: calc(100vw - 12px);
@@ -261,18 +252,44 @@
     font-size: var(--text-small);
   }
 
-  .bar.edit .modes + .group {
-    border-left: none;
+  /* The tools are one row, not groups, so that each has its own place in it:
+     undo, the lengths, the marks, the voices, and what works in every mode.
+     Those that the mode does not offer come after all of these, where what
+     works is in sight before the bar is slid. */
+  .bar.edit .group:not(.modes, .segmented) {
+    display: contents;
   }
 
-  .bar.edit .group {
-    padding: 0 var(--space-4);
+  .bar.edit > :not(.modes) .tool,
+  .bar.edit :is(.lengths, .rest),
+  .bar.edit > .segmented {
+    grid-row: 2;
+    order: 2;
   }
 
-  /* The common lengths come first, where the bar shows them before it is
-     scrolled. */
-  .lengths {
+  .bar.edit .undoing .tool {
+    order: 0;
+  }
+
+  /* The common lengths are the first of theirs. */
+  .bar.edit .lengths {
     flex-direction: row-reverse;
+    order: 1;
+  }
+
+  .bar.edit > .segmented {
+    border: 1px solid var(--edge);
+    border-radius: var(--round);
+    padding: 0;
+  }
+
+  .bar.edit .always .tool {
+    order: 3;
+  }
+
+  .bar.edit > :not(.modes) .tool[aria-disabled='true'],
+  .bar.edit :is(.lengths, .rest):has([aria-disabled='true']) {
+    order: 4;
   }
 
   .sheet {
