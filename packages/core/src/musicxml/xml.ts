@@ -27,7 +27,7 @@ export function parseXml(source: string): XmlElement {
   parser.on('opentag', (tag) => {
     if (open.length > DEEPEST_NESTING) {
       throw new MusicXmlError(
-        'The elements of the XML file are nested too deeply to read',
+        'The elements of the XML file are nested too deeply to read.',
       )
     }
     const parent = open.at(-1)
@@ -51,10 +51,12 @@ export function parseXml(source: string): XmlElement {
     parser.write(source).close()
   } catch (error) {
     if (error instanceof MusicXmlError) throw error
-    throw new MusicXmlError('The file is not well-formed XML', { cause: error })
+    throw new MusicXmlError('The file is not well-formed XML.', {
+      cause: error,
+    })
   }
   const root = document.children[0]
-  if (!root) throw new MusicXmlError('The file is empty')
+  if (!root) throw new MusicXmlError('The file is empty.')
   return root
 }
 

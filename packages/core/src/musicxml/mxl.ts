@@ -27,19 +27,19 @@ function extract(archive: Uint8Array, path: string): string {
       filter: ({ name, originalSize }) => {
         if (name !== path) return false
         if (originalSize > LARGEST_FILE) {
-          throw new MusicXmlError('The score in the .mxl archive is too large')
+          throw new MusicXmlError('The score in the .mxl archive is too large.')
         }
         return true
       },
     })
   } catch (error) {
     if (error instanceof MusicXmlError) throw error
-    throw new MusicXmlError('The file is not a readable .mxl archive', {
+    throw new MusicXmlError('The file is not a readable .mxl archive.', {
       cause: error,
     })
   }
   const bytes = files[path]
-  if (!bytes) throw new MusicXmlError(`The .mxl archive has no ${path}`)
+  if (!bytes) throw new MusicXmlError(`The .mxl archive has no ${path}.`)
   return decode(bytes)
 }
 
@@ -61,7 +61,7 @@ function scorePath(container: XmlElement): string {
   const rootFile = child(child(container, 'rootfiles'), 'rootfile')
   const path = rootFile?.attributes['full-path']
   if (!path) {
-    throw new MusicXmlError(`${CONTAINER_PATH} in the archive names no score`)
+    throw new MusicXmlError(`${CONTAINER_PATH} in the archive names no score.`)
   }
   return path
 }

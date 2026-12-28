@@ -190,7 +190,7 @@ export function readTab(
     const lastBar = (firstBars[index + 1] ?? bars.length) - 1
     reportUnsung(above, used, WORDS_AROUND, bar, details)
     for (const { after } of strings) {
-      if (after) details.dropped('Words after a string, such as "x2"', bar)
+      if (after) details.dropped('Words after a string, such as “x2”', bar)
     }
     reportUnsung(below, used, WORDS_AROUND, lastBar, details)
   })

@@ -58,7 +58,7 @@ describe('an .mscz file', () => {
       }
     }
     assert.throws(() => readMscz(archive), {
-      message: 'The score in the .mscz file is too large',
+      message: 'The score in the .mscz file is too large.',
     })
   })
 })
@@ -69,19 +69,19 @@ describe('a file that can’t be read is refused with what to do', () => {
       'saved by MuseScore 2',
       mscx('2.06'),
       'It was saved by MuseScore 2, which is too old to read here. Open it ' +
-        'in MuseScore 3 or 4, save it there, and open the saved file',
+        'in MuseScore 3 or 4, save it there, and open the saved file.',
     ],
     [
       'saved by a MuseScore still to come',
       mscx('5.00'),
       'It was saved by MuseScore 5, which is too new to read here. Export it ' +
-        'from MuseScore as MusicXML, and open that',
+        'from MuseScore as MusicXML, and open that.',
     ],
-    ['that is no score', '<museScore/>', 'The file is not a MuseScore score'],
+    ['that is no score', '<museScore/>', 'The file is not a MuseScore score.'],
     [
       'with no measures',
       '<museScore version="4.70"><Score/></museScore>',
-      'The MuseScore file has no measures',
+      'The MuseScore file has no measures.',
     ],
   ] as const) {
     test(what, () => {

@@ -146,25 +146,25 @@ export function reportAside(
   reporter: Reporter,
 ): void {
   const section = sectionOf(line)
-  if (section) reporter.dropped(`Section name "${section}"`, measure)
+  if (section) reporter.dropped(`Section name “${section}”`, measure)
   if (line.kind === 'directive') reportDirective(line, measure, reporter)
   else if (line.kind === 'remark') {
     reporter.dropped('Lines that are not sung, such as comments', measure)
   } else if (line.kind === 'shape') {
-    reporter.dropped('Chord shapes, such as "x02210"', measure)
+    reporter.dropped('Chord shapes, such as “x02210”', measure)
   }
   const { repeatSigns = 0, strays = 0 } = line.chords ?? {}
   if (repeatSigns > 0) reporter.dropped('Repeat signs', measure, repeatSigns)
   if (strays > 0) {
     reporter.dropped(
-      'Words on a line of chords, such as "(hold)"',
+      'Words on a line of chords, such as “(hold)”',
       measure,
       strays,
     )
   }
   if (line.repeatCounts > 0) {
     reporter.dropped(
-      'Repeat counts, such as "x2": the music is written once',
+      'Repeat counts, such as “x2”: the music is written once',
       measure,
       line.repeatCounts,
     )

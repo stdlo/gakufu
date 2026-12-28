@@ -197,8 +197,8 @@ describe('what is never sung or played', () => {
     ]
     assert.deepEqual(written(...sheet), ['4 [Am] la | 4 la', '8 [G] la'])
     assert.deepEqual(reported(...sheet).slice(4), [
-      'Chord shapes, such as "x02210": dropped 4 in 1',
-      'Section name "Verse": dropped 1 in 1',
+      'Chord shapes, such as “x02210”: dropped 4 in 1',
+      'Section name “Verse”: dropped 1 in 1',
     ])
   })
 
@@ -229,7 +229,7 @@ describe('chords in brackets', () => {
     const sheet = ['[Interlude]', '[G C G D]']
     assert.deepEqual(written(...sheet), ['8 [G]', '8 [C]', '8 [G]', '8 [D]'])
     assert.deepEqual(reported(...sheet).slice(4), [
-      'Section name "Interlude": dropped 1 in 1',
+      'Section name “Interlude”: dropped 1 in 1',
     ])
     assert.deepEqual(written('[G C]Over the [D]hills'), [
       '8 [G]',
@@ -304,15 +304,15 @@ describe('whole sheets', () => {
     assert.deepEqual(reported(...sheet).slice(2), [
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
       'Lines of words before the music, such as the artist: dropped 2 in 1',
-      'Chord shapes, such as "x02210": dropped 3 in 1',
-      'Section name "Intro": dropped 1 in 1',
-      'Section name "Verse 1": dropped 1 in 4',
-      'Section name "Chorus": dropped 1 in 8',
-      '"%" signs, written out as the measure before: changed 1 in 8',
-      'Section name "Instrumental": dropped 1 in 11',
-      'Repeat counts, such as "x2": the music is written once: dropped 1 in 11',
-      'Section name "Verse 2": dropped 1 in 15',
-      'Words on a line of chords, such as "(hold)": dropped 1 in 17',
+      'Chord shapes, such as “x02210”: dropped 3 in 1',
+      'Section name “Intro”: dropped 1 in 1',
+      'Section name “Verse 1”: dropped 1 in 4',
+      'Section name “Chorus”: dropped 1 in 8',
+      '“%” signs, written out as the measure before: changed 1 in 8',
+      'Section name “Instrumental”: dropped 1 in 11',
+      'Repeat counts, such as “x2”: the music is written once: dropped 1 in 11',
+      'Section name “Verse 2”: dropped 1 in 15',
+      'Words on a line of chords, such as “(hold)”: dropped 1 in 17',
     ])
   })
 
@@ -373,10 +373,10 @@ describe('whole sheets', () => {
       'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 16 in 1',
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
       'Key signature: the text gives none, so the one that fits the notes and the chords best: changed 1 in 1',
-      'Section name "Intro": dropped 1 in 1',
+      'Section name “Intro”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
-      'Section name "Verse 1": dropped 1 in 3',
-      'Section name "Verse 2": dropped 1 in 6',
+      'Section name “Verse 1”: dropped 1 in 3',
+      'Section name “Verse 2”: dropped 1 in 6',
     ])
   })
 

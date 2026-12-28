@@ -490,7 +490,7 @@ test('an element nobody knows is reported, and the notes are kept', () => {
   assert.deepEqual(voicesAt(score, 0), [['C4', 'D4', 'E4', 'F4']])
   assert.deepEqual(report.items, [
     {
-      what: 'MusicXML "sparkle" elements',
+      what: 'MusicXML “sparkle” elements',
       outcome: 'dropped',
       count: 1,
       firstMeasure: 0,
@@ -601,7 +601,7 @@ test('a transposition whose steps and semitones disagree is still read', () => {
 })
 
 describe('a file larger than any real score is refused', () => {
-  const damaged = 'The file may be damaged'
+  const damaged = 'The file may be damaged.'
   const longMeasure =
     'Measure 1 of the file is longer than any real measure. ' + damaged
   for (const [name, inside, message] of [
@@ -648,7 +648,7 @@ describe('a file larger than any real score is refused', () => {
     const deep = '<a>'.repeat(20_000) + '</a>'.repeat(20_000)
     assert.throws(() => importMusicXml(document('Recorder', deep), 'id'), {
       name: 'MusicXmlError',
-      message: 'The elements of the XML file are nested too deeply to read',
+      message: 'The elements of the XML file are nested too deeply to read.',
     })
   })
 
@@ -658,7 +658,7 @@ describe('a file larger than any real score is refused', () => {
       `${'<part/>'.repeat(199)}</score-partwise>`
     assert.throws(() => importMusicXml(xml, 'id'), {
       name: 'MusicXmlError',
-      message: 'The score is too large to import: 200 parts of 1001 measures',
+      message: 'The score is too large to import: 200 parts of 1001 measures.',
     })
   })
 
@@ -668,7 +668,7 @@ describe('a file larger than any real score is refused', () => {
       `${'<part/>'.repeat(500)}</score-partwise>`
     assert.throws(() => importMusicXml(xml, 'id'), {
       name: 'MusicXmlError',
-      message: 'The score is too large to import: 501 parts of 1 measures',
+      message: 'The score is too large to import: 501 parts of 1 measures.',
     })
   })
 
@@ -679,7 +679,7 @@ describe('a file larger than any real score is refused', () => {
     const empty = Array.from({ length: 2000 }, () => '')
     assert.throws(
       () => importMusicXml(document('Recorder', time, ...empty), 'id'),
-      { name: 'MusicXmlError', message: 'The score is too long to import' },
+      { name: 'MusicXmlError', message: 'The score is too long to import.' },
     )
   })
 })
@@ -690,11 +690,11 @@ describe('a file that is no usable score is refused', () => {
       'arranged by measure',
       '<score-timewise/>',
       'This MusicXML file is arranged by measure (score-timewise). Only ' +
-        'files arranged by part (score-partwise) can be imported',
+        'files arranged by part (score-partwise) can be imported.',
     ],
-    ['other XML', '<html/>', 'The file is not a MusicXML score'],
-    ['broken XML', '<score-partwise>', 'The file is not well-formed XML'],
-    ['no measures', '<score-partwise/>', 'The MusicXML file has no measures'],
+    ['other XML', '<html/>', 'The file is not a MusicXML score.'],
+    ['broken XML', '<score-partwise>', 'The file is not well-formed XML.'],
+    ['no measures', '<score-partwise/>', 'The MusicXML file has no measures.'],
   ] as const) {
     test(name, () => {
       assert.throws(() => importMusicXml(xml, 'id'), {

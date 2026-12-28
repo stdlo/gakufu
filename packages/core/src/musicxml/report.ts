@@ -99,5 +99,5 @@ const ELEMENT_NAMES: Record<string, string> = {
 // What to call a MusicXML element the model has no place for. One not in
 // the list is called by its element name.
 export function elementName(name: string): string {
-  return ELEMENT_NAMES[name] ?? `MusicXML "${name}" elements`
+  return ELEMENT_NAMES[name] ?? `MusicXML “${name}” elements`
 }

@@ -64,7 +64,7 @@ export class OmrClient {
     try {
       return await readBody(response)
     } catch (error) {
-      throw new Error('The import service sent an answer that is unreadable', {
+      throw new Error('The import service sent an answer that is unreadable.', {
         cause: error,
       })
     }
@@ -78,11 +78,11 @@ export class OmrClient {
         headers: { authorization: `Bearer ${this.#token}` },
       })
     } catch (error) {
-      throw new Error('The import service did not answer', { cause: error })
+      throw new Error('The import service did not answer.', { cause: error })
     }
     if (response.ok) return response
     if (response.status === 401) {
-      throw new Error('The import service refused the token')
+      throw new Error('The import service refused the token.')
     }
     throw new Error(await errorSentence(response))
   }

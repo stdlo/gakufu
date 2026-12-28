@@ -240,7 +240,7 @@ function droppedMark(
   if (READ_ELSEWHERE.includes(name)) return []
   const known = DROPPED[name]
   if (known) return [writeDirection(staff.number, element(known))]
-  reporter.dropped(`MuseScore "${name}" elements`, measure)
+  reporter.dropped(`MuseScore “${name}” elements`, measure)
   return []
 }
 

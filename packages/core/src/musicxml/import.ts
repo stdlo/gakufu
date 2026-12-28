@@ -49,18 +49,18 @@ export function importScoreElement(
   if (root.name === 'score-timewise') {
     throw new MusicXmlError(
       'This MusicXML file is arranged by measure (score-timewise). Only ' +
-        'files arranged by part (score-partwise) can be imported',
+        'files arranged by part (score-partwise) can be imported.',
     )
   }
   if (root.name !== 'score-partwise') {
-    throw new MusicXmlError('The file is not a MusicXML score')
+    throw new MusicXmlError('The file is not a MusicXML score.')
   }
   const partElements = childrenNamed(root, 'part')
   const measureCount = partElements
     .map((part) => childrenNamed(part, 'measure').length)
     .reduce((most, count) => Math.max(most, count), 0)
   if (measureCount === 0) {
-    throw new MusicXmlError('The MusicXML file has no measures')
+    throw new MusicXmlError('The MusicXML file has no measures.')
   }
   checkMeasureCount(partElements.length, measureCount)
 

@@ -119,7 +119,7 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
         // The report calls things by what they are, and never by a MusicXML
         // name, which the file doesn't have.
         assert.deepEqual(
-          report.items.filter(({ what }) => what.startsWith('MusicXML "')),
+          report.items.filter(({ what }) => what.startsWith('MusicXML “')),
           [],
         )
       })

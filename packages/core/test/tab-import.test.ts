@@ -453,7 +453,7 @@ describe('the report', () => {
       'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 15 in 1',
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
       'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
-      'Section name "Theme": dropped 1 in 1',
+      'Section name “Theme”: dropped 1 in 1',
     ])
   })
 
@@ -488,7 +488,7 @@ describe('the report', () => {
       'Parentheses around notes, which are now plain notes: dropped 1 in 2',
       'Vibrato: dropped 1 in 2',
       'Slides: dropped 3 in 2',
-      'Words after a string, such as "x2": dropped 1 in 1',
+      'Words after a string, such as “x2”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
     ])
   })

@@ -56,7 +56,7 @@ test("the service's own sentence explains a refused file", async (t) => {
 test('a wrong token is told as such', async (t) => {
   const { url } = await startTestService(t)
   await assert.rejects(new OmrClient(url, 'wrong').start(pdf('minuet')), {
-    message: 'The import service refused the token',
+    message: 'The import service refused the token.',
   })
 })
 
@@ -66,14 +66,14 @@ test('a service that is not there did not answer', async () => {
   server.close()
   await once(server, 'close')
   await assert.rejects(new OmrClient(url, TOKEN).health(), {
-    message: 'The import service did not answer',
+    message: 'The import service did not answer.',
   })
 })
 
 test("another server's pages are not taken for answers", async (t) => {
   const page = await startServer(t, 200, '<!doctype html>')
   await assert.rejects(new OmrClient(page, TOKEN).health(), {
-    message: 'The import service sent an answer that is unreadable',
+    message: 'The import service sent an answer that is unreadable.',
   })
   const failure = await startServer(t, 502, '<!doctype html>')
   await assert.rejects(new OmrClient(failure, TOKEN).health(), {

@@ -286,7 +286,7 @@ function droppedMark(
 ): XmlElement[] {
   const known = DROPPED[name]
   if (known) return [element(known)]
-  reporter.dropped(`MuseScore "${name}" elements`, measure)
+  reporter.dropped(`MuseScore “${name}” elements`, measure)
   return []
 }
 

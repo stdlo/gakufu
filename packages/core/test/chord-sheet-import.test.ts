@@ -193,7 +193,7 @@ describe('chords written on a line over the words', () => {
       NO_MELODY,
       NO_KEY,
       'Lines of words before the music, such as the artist: dropped 1 in 1',
-      'Section name "Verse 1": dropped 1 in 1',
+      'Section name “Verse 1”: dropped 1 in 1',
     ])
   })
 
@@ -221,7 +221,7 @@ describe('chords written on a line over the words', () => {
     const sheet = 'G       C\nla la   la   x2'
     assert.deepEqual(written(sheet), ['4 [G] la | 4 la', '8 [C] la'])
     assert.deepEqual(reported(sheet).slice(4), [
-      'Repeat counts, such as "x2": the music is written once: dropped 1 in 1',
+      'Repeat counts, such as “x2”: the music is written once: dropped 1 in 1',
     ])
   })
 
@@ -229,7 +229,7 @@ describe('chords written on a line over the words', () => {
     const sheet = 'G  C\nChorus: la la'
     assert.deepEqual(written(sheet), ['8 [G]', '8 [C]', '4 la | 4 la'])
     assert.deepEqual(reported(sheet).slice(4), [
-      'Section name "Chorus": dropped 1 in 3',
+      'Section name “Chorus”: dropped 1 in 3',
     ])
   })
 })
@@ -256,14 +256,14 @@ describe('chords written in brackets among the words', () => {
       GUESS,
       NO_MELODY,
       NO_TIME,
-      'Section name "Chorus": dropped 1 in 1',
+      'Section name “Chorus”: dropped 1 in 1',
     ])
     assert.deepEqual(reported(SCARBOROUGH_FAIR), [
       GUESS,
       NO_MELODY,
       NO_KEY,
       'Lines that are not sung, such as comments: dropped 1 in 1',
-      'Section name "Verse 1": dropped 1 in 1',
+      'Section name “Verse 1”: dropped 1 in 1',
       'Notes in brackets that are not chord names: dropped 1 in 3',
     ])
   })
@@ -278,8 +278,8 @@ describe('chords written in brackets among the words', () => {
     ]
     assert.deepEqual(reported(sheet.join('\n')).slice(4), [
       'ChordPro directives the score has no place for: dropped 1 in 1',
-      'Section name "Verse 2": dropped 1 in 1',
-      'Section name "Chorus": dropped 1 in 1',
+      'Section name “Verse 2”: dropped 1 in 1',
+      'Section name “Chorus”: dropped 1 in 1',
     ])
   })
 
@@ -320,9 +320,9 @@ describe('lines of chords with no words', () => {
     assert.deepEqual(reported(GREENSLEEVES), [
       BARS_KEPT,
       NO_MELODY,
-      'Section name "Intro": dropped 1 in 1',
-      'Repeat counts, such as "x2": the music is written once: dropped 1 in 1',
-      'Section name "Verse": dropped 1 in 4',
+      'Section name “Intro”: dropped 1 in 1',
+      'Repeat counts, such as “x2”: the music is written once: dropped 1 in 1',
+      'Section name “Verse”: dropped 1 in 4',
     ])
   })
 
@@ -335,7 +335,7 @@ describe('lines of chords with no words', () => {
     ])
     assert.deepEqual(reported(sheet).slice(4), [
       'Repeat signs: dropped 2 in 1',
-      '"%" signs, written out as the measure before: changed 1 in 1',
+      '“%” signs, written out as the measure before: changed 1 in 1',
     ])
   })
 })
@@ -400,7 +400,7 @@ describe('bar lines', () => {
       NO_MELODY,
       NO_TIME,
       NO_KEY,
-      '"%" signs, written out as the measure before: changed 1 in 1',
+      '“%” signs, written out as the measure before: changed 1 in 1',
     ])
   })
 
@@ -482,7 +482,7 @@ describe('the names of sections', () => {
         'Pre Chorus 2',
         'End',
       ].map(
-        (name, index) => `Section name "${name}": dropped 1 in ${index + 1}`,
+        (name, index) => `Section name “${name}”: dropped 1 in ${index + 1}`,
       ),
     )
   })
@@ -571,7 +571,7 @@ describe('messy text', () => {
       '8 [F]',
     ])
     assert.deepEqual(reported('C  G  Am  (let ring)  F').slice(4), [
-      'Words on a line of chords, such as "(hold)": dropped 1 in 1',
+      'Words on a line of chords, such as “(hold)”: dropped 1 in 1',
     ])
     assert.deepEqual(written('G\nla\nA man walked in'), [
       '8 [G] la',
@@ -732,7 +732,7 @@ Amazing grace, how sweet the sound
       'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 8 in 1',
       NO_TIME,
       'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
-      'Section name "Verse": dropped 1 in 1',
+      'Section name “Verse”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
     ])
     assert.equal(score.parts[0]?.showTab, true)

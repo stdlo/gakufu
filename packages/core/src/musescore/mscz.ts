@@ -48,14 +48,14 @@ export function readMscz(archive: Uint8Array): {
       },
     })
   } catch (error) {
-    throw new Error('The .mscz file is damaged and can’t be unzipped', {
+    throw new Error('The .mscz file is damaged and can’t be unzipped.', {
       cause: error,
     })
   }
-  if (isTooLarge) throw new Error('The score in the .mscz file is too large')
+  if (isTooLarge) throw new Error('The score in the .mscz file is too large.')
   const { [STYLE_PATH]: style, ...scores } = files
   const [mscx] = Object.values(scores)
-  if (!mscx) throw new Error('The .mscz file has no score in it')
+  if (!mscx) throw new Error('The .mscz file has no score in it.')
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
   return style
     ? { mscx: decode(mscx), style: decode(style) }

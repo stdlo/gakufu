@@ -268,20 +268,20 @@ describe('.mxl files', () => {
     }
     assert.throws(() => readMxl(archive), {
       name: 'MusicXmlError',
-      message: 'The score in the .mxl archive is too large',
+      message: 'The score in the .mxl archive is too large.',
     })
   })
 
   test('that are no archive, or name no score, are refused', () => {
     assert.throws(() => readMxl(strToU8('not a zip')), {
       name: 'MusicXmlError',
-      message: 'The file is not a readable .mxl archive',
+      message: 'The file is not a readable .mxl archive.',
     })
     assert.throws(
       () => readMxl(zipSync({ 'score.xml': strToU8('<score-partwise/>') })),
       {
         name: 'MusicXmlError',
-        message: 'The .mxl archive has no META-INF/container.xml',
+        message: 'The .mxl archive has no META-INF/container.xml.',
       },
     )
   })

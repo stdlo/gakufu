@@ -67,7 +67,7 @@ export function readSheet(
       const again = marks.filter(({ kind }) => kind === 'again').length
       if (again > 0) {
         reporter.changed(
-          '"%" signs, written out as the measure before',
+          '“%” signs, written out as the measure before',
           at,
           again,
         )

@@ -23,7 +23,7 @@ export function checkStaffCount(staves: number): void {
   if (staves > MOST_STAVES) {
     throw new MusicXmlError(
       `A part of the file has ${staves} staves, more than any real score ` +
-        'has. The file may be damaged',
+        'has. The file may be damaged.',
     )
   }
 }
@@ -32,7 +32,7 @@ export function checkMeasureCount(parts: number, measures: number): void {
   if (parts > MOST_PARTS || parts * measures > MOST_MEASURES) {
     throw new MusicXmlError(
       `The score is too large to import: ${parts} parts of ${measures} ` +
-        'measures',
+        'measures.',
     )
   }
 }
@@ -41,7 +41,7 @@ export function checkMeasureLength(ticks: number, index: number): void {
   if (ticks > LONGEST_MEASURE) {
     throw new MusicXmlError(
       `Measure ${index + 1} of the file is longer than any real measure. ` +
-        'The file may be damaged',
+        'The file may be damaged.',
     )
   }
 }
@@ -51,7 +51,7 @@ export function checkTransposition(semitones: number): void {
     throw new MusicXmlError(
       `A part of the file sounds ${Math.abs(semitones)} semitones from ` +
         'where it is written, further than any real part. The file may be ' +
-        'damaged',
+        'damaged.',
     )
   }
 }
@@ -64,7 +64,7 @@ export class ScoreLength {
   add(ticks: number): void {
     this.#ticks += ticks
     if (this.#ticks > LONGEST_SCORE) {
-      throw new MusicXmlError('The score is too long to import')
+      throw new MusicXmlError('The score is too long to import.')
     }
   }
 }

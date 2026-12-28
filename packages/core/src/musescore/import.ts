@@ -40,7 +40,7 @@ export function importMuseScore(
   const root = parseXml(mscx)
   checkVersion(root)
   const score = child(root, 'Score')
-  if (!score) throw new Error('The MuseScore file has no score in it')
+  if (!score) throw new Error('The MuseScore file has no score in it.')
   const styles = style ? parseXml(style) : score
   const isConcertPitch =
     childText(child(styles, 'Style'), 'concertPitch') === '1'
@@ -55,18 +55,18 @@ export function importMuseScore(
 function checkVersion(root: XmlElement): void {
   const version = Number.parseInt(root.attributes['version'] ?? '', 10)
   if (root.name !== 'museScore' || Number.isNaN(version)) {
-    throw new Error('The file is not a MuseScore score')
+    throw new Error('The file is not a MuseScore score.')
   }
   if (version < OLDEST_VERSION) {
     throw new Error(
       `It was saved by MuseScore ${version}, which is too old to read here. ` +
-        'Open it in MuseScore 3 or 4, save it there, and open the saved file',
+        'Open it in MuseScore 3 or 4, save it there, and open the saved file.',
     )
   }
   if (version > NEWEST_VERSION) {
     throw new Error(
       `It was saved by MuseScore ${version}, which is too new to read here. ` +
-        'Export it from MuseScore as MusicXML, and open that',
+        'Export it from MuseScore as MusicXML, and open that.',
     )
   }
 }
@@ -87,7 +87,7 @@ function writeScore(
   const measureCount = parts
     .flatMap((part) => part.staves.map(({ measures }) => measures.length))
     .reduce((most, count) => Math.max(most, count), 0)
-  if (measureCount === 0) throw new Error('The MuseScore file has no measures')
+  if (measureCount === 0) throw new Error('The MuseScore file has no measures.')
   checkMeasureCount(parts.length, measureCount)
   return element('score-partwise', {}, [
     ...writeHeader(score),
