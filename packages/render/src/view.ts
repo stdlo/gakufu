@@ -282,7 +282,7 @@ export class ScoreView {
     system.element.replaceChildren()
     const renderer = new Renderer(system.element, Renderer.Backends.SVG)
     const { scale } = this.look
-    renderer.resize(this.root.clientWidth, system.plan.height * scale)
+    renderer.resize(this.width, system.plan.height * scale)
     const context = renderer.getContext()
     context.scale(scale, scale)
     system.geometry = drawSystem(context, this.score, system.plan, {

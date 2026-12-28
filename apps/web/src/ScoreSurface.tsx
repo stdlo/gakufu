@@ -31,6 +31,10 @@ type Point = { clientX: number; clientY: number }
 // A finger on the score, from when it comes down.
 type Touch = { x: number; y: number; isSelecting: boolean }
 
+// The narrowest a line is printed, in CSS pixels: what an A4 page has
+// between its margins.
+const PAPER_WIDTH = 700
+
 // How far, in CSS pixels, a finger goes sideways before it is selecting
 // notes and not tapping one.
 const DRAG_START = 10
@@ -150,17 +154,33 @@ export function ScoreSurface(props: {
     view.current = created
     const observer = new ResizeObserver(() => setWidth(root.clientWidth))
     observer.observe(root)
-    const beforePrint = () => created.drawAll()
-    window.addEventListener('beforeprint', beforePrint)
     return () => {
       observer.disconnect()
-      window.removeEventListener('beforeprint', beforePrint)
       created.destroy()
     }
   }, [])
 
   useLayoutEffect(() => {
     if (width > 0) view.current?.update(score, width, look)
+  }, [score, width, look])
+
+  // Every line is drawn for printing, and on a screen narrower than paper
+  // the lines are made as long as paper is wide.
+  useEffect(() => {
+    const layOut = (lineWidth: number) => {
+      if (width > 0) view.current?.update(score, lineWidth, look)
+    }
+    const beforePrint = () => {
+      layOut(Math.max(width, PAPER_WIDTH))
+      view.current?.drawAll()
+    }
+    const afterPrint = () => layOut(width)
+    window.addEventListener('beforeprint', beforePrint)
+    window.addEventListener('afterprint', afterPrint)
+    return () => {
+      window.removeEventListener('beforeprint', beforePrint)
+      window.removeEventListener('afterprint', afterPrint)
+    }
   }, [score, width, look])
 
   // A score opened by the library's "Export PDF" is printed once it has

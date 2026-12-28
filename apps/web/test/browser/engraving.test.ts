@@ -48,11 +48,11 @@ after(async () => {
   await server?.close()
 })
 
-// Opens a score in the app, in a window this wide, and reads the marks of
-// each system.
+// Opens a score in the app, in a window this wide and tall enough to have
+// every system drawn, and reads the marks of each.
 async function draw(score: Score, width = 1200): Promise<Mark[][]> {
   const context = await browser.newContext({
-    viewport: { width, height: 1000 },
+    viewport: { width, height: 10_000 },
   })
   const page = await context.newPage()
   await page.goto(server.resolvedUrls?.local[0] ?? '')
@@ -62,7 +62,10 @@ async function draw(score: Score, width = 1200): Promise<Mark[][]> {
     buffer: Buffer.from(scoreToFile(score)),
   })
   await page.locator('.systems svg').first().waitFor()
-  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+  await page
+    .locator('.system:not(:has(svg))')
+    .first()
+    .waitFor({ state: 'detached' })
   const systems: Mark[][] = []
   for (const svg of await page.locator('.systems svg').all()) {
     systems.push(await svg.evaluate(readMarks))

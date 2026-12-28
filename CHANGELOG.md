@@ -67,6 +67,7 @@
 - On a phone, a finger scrolls the score without writing notes on it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - On a phone, a score's menu and the command list stay open until something is chosen, and exported files can be saved.
+- A score printed from a phone fills the width of the paper.
 - Options and Transpose have a Close button, and a button that was just tapped shows whether it is on.
 - Options work in a browser that refuses to store them, until the page is closed.
 - The notice of a newer version can be put off with Later.
