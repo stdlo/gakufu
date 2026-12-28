@@ -16,7 +16,8 @@ import {
   type Voicing,
 } from './voicing.ts'
 
-const HIGHEST_FRET = 19
+// The last fret of an acoustic guitar, counted from the nut.
+export const HIGHEST_FRET = 19
 const FEWEST_STRINGS = 3
 
 // Chords with the same notes share their shapes, whatever their names:
@@ -213,6 +214,30 @@ export function guitarVoicings(chord: Chord, guitar: Guitar): Voicing[] {
       ? onRecord.toSorted((a, b) => position(a) - position(b))
       : voicingsWorkedOut(chord, guitar)
   return usualFirst(upTheNeck, chord)
+}
+
+// Frets that a text gives for a chord as a voicing of it, or undefined when
+// they are not that chord. Any note of a plain chord may be the lowest, since
+// players let a string ring under it. A chord of more notes than three may go
+// without some, but never its root.
+export function voicingAt(
+  frets: Shape['frets'],
+  chord: Chord,
+  guitar: Guitar,
+): Voicing | undefined {
+  const shape = { frets, fingers: frets.map(() => undefined) }
+  if (!hasOnlyNotesOf(shape, openStrings(guitar), chord)) return undefined
+  const voicing = toVoicing(shape, guitar, noteNames(chord))
+  const { notes, omits } = voicing
+  const root = semitoneOf(chord.root)
+  const bass = semitoneOf(chord.bass)
+  const lowest = Math.min(...notes.map(midiNumber))
+  const isWhole =
+    omits.length === 0 ||
+    (chord.tones.length > 3 && omits.every((tone) => semitoneOf(tone) !== root))
+  return isWhole && (bass === root || modulo(lowest, 12) === bass)
+    ? voicing
+    : undefined
 }
 
 // Every place on the neck that sounds a pitch, nearest the nut first.

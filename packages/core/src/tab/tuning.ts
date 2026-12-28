@@ -48,6 +48,19 @@ export function semitonesAboveStandard(open: number[]): number | undefined {
   return isMovedAlike ? moved : undefined
 }
 
+// How far a guitar sounds above the chords its player names. Over a capo, or
+// with every string tuned down alike, a chord has the name of the shape that
+// is held: a G over a capo at 2 is an A.
+export function semitonesAboveNames({
+  tuning,
+  capo,
+}: {
+  tuning: number[]
+  capo: number
+}): number {
+  return semitonesAboveStandard(tuning.map((open) => open + capo)) ?? capo
+}
+
 // How many semitones a string may be from its usual note.
 const FURTHEST = 9
 

@@ -1,13 +1,14 @@
 // The syllables of a line of words, and which chord stands on which.
 
+import type { Note } from '../model.ts'
 import { chordsInBracket } from '../tab/chordLine.ts'
 import type { Above, IsChordName } from '../tab/words.ts'
 
 export type Syllable = { text: string; hyphenAfter: boolean }
 
 // A place in the music for one thing sung or played: a syllable, a chord,
-// or a chord on its syllable.
-export type Slot = { chord?: string; syllable?: Syllable }
+// or a chord on its syllable, and what is strummed there.
+export type Slot = { chord?: string; syllable?: Syllable; strum?: Note[] }
 
 // A word is cut into syllables only where it is written with hyphens:
 // "A-ma-zing" is three, and "Amazing" is one.
@@ -36,17 +37,31 @@ export function slotsOfWords(line: string): Slot[] {
   return syllablesIn(line).map(({ value }) => ({ syllable: value }))
 }
 
+// This many spaces between a chord's name and the word after it say that it
+// is played before the word is sung. Fewer are a chord that is not lined up.
+const SPACES_BEFORE_SINGING = 3
+
 // Chords written over some words: each goes on the syllable its
-// column stands over, or on the next one when it stands over a space. A
-// second chord over one syllable, and a chord past the last word, has a
-// place of its own.
+// column stands over, or on the next one when it stands over a space close
+// to it. A chord well before the next word, a second chord over one syllable,
+// and a chord past the last word have a place of their own.
 export function slotsUnder(
   chords: Above<string>[],
   syllables: Placed[],
 ): Slot[] {
   const slots: Slot[] = []
   let next = 0
-  for (const { value: syllable, end } of syllables) {
+  for (const { value: syllable, column, end } of syllables) {
+    let chordBefore = chords[next]
+    while (
+      chordBefore &&
+      chordBefore.column + chordBefore.value.length + SPACES_BEFORE_SINGING <=
+        column
+    ) {
+      slots.push({ chord: chordBefore.value })
+      next += 1
+      chordBefore = chords[next]
+    }
     const first = next
     for (let chord = chords[next]; chord && chord.column < end;) {
       slots.push(

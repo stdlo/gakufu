@@ -16,6 +16,7 @@ import {
   timeIn,
   type IsChordName,
 } from '../tab/words.ts'
+import { isAboutShapes } from './shapes.ts'
 
 export type SheetLine = {
   // The name of the section the line starts, such as "Verse 1".
@@ -54,30 +55,6 @@ export function hasChord({ kind, chords }: SheetLine): boolean {
 }
 
 const REPEAT_COUNT = /(?<!\S)\(?(?:x\d{1,2}|\d{1,2}x)\)?(?!\S)/gi
-
-// The frets of a chord on six strings, "x" for one that is not played, as
-// "x02210" or "x-10-12-12-11-10".
-const SHAPE =
-  /(?<![^\s([:=])(?:[x\d]{6}|[x\d]{1,2}(?:[ ,-][x\d]{1,2}){5})(?![^\s)\],;])/gi
-
-// Whether a line tells of chords' shapes, with no chord on it that has none.
-// Six digits may be a number that is sung, so beside other words a shape has
-// an "x" in it.
-function isAboutShapes(text: string, isChordName: IsChordName): boolean {
-  const shapes = [...text.matchAll(SHAPE)]
-  if (shapes.length === 0) return false
-  const others = blanked(text, SHAPE)
-    .text.split(/[\s:=]+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word) && !/^m(aj|in)or$/i.test(word))
-  const names = others.filter(
-    (word) => chordsInBracket(word, isChordName).length > 0,
-  )
-  return (
-    names.length <= shapes.length &&
-    (names.length === others.length ||
-      shapes.some(([shape]) => /x/i.test(shape)))
-  )
-}
 
 const FACT_NAME =
   /^\s*(?:(?:standard )?tuning|chords(?: used)?|key|capo|time)\b/i

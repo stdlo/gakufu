@@ -2,9 +2,10 @@ import {
   holdsChordSheet,
   holdsTab,
   importGuitarText,
+  type ChordSheetOptions,
   type ImportReport,
 } from '@gakufu/core'
-import { chordTones } from '@gakufu/theory'
+import { chordShapes, chordTones } from '@gakufu/theory'
 import { useEffect, useRef, useState } from 'react'
 import { newId, saveScore } from './db.ts'
 
@@ -39,10 +40,19 @@ export function PasteTab(props: {
   const [problem, setProblem] = useState<string>()
   const title = useRef<HTMLInputElement>(null)
 
-  async function make(text: string, typedTitle: string) {
+  async function make(
+    text: string,
+    typedTitle: string,
+    options: ChordSheetOptions,
+  ) {
     setProblem(undefined)
     try {
-      const { score, report } = importGuitarText(text, newId(), chordTones)
+      const { score, report } = importGuitarText(
+        text,
+        newId(),
+        chordTones,
+        options,
+      )
       const titled = { ...score, title: typedTitle || score.title }
       if (!titled.title) {
         setProblem('The text gives no title. Type one above.')
@@ -63,7 +73,10 @@ export function PasteTab(props: {
       onSubmit={(event) => {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
-        void make(String(form.get('tab')), String(form.get('title')).trim())
+        void make(String(form.get('tab')), String(form.get('title')).trim(), {
+          shapes: form.get('chords') === 'strummed' ? chordShapes : undefined,
+          fillsPhrases: form.get('three') === 'four',
+        })
       }}
     >
       <p>
@@ -71,13 +84,14 @@ export function PasteTab(props: {
         for each string, with the frets on them; a chord sheet has its chord
         names on a line over the words, or in brackets among them. A text may
         have both. Neither says how long anything lasts, so the rhythm, and a
-        chord sheet’s measures, will be a guess for you to put right.
+        chord sheet’s measures, will be a guess for you to put right. A chord
+        written twice is played for two measures.
       </p>
       <label className="field">
         <span>Tab or chord sheet</span>
         <textarea
           name="tab"
-          rows={14}
+          rows={11}
           wrap="off"
           spellCheck={false}
           defaultValue={props.text}
@@ -87,6 +101,32 @@ export function PasteTab(props: {
         <span>Title</span>
         <input name="title" ref={title} placeholder="From the text" />
       </label>
+      <fieldset>
+        <legend>A chord sheet’s chords</legend>
+        <div className="segmented">
+          <label>
+            <input type="radio" name="chords" value="strummed" defaultChecked />
+            <span>Strummed</span>
+          </label>
+          <label>
+            <input type="radio" name="chords" value="names" />
+            <span>Names over rests</span>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>A line of three chords lasts</legend>
+        <div className="segmented">
+          <label>
+            <input type="radio" name="three" value="four" defaultChecked />
+            <span>Four measures</span>
+          </label>
+          <label>
+            <input type="radio" name="three" value="written" />
+            <span>As written</span>
+          </label>
+        </div>
+      </fieldset>
       {problem && (
         <p className="problem" role="alert">
           {problem}

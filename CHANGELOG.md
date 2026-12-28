@@ -10,7 +10,7 @@
 - Exporting a score as a MIDI file, with its repeats written out as they are played.
 - Opening a MIDI file as a score, with a report of how its notes were moved to fit the page and what was dropped.
 - Making a guitar score with tablature from a text tab pasted into the library, with a report of what was guessed, such as the rhythm, and what was left out.
-- Making a lead sheet from a chord sheet pasted into the library, words with chord names over them or in brackets among them: the chords and the words in measures, with rests where the melody goes, any tab among them as notes, and a report that says first that the measures and the rhythm are a guess.
+- Making a guitar score from a chord sheet pasted into the library, words with chord names over them or in brackets among them: each chord strummed in the shape the text gives or its usual one, with tablature and the words under it, or as names over rests for a melody to be written in, any tab among them as notes, and a report that says first that the measures and the rhythm are a guess.
 - Importing a PDF or a picture of sheet music through the import service, with the original page beside the score, the measures the engine was unsure of tinted, and keys to walk from one problem to the next.
 - Turning a PDF into a score on your own computer, with a script for Windows, Mac, Linux, or WSL that "Import PDF" links to.
 - Opening an `.mxl` file together with its `.omr` file shows the original pages beside the score, with the unsure measures tinted.
@@ -153,3 +153,5 @@
 - A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret.
 - `A` in Measures mode holds a measure's chord for one measure more, and `Shift+A` for one less.
+- A chord sheet's lines of three chords are played for four measures, the last chord held for two, which the import's report counts first and the panel can leave out.
+- Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.

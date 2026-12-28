@@ -1,2 +1,2 @@
 export { holdsTab, TabError } from './systems.ts'
-export { semitonesAboveStandard } from './tuning.ts'
+export { semitonesAboveNames, semitonesAboveStandard } from './tuning.ts'

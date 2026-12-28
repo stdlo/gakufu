@@ -26,6 +26,11 @@ export type ChordLine = {
 const LONGEST_NAME = 24
 const NO_CHORD = /^N\.?C\.?$/i
 
+// Whether a name says that no chord is played.
+export function isNoChord(name: string): boolean {
+  return NO_CHORD.test(name)
+}
+
 // A chord's name without what players write around it: brackets, a comma, an
 // asterisk for a note at the foot of the page, or an arrow for a strum. Its
 // bass is a capital, though many write "D/f#".
@@ -51,7 +56,7 @@ function readName(
 ): { name: string; isSure: boolean } | undefined {
   if (token.length > LONGEST_NAME) return undefined
   const name = withoutSigns(token)
-  if (NO_CHORD.test(name)) return { name, isSure: true }
+  if (isNoChord(name)) return { name, isSure: true }
   if (isChordName(name)) return { name, isSure: !/^[A-G]o$/.test(name) }
   if (!isWrittenAsChord(name)) return undefined
   return { name, isSure: /[\d#+°øΔ]/.test(name) }

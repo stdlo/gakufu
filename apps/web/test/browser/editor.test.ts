@@ -1964,12 +1964,14 @@ test('a tab pasted on the library page opens the panel with it, and other text d
 
 const CHORD_SHEET = [
   'Amazing Grace',
+  'Capo 2',
+  'G 320033',
   '',
   'G                    C       G',
   'Amazing grace, how sweet the sound',
 ].join('\n')
 
-test('a chord sheet pasted on the library page opens as a score with its chord symbols, its words, and its report', async () => {
+test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
   const { page, errors } = await openApp()
   await pasteOnPage(page, CHORD_SHEET)
   await page.getByText('Paste a tab, or words with chords over them.').waitFor()
@@ -1981,16 +1983,35 @@ test('a chord sheet pasted on the library page opens as a score with its chord s
   await page.locator('.systems svg').first().waitFor()
   const drawn = await page.locator('.systems text').allTextContents()
   assert.deepEqual(
+    drawn.filter((text) => /^[A-Za-z, ]+$/.test(text) && text.trim()),
+    ['G', 'Amazing grace, how', 'C', 'sweet the', 'G', 'sound', 'G'],
+  )
+  const frets = await page.locator('.systems .vf-tabnote').allTextContents()
+  assert.equal(frets.join(''), '32003332010320033320033')
+  assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
+  const report = page.getByLabel('Import report')
+  await report.locator('summary').click()
+  await report.getByText('which adds 1 and makes 4').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a chord sheet can open as chord names and words over rests, in as many measures as it has chords', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByText('Names over rests').click()
+  await page.getByText('As written').click()
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  const drawn = await page.locator('.systems text').allTextContents()
+  assert.deepEqual(
     drawn.filter((text) => /^[A-Za-z,]+$/.test(text)),
     ['G', 'Amazing', 'grace,', 'how', 'C', 'sweet', 'the', 'G', 'sound'],
   )
   assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
-  assert.match(
-    (await report.locator('li').first().textContent()) ?? '',
-    /^Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess/,
-  )
+  await report.getByText('rests stand where it would be').waitFor()
   assert.deepEqual(errors, [])
 })
 
