@@ -19,17 +19,10 @@ export type ModelFiles = {
   description: io.ModelJSON
   // its weights, the one file the description names,
   weights: ArrayBuffer
-  // and where the runtime's WebAssembly file is: its address in a
-  // browser, and its folder under Node.
+  // and the address of the runtime's WebAssembly file.
   runtime: string
 }
 
-// The runtime's builds, of which the one with SIMD is loaded.
-const RUNTIMES = [
-  'tfjs-backend-wasm.wasm',
-  'tfjs-backend-wasm-simd.wasm',
-  'tfjs-backend-wasm-threaded-simd.wasm',
-] as const
 // The model's names for what it gives: whether each note sounds, and
 // whether it starts.
 const OUTPUTS = ['Identity_1', 'Identity_2']
@@ -41,19 +34,14 @@ const OUTPUTS = ['Identity_1', 'Identity_2']
 export async function loadModel(files: ModelFiles): Promise<Hear> {
   env().set('WASM_HAS_SIMD_SUPPORT', true)
   env().set('WASM_HAS_MULTITHREAD_SUPPORT', false)
-  const { runtime } = files
-  setWasmPaths(
-    runtime.endsWith('.wasm')
-      ? {
-          [RUNTIMES[0]]: runtime,
-          [RUNTIMES[1]]: runtime,
-          [RUNTIMES[2]]: runtime,
-        }
-      : runtime,
-  )
+  const { description, weights, runtime } = files
+  setWasmPaths({
+    'tfjs-backend-wasm.wasm': runtime,
+    'tfjs-backend-wasm-simd.wasm': runtime,
+    'tfjs-backend-wasm-threaded-simd.wasm': runtime,
+  })
   await setBackend('wasm')
   await ready()
-  const { description, weights } = files
   const model = await loadGraphModel(
     io.fromMemory({
       modelTopology: description.modelTopology,

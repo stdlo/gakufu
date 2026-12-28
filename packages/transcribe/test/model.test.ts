@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname } from 'node:path'
 import { test } from 'node:test'
 import { likelihoodsOf, loadModel, notesOf } from '../src/index.ts'
 
@@ -22,7 +21,7 @@ async function readWav(url: URL): Promise<Float32Array> {
 
 test('the model finds the notes of eight seconds of guitar chords', async () => {
   const runtime = createRequire(import.meta.url).resolve(
-    '@tensorflow/tfjs-backend-wasm',
+    '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-simd.wasm',
   )
   const weights = await readFile(new URL('group1-shard1of1.bin', MODEL))
   const hear = await loadModel({
@@ -33,7 +32,7 @@ test('the model finds the notes of eight seconds of guitar chords', async () => 
       weights.byteOffset,
       weights.byteOffset + weights.byteLength,
     ),
-    runtime: `${dirname(runtime)}/`,
+    runtime,
   })
   const audio = await readWav(new URL('guitar-chords.wav', FIXTURES))
   const played: { midi: number; start: number }[] = JSON.parse(
