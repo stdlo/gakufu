@@ -34,8 +34,9 @@ export type ChordPanelProps = {
 
 const INSTRUMENTS: Instrument[] = ['guitar', 'piano', 'recorder']
 
-function titleOf({ chord, pitches, events, isPassage }: Reading): string {
-  if (chord) return chord.name
+function titleOf(reading: Reading): string {
+  const { chord, heldAs, pitches, events, isPassage } = reading
+  if (chord) return heldAs ?? chord.name
   const [note, ...others] = pitches
   if (note && others.length === 0) return pitchClassName(note) + note.octave
   // A passage is named in the order it is played.
@@ -139,6 +140,9 @@ export function ChordPanel(props: ChordPanelProps) {
           </div>
         )}
       </div>
+      {reading?.heldAs && reading.chord && (
+        <p>With this capo or tuning, it sounds as {reading.chord.name}.</p>
+      )}
       {!shown && <p>Select a note or a chord, or look one up.</p>}
       {shown && 'symbol' in shown && !isShowing && (
         <p role="status">“{shown.symbol}” is not a chord Gakufu knows.</p>

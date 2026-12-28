@@ -3,6 +3,8 @@ import {
   guitarPlaces,
   guitarVoicings,
   pitchClassName,
+  voicingAt,
+  type Chord,
   type Guitar,
   type Voicing,
 } from '@gakufu/theory'
@@ -19,8 +21,28 @@ type Props = {
   onInsert?: (notes: Note[], instrument: Instrument) => void
 }
 
-function voicingsOf({ chord, pitches }: Reading, guitar: Guitar): Voicing[] {
-  if (chord) return guitarVoicings(chord, guitar)
+// The chord's shapes, with the one the score has first.
+function chordVoicings(
+  chord: Chord,
+  frets: Reading['frets'],
+  guitar: Guitar,
+): Voicing[] {
+  const voicings = guitarVoicings(chord, guitar)
+  const written = frets && voicingAt(frets, chord, guitar)
+  if (!written) return voicings
+  const isWritten = (voicing: Voicing) =>
+    fretsText(voicing) === fretsText(written)
+  return [
+    voicings.find(isWritten) ?? written,
+    ...voicings.filter((voicing) => !isWritten(voicing)),
+  ]
+}
+
+function voicingsOf(
+  { chord, frets, pitches }: Reading,
+  guitar: Guitar,
+): Voicing[] {
+  if (chord) return chordVoicings(chord, frets, guitar)
   const [note, ...others] = pitches
   return note && others.length === 0 ? guitarPlaces(note, guitar) : []
 }
@@ -67,7 +89,7 @@ export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
       <ul>
         {voicings.map((voicing) => {
           const frets = fretsText(voicing)
-          const name = `${reading.chord?.name ?? 'the note'}, frets ${frets}`
+          const name = `${reading.heldAs ?? reading.chord?.name ?? 'the note'}, frets ${frets}`
           return (
             <Playable
               key={frets}

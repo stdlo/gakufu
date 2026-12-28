@@ -1992,6 +1992,23 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
   await report.getByText('which adds 1 and makes 4').waitFor()
+
+  // The panel names the chord as the sheet does, with the sheet's shape first.
+  const fingering = page.getByRole('button', { name: 'Fingering' })
+  if ((await fingering.getAttribute('aria-pressed')) !== 'true') {
+    await fingering.click()
+  }
+  const panel = page.getByRole('complementary', { name: 'Fingering' })
+  await panel.getByRole('heading', { name: 'G', exact: true }).waitFor()
+  await panel.getByText('it sounds as A.').waitFor()
+  const [first] = await panel
+    .getByRole('region', { name: 'Guitar' })
+    .getByRole('button', { name: /^Play / })
+    .all()
+  assert.match(
+    (await first?.getAttribute('aria-label')) ?? '',
+    /^Play G, frets 3 2 0 0 3 3/,
+  )
   assert.deepEqual(errors, [])
 })
 

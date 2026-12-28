@@ -13,27 +13,39 @@ import {
 import {
   chordInterval,
   lowToHigh,
+  namesShape,
   nameChords,
   parseChord,
+  soundingChord,
   transposeChord,
   type Chord,
+  type Guitar,
+  type Shape,
 } from '@gakufu/theory'
 
 // The notes of one event. One from the score has the clef of its staff
 // and the measure it is in.
 export type ShownEvent = { notes: Note[]; clef?: Clef; measure?: number }
 
+// A chord symbol of the score, which on a guitar part stands over notes of that
+// guitar.
+export type ScoreSymbol = { symbol: string; notes?: Note[]; guitar?: Guitar }
+
 // A chord symbol's text, or events selected or sounding. Events that
 // follow one another are a passage; any others are taken together, as
 // one chord or one note.
-export type Shown =
-  | { symbol: string }
-  | { events: ShownEvent[]; isPassage?: boolean }
+export type Shown = ScoreSymbol | { events: ShownEvent[]; isPassage?: boolean }
 
 export type Reading = {
   // Every name that fits, best first. A symbol has the one it says.
   names: Chord[]
   chord: Chord | undefined
+  // The name of the shape held for the chord, where a capo or a tuning makes
+  // it sound as another.
+  heldAs?: string
+  // The fret of each string for the notes a chord symbol stands over, the
+  // lowest string first.
+  frets?: Shape['frets']
   // The notes as they sound, low to high; none for a symbol.
   pitches: Pitch[]
   // The same notes event by event, in the score's order.
@@ -42,6 +54,42 @@ export type Reading = {
 }
 
 const NO_SHARPS_OR_FLATS: KeySignature = { fifths: 0, mode: 'major' }
+
+// The frets of a strum's notes, or undefined for notes that are no chord held
+// on a guitar.
+function fretsOf({
+  notes = [],
+  guitar,
+}: ScoreSymbol): Shape['frets'] | undefined {
+  const isHeld =
+    notes.length > 1 &&
+    notes.every(
+      ({ string, fret }) => string !== undefined && fret !== undefined,
+    )
+  return isHeld
+    ? guitar?.tuning.map(
+        (_, index, { length }) =>
+          notes.find(({ string }) => string === length - index)?.fret,
+      )
+    : undefined
+}
+
+function readSymbol(shown: ScoreSymbol, semitones: number): Reading {
+  const { symbol, notes = [], guitar } = shown
+  const named = parseChord(symbol)
+  const isShape = named && guitar && namesShape(named, notes, guitar)
+  const sounding = isShape ? soundingChord(named, guitar) : named
+  const chord = sounding && transposeChord(sounding, semitones)
+  return {
+    names: chord ? [chord] : [],
+    chord,
+    heldAs: isShape ? transposeChord(named, semitones).name : undefined,
+    frets: semitones === 0 ? fretsOf(shown) : undefined,
+    pitches: [],
+    events: [],
+    isPassage: false,
+  }
+}
 
 function readPitches(pitches: Pitch[]): Pitch[] {
   const bySound = new Map(pitches.map((pitch) => [midiNumber(pitch), pitch]))
@@ -53,17 +101,7 @@ export function readShown(
   picked: number,
   semitones: number,
 ): Reading {
-  if ('symbol' in shown) {
-    const chord = parseChord(shown.symbol)
-    const names = chord ? [transposeChord(chord, semitones)] : []
-    return {
-      names,
-      chord: names[0],
-      pitches: [],
-      events: [],
-      isPassage: false,
-    }
-  }
+  if ('symbol' in shown) return readSymbol(shown, semitones)
   const written = readPitches(shown.events.flatMap((event) => event.notes))
   const names = nameChords(written)
   const chord = names[picked] ?? names[0]

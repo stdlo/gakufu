@@ -8,7 +8,12 @@ import {
   unevenMeasures,
   type Score,
 } from '@gakufu/core'
-import { chordShapes, chordTones } from '../src/index.ts'
+import {
+  chordShapes,
+  chordTones,
+  parseChord,
+  namesShape,
+} from '../src/index.ts'
 
 function read(text: string) {
   return importGuitarText(text, 'score', chordTones)
@@ -675,4 +680,16 @@ describe('chords strummed', () => {
     const { score } = strummed(...tab, '', '[Verse]', 'G', 'Over')
     assert.deepEqual(measuresOf(score).slice(1), [`8 [G] ${G} Over`])
   })
+})
+
+test('a symbol over a capo is the name of the shape held, unless its notes are the chord it names', () => {
+  const guitar = { tuning: [40, 45, 50, 55, 59, 64], capo: 2 }
+  const chord = parseChord('G')
+  assert.ok(chord)
+  const naturals = (...steps: ('A' | 'B' | 'D' | 'E' | 'G')[]) =>
+    steps.map((step) => ({ step, alter: 0 as const, octave: 4 }))
+  assert.equal(namesShape(chord, [], guitar), true)
+  assert.equal(namesShape(chord, naturals('A', 'E'), guitar), true)
+  assert.equal(namesShape(chord, naturals('G', 'B', 'D'), guitar), false)
+  assert.equal(namesShape(chord, [], { ...guitar, capo: 0 }), false)
 })

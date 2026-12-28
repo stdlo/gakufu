@@ -90,20 +90,6 @@ export function SidePanel() {
       })),
     [score, selection, mode, sounding],
   )
-  const shown = useMemo((): Shown | undefined => {
-    // A chord symbol is shown for the one event it stands on.
-    const only = !sounding && groups.length === 1 ? selection?.head : undefined
-    const symbol = only && eventAt(score, only).chordSymbol
-    if (symbol) return { symbol }
-    // Notes sounding together are a chord; ones selected one after
-    // another are a passage.
-    const events = (sounding ? groups : withoutTiedOn(groups)).filter(
-      (group) => group.notes.length > 0,
-    )
-    if (events.length === 0) return undefined
-    return { events, isPassage: !sounding && events.length > 1 }
-  }, [score, selection, sounding, groups])
-
   // The guitar and the recorder fingered are the ones the shown notes
   // are written for, or else the score's first of each.
   const shownPart = score.parts[groups[0]?.part ?? 0]
@@ -119,6 +105,23 @@ export function SidePanel() {
     }),
     [guitarPart],
   )
+  const shown = useMemo((): Shown | undefined => {
+    // A chord symbol is shown for the one event it stands on.
+    const only = !sounding && groups.length === 1 ? selection?.head : undefined
+    if (only) {
+      const { chordSymbol: symbol, notes } = eventAt(score, only)
+      const isGuitars = only.part === guitarIndex
+      if (symbol) return isGuitars ? { symbol, notes, guitar } : { symbol }
+    }
+    // Notes sounding together are a chord; ones selected one after
+    // another are a passage.
+    const events = (sounding ? groups : withoutTiedOn(groups)).filter(
+      (group) => group.notes.length > 0,
+    )
+    if (events.length === 0) return undefined
+    return { events, isPassage: !sounding && events.length > 1 }
+  }, [score, selection, sounding, groups, guitar, guitarIndex])
+
   const recorder =
     shownPart?.recorder ??
     score.parts.find((part) => part.recorder)?.recorder ??
