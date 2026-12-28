@@ -4,5 +4,5 @@
   "singleQuote": true,
   "semi": false,
   "trailingComma": "all",
-  "ignorePatterns": ["**/*.md", "fixtures/**"]
+  "ignorePatterns": ["**/*.md", "fixtures/**", "packages/transcribe/model/**"]
 }

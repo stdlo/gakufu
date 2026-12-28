@@ -251,16 +251,18 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 ## Layout
 
-- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore, text tab, and chord sheet import, the notes a score sounds, what was played to a click written as notes, the pitch tracker that hears one line in sound, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
+- `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore, text tab, and chord sheet import, the notes a score sounds, what was played to a click written as notes, the pitch tracker that hears one line in sound, the rules that make a take of what a transcriber heard, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
 - `packages/render` draws a score with VexFlow, one SVG to a system, and says where each note is on the page. It redraws only the systems whose measures changed.
 - `packages/playback` plays a performance from `packages/core` through the Web Audio API, and the click a take is played to, on the same audio clock.
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
+- `packages/transcribe` hears the notes of a recording with Basic Pitch, Spotify's model for chords and several notes at once, on TensorFlow.js in WebAssembly: it brings the sound to the model's sample rate, takes it through the model two seconds at a time, and makes notes of what the model gives, each with how sure the model was. The model's two files are in its `model` folder with their licence. It runs under Node as it does in a browser, and its tests run the model on a recording.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
 - `packages/omr-file` reads Audiveris's project files: the page images, and where each measure is on them.
 - `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands and their keys, joined from a file for each kind, which the keyboard, the command list, the key hints, and the tables above are all read from by `src/lookup.ts` and `src/keys.ts`.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
+- `fixtures/audio` holds a recording of guitar chords with the notes played in it, which the model is tested on, with its source and licence.
 - `fixtures/musescore` holds MuseScore files and MuseScore's own MusicXML export of each, which must import as the same score. Its README says where each is from; `tools/verify/musescore.sh` makes them again.
 - `fixtures/expected` holds what MuseScore, music21, and Verovio make of the same scores, which the tests compare Gakufu's reading, playing, transposing, drawing, and chord names with. Its README says where Gakufu differs on purpose and what does not agree yet; `tools/verify` makes it again.
 
