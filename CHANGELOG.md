@@ -132,3 +132,4 @@
 - `T` on either of two tied notes takes the tie off, and `S` on a note under a slur takes the slur off, where a slur could be left with one end. A slur drawn over another takes its place.
 - Chord symbols stand clear of the beams and stems under them.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
+- Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.

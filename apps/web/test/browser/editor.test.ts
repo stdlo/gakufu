@@ -2162,10 +2162,14 @@ declare global {
       plug: (name: string, isInUse?: boolean) => void
       // The microphone: lets the page have it, when the browser is still
       // asking the owner; plays a tone in the room between two times on the
-      // page's audio clock; the sound opened for the page; and the name of
-      // the speakers the system plays through.
+      // page's audio clock, blown or struck; the sound opened for the page;
+      // and the name of the speakers the system plays through.
       allow: () => void
       play: (hertz: number, from: number, to: number) => void
+      strike: (hertz: number, from: number, to: number) => void
+      // Keeps a recorded take from being transcribed, so that it stays as
+      // it is while it would be.
+      holdsTranscribing: boolean
       tracks: MediaStreamTrack[]
       speakers: string
     }
@@ -2204,6 +2208,8 @@ function midiKeyboard(): void {
     plug: (name, isInUse) => inputs.set(name, keyboard(name, isInUse)),
     allow: () => undefined,
     play: () => undefined,
+    strike: () => undefined,
+    holdsTranscribing: false,
     tracks: [],
     speakers: '',
     send(bytes, time) {
@@ -2825,10 +2831,48 @@ function microphoneByTheSpeakers(): void {
       tone.start(from)
       tone.stop(to)
     },
+    strike(hertz, from, to) {
+      const { audio } = standIn
+      const room = audio && rooms.get(audio)
+      if (!room) return
+      // A struck string: three harmonics, the higher ones weaker and
+      // sooner gone.
+      for (const [harmonic, level] of [
+        [1, 0.2],
+        [2, 0.035],
+        [3, 0.013],
+      ] as const) {
+        const tone = new OscillatorNode(audio, { frequency: hertz * harmonic })
+        const string = new GainNode(audio, { gain: 0 })
+        string.gain.setValueAtTime(0, from)
+        string.gain.linearRampToValueAtTime(level, from + 0.005)
+        string.gain.setTargetAtTime(0, from + 0.005, 1 / harmonic)
+        string.gain.setValueAtTime(
+          level * Math.exp(-(to - from) * harmonic),
+          to - 0.02,
+        )
+        string.gain.linearRampToValueAtTime(0, to)
+        tone.connect(string).connect(room)
+        tone.start(from)
+        tone.stop(to)
+      }
+    },
     tracks: [],
     speakers: 'Desk speakers',
+    holdsTranscribing: false,
   }
   window.standIn = standIn
+  const post: (
+    this: Worker,
+    message: unknown,
+    transfer: Transferable[],
+  ) => void = Worker.prototype.postMessage
+  Object.defineProperty(Worker.prototype, 'postMessage', {
+    value(this: Worker, message: { kind?: string }, transfer: Transferable[]) {
+      const isHeld = standIn.holdsTranscribing && message.kind === 'transcribe'
+      if (!isHeld) post.call(this, message, transfer)
+    },
+  })
   window.AudioContext = class extends AudioContext {
     constructor(options?: AudioContextOptions) {
       super(options)
@@ -3044,6 +3088,186 @@ test('a line played into the microphone is written at its pitches, a note tongue
     ['A5', 'quarter'],
     ['A5', 'half'],
   ])
+  assert.deepEqual(errors, [])
+})
+
+// The notes of each staff's measures, with their lengths.
+function staffMeasures(score: Score) {
+  return score.parts[0]?.staves.map((staff) =>
+    staff.measures.map((measure) =>
+      measure.voices[0]?.events.map((event) => [
+        event.notes.map((note) => `${note.step}${note.octave}`).join('+'),
+        event.duration.base,
+      ]),
+    ),
+  )
+}
+
+async function newPianoScore(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Instrument').selectOption('piano')
+  await page.getByLabel('Measures').fill('2')
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems svg').first().waitFor()
+}
+
+// Starts a recorded take at 120 on both staves of a piano, with the click
+// silent after the count, and plays two measures into the microphone:
+// C4 and E4 together, G4, A4, then D4 and F4 together, and B3.
+async function recordTwoMeasures(page: Page): Promise<void> {
+  await page.evaluate(() => window.standIn.allow())
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('recording')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
+  await page.getByText('Click while playing, after the count').click()
+  await page.getByText('Both, split at middle C').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  // Four clicks measure the delay, and the fifth starts the count.
+  await page.waitForFunction(() => window.standIn.clicks.length >= 5)
+  await page.evaluate(() => {
+    const { clicks, strike } = window.standIn
+    const downbeat = (clicks[4]?.time ?? 0) + 2
+    const notes = [
+      [261.63, 0, 1],
+      [329.63, 0, 1],
+      [392, 1, 1.5],
+      [440, 1.5, 2],
+      [293.66, 2, 3],
+      [349.23, 2, 3],
+      [246.94, 3, 4],
+    ] as const
+    for (const [hertz, from, to] of notes) {
+      strike(hertz, downbeat + from, downbeat + to - 0.04)
+    }
+  })
+  await page.getByText('Recording. Stop').waitFor()
+}
+
+const EMPTY_MEASURE = [['', 'whole']]
+
+test('a passage recorded from the microphone is written with its chords on both staves, as one step for Undo', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Recorded')
+  await recordTwoMeasures(page)
+  await page.waitForTimeout(4500)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(staffMeasures(await savedScore(page, 'Recorded')), [
+    [
+      [
+        ['C4+E4', 'half'],
+        ['G4', 'quarter'],
+        ['A4', 'quarter'],
+      ],
+      [
+        ['D4+F4', 'half'],
+        ['', 'half'],
+      ],
+    ],
+    [
+      EMPTY_MEASURE,
+      [
+        ['', 'half'],
+        ['B3', 'half'],
+      ],
+    ],
+  ])
+  assert.equal(
+    await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+    'ended',
+  )
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(staffMeasures(await savedScore(page, 'Recorded')), [
+    [EMPTY_MEASURE, EMPTY_MEASURE],
+    [EMPTY_MEASURE, EMPTY_MEASURE],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+const EMPTY_STAVES = [
+  [EMPTY_MEASURE, EMPTY_MEASURE],
+  [EMPTY_MEASURE, EMPTY_MEASURE],
+]
+
+// The ways to drop a recorded take, each leaving the page where a take
+// that went on would be seen.
+const WAYS_TO_DROP = WAYS_OUT.filter(([way]) => way !== 'Stop').concat([
+  ['Cancel', (page) => page.getByRole('button', { name: 'Cancel' }).click()],
+])
+
+for (const [way, leave] of WAYS_TO_DROP.filter(([way]) => way !== 'Escape')) {
+  test(`${way} while a take is recorded drops it: nothing is written, and the microphone is let go`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newPianoScore(page, 'Dropped')
+    await recordTwoMeasures(page)
+    await page.waitForTimeout(1500)
+    await leave(page)
+    // The recording would have been written by now.
+    await page.waitForTimeout(1500)
+    assert.equal(
+      await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+      'ended',
+    )
+    assert.equal(await page.locator('.playhead').isVisible(), false)
+    assert.deepEqual(
+      staffMeasures(await savedScore(page, 'Dropped')),
+      EMPTY_STAVES,
+    )
+    assert.deepEqual(errors, [])
+  })
+}
+
+for (const [way, leave] of WAYS_TO_DROP) {
+  test(`${way} while a recorded take is written down drops it, with the microphone let go already`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newPianoScore(page, 'Dropped')
+    await recordTwoMeasures(page)
+    await page.evaluate(() => {
+      window.standIn.holdsTranscribing = true
+    })
+    await page.waitForTimeout(1500)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await page.getByText('Writing down what was recorded').waitFor()
+    await page.getByRole('progressbar').waitFor()
+    assert.equal(
+      await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+      'ended',
+    )
+    // Only Cancel is left to press, and the score is not to be changed.
+    assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
+    await page.keyboard.press('Delete')
+    await page.getByText('Playing in: press Stop, or Esc').waitFor()
+    await leave(page)
+    await page.waitForTimeout(700)
+    assert.deepEqual(
+      staffMeasures(await savedScore(page, 'Dropped')),
+      EMPTY_STAVES,
+    )
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('the panel says what a recorded take is for, what to expect of it, and where the recording goes', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Words')
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption({
+    label: 'Microphone, chords (slower)',
+  })
+  for (const words of [
+    'For chords and two hands, on a piano or a guitar.',
+    'about one note in ten is missing, and about one in thirteen was never played',
+    'A measure with a note it was unsure of is tinted until you change it or pass it with Enter.',
+    'Slow, steady playing to the click reads best.',
+    'Wear headphones for the click, or turn it off after the count',
+    'The first time, about 1 MB is fetched for this, and kept for use with no network.',
+    'Nothing recorded leaves this page, and the recording is dropped as soon as its notes are written.',
+  ]) {
+    await page.locator('#play-in').getByText(words).waitFor()
+  }
+  // Choosing it asks the browser for nothing, and starts no transcriber.
+  assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
   assert.deepEqual(errors, [])
 })
 

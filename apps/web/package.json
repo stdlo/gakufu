@@ -16,6 +16,7 @@
     "@gakufu/playback": "workspace:*",
     "@gakufu/render": "workspace:*",
     "@gakufu/theory": "workspace:*",
+    "@gakufu/transcribe": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

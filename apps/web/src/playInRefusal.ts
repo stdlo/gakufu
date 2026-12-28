@@ -1,4 +1,8 @@
-// Why playing in could not start, or has ended, in plain words.
+// Why playing in could not start, or has ended, and what is said during
+// a take, in plain words.
+
+// What anything that would change the score is told during a take.
+export const TAKING = 'Playing in: press Stop, or Esc, to end the take.'
 
 // Playing in that can't go on, with a message for the owner.
 export class PlayInRefused extends Error {}
@@ -24,6 +28,12 @@ export const MICROPHONE_GONE =
 export const NOT_HEARD =
   'The microphone didn’t hear the clicks, as with headphones on, so the ' +
   'notes are timed by how late the browser says its own sound is.'
+
+export const NOTHING_HEARD =
+  'No notes were heard in the recording, so nothing was written.'
+export const RECORDED_LONG_ENOUGH =
+  'A recording ends after five minutes. What was played until then is ' +
+  'written.'
 
 export function notHeard(names: string[]): string {
   return (

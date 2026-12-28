@@ -1,31 +1,18 @@
 // Playing music in: a take played to a click from a MIDI instrument or a
-// microphone, and notes written one at a time from a MIDI instrument.
+// microphone, written as it is played or recorded and written afterwards,
+// and notes written one at a time from a MIDI instrument.
 
 import {
   attackOf,
   hearingRange,
   LineTracker,
-  takeBars,
-  takeClick,
-  takePlace,
-  ticksPerSecond,
-  type Cursor,
   type PlayedNote,
   type TakeGrid,
 } from '@gakufu/core'
-import { audioOutput, Click } from '@gakufu/playback'
+import { audioOutput } from '@gakufu/playback'
 import { refuseWhileViewing, toggleNotes } from './editor.ts'
 import { playNote } from './entry.ts'
-import {
-  assumeDelay,
-  delayOf,
-  forgetDelays,
-  hasMicrophone,
-  keepDelay,
-  lastMeasured,
-  measureDelay,
-  openMicrophone,
-} from './microphone.ts'
+import { forgetDelays, hasMicrophone, openMicrophone } from './microphone.ts'
 import {
   hasMidi,
   knownInstruments,
@@ -42,17 +29,26 @@ import {
   NO_INSTRUMENT,
   NO_MICROPHONE,
   NO_MIDI,
-  NOT_HEARD,
   notHeard,
   PlayInRefused,
   reasonFor,
+  TAKING,
 } from './playInRefusal.ts'
-import { setPlayIn } from './playInState.ts'
-import { getEditor, holdEditor, setEditor, update } from './store.ts'
-import { takeStart, withTake, type TakeOf } from './take.ts'
+import { isHearing, setPlayIn } from './playInState.ts'
+import {
+  countIn,
+  delayThrough,
+  ended,
+  SHOW_MILLISECONDS,
+  showTake,
+} from './playInTake.ts'
+import { takeFromRecording } from './recordedTake.ts'
+import { getEditor, holdEditor, update } from './store.ts'
+import { takeStart, type TakeOf } from './take.ts'
 
 export type PlayInChoices = {
-  // 'microphone', or a MIDI instrument's id, or '' for every MIDI
+  // 'microphone' for one line as it is played, 'recording' for chords
+  // from a recording, or a MIDI instrument's id, or '' for every MIDI
   // instrument connected.
   source: string
   // To a click, or one note at a time with no click.
@@ -64,32 +60,27 @@ export type PlayInChoices = {
   countIn: number
   // Whether the click goes on after the count.
   clickThrough: boolean
-  // Whether a MIDI take is split between a piano's two staves.
+  // Whether a take with chords is split between a piano's two staves.
   hands: 'staff' | 'hands'
 }
 
 export const MICROPHONE = 'microphone'
-// What anything that would change the score is told during a take.
-export const TAKING = 'Playing in: press Stop, or Esc, to end the take.'
+export const RECORDING = 'recording'
 
-// How often the notes played so far are written into the score.
-const SHOW_MILLISECONDS = 250
 // In steps, a key struck this long after the last one starts a new chord
 // even with a key still down, since the message of a key let go can be
 // lost.
 const CHORD_MILLISECONDS = 2000
 
 // What is running, from Start being pressed until it ends. Aborting it ends
-// it and lets go of all it opened: the microphone, the instrument, and the
-// click. A take is written as it ends, unless its score has been closed.
+// it and lets go of all it opened: the microphone, the instrument, the
+// click, and the transcriber. A take written as it is played is kept as
+// it ends, unless its score has been closed; a recording is dropped.
 let running: AbortController | undefined
+// The recording of a take that is recorded. Aborting it ends the
+// recording, and the take goes on to be transcribed and written.
+let recording: AbortController | undefined
 const SCORE_CLOSED = 'The score was closed'
-let playhead: (() => Cursor | undefined) | undefined
-
-// Where a take being played is in the score now.
-export function takePlayhead(): Cursor | undefined {
-  return playhead?.()
-}
 
 // Lists the MIDI instruments when that takes no question to the owner.
 export async function findInstruments(): Promise<void> {
@@ -104,8 +95,16 @@ export function forgetDelay(): void {
 }
 
 // Ends a take or step entry, or keeps one that is starting from starting.
-// A take's notes stay written.
+// A take's notes stay written, and a recording goes on to be transcribed
+// and written; one that is being transcribed is dropped.
 export function stopPlayIn(): void {
+  if (recording && isHearing()) recording.abort()
+  else running?.abort()
+}
+
+// Ends what is running at once. What is written stays; a recording, or
+// one being transcribed, is dropped with nothing written.
+export function cancelPlayIn(): void {
   running?.abort()
 }
 
@@ -114,13 +113,6 @@ export function stopPlayIn(): void {
 export function dropPlayIn(): void {
   running?.abort(SCORE_CLOSED)
   setPlayIn({ message: undefined })
-}
-
-function ended(signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) resolve()
-    signal.addEventListener('abort', () => resolve(), { once: true })
-  })
 }
 
 // Starts what the panel has chosen, and settles when it has ended. It is
@@ -132,7 +124,8 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
     update(refuseWhileViewing)
     return
   }
-  const isMicrophone = choices.source === MICROPHONE
+  const isMicrophone =
+    choices.source === MICROPHONE || choices.source === RECORDING
   if (!isMicrophone && !hasMidi()) {
     setPlayIn({ message: NO_MIDI })
     return
@@ -158,6 +151,7 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   } finally {
     controller.abort()
     running = undefined
+    recording = undefined
     holdEditor(undefined)
     // What a refused edit was told is no longer so.
     if (signal.reason !== SCORE_CLOSED && getEditor().notice === TAKING) {
@@ -169,6 +163,13 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
 
 function begin(choices: PlayInChoices, signal: AbortSignal): Promise<void> {
   if (choices.source === MICROPHONE) return takeFromMicrophone(choices, signal)
+  if (choices.source === RECORDING) {
+    recording = new AbortController()
+    // Once it is written, the take is over.
+    return takeFromRecording(choices, signal, recording).then(() =>
+      running?.abort(),
+    )
+  }
   return choices.way === 'steps'
     ? writeInSteps(choices, signal)
     : takeFromMidi(choices, signal)
@@ -276,20 +277,7 @@ async function takeFromMicrophone(
     stopPlayIn()
   }
   const microphone = await openMicrophone(context, gone, signal)
-  const { devices } = microphone
-  if (delayOf(devices) === undefined) {
-    setPlayIn({ phase: 'measuring' })
-    const measured = await measureDelay(context, microphone, signal)
-    if (measured === undefined) {
-      // A browser without that figure is taken to be on time.
-      assumeDelay(devices, context.outputLatency ?? 0)
-      setPlayIn({ message: NOT_HEARD })
-    } else {
-      keepDelay(devices, measured)
-      setPlayIn({ delayMeasured: lastMeasured() })
-    }
-  }
-  const late = delayOf(devices) ?? 0
+  const late = await delayThrough(context, microphone, signal)
   const tracker = new LineTracker({
     sampleRate: context.sampleRate,
     ...hearingRange(part),
@@ -316,9 +304,8 @@ async function takeFromMicrophone(
 type Ear = { takeOf: TakeOf; notes: (now: number) => PlayedNote[] }
 
 // Counts in, then writes what the ear hears into the score as it is
-// played, from the editor as it was at the start, so the whole take is
-// one change. It settles once the take runs, which it does until the
-// signal is aborted.
+// played. It settles once the take runs, which it does until the signal
+// is aborted.
 async function runTake(
   choices: PlayInChoices,
   ear: Ear,
@@ -326,44 +313,19 @@ async function runTake(
 ): Promise<void> {
   const { context } = audioOutput()
   const base = getEditor()
-  const at = takeStart(base)
-  const { tempo, grid, clickThrough } = choices
-  const { start, between } = takeClick(base.score, at.measure, choices)
-  const click = new Click()
-  const downbeat = await click.start(
-    (from, to) =>
-      between(from, to).filter(({ time }) => clickThrough || time < 0),
-    start,
-    signal,
-  )
+  const { tempo, grid } = choices
+  const downbeat = await countIn(choices, base, 'playing', signal)
   const write = () => {
     const notes = ear.notes(context.currentTime).map((note) => ({
       midi: note.midi,
       start: note.start - downbeat,
       end: note.end - downbeat,
     }))
-    const taken = withTake(base, { notes, tempo, grid }, ear.takeOf)
-    // What a refused edit was told stays for as long as the take.
-    const isTold = getEditor().notice === TAKING
-    setEditor(isTold ? { ...taken, notice: TAKING } : taken)
+    showTake(base, { notes, tempo, grid }, ear.takeOf)
   }
-  const timer = setInterval(() => {
-    setPlayIn({ phase: (click.time ?? 0) < 0 ? 'counting' : 'playing' })
-    write()
-  }, SHOW_MILLISECONDS)
-  setPlayIn({ phase: 'counting' })
-  playhead = () => {
-    const tick = Math.max(0, click.time ?? 0) * ticksPerSecond(tempo)
-    const bars = takeBars(base.score, at.measure, tick + 1)
-    const place = takePlace(bars, tick)
-    const measure = at.measure + place.measure
-    return measure < getEditor().score.measures.length
-      ? { ...at, measure, tick: place.tick }
-      : undefined
-  }
+  const timer = setInterval(write, SHOW_MILLISECONDS)
   signal.addEventListener('abort', () => {
     clearInterval(timer)
-    playhead = undefined
     if (signal.reason !== SCORE_CLOSED) write()
   })
 }

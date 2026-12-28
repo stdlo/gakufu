@@ -8,14 +8,16 @@ import {
 } from '@gakufu/core'
 import { useState } from 'react'
 import {
+  cancelPlayIn,
   findInstruments,
   forgetDelay,
   MICROPHONE,
+  RECORDING,
   startPlayIn,
   stopPlayIn,
-  TAKING,
   type PlayInChoices,
 } from './playIn.ts'
+import { TAKING } from './playInRefusal.ts'
 import { usePlayIn } from './playInState.ts'
 import { Popover } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
@@ -30,10 +32,14 @@ const GRID_NAMES: Record<TakeGrid, string> = {
 
 const STATUS: Record<string, string> = {
   starting: 'Starting…',
+  fetching: 'Getting what hears chords ready…',
   measuring:
     'Measuring how late the microphone hears the speakers: four clicks.',
   counting: 'Counting in…',
   playing: TAKING,
+  recording:
+    'Recording. Stop, or Esc, ends it and writes it down. Cancel drops it.',
+  transcribing: 'Writing down what was recorded. Cancel, or Esc, drops it.',
   steps: 'Each key writes a note. Press Stop, or Esc, to end.',
 }
 
@@ -76,10 +82,11 @@ function Segments<Choice extends string | number>(props: {
 
 // Playing music in, from a MIDI instrument or a microphone. It opens
 // from the editing bar as a popover that stays while a take is played,
-// showing only its Stop then. The browser is asked for the instrument or
+// showing only its Stop then, and for a recorded take its Cancel and how
+// far the writing down is. The browser is asked for the instrument or
 // the microphone when Start is pressed, never before.
 export function PlayIn() {
-  const { phase, message, instruments, delayMeasured } = usePlayIn()
+  const { phase, progress, message, instruments, delayMeasured } = usePlayIn()
   const scoreTempo = useEditor((editor) =>
     tempoAt(editor.score, takeStart(editor).measure),
   )
@@ -112,10 +119,17 @@ export function PlayIn() {
   // An instrument that is no longer connected can't be chosen.
   const isThere =
     chosenSource === MICROPHONE ||
+    chosenSource === RECORDING ||
     instruments.some(({ id }) => id === chosenSource)
   const source = isThere ? chosenSource : ''
-  const isMicrophone = source === MICROPHONE
+  const isRecorded = source === RECORDING
+  // Both hear through the microphone; only one line is written as played.
+  const isLine = source === MICROPHONE
+  const isMicrophone = isLine || isRecorded
   const inTime = isMicrophone || way === 'time'
+  // A recorded take is ended with Stop once it is heard, and dropped with
+  // Cancel at any moment.
+  const canStop = !isRecorded || phase === 'counting' || phase === 'recording'
 
   function start() {
     const chosen = Number(tempo) * beat || scoreTempo
@@ -137,7 +151,7 @@ export function PlayIn() {
       staysOpen
       isHeld={!isIdle}
       onOpen={() => void findInstruments()}
-      onClose={stopPlayIn}
+      onClose={cancelPlayIn}
     >
       <div className="form" hidden={!isIdle}>
         <label className="field">
@@ -153,15 +167,20 @@ export function PlayIn() {
               </option>
             ))}
             <option value={MICROPHONE}>Microphone, one line of notes</option>
+            <option value={RECORDING}>Microphone, chords (slower)</option>
           </select>
         </label>
         {isMicrophone ? (
           <>
-            <p>
-              One note at a time, in the range of the part&rsquo;s instrument.
-              The same note again is heard when it is tongued or plucked afresh;
-              tongued very softly, it may be heard as one long note.
-            </p>
+            {isLine ? (
+              <p>
+                One note at a time, in the range of the part&rsquo;s instrument.
+                The same note again is heard when it is tongued or plucked
+                afresh; tongued very softly, it may be heard as one long note.
+              </p>
+            ) : (
+              <RecordedTakeWords />
+            )}
             <p>
               {delayMeasured
                 ? 'How late the microphone hears the speakers was last ' +
@@ -223,7 +242,7 @@ export function PlayIn() {
             />
             <span>Click while playing, after the count</span>
           </label>
-          {isPiano && !isMicrophone && (
+          {isPiano && !isLine && (
             <Segments
               legend="Notes go to"
               name="play-in-hands"
@@ -255,9 +274,45 @@ export function PlayIn() {
         </p>
       )}
       <p role="status">{STATUS[phase]}</p>
-      <button className="primary" onClick={isIdle ? start : stopPlayIn}>
-        {isIdle ? 'Start' : 'Stop'}
-      </button>
+      {phase === 'transcribing' && (
+        <progress aria-label="How much is written down" value={progress} />
+      )}
+      {(isIdle || canStop) && (
+        <button className="primary" onClick={isIdle ? start : stopPlayIn}>
+          {isIdle ? 'Start' : 'Stop'}
+        </button>
+      )}
+      {isRecorded && !isIdle && <button onClick={cancelPlayIn}>Cancel</button>}
     </Popover>
+  )
+}
+
+// What a recorded take is for, and what to expect of it, from what it did
+// on recordings of a simple two-hand piano piece and of guitar chords.
+function RecordedTakeWords() {
+  return (
+    <>
+      <p>
+        For chords and two hands, on a piano or a guitar. Play to the click,
+        then press Stop: the recording is written down, which takes a few
+        seconds for each minute played, and goes in as one step for Undo.
+      </p>
+      <p>
+        It makes mistakes to correct. In a simple piece about one note in ten is
+        missing, and about one in thirteen was never played; a fast passage
+        loses more than a third of its notes. A measure with a note it was
+        unsure of is tinted until you change it or pass it with Enter. Slow,
+        steady playing to the click reads best.
+      </p>
+      <p>
+        Wear headphones for the click, or turn it off after the count: the
+        microphone hearing the click costs notes.
+      </p>
+      <p>
+        The first time, about 1 MB is fetched for this, and kept for use with no
+        network. Nothing recorded leaves this page, and the recording is dropped
+        as soon as its notes are written.
+      </p>
+    </>
   )
 }

@@ -28,7 +28,7 @@ import {
   type FingerPlace,
 } from './fingers.ts'
 import { isPlaying, playhead } from './playback.ts'
-import { takePlayhead } from './playIn.ts'
+import { takePlayhead } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'

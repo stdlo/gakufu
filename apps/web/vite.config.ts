@@ -53,6 +53,10 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   // Relative addresses, so the build works from any folder of a server.
   base: './',
+  // The development server looks for packages from here before the page
+  // opens. Found only when the transcriber starts, its own would have the
+  // page reload in the middle of a take.
+  optimizeDeps: { entries: ['index.html', 'src/transcribe.worker.ts'] },
   // GitHub's workflow names the commit it builds.
   define: {
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),

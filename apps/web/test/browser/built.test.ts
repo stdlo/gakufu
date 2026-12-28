@@ -17,12 +17,17 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+  // A browser compiles the model's runtime only when it is served as this.
+  '.wasm': 'application/wasm',
 }
 
 // Two builds of the app, and the one the server hands out now.
 let dist: string
 let newer: string
 let served: string
+// Each file the server was asked for, in order.
+const asked: string[] = []
 let server: Server
 let browser: Browser
 let address: string
@@ -52,6 +57,7 @@ before(async () => {
       response.writeHead(404).end()
       return
     }
+    asked.push(file)
     readFile(join(served, file)).then(
       (body) =>
         response
@@ -68,6 +74,11 @@ before(async () => {
   address = `http://localhost:${bound.port}/gakufu/`
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
+    // The browser's own microphone for tests, given without asking.
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+    ],
   })
 })
 
@@ -93,6 +104,50 @@ test('the built app opens again with no network', async () => {
   await page.context().setOffline(true)
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.context().close()
+})
+
+// The files only the transcriber needs that the server was asked for,
+// without the part of each name that changes with its contents.
+function askedLater(): string[] {
+  return asked
+    .filter((file) => file.startsWith('later/'))
+    .map((file) => file.replace(/-[\w-]{8}\./, '.'))
+    .toSorted()
+}
+
+// Opens the Play in panel of the score the page shows, set to record a
+// take.
+async function openRecordedTake(page: Page): Promise<void> {
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'Play in' }).click()
+  await page.getByLabel('From').selectOption('recording')
+}
+
+test('what hears chords is fetched when a recorded take is first started, and from then on works with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await openRecordedTake(page)
+  assert.deepEqual(askedLater(), [])
+
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Recording. Stop').waitFor()
+  assert.deepEqual(askedLater(), [
+    'later/group1-shard1of1.bin',
+    'later/model.json',
+    'later/tfjs-backend-wasm-simd.wasm',
+    'later/transcribe.worker.js',
+  ])
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // The page reloads into the score it was showing.
+  await page.context().setOffline(true)
+  await page.reload()
+  await openRecordedTake(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Recording. Stop').waitFor()
   await page.context().close()
 })
 

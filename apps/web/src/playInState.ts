@@ -5,7 +5,18 @@ import { lastMeasured } from './microphone.ts'
 import type { MidiInstrument } from './midiInput.ts'
 
 export type PlayInState = {
-  phase: 'idle' | 'starting' | 'measuring' | 'counting' | 'playing' | 'steps'
+  phase:
+    | 'idle'
+    | 'starting'
+    | 'fetching'
+    | 'measuring'
+    | 'counting'
+    | 'playing'
+    | 'recording'
+    | 'transcribing'
+    | 'steps'
+  // How much of a recorded take has been transcribed, from 0 to 1.
+  progress: number
   // What went wrong, or what the owner should know, in plain words.
   message: string | undefined
   instruments: MidiInstrument[]
@@ -15,6 +26,7 @@ export type PlayInState = {
 
 let state: PlayInState = {
   phase: 'idle',
+  progress: 0,
   message: undefined,
   instruments: [],
   delayMeasured: lastMeasured(),
@@ -41,8 +53,14 @@ export function isBusy(): boolean {
   return state.phase !== 'idle'
 }
 
-// Whether a take is starting, being counted in, or played, when nothing
-// else may change the score.
+// Whether a take is being counted in, played, or recorded: whether what
+// is played now is heard.
+export function isHearing(): boolean {
+  return ['counting', 'playing', 'recording'].includes(state.phase)
+}
+
+// Whether a take is starting, being counted in, played, or transcribed,
+// when nothing else may change the score.
 export function isTaking(): boolean {
   return state.phase !== 'idle' && state.phase !== 'steps'
 }

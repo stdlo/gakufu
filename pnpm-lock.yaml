@@ -199,6 +199,9 @@ importers:
       '@gakufu/theory':
         specifier: workspace:*
         version: link:../../packages/theory
+      '@gakufu/transcribe':
+        specifier: workspace:*
+        version: link:../../packages/transcribe
       react:
         specifier: ^19.3.1
         version: 19.3.1
