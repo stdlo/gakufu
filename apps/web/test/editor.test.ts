@@ -1376,6 +1376,25 @@ test('a third ending of an opened file is left alone by 1 and 2', () => {
   }
 })
 
+test('R on a repeat with a third ending takes it off whole', () => {
+  const made = keyed(measuresTaken(ode(), 2, 4), 'r')
+  const three = apply(made, (score) =>
+    [1, 2, 3].reduce(
+      (changed, pass) =>
+        setMeasureMeta(changed, pass + 1, {
+          ending: [pass],
+          repeatEnd: pass < 3,
+        }),
+      score,
+    ),
+  )
+  assert.equal(repeats(three)[0], '. |:. 1:| 2:| 3 . .')
+  for (const last of [3, 4, 5]) {
+    const off = keyed(measuresTaken(three, 2, last), 'r')
+    assert.equal(repeats(off)[0], '. . . . . . .')
+  }
+})
+
 test('in Measures a measure is one, however few notes it has', () => {
   const lower = { part: 0, staff: 1, measure: 1, voice: 0, event: 0 }
   const one = keyed(select(ode(), lower), 'm')

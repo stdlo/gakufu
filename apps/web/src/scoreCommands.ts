@@ -84,18 +84,6 @@ function atMeasure(
     apply(editor, (score) => change(score, selectedSpan(editor).first, editor))
 }
 
-function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
-  return (editor: Editor): Editor => {
-    const { first, last } = selectedSpan(editor)
-    const measure = flag === 'repeatStart' ? first : last
-    return apply(editor, (score) =>
-      setMeasureMeta(score, measure, {
-        [flag]: !score.measures[measure]?.[flag],
-      }),
-    )
-  }
-}
-
 // Sets how many beats a minute are played from the selection on, counted in
 // the beat of the measure, or with no number takes the tempo set there off.
 function setTempo(editor: Editor, answer: string): Editor {
@@ -289,23 +277,12 @@ export const SCORE_COMMANDS: Command[] = [
     title: `Recorder fingering: ${system === 'baroque' ? 'baroque (English)' : 'German'}`,
     edit: (editor) => showRecorderSystem(editor, system),
   })),
-  { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },
-  { title: 'Repeat ends here: on or off', edit: toggleMeta('repeatEnd') },
   {
     title: 'Pickup measure, as long as its notes: on or off',
     edit: atMeasure((score, measure) =>
       setPickup(score, measure, !score.measures[measure]?.pickup),
     ),
   },
-  ...[1, 2].map((pass) => ({
-    title: `Ending ${pass} on this measure: on or off`,
-    edit: atMeasure((score, measure) => {
-      const has = score.measures[measure]?.ending?.includes(pass)
-      return setMeasureMeta(score, measure, {
-        ending: has ? undefined : [pass],
-      })
-    }),
-  })),
   {
     title: 'Rename the score',
     typed: 'title',

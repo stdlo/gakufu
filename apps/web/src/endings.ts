@@ -211,17 +211,41 @@ export function secondEnding(editor: Editor): Editor {
 
 // Where the end sign of a repeat of these measures stands: at the end of
 // its first ending when they end in one, or in the second after it, and
-// otherwise at the last of them.
+// otherwise at the last of them. Where they end in a later ending, it is the
+// sign that ending goes back from.
 function endSignPlace(
   measures: MeasureMeta[],
   { first, last }: { first: number; last: number },
 ): number {
+  if (hasOtherEndings(measures, { first: last, last })) {
+    const sign = measures.findLastIndex(
+      (meta, index) => index <= last && meta.repeatEnd,
+    )
+    return sign >= first ? sign : last
+  }
   const beforeSecond = isUnder(measures, last, 2)
     ? runFrom(measures, last, 2) - 1
     : last
   return beforeSecond >= first && isUnder(measures, beforeSecond, 1)
     ? runTo(measures, beforeSecond, 1)
     : last
+}
+
+// Takes off every sign and ending of the repeat from one measure to the
+// other, and the endings that follow it.
+function withoutRepeat(score: Score, first: number, end: number): Score {
+  const { measures } = score
+  let last = end
+  while (measures[last + 1]?.ending && !measures[last + 1]?.repeatStart) {
+    last += 1
+  }
+  const unsigned = setMeasureMeta(score, first, { repeatStart: false })
+  return setEndings(
+    setEndSigns(unsigned, first, last, false),
+    first,
+    last,
+    undefined,
+  )
 }
 
 // Puts repeat signs around the selected measures, or takes them off when
@@ -239,10 +263,13 @@ export function repeatMeasures(editor: Editor): Editor {
   if (!has && isUnder(measures, end + 1, 1)) {
     return refuse(editor, NEXT_IS_ENDING)
   }
-  return apply(editor, (score) => {
-    const started = setMeasureMeta(score, first, { repeatStart: !has })
-    return has && isUnder(measures, end, 1)
-      ? withoutEndings(started, end)
-      : setMeasureMeta(started, end, { repeatEnd: !has })
-  })
+  return apply(editor, (score) =>
+    has
+      ? withoutRepeat(score, first, end)
+      : setMeasureMeta(
+          setMeasureMeta(score, first, { repeatStart: true }),
+          end,
+          { repeatEnd: true },
+        ),
+  )
 }

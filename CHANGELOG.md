@@ -100,3 +100,4 @@
 - A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part.
 - A pasted chord sheet no longer plays the list of chords under "Chords:" or sings the words inside a ChordPro tab, reads a key such as "A (shapes G)", and keeps a verse without chords that stands before a tab.
 - Deleting or adding measures in a repeat keeps its signs and endings whole: a sign on a deleted measure moves to the nearest one left, and a measure added among the endings is under one.
+- Repeat signs and endings are put on measures with `R`, `1`, and `2` in Measures only, which keep to what print has; the four older commands for a lone sign or ending are gone, and `R` takes a third ending off too.
