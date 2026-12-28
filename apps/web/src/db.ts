@@ -141,9 +141,27 @@ export async function changeScore(
   })
 }
 
-export async function deleteScore(id: string): Promise<void> {
+// Everything the library held of a score that was deleted.
+export type Deleted = { stored: Stored; source?: Source; checked: number[] }
+
+// Deletes a score with its pages, and resolves with all it was, or with
+// undefined when it was no longer there.
+export async function deleteScore(id: string): Promise<Deleted | undefined> {
+  const stored = await loadScore(id)
+  if (!stored) return undefined
+  const source = await loadSource(id)
+  const checked = await loadChecked(id)
   await run('scores', 'readwrite', (store) => store.delete(id))
   await deleteSource(id)
+  return { stored, source, checked }
+}
+
+// Puts a deleted score back as it was, its date with it.
+export async function restoreScore(deleted: Deleted): Promise<void> {
+  const { stored, source, checked } = deleted
+  if (source) await saveSource(source)
+  if (checked.length > 0) await saveChecked(stored.id, checked)
+  await run('scores', 'readwrite', (store) => store.put(stored))
 }
 
 export function loadSource(id: string): Promise<Source | undefined> {

@@ -2,13 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from './icons.tsx'
 import { useLeaving } from './leaving.ts'
 
-export type MenuItem = {
-  label: string
-  run: () => void
-  // Asked instead of running at the first press, for what can't be
-  // taken back.
-  confirm?: string
-}
+export type MenuItem = { label: string; run: () => void }
 
 // A three-dot button and the menu it opens under itself. The menu takes
 // the keyboard while it is open: the arrow keys go from item to item,
@@ -20,7 +14,7 @@ export function Menu(props: {
   onOpen: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [confirming, setConfirming] = useState<string>()
+
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
@@ -38,7 +32,6 @@ export function Menu(props: {
 
   function close() {
     setOpen(false)
-    setConfirming(undefined)
   }
 
   // Closing from inside the menu gives the keyboard back to its button.
@@ -48,9 +41,6 @@ export function Menu(props: {
   }
 
   function choose(item: MenuItem) {
-    if (item.confirm && confirming !== item.label) {
-      return setConfirming(item.label)
-    }
     closeToTrigger()
     item.run()
   }
@@ -83,10 +73,9 @@ export function Menu(props: {
             <button
               key={item.label}
               role="menuitem"
-              className={item.confirm ? 'danger' : undefined}
               onClick={() => choose(item)}
             >
-              {confirming === item.label ? item.confirm : item.label}
+              {item.label}
             </button>
           ))}
         </div>

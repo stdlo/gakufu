@@ -942,7 +942,7 @@ test('stored settings that are not choices fall back to the defaults', async () 
   assert.deepEqual(errors, [])
 })
 
-test("a score's menu in the library changes its instrument, and deletes it when asked twice", async () => {
+test("a score's menu in the library changes its instrument, and takes the change back", async () => {
   const { page, errors } = await openApp()
   const study = page
     .getByRole('listitem')
@@ -980,16 +980,27 @@ test("a score's menu in the library changes its instrument, and deletes it when 
     true,
   )
 
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
-  await page.getByRole('menuitem', { name: 'Really delete?' }).click()
-  await page
-    .getByRole('link', { name: /Ode to Joy/ })
-    .waitFor({ state: 'detached' })
-  assert.equal(
-    await page.getByRole('link', { name: /Study in A minor/ }).count(),
-    1,
-  )
+  assert.deepEqual(errors, [])
+})
+
+test('a score deleted from its menu can be put back where it was, a double click on Delete included', async () => {
+  const { page, errors } = await openApp()
+  // Enough rows for the menu to lie over others, which a second click falls on.
+  for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+    await newRecorderScore(page, title)
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+  }
+  const rows = page.locator('.library li')
+  await page.getByRole('link', { name: /^Five/ }).waitFor()
+  const before = await savedScore(page, 'Five')
+  await page.getByRole('button', { name: 'More for Five' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).dblclick()
+  await rows.first().getByText('Deleted “Five”.').waitFor()
+  await assert.rejects(savedScore(page, 'Five'))
+  assert.equal(await rows.count(), 7)
+  await rows.first().getByRole('button', { name: 'Undo' }).click()
+  await rows.first().getByRole('link', { name: /^Five/ }).waitFor()
+  assert.deepEqual(await savedScore(page, 'Five'), before)
   assert.deepEqual(errors, [])
 })
 
@@ -1330,7 +1341,6 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: 'More for Whistled' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
-  await page.getByRole('menuitem', { name: 'Really delete?' }).click()
   await page
     .getByRole('link', { name: /^Whistled/ })
     .waitFor({ state: 'detached' })
@@ -1510,6 +1520,22 @@ test('an .mxl file opened with its .omr file has its page beside it', async () =
   await page
     .locator('input[type=file]')
     .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('a deleted score that is put back has its original pages again', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const title = await page.locator('.score-name h1').innerText()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: `More for ${title}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: new RegExp(title) }).click()
   await assertPageShown(page)
   assert.deepEqual(errors, [])
 })

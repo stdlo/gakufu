@@ -19,9 +19,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   listScores,
   newId,
+  restoreScore,
   storeScore,
   saveScore,
   saveSource,
+  type Deleted,
   type Stored,
 } from './db.ts'
 import { Icon } from './icons.tsx'
@@ -31,7 +33,7 @@ import { isKept } from './keeping.ts'
 import { Options } from './Options.tsx'
 import { PasteTab, usePastedTab } from './PasteTab.tsx'
 import { dropPrintRequest } from './print.ts'
-import { ScoreRow } from './ScoreRow.tsx'
+import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 import { tiedToPages } from './source.ts'
@@ -137,6 +139,8 @@ export function Library(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [scores, setScores] = useState<Stored[]>()
+  // The scores deleted since the library was opened, which can be put back.
+  const [deleted, setDeleted] = useState<Deleted[]>([])
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [reading, setReading] = useState(false)
@@ -238,11 +242,35 @@ export function Library(props: {
     open(score.id)
   }
 
-  const shown = (scores ?? [])
-    .filter((stored) =>
+  async function restore(gone: Deleted) {
+    try {
+      await restoreScore(gone)
+      const stored = await listScores()
+      setDeleted((all) => all.filter((one) => one !== gone))
+      setScores(stored)
+    } catch (error) {
+      setProblem(
+        `“${gone.stored.title}” could not be put back. ` +
+          (error instanceof Error ? error.message : String(error)),
+      )
+    }
+  }
+
+  function keepDeleted(gone: Deleted) {
+    setDeleted((all) => [...all, gone])
+    setScores((all) => all?.filter(({ id }) => id !== gone.stored.id))
+  }
+
+  // A deleted score keeps its place, where it can be put back.
+  const rows: { stored: Stored; gone?: Deleted }[] = [
+    ...(scores ?? []).map((stored) => ({ stored })),
+    ...deleted.map((gone) => ({ stored: gone.stored, gone })),
+  ]
+  const shown = rows
+    .filter(({ stored }) =>
       stored.title.toLowerCase().includes(search.trim().toLowerCase()),
     )
-    .toSorted((a, b) => b.updated - a.updated)
+    .toSorted((a, b) => b.stored.updated - a.stored.updated)
 
   return (
     <main className="library">
@@ -378,13 +406,22 @@ export function Library(props: {
         </form>
       )}
       <ul>
-        {shown.map((stored) => (
-          <ScoreRow
-            key={stored.id}
-            stored={stored}
-            onChanged={() => listScores().then(setScores)}
-          />
-        ))}
+        {shown.map(({ stored, gone }) =>
+          gone ? (
+            <DeletedRow
+              key={stored.id}
+              title={stored.title}
+              onUndo={() => void restore(gone)}
+            />
+          ) : (
+            <ScoreRow
+              key={stored.id}
+              stored={stored}
+              onChanged={() => listScores().then(setScores)}
+              onDeleted={keepDeleted}
+            />
+          ),
+        )}
       </ul>
       {scores && shown.length === 0 && <p>No score matches.</p>}
       {isAtRisk && (

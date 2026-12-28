@@ -163,21 +163,31 @@
   border-radius: var(--round-small);
 }
 
-.menu .danger {
-  color: var(--warn);
-}
-
-/* What a choice from the menu did, under the score it was made on. */
+/* What a choice from the menu did, under the score it was made on, or
+   alone where a deleted score was. */
 .library li {
   flex-wrap: wrap;
 }
 
 .library .row-note {
+  display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   padding: 0 14px 10px;
   color: var(--soft);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.library .row-note:only-child {
+  padding-top: 10px;
+}
+
+.library .row-note button {
+  color: var(--ink);
+  font-size: 1rem;
 }
 
 .library .row-note.problem {

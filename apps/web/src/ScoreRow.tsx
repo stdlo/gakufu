@@ -7,7 +7,13 @@ import {
   type Score,
 } from '@gakufu/core'
 import { useState } from 'react'
-import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
+import {
+  changeScore,
+  deleteScore,
+  type Change,
+  type Deleted,
+  type Stored,
+} from './db.ts'
 import { download, fileName } from './download.ts'
 import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
@@ -28,8 +34,9 @@ export function ScoreRow(props: {
   stored: Stored
   // The library has changed, and is to be read again.
   onChanged: () => Promise<void>
+  onDeleted: (deleted: Deleted) => void
 }) {
-  const { stored, onChanged } = props
+  const { stored, onChanged, onDeleted } = props
   const { id, score, title } = stored
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
   // The last instrument change, while it can still be taken back.
@@ -120,18 +127,25 @@ export function ScoreRow(props: {
     },
     {
       label: 'Delete',
-      confirm: 'Really delete?',
       run: () =>
         run(async () => {
-          await deleteScore(id)
-          await onChanged()
+          const deleted = await deleteScore(id)
+          if (deleted) onDeleted(deleted)
+          else await onChanged()
         }),
     },
   ]
 
   return (
     <li>
-      <a href={`#/score/${encodeURIComponent(id)}`}>
+      <a
+        href={`#/score/${encodeURIComponent(id)}`}
+        // The second click of a double click on a menu's item falls on the
+        // row the menu was over.
+        onClick={(event) => {
+          if (event.detail > 1) event.preventDefault()
+        }}
+      >
         <span className="title">{title}</span>
         <span className="detail">
           {score.parts.map((part) => part.instrument).join(', ')}
@@ -161,6 +175,20 @@ export function ScoreRow(props: {
           )}
         </p>
       )}
+    </li>
+  )
+}
+
+// What stands where a deleted score was, until the library is left.
+export function DeletedRow(props: { title: string; onUndo: () => void }) {
+  return (
+    <li>
+      <p className="row-note" role="status">
+        Deleted “{props.title}”.{' '}
+        <button autoFocus onClick={props.onUndo}>
+          Undo
+        </button>
+      </p>
     </li>
   )
 }

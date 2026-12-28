@@ -252,8 +252,7 @@ button[aria-pressed='true'] {
 .status,
 .options legend,
 .play-in .field > span,
-.speed span,
-.row-note {
+.speed span {
   font-family: var(--small-font);
   text-transform: var(--small-case);
   letter-spacing: var(--small-spacing);
@@ -262,7 +261,7 @@ button[aria-pressed='true'] {
 /* Capitals of one width run wider and look larger than the same words
    in the plain face. */
 :root[data-look='label']
-  :is(.detail, .status, .options legend, .play-in .field > span, .row-note) {
+  :is(.detail, .status, .options legend, .play-in .field > span) {
   font-size: 0.72rem;
 }
 
