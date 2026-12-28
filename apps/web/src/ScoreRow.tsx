@@ -14,7 +14,12 @@ import {
   type Stored,
 } from './db.ts'
 import { download, fileName, saveCopy } from './download.ts'
-import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
+import {
+  INSTRUMENT_NAMES,
+  INSTRUMENT_REFUSALS,
+  INSTRUMENTS,
+  rangeNotice,
+} from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
 
@@ -59,8 +64,11 @@ export function ScoreRow(props: {
     if (!made) throw new Error(GONE)
     setChange(made)
     const [part] = made.after.parts
+    const outOfRange = part && rangeNotice(part)
     setNote({
-      text: (part && rangeNotice(part)) ?? `Now a ${instrument} score.`,
+      text: [`Now a ${instrument} score.`, outOfRange]
+        .filter(Boolean)
+        .join(' '),
     })
     await onChanged()
   }
@@ -140,9 +148,12 @@ export function ScoreRow(props: {
       >
         <span className="title">{title}</span>
         <span className="detail">
-          {score.parts.map((part) => part.instrument).join(', ')}
+          {score.parts
+            .map((part) => INSTRUMENT_NAMES[part.instrument])
+            .join(', ')}
           {' · '}
-          {score.measures.length} measures
+          {score.measures.length}{' '}
+          {score.measures.length === 1 ? 'measure' : 'measures'}
           {' · '}
           {new Date(stored.updated).toLocaleDateString()}
         </span>

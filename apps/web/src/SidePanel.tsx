@@ -150,7 +150,7 @@ export function SidePanel() {
   }
 
   return (
-    <aside className="side" aria-label="Fingering and chords">
+    <aside className="side" aria-label="Fingering">
       {guitarPart && (
         <section className="neck">
           <h2>On the neck</h2>
@@ -171,6 +171,7 @@ export function SidePanel() {
         shown={shown}
         guitar={guitar}
         recorder={recorder}
+        instrument={shownPart?.instrument ?? 'piano'}
         onPlay={audition}
         onInsert={
           editing

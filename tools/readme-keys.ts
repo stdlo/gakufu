@@ -5,7 +5,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import type { Command } from '../apps/web/src/command.ts'
 import { COMMANDS } from '../apps/web/src/commands.ts'
 import { MODE_WORD } from '../apps/web/src/editor.ts'
-import { keyName, keysOf, listed } from '../apps/web/src/lookup.ts'
+import { keyName } from '../apps/web/src/keyNames.ts'
+import { keysOf, listed } from '../apps/web/src/lookup.ts'
 
 export const README = new URL('../README.md', import.meta.url)
 
@@ -14,7 +15,7 @@ const HEADING = '### Keys\n'
 const INTRO =
   'Every key, by the modes it works in; `?` lists those of the mode you ' +
   'are in. Where a mode gives a key a meaning of its own, that is what the ' +
-  'key does there.'
+  'key does there. On a Mac, `⌘` is `Ctrl`.'
 
 // Commands that work in the same modes, on the same instruments' staves,
 // share a table under this heading.
@@ -32,7 +33,7 @@ function headingOf(command: Command): string {
 
 function table(heading: string, commands: Command[]): string {
   const rows = commands.map((command) => {
-    const keys = keysOf(command).map((key) => `\`${keyName(key)}\``)
+    const keys = keysOf(command).map((key) => `\`${keyName(key, 'Ctrl')}\``)
     return `| ${keys.join(' or ')} | ${command.title} |`
   })
   return [

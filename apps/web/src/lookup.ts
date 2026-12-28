@@ -12,20 +12,16 @@ import {
   type Editor,
   type ModeName,
 } from './editor.ts'
+import { keyName } from './keyNames.ts'
 
 // A command's keys, the first before the one nearer the hand.
 export function keysOf(command: Command): string[] {
   return [command.key, command.alsoKey].filter((key) => key !== undefined)
 }
 
-// A key as it is shown: Space by its name.
-export function keyName(key: string): string {
-  return key === ' ' ? 'Space' : key
-}
-
-// A command's keys as a hint shows them: 'ArrowLeft or H', or nothing.
+// A command's keys as a hint shows them: '← or H', or nothing.
 export function keysText(command: Command): string | undefined {
-  const keys = keysOf(command).map(keyName)
+  const keys = keysOf(command).map((key) => keyName(key))
   return keys.length > 0 ? keys.join(' or ') : undefined
 }
 

@@ -71,7 +71,7 @@ function readScore(bytes: Uint8Array): {
     return { score: scoreFromFile(text, newId()) }
   }
   if (start.startsWith('%PDF')) {
-    throw new Error('Press "Import PDF" to see how to turn it into a score.')
+    throw new Error('Press “Import PDF” to see how to turn it into a score.')
   }
   if (!start.startsWith('<')) {
     throw new Error('It is not a Gakufu, MusicXML, MuseScore, or MIDI file.')
@@ -187,7 +187,7 @@ export function Library(props: {
       else open(id)
     } catch (error) {
       setProblem(
-        `${file.name} could not be opened: ` +
+        `${file.name} could not be opened. ` +
           (error instanceof Error ? error.message : String(error)),
       )
     }
@@ -308,8 +308,8 @@ export function Library(props: {
           <path d={KANJI_PATH} />
         </svg>
         <span>Gakufu sheet music</span>
-        <span>Piano · recorder · guitar</span>
-        <span>Pressing {__BUILD__}</span>
+        <span>Piano, recorder, guitar</span>
+        <span>Build {__BUILD__}</span>
       </aside>
       <Popover id="new-score" title="New score" onOpen={forgetProblem}>
         <NewScore onMade={open} />
@@ -361,7 +361,7 @@ export function Library(props: {
         <p className="at-risk">
           These scores are only in this browser, which may delete them. Safari
           does when Gakufu is not opened for seven days of use, but not when it
-          is opened from the Home Screen. "Save a copy", in a score's menu,
+          is opened from the Home Screen. “Save a copy”, in a score's menu,
           makes a file to keep.
         </p>
       )}

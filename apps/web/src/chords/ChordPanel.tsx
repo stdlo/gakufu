@@ -2,7 +2,14 @@
 
 import type { Instrument, Note } from '@gakufu/core'
 import { pitchClassName, type Guitar, type Recorder } from '@gakufu/theory'
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import {
+  Fragment,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { INSTRUMENT_NAMES } from '../instrument.ts'
 import './chords.css'
 import { GuitarSection } from './GuitarSection.tsx'
 import { PianoSection } from './PianoSection.tsx'
@@ -17,17 +24,15 @@ export type ChordPanelProps = {
   shown: Shown | undefined
   guitar: Guitar
   recorder: Recorder
+  // The instrument the notes are written for, which comes first.
+  instrument: Instrument
   // A guitar's notes carry their strings and frets.
   onPlay: (notes: Note[], instrument: Instrument) => void
   // With none, as while the score is only viewed, nothing can be inserted.
   onInsert?: (notes: Note[], instrument: Instrument) => void
 }
 
-const INSTRUMENTS: { instrument: Instrument; label: string }[] = [
-  { instrument: 'guitar', label: 'Guitar' },
-  { instrument: 'piano', label: 'Piano' },
-  { instrument: 'recorder', label: 'Recorder' },
-]
+const INSTRUMENTS: Instrument[] = ['guitar', 'piano', 'recorder']
 
 function titleOf({ chord, pitches, events, isPassage }: Reading): string {
   if (chord) return chord.name
@@ -53,6 +58,10 @@ function keepButtonKeys(event: KeyboardEvent) {
 
 export function ChordPanel(props: ChordPanelProps) {
   const { guitar, recorder, onPlay, onInsert } = props
+  const ordered = [
+    props.instrument,
+    ...INSTRUMENTS.filter((instrument) => instrument !== props.instrument),
+  ]
   const over = JSON.stringify(props.shown ?? null)
   const [pick, setPick] = useState<Pick>({ over, name: 0 })
   // A chord looked up stays, whatever the score shows, until it is cleared.
@@ -69,6 +78,11 @@ export function ChordPanel(props: ChordPanelProps) {
     () => shown && readShown(shown, picked, semitones),
     [shown, picked, semitones],
   )
+  const sections: Record<Instrument, ReactNode> | undefined = reading && {
+    guitar: <GuitarSection {...{ reading, guitar, onPlay, onInsert }} />,
+    piano: <PianoSection {...{ reading, onPlay, onInsert }} />,
+    recorder: <RecorderSection reading={reading} recorder={recorder} />,
+  }
   const isShowing = reading && (reading.chord || reading.pitches.length > 0)
   const toggle = (instrument: Instrument) =>
     setHidden(
@@ -78,11 +92,7 @@ export function ChordPanel(props: ChordPanelProps) {
     )
 
   return (
-    <aside
-      className="chord-panel"
-      aria-label="Chord panel"
-      onKeyDown={keepButtonKeys}
-    >
+    <div className="chord-panel" onKeyDown={keepButtonKeys}>
       <div className="controls">
         <input
           type="search"
@@ -102,13 +112,13 @@ export function ChordPanel(props: ChordPanelProps) {
         />
         <Transpose semitones={semitones} onChange={setSemitones} />
         <div role="group" aria-label="Instruments shown">
-          {INSTRUMENTS.map(({ instrument, label }) => (
+          {ordered.map((instrument) => (
             <button
               key={instrument}
               aria-pressed={!hidden.includes(instrument)}
               onClick={() => toggle(instrument)}
             >
-              {label}
+              {INSTRUMENT_NAMES[instrument]}
             </button>
           ))}
         </div>
@@ -133,19 +143,15 @@ export function ChordPanel(props: ChordPanelProps) {
       {shown && 'symbol' in shown && !isShowing && (
         <p role="status">“{shown.symbol}” is not a chord Gakufu knows.</p>
       )}
-      {reading && isShowing && (
+      {sections && isShowing && (
         <div className="instruments">
-          {!hidden.includes('guitar') && (
-            <GuitarSection {...{ reading, guitar, onPlay, onInsert }} />
-          )}
-          {!hidden.includes('piano') && (
-            <PianoSection {...{ reading, onPlay, onInsert }} />
-          )}
-          {!hidden.includes('recorder') && (
-            <RecorderSection reading={reading} recorder={recorder} />
-          )}
+          {ordered
+            .filter((instrument) => !hidden.includes(instrument))
+            .map((instrument) => (
+              <Fragment key={instrument}>{sections[instrument]}</Fragment>
+            ))}
         </div>
       )}
-    </aside>
+    </div>
   )
 }

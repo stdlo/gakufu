@@ -22,6 +22,7 @@ import {
   type Side,
 } from '@gakufu/core'
 import { commit, here, refuse, select, single, type Editor } from './editor.ts'
+import { keyName } from './keyNames.ts'
 
 // What each instrument's notes take, said when a key is not one of them.
 export const FINGERS_OF: Record<Instrument, string> = {
@@ -38,7 +39,8 @@ export function enterFingers(editor: Editor): Editor {
 }
 
 const LAST_IS_DONE =
-  'The last note is done: Backspace takes its fingers off, to give it others.'
+  `The last note is done. ${keyName('Backspace')} removes its fingers, to ` +
+  'give it others.'
 
 // Where the next finger goes: an event, and which of its notes counted
 // from the lowest.

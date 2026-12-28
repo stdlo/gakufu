@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import {
   eventAt,
   newScore,
@@ -88,9 +88,10 @@ import {
   type Where,
 } from '../src/lookup.ts'
 import { fingersDetail } from '../src/fingers.ts'
+import { keyName } from '../src/keyNames.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 import { readLine } from '../src/line.ts'
-import { measuresDetail } from '../src/measures.ts'
+import { lengthNotice, measuresDetail } from '../src/measures.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 
 // A new score for a soprano recorder, in G.
@@ -641,8 +642,13 @@ test("a mode's keys are listed with its own first, each key once", () => {
   )
 })
 
+// The key hints where the editor is, each as its keys and what they do.
+function hintsAt(where: Where): string[] {
+  return hintsIn(where).map(({ keys, does }) => `${keys} ${does}`)
+}
+
 test('the key hints are made from the same commands as the keys', () => {
-  assert.deepEqual(hintsIn(at('view')), [
+  assert.deepEqual(hintsAt(at('view')), [
     'E edits',
     'M selects the measure',
     '? every key',
@@ -653,7 +659,7 @@ test('the key hints are made from the same commands as the keys', () => {
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.
-  const normal = hintsIn(at('normal'))
+  const normal = hintsAt(at('normal'))
   assert.deepEqual(normal.slice(0, 8), [
     'N writes notes',
     '# fingers',
@@ -665,13 +671,25 @@ test('the key hints are made from the same commands as the keys', () => {
     ': a typed line',
   ])
   assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
-  assert.deepEqual(hintsIn(at('notes')).slice(0, 5), [
+  assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
     'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
     '1 to 7 the length',
     '? every key',
   ])
+})
+
+test('a key is shown by one name everywhere, with the Command key for Ctrl on a Mac', () => {
+  assert.deepEqual(
+    [' ', 'Escape', 'Shift+ArrowLeft', 'Ctrl+Alt+ArrowUp', '+'].map((key) =>
+      keyName(key, 'Ctrl'),
+    ),
+    ['Space', 'Esc', 'Shift+←', 'Ctrl+Alt+↑', '+'],
+  )
+  const platform = mock.getter(navigator, 'platform', () => 'MacIntel')
+  assert.equal(keyName('Ctrl+Backspace'), '⌘+⌫')
+  platform.mock.restore()
 })
 
 test("the README's key tables are the keys the editor reads, and no others", async () => {
@@ -2231,7 +2249,7 @@ test('on a piano staff M and P are not fingers, so M still goes to Measures', ()
   assert.equal(keyed(fiveNotes(), '#', 'm').mode.name, 'measures')
   assert.equal(
     commandFor(press('p'), at('fingers', 'piano'))?.title,
-    'Fingering and chords: show or hide',
+    'Fingering: show or hide',
   )
 })
 
@@ -2239,12 +2257,16 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
   const editor = keyed(melody(), '#')
   assert.equal(editor.mode.name, 'fingers')
   assert.equal(fingersDetail(editor), 'a recorder part takes none')
-  for (const key of ['1', '-', 'Backspace']) {
+  for (const [key, shown] of [
+    ['1', '1'],
+    ['-', '-'],
+    ['Backspace', '⌫'],
+  ] as const) {
     const refused = keyed(editor, key)
     assert.equal(refused.score, editor.score)
     assert.equal(
       refused.notice,
-      `${key} does nothing in Fingers here. A recorder part has no finger numbers.`,
+      `${shown} does nothing in Fingers here. A recorder part has no finger numbers.`,
     )
   }
   // Neither the hints nor the list of keys show a key of the mode.
@@ -2253,7 +2275,7 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
       ({ command }) => command.in === 'fingers',
     )
   assert.deepEqual(ownKeys('recorder'), [])
-  assert.deepEqual(hintsIn(at('fingers', 'recorder')).slice(0, 2), [
+  assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 2), [
     '? every key',
     ': a typed line',
   ])
@@ -2366,7 +2388,7 @@ test('a key too many after the last note writes over nothing and says so', () =>
   assert.equal(more.score, done.score)
   assert.equal(
     more.notice,
-    'The last note is done: Backspace takes its fingers off, to give it others.',
+    'The last note is done. ⌫ removes its fingers, to give it others.',
   )
   const again = keyed(more, 'Backspace', '3')
   assert.deepEqual(fingersIn(again), ['1', '2', '3', '4', '3'])
@@ -2431,6 +2453,38 @@ test('^ and $ go to the first and the last measure, in any mode', () => {
   ])
 })
 
+test('a measure that does not add up says how much of it is filled, where the cursor is', () => {
+  const short = keyed(blank(2), 'n', 'g')
+  const cut = {
+    ...short,
+    score: {
+      ...short.score,
+      parts: short.score.parts.map((part) => ({
+        ...part,
+        staves: part.staves.map((staff) => ({
+          ...staff,
+          measures: staff.measures.map((measure, index) =>
+            index > 0
+              ? measure
+              : {
+                  ...measure,
+                  voices: measure.voices.map(({ events }) => ({
+                    events: events.slice(0, 1),
+                  })),
+                },
+          ),
+        })),
+      })),
+    },
+  }
+  assert.equal(lengthNotice(cut), 'Measure 1 has 1 beat of 4')
+  assert.equal(
+    lengthNotice(select(toNormal(cut), eventOf(0, 0))),
+    'Measure 1 has 1 beat of 4',
+  )
+  assert.equal(lengthNotice(select(toNormal(cut), eventOf(1, 0))), undefined)
+})
+
 // The editor after a line is typed and Enter pressed.
 function typedLine(editor: Editor, text: string): Editor {
   const { run } = readLine(text, editor)
@@ -2451,7 +2505,7 @@ test('a typed line runs the command its words name, and says which before Enter'
   assert.equal(readLine('clef bass', piano()).says, 'Clef from here: bass')
   assert.equal(readLine('tempo 72', piano()).says, 'Tempo here: 72')
   const slow = typedLine(piano(), 'tempo 72')
-  assert.equal(readLine('tempo', slow).says, 'Take the tempo off here')
+  assert.equal(readLine('tempo', slow).says, 'Remove the tempo here')
   assert.equal(typedLine(slow, 'tempo').score.measures[0]?.tempo, undefined)
   const start = select(piano(2), eventOf(1, 0))
   const waltz = typedLine(start, 'time 3/4')
@@ -2462,6 +2516,9 @@ test('a typed line runs the command its words name, and says which before Enter'
   assert.equal(typedLine(start, 'key f#').score.measures[1]?.key.fifths, 6)
   assert.equal(typedLine(start, 'tempo 72').score.measures[1]?.tempo, 72)
   assert.equal(typedLine(start, 'title Für Elise').score.title, 'Für Elise')
+  const named = typedLine(start, 'composer Clara Schumann')
+  assert.equal(named.score.composer, 'Clara Schumann')
+  assert.equal(typedLine(named, 'composer').score.composer, undefined)
   const fingered = typedLine(type(toggleNotes(piano()), 'C'), 'finger 2')
   assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['2'])
 })
@@ -2469,11 +2526,11 @@ test('a typed line runs the command its words name, and says which before Enter'
 test('what the line does not take yet says so in words, and runs nothing', () => {
   for (const dynamic of ['p', 'mf', 'ff']) {
     assert.deepEqual(readLine(dynamic, piano()), {
-      says: 'Dynamics are not typed here yet: the command list, on Ctrl+K, has pp to ff.',
+      says: 'Dynamics are not typed here yet. The command list has pp to ff.',
     })
   }
   assert.deepEqual(readLine('tempo Allegro', piano()), {
-    says: 'Tempo words such as Allegro are not in Gakufu yet: type the beats a minute, as in "tempo 72".',
+    says: 'Tempo words such as Allegro are not in Gakufu yet. Type the beats a minute, as in “tempo 72”.',
   })
   for (const jump of ['fine', 'dc al fine', 'D.S. al Coda', 'to coda']) {
     assert.deepEqual(readLine(jump, piano()), {
@@ -2484,16 +2541,16 @@ test('what the line does not take yet says so in words, and runs nothing', () =>
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
-    says: 'After "time" comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
+    says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
   })
   assert.deepEqual(readLine('clef', piano()), {
-    says: 'After "clef" comes one of treble, bass, guitar, soprano.',
+    says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('pedal', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be: "pedal" is none of them.',
+    says: '“pedal” is not one of them. The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be.',
   })
 })
 
@@ -2514,8 +2571,8 @@ test('a line that would do something else than it says is refused before Enter, 
   assert.equal(says('finger'), 'That is how it is already.')
   assert.equal(says('key C'), 'That is how it is already.')
   assert.equal(says('time 4/4'), 'That is how it is already.')
-  assert.match(says('time 3/4 now'), /^After "time" comes one of 2\/4/)
-  assert.match(says('clef basso'), /^After "clef" comes one of treble/)
+  assert.match(says('time 3/4 now'), /^After “time” comes one of 2\/4/)
+  assert.match(says('clef basso'), /^After “clef” comes one of treble/)
   assert.equal(
     readLine('tempo', piano()).says,
     'No tempo is set in this measure.',

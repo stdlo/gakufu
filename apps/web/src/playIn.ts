@@ -70,7 +70,7 @@ export type PlayInChoices = {
 
 export const MICROPHONE = 'microphone'
 // What anything that would change the score is told during a take.
-export const TAKING = 'Playing in: press Stop, or Escape, to end the take.'
+export const TAKING = 'Playing in: press Stop, or Esc, to end the take.'
 
 // How often the notes played so far are written into the score.
 const SHOW_MILLISECONDS = 250

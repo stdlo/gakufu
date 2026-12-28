@@ -5,6 +5,7 @@
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Editor } from './editor.ts'
+import { listed } from './lookup.ts'
 
 // What Enter would do with a line: the words that say it, and the command
 // it runs with the answer that command asks for. With no command, the words
@@ -27,20 +28,19 @@ function kindOf(typed: string): string {
 
 const KINDS = [...new Set(TYPED.map(({ typed }) => kindOf(typed)))]
 
-const TAKES = `The line takes ${KINDS.join(', ')}, each with what it is to be`
+const TAKES = `The line takes ${listed('and', KINDS)}, each with what it is to be.`
 
 // What a pianist would type that the score cannot hold yet, or that the
 // line does not take yet, each with the words that say so.
 const NOT_YET: [RegExp, string][] = [
   [
     /^(p{1,3}|m[pf]|f{1,3}|sfz?|fp)$/,
-    'Dynamics are not typed here yet: the command list, on Ctrl+K, has ' +
-      'pp to ff.',
+    'Dynamics are not typed here yet. The command list has pp to ff.',
   ],
   [
     /^tempo\s+\p{L}/u,
-    'Tempo words such as Allegro are not in Gakufu yet: type the beats a ' +
-      'minute, as in "tempo 72".',
+    'Tempo words such as Allegro are not in Gakufu yet. Type the beats a ' +
+      'minute, as in “tempo 72”.',
   ],
   [
     /^(fine|segno|coda|to coda|d\.?[cs]\.?( al (fine|coda))?)$/,
@@ -76,7 +76,7 @@ export function readLine(text: string, editor: Editor): Line {
   const words = text.trim().split(/\s+/)
   const typed = words.join(' ').toLowerCase()
   const [kind = ''] = typed.split(' ')
-  if (typed === '') return { says: `${TAKES}.` }
+  if (typed === '') return { says: TAKES }
   const later = NOT_YET.find(([pattern]) => pattern.test(typed))
   if (later) return { says: later[1] }
   const command = TYPED.find((one) =>
@@ -88,8 +88,8 @@ export function readLine(text: string, editor: Editor): Line {
   }
   if (KINDS.includes(kind)) {
     return {
-      says: `After "${kind}" comes one of ${valuesOf(kind).join(', ')}.`,
+      says: `After “${kind}” comes one of ${valuesOf(kind).join(', ')}.`,
     }
   }
-  return { says: `${TAKES}: "${kind}" is none of them.` }
+  return { says: `“${kind}” is not one of them. ${TAKES}` }
 }

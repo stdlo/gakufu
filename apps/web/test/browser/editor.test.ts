@@ -159,7 +159,7 @@ test('a command run from the palette transposes the score', async () => {
   await page.keyboard.press('Control+k')
   await page
     .getByRole('combobox', { name: 'Search commands' })
-    .fill('transpose up 2')
+    .fill('transpose up a tone')
   await page.keyboard.press('Enter')
 
   const score = await savedScore(page, 'Moved')
@@ -522,7 +522,7 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
     'Every key of this mode?',
   ])
   // Nothing that changes the score has a key while viewing.
-  assert.equal(viewing.includes('DeleteBackspace'), false)
+  assert.equal(viewing.includes('Delete⌫'), false)
   await page.keyboard.press('Escape')
 
   await page.keyboard.press('e')
@@ -531,7 +531,7 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
   await page.getByRole('combobox', { name: 'Keys in Notes' }).waitFor()
   const writing = await listed(page)
   assert.deepEqual(writing.slice(0, 3), ['Note AA', 'Note BB', 'Note CC'])
-  assert.equal(writing.includes('DeleteBackspace'), true)
+  assert.equal(writing.includes('Delete⌫'), true)
   assert.equal(writing.includes('Edit the scoreE'), false)
   assert.deepEqual(errors, [])
 })
@@ -833,7 +833,7 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   await page.keyboard.type('time 3')
   assert.equal(
     await says.textContent(),
-    'After "time" comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
+    'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
   )
   await page.keyboard.type('/4')
   assert.equal(await says.textContent(), 'Enter: Time from here: 3/4')
@@ -859,7 +859,7 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   await page
     .getByRole('status')
     .getByText(
-      'Dynamics are not typed here yet: the command list, on Ctrl+K, has pp to ff.',
+      'Dynamics are not typed here yet. The command list has pp to ff.',
     )
     .waitFor()
 
@@ -1024,12 +1024,13 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
   ])
   await page.keyboard.press('Escape')
   const lastSeen = await page.locator('.status .hints').evaluate((hints) => {
-    const text = hints.firstChild
-    const end = (hints.textContent ?? '').indexOf(': a typed line')
-    if (!text || end === -1) throw new Error('The hints have no typed line')
+    const last = [...hints.childNodes].find(
+      (node) => node.textContent === 'a typed line',
+    )
+    if (!last) throw new Error('The hints have no typed line')
     const range = document.createRange()
-    range.setStart(text, 0)
-    range.setEnd(text, end + ': a typed line'.length)
+    range.setStartBefore(hints)
+    range.setEndAfter(last)
     const { right } = hints.getBoundingClientRect()
     return range.getBoundingClientRect().right <= right
   })
@@ -1119,8 +1120,8 @@ test('the command list while viewing finds an editing command and says what it n
   await page.keyboard.press('Control+k')
   await page
     .getByRole('combobox', { name: 'Search commands' })
-    .fill('transpose up 2')
-  const option = page.getByRole('option', { name: /Transpose up 2 semitones/ })
+    .fill('transpose up a tone')
+  const option = page.getByRole('option', { name: /Transpose up a tone/ })
   assert.match((await option.textContent()) ?? '', /while editing$/)
   await page.keyboard.press('Enter')
   await page
@@ -1598,7 +1599,7 @@ test('a MIDI file that was cut off is refused in words', async () => {
   })
   assert.equal(
     await page.getByRole('alert').textContent(),
-    'half.mid could not be opened: The MIDI file stops too early. It may have been cut off.',
+    'half.mid could not be opened. The MIDI file stops too early. It may have been cut off.',
   )
   assert.deepEqual(errors, [])
 })
@@ -2091,7 +2092,7 @@ test('a take played to the click on a MIDI instrument is written into its measur
   await page.locator('.playhead').waitFor()
   // A typed note is refused while the take runs.
   await page.keyboard.press('n')
-  await page.getByText('Playing in: press Stop, or Escape').waitFor()
+  await page.getByText('Playing in: press Stop, or Esc').waitFor()
 
   // G a little late, A a little early, and B held for two beats.
   await page.evaluate(
@@ -2254,7 +2255,7 @@ test('during a take nothing else changes the score, and the reason stays in sigh
     .getByRole('button', { name: /^Insert C/ })
     .first()
     .click()
-  const reason = page.getByText('Playing in: press Stop, or Escape')
+  const reason = page.getByText('Playing in: press Stop, or Esc')
   await reason.waitFor()
   // The notes played so far are written again four times a second.
   await page.waitForTimeout(900)

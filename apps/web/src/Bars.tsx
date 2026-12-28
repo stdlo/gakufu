@@ -6,7 +6,7 @@ import {
   STEPS,
   type DurationBase,
 } from '@gakufu/core'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
@@ -21,7 +21,8 @@ import {
   offeredWhen,
   whereOf,
 } from './lookup.ts'
-import { measuresDetail } from './measures.ts'
+import { lengthNotice, measuresDetail } from './measures.ts'
+import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -131,7 +132,7 @@ export function TopBar(props: {
         <Icon name="back" />
       </a>
       <div className="score-name">
-        <h1>{title}</h1>
+        <h1 title={title}>{title}</h1>
         {composer && <span>{composer}</span>}
       </div>
       <div className="segmented" role="group" aria-label="Viewing or editing">
@@ -320,11 +321,7 @@ export function EditBar(props: { run: Run }) {
 }
 
 // The distances the Transpose button offers, in semitones.
-const TRANSPOSITIONS: [number, string][] = [
-  [1, 'a semitone'],
-  [2, 'a tone'],
-  [12, 'an octave'],
-]
+const TRANSPOSITIONS = [1, 2, 12]
 
 // Transposing by the usual distances, which stays open to go on from one to
 // the next and to select something else to move.
@@ -336,10 +333,18 @@ export function TransposePanel(props: { run: Run }) {
         The whole score with its key signatures, or only what is selected:
         several notes, or whole measures in Measures mode.
       </p>
-      {TRANSPOSITIONS.map(([semitones, name]) => (
+      {TRANSPOSITIONS.map((semitones) => (
         <div key={semitones} className="segmented">
-          <Tool id={`transpose-${semitones}`} run={run} text={`Down ${name}`} />
-          <Tool id={`transpose+${semitones}`} run={run} text={`Up ${name}`} />
+          <Tool
+            id={`transpose-${semitones}`}
+            run={run}
+            text={`Down ${DISTANCES.get(semitones)}`}
+          />
+          <Tool
+            id={`transpose+${semitones}`}
+            run={run}
+            text={`Up ${DISTANCES.get(semitones)}`}
+          />
         </div>
       ))}
       <p>Other distances are in the command list: type “transpose”.</p>
@@ -447,12 +452,20 @@ export function StatusLine(props: { hints: boolean }) {
     return mode.name === 'notes' ? cursor.measure : selection?.head.measure
   })
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
+  const uneven = useEditor(lengthNotice)
   return (
     <footer className="status">
       <strong className="mode">{MODE_WORD[mode]}</strong>
       {detail && <span className="mode-detail">{detail}</span>}
       {props.hints && (
-        <span className="hints">{hintsIn(where).join(' · ')}</span>
+        <span className="hints">
+          {hintsIn(where).map(({ keys, does }, index) => (
+            <Fragment key={does}>
+              {index > 0 && ' · '}
+              <kbd>{keys}</kbd> {does}
+            </Fragment>
+          ))}
+        </span>
       )}
       <span className="gap" />
       {notice && (
@@ -461,7 +474,8 @@ export function StatusLine(props: { hints: boolean }) {
         </span>
       )}
 
-      {measure !== undefined && (
+      {uneven && <span className="place problem">{uneven}</span>}
+      {!uneven && measure !== undefined && (
         <span className="place">
           {numbers[measure] === 0
             ? 'Pickup measure'

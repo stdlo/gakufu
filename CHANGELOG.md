@@ -117,3 +117,9 @@
 - Transpose and Play in stay open while the score under them is worked on, and leave it its keys.
 - Options begins with what is shown under the staff of the open score.
 - A new score needs a title, as a pasted tab does, and why a file was not opened is said under the library's header until something else is done.
+- Keys have one name each everywhere: `Esc`, `←`, `→`, `↑`, `↓`, `⌫`, and on a Mac `⌘` for `Ctrl`. In the key hints they stand out from what they do.
+- With the cursor in a measure that does not add up, the status line says how much of it is filled, and the line that follows the sound is no longer in the colour of a problem.
+- The report of an import lists what was left out and what was changed, and says how often and where only when there is somewhere to look.
+- The composer is set with `:` and `composer`, or with “Name the composer” in the command list.
+- The fingering panel begins with the instrument the score is for, and names its row that transposes.
+- The original pages go to the selected measure at once, with no sliding.

@@ -1,7 +1,17 @@
 // Measures mode: whole measures are selected, on one staff or on every
 // staff of the part. The signs its keys put on them are in `endings.ts`.
 
-import { measureNumbers, partAt } from '@gakufu/core'
+import {
+  beatOf,
+  durationTicks,
+  measureFullness,
+  measureMetaAt,
+  measureNumbers,
+  measureTicks,
+  partAt,
+  staffMeasureAt,
+  voiceTicks,
+} from '@gakufu/core'
 import {
   here,
   refuse,
@@ -44,5 +54,29 @@ export function measuresDetail(editor: Editor): string {
   const staves = new Set(selectedMeasures(editor).map(({ staff }) => staff))
   return (
     `${span} of ${numbers.at(-1)}` + (staves.size > 1 ? ' · both staves' : '')
+  )
+}
+
+// Why the measure the cursor is in has a bar over it on this staff: how much
+// of its time signature its notes fill, as 'Measure 1 has 1 beat of 4', or
+// nothing when they fill it.
+export function lengthNotice(editor: Editor): string | undefined {
+  const { score, mode, cursor, selection } = editor
+  const at = mode.name === 'notes' ? cursor : selection?.head
+  const fullness = at && measureFullness(score, at)
+  if (!at || !fullness) return undefined
+  const { time } = measureMetaAt(score, at.measure)
+  const lengths = staffMeasureAt(score, at)
+    .voices.filter(({ events }) => events.length > 0)
+    .map(voiceTicks)
+  const ticks =
+    fullness === 'over' ? Math.max(...lengths) : Math.min(...lengths)
+  const beat = durationTicks(beatOf(time))
+  const beats = Math.round((ticks / beat) * 100) / 100
+  const number = measureNumbers(score.measures)[at.measure]
+  const measure = number === 0 ? 'The pickup' : `Measure ${number}`
+  return (
+    `${measure} has ${beats} ${beats === 1 ? 'beat' : 'beats'} ` +
+    `of ${measureTicks(time) / beat}`
   )
 }

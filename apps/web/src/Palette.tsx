@@ -1,14 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import {
-  isOffered,
-  keyName,
-  keysOf,
-  offeredWhen,
-  type Where,
-} from './lookup.ts'
+import { isOffered, keysOf, offeredWhen, type Where } from './lookup.ts'
 import { MODE_WORD } from './editor.ts'
+import { keyName } from './keyNames.ts'
 import { keysIn } from './keys.ts'
 import { useLeaving } from './leaving.ts'
 
@@ -134,7 +129,7 @@ export function Palette(props: {
               <small>{offeredWhen(row.command)}</small>
             )}
             {row.keys.length > 0 && (
-              <kbd>{row.keys.map(keyName).join(' or ')}</kbd>
+              <kbd>{row.keys.map((key) => keyName(key)).join(' or ')}</kbd>
             )}
           </li>
         ))}

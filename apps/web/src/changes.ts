@@ -394,6 +394,7 @@ export function changeInstrument(
   // at the same measure.
   const { cursor, selection } = editor
   const head = selection?.head
+  const outOfRange = rangeNotice(changed)
   const lostStaff = (staff: number) => changed.staves[staff] === undefined
   const upper = { staff: 0, voice: 0 }
   return {
@@ -407,7 +408,7 @@ export function changeInstrument(
           : selection,
     }),
     ...movedOctave,
-    notice: rangeNotice(changed),
+    notice: outOfRange && `Now a ${instrument} part. ${outOfRange}`,
   }
 }
 

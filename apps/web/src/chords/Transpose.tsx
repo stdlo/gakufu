@@ -7,6 +7,7 @@ export function Transpose({ semitones, onChange }: Props) {
   const moved = semitones > 0 ? `+${semitones}` : String(semitones)
   return (
     <div className="transpose" role="group" aria-label="Transpose">
+      <span className="detail">Transpose</span>
       <button
         aria-label="Down a semitone"
         disabled={semitones <= -FURTHEST}

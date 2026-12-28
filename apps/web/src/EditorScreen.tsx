@@ -28,6 +28,7 @@ import {
   whereOf,
 } from './lookup.ts'
 import { partAtSelection, refuse, select } from './editor.ts'
+import { ImportedChanges } from './ImportedChanges.tsx'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { Palette, type Listed } from './Palette.tsx'
@@ -246,9 +247,11 @@ export function EditorScreen(props: {
       const where = whereOf(getEditor())
       const command = commandFor(event, where)
       if (!command) {
-        // A key that does nothing here says so.
+        // A key that does nothing here says so. Escape, which runs nothing
+        // while viewing, still clears what was said before it.
         const notice = unboundNotice(event, where)
         if (notice) update((editor) => refuse(editor, notice))
+        else if (event.key === 'Escape') update((editor) => editor)
         return
       }
       event.preventDefault()
@@ -274,26 +277,11 @@ export function EditorScreen(props: {
         </div>
       )}
       {props.report && props.report.items.length > 0 && (
-        <aside className="report" aria-label="Import report">
-          <details>
-            <summary>
-              The import changed or left out {props.report.items.length} kinds
-              of things.
-            </summary>
-            <ul>
-              {props.report.items.map((item) => (
-                <li key={`${item.what}-${item.outcome}`}>
-                  {item.what}: {item.outcome} {item.count} time
-                  {item.count === 1 ? '' : 's'}, first in{' '}
-                  {numbers[item.firstMeasure] === 0
-                    ? 'the pickup measure'
-                    : `measure ${numbers[item.firstMeasure]}`}
-                </li>
-              ))}
-            </ul>
-          </details>
-          <button onClick={props.onReportClosed}>Close</button>
-        </aside>
+        <ImportedChanges
+          items={props.report.items}
+          numbers={numbers}
+          onClose={props.onReportClosed}
+        />
       )}
       <div className="work">
         {source?.shown && <SourcePane source={source} />}

@@ -75,6 +75,17 @@ const CLEFS: [Clef, string, string][] = [
   ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
   ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
 ]
+// The distances a score is transposed by, in semitones, and their names.
+export const DISTANCES = new Map([
+  [1, 'a semitone'],
+  [2, 'a tone'],
+  [3, '3 semitones'],
+  [4, '4 semitones'],
+  [5, '5 semitones'],
+  [6, '6 semitones'],
+  [12, 'an octave'],
+])
+
 // Changes the score at the first of the selected measures, which is where
 // something set from here on starts.
 function atMeasure(
@@ -117,6 +128,13 @@ function rename(editor: Editor, answer: string): Editor {
     : apply(editor, (score) => ({ ...score, title }))
 }
 
+function nameComposer(editor: Editor, answer: string): Editor {
+  const composer = answer.trim() || undefined
+  return composer === editor.score.composer
+    ? refuse(editor, 'That is how it is already.')
+    : apply(editor, (score) => ({ ...score, composer }))
+}
+
 // Shows or hides a row under the first staff of the part the selection is
 // in. The scores undo holds are given the same setting, whatever their own.
 function toggleRow(row: 'showTab' | 'showFingerings' | 'showNoteNames') {
@@ -149,14 +167,14 @@ export const SCORE_COMMANDS: Command[] = [
   {
     id: 'panel',
     in: 'any',
-    title: 'Fingering and chords: show or hide',
+    title: 'Fingering: show or hide',
     key: 'P',
     act: (shell) => shell.toggleSidePanel(),
   },
   {
     id: 'palette',
     in: 'any',
-    title: 'Every command and its key',
+    title: 'The command list: every command and its key',
     key: 'Ctrl+K',
     act: (shell) => shell.openPalette(),
   },
@@ -202,14 +220,10 @@ export const SCORE_COMMANDS: Command[] = [
     key: 'Ctrl+Backspace',
     edit: removeMeasures,
   },
-  ...[1, 2, 3, 4, 5, 6, 12].flatMap((semitones) =>
+  ...[...DISTANCES].flatMap(([semitones, distance]) =>
     [1, -1].map((direction) => ({
       id: `transpose${direction > 0 ? '+' : '-'}${semitones}`,
-      title:
-        semitones === 12
-          ? `Transpose ${direction > 0 ? 'up' : 'down'} an octave`
-          : `Transpose ${direction > 0 ? 'up' : 'down'} ${semitones} ` +
-            `semitone${semitones > 1 ? 's' : ''}`,
+      title: `Transpose ${direction > 0 ? 'up' : 'down'} ${distance}`,
       edit: (editor: Editor) => transpose(editor, semitones * direction),
     })),
   ),
@@ -249,8 +263,8 @@ export const SCORE_COMMANDS: Command[] = [
   {
     title: 'Tempo here',
     typed: 'tempo',
-    ask: 'Beats a minute (empty removes the tempo)',
-    unanswered: 'Take the tempo off here',
+    ask: 'Tempo, in beats a minute (empty removes it)',
+    unanswered: 'Remove the tempo here',
     edit: setTempo,
   },
   ...DYNAMICS.map((dynamic) => ({
@@ -290,8 +304,15 @@ export const SCORE_COMMANDS: Command[] = [
     edit: rename,
   },
   {
+    title: 'Name the composer',
+    typed: 'composer',
+    ask: 'Composer (empty removes the name)',
+    unanswered: 'Remove the composer’s name',
+    edit: nameComposer,
+  },
+  {
     in: 'any',
-    title: 'Print, or save as PDF',
+    title: 'Print, or export PDF',
     key: 'Ctrl+P',
     act: (shell) => shell.print(),
   },

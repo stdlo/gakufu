@@ -41,7 +41,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     id: 'line',
-    title: 'Type a line: a key, a time, a clef, or a tempo',
+    title: 'Type a line: a key, a time, a clef, a tempo, or a name',
     key: ':',
     hint: 'a typed line',
     act: (shell) => shell.openLine(),
@@ -188,9 +188,9 @@ export const MODE_COMMANDS: Command[] = [
     id: 'removeFingers',
     in: 'fingers',
     on: ['piano', 'guitar'],
-    title: "Take the note's fingers off",
+    title: "Remove the note's fingers",
     key: 'Backspace',
-    hint: 'takes them off',
+    hint: 'removes them',
     edit: removeFingers,
   },
   {

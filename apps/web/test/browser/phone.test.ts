@@ -563,7 +563,7 @@ test('a passage is fingered from the keys under the score, as notes are written 
   await press(page, 'Finger 3', 'Finger 3', 'Finger 4', 'Finger 5')
   await press(page, 'Previous note', 'No finger for this note')
   await press(page, 'Previous note', 'Previous note', 'Previous note')
-  await press(page, "Take the note's fingers off")
+  await press(page, "Remove the note's fingers")
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(

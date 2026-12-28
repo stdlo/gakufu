@@ -73,6 +73,7 @@ function Page() {
         shown={SELECTIONS.get(selection)}
         guitar={{ tuning: STANDARD_GUITAR_TUNING, capo: 0 }}
         recorder={{ size: 'soprano', system: 'baroque' }}
+        instrument="guitar"
         onPlay={(notes, instrument) => page.played.push({ notes, instrument })}
         onInsert={(notes, instrument) =>
           page.inserted.push({ notes, instrument })

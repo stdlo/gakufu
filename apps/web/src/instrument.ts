@@ -59,5 +59,5 @@ export function rangeNotice(part: Part): string | undefined {
   const count = unplayable(part)
   if (count === 0) return undefined
   const notes = count === 1 ? '1 note is' : `${count} notes are`
-  return `Now a ${part.instrument} part. ${notes} out of its range.`
+  return `${notes} out of its range.`
 }

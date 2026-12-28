@@ -6,11 +6,11 @@ import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, VIEW_ONLY, type ModeName } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
+import { keyName } from './keyNames.ts'
 import {
   commandOn,
   isOffered,
   isOwn,
-  keyName,
   keyOf,
   keysOf,
   offeredWhen,
@@ -66,25 +66,27 @@ function hinted(where: Where): LiveKeys[] {
 // The key a hint names a command by: a single character before a longer
 // name, since the hints are read at a glance.
 function hintKey(keys: string[]): string {
-  const key = keys.find((one) => one.length === 1) ?? keys[0] ?? ''
-  return key === 'Escape' ? 'Esc' : keyName(key)
+  return keyName(keys.find((one) => one.length === 1) ?? keys[0] ?? '')
 }
+
+// A key hint: the keys, as 'H L' or 'A to G', and what they do.
+export type Hint = { keys: string; does: string }
 
 // What the key hints say where the editor is, one for each command that
 // has a hint. Commands that follow one another with the same hint share
 // it: a few as 'H L', a run of them as 'A to G'.
-export function hintsIn(where: Where): string[] {
-  const hints: { keys: string[]; words: string | undefined }[] = []
+export function hintsIn(where: Where): Hint[] {
+  const hints: { keys: string[]; does: string }[] = []
   for (const { command, keys } of hinted(where)) {
+    const { hint: does = '' } = command
     const last = hints.at(-1)
-    if (last && last.words === command.hint) last.keys.push(hintKey(keys))
-    else hints.push({ keys: [hintKey(keys)], words: command.hint })
+    if (last && last.does === does) last.keys.push(hintKey(keys))
+    else hints.push({ keys: [hintKey(keys)], does })
   }
-  return hints.map(({ keys, words }) => {
-    const named =
-      keys.length > 4 ? `${keys[0]} to ${keys.at(-1)}` : keys.join(' ')
-    return `${named} ${words}`
-  })
+  return hints.map(({ keys, does }) => ({
+    keys: keys.length > 4 ? `${keys[0]} to ${keys.at(-1)}` : keys.join(' '),
+    does,
+  }))
 }
 
 // What a key press that runs no command is told: where its key does work,
