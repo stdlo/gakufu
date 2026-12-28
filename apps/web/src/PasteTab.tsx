@@ -70,12 +70,12 @@ export function PasteTab(props: {
       <p>
         Paste a tab, or words with chords over them. A tab is a line of dashes
         for each string, with the frets on them; a chord sheet has its chord
-        names on a line over the words, or in brackets among them. Neither says
-        how long anything lasts, so the rhythm, and a chord sheet's measures,
-        will be a guess for you to put right.
+        names on a line over the words, or in brackets among them. A text may
+        have both. Neither says how long anything lasts, so the rhythm, and a
+        chord sheet's measures, will be a guess for you to put right.
       </p>
       <label className="tab-text">
-        Tab
+        Tab or chord sheet
         <textarea
           name="tab"
           rows={14}

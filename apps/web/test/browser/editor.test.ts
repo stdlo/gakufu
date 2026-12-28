@@ -838,8 +838,12 @@ const TAB = [
 test('a pasted tab opens as a score with its tablature and its report', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
-  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   const make = page.getByRole('button', { name: 'Make a score' })
+
+  await box.fill('Dear Sir,\n\nI write to you about the weather.')
+  await make.click()
+  await page.getByText('There are no chords in this text').waitFor()
 
   await box.fill(TAB)
   await make.click()
@@ -872,7 +876,7 @@ function pasteOnPage(page: Page, text: string): Promise<void> {
 
 test('a tab pasted on the library page opens the panel with it, and other text does not', async () => {
   const { page, errors } = await openApp()
-  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   await pasteOnPage(page, 'Dear Sir')
   assert.equal(await box.count(), 0)
   await pasteOnPage(page, TAB)
@@ -892,7 +896,7 @@ test('a chord sheet pasted on the library page opens as a score with its chord s
   const { page, errors } = await openApp()
   await pasteOnPage(page, CHORD_SHEET)
   await page.getByText('Paste a tab, or words with chords over them.').waitFor()
-  const box = page.getByRole('textbox', { name: 'Tab', exact: true })
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   assert.equal(await box.inputValue(), CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()
 
