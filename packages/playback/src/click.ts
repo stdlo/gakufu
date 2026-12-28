@@ -1,5 +1,7 @@
-// The click a take is played to: a short tick on each beat, higher on a
-// measure's first, given to the audio clock ahead of time.
+// The click a take is played to: a short tick on each beat, brighter on
+// a measure's first, given to the audio clock ahead of time. A tick is a
+// burst of noise and not a tone, so a microphone that hears it from the
+// speakers during a take has no pitch to take for a note.
 
 import { audioOutput, type Output } from './output.ts'
 
@@ -15,12 +17,13 @@ const TICK_MILLISECONDS = 100
 const START_DELAY = 0.1
 const FADE_SECONDS = 0.02
 
-const BEAT_HERTZ = 1000
-const DOWNBEAT_HERTZ = 1500
 const CLICK_PEAK = 0.5
 // A click dies away to about a third in this long.
-const CLICK_DECAY_SECONDS = 0.012
-const CLICK_SECONDS = 0.08
+const CLICK_DECAY_SECONDS = 0.004
+const CLICK_SECONDS = 0.03
+// A click off the first beat is played at half speed, which makes it
+// lower and duller than the one on it.
+const BEAT_RATE = 0.5
 
 type Run = {
   output: Output
@@ -50,10 +53,16 @@ export class Click {
     const mix = new GainNode(output.context)
     mix.connect(output.master)
     const downbeat = output.context.currentTime + START_DELAY - from
+    const tick = tickOf(output.context)
     const schedule = () => {
       const to = output.context.currentTime - downbeat + LOOK_AHEAD
-      for (const beat of beats(run.scheduledTo, to)) {
-        sound(output.context, mix, downbeat + beat.time, beat.isDownbeat)
+      for (const { time, isDownbeat } of beats(run.scheduledTo, to)) {
+        const source = new AudioBufferSourceNode(output.context, {
+          buffer: tick,
+          playbackRate: isDownbeat ? 1 : BEAT_RATE,
+        })
+        source.connect(mix)
+        source.start(Math.max(downbeat + time, output.context.currentTime))
       }
       run.scheduledTo = to
     }
@@ -88,20 +97,15 @@ export class Click {
   }
 }
 
-function sound(
-  context: AudioContext,
-  mix: AudioNode,
-  time: number,
-  isDownbeat: boolean,
-): void {
-  const start = Math.max(time, context.currentTime)
-  const tone = new OscillatorNode(context, {
-    frequency: isDownbeat ? DOWNBEAT_HERTZ : BEAT_HERTZ,
-  })
-  const envelope = new GainNode(context, { gain: 0 })
-  envelope.gain.setValueAtTime(CLICK_PEAK, start)
-  envelope.gain.setTargetAtTime(0, start, CLICK_DECAY_SECONDS)
-  tone.connect(envelope).connect(mix)
-  tone.start(start)
-  tone.stop(start + CLICK_SECONDS)
+// The sound of one click: noise that dies away.
+function tickOf(context: AudioContext): AudioBuffer {
+  const length = Math.round(context.sampleRate * CLICK_SECONDS)
+  const tick = new AudioBuffer({ length, sampleRate: context.sampleRate })
+  const samples = tick.getChannelData(0)
+  const decay = context.sampleRate * CLICK_DECAY_SECONDS
+  for (let index = 0; index < length; index += 1) {
+    const noise = Math.random() * 2 - 1
+    samples[index] = CLICK_PEAK * noise * Math.exp(-index / decay)
+  }
+  return tick
 }

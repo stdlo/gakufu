@@ -117,6 +117,21 @@ describe('one line of notes is heard in sound', () => {
     assert.deepEqual(heard(new Float32Array(RATE)), [])
   })
 
+  test('a click of noise on every beat, heard from the speakers, holds no notes', () => {
+    const clicks = new Float32Array(2 * RATE)
+    let seed = 11
+    for (let beat = 0; beat < 4; beat += 1) {
+      const from = Math.round((0.1 + beat * 0.5) * RATE)
+      // A thirtieth of a second of noise that dies away.
+      for (let at = 0; at < 0.03 * RATE; at += 1) {
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        const noise = seed / 1073741824 - 1
+        clicks[from + at] = 0.5 * noise * Math.exp(-at / (0.004 * RATE))
+      }
+    }
+    assert.deepEqual(heard(clicks), [])
+  })
+
   test('a note under the range is not taken for one inside it', () => {
     const low = sound(1, [{ midi: C5 - 12, start: 0.2, end: 0.8 }])
     assert.deepEqual(heard(low), [])

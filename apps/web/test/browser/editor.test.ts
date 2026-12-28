@@ -1036,10 +1036,10 @@ declare global {
     standIn: {
       // What the page asked the browser for, in order.
       asked: string[]
-      // The page's audio clock, and each click given to it: its pitch
-      // and its time.
+      // The page's audio clock, and each click given to it: the speed
+      // its sound is played at, and its time.
       audio: AudioContext | undefined
-      clicks: { hertz: number; time: number }[]
+      clicks: { rate: number; time: number }[]
       // Sends a MIDI message from the keyboard. With a time, on the
       // audio clock, it is stamped as sent when that sound was heard.
       send: (bytes: number[], time?: number) => void
@@ -1098,9 +1098,9 @@ function midiKeyboard(): void {
       standIn.audio = this
     }
   }
-  const start = OscillatorNode.prototype.start
-  OscillatorNode.prototype.start = function startNoted(when = 0) {
-    standIn.clicks.push({ hertz: this.frequency.value, time: when })
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function startNoted(when = 0) {
+    standIn.clicks.push({ rate: this.playbackRate.value, time: when })
     start.call(this, when)
   }
 }
@@ -1202,19 +1202,19 @@ test('a take played to the click on a MIDI instrument is written into its measur
   await page.getByText('Counting in').waitFor()
   await page.waitForFunction(() => window.standIn.clicks.length >= 4)
   const clicks = await page.evaluate(() => window.standIn.clicks.slice(0, 4))
-  const [first = { hertz: 0, time: 0 }] = clicks
+  const [first = { rate: 0, time: 0 }] = clicks
   // One measure of four quarters at 120 is counted in, its first click
-  // higher.
+  // at full speed and the others at half, which sounds lower.
   assert.deepEqual(
-    clicks.map(({ hertz, time }) => [
-      hertz,
+    clicks.map(({ rate, time }) => [
+      rate,
       Math.round((time - first.time) * 1000),
     ]),
     [
-      [1500, 0],
-      [1000, 500],
-      [1000, 1000],
-      [1000, 1500],
+      [1, 0],
+      [0.5, 500],
+      [0.5, 1000],
+      [0.5, 1500],
     ],
   )
   await page.locator('.playhead').waitFor()
