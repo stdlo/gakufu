@@ -102,3 +102,4 @@
 - Deleting or adding measures in a repeat keeps its signs and endings whole: a sign on a deleted measure moves to the nearest one left, and a measure added among the endings is under one.
 - Repeat signs and endings are put on measures with `R`, `1`, and `2` in Measures only, which keep to what print has; the four older commands for a lone sign or ending are gone, and `R` takes a third ending off too.
 - In Fingers on a recorder staff, the key hints and the `?` list no longer show `-` and `Backspace`, which only refuse there.
+- The bracket of a tuplet in a second voice stands under the staff, where it was drawn over the first voice's notes.

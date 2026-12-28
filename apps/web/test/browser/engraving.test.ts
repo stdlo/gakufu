@@ -1219,6 +1219,38 @@ test("a second voice's triplet has its fingers and its number under the staff", 
   assert.equal(Math.round(number.y) - upper.bottom, 80)
 })
 
+test("a second voice's quarter triplet has its bracket under the staff, and the first's stays over it", async () => {
+  const [system = []] = await draw(
+    written([['C5/q3 D5/q3 E5/q3 r/h | C4/q3 D4/q3 E4/q3 r/h'], ['r/w']], {
+      instrument: 'piano',
+    }),
+  )
+  const [upper] = staffLines(system).map(edgesOf)
+  assert.ok(upper)
+  const lines = marksIn(system, 'tuplet').filter(({ text }) => text === '')
+  // Each bracket has two lines and then two legs, a space long, that turn to
+  // the notes. The stem of the E ends seven spaces over the bottom line, and
+  // that of middle C four and a half under it, with a space between each and
+  // its bracket.
+  assert.deepEqual(
+    lines.map(({ y, height }) => [Math.round(y) - upper.bottom, height]),
+    [
+      ...[
+        [-80, 1],
+        [-80, 1],
+        [-80, 10],
+        [-80, 10],
+      ],
+      ...[
+        [55, 1],
+        [55, 1],
+        [46, 10],
+        [46, 10],
+      ],
+    ],
+  )
+})
+
 test("a quarter triplet's bracket goes over its fingers, and a fermata over the bracket", async () => {
   const triplet = written([['E4/q3 F4/q3 G4/q3 r/h'], ['r/w']], {
     instrument: 'piano',

@@ -20,7 +20,7 @@ import {
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
-import { tupletRuns } from './tuplets.ts'
+import { bracketSide, tupletRuns } from './tuplets.ts'
 
 // How far a stem reaches from its note's head, in spaces.
 const STEM = 3.5
@@ -183,10 +183,15 @@ function stackHeight(marks: { kind: MarkKind }[]): number {
   )
 }
 
-// Whether a tuplet has its bracket on a side: always over the notes, and only
-// when no beam joins them all.
+// Whether a tuplet has its bracket on a side, which it has only when no beam
+// joins its notes.
 function hasBracket(tuplet: Placed[], side: Side): boolean {
-  return side === 'above' && !tuplet.every(({ event }) => isBeamed(event))
+  const [first] = tuplet
+  return (
+    first !== undefined &&
+    side === bracketSide(first.at.voice, first.at.voices) &&
+    !tuplet.every(({ event }) => isBeamed(event))
+  )
 }
 
 // Whether a tuplet's number may stand on a side. Beamed notes have it by their

@@ -45,6 +45,7 @@ import type { Syllable } from './lyrics.ts'
 import { SPACE } from './rows.ts'
 import { partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
+  bracketSide,
   tupletRuns,
   tuplets,
   type StaffTuplet,
@@ -497,7 +498,9 @@ export function engraveStaff(
       }
       return note
     })
-    engraved.tuplets.push(...tuplets(notes, runs))
+    engraved.tuplets.push(
+      ...tuplets(notes, runs, bracketSide(voiceIndex, sounding)),
+    )
     engraved.beams.push(
       ...beamRuns(scoreVoice, meta.time).flatMap(({ from, to }) =>
         Beam.generateBeams(notes.slice(from, to), {

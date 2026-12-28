@@ -104,6 +104,26 @@ test('a tuplet has room outside the fingers of its notes, and a fermata outside 
   assert.equal(reach([fingered, plain, { ...plain, fermata: true }]).above, 7.2)
 })
 
+test("a second voice's tuplet has the room for its bracket under the staff", () => {
+  const triplet = {
+    base: 'quarter',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  } as const
+  const plain: Event = { duration: triplet, notes: [note('B', 4, {})] }
+  const whole: Event = {
+    duration: { base: 'whole', dots: 0 },
+    notes: [note('F', 5, {})],
+  }
+  const voices = [{ events: [whole] }, { events: [plain, plain, plain] }]
+  // The stems go down as far as they went up, a space and a half out of the
+  // staff, and the bracket is half a space from them.
+  assert.deepEqual(
+    marksReach([{ clef: 'treble', voices }], { instrument: 'piano', staff: 0 }),
+    { above: 0, below: 3.7 },
+  )
+})
+
 test('a triplet under a beam takes no room of its own where no mark stands by its notes', () => {
   const eighth = {
     base: 'eighth',

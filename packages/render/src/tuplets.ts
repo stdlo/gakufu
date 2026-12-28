@@ -56,12 +56,26 @@ export class StaffTuplet extends Tuplet {
   }
 }
 
-export function tuplets(notes: Note[], runs: TupletRun[]): StaffTuplet[] {
+// The side of its staff a tuplet with a bracket stands on: over the notes, and
+// under those of a second voice, where their stems are.
+export function bracketSide(voice: number, voices: number): Side {
+  return voices > 1 && voice > 0 ? 'below' : 'above'
+}
+
+// Makes the tuplets of a voice's drawn notes, on a side of the staff. A beam
+// over all of one puts it by its stems.
+export function tuplets(
+  notes: Note[],
+  runs: TupletRun[],
+  side: Side = 'above',
+): StaffTuplet[] {
   return runs.map(
     (run) =>
       new StaffTuplet(notes.slice(run.from, run.to), {
         numNotes: run.actual,
         notesOccupied: run.normal,
+        location:
+          side === 'above' ? Tuplet.LOCATION_TOP : Tuplet.LOCATION_BOTTOM,
       }),
   )
 }
