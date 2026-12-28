@@ -1,9 +1,11 @@
 // The one editor the app has open, and the hook components read it with.
 
 import { useSyncExternalStore } from 'react'
-import type { Editor } from './editor.ts'
+import { refuse, type Editor } from './editor.ts'
 
 let current: Editor | undefined
+// Why `update` changes nothing now, while a take is played into the score.
+let held: string | undefined
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -22,10 +24,20 @@ export function setEditor(editor: Editor | undefined): void {
   for (const listener of listeners) listener()
 }
 
+// Keeps the open editor from changing by `update`, which says this instead,
+// or with none given lets it change again.
+export function holdEditor(notice: string | undefined): void {
+  held = notice
+}
+
 // Changes the open editor with one of the functions in `editor.ts`.
 export function update(change: (editor: Editor) => Editor): void {
-  // What the last key press was told is gone before the next one acts.
   const editor = getEditor()
+  if (held !== undefined) {
+    setEditor(refuse(editor, held))
+    return
+  }
+  // What the last key press was told is gone before the next one acts.
   setEditor(change(editor.notice ? { ...editor, notice: undefined } : editor))
 }
 

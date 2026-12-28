@@ -30,6 +30,23 @@ const EXACT_DIVISIONS = [
   TRIPLET_SIXTEENTHS,
 ]
 
+// How notes are given their places: the numbers of parts a quarter may be
+// divided into, the plainest first, and whether the notes end exactly
+// where they are meant to.
+export type Placing = { divisions: number[]; endsAreExact: boolean }
+
+// How the notes of a file are placed, by whether its starts and its ends
+// are exact.
+export function filePlacing(exact: {
+  starts: boolean
+  ends: boolean
+}): Placing {
+  return {
+    divisions: exact.starts ? EXACT_DIVISIONS : PLAYED_DIVISIONS,
+    endsAreExact: exact.ends,
+  }
+}
+
 // How far from its place a note may be and still count as exactly there:
 // enough for a file that counts few ticks to a quarter, or ends each note
 // a tick early.
@@ -137,7 +154,7 @@ function firstIndexFrom(rising: number[], least: number): number {
 export function placeNotes(
   notes: MidiNote[],
   bars: Bar[],
-  exact: { starts: boolean; ends: boolean },
+  { divisions, endsAreExact }: Placing,
 ): PlacedNote[] {
   const places = new Map<number, { beat: Beat; ticks: number[] }>()
   const add = (beat: Beat, tick: number) => {
@@ -147,17 +164,18 @@ export function placeNotes(
   }
   for (const { start, end } of notes) {
     add(beatAt(bars, start), start)
-    if (exact.ends) add(beatEndingAt(bars, end), end)
+    if (endsAreExact) add(beatEndingAt(bars, end), end)
   }
-  const divisions = exact.starts ? EXACT_DIVISIONS : PLAYED_DIVISIONS
   const points = new Map(
     [...places].map(([start, { beat, ticks }]) => [
       start,
       closestPoints(beat, ticks, divisions),
     ]),
   )
+  // A beat in which nothing starts is divided the plainest way.
+  const [plainest = SIXTEENTHS] = divisions
   const pointsAt = (beat: Beat) =>
-    points.get(beat.start) ?? pointsOf(beat, SIXTEENTHS)
+    points.get(beat.start) ?? pointsOf(beat, plainest)
 
   const started = notes.map((note) => ({
     ...note,
@@ -169,7 +187,7 @@ export function placeNotes(
   )
   return started.map((note) => {
     const end =
-      (exact.ends ? undefined : likelyEnd(note, starts, bars)) ??
+      (endsAreExact ? undefined : likelyEnd(note, starts, bars)) ??
       nearest(pointsAt(beatEndingAt(bars, note.end)), note.end)
     if (end > note.start) return { ...note, end }
     // Too short to have a length of its own, so as short as its beat allows.

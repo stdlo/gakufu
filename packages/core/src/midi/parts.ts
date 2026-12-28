@@ -65,6 +65,15 @@ function middleMidi(notes: MidiNote[]): number {
   return midis[Math.floor(midis.length / 2)] ?? MIDDLE_C
 }
 
+// The notes of two hands that came as one line, for the upper staff and
+// for the lower: those from middle C up, and those below it.
+export function splitHands<T extends { midi: number }>(notes: T[]): [T[], T[]] {
+  return [
+    notes.filter(({ midi }) => midi >= MIDDLE_C),
+    notes.filter(({ midi }) => midi < MIDDLE_C),
+  ]
+}
+
 function handStaves(hands: MidiLine[]): MidiNote[][] {
   const [first, second] = hands.map(({ notes }) => notes)
   if (first && second) {
@@ -72,11 +81,7 @@ function handStaves(hands: MidiLine[]): MidiNote[][] {
       ? [first, second]
       : [second, first]
   }
-  const notes = first ?? []
-  return [
-    notes.filter(({ midi }) => midi >= MIDDLE_C),
-    notes.filter(({ midi }) => midi < MIDDLE_C),
-  ]
+  return splitHands(first ?? [])
 }
 
 function planPiano(hands: MidiLine[]): PartPlan {

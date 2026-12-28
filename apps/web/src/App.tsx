@@ -5,7 +5,7 @@ import { loadScore } from './db.ts'
 import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
-import { stopPlayback } from './playback.ts'
+import { closePlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { setEditor } from './store.ts'
 
@@ -47,7 +47,7 @@ export function App() {
     })
     return () => {
       cancelled = true
-      stopPlayback()
+      closePlayback()
       stopSaving?.()
       closeSource()
       setReady(undefined)

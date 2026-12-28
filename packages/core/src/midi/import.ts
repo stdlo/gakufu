@@ -19,7 +19,13 @@ import {
   layBars,
   type Bar,
 } from './bars.ts'
-import { areExact, EXACT, placeNotes, type PlacedNote } from './grid.ts'
+import {
+  areExact,
+  EXACT,
+  filePlacing,
+  placeNotes,
+  type PlacedNote,
+} from './grid.ts'
 import { onOneKeyboard } from './keyboard.ts'
 import { writeChords } from './notate.ts'
 import { planParts, type PartPlan } from './parts.ts'
@@ -32,7 +38,7 @@ const MOST_STAFF_MEASURES = 50_000
 
 // The model has no octave below C0, which is note 12 but is written as a B
 // sharp in some keys.
-const LOWEST_MIDI = 13
+export const LOWEST_MIDI = 13
 
 // The file with every place in the model's ticks instead of its own, and
 // only the notes the model has.
@@ -109,7 +115,10 @@ function placeParts(
     part,
     staves: staves.map(({ clef, notes }) => ({
       clef,
-      notes: onOneKeyboard(placeNotes(notes, bars, exact), onMerged),
+      notes: onOneKeyboard(
+        placeNotes(notes, bars, filePlacing(exact)),
+        onMerged,
+      ),
     })),
   }))
   reportMoves(notesOf(parts), bars, exact, reporter)
@@ -200,7 +209,7 @@ function writeStaff(
         notes: midis.map((midi) => pitchFromMidi(midi, key)),
       }
     })
-    return writeChords(written, { ...ref, voice }, spelled, bars)
+    return writeChords(written, { ...ref, measure: 0, voice }, spelled, bars)
   }, score)
 }
 

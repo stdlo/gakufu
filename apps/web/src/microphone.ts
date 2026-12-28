@@ -1,0 +1,235 @@
+// The microphone's sound, for hearing one line played into it, and how
+// late it hears the speakers. Nothing it hears is kept or sent anywhere:
+// the samples are handed on as they come and dropped.
+
+import { clickDelay, LONGEST_DELAY_SECONDS } from '@gakufu/core'
+import { Click } from '@gakufu/playback'
+// The build keeps the worklet a file of its own, which every browser
+// loads; a file this small would otherwise be folded into the script.
+import captureUrl from './capture.worklet.js?url&no-inline'
+import { PlayInRefused } from './playInRefusal.ts'
+
+const NOT_LOADED =
+  "The part of the app that hears the microphone didn't load. Reload the " +
+  'page, then press Start again.'
+
+// Samples, with the audio clock's time at the first of them.
+type Listener = (samples: Float32Array, time: number) => void
+
+export type Microphone = {
+  // The microphone and the speakers in use, by the browser's names for
+  // them.
+  devices: string
+  // Hands the samples to a listener from now on, in place of the last.
+  hearWith: (listener: Listener) => void
+}
+
+export function hasMicrophone(): boolean {
+  return 'mediaDevices' in navigator && 'audioWorklet' in AudioContext.prototype
+}
+
+// Opens the microphone, which the browser asks the owner about, until the
+// signal is aborted. Rejects when the owner or the browser refuses, or when
+// it is opened too late. `onGone` is called when it is unplugged.
+export async function openMicrophone(
+  context: AudioContext,
+  onGone: () => void,
+  signal: AbortSignal,
+): Promise<Microphone> {
+  // The browser's own clean-up is made for speech, and bends or gates
+  // the sound of an instrument.
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+    },
+  })
+  const release = () => {
+    for (const track of stream.getTracks()) track.stop()
+  }
+  signal.addEventListener('abort', release)
+  if (signal.aborted) release()
+  signal.throwIfAborted()
+  for (const track of stream.getTracks()) {
+    track.addEventListener('ended', onGone, { signal })
+  }
+
+  const devices = await devicesInUse(stream)
+  try {
+    await context.audioWorklet.addModule(captureUrl)
+  } catch (error) {
+    throw new PlayInRefused(NOT_LOADED, { cause: error })
+  }
+  signal.throwIfAborted()
+  const source = new MediaStreamAudioSourceNode(context, {
+    mediaStream: stream,
+  })
+  const capture = new AudioWorkletNode(context, 'capture', {
+    numberOfOutputs: 0,
+    channelCount: 1,
+    channelCountMode: 'explicit',
+  })
+  source.connect(capture)
+  signal.addEventListener('abort', () => {
+    source.disconnect()
+    capture.port.onmessage = null
+    capture.port.postMessage('end')
+  })
+  return {
+    devices,
+    hearWith: (listener) => {
+      capture.port.onmessage = ({
+        data,
+      }: MessageEvent<{ samples: Float32Array; time: number }>) =>
+        listener(data.samples, data.time)
+    },
+  }
+}
+
+const DEFAULT = 'default'
+
+// The speakers and the microphone in use. Where the browser lists the
+// system's own choice as a device of its own, that one's label ends with
+// the label of the device it stands for. One the browser doesn't tell of
+// is the default.
+async function devicesInUse(stream: MediaStream): Promise<string> {
+  const devices = await navigator.mediaDevices.enumerateDevices()
+  const chosenBySystem = (kind: MediaDeviceKind) => {
+    const ofKind = devices.filter((device) => device.kind === kind)
+    const listed = ofKind.find(({ deviceId }) => deviceId === DEFAULT)
+    const real = ofKind.find(
+      ({ deviceId, label }) =>
+        deviceId !== DEFAULT && label !== '' && listed?.label.endsWith(label),
+    )
+    return real?.deviceId ?? DEFAULT
+  }
+  const [track] = stream.getAudioTracks()
+  const opened = track?.getSettings().deviceId ?? DEFAULT
+  const microphone = opened === DEFAULT ? chosenBySystem('audioinput') : opened
+  return `${chosenBySystem('audiooutput')} ${microphone}`
+}
+
+// The clicks of the delay test, in seconds from its start.
+const TEST_CLICKS = [0.5, 1, 1.5, 2]
+// How long after the last of them could be heard the test goes on.
+const TEST_MARGIN_SECONDS = 0.3
+
+// Plays four clicks and listens for them: the seconds between the audio
+// clock playing a sound and the microphone's samples holding it, or
+// nothing when they aren't heard.
+export async function measureDelay(
+  context: AudioContext,
+  microphone: Microphone,
+  signal: AbortSignal,
+): Promise<number | undefined> {
+  let from: number | undefined
+  const pieces: Float32Array[] = []
+  microphone.hearWith((samples, time) => {
+    from ??= time
+    pieces.push(samples)
+  })
+  const click = new Click()
+  const started = await click.start(
+    (after, before) =>
+      TEST_CLICKS.filter((time) => time >= after && time < before).map(
+        (time) => ({ time, isDownbeat: false }),
+      ),
+    0,
+    signal,
+  )
+  const seconds =
+    (TEST_CLICKS.at(-1) ?? 0) + LONGEST_DELAY_SECONDS + TEST_MARGIN_SECONDS
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+  signal.throwIfAborted()
+  click.stop()
+
+  const length = pieces.reduce((sum, piece) => sum + piece.length, 0)
+  const recorded = new Float32Array(length)
+  let filled = 0
+  for (const piece of pieces) {
+    recorded.set(piece, filled)
+    filled += piece.length
+  }
+  const start = from ?? started
+  return clickDelay(
+    recorded,
+    context.sampleRate,
+    TEST_CLICKS.map((time) => started + time - start),
+  )
+}
+
+// A delay as it is stored, with when it was measured.
+type StoredDelay = { seconds: number; measured: string }
+
+const DELAYS_KEY = 'gakufu.microphoneDelays'
+
+// The delays known this visit, by the devices in use: those measured, and
+// for devices whose clicks weren't heard, the browser's own figure.
+const delays = new Map<string, number>()
+
+function isStoredDelay(value: unknown): value is StoredDelay {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'seconds' in value &&
+    Number.isFinite(value.seconds) &&
+    'measured' in value &&
+    typeof value.measured === 'string'
+  )
+}
+
+function storedDelays(): Record<string, StoredDelay> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(DELAYS_KEY) ?? '{}')
+    return Object.fromEntries(
+      Object.entries(stored ?? {}).filter(
+        (entry): entry is [string, StoredDelay] => isStoredDelay(entry[1]),
+      ),
+    )
+  } catch {
+    // Storage that is blocked or holds something else has none.
+    return {}
+  }
+}
+
+// The seconds between these speakers playing a sound and this microphone
+// hearing it, once known.
+export function delayOf(devices: string): number | undefined {
+  return delays.get(devices) ?? storedDelays()[devices]?.seconds
+}
+
+// Goes by a delay that wasn't measured, until the page is closed.
+export function assumeDelay(devices: string, seconds: number): void {
+  delays.set(devices, seconds)
+}
+
+// Keeps a measured delay on this device.
+export function keepDelay(devices: string, seconds: number): void {
+  delays.set(devices, seconds)
+  const measured = new Date().toISOString()
+  const kept = { ...storedDelays(), [devices]: { seconds, measured } }
+  try {
+    localStorage.setItem(DELAYS_KEY, JSON.stringify(kept))
+  } catch {
+    // A browser that blocks a site's data measures again next time.
+  }
+}
+
+export function forgetDelays(): void {
+  delays.clear()
+  try {
+    localStorage.removeItem(DELAYS_KEY)
+  } catch {
+    // Nothing is stored in a browser that blocks a site's data.
+  }
+}
+
+// When a delay was last measured, if one is kept.
+export function lastMeasured(): Date | undefined {
+  const latest = Object.values(storedDelays())
+    .map(({ measured }) => measured)
+    .toSorted()
+    .at(-1)
+  return latest === undefined ? undefined : new Date(latest)
+}

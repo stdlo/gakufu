@@ -1,0 +1,235 @@
+import { TAKE_GRIDS, tempoAt, type TakeGrid } from '@gakufu/core'
+import { useState } from 'react'
+import {
+  forgetDelay,
+  MICROPHONE,
+  startPlayIn,
+  stopPlayIn,
+  usePlayIn,
+  type PlayInChoices,
+} from './playIn.ts'
+import { PopoverHeading } from './PopoverHeading.tsx'
+import { useEditor } from './store.ts'
+import { takeStart } from './take.ts'
+
+const GRID_NAMES: Record<TakeGrid, string> = {
+  eighth: 'Eighths',
+  sixteenth: 'Sixteenths',
+  triplet: 'Triplets',
+}
+
+const STATUS: Record<string, string> = {
+  starting: 'Starting…',
+  measuring:
+    'Measuring how late the microphone hears the speakers: four clicks.',
+  counting: 'Counting in…',
+  playing: 'Playing in. Stop, or Escape, ends the take.',
+  steps: 'Each key writes a note. Stop, or Escape, ends it.',
+}
+
+const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
+const SLOWEST = 30
+const FASTEST = 240
+
+function Segments<Choice extends string | number>(props: {
+  legend: string
+  name: string
+  choices: readonly Choice[]
+  names: readonly string[]
+  chosen: Choice
+  choose: (choice: Choice) => void
+}) {
+  return (
+    <fieldset>
+      <legend>{props.legend}</legend>
+      <div className="segmented">
+        {props.choices.map((choice, index) => (
+          <label key={choice}>
+            <input
+              type="radio"
+              name={props.name}
+              checked={props.chosen === choice}
+              onChange={() => props.choose(choice)}
+            />
+            <span>{props.names[index]}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+// Playing music in, from a MIDI instrument or a microphone. It opens
+// from the editing bar as a popover that stays while a take is played,
+// showing only its Stop then. The browser is asked for the instrument or
+// the microphone when Start is pressed, never before.
+export function PlayIn() {
+  const { phase, message, instruments, delayMeasured } = usePlayIn()
+  const scoreTempo = useEditor((editor) =>
+    tempoAt(editor.score, takeStart(editor).measure),
+  )
+  const isPiano = useEditor(
+    (editor) =>
+      editor.score.parts[takeStart(editor).part]?.instrument === 'piano',
+  )
+  const [chosenSource, setSource] = useState('')
+  const [way, setWay] = useState<PlayInChoices['way']>('time')
+  // The tempo as it is typed, and none while it is the score's.
+  const [tempo, setTempo] = useState<string>()
+  const [grid, setGrid] = useState<TakeGrid>('eighth')
+  const [countIn, setCountIn] = useState(1)
+  const [clickThrough, setClickThrough] = useState(true)
+  // A selection is always in one staff, so a take goes there unless both
+  // hands are asked for.
+  const [hands, setHands] = useState<PlayInChoices['hands']>('staff')
+  const isIdle = phase === 'idle'
+  // An instrument that is no longer connected can't be chosen.
+  const isThere =
+    chosenSource === MICROPHONE ||
+    instruments.some(({ id }) => id === chosenSource)
+  const source = isThere ? chosenSource : ''
+  const isMicrophone = source === MICROPHONE
+  const inTime = isMicrophone || way === 'time'
+
+  function start() {
+    const chosen = Number(tempo) || scoreTempo
+    void startPlayIn({
+      source,
+      way,
+      tempo: Math.min(FASTEST, Math.max(SLOWEST, chosen)),
+      grid,
+      countIn,
+      clickThrough,
+      hands: isPiano ? hands : 'staff',
+    })
+  }
+
+  return (
+    <div
+      id="play-in"
+      popover="manual"
+      className="options play-in"
+      onToggle={(event) => {
+        if (event.newState === 'closed') stopPlayIn()
+      }}
+    >
+      <PopoverHeading title="Play in" popover="play-in" />
+      <div hidden={!isIdle}>
+        <label className="field">
+          <span>From</span>
+          <select
+            value={source}
+            onChange={(event) => setSource(event.target.value)}
+          >
+            <option value="">Every MIDI instrument connected</option>
+            {instruments.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+            <option value={MICROPHONE}>Microphone, one line of notes</option>
+          </select>
+        </label>
+        {isMicrophone ? (
+          <>
+            <p>
+              One note at a time, in the range of the part&rsquo;s instrument.
+              The same note again is heard when it is tongued or plucked afresh.
+            </p>
+            <p>
+              {delayMeasured
+                ? 'How late the microphone hears the speakers was last ' +
+                  `measured on ${MEASURED_AT.format(delayMeasured)}. ` +
+                  'Headphones need a measurement of their own, when put on ' +
+                  'and when taken off.'
+                : 'The first take measures how late the microphone hears the ' +
+                  'speakers.'}
+            </p>
+            <p>
+              <button onClick={forgetDelay}>Measure it again next time</button>
+            </p>
+          </>
+        ) : (
+          <Segments
+            legend="Notes are written"
+            name="play-in-way"
+            choices={['time', 'steps']}
+            names={['In time, to a click', 'In steps, one by one']}
+            chosen={way}
+            choose={setWay}
+          />
+        )}
+        <div hidden={!inTime}>
+          <label className="field">
+            <span>Quarter notes a minute</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={SLOWEST}
+              max={FASTEST}
+              value={tempo ?? scoreTempo}
+              onChange={(event) => setTempo(event.target.value)}
+              // Left empty, it is the score's again.
+              onBlur={() => setTempo(tempo || undefined)}
+            />
+          </label>
+          <Segments
+            legend="Shortest note"
+            name="play-in-grid"
+            choices={TAKE_GRIDS}
+            names={TAKE_GRIDS.map((choice) => GRID_NAMES[choice])}
+            chosen={grid}
+            choose={setGrid}
+          />
+          <Segments
+            legend="Measures counted in"
+            name="play-in-count"
+            choices={[1, 2]}
+            names={['One', 'Two']}
+            chosen={countIn}
+            choose={setCountIn}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={clickThrough}
+              onChange={(event) => setClickThrough(event.target.checked)}
+            />
+            <span>Click while playing, after the count</span>
+          </label>
+          {isPiano && !isMicrophone && (
+            <Segments
+              legend="Notes go to"
+              name="play-in-hands"
+              choices={['staff', 'hands']}
+              names={['This staff only', 'Both, split at middle C']}
+              chosen={hands}
+              choose={setHands}
+            />
+          )}
+          <p>
+            A measure you play notes in is replaced whole, in this voice. One
+            you rest through is kept.
+            {!isMicrophone && ' The sustain pedal is ignored.'}
+          </p>
+        </div>
+        {!inTime && (
+          <p>
+            Each note or chord goes in at the cursor with the length the editing
+            bar shows. The sustain pedal is ignored.
+          </p>
+        )}
+      </div>
+      <p role="status">
+        {message} {STATUS[phase]}
+      </p>
+      <button className="primary" onClick={isIdle ? start : stopPlayIn}>
+        {isIdle ? 'Start' : 'Stop'}
+      </button>
+    </div>
+  )
+}

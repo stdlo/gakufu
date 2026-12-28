@@ -1,4 +1,5 @@
 import type { Performance, PerformedNote } from '@gakufu/core'
+import { audioOutput, type Output } from './output.ts'
 import {
   notesStarting,
   notesUnderWay,
@@ -6,7 +7,7 @@ import {
   timeAt,
   type Anchor,
 } from './schedule.ts'
-import { createMaster, startVoice, type Voice } from './voices.ts'
+import { startVoice, type Voice } from './voices.ts'
 
 // Notes go to the audio clock this many seconds ahead, so a busy main
 // thread doesn't hold them up. A background tab's timers fire only once a
@@ -21,8 +22,6 @@ const START_DELAY = 0.05
 const FADE_SECONDS = 0.02
 
 const NOTHING: Performance = { notes: [], measures: [], length: 0 }
-
-type Output = { context: AudioContext; master: AudioNode }
 
 // One run of playback, from play to pause, stop, or the end.
 type Run = {
@@ -42,7 +41,6 @@ type Run = {
 export class Player {
   #performance = NOTHING
   #tempoScale = 1
-  #output: Output | undefined
   #run: Run | undefined
   // Where playback goes on from when nothing is playing.
   #restingPosition = 0
@@ -71,12 +69,12 @@ export class Player {
   // off; the promise settles once the sound is on.
   play(from = this.position): Promise<void> {
     this.#silence()
-    this.#output ??= openOutput()
-    const { context, master } = this.#output
+    const output = audioOutput()
+    const { context, master } = output
     const mix = new GainNode(context)
     mix.connect(master)
     const run: Run = {
-      output: this.#output,
+      output,
       mix,
       anchor: {
         position: from,
@@ -157,11 +155,6 @@ export class Player {
     for (const { voice } of voices) voice.releaseAt(fadeEnd)
     this.#run = undefined
   }
-}
-
-function openOutput(): Output {
-  const context = new AudioContext()
-  return { context, master: createMaster(context) }
 }
 
 // Gives a note to the audio clock. One that should have started already

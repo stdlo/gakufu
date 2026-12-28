@@ -107,7 +107,8 @@ function writeNotes(
     end: (index + 1) * whole,
     time,
   }))
-  return writeChords(score, { part: 0, staff: 0, voice: 0 }, chords, bars)
+  const first = { part: 0, staff: 0, measure: 0, voice: 0 }
+  return writeChords(score, first, chords, bars)
 }
 
 // A system with its measures and what is written over it.

@@ -61,6 +61,7 @@ import {
   paste,
   pickOnNeck,
   placeNote,
+  playNote,
   setBase,
   tie,
   toggleDot,
@@ -69,6 +70,7 @@ import {
   typeLetter,
   typeRest,
 } from '../src/entry.ts'
+import { withTake } from '../src/take.ts'
 import {
   commandById,
   COMMANDS,
@@ -1667,6 +1669,115 @@ test('copied notes are pasted with their fingers and fermatas on the same instru
   const onGuitar = paste(select(copied, first))
   assert.deepEqual(fingersAt(onGuitar, first), ['-'])
   assert.equal(eventAt(onGuitar.score, first).fermata, true)
+})
+
+test('a note played on a MIDI instrument is written as its letter key writes it', () => {
+  const half = setBase(toggleNotes(blank()), 'half')
+  const typed = type(half, 'G', 'A')
+  // G4 and A4.
+  const played = playNote(playNote(half, 67, false), 69, false)
+  assert.deepEqual(written(played.score, 0), ['G4:half', 'A4:half'])
+  assert.deepEqual(played.score, typed.score)
+  assert.deepEqual(played.cursor, typed.cursor)
+  assert.deepEqual(played.selection, typed.selection)
+  assert.deepEqual(undo(played).score, typed.past.at(-1)?.score)
+})
+
+test('a played note is spelled in the key and takes the octave played', () => {
+  // G major has F sharp, and no letter key reaches two octaves in one go.
+  const played = playNote(playNote(toggleNotes(blank()), 66, false), 90, false)
+  assert.deepEqual(written(played.score, 0), [
+    'F#4:quarter',
+    'F#6:quarter',
+    'r:half',
+  ])
+})
+
+test('a key struck while another is held goes into its chord', () => {
+  const entering = toggleNotes(blank())
+  const chord = playNote(
+    playNote(playNote(entering, 60, false), 64, true),
+    67,
+    true,
+  )
+  const next = playNote(chord, 72, false)
+  assert.deepEqual(written(next.score, 0), [
+    'C4+E4+G4:quarter',
+    'C5:quarter',
+    'r:half',
+  ])
+})
+
+test('a played note is not written outside note entry', () => {
+  const editing = setEditing(blank(), true)
+  assert.equal(playNote(editing, 60, false), editing)
+})
+
+test('a take is written from the selected measure and undone in one step', () => {
+  const editing = select(setEditing(blank(3), true), eventOf(1, 0))
+  const take = {
+    // A quarter at 120 is half a second: G4 a little late, then A4 held
+    // for two beats.
+    notes: [
+      { midi: 67, start: 0.03, end: 0.48 },
+      { midi: 69, start: 0.5, end: 1.5 },
+    ],
+    tempo: 120,
+    grid: 'eighth' as const,
+  }
+  const taken = withTake(editing, take, 'line')
+  assert.deepEqual(written(taken.score, 0), ['r:whole'])
+  assert.deepEqual(written(taken.score, 1), [
+    'G4:quarter',
+    'A4:half',
+    'r:quarter',
+  ])
+  assert.equal(taken.past.length, editing.past.length + 1)
+  assert.equal(undo(taken).score, editing.score)
+})
+
+test('a take while viewing changes nothing and says why', () => {
+  const viewing = setEditing(blank(), false)
+  const take = {
+    notes: [{ midi: 67, start: 0, end: 0.5 }],
+    tempo: 120,
+    grid: 'eighth' as const,
+  }
+  const refused = withTake(viewing, take, 'line')
+  assert.equal(refused.score, viewing.score)
+  assert.equal(refused.notice, 'Viewing only: press Edit, or E, to change it.')
+})
+
+test('a keyboard take on a piano part is split between its two staves', () => {
+  const piano = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const take = {
+    notes: [
+      { midi: 48, start: 0, end: 2 },
+      { midi: 64, start: 0, end: 1 },
+      { midi: 67, start: 1, end: 2 },
+    ],
+    tempo: 120,
+    grid: 'eighth' as const,
+  }
+  const taken = withTake(setEditing(openScore(piano), true), take, 'hands')
+  assert.deepEqual(written(taken.score, 0), ['E4:half', 'G4:half'])
+  const lower = voiceAt(taken.score, {
+    part: 0,
+    staff: 1,
+    measure: 0,
+    voice: 0,
+  })
+  assert.deepEqual(
+    lower.events.map((event) => event.notes.map((n) => n.step + n.octave)),
+    [['C3']],
+  )
 })
 
 // A piano score with C, D, E, F, and G written as quarters in the right

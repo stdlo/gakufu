@@ -15,6 +15,7 @@ import {
   nextEvent,
   partAt,
   pitchAtStaffLine,
+  pitchFromMidi,
   setDuration,
   setNotes,
   staffMeasureAt,
@@ -111,7 +112,7 @@ function eventsToWrite(editor: Editor, event: Event): Event[] {
 const DOES_NOT_FIT = "That length doesn't fit here."
 
 // The result of a write, or nothing when the score refuses it.
-function attempt<T>(run: () => T): T | undefined {
+export function attempt<T>(run: () => T): T | undefined {
   try {
     return run()
   } catch (error) {
@@ -242,13 +243,18 @@ export function typeRest(editor: Editor): Editor {
   return write(editor, { duration: editor.duration, notes: [] })
 }
 
-// Whether stacking has a chord started that the next note goes into:
-// it is still selected, and the cursor is where writing it left it.
+// Whether stacking has a chord started that the next note goes into.
 function isStacking(editor: Editor): boolean {
+  const { mode } = editor
+  return mode.name === 'notes' && mode.stacking && isOnChord(editor)
+}
+
+// Whether the chord last started is still the place for another note:
+// it is still selected, and the cursor is where writing it left it.
+function isOnChord(editor: Editor): boolean {
   const { chord, selection, cursor, mode } = editor
   return (
     mode.name === 'notes' &&
-    mode.stacking &&
     chord !== undefined &&
     selection !== undefined &&
     sameEvent(selection.head, chord.at) &&
@@ -277,6 +283,32 @@ function startingChord(before: Editor, written: Editor): Editor {
 export function typeLetter(editor: Editor, step: Step): Editor {
   if (isStacking(editor)) return typeChordNote(editor, step)
   return startingChord(editor, typeNote(editor, step))
+}
+
+// Writes a note played on a MIDI instrument as a letter key writes one:
+// at the cursor, with the length the next note gets, and the cursor
+// moves on. A key struck while another is held down goes into the chord
+// the held one started, whether or not stacking is on.
+export function playNote(
+  editor: Editor,
+  midi: number,
+  isWithHeld: boolean,
+): Editor {
+  if (editor.mode.name !== 'notes') return editor
+  const { score, cursor, chord } = editor
+  const measure = Math.min(cursor.measure, score.measures.length - 1)
+  const pitch = pitchFromMidi(midi, measureMetaAt(score, measure).key)
+  if (isWithHeld && chord && isOnChord(editor)) {
+    return addToEvent(editor, chord.at, pitch)
+  }
+  const written = write(editor, { duration: editor.duration, notes: [pitch] })
+  const at = written.selection?.head
+  const isWritten = written.score !== score
+  return {
+    ...written,
+    chord: isWritten && at ? { at, after: written.cursor } : undefined,
+    lastPitch: pitch,
+  }
 }
 
 // Adds a note to an event, making a chord. A note cut by a barline is

@@ -34,9 +34,14 @@ afterEach(async () => {
 })
 
 // A fresh browser profile, so each test starts with an empty library.
-async function openApp(): Promise<{ page: Page; errors: string[] }> {
+// `standIn` runs in the page before the app does, to put something in
+// the place of a device the test browser doesn't have.
+async function openApp(
+  standIn?: () => void,
+): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext()
   const page = await context.newPage()
+  if (standIn) await page.addInitScript(standIn)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(server.resolvedUrls?.local[0] ?? '')
@@ -1315,5 +1320,790 @@ test('importing a PDF offers the scripts, and asks for a service only when unfol
   assert.equal(await address.isVisible(), false)
   await page.getByText('Use an import service instead').click()
   assert.equal(await address.isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
+declare global {
+  interface Window {
+    // What a test put in the place of the devices.
+    standIn: {
+      // What the page asked the browser for, in order.
+      asked: string[]
+      // The page's audio clock, and each click given to it: the speed
+      // its sound is played at, and its time.
+      audio: AudioContext | undefined
+      clicks: { rate: number; time: number }[]
+      // Sends a MIDI message from the keyboard. With a time, on the
+      // audio clock, it is stamped as sent when that sound was heard.
+      send: (bytes: number[], time?: number) => void
+      // Unplugs the keyboard, and plugs in another if given its name.
+      unplug: (other?: string) => void
+      // The microphone: lets the page have it, when the browser is still
+      // asking the owner; plays a tone in the room between two times on the
+      // page's audio clock; the sound opened for the page; and the name of
+      // the speakers the system plays through.
+      allow: () => void
+      play: (hertz: number, from: number, to: number) => void
+      tracks: MediaStreamTrack[]
+      speakers: string
+    }
+  }
+}
+
+// Stands a MIDI keyboard in for the one the test browser lacks, and
+// notes what the page asks the browser for and the clicks it plays.
+function midiKeyboard(): void {
+  const keyboard = (id: string, name: string) =>
+    Object.assign(new EventTarget(), {
+      id,
+      name,
+      state: 'connected',
+      open: () => Promise.resolve(),
+    })
+  const keys = keyboard('keys', 'Test Keys')
+  const inputs = new Map([[keys.id, keys]])
+  const access = Object.assign(new EventTarget(), { inputs })
+  const standIn: Window['standIn'] = {
+    asked: [],
+    audio: undefined,
+    clicks: [],
+    unplug(other) {
+      keys.state = 'disconnected'
+      inputs.delete(keys.id)
+      if (other) inputs.set(other, keyboard(other, other))
+      const change = new Event('statechange')
+      Object.defineProperty(change, 'port', { value: keys })
+      access.dispatchEvent(change)
+    },
+    allow: () => undefined,
+    play: () => undefined,
+    tracks: [],
+    speakers: '',
+    send(bytes, time) {
+      const message = new Event('midimessage')
+      Object.defineProperty(message, 'data', { value: new Uint8Array(bytes) })
+      const stamp = standIn.audio?.getOutputTimestamp()
+      if (time !== undefined && stamp) {
+        const { contextTime = 0, performanceTime = 0 } = stamp
+        Object.defineProperty(message, 'timeStamp', {
+          value: performanceTime + (time - contextTime) * 1000,
+        })
+      }
+      keys.dispatchEvent(message)
+    },
+  }
+  window.standIn = standIn
+  Object.defineProperty(navigator, 'requestMIDIAccess', {
+    value: () => {
+      standIn.asked.push('midi')
+      return Promise.resolve(access)
+    },
+  })
+  // The owner has not yet been asked about anything.
+  Object.defineProperty(navigator.permissions, 'query', {
+    value: () => Promise.resolve({ state: 'prompt' }),
+  })
+  const getUserMedia = navigator.mediaDevices.getUserMedia.bind(
+    navigator.mediaDevices,
+  )
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    value: (constraints: MediaStreamConstraints) => {
+      standIn.asked.push('microphone')
+      return getUserMedia(constraints)
+    },
+  })
+  window.AudioContext = class extends AudioContext {
+    constructor(options?: AudioContextOptions) {
+      super(options)
+      standIn.audio = this
+    }
+  }
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function startNoted(when = 0) {
+    standIn.clicks.push({ rate: this.playbackRate.value, time: when })
+    start.call(this, when)
+  }
+}
+
+async function openPlayIn(page: Page): Promise<void> {
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'Play in' }).click()
+  await page.getByRole('heading', { name: 'Play in' }).waitFor()
+}
+
+// The MIDI messages for a key going down and coming up, and the keys
+// the tests play.
+const KEYS = { on: 0x90, off: 0x80, g5: 79, a5: 81, b5: 83, c6: 84 }
+
+function namesAndLengths(score: Score, measure: number) {
+  return firstVoice(score, measure)?.map((event) => [
+    event.notes.map((note) => `${note.step}${note.octave}`).join('+'),
+    event.duration.base,
+  ])
+}
+
+test('playing in asks the browser for nothing until Start is pressed', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Asked')
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('microphone')
+  await page.getByLabel('From').selectOption('')
+  await page.getByText('In steps, one by one').click()
+  assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
+
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Stop' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.standIn.asked), ['midi'])
+  assert.deepEqual(errors, [])
+})
+
+test('closing the panel ends what was started from it', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Closed')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Play in' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  // The score is its own again: a typed note is written.
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Closed'), 0), [
+    ['G5', 'quarter'],
+    ['', 'quarter'],
+    ['', 'half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('in steps, each key of a MIDI instrument writes a note at the cursor, and keys held together a chord', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Steps')
+  await openPlayIn(page)
+  await page.getByText('In steps, one by one').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Each key writes a note.').waitFor()
+  await page.evaluate(({ on, off, g5, a5, c6 }) => {
+    const { send } = window.standIn
+    send([on, g5, 90])
+    // A key let go is also sent as one pressed with no force.
+    send([on, g5, 0])
+    // The sustain pedal going down.
+    send([0xb0, 64, 127])
+    send([on, a5, 90])
+    send([on, c6, 90])
+    send([off, a5, 0])
+    send([off, c6, 0])
+  }, KEYS)
+  // The length is changed as it is for typed notes, and Escape ends it.
+  await page.keyboard.press('6')
+  await page.evaluate(({ on, b5 }) => window.standIn.send([on, b5, 90]), KEYS)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  await page.evaluate(({ on, g5 }) => window.standIn.send([on, g5, 90]), KEYS)
+
+  const score = await savedScore(page, 'Steps')
+  assert.deepEqual(namesAndLengths(score, 0), [
+    ['G5', 'quarter'],
+    ['A5+C6', 'quarter'],
+    ['B5', 'half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a take played to the click on a MIDI instrument is written into its measure, and undone in one step', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Take')
+  await openPlayIn(page)
+  await page.getByLabel('Quarter notes a minute').fill('120')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  await page.waitForFunction(() => window.standIn.clicks.length >= 4)
+  const clicks = await page.evaluate(() => window.standIn.clicks.slice(0, 4))
+  const [first = { rate: 0, time: 0 }] = clicks
+  // One measure of four quarters at 120 is counted in, its first click
+  // at full speed and the others at half, which sounds lower.
+  assert.deepEqual(
+    clicks.map(({ rate, time }) => [
+      rate,
+      Math.round((time - first.time) * 1000),
+    ]),
+    [
+      [1, 0],
+      [0.5, 500],
+      [0.5, 1000],
+      [0.5, 1500],
+    ],
+  )
+  await page.locator('.playhead').waitFor()
+  // A typed note is refused while the take runs.
+  await page.keyboard.press('n')
+  await page.getByText('Playing in: press Stop, or Escape').waitFor()
+
+  // G a little late, A a little early, and B held for two beats.
+  await page.evaluate(
+    ({ downbeat, on, off, g5, a5, b5 }) => {
+      const { send } = window.standIn
+      send([on, g5, 90], downbeat + 0.04)
+      send([off, g5, 0], downbeat + 0.45)
+      send([on, a5, 90], downbeat + 0.46)
+      send([off, a5, 0], downbeat + 0.97)
+      send([on, b5, 90], downbeat + 1.01)
+      send([off, b5, 0], downbeat + 1.98)
+    },
+    { downbeat: first.time + 2, ...KEYS },
+  )
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Take'), 0), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+    ['B5', 'half'],
+  ])
+
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Take'), 0), [
+    ['', 'whole'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI instrument that is unplugged ends the take, with what was played kept', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Pulled')
+  await openPlayIn(page)
+  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Playing in. Stop').waitFor()
+  // The first beat's key is still down when the cable is pulled.
+  await page.evaluate(({ on, g5 }) => {
+    const { clicks, send, unplug } = window.standIn
+    send([on, g5, 90], (clicks[0]?.time ?? 0) + 1)
+    unplug()
+  }, KEYS)
+  await page.getByText('The MIDI instrument was disconnected').waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  const [first] = namesAndLengths(await savedScore(page, 'Pulled'), 0) ?? []
+  assert.equal(first?.[0], 'G5')
+  assert.deepEqual(errors, [])
+})
+
+test('with the chosen MIDI instrument gone and another connected, Start says so', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Another')
+  await openPlayIn(page)
+  // The first Start is when the browser tells the page their names.
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByLabel('From').selectOption('Test Keys')
+  await page.evaluate(() => window.standIn.unplug('Other Keys'))
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('is no longer connected, but another is').waitFor()
+  assert.equal(await page.getByLabel('From').inputValue(), '')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('in steps, a key whose release is never heard does not hold the next notes to its chord', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Stuck')
+  await openPlayIn(page)
+  await page.getByText('In steps, one by one').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Each key writes a note.').waitFor()
+  await page.evaluate(({ on, g5 }) => window.standIn.send([on, g5, 90]), KEYS)
+  await page.waitForTimeout(2100)
+  await page.evaluate(({ on, off, a5, b5 }) => {
+    const { send } = window.standIn
+    send([on, a5, 90])
+    send([off, a5, 0])
+    send([on, b5, 90])
+  }, KEYS)
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Stuck'), 0), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+    ['B5', 'quarter'],
+    ['', 'quarter'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('during a take nothing else changes the score, and the reason stays in sight', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Held')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Fingering' }).click()
+  await page.getByLabel('Look up a chord').fill('C')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Playing in. Stop').waitFor()
+  await page
+    .getByRole('button', { name: /^Insert C/ })
+    .first()
+    .click()
+  const reason = page.getByText('Playing in: press Stop, or Escape')
+  await reason.waitFor()
+  // The notes played so far are written again four times a second.
+  await page.waitForTimeout(900)
+  assert.equal(await reason.isVisible(), true)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await reason.waitFor({ state: 'hidden' })
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Held'), 0), [
+    ['', 'whole'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a take leaves the playback at the speed its slider shows', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Slow')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
+  await page.keyboard.press('Escape')
+  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.5')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').waitFor()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.evaluate(() => {
+    const { standIn } = window
+    standIn.clicks = []
+    const { start } = AudioScheduledSourceNode.prototype
+    AudioScheduledSourceNode.prototype.start = function noted(when = 0) {
+      standIn.clicks.push({ rate: 1, time: when })
+      start.call(this, when)
+    }
+  })
+  for (let note = 0; note < 3; note += 1) await page.keyboard.press('ArrowLeft')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForTimeout(1200)
+  const starts = await page.evaluate(() => [
+    ...new Set(
+      window.standIn.clicks.map(({ time }) => Math.round(time * 100) / 100),
+    ),
+  ])
+  const [first = 0, second = 0] = starts.toSorted((a, b) => a - b)
+  // A quarter at 120 lasts half a second, and twice that at half speed.
+  assert.equal(Math.round((second - first) * 10) / 10, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('the tempo box can be emptied and typed in, and left empty takes the score’s tempo', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Tempo')
+  await openPlayIn(page)
+  const box = page.getByLabel('Quarter notes a minute')
+  assert.equal(await box.inputValue(), '120')
+  await box.focus()
+  for (let key = 0; key < 3; key += 1) await page.keyboard.press('Delete')
+  await page.keyboard.press('End')
+  for (let key = 0; key < 3; key += 1) await page.keyboard.press('Backspace')
+  assert.equal(await box.inputValue(), '')
+  await page.keyboard.type('90')
+  assert.equal(await box.inputValue(), '90')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Tab')
+  assert.equal(await box.inputValue(), '120')
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI take on a piano part goes to the selected staff, or to both when asked', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByLabel('Title').fill('Hands')
+  await page.getByLabel('Instrument').selectOption('piano')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await openPlayIn(page)
+  await page.getByLabel('Quarter notes a minute').fill('240')
+  const oneStaff = page.getByLabel('This staff only')
+  assert.equal(await oneStaff.isChecked(), true)
+  // C3 and C5 together on the first beat, and what each staff then has.
+  const take = async () => {
+    await page.evaluate(() => {
+      window.standIn.clicks = []
+    })
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Playing in. Stop').waitFor()
+    await page.evaluate(({ on, off }) => {
+      const { clicks, send } = window.standIn
+      const downbeat = (clicks[0]?.time ?? 0) + 1
+      for (const key of [48, 72]) {
+        send([on, key, 90], downbeat)
+        send([off, key, 0], downbeat + 0.24)
+      }
+    }, KEYS)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    const score = await savedScore(page, 'Hands')
+    return score.parts[0]?.staves.map((staff) =>
+      staff.measures[0]?.voices[0]?.events[0]?.notes.map(
+        ({ step, octave }) => step + octave,
+      ),
+    )
+  }
+  assert.deepEqual(await take(), [['C3', 'C5'], []])
+  await page.keyboard.press('Control+z')
+  await page.getByText('Both, split at middle C').click()
+  assert.deepEqual(await take(), [['C5'], ['C3']])
+  assert.deepEqual(errors, [])
+})
+
+test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
+  const { page, errors } = await openApp(() => {
+    Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')
+  })
+  await newRecorderScore(page, 'No MIDI')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page
+    .getByText(
+      "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
+        "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
+        'The microphone works here.',
+    )
+    .waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'No MIDI'), 0), [
+    ['G5', 'quarter'],
+    ['', 'quarter'],
+    ['', 'half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('with no MIDI instrument connected, Start says so and can be pressed again', async () => {
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      value: () => Promise.resolve({ inputs: new Map() }),
+    })
+  })
+  await newRecorderScore(page, 'Unplugged')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('No MIDI instrument is connected.').waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'Start' }).isEnabled(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('playing in is found, started, and stopped with the keys alone', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Keys')
+  await page.keyboard.press('e')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('play in')
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { name: 'Play in' }).waitFor()
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.textContent ?? '')
+  assert.match(await focused(), /Every MIDI instrument connected/)
+  // Tab goes through the panel's choices to its Start.
+  for (let tabs = 0; tabs < 10 && (await focused()) !== 'Start'; tabs += 1) {
+    await page.keyboard.press('Tab')
+  }
+  assert.equal(await focused(), 'Start')
+  await page.keyboard.press('Enter')
+  await page.getByText('Counting in').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { name: 'Play in' }).waitFor({
+    state: 'hidden',
+  })
+  assert.deepEqual(errors, [])
+})
+
+// Stands a tone in for the microphone: an A, with the harmonics a real
+// instrument has, sounding from the moment the microphone is opened.
+function tonePlayingA5(): void {
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    value: async () => {
+      const room = new AudioContext()
+      await room.resume()
+      const tone = new OscillatorNode(room, {
+        type: 'sawtooth',
+        frequency: 880,
+      })
+      const quiet = new GainNode(room, { gain: 0.2 })
+      const heard = new MediaStreamAudioDestinationNode(room)
+      tone.connect(quiet).connect(heard)
+      tone.start()
+      return heard.stream
+    },
+  })
+}
+
+// Stands in for a microphone in a quiet room, beside the speakers: it hears
+// what the app plays. The browser asks the owner first, until the test
+// lets the page have it.
+function microphoneByTheSpeakers(): void {
+  let ownerAllows = (): void => undefined
+  const isAllowed = new Promise<void>((resolve) => {
+    ownerAllows = resolve
+  })
+  const rooms = new Map<BaseAudioContext, MediaStreamAudioDestinationNode>()
+  const standIn: Window['standIn'] = {
+    asked: [],
+    audio: undefined,
+    clicks: [],
+    send: () => undefined,
+    unplug: () => undefined,
+    allow: () => ownerAllows(),
+    play(hertz, from, to) {
+      const { audio } = standIn
+      const room = audio && rooms.get(audio)
+      if (!room) return
+      const tone = new OscillatorNode(audio, {
+        type: 'sawtooth',
+        frequency: hertz,
+      })
+      // Blown in and let go over a hundredth of a second.
+      const breath = new GainNode(audio, { gain: 0 })
+      breath.gain.setValueAtTime(0, from)
+      breath.gain.linearRampToValueAtTime(0.2, from + 0.01)
+      breath.gain.setValueAtTime(0.2, to - 0.01)
+      breath.gain.linearRampToValueAtTime(0, to)
+      tone.connect(breath).connect(room)
+      tone.start(from)
+      tone.stop(to)
+    },
+    tracks: [],
+    speakers: 'Desk speakers',
+  }
+  window.standIn = standIn
+  window.AudioContext = class extends AudioContext {
+    constructor(options?: AudioContextOptions) {
+      super(options)
+      standIn.audio = this
+      rooms.set(this, new MediaStreamAudioDestinationNode(this))
+    }
+  }
+  const connect: (this: AudioNode, to: AudioNode) => AudioNode =
+    AudioNode.prototype.connect
+  Object.defineProperty(AudioNode.prototype, 'connect', {
+    value(this: AudioNode, to: AudioNode) {
+      const room = rooms.get(this.context)
+      if (to instanceof AudioDestinationNode && room) connect.call(this, room)
+      return connect.call(this, to)
+    },
+  })
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function startNoted(when = 0) {
+    standIn.clicks.push({ rate: this.playbackRate.value, time: when })
+    start.call(this, when)
+  }
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    value: async () => {
+      standIn.asked.push('microphone')
+      await isAllowed
+      const [heard] = standIn.audio
+        ? (rooms.get(standIn.audio)?.stream.getAudioTracks() ?? [])
+        : []
+      if (!heard) throw new Error('The page has no sound to hear')
+      const track = heard.clone()
+      track.getSettings = () => ({ deviceId: 'desk-microphone' })
+      standIn.tracks.push(track)
+      return new MediaStream([track])
+    },
+  })
+  Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+    value: () =>
+      Promise.resolve(
+        [
+          ['default', `Default - ${standIn.speakers}`],
+          ['speakers', 'Desk speakers'],
+          ['headphones', 'Headphones'],
+        ].map(([deviceId, label]) => ({
+          kind: 'audiooutput',
+          deviceId,
+          label,
+        })),
+      ),
+  })
+}
+
+async function startFromMicrophone(page: Page): Promise<void> {
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('microphone')
+  await page.getByRole('button', { name: 'Start' }).click()
+}
+
+// The ways out of a take, each leaving the page where a take that went on
+// would be seen.
+const WAYS_OUT: [string, (page: Page) => Promise<void>][] = [
+  ['Stop', (page) => page.getByRole('button', { name: 'Stop' }).click()],
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['Close', (page) => page.getByRole('button', { name: 'Close' }).click()],
+  [
+    'leaving the score',
+    async (page) => {
+      await page.getByRole('link', { name: 'Back to the library' }).click()
+      await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+    },
+  ],
+]
+
+for (const [way, leave] of WAYS_OUT) {
+  test(`${way} while the browser asks for the microphone keeps the take from starting`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newRecorderScore(page, 'Asked')
+    await startFromMicrophone(page)
+    await page.waitForFunction(() => window.standIn.asked.length === 1)
+    await leave(page)
+    await page.evaluate(() => window.standIn.allow())
+    await page.waitForFunction(() => window.standIn.tracks.length === 1)
+    await page.waitForTimeout(600)
+    const { state, clicks } = await page.evaluate(() => ({
+      state: window.standIn.tracks[0]?.readyState,
+      clicks: window.standIn.clicks.length,
+    }))
+    assert.equal(state, 'ended')
+    assert.equal(clicks, 0)
+    assert.equal(await page.locator('.playhead').isVisible(), false)
+    assert.deepEqual(errors, [])
+  })
+
+  test(`${way} while the delay is measured keeps the take from starting`, async () => {
+    const { page, errors } = await openApp(microphoneByTheSpeakers)
+    await newRecorderScore(page, 'Measured')
+    await startFromMicrophone(page)
+    await page.evaluate(() => window.standIn.allow())
+    await page.getByText('Measuring how late the microphone').waitFor()
+    await leave(page)
+    const clicks = () => page.evaluate(() => window.standIn.clicks.length)
+    const before = await clicks()
+    // The measuring would have ended by now, and the count begun.
+    await page.waitForTimeout(3200)
+    assert.equal(await clicks(), before)
+    assert.equal(
+      await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+      'ended',
+    )
+    assert.equal(await page.locator('.playhead').isVisible(), false)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('the delay is measured once for the speakers in use, and again for others', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Delay')
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  const measuring = page.getByText('Measuring how late the microphone')
+  await measuring.waitFor()
+  await page.getByText('Counting in').waitFor()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByText('was last measured on').waitFor()
+
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Counting in').or(measuring).waitFor()
+  assert.equal(await measuring.isVisible(), false)
+  await page.getByRole('button', { name: 'Stop' }).click()
+
+  await page.evaluate(() => {
+    window.standIn.speakers = 'Headphones'
+  })
+  await page.getByRole('button', { name: 'Start' }).click()
+  await measuring.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a microphone that is unplugged ends the take and says so', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Unplugged microphone')
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  await page.getByText('Counting in').waitFor()
+  await page.evaluate(() =>
+    window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
+  )
+  await page.getByText('The microphone was disconnected').waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+for (const [name, message] of [
+  ['NotAllowedError', "The browser didn't allow it."],
+  ['NotReadableError', 'another program may be using it'],
+  ['NotFoundError', 'No microphone was found.'],
+] as const) {
+  test(`a microphone refused with ${name} is told in its own words`, async () => {
+    const { page, errors } = await openApp()
+    await page.evaluate((refusal) => {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: () => Promise.reject(new DOMException('', refusal)),
+      })
+    }, name)
+    await newRecorderScore(page, 'Refused')
+    await startFromMicrophone(page)
+    await page.getByText(message).waitFor()
+    await page.getByRole('button', { name: 'Start' }).waitFor()
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a part of the app that fails to load is told as that, and the microphone is let go', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Not loaded')
+  await page.evaluate(() => {
+    AudioWorklet.prototype.addModule = () =>
+      Promise.reject(new DOMException('', 'AbortError'))
+    window.standIn.allow()
+  })
+  await startFromMicrophone(page)
+  await page.getByText("hears the microphone didn't load").waitFor()
+  assert.equal(
+    await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+    'ended',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a line played into the microphone is written at its pitches, a note tongued again as another', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Played')
+  await page.evaluate(() => window.standIn.allow())
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('microphone')
+  await page.getByLabel('Quarter notes a minute').fill('120')
+  await page.getByRole('button', { name: 'Start' }).click()
+  // Four clicks measure the delay, and the fifth starts the count.
+  await page.waitForFunction(() => window.standIn.clicks.length >= 5)
+  await page.evaluate(() => {
+    const { clicks, play } = window.standIn
+    const downbeat = (clicks[4]?.time ?? 0) + 2
+    // G5, then A5 twice with no gap between.
+    play(784, downbeat, downbeat + 0.5)
+    play(880, downbeat + 0.5, downbeat + 1)
+    play(880, downbeat + 1, downbeat + 1.9)
+  })
+  await page.locator('.playhead').waitFor()
+  await page.waitForTimeout(4300)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Played'), 0), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+    ['A5', 'half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test("with a sound that drowns the delay's clicks, the take says so and goes on", async () => {
+  const { page, errors } = await openApp(tonePlayingA5)
+  await newRecorderScore(page, 'Drowned')
+  await startFromMicrophone(page)
+  await page.getByText('Measuring how late the microphone').waitFor()
+  // A steady tone drowns the test's clicks, as headphones would.
+  await page.getByText("The microphone didn't hear the clicks").waitFor()
+  await page.locator('.playhead').waitFor()
   assert.deepEqual(errors, [])
 })

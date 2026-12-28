@@ -267,6 +267,9 @@ export function EditBar(props: { run: Run }) {
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
       <div className="group">
+        <Tool id="playIn" run={run} text="Play in" />
+      </div>
+      <div className="group">
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
         <Tool id="line" run={run} symbol=":" />
       </div>
