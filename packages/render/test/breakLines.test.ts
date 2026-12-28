@@ -32,6 +32,10 @@ test('the last line is stretched by a quarter at most', () => {
   assert.deepEqual(justify([100, 100], 1050, 50, true), [175, 125])
 })
 
+test('a measure wider than the line is drawn as wide as the line', () => {
+  assert.deepEqual(justify([700], 550, 50, false), [550])
+})
+
 test('a line that starts with a wide key signature holds fewer measures', () => {
   const start = (first: number) => (first >= 2 ? 150 : 50)
   assert.deepEqual(breakLines([200, 200, 200, 200, 200], 500, start), [

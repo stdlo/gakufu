@@ -45,6 +45,7 @@ export function breakLines(
 // The width each measure of a line is drawn at: its own width plus its
 // share of the room left over. The last line of a score is stretched
 // only a little, so a few closing measures aren't spread across the page.
+// A measure wider than a whole line is drawn closer, to end with the page.
 export function justify(
   widths: number[],
   lineWidth: number,
@@ -56,6 +57,6 @@ export function justify(
   const stretch = isLastLine ? Math.min(spare, natural * 0.25) : spare
   return widths.map((width, index) => {
     const share = natural > 0 ? (width / natural) * stretch : 0
-    return width + Math.max(0, share) + (index === 0 ? lineStart : 0)
+    return width + share + (index === 0 ? lineStart : 0)
   })
 }
