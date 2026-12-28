@@ -1,4 +1,11 @@
-import { cursorAt, type EventRef } from '@gakufu/core'
+import {
+  cursorAt,
+  eventAt,
+  partAt,
+  staffLine,
+  staffMeasureAt,
+  type EventRef,
+} from '@gakufu/core'
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -12,6 +19,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { placeNote } from './entry.ts'
+import { fingerPlace, sideAt, type FingerPlace } from './fingers.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
@@ -50,6 +58,43 @@ function marker(className: string, box: Box, pad = 0): HTMLDivElement {
   element.className = className
   place(element, box, pad)
   return element
+}
+
+// The side of the empty box that shows where a finger will go, and how
+// far it stands from the note or the staff, in CSS pixels.
+const SLOT_SIZE = 14
+const SLOT_GAP = 6
+
+// Where the next finger of a note will stand, nearly: outside the staff
+// and the note on the side a piano's hand has its numbers, and left of
+// its head for a guitar's fretting finger. A rest and a recorder's note
+// take none.
+function slotBox(
+  view: ScoreView,
+  editor: Editor,
+  { at, note: index }: FingerPlace,
+): Box | undefined {
+  const { instrument } = partAt(editor.score, at.part)
+  const note = view.eventBox(at)
+  const staff = view.cursorBox(cursorAt(editor.score, at))
+  const pitch = eventAt(editor.score, at).notes[index]
+  if (!note || !staff || !pitch || instrument === 'recorder') return undefined
+  const size = { width: SLOT_SIZE, height: SLOT_SIZE }
+  if (instrument === 'guitar') {
+    const { clef } = staffMeasureAt(editor.score, at)
+    const head = view.staffLineY(at, staffLine(clef, pitch)) ?? note.top
+    return {
+      left: note.left - SLOT_SIZE - SLOT_GAP,
+      top: head - SLOT_SIZE / 2,
+      ...size,
+    }
+  }
+  const left = note.left + (note.width - SLOT_SIZE) / 2
+  const top =
+    sideAt(editor, at) === 'above'
+      ? Math.min(note.top, staff.top) - SLOT_GAP - SLOT_SIZE
+      : Math.max(note.top + note.height, staff.top + staff.height) + SLOT_GAP
+  return { left, top, ...size }
 }
 
 // Lays the selection and the entry cursor over the drawn score. The
@@ -95,6 +140,9 @@ function drawOverlay(
       marks.push(focus)
     }
   }
+  const place = fingerPlace(editor)
+  const slot = place && slotBox(view, editor, place)
+  if (slot) marks.push(marker('slot', slot))
   const source = getSource()
   for (const measure of source ? unsureMeasures(editor.score, source) : []) {
     const box = view.measureBox({ part: 0, staff: 0, measure }, true)

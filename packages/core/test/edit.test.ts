@@ -14,6 +14,7 @@ import {
   setChordSymbol,
   setDuration,
   setFinger,
+  setFingerSide,
   setLyric,
   setPluck,
   shiftSteps,
@@ -322,6 +323,21 @@ test('taking a finger off takes the side it was printed on with it', () => {
     eventAt(setPluck(thumbUnder, FIRST, 0, undefined), FIRST).notes,
     [{ step: 'C', alter: 0, octave: 4 }],
   )
+})
+
+test("a finger is put on the side that is not its hand's, and back", () => {
+  const thumb = setFinger(chord('piano', C_AND_E), FIRST, 0, 1)
+  const crossing = setFingerSide(thumb, FIRST, 0, 'below')
+  assert.deepEqual(eventAt(crossing, FIRST).notes, [
+    { step: 'C', alter: 0, octave: 4, finger: 1, fingerSide: 'below' },
+    { step: 'E', alter: 0, octave: 4 },
+  ])
+  assert.deepEqual(
+    eventAt(setFingerSide(crossing, FIRST, 0, undefined), FIRST).notes,
+    eventAt(thumb, FIRST).notes,
+  )
+  // A note with no finger has nothing to print on a side.
+  assert.equal(setFingerSide(thumb, FIRST, 1, 'below'), thumb)
 })
 
 test('a note takes only the fingers its instrument has', () => {

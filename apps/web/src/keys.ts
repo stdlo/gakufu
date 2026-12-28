@@ -16,6 +16,7 @@ import {
   type Where,
 } from './commands.ts'
 import { MODE_WORD, VIEW_ONLY } from './editor.ts'
+import { FINGERS_OF } from './fingers.ts'
 
 // A command with the keys that run it where the editor is.
 export type LiveKeys = { command: Command; keys: string[] }
@@ -82,10 +83,28 @@ export function unboundNotice(
   const elsewhere = COMMANDS.find((command) => keysOf(command).includes(key))
   if (where.mode === 'view' && elsewhere) return VIEW_ONLY
   const mode = MODE_WORD[where.mode]
+  // A key that is a finger elsewhere is told which fingers this staff has.
+  if (where.mode === 'fingers' && isFingerKey(key)) {
+    return (
+      `${keyName(key)} does nothing in Fingers here. ` +
+      FINGERS_OF[where.instrument]
+    )
+  }
   const when = elsewhere && offeredWhen(elsewhere)
   if (when) {
     return `Not in ${mode}: ${keyName(key)} is “${elsewhere.title}” ${when}.`
   }
   const isCharacter = /^(Shift\+)?.$/.test(key)
   return isCharacter ? `${keyName(key)} does nothing in ${mode}.` : undefined
+}
+
+// Whether a key is a finger on some instrument's staff: a digit, or a
+// letter that Fingers has there.
+function isFingerKey(key: string): boolean {
+  return (
+    /^\d$/.test(key) ||
+    COMMANDS.some(
+      (command) => command.in === 'fingers' && keysOf(command).includes(key),
+    )
+  )
 }

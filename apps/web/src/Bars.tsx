@@ -1,11 +1,13 @@
 import { eventAt, measureNumbers, STEPS, type DurationBase } from '@gakufu/core'
 import { useState } from 'react'
-import { commandById, keysText, type Command } from './commands.ts'
+import { commandById, keysText, whereOf, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
-import { MODE_WORD, selectedMeasures, type Editor } from './editor.ts'
+import { MODE_WORD, type Editor } from './editor.ts'
+import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
+import { measuresDetail } from './measures.ts'
 import { useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -318,28 +320,13 @@ const TRANSPOSITIONS: [number, string][] = [
   [12, 'an octave'],
 ]
 
-// The measures selected in Measures mode by their numbers, as '4 of 8'
-// or '4 to 6 of 8', and whether on both staves.
-function measuresDetail(editor: Editor): string {
-  const numbers = measureNumbers(editor.score.measures)
-  const selected = selectedMeasures(editor).map(({ measure }) => measure)
-  const name = (measure: number) =>
-    numbers[measure] === 0 ? 'the pickup' : String(numbers[measure])
-  const first = name(Math.min(...selected))
-  const last = name(Math.max(...selected))
-  const span = first === last ? first : `${first} to ${last}`
-  const staves = new Set(selectedMeasures(editor).map(({ staff }) => staff))
-  return (
-    `${span} of ${numbers.at(-1)}` + (staves.size > 1 ? ' · both staves' : '')
-  )
-}
-
 // What a mode's word on the status line is followed by: what of the mode
 // can differ while it is on.
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
   if (mode.name === 'notes' && mode.stacking) return 'stack'
   if (mode.name === 'lyrics') return `verse ${mode.verse}`
+  if (mode.name === 'fingers') return fingersDetail(editor)
   if (mode.name === 'measures') return measuresDetail(editor)
   return undefined
 }
@@ -349,6 +336,8 @@ function modeDetail(editor: Editor): string | undefined {
 // the mode's colour and is no key hint, so hiding the hints leaves it.
 export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
   const mode = useEditor((editor) => editor.mode.name)
+  const instrument = useEditor((editor) => whereOf(editor).instrument)
+  const where = { mode, instrument }
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
   const measure = useEditor((editor) =>
@@ -362,7 +351,7 @@ export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
       <strong className="mode">{MODE_WORD[mode]}</strong>
       {detail && <span className="mode-detail">{detail}</span>}
       {props.hints && (
-        <span className="hints">{hintsIn({ mode }).join(' · ')}</span>
+        <span className="hints">{hintsIn(where).join(' · ')}</span>
       )}
       <span className="gap" />
       {notice && (

@@ -45,6 +45,16 @@ export type Mode =
   // Notes typed go in at the cursor. While stacking, notes typed, clicked,
   // or picked go into one chord until the cursor is moved on.
   | { name: 'notes'; stacking: boolean }
+  // Digits, and on a guitar letters, finger the selected note and go on.
+  // `filling` is the chord being fingered and which of its notes, counted
+  // from the lowest, the next key is for; it holds while that chord is
+  // selected. With `otherSide`, the next number goes on the side of the
+  // staff that is not its hand's.
+  | {
+      name: 'fingers'
+      filling?: { at: EventRef; note: number }
+      otherSide: boolean
+    }
   // Words are typed under the selected note, in a verse.
   | { name: 'lyrics'; verse: number }
   // A chord symbol is typed over the selected note.
@@ -60,6 +70,7 @@ export const MODE_WORD: Record<ModeName, string> = {
   view: 'View',
   normal: 'Normal',
   notes: 'Notes',
+  fingers: 'Fingers',
   lyrics: 'Lyrics',
   chords: 'Chords',
   measures: 'Measures',

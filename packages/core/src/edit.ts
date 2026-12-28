@@ -20,6 +20,7 @@ import {
   type Pitch,
   type PluckingFinger,
   type Score,
+  type Side,
 } from './model.ts'
 import { cursorAt, nextEvent } from './navigate.ts'
 import {
@@ -311,6 +312,22 @@ export function setFinger(
     } else {
       played.finger = finger
     }
+  })
+}
+
+// Says which side of the staff the finger of a note of an event is
+// printed on, when that is not its hand's own, or with no side leaves it
+// to the hand's. A note with no finger has no side to say.
+export function setFingerSide(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  side: Side | undefined,
+): Score {
+  return editEvents(score, [ref], (event) => {
+    const played = noteOf(event, note)
+    if (side && played.finger !== undefined) played.fingerSide = side
+    else delete played.fingerSide
   })
 }
 

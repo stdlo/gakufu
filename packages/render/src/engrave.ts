@@ -347,6 +347,17 @@ function spreadOver(lines: number[], apart: number): number[] {
   return downward.map((line, index) => (line + (upward[index] ?? line)) / 2)
 }
 
+// A fretting finger's number, drawn in a group of its own so that it can
+// be told on the page from the head it is drawn with.
+class FrettingFinger extends StringNumber {
+  override draw(): void {
+    const ctx = this.checkContext()
+    ctx.openGroup('fretting-finger')
+    super.draw()
+    ctx.closeGroup()
+  }
+}
+
 // A guitar's fretting fingers, each to the left of the head it stops and of
 // any sign before that head. They stand in one straight column, so the
 // numbers of heads a second apart are not quite level with them. VexFlow's
@@ -368,7 +379,7 @@ function addFrettingFingers(drawn: StaveNote, event: Event, clef: Clef): void {
     2 * FINGER_HEIGHT,
   )
   fingered.forEach(({ finger, line, head }, index) => {
-    const number = new StringNumber(String(finger))
+    const number = new FrettingFinger(String(finger))
       .setDrawCircle(false)
       .setPosition(Modifier.Position.LEFT)
       .setOffsetX(FRETTING_FINGER_SHIFT)

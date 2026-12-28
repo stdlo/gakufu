@@ -8,7 +8,7 @@ import {
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
 import { useRef } from 'react'
-import { commandFor, commandOn, type BoxAction } from './commands.ts'
+import { commandFor, commandOn, whereOf, type BoxAction } from './commands.ts'
 import { apply, select, type Editor } from './editor.ts'
 import { getEditor, update } from './store.ts'
 
@@ -44,7 +44,7 @@ export function TextEntry(props: {
 }) {
   const { verse } = props
   const lyrics = props.kind === 'lyrics'
-  const where = { mode: props.kind }
+  const where = whereOf(getEditor())
   // Set once the box has saved its text, so that losing the focus
   // afterwards doesn't save it again.
   const settled = useRef(false)

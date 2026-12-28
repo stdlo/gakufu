@@ -2,7 +2,12 @@
 // staff of the part, and its keys put the signs that belong to measures
 // around them.
 
-import { partAt, setMeasureMeta, type Score } from '@gakufu/core'
+import {
+  measureNumbers,
+  partAt,
+  setMeasureMeta,
+  type Score,
+} from '@gakufu/core'
 import {
   apply,
   here,
@@ -107,5 +112,21 @@ export function secondEnding(editor: Editor): Editor {
   const has = haveEnding(editor, first, last, 2)
   return apply(editor, (score) =>
     setEndings(score, first, last, has ? undefined : [2]),
+  )
+}
+
+// What the status line says of the mode: the selected measures by their
+// numbers, as '4 of 8' or '4 to 6 of 8', and whether on both staves.
+export function measuresDetail(editor: Editor): string {
+  const numbers = measureNumbers(editor.score.measures)
+  const selected = selectedMeasures(editor).map(({ measure }) => measure)
+  const name = (measure: number) =>
+    numbers[measure] === 0 ? 'the pickup' : String(numbers[measure])
+  const first = name(Math.min(...selected))
+  const last = name(Math.max(...selected))
+  const span = first === last ? first : `${first} to ${last}`
+  const staves = new Set(selectedMeasures(editor).map(({ staff }) => staff))
+  return (
+    `${span} of ${numbers.at(-1)}` + (staves.size > 1 ? ' · both staves' : '')
   )
 }

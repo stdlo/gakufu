@@ -287,7 +287,7 @@ export function EditorScreen(props: {
       {palette && (
         <Palette
           listed={palette}
-          where={{ mode }}
+          where={{ mode, instrument: part?.instrument ?? 'piano' }}
           onRun={run}
           onClose={() => setPalette(undefined)}
         />

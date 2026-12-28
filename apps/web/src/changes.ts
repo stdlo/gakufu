@@ -51,6 +51,7 @@ import {
   type Editor,
   partAtSelection,
 } from './editor.ts'
+import { FINGERS_OF } from './fingers.ts'
 import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
@@ -157,12 +158,6 @@ export function hold(editor: Editor): Editor {
   )
 }
 
-const NO_FINGERS: Record<Instrument, string> = {
-  piano: 'A piano finger is 1 to 5.',
-  guitar: 'A guitar finger is 0 to 4, or p, i, m, or a.',
-  recorder: 'A recorder part has no finger numbers.',
-}
-
 type Fingers = { finger?: Finger; pluck?: PluckingFinger }
 
 // What is typed for one note: a finger's number, on a guitar a plucking
@@ -200,7 +195,7 @@ export function finger(editor: Editor, answer: string): Editor {
   if (!selectedHead) return editor
   const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
   const { instrument } = partAt(editor.score, head.part)
-  if (instrument === 'recorder') return refuse(editor, NO_FINGERS.recorder)
+  if (instrument === 'recorder') return refuse(editor, FINGERS_OF.recorder)
   const { notes } = eventAt(editor.score, head)
   if (notes.length === 0) return refuse(editor, 'A rest has no finger.')
   const typed = answer
@@ -211,7 +206,7 @@ export function finger(editor: Editor, answer: string): Editor {
     return refuse(editor, 'There are more fingers than notes here.')
   }
   const fingers = typed.map((one) => fingersTyped(one, instrument))
-  if (fingers.includes(undefined)) return refuse(editor, NO_FINGERS[instrument])
+  if (fingers.includes(undefined)) return refuse(editor, FINGERS_OF[instrument])
   return apply(editor, (score) =>
     notes.reduce((fingered, _, note) => {
       const { finger: number, pluck } = fingers[note] ?? {}

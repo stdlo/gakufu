@@ -474,6 +474,10 @@ button[aria-pressed='true'] {
     --mode: oklch(from var(--accent) l c calc(h + 120));
   }
 
+  .editor[data-mode='fingers'] {
+    --mode: oklch(from var(--accent) l c calc(h + 240));
+  }
+
   .editor[data-mode='lyrics'] {
     --mode: oklch(from var(--accent) l c calc(h + 300));
   }
@@ -677,6 +681,29 @@ button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--mode) 8%, transparent);
   outline: 2px solid var(--mode);
   border-radius: var(--round-small);
+}
+
+/* In Fingers, an empty box where the note's number will go, and every
+   number already written in the mode's colour. */
+.overlay .slot {
+  border: 1.5px dashed var(--mode);
+  border-radius: 2px;
+}
+
+.editor[data-mode='fingers']
+  .systems
+  :is(.vf-finger, .vf-pluck, .vf-fretting-finger)
+  :is(text, path) {
+  fill: var(--mode);
+}
+
+/* A dark page turns the drawing over, so what is coloured in it is
+   turned over once more to come out as it was meant. */
+:root[data-dark]
+  .editor[data-mode='fingers']
+  .systems
+  :is(.vf-finger, .vf-pluck, .vf-fretting-finger) {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 /* In Notes, a bar where the next note goes. */

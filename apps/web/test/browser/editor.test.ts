@@ -450,6 +450,130 @@ test('a click on the neck while editing moves the selected note along its string
   assert.deepEqual(errors, [])
 })
 
+// The mode's word and the colour of its block, and what marks the cursor
+// on the page: the kinds of marks laid over the music, and the colour the
+// first of a kind is drawn in.
+function modeShown(page: Page, mark: string, paint: string) {
+  return page.evaluate(
+    (read) => {
+      const block = document.querySelector('.status .mode')
+      const marks = [...document.querySelectorAll('.overlay > div')]
+      const cursor = document.querySelector(`.music ${read.mark}`)
+      if (!block || !cursor) throw new Error(`The page has no ${read.mark}`)
+      return {
+        word: block.textContent ?? '',
+        block: getComputedStyle(block).backgroundColor,
+        marks: [...new Set(marks.map(({ className }) => className))],
+        cursor: getComputedStyle(cursor).getPropertyValue(read.paint),
+      }
+    },
+    { mark, paint },
+  )
+}
+
+test("each mode's word is on the status line in its colour, and the cursor has that colour and a shape of its own", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const shown: Awaited<ReturnType<typeof modeShown>>[] = []
+  const enter = async (keys: string[], mark: string, paint: string) => {
+    for (const key of keys) await page.keyboard.press(key)
+    shown.push(await modeShown(page, mark, paint))
+  }
+  await enter([], '.selected', 'outline-color')
+  await enter(['e'], '.selected', 'background-color')
+  await enter(['n'], '.cursor', 'border-left-color')
+  await enter(['#'], '.slot', 'border-top-color')
+  await enter(['m'], '.measure', 'outline-color')
+  await enter(['Escape', 'w'], '.text-entry', 'border-top-color')
+  await enter(['Escape', 'q'], '.text-entry', 'border-top-color')
+  assert.deepEqual(
+    shown.map(({ word, marks }) => [word, marks.join()]),
+    [
+      ['View', 'selected'],
+      ['Normal', 'selected'],
+      ['Notes', 'selected,cursor'],
+      ['Fingers', 'selected,slot'],
+      ['Measures', 'measure'],
+      ['Lyrics', 'selected'],
+      ['Chords', 'selected'],
+    ],
+  )
+  // View is grey and Normal the accent; the others are the accent turned.
+  const [view, normal, ...turned] = shown
+  assert.equal(view?.block, 'rgb(90, 88, 79)')
+  assert.equal(view?.cursor, 'rgb(90, 88, 79)')
+  assert.equal(normal?.block, 'rgb(168, 58, 34)')
+  // The same colour, as a tint over the note.
+  assert.equal(normal?.cursor, 'color(srgb 0.658824 0.227451 0.133333 / 0.16)')
+  for (const mode of turned) assert.equal(mode.cursor, mode.block, mode.word)
+  assert.equal(new Set(shown.map(({ block }) => block)).size, 7)
+  assert.deepEqual(errors, [])
+})
+
+test('five notes are fingered with five keys, and the numbers are drawn over the right hand', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', '#', '3', '3', '4', '5', '5']) {
+    await page.keyboard.press(key)
+  }
+  const drawn = await page.evaluate(() => {
+    const system = document.querySelector('.systems svg')
+    const block = document.querySelector('.status .mode')
+    if (!system || !block) throw new Error('The page has no score')
+    const numbers = [...system.querySelectorAll('.vf-finger text')]
+    const heads = [...system.querySelectorAll('.vf-notehead text')]
+    const [line] = system.querySelectorAll('.vf-stave path')
+    const top = Number(line?.getAttribute('d')?.split(/[ L]/)[1])
+    const middle = (text: Element) => {
+      const { left, width } = text.getBoundingClientRect()
+      return left + width / 2
+    }
+    return {
+      numbers: numbers.map((number) => number.textContent),
+      // From the line's upper edge, in whole pixels.
+      over: numbers.map((number) =>
+        Math.floor(top - Number(number.getAttribute('y'))),
+      ),
+      // Whether each number's middle is within a pixel of a head's.
+      overHead: numbers.map((number) =>
+        heads.some((head) => Math.abs(middle(head) - middle(number)) <= 1),
+      ),
+      fill: numbers.map((number) => getComputedStyle(number).fill),
+      block: getComputedStyle(block).backgroundColor,
+    }
+  })
+  assert.deepEqual(drawn.numbers, ['3', '3', '4', '5', '5'])
+  // Half a space clear of the staff, or of a stem that reaches out of it,
+  // as the stems of the two Gs do.
+  assert.deepEqual(drawn.over, [5, 5, 5, 10, 10])
+  assert.deepEqual(drawn.overHead, [true, true, true, true, true])
+  // Every number is in the mode's colour while the mode is on.
+  assert.deepEqual(
+    drawn.fill,
+    Array.from({ length: 5 }, () => drawn.block),
+  )
+  assert.equal(
+    await page.locator('.status .mode-detail').textContent(),
+    'right hand, above',
+  )
+  await page.keyboard.press('Escape')
+  assert.equal(
+    await page
+      .locator('.systems .vf-finger text')
+      .first()
+      .evaluate((number) => getComputedStyle(number).fill),
+    'rgb(0, 0, 0)',
+  )
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    [...(firstVoice(score, 0) ?? []), ...(firstVoice(score, 1) ?? [])].map(
+      (event) => event.notes[0]?.finger,
+    ),
+    [3, 3, 4, 5, 5, undefined, undefined, undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('Escape goes to Normal and stops there, and V goes on to View', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

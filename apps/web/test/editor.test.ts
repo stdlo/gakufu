@@ -11,6 +11,7 @@ import {
   setTime,
   voiceAt,
   type EventRef,
+  type Instrument,
   type Score,
   type Step,
 } from '@gakufu/core'
@@ -45,6 +46,7 @@ import {
   selectedMeasures,
   selectMeasure,
   setEditing,
+  single,
   setVoice,
   toggleStacking,
   toggleNotes,
@@ -79,7 +81,9 @@ import {
   keysOf,
   type Command,
   type KeyPress,
+  type Where,
 } from '../src/commands.ts'
+import { fingersDetail } from '../src/fingers.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 
 // A new score for a soprano recorder, in G.
@@ -347,6 +351,11 @@ test('with nothing selected, the measure and staff keys start from the cursor', 
 })
 
 // A key press as a browser reports it.
+// A mode, on a staff of an instrument: a recorder's unless said.
+function at(mode: ModeName, instrument: Instrument = 'recorder'): Where {
+  return { mode, instrument }
+}
+
 function press(
   key: string,
   held: {
@@ -388,7 +397,7 @@ test('a key is named by what it types, however the keyboard reaches it', () => {
 
 test('each letter key runs what it stands for', () => {
   const titleFor = (key: string, shift?: true) =>
-    commandFor(press(key, shift ? { shift } : {}), { mode: 'normal' })?.title
+    commandFor(press(key, shift ? { shift } : {}), at('normal'))?.title
   assert.deepEqual(
     [
       titleFor('h'),
@@ -426,14 +435,15 @@ test('each letter key runs what it stands for', () => {
     ],
   )
   // Stacking is a switch of Notes mode, so its key is live only there.
-  assert.equal(commandFor(press('o'), { mode: 'normal' }), undefined)
+  assert.equal(commandFor(press('o'), at('normal')), undefined)
   assert.equal(
-    commandFor(press('o'), { mode: 'notes' })?.title,
+    commandFor(press('o'), at('notes'))?.title,
     'Stacking, where notes go into one chord: on or off',
   )
 })
 
 const MODES = Object.keys(MODE_WORD) as ModeName[]
+const INSTRUMENTS: Instrument[] = ['piano', 'guitar', 'recorder']
 
 // The editor after these keys, each doing what its command does where
 // the editor then is. A key with no command there is told so.
@@ -508,29 +518,33 @@ test('U undoes and Y redoes in Normal and in Notes, and neither while viewing', 
 
 test('in a lyric or chord box U and Y are letters, not undo and redo', () => {
   for (const mode of ['lyrics', 'chords'] as const) {
-    assert.equal(commandFor(press('u'), { mode }), undefined)
-    assert.equal(commandFor(press('y'), { mode }), undefined)
+    assert.equal(commandFor(press('u'), at(mode)), undefined)
+    assert.equal(commandFor(press('y'), at(mode)), undefined)
   }
 })
 
 test('no key runs two commands in one mode', () => {
   for (const mode of MODES) {
-    const offered = COMMANDS.filter((command) => isOffered(command, { mode }))
-    // A mode's own command has a key before a command of every mode, so
-    // a key is once among the one and once among the other.
-    for (const own of [true, false]) {
-      const keys = offered
-        .filter((command) => isOwn(command) === own)
-        .flatMap(keysOf)
-      const twice = keys.filter((key, index) => keys.indexOf(key) !== index)
-      assert.deepEqual(twice, [], `in ${mode} mode`)
+    for (const instrument of INSTRUMENTS) {
+      const offered = COMMANDS.filter((command) =>
+        isOffered(command, at(mode, instrument)),
+      )
+      // A mode's own command has a key before a command of every mode,
+      // so a key is once among the one and once among the other.
+      for (const own of [true, false]) {
+        const keys = offered
+          .filter((command) => isOwn(command) === own)
+          .flatMap(keysOf)
+        const twice = keys.filter((key, index) => keys.indexOf(key) !== index)
+        assert.deepEqual(twice, [], `in ${mode} mode on a ${instrument} staff`)
+      }
     }
   }
 })
 
 test("a mode's own key is the one that runs there", () => {
   const titleIn = (mode: ModeName, key: string) =>
-    commandFor(press(key), { mode })?.title
+    commandFor(press(key), at(mode))?.title
   // Backspace deletes a note, and in a text box it is the box's.
   assert.equal(titleIn('normal', 'Backspace'), 'Delete')
   assert.equal(
@@ -545,7 +559,7 @@ test("a mode's own key is the one that runs there", () => {
 
 test("a mode's keys are listed with its own first, each key once", () => {
   assert.deepEqual(
-    keysIn({ mode: 'lyrics' }).map(({ command, keys }) => [
+    keysIn(at('lyrics')).map(({ command, keys }) => [
       keys.join(),
       command.title,
     ]),
@@ -559,7 +573,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
       ['Escape,Enter', 'Keep the text and go back to Normal'],
     ],
   )
-  const notes = keysIn({ mode: 'notes' }).map(({ keys }) => keys.join())
+  const notes = keysIn(at('notes')).map(({ keys }) => keys.join())
   assert.deepEqual(notes.slice(0, 9), [
     'A',
     'B',
@@ -578,7 +592,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
 })
 
 test('the key hints are made from the same commands as the keys', () => {
-  assert.deepEqual(hintsIn({ mode: 'view' }), [
+  assert.deepEqual(hintsIn(at('view')), [
     'E edits',
     'M selects the measure',
     '? every key',
@@ -586,7 +600,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'J K change staff',
     'Space plays from the selected note',
   ])
-  assert.deepEqual(hintsIn({ mode: 'notes' }).slice(0, 5), [
+  assert.deepEqual(hintsIn(at('notes')).slice(0, 5), [
     'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
@@ -627,14 +641,24 @@ test("the README's key tables are the keys the editor reads", async () => {
       'While editing, in every mode but View',
       COMMANDS.filter((command) => command.in === undefined),
     ),
-    ...MODES.map((mode) =>
-      keyTable(
-        `${MODE_WORD[mode]} mode`,
-        COMMANDS.filter(
-          (command) => isOwn(command) && isOffered(command, { mode }),
+    ...MODES.flatMap((mode) => {
+      const own = COMMANDS.filter(
+        (command) => isOwn(command) && [command.in].flat().includes(mode),
+      )
+      // A mode whose keys are an instrument's own has a table for each.
+      const instruments = INSTRUMENTS.filter((instrument) =>
+        own.some((command) => [command.on].flat().includes(instrument)),
+      )
+      if (instruments.length === 0) {
+        return [keyTable(`${MODE_WORD[mode]} mode`, own)]
+      }
+      return instruments.map((instrument) =>
+        keyTable(
+          `${MODE_WORD[mode]} mode, on a ${instrument} staff`,
+          own.filter((command) => isOffered(command, at(mode, instrument))),
         ),
-      ),
-    ),
+      )
+    }),
   ]
   for (const table of tables) {
     assert.ok(readme.includes(table), `README.md should have:\n\n${table}`)
@@ -643,7 +667,7 @@ test("the README's key tables are the keys the editor reads", async () => {
 
 test('a key that runs nothing in a mode says so, and where it does', () => {
   const told = (mode: ModeName, key: string) =>
-    unboundNotice(press(key), { mode })
+    unboundNotice(press(key), at(mode))
   assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
   assert.equal(told('normal', 'x'), 'X does nothing in Normal.')
   assert.equal(
@@ -1611,4 +1635,206 @@ test('copied notes are pasted with their fingers and fermatas on the same instru
   const onGuitar = paste(select(copied, first))
   assert.deepEqual(fingersAt(onGuitar, first), ['-'])
   assert.equal(eventAt(onGuitar.score, first).fermata, true)
+})
+
+// A piano score with C, D, E, F, and G written as quarters in the right
+// hand, in Normal with the first of them selected.
+function fiveNotes(): Editor {
+  const typed = type(toggleNotes(piano(2)), 'C', 'D', 'E', 'F', 'G')
+  return select(toNormal(typed), eventOf(0, 0))
+}
+
+// The finger of each event of the first staff's first measures.
+function fingersIn(editor: Editor): string[] {
+  return [eventOf(0, 0), eventOf(0, 1), eventOf(0, 2), eventOf(0, 3)]
+    .concat(eventOf(1, 0))
+    .map((ref) => fingersAt(editor, ref).join(' '))
+}
+
+test('Fingers is entered with # from Normal and from Notes, and left with Escape', () => {
+  const fromNormal = keyed(fiveNotes(), '#')
+  assert.deepEqual(fromNormal.mode, { name: 'fingers', otherSide: false })
+  const fromNotes = keyed(piano(), 'n', 'c', '#')
+  assert.equal(fromNotes.mode.name, 'fingers')
+  // The note just written is the one to finger.
+  assert.deepEqual(fromNotes.selection, single(eventOf(0, 0)))
+  assert.deepEqual(keyed(fromNormal, 'Escape').mode, { name: 'normal' })
+})
+
+test('a passage is fingered with one key a note, and each key goes on to the next note', () => {
+  const editor = keyed(fiveNotes(), '#', '1', '2', '3', '4', '5')
+  assert.deepEqual(fingersIn(editor), ['1', '2', '3', '4', '5'])
+  // After the last note there is none to go on to.
+  assert.deepEqual(editor.selection, single(eventOf(1, 0)))
+  assert.equal(editor.past.length - fiveNotes().past.length, 5)
+})
+
+test('a digit in Fingers changes no length, and a digit a piano has no finger for is refused', () => {
+  const start = keyed(fiveNotes(), '#')
+  const refused = keyed(start, '6')
+  assert.equal(refused.score, start.score)
+  assert.equal(
+    refused.notice,
+    '6 does nothing in Fingers here. A piano finger is 1 to 5.',
+  )
+  assert.equal(
+    keyed(start, '0').notice,
+    '0 does nothing in Fingers here. A piano finger is 1 to 5.',
+  )
+  assert.deepEqual(written(keyed(start, '5').score, 0), written(start.score, 0))
+})
+
+test('a chord takes a finger for each note from the lowest before the next note is gone to', () => {
+  let editor = type(toggleNotes(piano(1)), 'C')
+  editor = typeChordNote(typeChordNote(editor, 'E'), 'G')
+  editor = keyed(type(editor, 'D'), 'Escape')
+  const chord = keyed(select(editor, eventOf(0, 0)), '#', '1', '3')
+  assert.deepEqual(fingersAt(chord, eventOf(0, 0)), ['1', '3', '-'])
+  assert.deepEqual(chord.selection, single(eventOf(0, 0)))
+  assert.deepEqual(chord.mode, {
+    name: 'fingers',
+    filling: { at: eventOf(0, 0), note: 2 },
+    otherSide: false,
+  })
+  const done = keyed(chord, '5', '2')
+  assert.deepEqual(fingersAt(done, eventOf(0, 0)), ['1', '3', '5'])
+  assert.deepEqual(fingersAt(done, eventOf(0, 1)), ['2'])
+})
+
+test('a dash leaves a note of a chord without a finger and goes on', () => {
+  let editor = type(toggleNotes(piano(1)), 'C')
+  editor = keyed(typeChordNote(typeChordNote(editor, 'E'), 'G'), 'Escape')
+  const fingered = keyed(editor, '#', '1', '-', '5')
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['1', '-', '5'])
+  // A dash on a note that had a finger takes it off.
+  const again = keyed(select(fingered, eventOf(0, 0)), '-')
+  assert.deepEqual(fingersAt(again, eventOf(0, 0)), ['-', '-', '5'])
+})
+
+test('moving to another note starts its chord again from the lowest note', () => {
+  let editor = type(toggleNotes(piano(1)), 'C')
+  editor = typeChordNote(editor, 'E')
+  editor = typeChordNote(type(editor, 'D'), 'F')
+  const moved = keyed(select(toNormal(editor), eventOf(0, 0)), '#', '1', 'l')
+  assert.deepEqual(moved.selection, single(eventOf(0, 1)))
+  const fingered = keyed(moved, '2')
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['1', '-'])
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 1)), ['2', '-'])
+})
+
+test("a tilde puts the next number, and only that one, on the side that is not its hand's", () => {
+  const editor = keyed(fiveNotes(), '#', '~', '1', '2')
+  const [crossing, plain] = [eventOf(0, 0), eventOf(0, 1)].map(
+    (ref) => eventAt(editor.score, ref).notes[0],
+  )
+  // The upper staff is the right hand, whose numbers stand over it.
+  assert.deepEqual([crossing?.finger, crossing?.fingerSide], [1, 'below'])
+  assert.deepEqual([plain?.finger, plain?.fingerSide], [2, undefined])
+  // A plain number on the same note puts it back on its hand's side.
+  const back = keyed(select(editor, eventOf(0, 0)), '1')
+  assert.equal(
+    eventAt(back.score, eventOf(0, 0)).notes[0]?.fingerSide,
+    undefined,
+  )
+  // On the lower staff the left hand's numbers stand under, and the other
+  // side is over.
+  const lower = { part: 0, staff: 1, measure: 0, voice: 0, event: 0 }
+  const left = keyed(piano(), 'j', 'n', 'c', '#', '~', '5')
+  assert.deepEqual(
+    [
+      eventAt(left.score, lower).notes[0]?.finger,
+      eventAt(left.score, lower).notes[0]?.fingerSide,
+    ],
+    [5, 'above'],
+  )
+})
+
+test('Backspace in Fingers takes the fingers off the note and never the note', () => {
+  let editor = type(toggleNotes(piano(1)), 'C')
+  editor = keyed(typeChordNote(editor, 'E'), 'Escape')
+  const fingered = keyed(editor, '#', '1', '3')
+  const bare = keyed(select(fingered, eventOf(0, 0)), 'Backspace')
+  assert.deepEqual(fingersAt(bare, eventOf(0, 0)), ['-', '-'])
+  assert.deepEqual(written(bare.score, 0), written(fingered.score, 0))
+  assert.deepEqual(bare.selection, single(eventOf(0, 0)))
+  // With nothing left to take off, it still leaves the note alone.
+  assert.equal(keyed(bare, 'Backspace').score, bare.score)
+})
+
+test('a rest takes no finger, and a key on one says so', () => {
+  const editor = keyed(piano(), '#', '1')
+  assert.equal(editor.notice, 'A rest has no finger.')
+  assert.equal(editor.past.length, 0)
+})
+
+test('a finger goes on to the next note that sounds, past rests and the rest of a note cut by a barline', () => {
+  const cut = keyed(select(cutByTheBarline(), eventOf(0, 2)), '#', '3', '4')
+  assert.deepEqual(fingersAt(cut, eventOf(0, 2)), ['3'])
+  // The F is struck before the barline, so its finger is there.
+  assert.deepEqual(fingersAt(cut, eventOf(0, 3)), ['4'])
+  assert.deepEqual(fingersAt(cut, eventOf(1, 0)), ['-'])
+  let rested = typeRest(type(toggleNotes(piano(1)), 'C'))
+  rested = select(toNormal(type(rested, 'E')), eventOf(0, 0))
+  const fingered = keyed(rested, '#', '1', '2')
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['1'])
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 2)), ['2'])
+})
+
+test('on a guitar staff a digit is a fretting finger and a letter a plucking finger, each going on', () => {
+  const typed = keyed(guitar(), 'n', 'e', 'g', 'b', 'Escape')
+  const fingers = (editor: Editor) =>
+    [0, 1, 2].map((event) => fingersAt(editor, eventOf(0, event)).join())
+  const fingered = keyed(select(typed, eventOf(0, 0)), '#', '0', 'i', '4')
+  assert.deepEqual(fingers(fingered), ['0', 'i', '4'])
+  // A note that needs both has the second after a step back.
+  const both = keyed(fingered, 'h', '2')
+  assert.deepEqual(fingersAt(both, eventOf(0, 1)), ['2i'])
+  // M and P are fingers here, so Measures and the panel wait for Escape.
+  const plucked = keyed(select(both, eventOf(0, 0)), 'p', 'm')
+  assert.equal(plucked.mode.name, 'fingers')
+  assert.deepEqual(fingers(plucked), ['0p', '2m', '4'])
+  assert.equal(
+    keyed(both, '5').notice,
+    '5 does nothing in Fingers here. A guitar finger is 0 to 4, or p, i, m, or a.',
+  )
+})
+
+test('on a piano staff M and P are not fingers, so M still goes to Measures', () => {
+  assert.equal(keyed(fiveNotes(), '#', 'm').mode.name, 'measures')
+  assert.equal(
+    commandFor(press('p'), at('fingers', 'piano'))?.title,
+    'Fingering and chords: show or hide',
+  )
+})
+
+test('a recorder staff has nothing to enter in Fingers, and its keys say so', () => {
+  const editor = keyed(melody(), '#')
+  assert.equal(editor.mode.name, 'fingers')
+  assert.equal(fingersDetail(editor), 'a recorder part takes none')
+  const refused = keyed(editor, '1')
+  assert.equal(refused.score, editor.score)
+  assert.equal(
+    refused.notice,
+    '1 does nothing in Fingers here. A recorder part has no finger numbers.',
+  )
+})
+
+test('the status line says the hand and the side a number goes on, and the note of a chord that is next', () => {
+  const right = keyed(fiveNotes(), '#')
+  assert.equal(fingersDetail(right), 'right hand, above')
+  assert.equal(fingersDetail(keyed(right, '~')), 'right hand, below')
+  assert.equal(fingersDetail(keyed(right, 'j')), 'left hand, below')
+  let chord = type(toggleNotes(piano(1)), 'C')
+  chord = keyed(typeChordNote(chord, 'E'), 'Escape', '#', '1')
+  assert.equal(fingersDetail(chord), 'right hand, above · note 2 of 2')
+  const strummed = keyed(guitar(), 'n', 'e', '#')
+  assert.equal(fingersDetail(strummed), '0 to 4 left · p i m a right')
+})
+
+test('U and Y undo and redo a finger in Fingers', () => {
+  const fingered = keyed(fiveNotes(), '#', '1', '2')
+  const undone = keyed(fingered, 'u')
+  assert.deepEqual(fingersIn(undone).slice(0, 2), ['1', '-'])
+  assert.equal(undone.mode.name, 'fingers')
+  assert.deepEqual(fingersIn(keyed(undone, 'y')).slice(0, 2), ['1', '2'])
 })

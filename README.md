@@ -27,6 +27,7 @@ On a phone or a tablet, a tap selects a note, a second tap its measure, and a fi
 - `W` types lyrics, the words, under the selected note: a space goes to the next note, a hyphen carries the word on, `Down` starts the next verse, a click on another note moves the box there, and `Esc` or `Enter` keeps the word and leaves. A syllable held over notes that a slur or tie joins gets a line to the last of them, and the verses are numbered when there are several. `Q` types a chord symbol.
 - `?` lists the keys of the mode you are in, the mode's own first, and `Ctrl+K` every command with its keys and the mode it needs. A key that does nothing in a mode says so at the bottom, with the mode where it works. `Shift+T` shows and hides guitar tablature under the staff.
 - The Transpose button, while editing, moves the piece up or down a semitone, a tone, or an octave. Transposing by other distances, keys, times, clefs, tempo, repeats, endings, a pickup measure, and dynamics are commands in `Ctrl+K`. A tempo is counted in the beat of its measure: a dotted quarter in 6/8, a half note in 2/2. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
+- `#` goes to Fingers mode, where a key puts a finger on the selected note and goes on to the next note that sounds, so a passage is fingered with one key a note. On a piano staff `1` to `5` are the fingers: the upper staff is the right hand, whose numbers stand over it, and the lower the left hand, whose numbers stand under it, and `~` before a digit puts that one number on the other side, for a hand that crosses to the other staff. A chord takes a key for each of its notes from the lowest, and the status line says which is next. On a guitar staff `0` to `4` are the fretting fingers and `P`, `I`, `M`, and `A` the plucking fingers, each going on, so a note that needs both gets the second after `H`; `M` and `P` being fingers there, Measures and the fingering panel are reached after `Esc`. `-` leaves a note without a finger, `Backspace` takes the selected note's fingers off and never the note, and `H` and `L` step without writing. While the mode is on, every finger on the page is in its colour and an empty box shows where the selected note's will go. A recorder part takes none, and a key there says so.
 - `Ctrl+K`, then "Finger for this note", asks which finger plays the selected note: 1 to 5 on a piano, and on a guitar the fretting finger, 0 for an open string to 4, a plucking finger's letter, `p`, `i`, `m`, or `a`, or both together as `2i`. A chord takes one for each note from the lowest, with spaces between, and `-` for a note with none; an empty answer clears them. A piano's numbers stand over the notes of the upper staff and under those of the lower, outside the staff and clear of stems, beams, and slurs, and a chord's are stacked with the lowest note's at the bottom. A triplet's number, or its bracket, goes outside its fingers. A guitar's fretting number stands left of its head and of any sharp or flat, those of notes a second apart moved up and down just enough to be read, and its plucking letters over the notes, or on the side an opened file prints them. With two voices on a staff, each voice's stand on its own side. A recorder part takes none: its fingerings are the chart under the notes.
 - `Ctrl+K`, then "Fermata: on or off", puts a fermata over the selected notes and rests, or under those of a lower voice, outside everything else there. A note tied over a barline has it on its last piece. Played, and in an exported MIDI file, it holds its note twice as long, which is what MuseScore does: the time passes at half speed until the next note or rest starts in any voice or staff, so the parts stay together.
 - `Space` plays from the selected note, and the Speed slider beside the play button slows it down or speeds it up. A recorder's notes are tongued, with a breath before the next, and notes under a slur are joined.
@@ -109,6 +110,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Ctrl+Shift+Z` or `Y` | Redo |
 | `Ctrl+X` | Cut |
 | `Ctrl+V` | Paste |
+| `#` | Fingers mode, where a key fingers a note and goes on |
 | `W` | Lyrics mode, for the words under the notes |
 | `Q` | Chords mode, for a chord symbol over the note |
 | `Ctrl+B` | Add a measure after this one |
@@ -158,6 +160,35 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `7` | Length: whole note |
 | `.` | Dot: on or off |
 | `Ctrl+3` | Triplet: on or off |
+
+#### Fingers mode, on a piano staff
+
+| Key | What it does |
+| --- | --- |
+| `1` | Finger 1 |
+| `2` | Finger 2 |
+| `3` | Finger 3 |
+| `4` | Finger 4 |
+| `5` | Finger 5 |
+| `~` | The next number on the other side of the staff: on or off |
+| `-` | No finger for this note |
+| `Backspace` | Take the note's fingers off |
+
+#### Fingers mode, on a guitar staff
+
+| Key | What it does |
+| --- | --- |
+| `0` | Open string |
+| `1` | Fretting finger 1 |
+| `2` | Fretting finger 2 |
+| `3` | Fretting finger 3 |
+| `4` | Fretting finger 4 |
+| `P` | Plucking finger p |
+| `I` | Plucking finger i |
+| `M` | Plucking finger m |
+| `A` | Plucking finger a |
+| `-` | No finger for this note |
+| `Backspace` | Take the note's fingers off |
 
 #### Lyrics mode
 

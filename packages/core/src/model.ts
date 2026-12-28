@@ -197,16 +197,22 @@ function voiceSide(voice: number): Side {
   return voice === 0 ? 'above' : 'below'
 }
 
-// Where a piano note's finger is printed. A staff's one voice is a hand: the
-// upper staff's numbers stand over it and the lower staff's under it. Two
-// voices on a staff keep to their own sides.
-export function fingerSide(
-  note: Note,
-  place: { staff: number; voice: number; voices: number },
-): Side {
-  if (note.fingerSide) return note.fingerSide
+// A voice's place among the staves of a piano, and how many voices its
+// staff's measure has.
+type HandPlace = { staff: number; voice: number; voices: number }
+
+// Where a piano's hand has its finger numbers printed. A staff's one voice
+// is a hand: the upper staff's numbers stand over it and the lower staff's
+// under it. Two voices on a staff keep to their own sides.
+export function handSide(place: HandPlace): Side {
   if (place.voices > 1) return voiceSide(place.voice)
   return place.staff === 0 ? 'above' : 'below'
+}
+
+// Where a piano note's finger is printed: on its hand's side, unless the
+// note says the other.
+export function fingerSide(note: Note, place: HandPlace): Side {
+  return note.fingerSide ?? handSide(place)
 }
 
 // Where a guitar note's plucking finger is printed.

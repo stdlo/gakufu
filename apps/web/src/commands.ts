@@ -5,7 +5,11 @@
 
 import {
   eventAt,
+  FRETTING_FINGERS,
+  KEYBOARD_FINGERS,
   measureMetaAt,
+  partAt,
+  PLUCKING_FINGERS,
   quartersIn,
   setClef,
   setDynamic,
@@ -19,6 +23,7 @@ import {
   type Clef,
   type DurationBase,
   type Dynamic,
+  type Instrument,
   type Score,
 } from '@gakufu/core'
 import {
@@ -62,6 +67,14 @@ import {
   type Editor,
   type ModeName,
 } from './editor.ts'
+import {
+  enterFingers,
+  removeFingers,
+  skipFinger,
+  toggleOtherSide,
+  typeFinger,
+  typePluck,
+} from './fingers.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import {
   enterMeasures,
@@ -110,6 +123,9 @@ export type Command = {
   // key there before a command of every mode does, so a mode changes only
   // the keys it names.
   in?: 'any' | ModeName | ModeName[]
+  // The instruments whose staff the command is for, when it is not for
+  // every one: a piano's fingers are not a guitar's.
+  on?: Instrument | Instrument[]
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
@@ -141,6 +157,9 @@ export type BoxAction =
   | 'keep'
 
 const BOXES: ModeName[] = ['lyrics', 'chords']
+
+// The instruments whose notes take fingers.
+const FINGERED: Instrument[] = ['piano', 'guitar']
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [
@@ -572,6 +591,67 @@ export const COMMANDS: Command[] = [
     act: (shell) => shell.togglePlayback(),
   },
   {
+    id: 'fingers',
+    title: 'Fingers mode, where a key fingers a note and goes on',
+    key: '#',
+    hint: 'fingers',
+    edit: enterFingers,
+  },
+  ...KEYBOARD_FINGERS.map((finger): Command => ({
+    id: `finger-${finger}`,
+    in: 'fingers',
+    on: 'piano',
+    title: `Finger ${finger}`,
+    key: String(finger),
+    hint: 'a finger',
+    edit: (editor) => typeFinger(editor, finger),
+  })),
+  {
+    id: 'otherSide',
+    in: 'fingers',
+    on: 'piano',
+    title: 'The next number on the other side of the staff: on or off',
+    key: '~',
+    hint: 'the other side',
+    edit: toggleOtherSide,
+  },
+  ...FRETTING_FINGERS.map((finger): Command => ({
+    id: `fret-${finger}`,
+    in: 'fingers',
+    on: 'guitar',
+    title: finger === 0 ? 'Open string' : `Fretting finger ${finger}`,
+    key: String(finger),
+    hint: 'a fretting finger',
+    edit: (editor) => typeFinger(editor, finger),
+  })),
+  ...PLUCKING_FINGERS.map((pluck): Command => ({
+    id: `pluck-${pluck}`,
+    in: 'fingers',
+    on: 'guitar',
+    title: `Plucking finger ${pluck}`,
+    key: pluck.toUpperCase(),
+    hint: 'a plucking finger',
+    edit: (editor) => typePluck(editor, pluck),
+  })),
+  {
+    id: 'noFinger',
+    in: 'fingers',
+    on: FINGERED,
+    title: 'No finger for this note',
+    key: '-',
+    hint: 'none',
+    edit: skipFinger,
+  },
+  {
+    id: 'removeFingers',
+    in: 'fingers',
+    on: FINGERED,
+    title: "Take the note's fingers off",
+    key: 'Backspace',
+    hint: 'takes them off',
+    edit: removeFingers,
+  },
+  {
     id: 'lyrics',
     title: 'Lyrics mode, for the words under the notes',
     key: 'W',
@@ -882,11 +962,13 @@ export type KeyPress = Pick<
   | 'getModifierState'
 >
 
-// A mode as its commands are found: its name.
-export type Where = { mode: ModeName }
+// Where a key is pressed, as far as it decides what the key does: the
+// mode, and the instrument of the part the selection is in.
+export type Where = { mode: ModeName; instrument: Instrument }
 
 export function whereOf(editor: Editor): Where {
-  return { mode: editor.mode.name }
+  const { instrument } = partAt(editor.score, partAtSelection(editor))
+  return { mode: editor.mode.name, instrument }
 }
 
 // Whether a command is a mode's own, and not one of every mode.
@@ -899,7 +981,10 @@ export function offeredWhen(command: Command): string | undefined {
   if (command.in === 'any') return undefined
   if (command.in === undefined) return 'while editing'
   const modes = [command.in].flat().map((mode) => MODE_WORD[mode])
-  return `in ${modes.join(' or ')}`
+  const staff = command.on
+    ? ` on a ${[command.on].flat().join(' or ')} staff`
+    : ''
+  return `in ${modes.join(' or ')}${staff}`
 }
 
 // The editor saying why a command its mode doesn't offer did nothing.
@@ -916,6 +1001,9 @@ export function refuseUnoffered(command: Command, editor: Editor): Editor {
 
 // Whether a command is offered where the editor is.
 export function isOffered(command: Command, where: Where): boolean {
+  if (command.on && ![command.on].flat().includes(where.instrument)) {
+    return false
+  }
   if (command.in === 'any') return true
   if (command.in === undefined) return where.mode !== 'view'
   return [command.in].flat().includes(where.mode)
