@@ -1,0 +1,76 @@
+// What a command is: one thing the editor can do, with its name, its keys,
+// and the modes it is offered in.
+
+import type { Instrument } from '@gakufu/core'
+import type { Editor, ModeName } from './editor.ts'
+
+// What a command can do besides change the editor.
+export type Shell = {
+  togglePlayback: () => void
+  openPalette: () => void
+  // Lists the keys of the mode the editor is in.
+  openKeys: () => void
+  // Opens the line a command is typed on.
+  openLine: () => void
+  toggleSidePanel: () => void
+  openOptions: () => void
+  openPlayIn: () => void
+  print: () => void
+  // Goes to the next or previous measure that wants a look.
+  goToProblem: (direction: 1 | -1) => void
+  // Passes the selected measure as read right, and goes to the next.
+  passMeasure: () => void
+  toggleSource: () => void
+  detachSource: () => void
+  exportMusicXml: () => void
+  exportMidi: () => void
+  saveCopy: () => void
+  closeScore: () => void
+}
+
+export type Command = {
+  // A name for the toolbar to find the command by.
+  id?: string
+  // The modes the command is offered in: every one, or its own, which it
+  // names. With none, every mode but View. A mode's own command has its
+  // key there before a command of every mode does, so a mode changes only
+  // the keys it names.
+  in?: 'any' | ModeName | ModeName[]
+  // The instruments whose staff the command is for, when it is not for
+  // every one: a piano's fingers are not a guitar's.
+  on?: Instrument | Instrument[]
+  title: string
+  // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
+  key?: string
+  // A second key for it, nearer the hand than the first.
+  alsoKey?: string
+  // What the key hints say of it, after its key. Commands that follow
+  // one another with the same words share them, as 'A to G a note'.
+  hint?: string
+  // What the lyric or chord box does at the key. The box has the text, so
+  // `TextEntry` does it.
+  box?: BoxAction
+  // What is typed on the line that `:` opens to run it. A command that
+  // asks has its answer typed after it.
+  typed?: string
+  // The question to ask before running, when the command needs a value.
+  ask?: string
+  edit?: (editor: Editor, answer: string) => Editor
+  act?: (shell: Shell) => void
+}
+
+// What a lyric or chord box does with its text at a key: keeps it and
+// goes to the next note or the one before, carries a word on with a
+// hyphen, goes back from an empty box, changes verse, or keeps it and
+// leaves.
+export type BoxAction =
+  | 'next'
+  | 'previous'
+  | 'hyphen'
+  | 'back'
+  | 'verseDown'
+  | 'verseUp'
+  | 'keep'
+
+// The modes whose text box has the keyboard.
+export const TEXT_BOXES: ModeName[] = ['lyrics', 'chords']

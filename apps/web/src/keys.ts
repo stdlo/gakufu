@@ -2,8 +2,11 @@
 // are live, what the key hints say of them, and what a key that runs
 // nothing is told.
 
+import type { Command } from './command.ts'
+import { COMMANDS } from './commands.ts'
+import { MODE_WORD, VIEW_ONLY } from './editor.ts'
+import { FINGERS_OF } from './fingers.ts'
 import {
-  COMMANDS,
   commandOn,
   isOffered,
   isOwn,
@@ -11,12 +14,9 @@ import {
   keyOf,
   keysOf,
   offeredWhen,
-  type Command,
   type KeyPress,
   type Where,
-} from './commands.ts'
-import { MODE_WORD, VIEW_ONLY } from './editor.ts'
-import { FINGERS_OF } from './fingers.ts'
+} from './lookup.ts'
 
 // A command with the keys that run it where the editor is.
 type LiveKeys = { command: Command; keys: string[] }
@@ -80,7 +80,11 @@ export function unboundNotice(
 ): string | undefined {
   const key = keyOf(event)
   if (key === 'Escape') return undefined
-  const elsewhere = COMMANDS.find((command) => keysOf(command).includes(key))
+  // Of several meanings, the one in Normal is the one to be told.
+  const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
+  const elsewhere =
+    meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??
+    meanings[0]
   if (where.mode === 'view' && elsewhere) return VIEW_ONLY
   const mode = MODE_WORD[where.mode]
   // A key that is a finger elsewhere is told which fingers this staff has.

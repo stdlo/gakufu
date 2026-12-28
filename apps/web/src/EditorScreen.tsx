@@ -12,6 +12,7 @@ import { download, fileName } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import { SidePanel } from './SidePanel.tsx'
+import type { Command, Shell } from './command.ts'
 import {
   commandById,
   commandFor,
@@ -20,9 +21,7 @@ import {
   keysText,
   refuseUnoffered,
   whereOf,
-  type Command,
-  type Shell,
-} from './commands.ts'
+} from './lookup.ts'
 import { partAtSelection, refuse, select } from './editor.ts'
 import { unboundNotice } from './keys.ts'
 import { Palette, type Listed } from './Palette.tsx'

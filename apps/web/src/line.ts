@@ -2,7 +2,8 @@
 // table of commands gives it to be typed by, so the line is another way
 // to the same commands and no list of its own.
 
-import { COMMANDS, type Command } from './commands.ts'
+import type { Command } from './command.ts'
+import { COMMANDS } from './commands.ts'
 
 // What Enter would do with a line: the words that say it, and the command
 // it runs with the answer that command asks for, when it runs one.

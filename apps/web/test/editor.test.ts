@@ -71,24 +71,23 @@ import {
   typeRest,
 } from '../src/entry.ts'
 import { withTake } from '../src/take.ts'
+import { COMMANDS } from '../src/commands.ts'
 import {
   commandById,
-  COMMANDS,
   commandFor,
   refuseUnoffered,
   whereOf,
   isOffered,
   isOwn,
-  keyName,
   keyOf,
   keysOf,
-  type Command,
   type KeyPress,
   type Where,
-} from '../src/commands.ts'
+} from '../src/lookup.ts'
 import { fingersDetail } from '../src/fingers.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
 import { readLine } from '../src/line.ts'
+import { README, withKeys } from '../../../tools/readme-keys.ts'
 
 // A new score for a soprano recorder, in G.
 function sopranoScore(measures: number): Score {
@@ -643,60 +642,13 @@ test('the key hints are made from the same commands as the keys', () => {
   ])
 })
 
-// A table of the README's: each command that has a key, and its keys.
-function keyTable(heading: string, commands: Command[]): string {
-  const rows = commands
-    .filter((command) => keysOf(command).length > 0)
-    .map((command) => {
-      const keys = keysOf(command).map((key) => `\`${keyName(key)}\``)
-      return `| ${keys.join(' or ')} | ${command.title} |`
-    })
-  return [
-    `#### ${heading}`,
-    '',
-    '| Key | What it does |',
-    '| --- | --- |',
-    ...rows,
-    '',
-  ].join('\n')
-}
-
-test("the README's key tables are the keys the editor reads", async () => {
-  const readme = await readFile(
-    new URL('../../../README.md', import.meta.url),
-    'utf8',
+test("the README's key tables are the keys the editor reads, and no others", async () => {
+  const readme = await readFile(README, 'utf8')
+  assert.equal(
+    readme,
+    withKeys(readme),
+    'Run `node tools/readme-keys.ts` to write the tables anew.',
   )
-  const tables = [
-    keyTable(
-      'In every mode',
-      COMMANDS.filter((command) => command.in === 'any'),
-    ),
-    keyTable(
-      'While editing, in every mode but View',
-      COMMANDS.filter((command) => command.in === undefined),
-    ),
-    ...MODES.flatMap((mode) => {
-      const own = COMMANDS.filter(
-        (command) => isOwn(command) && [command.in].flat().includes(mode),
-      )
-      // A mode whose keys are an instrument's own has a table for each.
-      const instruments = INSTRUMENTS.filter((instrument) =>
-        own.some((command) => [command.on].flat().includes(instrument)),
-      )
-      if (instruments.length === 0) {
-        return [keyTable(`${MODE_WORD[mode]} mode`, own)]
-      }
-      return instruments.map((instrument) =>
-        keyTable(
-          `${MODE_WORD[mode]} mode, on a ${instrument} staff`,
-          own.filter((command) => isOffered(command, at(mode, instrument))),
-        ),
-      )
-    }),
-  ]
-  for (const table of tables) {
-    assert.ok(readme.includes(table), `README.md should have:\n\n${table}`)
-  }
 })
 
 test('a key that runs nothing in a mode says so, and where it does', () => {

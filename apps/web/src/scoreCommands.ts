@@ -1,0 +1,332 @@
+// What is set for the score or from a measure on, and what the app does
+// with the whole score.
+
+import {
+  eventAt,
+  measureMetaAt,
+  quartersIn,
+  setClef,
+  setDynamic,
+  setKey,
+  setMeasureMeta,
+  setPickup,
+  setTime,
+  tempoBeatOf,
+  type Clef,
+  type Dynamic,
+  type Score,
+} from '@gakufu/core'
+import {
+  addMeasure,
+  changeInstrument,
+  changeRecorderSize,
+  removeMeasures,
+  showRecorderSystem,
+  transpose,
+} from './changes.ts'
+import type { Command } from './command.ts'
+import { apply, display, partAtSelection, type Editor } from './editor.ts'
+import { INSTRUMENTS } from './instrument.ts'
+
+const KEY_NAMES = [
+  'C♭ major, A♭ minor',
+  'G♭ major, E♭ minor',
+  'D♭ major, B♭ minor',
+  'A♭ major, F minor',
+  'E♭ major, C minor',
+  'B♭ major, G minor',
+  'F major, D minor',
+  'C major, A minor',
+  'G major, E minor',
+  'D major, B minor',
+  'A major, F♯ minor',
+  'E major, C♯ minor',
+  'B major, G♯ minor',
+  'F♯ major, D♯ minor',
+  'C♯ major, A♯ minor',
+]
+
+const TIMES = [
+  '2/4',
+  '3/4',
+  '4/4',
+  '5/4',
+  '6/4',
+  '2/2',
+  '3/8',
+  '6/8',
+  '9/8',
+  '12/8',
+]
+const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+// Each clef, its name, and the word it is typed by.
+const CLEFS: [Clef, string, string][] = [
+  ['treble', 'treble', 'treble'],
+  ['bass', 'bass', 'bass'],
+  ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
+  ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
+]
+// Changes the score at the measure of the selection.
+function atMeasure(
+  change: (score: Score, measure: number, editor: Editor) => Score,
+): (editor: Editor) => Editor {
+  return (editor) => {
+    const measure = editor.selection?.head.measure ?? editor.cursor.measure
+    return apply(editor, (score) => change(score, measure, editor))
+  }
+}
+
+function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
+  return atMeasure((score, measure) =>
+    setMeasureMeta(score, measure, {
+      [flag]: !score.measures[measure]?.[flag],
+    }),
+  )
+}
+
+// Shows or hides a row under the first staff of the part the selection is
+// in. The scores undo holds are given the same setting, whatever their own.
+function toggleRow(row: 'showTab' | 'showFingerings' | 'showNoteNames') {
+  return (editor: Editor): Editor => {
+    const index = partAtSelection(editor)
+    const isShown = editor.score.parts[index]?.[row] === true
+    return display(editor, (score) => ({
+      ...score,
+      parts: score.parts.map((part, i) =>
+        i === index ? { ...part, [row]: !isShown } : part,
+      ),
+    }))
+  }
+}
+
+export const SCORE_COMMANDS: Command[] = [
+  {
+    id: 'play',
+    in: 'any',
+    title: 'Play or pause',
+    key: ' ',
+    hint: 'plays from the selected note',
+    act: (shell) => shell.togglePlayback(),
+  },
+  {
+    id: 'playIn',
+    title: 'Play in from a MIDI instrument or a microphone',
+    act: (shell) => shell.openPlayIn(),
+  },
+  {
+    id: 'panel',
+    in: 'any',
+    title: 'Fingering and chords: show or hide',
+    key: 'P',
+    act: (shell) => shell.toggleSidePanel(),
+  },
+  {
+    id: 'palette',
+    in: 'any',
+    title: 'Every command and its key',
+    key: 'Ctrl+K',
+    act: (shell) => shell.openPalette(),
+  },
+  {
+    id: 'options',
+    in: 'any',
+    title: 'Options: how the app looks',
+    key: 'Ctrl+,',
+    act: (shell) => shell.openOptions(),
+  },
+  {
+    id: 'tablature',
+    in: 'any',
+    title: 'Guitar tablature under the staff: show or hide',
+    key: 'Shift+T',
+    edit: toggleRow('showTab'),
+  },
+  {
+    id: 'fingerings',
+    in: 'any',
+    title: 'Recorder fingerings under the notes: show or hide',
+    edit: toggleRow('showFingerings'),
+  },
+  {
+    id: 'noteNames',
+    in: 'any',
+    title: 'Note names under the notes: show or hide',
+    edit: toggleRow('showNoteNames'),
+  },
+  {
+    id: 'addMeasure',
+    title: 'Add a measure after this one',
+    key: 'Ctrl+B',
+    edit: (e) => addMeasure(e, 'after'),
+  },
+  {
+    title: 'Add a measure before this one',
+    edit: (e) => addMeasure(e, 'before'),
+  },
+  {
+    title: 'Delete the selected measures',
+    key: 'Ctrl+Backspace',
+    edit: removeMeasures,
+  },
+  ...[1, 2, 3, 4, 5, 6, 12].flatMap((semitones) =>
+    [1, -1].map((direction) => ({
+      id: `transpose${direction > 0 ? '+' : '-'}${semitones}`,
+      title:
+        semitones === 12
+          ? `Transpose ${direction > 0 ? 'up' : 'down'} an octave`
+          : `Transpose ${direction > 0 ? 'up' : 'down'} ${semitones} ` +
+            `semitone${semitones > 1 ? 's' : ''}`,
+      edit: (editor: Editor) => transpose(editor, semitones * direction),
+    })),
+  ),
+  ...KEY_NAMES.map((name, index) => ({
+    title: `Key from here: ${name}`,
+    // By its major key, with the letters a keyboard has for the signs.
+    typed: `key ${name.split(' ')[0]?.replace('♭', 'b').replace('♯', '#')}`,
+    edit: atMeasure((score, measure) =>
+      setKey(score, measure, {
+        fifths: index - 7,
+        mode: score.measures[measure]?.key.mode ?? 'major',
+      }),
+    ),
+  })),
+  ...TIMES.map((time) => ({
+    title: `Time from here: ${time}`,
+    typed: `time ${time}`,
+    edit: atMeasure((score, measure) => {
+      const [beats, beatType] = time.split('/').map(Number)
+      return beats && beatType
+        ? setTime(score, measure, { beats, beatType })
+        : score
+    }),
+  })),
+  ...CLEFS.map(([clef, name, typed]) => ({
+    title: `Clef from here: ${name}`,
+    typed: `clef ${typed}`,
+    edit: atMeasure((score, measure, editor) => {
+      const head = editor.selection?.head ?? editor.cursor
+      return setClef(
+        score,
+        { part: head.part, staff: head.staff, measure },
+        clef,
+      )
+    }),
+  })),
+  {
+    title: 'Tempo here',
+    typed: 'tempo',
+    ask: 'Beats a minute (empty removes the tempo)',
+    edit: (editor, answer) =>
+      atMeasure((score, measure) => {
+        const beats = Number(answer)
+        const beat = tempoBeatOf(measureMetaAt(score, measure))
+        return setMeasureMeta(score, measure, {
+          tempo: beats > 0 ? beats * quartersIn(beat) : undefined,
+        })
+      })(editor),
+  },
+  ...DYNAMICS.map((dynamic) => ({
+    title: `Dynamic: ${dynamic}`,
+    edit: (editor: Editor) => {
+      const head = editor.selection?.head
+      if (!head) return editor
+      const has = eventAt(editor.score, head).dynamic === dynamic
+      return apply(editor, (score) =>
+        setDynamic(score, head, has ? undefined : dynamic),
+      )
+    },
+  })),
+  ...INSTRUMENTS.map((instrument): Command => ({
+    title: `Instrument: this part is for ${instrument}`,
+    edit: (editor) => changeInstrument(editor, instrument),
+  })),
+  ...(['soprano', 'alto'] as const).map((size): Command => ({
+    title: `Recorder: this part is for ${size === 'alto' ? 'an alto' : 'a soprano'}`,
+    edit: (editor) => changeRecorderSize(editor, size),
+  })),
+  ...(['baroque', 'german'] as const).map((system): Command => ({
+    in: 'any',
+    title: `Recorder fingering: ${system === 'baroque' ? 'baroque (English)' : 'German'}`,
+    edit: (editor) => showRecorderSystem(editor, system),
+  })),
+  { title: 'Repeat starts here: on or off', edit: toggleMeta('repeatStart') },
+  { title: 'Repeat ends here: on or off', edit: toggleMeta('repeatEnd') },
+  {
+    title: 'Pickup measure, as long as its notes: on or off',
+    edit: atMeasure((score, measure) =>
+      setPickup(score, measure, !score.measures[measure]?.pickup),
+    ),
+  },
+  ...[1, 2].map((pass) => ({
+    title: `Ending ${pass} on this measure: on or off`,
+    edit: atMeasure((score, measure) => {
+      const has = score.measures[measure]?.ending?.includes(pass)
+      return setMeasureMeta(score, measure, {
+        ending: has ? undefined : [pass],
+      })
+    }),
+  })),
+  {
+    title: 'Rename the score',
+    typed: 'title',
+    ask: 'Title',
+    edit: (editor, answer) =>
+      answer.trim()
+        ? apply(editor, (score) => ({ ...score, title: answer.trim() }))
+        : editor,
+  },
+  {
+    in: 'any',
+    title: 'Print, or save as PDF',
+    key: 'Ctrl+P',
+    act: (shell) => shell.print(),
+  },
+  {
+    in: 'any',
+    title: 'Next problem',
+    key: 'F8',
+    act: (shell) => shell.goToProblem(1),
+  },
+  {
+    in: 'any',
+    title: 'Previous problem',
+    key: 'Shift+F8',
+    act: (shell) => shell.goToProblem(-1),
+  },
+  {
+    title: 'This measure is right: go to the next problem',
+    key: 'Enter',
+    act: (shell) => shell.passMeasure(),
+  },
+  {
+    in: 'any',
+    title: 'Original pages: show or hide',
+    act: (shell) => shell.toggleSource(),
+  },
+  {
+    title: 'Original pages: remove them from this score',
+    act: (shell) => shell.detachSource(),
+  },
+  {
+    id: 'saveCopy',
+    in: 'any',
+    title: 'Save a copy as a Gakufu file',
+    key: 'Ctrl+S',
+    act: (shell) => shell.saveCopy(),
+  },
+  {
+    in: 'any',
+    title: 'Export MusicXML',
+    act: (shell) => shell.exportMusicXml(),
+  },
+  {
+    in: 'any',
+    title: 'Export MIDI',
+    act: (shell) => shell.exportMidi(),
+  },
+  {
+    in: 'any',
+    title: 'Back to the library',
+    act: (shell) => shell.closeScore(),
+  },
+]

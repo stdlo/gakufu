@@ -8,8 +8,9 @@ import {
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
 import { useRef } from 'react'
-import { commandFor, commandOn, whereOf, type BoxAction } from './commands.ts'
+import type { BoxAction } from './command.ts'
 import { apply, select, type Editor } from './editor.ts'
+import { commandFor, commandOn, whereOf } from './lookup.ts'
 import { getEditor, update } from './store.ts'
 
 type TextKind = 'lyrics' | 'chords'

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { Command } from './commands.ts'
+import type { Command } from './command.ts'
 import { useLeaving } from './leaving.ts'
 import { readLine } from './line.ts'
 

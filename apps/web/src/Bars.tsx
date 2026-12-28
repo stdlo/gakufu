@@ -7,13 +7,14 @@ import {
   type DurationBase,
 } from '@gakufu/core'
 import { useState } from 'react'
-import { commandById, keysText, whereOf, type Command } from './commands.ts'
+import type { Command } from './command.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
+import { commandById, keysText, whereOf } from './lookup.ts'
 import { measuresDetail } from './measures.ts'
 import { useEditor } from './store.ts'
 

@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
+import type { Command } from './command.ts'
+import { COMMANDS } from './commands.ts'
 import {
-  COMMANDS,
   isOffered,
   keyName,
   keysOf,
   offeredWhen,
-  type Command,
   type Where,
-} from './commands.ts'
+} from './lookup.ts'
 import { MODE_WORD } from './editor.ts'
 import { keysIn } from './keys.ts'
 import { useLeaving } from './leaving.ts'

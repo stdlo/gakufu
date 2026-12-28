@@ -1,0 +1,144 @@
+// Reading the table of commands: which command a key runs where the editor
+// is, and what a command's keys and modes are in words.
+
+import { partAt, type Instrument } from '@gakufu/core'
+import { TEXT_BOXES, type Command } from './command.ts'
+import { COMMANDS } from './commands.ts'
+import {
+  MODE_WORD,
+  partAtSelection,
+  refuse,
+  refuseWhileViewing,
+  type Editor,
+  type ModeName,
+} from './editor.ts'
+
+// A command's keys, the first before the one nearer the hand.
+export function keysOf(command: Command): string[] {
+  return [command.key, command.alsoKey].filter((key) => key !== undefined)
+}
+
+// A key as it is shown: Space by its name.
+export function keyName(key: string): string {
+  return key === ' ' ? 'Space' : key
+}
+
+// A command's keys as a hint shows them: 'ArrowLeft or H', or nothing.
+export function keysText(command: Command): string | undefined {
+  const keys = keysOf(command).map(keyName)
+  return keys.length > 0 ? keys.join(' or ') : undefined
+}
+
+// A key press as commands name it: 'Ctrl+Shift+Z', 'ArrowUp', 'G'. The
+// Command key on a Mac counts as Ctrl.
+export function keyOf(event: KeyPress): string {
+  // AltGr types a character of its own, and some browsers report it as
+  // Ctrl and Alt held together.
+  const isAltGraph = event.getModifierState('AltGraph')
+  const ctrl = (event.ctrlKey || event.metaKey) && !isAltGraph
+  // With Ctrl and Alt held, a Mac types another character for a digit,
+  // so the digit is read from the key's place on the keyboard.
+  const digit =
+    ctrl && event.altKey ? /^Digit(\d)$/.exec(event.code)?.[1] : undefined
+  const typed = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  const key = digit ?? typed
+  // A sign that some keyboards reach only with Alt or Shift, such as '['
+  // or '+', says so itself.
+  const isSign = key.length === 1 && !/[A-Z0-9 ]/.test(key)
+  const alt = event.altKey && !isAltGraph && !isSign
+  const shift = event.shiftKey && (key.length > 1 || /[A-Z]/.test(key))
+  return (
+    (ctrl ? 'Ctrl+' : '') +
+    (alt ? 'Alt+' : '') +
+    (shift ? 'Shift+' : '') +
+    (key === 'Delete' ? 'Backspace' : key)
+  )
+}
+
+// What of a key press says which key it was.
+export type KeyPress = Pick<
+  KeyboardEvent,
+  | 'key'
+  | 'code'
+  | 'altKey'
+  | 'ctrlKey'
+  | 'metaKey'
+  | 'shiftKey'
+  | 'getModifierState'
+>
+
+// Where a key is pressed, as far as it decides what the key does: the
+// mode, and the instrument of the part the selection is in.
+export type Where = { mode: ModeName; instrument: Instrument }
+
+export function whereOf(editor: Editor): Where {
+  const { instrument } = partAt(editor.score, partAtSelection(editor))
+  return { mode: editor.mode.name, instrument }
+}
+
+// Whether a command is a mode's own, and not one of every mode.
+export function isOwn(command: Command): boolean {
+  return command.in !== undefined && command.in !== 'any'
+}
+
+// Names in a row, as 'Normal, Notes, or Measures'.
+export function listed(join: 'and' | 'or', names: string[]): string {
+  const type = join === 'and' ? 'conjunction' : 'disjunction'
+  return new Intl.ListFormat('en', { type }).format(names)
+}
+
+// Where a command is offered, in words: 'in Notes', 'while editing'.
+export function offeredWhen(command: Command): string | undefined {
+  if (command.in === 'any') return undefined
+  if (command.in === undefined) return 'while editing'
+  const modes = [command.in].flat().map((mode) => MODE_WORD[mode])
+  const staff = command.on
+    ? ` on a ${listed('or', [command.on].flat())} staff`
+    : ''
+  return `in ${listed('or', modes)}${staff}`
+}
+
+// The editor saying why a command its mode doesn't offer did nothing.
+export function refuseUnoffered(command: Command, editor: Editor): Editor {
+  const mode = editor.mode.name
+  return mode === 'view'
+    ? refuseWhileViewing(editor)
+    : refuse(
+        editor,
+        `Not in ${MODE_WORD[mode]}: “${command.title}” works ` +
+          `${offeredWhen(command)}.`,
+      )
+}
+
+// Whether a command is offered where the editor is.
+export function isOffered(command: Command, where: Where): boolean {
+  if (command.on && ![command.on].flat().includes(where.instrument)) {
+    return false
+  }
+  if (command.in === 'any') return true
+  if (command.in === undefined) return where.mode !== 'view'
+  return [command.in].flat().includes(where.mode)
+}
+
+// The command a key runs where the editor is, if it runs one. A lyric or
+// chord box has the keyboard for its text, so only its own keys are
+// commands there.
+export function commandOn(key: string, where: Where): Command | undefined {
+  const offered = COMMANDS.filter(
+    (command) => keysOf(command).includes(key) && isOffered(command, where),
+  )
+  const own = offered.find(isOwn)
+  return TEXT_BOXES.includes(where.mode) ? own : (own ?? offered[0])
+}
+
+// The command a key press runs where the editor is, if it runs one.
+export function commandFor(event: KeyPress, where: Where): Command | undefined {
+  return commandOn(keyOf(event), where)
+}
+
+// The command the toolbar knows by a name.
+export function commandById(id: string): Command {
+  const command = COMMANDS.find((candidate) => candidate.id === id)
+  if (!command) throw new Error(`No command is named ${id}`)
+  return command
+}

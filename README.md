@@ -13,6 +13,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 - `pnpm test` runs the unit tests with Node's test runner.
 - `pnpm test:browser` runs the tests that drive the app in Chromium; set `CHROMIUM_PATH` to use your own Chromium.
 - `pnpm typecheck` type-checks every package.
+- `node tools/readme-keys.ts` writes the key tables below from the app's table of commands, after a key or a command's name changes; a test fails until it is run.
 - `pnpm lint` runs oxlint and checks formatting; `pnpm format` formats.
 
 ## Using it
@@ -62,7 +63,7 @@ Every push to `main` publishes the app with GitHub Pages, where it runs like any
 
 ### Keys
 
-Every key, as the app lists them with `?`. A mode's own key comes before the same key of every mode.
+Every key, by the modes it works in; `?` lists those of the mode you are in. Where a mode gives a key a meaning of its own, that is what the key does there.
 
 #### In every mode
 
@@ -70,8 +71,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | --- | --- |
 | `?` | Every key of this mode |
 | `V` | View mode, where nothing can change the score |
-| `Ctrl+,` | Options: how the app looks |
-| `Shift+T` | Guitar tablature under the staff: show or hide |
 | `ArrowLeft` or `H` | Previous note |
 | `ArrowRight` or `L` | Next note |
 | `Shift+ArrowLeft` or `Shift+H` | Select back to the previous note |
@@ -88,6 +87,8 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Space` | Play or pause |
 | `P` | Fingering and chords: show or hide |
 | `Ctrl+K` | Every command and its key |
+| `Ctrl+,` | Options: how the app looks |
+| `Shift+T` | Guitar tablature under the staff: show or hide |
 | `Ctrl+P` | Print, or save as PDF |
 | `F8` | Next problem |
 | `Shift+F8` | Previous problem |
@@ -97,8 +98,13 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 
 | Key | What it does |
 | --- | --- |
-| `Escape` | Normal mode, keeping what was written |
+| `:` | Type a line: a key, a time, a clef, or a tempo |
 | `N` or `I` | Notes mode, where letters write notes: on or off |
+| `#` | Fingers mode, where a key fingers a note and goes on |
+| `W` | Lyrics mode, for the words under the notes |
+| `Q` | Chords mode, for a chord symbol over the note |
+| `M` | Measures mode, where whole measures are selected |
+| `Escape` | Normal mode, keeping what was written |
 | `Shift+C` | Add C to the chord |
 | `Shift+D` | Add D to the chord |
 | `Shift+E` | Add E to the chord |
@@ -119,16 +125,11 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Shift+N` | Tenuto: on or off |
 | `Shift+O` | Marcato: on or off |
 | `Shift+U` | Fermata: on or off |
-| `M` | Measures mode, where whole measures are selected |
 | `Backspace` | Delete |
 | `Ctrl+Z` or `U` | Undo |
 | `Ctrl+Shift+Z` or `Y` | Redo |
 | `Ctrl+X` | Cut |
 | `Ctrl+V` | Paste |
-| `#` | Fingers mode, where a key fingers a note and goes on |
-| `:` | Type a line: a key, a time, a clef, or a tempo |
-| `W` | Lyrics mode, for the words under the notes |
-| `Q` | Chords mode, for a chord symbol over the note |
 | `Ctrl+B` | Add a measure after this one |
 | `Ctrl+Backspace` | Delete the selected measures |
 | `Enter` | This measure is right: go to the next problem |
@@ -139,20 +140,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | --- | --- |
 | `E` | Edit the score |
 | `M` | Select this measure |
-
-#### Normal mode
-
-| Key | What it does |
-| --- | --- |
-| `1` | Length: 64th note |
-| `2` | Length: 32nd note |
-| `3` | Length: 16th note |
-| `4` | Length: eighth note |
-| `5` | Length: quarter note |
-| `6` | Length: half note |
-| `7` | Length: whole note |
-| `.` | Dot: on or off |
-| `Ctrl+3` | Triplet: on or off |
 
 #### Notes mode
 
@@ -167,15 +154,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `G` | Note G |
 | `O` | Stacking, where notes go into one chord: on or off |
 | `0` | Rest |
-| `1` | Length: 64th note |
-| `2` | Length: 32nd note |
-| `3` | Length: 16th note |
-| `4` | Length: eighth note |
-| `5` | Length: quarter note |
-| `6` | Length: half note |
-| `7` | Length: whole note |
-| `.` | Dot: on or off |
-| `Ctrl+3` | Triplet: on or off |
 
 #### Fingers mode, on a piano staff
 
@@ -187,8 +165,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `4` | Finger 4 |
 | `5` | Finger 5 |
 | `~` | The next number on the other side of the staff: on or off |
-| `-` | No finger for this note |
-| `Backspace` | Take the note's fingers off |
 
 #### Fingers mode, on a guitar staff
 
@@ -203,6 +179,11 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `I` | Plucking finger i |
 | `M` | Plucking finger m |
 | `A` | Plucking finger a |
+
+#### Fingers mode, on a piano or guitar staff
+
+| Key | What it does |
+| --- | --- |
 | `-` | No finger for this note |
 | `Backspace` | Take the note's fingers off |
 
@@ -214,9 +195,6 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `-` | Carry the word on to the next note with a hyphen |
 | `ArrowDown` | Next verse |
 | `ArrowUp` | Previous verse |
-| `Shift+Tab` | Keep the text and go to the note before |
-| `Backspace` | In an empty box, go back to the note before |
-| `Escape` or `Enter` | Keep the text and go back to Normal |
 
 #### Chords mode
 
@@ -224,6 +202,11 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | --- | --- |
 | `Tab` | Keep the symbol and go to the next note |
 | `Space` | From an empty box, go to the next note |
+
+#### In Lyrics and Chords
+
+| Key | What it does |
+| --- | --- |
 | `Shift+Tab` | Keep the text and go to the note before |
 | `Backspace` | In an empty box, go back to the note before |
 | `Escape` or `Enter` | Keep the text and go back to Normal |
@@ -241,6 +224,20 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `1` | First ending on the selected measures, with its repeat sign and a second ending after it: on or off |
 | `2` | Second ending on the selected measures: on or off |
 
+#### In Normal and Notes
+
+| Key | What it does |
+| --- | --- |
+| `1` | Length: 64th note |
+| `2` | Length: 32nd note |
+| `3` | Length: 16th note |
+| `4` | Length: eighth note |
+| `5` | Length: quarter note |
+| `6` | Length: half note |
+| `7` | Length: whole note |
+| `.` | Dot: on or off |
+| `Ctrl+3` | Triplet: on or off |
+
 ## Layout
 
 - `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore, text tab, and chord sheet import, the notes a score sounds, what was played to a click written as notes, the pitch tracker that hears one line in sound, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner.
@@ -249,7 +246,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 - `packages/theory` names and reads chords, and works out guitar voicings, piano shapes, and recorder fingerings.
 - `packages/omr-client` is what the app calls the import service with, and the types both sides share.
 - `packages/omr-file` reads Audiveris's project files: the page images, and where each measure is on them.
-- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands and their keys, which the keyboard, the command palette, the key hints, and the tables above are all read from.
+- `apps/web` is the React app: the library, the editor, and its commands. `src/editor.ts`, `src/entry.ts`, and `src/changes.ts` hold every change a key makes as a function from one editor state to the next; `src/commands.ts` is the one list of commands and their keys, joined from a file for each kind, which the keyboard, the command palette, the key hints, and the tables above are all read from by `src/lookup.ts` and `src/keys.ts`.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.

@@ -1,0 +1,236 @@
+// Changing the notes that are written, and moving among them.
+
+import { STEPS, type Articulation, type DurationBase } from '@gakufu/core'
+import {
+  articulate,
+  copy,
+  cut,
+  finger,
+  hold,
+  pitchAlter,
+  pitchOctave,
+  pitchSteps,
+  remove,
+  slur,
+} from './changes.ts'
+import type { Command } from './command.ts'
+import {
+  goToMeasure,
+  move,
+  moveMeasure,
+  moveStaff,
+  redo,
+  setVoice,
+  undo,
+  type Editor,
+} from './editor.ts'
+import {
+  paste,
+  setBase,
+  tie,
+  toggleDot,
+  toggleTriplet,
+  typeChordNote,
+} from './entry.ts'
+
+// The number keys, shortest note first, as notation programs have them.
+const BASES: DurationBase[] = [
+  '64th',
+  '32nd',
+  '16th',
+  'eighth',
+  'quarter',
+  'half',
+  'whole',
+]
+
+const ARTICULATIONS: [Articulation, string][] = [
+  ['staccato', 'Shift+S'],
+  ['accent', 'Shift+V'],
+  ['tenuto', 'Shift+N'],
+  ['marcato', 'Shift+O'],
+]
+
+export const NOTE_COMMANDS: Command[] = [
+  ...BASES.map((base, index): Command => ({
+    id: `length-${base}`,
+    in: ['normal', 'notes'],
+    title: `Length: ${base} note`,
+    key: String(index + 1),
+    hint: 'the length',
+    edit: (editor: Editor) => setBase(editor, base),
+  })),
+  {
+    id: 'dot',
+    in: ['normal', 'notes'],
+    title: 'Dot: on or off',
+    key: '.',
+    edit: toggleDot,
+  },
+  {
+    id: 'triplet',
+    in: ['normal', 'notes'],
+    title: 'Triplet: on or off',
+    key: 'Ctrl+3',
+    edit: toggleTriplet,
+  },
+  ...STEPS.map((step) => ({
+    title: `Add ${step} to the chord`,
+    key: `Shift+${step}`,
+    edit: (editor: Editor) => typeChordNote(editor, step),
+  })),
+  {
+    id: 'up',
+    title: 'Up a step',
+    key: 'ArrowUp',
+    alsoKey: 'Shift+K',
+    edit: (e) => pitchSteps(e, 1),
+  },
+  {
+    id: 'down',
+    title: 'Down a step',
+    key: 'ArrowDown',
+    alsoKey: 'Shift+J',
+    edit: (e) => pitchSteps(e, -1),
+  },
+  {
+    id: 'octaveUp',
+    title: 'Up an octave',
+    key: 'Ctrl+ArrowUp',
+    edit: (e) => pitchOctave(e, 1),
+  },
+  {
+    id: 'octaveDown',
+    title: 'Down an octave',
+    key: 'Ctrl+ArrowDown',
+    edit: (e) => pitchOctave(e, -1),
+  },
+  { id: 'sharpen', title: 'Sharpen', key: '+', edit: (e) => pitchAlter(e, 1) },
+  { id: 'flatten', title: 'Flatten', key: '-', edit: (e) => pitchAlter(e, -1) },
+  { id: 'tie', title: 'Tie', key: 'T', edit: tie },
+  { id: 'slur', title: 'Slur', key: 'S', edit: slur },
+  ...ARTICULATIONS.map(([articulation, key]) => ({
+    title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
+    key,
+    edit: (editor: Editor) => articulate(editor, articulation),
+  })),
+  { title: 'Fermata: on or off', key: 'Shift+U', edit: hold },
+  {
+    title: 'Finger for this note',
+    typed: 'finger',
+    ask:
+      'Finger: 1 to 5, or on guitar 0 to 4 or p i m a; for a chord, one ' +
+      'for each note from the lowest, with spaces (empty clears)',
+    edit: finger,
+  },
+  {
+    id: 'previous',
+    in: 'any',
+    title: 'Previous note',
+    key: 'ArrowLeft',
+    alsoKey: 'H',
+    hint: 'go from note to note',
+    edit: (e) => move(e, 'left'),
+  },
+  {
+    id: 'next',
+    in: 'any',
+    title: 'Next note',
+    key: 'ArrowRight',
+    alsoKey: 'L',
+    hint: 'go from note to note',
+    edit: (e) => move(e, 'right'),
+  },
+  {
+    in: 'any',
+    title: 'Select back to the previous note',
+    key: 'Shift+ArrowLeft',
+    alsoKey: 'Shift+H',
+    edit: (e) => move(e, 'left', true),
+  },
+  {
+    in: 'any',
+    title: 'Select on to the next note',
+    key: 'Shift+ArrowRight',
+    alsoKey: 'Shift+L',
+    edit: (e) => move(e, 'right', true),
+  },
+  {
+    in: 'any',
+    title: 'Previous measure',
+    key: 'Ctrl+ArrowLeft',
+    alsoKey: '[',
+    edit: (e) => moveMeasure(e, -1),
+  },
+  {
+    in: 'any',
+    title: 'Next measure',
+    key: 'Ctrl+ArrowRight',
+    alsoKey: ']',
+    edit: (e) => moveMeasure(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'First measure',
+    key: '^',
+    hint: 'go to the first and the last measure',
+    edit: (e) => goToMeasure(e, 0),
+  },
+  {
+    in: 'any',
+    title: 'Last measure',
+    key: '$',
+    hint: 'go to the first and the last measure',
+    edit: (e) => goToMeasure(e, e.score.measures.length - 1),
+  },
+  {
+    id: 'voice1',
+    in: 'any',
+    title: 'Voice 1',
+    key: 'Ctrl+Alt+1',
+    edit: (e) => setVoice(e, 0),
+  },
+  {
+    id: 'voice2',
+    in: 'any',
+    title: 'Voice 2',
+    key: 'Ctrl+Alt+2',
+    edit: (e) => setVoice(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'Staff below',
+    key: 'Alt+ArrowDown',
+    alsoKey: 'J',
+    hint: 'change staff',
+    edit: (e) => moveStaff(e, 1),
+  },
+  {
+    in: 'any',
+    title: 'Staff above',
+    key: 'Alt+ArrowUp',
+    alsoKey: 'K',
+    hint: 'change staff',
+    edit: (e) => moveStaff(e, -1),
+  },
+  { id: 'delete', title: 'Delete', key: 'Backspace', edit: remove },
+  {
+    id: 'undo',
+    title: 'Undo',
+    key: 'Ctrl+Z',
+    alsoKey: 'U',
+    hint: 'undoes',
+    edit: undo,
+  },
+  {
+    id: 'redo',
+    title: 'Redo',
+    key: 'Ctrl+Shift+Z',
+    alsoKey: 'Y',
+    hint: 'redoes',
+    edit: redo,
+  },
+  { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
+  { title: 'Cut', key: 'Ctrl+X', edit: cut },
+  { title: 'Paste', key: 'Ctrl+V', edit: paste },
+]
