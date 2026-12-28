@@ -36,7 +36,7 @@ export function toggleStaves(editor: Editor): Editor {
 export function measuresDetail(editor: Editor): string {
   const numbers = measureNumbers(editor.score.measures)
   const name = (measure: number) =>
-    numbers[measure] === 0 ? 'the pickup' : String(numbers[measure])
+    numbers[measure] === 0 ? 'pickup' : String(numbers[measure])
   const selected = selectedSpan(editor)
   const first = name(selected.first)
   const last = name(selected.last)

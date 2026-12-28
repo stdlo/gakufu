@@ -205,7 +205,11 @@ export function fingersDetail(editor: Editor): string {
   if (!place) return 'last note done'
   const count = eventAt(editor.score, at).notes.length
   const chord = count > 1 ? ` · note ${place.note + 1} of ${count}` : ''
-  if (instrument === 'guitar') return `0 to 4 left · p i m a right${chord}`
+  if (instrument === 'guitar') {
+    // Beside a chord's note, the hands' names are more than a phone has room
+    // for.
+    return chord ? `0 to 4 · p i m a${chord}` : '0 to 4 left · p i m a right'
+  }
   const hand = at.staff === 0 ? 'right hand' : 'left hand'
   return `${hand}, ${sideAt(editor, at)}${chord}`
 }

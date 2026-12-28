@@ -621,6 +621,40 @@ for (const width of [390, 360]) {
   })
 }
 
+test("every mode's status line is one line with nothing cut short on a screen 360 wide", async () => {
+  const { page, errors } = await openApp(360)
+  const lineOf = () =>
+    page.evaluate(() => {
+      const line = document.querySelector('.status')
+      const detail = line?.querySelector('.mode-detail')
+      return {
+        height: line?.getBoundingClientRect().height,
+        isCut: detail ? detail.scrollWidth > detail.clientWidth : false,
+      }
+    })
+  for (const instrument of ['piano', 'guitar']) {
+    await press(page, 'New score')
+    await page.getByLabel('Title').fill(instrument)
+    await page.getByLabel('Instrument').selectOption(instrument)
+    await page.getByLabel('Measures').fill('120')
+    await press(page, 'Create')
+    await page.locator('.systems svg').first().waitFor()
+    // A line that says nothing of its mode is one line high.
+    const oneLine = { height: (await lineOf()).height, isCut: false }
+    await press(page, 'Notes', 'Stack', 'Note C', 'Note E', 'Note G')
+    for (const mode of ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures']) {
+      await press(page, mode)
+      assert.deepEqual(await lineOf(), oneLine, `${mode} on a ${instrument}`)
+    }
+    if (instrument === 'piano') {
+      await press(page, 'Measures')
+      assert.deepEqual(await lineOf(), oneLine, 'both staves')
+    }
+    await page.getByRole('link', { name: 'Back to the library' }).tap()
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a string at a fret is pressed on the neck with a finger, and what is selected is in sight there', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')

@@ -255,9 +255,14 @@
     margin-bottom: 0;
   }
 
+  /* The row is one line: what is said of the mode is cut short before its
+     word is. */
   .status .mode-detail {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .status .notice {

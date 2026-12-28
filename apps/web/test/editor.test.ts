@@ -2302,6 +2302,8 @@ test('the status line says the hand and the side a number goes on, and the note 
   assert.equal(fingersDetail(chord), 'right hand, above · note 2 of 2')
   const strummed = keyed(guitar(), 'n', 'e', '#')
   assert.equal(fingersDetail(strummed), '0 to 4 left · p i m a right')
+  const stacked = keyed(guitar(), 'n', 'o', 'e', 'g', '#')
+  assert.equal(fingersDetail(stacked), '0 to 4 · p i m a · note 1 of 2')
 })
 
 test('after undo and redo in a chord the next number goes where the last one was taken from', () => {
