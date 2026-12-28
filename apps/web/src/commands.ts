@@ -101,6 +101,8 @@ export type Shell = {
   openPalette: () => void
   // Lists the keys of the mode the editor is in.
   openKeys: () => void
+  // Opens the line a command is typed on.
+  openLine: () => void
   toggleSidePanel: () => void
   openOptions: () => void
   print: () => void
@@ -138,6 +140,9 @@ export type Command = {
   // What the lyric or chord box does at the key. The box has the text, so
   // `TextEntry` does it.
   box?: BoxAction
+  // What is typed on the line that `:` opens to run it. A command that
+  // asks has its answer typed after it.
+  typed?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
   edit?: (editor: Editor, answer: string) => Editor
@@ -204,11 +209,12 @@ const TIMES = [
   '12/8',
 ]
 const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
-const CLEFS: [Clef, string][] = [
-  ['treble', 'treble'],
-  ['bass', 'bass'],
-  ['treble8vb', 'treble, an octave lower (guitar)'],
-  ['treble8va', 'treble, an octave higher (soprano recorder)'],
+// Each clef, its name, and the word it is typed by.
+const CLEFS: [Clef, string, string][] = [
+  ['treble', 'treble', 'treble'],
+  ['bass', 'bass', 'bass'],
+  ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
+  ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
 ]
 const ARTICULATIONS: [Articulation, string][] = [
   ['staccato', 'Shift+S'],
@@ -405,6 +411,7 @@ export const COMMANDS: Command[] = [
   { title: 'Fermata: on or off', key: 'Shift+U', edit: hold },
   {
     title: 'Finger for this note',
+    typed: 'finger',
     ask:
       'Finger: 1 to 5, or on guitar 0 to 4 or p i m a; for a chord, one ' +
       'for each note from the lowest, with spaces (empty clears)',
@@ -667,6 +674,13 @@ export const COMMANDS: Command[] = [
     edit: removeFingers,
   },
   {
+    id: 'line',
+    title: 'Type a line: a key, a time, a clef, or a tempo',
+    key: ':',
+    hint: 'a typed line',
+    act: (shell) => shell.openLine(),
+  },
+  {
     id: 'lyrics',
     title: 'Lyrics mode, for the words under the notes',
     key: 'W',
@@ -779,6 +793,8 @@ export const COMMANDS: Command[] = [
   ),
   ...KEY_NAMES.map((name, index) => ({
     title: `Key from here: ${name}`,
+    // By its major key, with the letters a keyboard has for the signs.
+    typed: `key ${name.split(' ')[0]?.replace('♭', 'b').replace('♯', '#')}`,
     edit: atMeasure((score, measure) =>
       setKey(score, measure, {
         fifths: index - 7,
@@ -788,6 +804,7 @@ export const COMMANDS: Command[] = [
   })),
   ...TIMES.map((time) => ({
     title: `Time from here: ${time}`,
+    typed: `time ${time}`,
     edit: atMeasure((score, measure) => {
       const [beats, beatType] = time.split('/').map(Number)
       return beats && beatType
@@ -795,8 +812,9 @@ export const COMMANDS: Command[] = [
         : score
     }),
   })),
-  ...CLEFS.map(([clef, name]) => ({
+  ...CLEFS.map(([clef, name, typed]) => ({
     title: `Clef from here: ${name}`,
+    typed: `clef ${typed}`,
     edit: atMeasure((score, measure, editor) => {
       const head = editor.selection?.head ?? editor.cursor
       return setClef(
@@ -808,6 +826,7 @@ export const COMMANDS: Command[] = [
   })),
   {
     title: 'Tempo here',
+    typed: 'tempo',
     ask: 'Beats a minute (empty removes the tempo)',
     edit: (editor, answer) =>
       atMeasure((score, measure) => {
@@ -861,6 +880,7 @@ export const COMMANDS: Command[] = [
   })),
   {
     title: 'Rename the score',
+    typed: 'title',
     ask: 'Title',
     edit: (editor, answer) =>
       answer.trim()

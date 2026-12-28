@@ -91,3 +91,4 @@
 - Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on.
 - `Shift+U` puts a fermata on the selected notes, or takes it off.
 - `^` and `$` go to the first and the last measure.
+- A typed line on `:` for a key, a time, a clef, a tempo, a note's fingers, and the title, which says what `Enter` will do as it is typed.

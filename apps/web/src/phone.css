@@ -67,6 +67,7 @@
   .options .check,
   .palette li,
   .text-entry,
+  .typed-line input,
   summary {
     min-height: var(--control);
   }

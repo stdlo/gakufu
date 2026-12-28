@@ -532,6 +532,40 @@ button[aria-pressed='true'] {
   flex: none;
 }
 
+/* The typed line, over the status line: what is typed, and what Enter
+   will do with it. */
+.typed-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 12px;
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+  flex: none;
+}
+
+.typed-line label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, monospace;
+}
+
+.typed-line input {
+  width: 24ch;
+  font-family: inherit;
+}
+
+.typed-line output {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.typed-line output.does {
+  color: var(--ink);
+}
+
 .status .mode {
   flex: none;
   margin: -3px 0 -3px -12px;
@@ -1344,6 +1378,7 @@ kbd {
 
 @media print {
   .bar,
+  .typed-line,
   .status,
   .report,
   .source,

@@ -574,6 +574,59 @@ test('five notes are fingered with five keys, and the numbers are drawn over the
   assert.deepEqual(errors, [])
 })
 
+test('a typed line says what Enter will do, does it, and Escape cancels one, each leaving the mode as it was', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Typed line')
+  const mode = page.locator('.status .mode')
+  await page.keyboard.press('n')
+  await page.keyboard.press(':')
+  const line = page.getByRole('textbox', { name: 'Typed line' })
+  await line.waitFor()
+  const says = page.locator('.typed-line output')
+  await page.keyboard.type('time 3')
+  assert.equal(
+    await says.textContent(),
+    'After "time" comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
+  )
+  await page.keyboard.type('/4')
+  assert.equal(await says.textContent(), 'Enter: Time from here: 3/4')
+  await page.keyboard.press('Enter')
+  assert.equal(await line.count(), 0)
+  assert.equal(await mode.textContent(), 'Notes')
+  // The keys are the mode's again: G writes a note.
+  await page.keyboard.press('g')
+
+  await page.keyboard.press(':')
+  await page.keyboard.type('key d')
+  assert.equal(
+    await says.textContent(),
+    'Enter: Key from here: D major, B minor',
+  )
+  await page.keyboard.press('Escape')
+  assert.equal(await line.count(), 0)
+  assert.equal(await mode.textContent(), 'Notes')
+
+  await page.keyboard.press(':')
+  await page.keyboard.type('mf')
+  await page.keyboard.press('Enter')
+  await page
+    .getByRole('status')
+    .getByText(
+      'Dynamics are not typed here yet: the command list, on Ctrl+K, has pp to ff.',
+    )
+    .waitFor()
+
+  const score = await savedScore(page, 'Typed line')
+  assert.deepEqual(score.measures[0]?.time, { beats: 3, beatType: 4 })
+  // The key was typed and cancelled: it is the new score's own still.
+  assert.deepEqual(score.measures[0]?.key, { fifths: 0, mode: 'major' })
+  assert.deepEqual(
+    firstVoice(score, 0)?.map(({ notes }) => notes[0]?.step),
+    ['G', undefined, undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('Escape goes to Normal and stops there, and V goes on to View', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

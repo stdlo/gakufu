@@ -85,6 +85,7 @@ import {
 } from '../src/commands.ts'
 import { fingersDetail } from '../src/fingers.ts'
 import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
+import { readLine } from '../src/line.ts'
 
 // A new score for a soprano recorder, in G.
 function sopranoScore(measures: number): Score {
@@ -1877,4 +1878,73 @@ test('^ and $ go to the first and the last measure, in any mode', () => {
   assert.deepEqual(measuresOf(keyed(ode(), 'm', '$', '^')), [
     'staff 0, measure 0',
   ])
+})
+
+// The editor after a line is typed and Enter pressed.
+function typedLine(editor: Editor, text: string): Editor {
+  const { run } = readLine(text)
+  assert.ok(run?.command.edit, text)
+  return run.command.edit(editor, run.answer)
+}
+
+test('a typed line runs the command its words name, and says which before Enter', () => {
+  assert.equal(readLine('time 3/4').says, 'Time from here: 3/4')
+  assert.equal(readLine('  Key   bb ').says, 'Key from here: B♭ major, G minor')
+  assert.equal(readLine('key b').says, 'Key from here: B major, G♯ minor')
+  assert.equal(readLine('clef bass').says, 'Clef from here: bass')
+  assert.equal(readLine('tempo 72').says, 'Tempo here: 72')
+  assert.equal(
+    readLine('tempo').says,
+    'Tempo here: Beats a minute (empty removes the tempo)',
+  )
+  const start = select(piano(2), eventOf(1, 0))
+  const waltz = typedLine(start, 'time 3/4')
+  assert.deepEqual(
+    waltz.score.measures.map(({ time }) => `${time.beats}/${time.beatType}`),
+    ['4/4', '3/4'],
+  )
+  assert.equal(typedLine(start, 'key f#').score.measures[1]?.key.fifths, 6)
+  assert.equal(typedLine(start, 'tempo 72').score.measures[1]?.tempo, 72)
+  assert.equal(typedLine(start, 'title Für Elise').score.title, 'Für Elise')
+  const fingered = typedLine(type(toggleNotes(piano()), 'C'), 'finger 2')
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['2'])
+})
+
+test('what the line does not take yet says so in words, and runs nothing', () => {
+  for (const dynamic of ['p', 'mf', 'ff']) {
+    assert.deepEqual(readLine(dynamic), {
+      says: 'Dynamics are not typed here yet: the command list, on Ctrl+K, has pp to ff.',
+    })
+  }
+  assert.deepEqual(readLine('tempo Allegro'), {
+    says: 'Tempo words such as Allegro are not in Gakufu yet: type the beats a minute, as in "tempo 72".',
+  })
+  for (const jump of ['fine', 'dc al fine', 'D.S. al Coda', 'to coda']) {
+    assert.deepEqual(readLine(jump), {
+      says: 'Jumps such as Fine and D.C. al Fine are not in Gakufu yet.',
+    })
+  }
+})
+
+test('a line that names nothing says what the line takes', () => {
+  assert.deepEqual(readLine(''), {
+    says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be.',
+  })
+  assert.deepEqual(readLine('time 7/8'), {
+    says: 'After "time" comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
+  })
+  assert.deepEqual(readLine('clef'), {
+    says: 'After "clef" comes one of treble, bass, guitar, soprano.',
+  })
+  assert.deepEqual(readLine('pedal'), {
+    says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be: "pedal" is none of them.',
+  })
+})
+
+test('nothing is typed two ways', () => {
+  const typed = COMMANDS.flatMap((command) => command.typed ?? [])
+  assert.deepEqual(
+    typed.filter((name, index) => typed.indexOf(name) !== index),
+    [],
+  )
 })

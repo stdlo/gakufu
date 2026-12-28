@@ -36,6 +36,7 @@ import {
   useSource,
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
+import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
 // Selects the first note of the next measure that wants a look, going
@@ -104,6 +105,7 @@ export function EditorScreen(props: {
     (editor) => editor.score.parts[partAtSelection(editor)],
   )
   const [palette, setPalette] = useState<Listed>()
+  const [typedLine, setTypedLine] = useState(false)
   const [playing, setPlaying] = useState(false)
   // The fingering panel starts open on a guitar score, where it shows
   // the neck. On a narrow screen it would take half the music's room, so
@@ -139,6 +141,7 @@ export function EditorScreen(props: {
     },
     openPalette: () => setPalette('commands'),
     openKeys: () => setPalette('keys'),
+    openLine: () => setTypedLine(true),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
     openOptions: () => {
       const options = document.getElementById('options')
@@ -264,6 +267,13 @@ export function EditorScreen(props: {
         {sidePanel && <SidePanel />}
       </div>
       {mode !== 'view' && <TouchBar run={run} />}
+      {typedLine && (
+        <TypedLine
+          onRun={run}
+          onRefused={(why) => update((editor) => refuse(editor, why))}
+          onClose={() => setTypedLine(false)}
+        />
+      )}
       <StatusLine unsaved={unsaved} hints={settings.hints === 'shown'} />
       <Options
         rows={[
