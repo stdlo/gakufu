@@ -34,7 +34,8 @@ export type Command = {
   // The modes the command is offered in: every one, or its own, which it
   // names. With none, every mode but View. A mode's own command has its
   // key there before a command of every mode does, so a mode changes only
-  // the keys it names.
+  // the keys it names. A command that changes the notes that are written
+  // names its modes, so its key does nothing in one for something else.
   in?: 'any' | ModeName | ModeName[]
   // The instruments whose staff the command is for, when it is not for
   // every one: a piano's fingers are not a guitar's.
@@ -71,6 +72,9 @@ export type BoxAction =
   | 'verseDown'
   | 'verseUp'
   | 'keep'
+
+// The modes in which the notes that are written are changed or taken away.
+export const NOTE_CHANGING: ModeName[] = ['normal', 'notes', 'measures']
 
 // The modes whose text box has the keyboard.
 export const TEXT_BOXES: ModeName[] = ['lyrics', 'chords']

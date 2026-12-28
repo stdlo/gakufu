@@ -5,7 +5,6 @@ import {
   KEYBOARD_FINGERS,
   PLUCKING_FINGERS,
   STEPS,
-  type Instrument,
 } from '@gakufu/core'
 import { TEXT_BOXES, type Command } from './command.ts'
 import {
@@ -35,9 +34,6 @@ import {
   secondEnding,
   toggleStaves,
 } from './measures.ts'
-
-// The instruments whose notes take fingers.
-const FINGERED: Instrument[] = ['piano', 'guitar']
 
 export const MODE_COMMANDS: Command[] = [
   {
@@ -184,7 +180,6 @@ export const MODE_COMMANDS: Command[] = [
   {
     id: 'noFinger',
     in: 'fingers',
-    on: FINGERED,
     title: 'No finger for this note',
     key: '-',
     hint: 'none',
@@ -193,7 +188,6 @@ export const MODE_COMMANDS: Command[] = [
   {
     id: 'removeFingers',
     in: 'fingers',
-    on: FINGERED,
     title: "Take the note's fingers off",
     key: 'Backspace',
     hint: 'takes them off',

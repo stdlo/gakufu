@@ -26,8 +26,12 @@ import {
 } from '@gakufu/core'
 
 // A run of events in one voice. `head` is the end that moves when the
-// selection grows; a single event has both ends on it.
-export type Selection = { anchor: EventRef; head: EventRef }
+// selection grows; a single event has both ends on it. While a chord is
+// being fingered, `note` is which of the head's notes, counted from the
+// lowest, the next finger is for, or how many it has once the last note of
+// the staff is done. It is held here, so that it goes when the selection
+// does, and undo brings back the one that belongs to the score.
+export type Selection = { anchor: EventRef; head: EventRef; note?: number }
 
 type Snapshot = {
   score: Score
@@ -46,15 +50,9 @@ export type Mode =
   // or picked go into one chord until the cursor is moved on.
   | { name: 'notes'; stacking: boolean }
   // Digits, and on a guitar letters, finger the selected note and go on.
-  // `filling` is the chord being fingered and which of its notes, counted
-  // from the lowest, the next key is for; it holds while that chord is
-  // selected. With `otherSide`, the next number goes on the side of the
-  // staff that is not its hand's.
-  | {
-      name: 'fingers'
-      filling?: { at: EventRef; note: number }
-      otherSide: boolean
-    }
+  // With `otherSide`, the next number goes on the side of the staff that is
+  // not its hand's.
+  | { name: 'fingers'; otherSide: boolean }
   // Words are typed under the selected note, in a verse.
   | { name: 'lyrics'; verse: number }
   // A chord symbol is typed over the selected note.

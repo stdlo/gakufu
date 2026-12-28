@@ -21,14 +21,7 @@ import {
   type Score,
   type Side,
 } from '@gakufu/core'
-import {
-  commit,
-  here,
-  refuse,
-  sameEvent,
-  select,
-  type Editor,
-} from './editor.ts'
+import { commit, here, refuse, select, single, type Editor } from './editor.ts'
 
 // What each instrument's notes take, said when a key is not one of them.
 export const FINGERS_OF: Record<Instrument, string> = {
@@ -44,22 +37,36 @@ export function enterFingers(editor: Editor): Editor {
   return { ...on, mode: { name: 'fingers', otherSide: false } }
 }
 
+const LAST_IS_DONE =
+  'The last note is done: Backspace takes its fingers off, to give it others.'
+
 // Where the next finger goes: an event, and which of its notes counted
 // from the lowest.
 export type FingerPlace = { at: EventRef; note: number }
 
-// The place the next key fingers. A note cut by a barline has its finger
-// where it is struck, on its first piece.
-export function fingerPlace(editor: Editor): FingerPlace | undefined {
+// The selected event a finger goes on. A note cut by a barline has its
+// finger where it is struck, on its first piece.
+function fingeredEvent(editor: Editor): EventRef | undefined {
   const { mode, selection, score } = editor
   if (mode.name !== 'fingers' || !selection) return undefined
-  const at = tiedChain(score, selection.head)[0] ?? selection.head
-  const { filling } = mode
-  const note = filling && sameEvent(filling.at, at) ? filling.note : 0
-  return { at, note }
+  return tiedChain(score, selection.head)[0] ?? selection.head
+}
+
+// The place the next key fingers: none after the last note of the staff.
+export function fingerPlace(editor: Editor): FingerPlace | undefined {
+  const at = fingeredEvent(editor)
+  if (!at) return undefined
+  const { note = 0 } = editor.selection ?? {}
+  const count = eventAt(editor.score, at).notes.length
+  return note === 0 || note < count ? { at, note } : undefined
 }
 
 const OTHER_SIDE: Record<Side, Side> = { above: 'below', below: 'above' }
+
+function isOnRecorder(editor: Editor): boolean {
+  const { part } = editor.selection?.head ?? editor.cursor
+  return partAt(editor.score, part).instrument === 'recorder'
+}
 
 // Whether the next number was asked onto the side that is not its hand's.
 function isOtherSideAsked({ mode }: Editor): boolean {
@@ -75,6 +82,33 @@ export function sideAt(editor: Editor, at: EventRef): Side {
   return isOtherSideAsked(editor) ? OTHER_SIDE[own] : own
 }
 
+// How many numbers of a chord stand between it and where the next one goes,
+// as the page has them. Over the staff they are stacked upward from the
+// lowest note's. Under it the lowest note's is the furthest out, and a new
+// number is shown past those that will make room for it.
+export function numbersNearer(
+  editor: Editor,
+  { at, note }: FingerPlace,
+): number {
+  const { staff, voice } = at
+  const voices = voicesIn(staffMeasureAt(editor.score, at))
+  const own = handSide({ staff, voice, voices })
+  const side = sideAt(editor, at)
+  const { notes } = eventAt(editor.score, at)
+  const numbered = notes
+    .map((one, index) => ({ ...one, index }))
+    .filter(
+      ({ finger, fingerSide, index }) =>
+        finger !== undefined && index !== note && (fingerSide ?? own) === side,
+    )
+  if (side === 'above') {
+    return numbered.filter(({ index }) => index < note).length
+  }
+  return notes[note]?.finger === undefined
+    ? numbered.length
+    : numbered.filter(({ index }) => index > note).length
+}
+
 // The next event after a note that has notes of its own.
 function nextSounding(score: Score, from: EventRef): EventRef | undefined {
   let ref = nextEvent(score, tiedChain(score, from).at(-1) ?? from)
@@ -86,22 +120,31 @@ function nextSounding(score: Score, from: EventRef): EventRef | undefined {
 
 // Changes the fingers at the place the next key is for, and goes on: to
 // the chord's next note, or past its last to the next note that sounds.
+// After the last note of the staff the selection stays, with no place for
+// a finger, so that a key too many writes over nothing.
 function finger(
   editor: Editor,
   change: (score: Score, place: FingerPlace) => Score,
 ): Editor {
+  const { selection } = editor
+  if (!selection) return editor
+  if (isOnRecorder(editor)) return refuse(editor, FINGERS_OF.recorder)
   const place = fingerPlace(editor)
-  if (!place) return editor
+  if (!place) return refuse(editor, LAST_IS_DONE)
   const count = eventAt(editor.score, place.at).notes.length
   if (count === 0) return refuse(editor, 'A rest has no finger.')
-  const fingered = commit(editor, change(editor.score, place), {})
-  if (place.note + 1 < count) {
-    const filling = { at: place.at, note: place.note + 1 }
-    return { ...fingered, mode: { name: 'fingers', filling, otherSide: false } }
+  const fingered: Editor = {
+    ...commit(editor, change(editor.score, place), {}),
+    mode: { name: 'fingers', otherSide: false },
   }
-  const next = nextSounding(fingered.score, place.at)
-  const gone = next ? select(fingered, next) : fingered
-  return { ...gone, mode: { name: 'fingers', otherSide: false } }
+  const note = place.note + 1
+  const next = note < count ? undefined : nextSounding(editor.score, place.at)
+  if (next) return select(fingered, next)
+  return {
+    ...fingered,
+    selection: { anchor: selection.head, head: selection.head, note },
+    notice: note < count ? undefined : 'That was the last note to finger here.',
+  }
 }
 
 // Puts a finger on the note. A piano's number stands on its hand's side
@@ -142,30 +185,34 @@ export function toggleOtherSide(editor: Editor): Editor {
 // Takes the fingers off the selected note, every one of a chord's, and
 // stays on it. The note itself is never touched.
 export function removeFingers(editor: Editor): Editor {
-  const place = fingerPlace(editor)
-  if (!place) return editor
-  const { notes } = eventAt(editor.score, place.at)
+  const at = fingeredEvent(editor)
+  if (!at) return editor
+  if (isOnRecorder(editor)) return refuse(editor, FINGERS_OF.recorder)
+  const { notes } = eventAt(editor.score, at)
   const bare = notes.reduce(
-    (score, _, note) => unfinger(score, { at: place.at, note }),
+    (score, _, note) => unfinger(score, { at, note }),
     editor.score,
   )
   return {
-    ...commit(editor, bare, {}),
+    ...commit(editor, bare, { selection: single(editor.selection?.head) }),
     mode: { name: 'fingers', otherSide: false },
   }
 }
 
 // What the status line says of the mode: on a piano the hand the staff is
 // played with and the side its numbers go on, on a guitar which keys are
-// which hand's, and in a chord which of its notes is next.
+// which hand's, in a chord which of its notes is next, and that the last
+// note of the staff is done.
 export function fingersDetail(editor: Editor): string {
+  const at = fingeredEvent(editor)
+  if (!at) return ''
+  if (isOnRecorder(editor)) return 'a recorder part takes none'
   const place = fingerPlace(editor)
-  if (!place) return ''
-  const { instrument } = partAt(editor.score, place.at.part)
-  if (instrument === 'recorder') return 'a recorder part takes none'
-  const count = eventAt(editor.score, place.at).notes.length
+  if (!place) return 'last note done'
+  const count = eventAt(editor.score, at).notes.length
   const chord = count > 1 ? ` · note ${place.note + 1} of ${count}` : ''
+  const { instrument } = partAt(editor.score, at.part)
   if (instrument === 'guitar') return `0 to 4 left · p i m a right${chord}`
-  const hand = place.at.staff === 0 ? 'right hand' : 'left hand'
-  return `${hand}, ${sideAt(editor, place.at)}${chord}`
+  const hand = at.staff === 0 ? 'right hand' : 'left hand'
+  return `${hand}, ${sideAt(editor, at)}${chord}`
 }

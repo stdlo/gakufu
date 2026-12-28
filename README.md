@@ -20,7 +20,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `V`, or the View button, goes back to View.
 
-Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back to Normal from any of them in one press, keeps what was written, and stops there. A mode changes only the keys it needs: every other key does what it does in Normal, and one that does nothing in a mode says so. No click changes the mode.
+Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back to Normal from any of them in one press, keeps what was written, and stops there. A mode changes only the keys it needs: every other key does what it does in Normal, but that no key changes or deletes a note in Fingers, Lyrics, or Chords, and one that does nothing in a mode says so. No click changes the mode.
 
 The mode is always shown twice. Its word stands at the start of the status line in a block of its colour, whether or not the key hints are shown, and the cursor on the page has the same colour and a shape of its own: an outline while viewing, a tint over the selected notes in Normal, a bar where the next note goes in Notes, a box for the next finger in Fingers, the text box in Lyrics and Chords, and a box round each selected measure in Measures. The colours are made from the theme and the colour chosen in Options.
 
@@ -105,33 +105,15 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Q` | Chords mode, for a chord symbol over the note |
 | `M` | Measures mode, where whole measures are selected |
 | `Escape` | Normal mode, keeping what was written |
-| `Shift+C` | Add C to the chord |
-| `Shift+D` | Add D to the chord |
-| `Shift+E` | Add E to the chord |
-| `Shift+F` | Add F to the chord |
-| `Shift+G` | Add G to the chord |
-| `Shift+A` | Add A to the chord |
-| `Shift+B` | Add B to the chord |
-| `ArrowUp` or `Shift+K` | Up a step |
-| `ArrowDown` or `Shift+J` | Down a step |
-| `Ctrl+ArrowUp` | Up an octave |
-| `Ctrl+ArrowDown` | Down an octave |
-| `+` | Sharpen |
-| `-` | Flatten |
-| `T` | Tie |
 | `S` | Slur |
 | `Shift+S` | Staccato: on or off |
 | `Shift+V` | Accent: on or off |
 | `Shift+N` | Tenuto: on or off |
 | `Shift+O` | Marcato: on or off |
 | `Shift+U` | Fermata: on or off |
-| `Backspace` | Delete |
 | `Ctrl+Z` or `U` | Undo |
 | `Ctrl+Shift+Z` or `Y` | Redo |
-| `Ctrl+X` | Cut |
-| `Ctrl+V` | Paste |
 | `Ctrl+B` | Add a measure after this one |
-| `Ctrl+Backspace` | Delete the selected measures |
 | `Enter` | This measure is right: go to the next problem |
 
 #### View mode
@@ -180,7 +162,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `M` | Plucking finger m |
 | `A` | Plucking finger a |
 
-#### Fingers mode, on a piano or guitar staff
+#### Fingers mode
 
 | Key | What it does |
 | --- | --- |
@@ -237,6 +219,34 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `7` | Length: whole note |
 | `.` | Dot: on or off |
 | `Ctrl+3` | Triplet: on or off |
+| `Shift+C` | Add C to the chord |
+| `Shift+D` | Add D to the chord |
+| `Shift+E` | Add E to the chord |
+| `Shift+F` | Add F to the chord |
+| `Shift+G` | Add G to the chord |
+| `Shift+A` | Add A to the chord |
+| `Shift+B` | Add B to the chord |
+
+#### In Normal, Notes, and Measures
+
+| Key | What it does |
+| --- | --- |
+| `ArrowUp` or `Shift+K` | Up a step |
+| `ArrowDown` or `Shift+J` | Down a step |
+| `Ctrl+ArrowUp` | Up an octave |
+| `Ctrl+ArrowDown` | Down an octave |
+| `+` | Sharpen |
+| `-` | Flatten |
+| `Backspace` | Delete |
+| `Ctrl+X` | Cut |
+| `Ctrl+V` | Paste |
+| `Ctrl+Backspace` | Delete the selected measures |
+
+#### In Normal, Notes, and Fingers
+
+| Key | What it does |
+| --- | --- |
+| `T` | Tie |
 
 ## Layout
 

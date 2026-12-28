@@ -19,7 +19,12 @@ import {
   type Editor,
 } from './editor.ts'
 import { placeNote } from './entry.ts'
-import { fingerPlace, sideAt, type FingerPlace } from './fingers.ts'
+import {
+  fingerPlace,
+  numbersNearer,
+  sideAt,
+  type FingerPlace,
+} from './fingers.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playIn.ts'
 import { PrintedScore } from './PrintedScore.tsx'
@@ -91,10 +96,13 @@ function slotBox(
     }
   }
   const left = note.left + (note.width - SLOT_SIZE) / 2
+  const out = numbersNearer(editor, { at, note: index }) * SLOT_SIZE
   const top =
     sideAt(editor, at) === 'above'
-      ? Math.min(note.top, staff.top) - SLOT_GAP - SLOT_SIZE
-      : Math.max(note.top + note.height, staff.top + staff.height) + SLOT_GAP
+      ? Math.min(note.top, staff.top) - SLOT_GAP - SLOT_SIZE - out
+      : Math.max(note.top + note.height, staff.top + staff.height) +
+        SLOT_GAP +
+        out
   return { left, top, ...size }
 }
 

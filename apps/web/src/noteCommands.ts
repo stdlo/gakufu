@@ -13,7 +13,7 @@ import {
   remove,
   slur,
 } from './changes.ts'
-import type { Command } from './command.ts'
+import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   goToMeasure,
   move,
@@ -74,13 +74,15 @@ export const NOTE_COMMANDS: Command[] = [
     key: 'Ctrl+3',
     edit: toggleTriplet,
   },
-  ...STEPS.map((step) => ({
+  ...STEPS.map((step): Command => ({
+    in: ['normal', 'notes'],
     title: `Add ${step} to the chord`,
     key: `Shift+${step}`,
     edit: (editor: Editor) => typeChordNote(editor, step),
   })),
   {
     id: 'up',
+    in: NOTE_CHANGING,
     title: 'Up a step',
     key: 'ArrowUp',
     alsoKey: 'Shift+K',
@@ -88,6 +90,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     id: 'down',
+    in: NOTE_CHANGING,
     title: 'Down a step',
     key: 'ArrowDown',
     alsoKey: 'Shift+J',
@@ -95,19 +98,39 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     id: 'octaveUp',
+    in: NOTE_CHANGING,
     title: 'Up an octave',
     key: 'Ctrl+ArrowUp',
     edit: (e) => pitchOctave(e, 1),
   },
   {
     id: 'octaveDown',
+    in: NOTE_CHANGING,
     title: 'Down an octave',
     key: 'Ctrl+ArrowDown',
     edit: (e) => pitchOctave(e, -1),
   },
-  { id: 'sharpen', title: 'Sharpen', key: '+', edit: (e) => pitchAlter(e, 1) },
-  { id: 'flatten', title: 'Flatten', key: '-', edit: (e) => pitchAlter(e, -1) },
-  { id: 'tie', title: 'Tie', key: 'T', edit: tie },
+  {
+    id: 'sharpen',
+    in: NOTE_CHANGING,
+    title: 'Sharpen',
+    key: '+',
+    edit: (e) => pitchAlter(e, 1),
+  },
+  {
+    id: 'flatten',
+    in: NOTE_CHANGING,
+    title: 'Flatten',
+    key: '-',
+    edit: (e) => pitchAlter(e, -1),
+  },
+  {
+    id: 'tie',
+    in: ['normal', 'notes', 'fingers'],
+    title: 'Tie',
+    key: 'T',
+    edit: tie,
+  },
   { id: 'slur', title: 'Slur', key: 'S', edit: slur },
   ...ARTICULATIONS.map(([articulation, key]) => ({
     title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
@@ -213,7 +236,13 @@ export const NOTE_COMMANDS: Command[] = [
     hint: 'change staff',
     edit: (e) => moveStaff(e, -1),
   },
-  { id: 'delete', title: 'Delete', key: 'Backspace', edit: remove },
+  {
+    id: 'delete',
+    in: NOTE_CHANGING,
+    title: 'Delete',
+    key: 'Backspace',
+    edit: remove,
+  },
   {
     id: 'undo',
     title: 'Undo',
@@ -231,6 +260,6 @@ export const NOTE_COMMANDS: Command[] = [
     edit: redo,
   },
   { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
-  { title: 'Cut', key: 'Ctrl+X', edit: cut },
-  { title: 'Paste', key: 'Ctrl+V', edit: paste },
+  { in: NOTE_CHANGING, title: 'Cut', key: 'Ctrl+X', edit: cut },
+  { in: NOTE_CHANGING, title: 'Paste', key: 'Ctrl+V', edit: paste },
 ]

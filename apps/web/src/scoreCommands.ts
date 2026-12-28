@@ -24,7 +24,7 @@ import {
   showRecorderSystem,
   transpose,
 } from './changes.ts'
-import type { Command } from './command.ts'
+import { NOTE_CHANGING, type Command } from './command.ts'
 import { apply, display, partAtSelection, type Editor } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 
@@ -164,6 +164,7 @@ export const SCORE_COMMANDS: Command[] = [
     edit: (e) => addMeasure(e, 'before'),
   },
   {
+    in: NOTE_CHANGING,
     title: 'Delete the selected measures',
     key: 'Ctrl+Backspace',
     edit: removeMeasures,

@@ -576,6 +576,31 @@ test('five notes are fingered with five keys, and the numbers are drawn over the
   assert.deepEqual(errors, [])
 })
 
+test('a chord shows where its next number goes, clear of the ones it has', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'j', '#', '5']) await page.keyboard.press(key)
+  const slot = await page.locator('.overlay .slot').boundingBox()
+  const number = await page.locator('.systems .vf-finger text').boundingBox()
+  assert.ok(slot && number)
+  // The left hand's numbers stand under the staff.
+  assert.ok(slot.y > number.y + number.height / 2)
+  await page.keyboard.press('3')
+  await page.keyboard.press('1')
+  assert.equal(await page.locator('.systems .vf-finger text').count(), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('a guitar note with a fretting finger is marked no wider than its head and its stem', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  for (const key of ['e', '#', '0', 'h']) await page.keyboard.press(key)
+  const mark = await page.locator('.overlay .selected').boundingBox()
+  assert.ok(mark)
+  assert.ok(mark.width < 40, `the mark is ${mark.width} wide`)
+  assert.deepEqual(errors, [])
+})
+
 test('a typed line says what Enter will do, does it, and Escape cancels one, each leaving the mode as it was', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Typed line')
