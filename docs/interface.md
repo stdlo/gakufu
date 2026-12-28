@@ -73,4 +73,4 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - An instrument has a capital as a choice or a heading, and none in a sentence.
 - A distance is a semitone, a tone, or an octave where it has a name.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac.
-- Build, for which version is running.
+- Build, for which version is running, in Options, where it is looked up. The round label in the library says Pressing for the same thing, as a record's label does, and nothing else does.

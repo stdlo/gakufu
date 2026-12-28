@@ -168,7 +168,7 @@ test('a script downloaded from Import PDF is the script, not the page', async ()
 test('a tab is told when a newer build is published, and reloads into it', async () => {
   const page = await openControlled()
   await page.setViewportSize({ width: 1400, height: 800 })
-  await page.getByText('Build dev').waitFor()
+  await page.getByText('Pressing dev').waitFor()
   served = newer
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration()
@@ -176,7 +176,7 @@ test('a tab is told when a newer build is published, and reloads into it', async
   })
   await page.getByText('A newer Gakufu is ready.').waitFor()
   await page.getByRole('button', { name: 'Reload' }).click()
-  await page.getByText('Build newer00').waitFor()
+  await page.getByText('Pressing newer00').waitFor()
   served = dist
   await page.context().close()
 })

@@ -342,7 +342,7 @@ export function Library(props: {
         </svg>
         <span>Gakufu sheet music</span>
         <span>Piano, recorder, guitar</span>
-        <span>Build {__BUILD__}</span>
+        <span>Pressing {__BUILD__}</span>
       </aside>
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore onMade={open} />
