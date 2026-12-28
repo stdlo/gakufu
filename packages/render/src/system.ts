@@ -27,7 +27,7 @@ import {
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
-import { marksReach } from './markRoom.ts'
+import { marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
 import { drawSigns, signsRoom } from './signs.ts'
 import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
@@ -122,6 +122,7 @@ export function planSystem(
   const rows = slots.map((slot, index) => {
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
+    const at = { instrument: part.instrument, staff: slot.staff }
     return staffRows(
       measures,
       metas,
@@ -134,7 +135,8 @@ export function planSystem(
         hasHairpin: hasHairpin(score, slot, first, widths.length),
         hasPedal: hasPedalUnder(score, slot, first, widths.length),
       },
-      marksReach(measures, { instrument: part.instrument, staff: slot.staff }),
+      marksReach(measures, at),
+      tupletsReach(measures, metas, at),
     )
   })
   const heldVerses = slots.map((slot, index) =>

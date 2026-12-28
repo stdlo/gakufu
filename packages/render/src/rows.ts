@@ -13,7 +13,7 @@ import {
   type TimeSignature,
   voicesIn,
 } from '@gakufu/core'
-import { beamRuns } from './beams.ts'
+import { beamGoesUp, beamRuns } from './beams.ts'
 import type { TextRows } from './engrave.ts'
 import { changeWords, hasSigns } from './signWords.ts'
 import { mostNames } from './underNotes.ts'
@@ -33,8 +33,6 @@ const SIGNS_ROOM = 3.6
 const PEDAL_ROOM = 2.2
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
-// The middle line, in half spaces from the top one.
-const MIDDLE_LINE = 4
 
 export type StaffRows = {
   // Drawing units from the top line up, and from the bottom line down.
@@ -95,10 +93,10 @@ function stemsReach(measure: StaffMeasure, time: TimeSignature): number {
   )
   const tops = [...beamed, ...alone.map((event) => [event])]
     .map((events) => events.flatMap(linesOf))
-    .filter((lines) => {
-      const below = lines.reduce((sum, line) => sum + line - MIDDLE_LINE, 0)
-      return lines.length > 0 && (below > 0 || voicesIn(measure) > 1)
-    })
+    .filter(
+      (lines) =>
+        lines.length > 0 && (beamGoesUp(lines) || voicesIn(measure) > 1),
+    )
     .map((lines) => STEM - Math.min(...lines))
   return Math.max(0, ...tops)
 }
@@ -124,6 +122,9 @@ export function staffRows(
   place: StaffPlace,
   // How far the marks by its notes reach over and under it, in spaces.
   marks: Record<Side, number> = { above: 0, below: 0 },
+  // The same of the numbers and brackets of its tuplets. The room every staff
+  // has is enough for them where no row of text or signs is on their side.
+  tuplets: Record<Side, number> = { above: 0, below: 0 },
 ): StaffRows {
   const { isTop, isLower, hasSetup, hasNoteNames, hasFingerings } = place
   let highest = 0
@@ -159,13 +160,34 @@ export function staffRows(
         (meta.tempoWords !== undefined && changeWords(meta) === undefined),
     )
   const signsRoom = isTop && metas.some(hasSigns) ? SIGNS_ROOM : 0
-  // The text keeps clear of the notes and of the marks that stand by them.
-  const notesAbove = Math.max(-highest / 2, marks.above)
-  const notesBelow = Math.max((lowest - 8) / 2, marks.below)
   const chordRoom = hasChordSymbols ? 2.2 : 0
   // Dynamics stand under a staff, but between the staves of a piano, and
   // over sung notes, clear of the words.
   const areDynamicsAbove = isLower || verses > 0
+  const hasRowsAbove =
+    hasChordSymbols ||
+    (hasDynamics && areDynamicsAbove) ||
+    hasMarks ||
+    signsRoom > 0 ||
+    hasSetup
+  const hasRowsBelow =
+    verses > 0 ||
+    (hasDynamics && !areDynamicsAbove) ||
+    place.hasPedal === true ||
+    hasNoteNames ||
+    hasFingerings
+  // The text keeps clear of the notes, of the marks that stand by them, and of
+  // their tuplets.
+  const notesAbove = Math.max(
+    -highest / 2,
+    marks.above,
+    hasRowsAbove ? tuplets.above : 0,
+  )
+  const notesBelow = Math.max(
+    (lowest - 8) / 2,
+    marks.below,
+    hasRowsBelow ? tuplets.below : 0,
+  )
   const dynamicsAbove = hasDynamics && areDynamicsAbove ? 2.5 : 0
   const dynamicsBelow = hasDynamics && !areDynamicsAbove ? 2.5 : 0
   const marksRoom = hasMarks ? 3 : 0

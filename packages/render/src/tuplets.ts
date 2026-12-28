@@ -42,12 +42,23 @@ export function tupletRuns(events: Event[]): TupletRun[] {
   return runs
 }
 
+function locationOf(side: Side): number {
+  return side === 'above' ? Tuplet.LOCATION_TOP : Tuplet.LOCATION_BOTTOM
+}
+
 // A tuplet's number, with its bracket when no beam joins its notes. VexFlow
 // places it by its notes' stems, and knows nothing of the marks drawn there.
 export class StaffTuplet extends Tuplet {
   // The side of its staff it stands on.
   getSide(): Side {
     return this.options.location === Tuplet.LOCATION_TOP ? 'above' : 'below'
+  }
+
+  // Gives it a bracket on a side, as one has whose notes no one beam joins.
+  // VexFlow puts it by the stem of its first note where a beam is near it.
+  setBracket(side: Side): void {
+    this.setBracketed(true)
+    this.setTupletLocation(locationOf(side))
   }
 
   // Moves it down the page, or up by less than nothing.
@@ -74,8 +85,7 @@ export function tuplets(
       new StaffTuplet(notes.slice(run.from, run.to), {
         numNotes: run.actual,
         notesOccupied: run.normal,
-        location:
-          side === 'above' ? Tuplet.LOCATION_TOP : Tuplet.LOCATION_BOTTOM,
+        location: locationOf(side),
       }),
   )
 }

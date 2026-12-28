@@ -17,9 +17,11 @@ import {
   type Clef,
   type Event,
   type Instrument,
+  type MeasureMeta,
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
+import { beamGoesUp, beamOver, beamRuns } from './beams.ts'
 import { bracketSide, tupletRuns } from './tuplets.ts'
 
 // How far a stem reaches from its note's head, in spaces.
@@ -280,4 +282,67 @@ export function marksReach(
   const reach = (side: Side) =>
     Math.max(...voices.map((voice) => voiceReach(voice, side)))
   return { above: reach('above'), below: reach('below') }
+}
+
+// From the end of a beam to the far side of the number of the tuplet under
+// it, and how far out of the staff such a beam counts as ending at the least,
+// in spaces: where VexFlow puts the number.
+const NUMBER_ROOM = 2
+const NEAREST_BEAM = 1
+
+// How far one tuplet of a voice reaches, and on which side of its staff. With
+// a beam over all its notes it is a number at their stems, and without one a
+// bracket.
+function tupletReach(
+  tuplet: Placed[],
+  beamed: Placed[] | undefined,
+): { side: Side; reach: number } {
+  const [first] = tuplet
+  const { voice, voices } = first?.at ?? { voice: 0, voices: 1 }
+  if (!beamed) {
+    const side = bracketSide(voice, voices)
+    const reaches = tuplet.map((placed) => reachOf(placed, side))
+    return { side, reach: Math.max(...reaches) + MARK_GAP + TUPLET_HEIGHT }
+  }
+  const lines = beamed.flatMap(linesOf)
+  const goesUp = voices > 1 ? voice === 0 : beamGoesUp(lines)
+  const outermost = goesUp ? -Math.min(...lines) : Math.max(...lines) - 8
+  return {
+    side: goesUp ? 'above' : 'below',
+    reach: Math.max(NEAREST_BEAM, outermost / 2 + STEM) + NUMBER_ROOM,
+  }
+}
+
+// How far the numbers and brackets of a staff's tuplets reach over and under
+// it on one system, in spaces out from its top and bottom lines.
+export function tupletsReach(
+  measures: StaffMeasure[],
+  metas: MeasureMeta[],
+  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+): Record<Side, number> {
+  const reach = { above: 0, below: 0 }
+  measures.forEach((measure, index) => {
+    const time = metas[index]?.time
+    const voices = voicesIn(measure)
+    measure.voices.forEach((written, voice) => {
+      const runs = tupletRuns(written.events)
+      if (!time || runs.length === 0) return
+      const at = { ...place, voice, voices }
+      const events = written.events.map((event) => ({
+        event,
+        clef: measure.clef,
+        at,
+      }))
+      const beams = beamRuns(written, time)
+      for (const { from, to } of runs) {
+        const beam = beamOver(beams, { from, to })
+        const own = tupletReach(
+          events.slice(from, to),
+          beam && events.slice(beam.from, beam.to),
+        )
+        reach[own.side] = Math.max(reach[own.side], own.reach)
+      }
+    })
+  })
+  return reach
 }

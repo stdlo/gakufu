@@ -27,7 +27,7 @@ import {
 } from 'vexflow/bravura'
 import { accidentalsOf } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
-import { beamRuns } from './beams.ts'
+import { beamOver, beamRuns } from './beams.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
 import { widthUnder } from './learnerRows.ts'
 import type { Syllable } from './lyrics.ts'
@@ -273,11 +273,12 @@ export function engraveStaff(
       }
       return note
     })
-    engraved.tuplets.push(
-      ...tuplets(notes, runs, bracketSide(voiceIndex, sounding)),
-    )
+    const side = bracketSide(voiceIndex, sounding)
+    const own = tuplets(notes, runs, side)
+    const beamed = beamRuns(scoreVoice, meta.time)
+    engraved.tuplets.push(...own)
     engraved.beams.push(
-      ...beamRuns(scoreVoice, meta.time).flatMap(({ from, to }) =>
+      ...beamed.flatMap(({ from, to }) =>
         Beam.generateBeams(notes.slice(from, to), {
           groups: [ONE_BEAM],
           ...(sounding > 1
@@ -286,6 +287,9 @@ export function engraveStaff(
         }),
       ),
     )
+    runs.forEach((run, index) => {
+      if (!beamOver(beamed, run)) own[index]?.setBracket(side)
+    })
     // A beam may have turned a stem, so these come after it.
     events.forEach((event, e) => {
       const note = notes[e]

@@ -1237,6 +1237,101 @@ test("a second voice's triplet has its fingers and its number under the staff", 
   assert.equal(Math.round(number.y) - upper.bottom, 80)
 })
 
+// How far under a staff's bottom line the ink of a mark starts and ends. A
+// tuplet's number is a space and a half high over its y, and the letters of a
+// row stand on theirs, a space high.
+function inkUnder(mark: Mark, bottom: number, height: number): number[] {
+  return [mark.y - height - bottom, mark.y - bottom].map(Math.round)
+}
+
+test('a triplet beamed under its notes has its number at the beam, and the lyrics under that', async () => {
+  let score = written([['C5/e3 D5/e3 E5/e3 r/q r/h']])
+  score = setLyric(score, at(0, 0, 0), 1, 'glad')
+  score = setLyric(score, at(0, 0, 1), 1, 'ness')
+  const [system = []] = await draw(score)
+  const { number, bracket } = tupletOf(system)
+  const [staff] = staffLines(system).map(edgesOf)
+  const words = system.filter(({ text }) => ['glad', 'ness'].includes(text))
+  assert.ok(staff)
+  assert.deepEqual(bracket, [])
+  // The stem of the C ends a space under the staff, and the number is a space
+  // under that.
+  assert.deepEqual(inkUnder(number, staff.bottom, 15), [15, 30])
+  assert.deepEqual(
+    words.map((word) => inkUnder(word, staff.bottom, 10)),
+    [
+      [46, 56],
+      [46, 56],
+    ],
+  )
+})
+
+test('a triplet beamed under its notes has its number at the beam, and the names of the notes under that', async () => {
+  const score = written([['C5/e3 D5/e3 E5/e3 r/q r/h']])
+  const named = {
+    ...score,
+    parts: score.parts.map((part) => ({ ...part, showNoteNames: true })),
+  }
+  const [system = []] = await draw(named)
+  const { number } = tupletOf(system)
+  const [staff] = staffLines(system).map(edgesOf)
+  assert.ok(staff)
+  assert.deepEqual(inkUnder(number, staff.bottom, 15), [15, 30])
+  assert.deepEqual(
+    marksIn(system, 'note-name').map((name) => [
+      name.text,
+      ...inkUnder(name, staff.bottom, 10),
+    ]),
+    [
+      ['C', 51, 61],
+      ['D', 51, 61],
+      ['E', 51, 61],
+    ],
+  )
+})
+
+test('no tuplet meets the lyrics, the chord symbols, or the names of the notes, whatever its notes', async () => {
+  const staves = [
+    ...['A5/e3 F5/e3 C6/e3', 'E4/e3 G4/e3 A4/e3', 'F4/q3 D5/e3'],
+    ...['E5/q3 G5/q3 C5/q3', 'E5/e3 r/e3 C5/e3', 'B3/e3 G4/e3 E4/e3'],
+    ...['D5/e3 B4/q3', 'B4/e3 F5/e3 E4/e3', 'G5/e3 E4/e3 F5/e3'],
+  ].map((triplet) => `${triplet} r/q r/q r/q`.split(' '))
+  const measures = staves.map((tokens) => {
+    // A triplet of quarters fills a half note.
+    const isLong = tokens.filter((token) => token === 'E5/q3').length > 0
+    return (isLong ? tokens.slice(0, -1) : tokens).join(' ')
+  })
+  let score = written([measures])
+  measures.forEach((_, measure) => {
+    score = setLyric(score, at(0, measure, 0), 1, 'long')
+    score = setLyric(score, at(0, measure, 1), 1, 'words')
+    score = setChordSymbol(score, at(0, measure, 0), 'Gmaj7')
+  })
+  const named = {
+    ...score,
+    parts: score.parts.map((part) => ({ ...part, showNoteNames: true })),
+  }
+  const isText = ({ text }: Mark) => /^(long|words|Gmaj7|[A-G])$/.test(text)
+  // A number has nothing under its y, and a line of a bracket its own box.
+  const numberInk = ({ text, y, box }: Mark) =>
+    text === TUPLET_THREE ? { ...box, top: y - 15, bottom: y } : box
+  const systems = await draw(named, 700)
+  const meeting = systems.flatMap((system) =>
+    marksIn(system, 'tuplet').flatMap((mark) =>
+      system
+        .filter((other) => isText(other) && overlap(numberInk(mark), other.box))
+        .map((other) => `${mark.text} on ${other.text}`),
+    ),
+  )
+  assert.deepEqual(meeting, [])
+  assert.equal(
+    systems.flatMap((system) =>
+      marksIn(system, 'tuplet').filter(({ text }) => text === TUPLET_THREE),
+    ).length,
+    9,
+  )
+})
+
 test("a second voice's quarter triplet has its bracket under the staff, and the first's stays over it", async () => {
   const [system = []] = await draw(
     written([['C5/q3 D5/q3 E5/q3 r/h | C4/q3 D4/q3 E4/q3 r/h'], ['r/w']], {
