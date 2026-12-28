@@ -7,14 +7,20 @@ import {
   type DurationBase,
 } from '@gakufu/core'
 import { useState } from 'react'
-import type { Command } from './command.ts'
+import { NOTE_CHANGING, type Command } from './command.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { hintsIn } from './keys.ts'
-import { commandById, isOffered, keysText, whereOf } from './lookup.ts'
+import {
+  commandById,
+  isOffered,
+  keysText,
+  offeredWhen,
+  whereOf,
+} from './lookup.ts'
 import { measuresDetail } from './measures.ts'
 import { useEditor } from './store.ts'
 
@@ -30,17 +36,24 @@ const LENGTHS: [DurationBase, string][] = [
   ['whole', '\uE1D2'],
 ]
 
-// The repeat signs at the start and the end, in the music font.
+// More of the music font: the repeat signs at the start and the end, a
+// quarter rest, a dot after a note, a triplet's number, and the signs of an
+// accidental.
 const REPEAT_SIGNS = '\uE040 \uE041'
-
-// A quarter rest in the music font.
 const REST = '\uE4E5'
+const DOT = '\uE1E7'
+const TRIPLET = '\uE883'
+const SHARP = '\uE262'
+const FLAT = '\uE260'
 
 type Run = (command: Command) => void
 
-function hint(command: Command): string {
+// A tool's tooltip: what it does, its key, and where it works when that is
+// not here.
+function hint(command: Command, isHere = true): string {
   const keys = keysText(command)
-  return keys ? `${command.title} (${keys})` : command.title
+  const named = keys ? `${command.title} (${keys})` : command.title
+  return isHere ? named : `${named}, ${offeredWhen(command)}`
 }
 
 // Keeps a click from leaving the focus on a bar's button, where the next
@@ -50,15 +63,19 @@ function keepFocus(event: React.PointerEvent): void {
   event.preventDefault()
 }
 
-// A button that runs one command, there only where the command is offered.
-// It takes its hint and its key from the command, so the bar and the
-// command list never disagree.
+// A button that runs one command. It takes its hint and its key from the
+// command, so the bar and the command list never disagree. Where the mode
+// does not offer the command the button keeps its place and is dimmed, and
+// a press says where it works.
 function Tool(props: {
   id: string
   run: Run
   icon?: IconName
-  // A character of the music font to show.
+  // A character of the music font to show. A note stands on its line of
+  // text; an accidental or a rest is centred on it, and a dot or a tuplet's
+  // number is small beside a note, so it is drawn larger.
   glyph?: string
+  glyphKind?: 'centred' | 'small'
   // Words on the button, which are then its name.
   text?: string
   // A symbol on the button, which is named by its command or by `label`.
@@ -69,14 +86,16 @@ function Tool(props: {
 }) {
   const command = commandById(props.id)
   const offered = useEditor((editor) => isOffered(command, whereOf(editor)))
-  if (!offered) return null
   return (
     <button
-      className={props.glyph ? 'tool glyph' : 'tool'}
+      className={['tool', props.glyph && 'glyph', props.glyphKind]
+        .filter(Boolean)
+        .join(' ')}
       aria-label={props.text ? undefined : (props.label ?? command.title)}
-      aria-pressed={props.pressed}
+      aria-pressed={props.pressed && offered}
+      aria-disabled={offered ? undefined : true}
       disabled={props.disabled}
-      title={hint(command)}
+      title={hint(command, offered)}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >
@@ -182,9 +201,10 @@ export function TopBar(props: {
   )
 }
 
-// The bar for changing the score, shown only while editing: undo, the
-// modes, the length of the next note, and the marks a note can carry, each
-// only in the modes where it does something.
+// The bar for changing the score, shown only while editing. Every tool has
+// one place, whatever the mode: first those that work in every mode, then
+// the length of the next note and the marks a note can carry, which some
+// modes dim.
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
@@ -233,6 +253,18 @@ export function EditBar(props: { run: Run }) {
           pressed={mode === 'measures'}
         />
       </div>
+      <div className="group always">
+        <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
+        <Tool id="line" run={run} text="Line" />
+        <button
+          className="tool"
+          popoverTarget="transpose"
+          onPointerDown={keepFocus}
+        >
+          Transpose
+        </button>
+        <Tool id="playIn" run={run} text="Play in" />
+      </div>
       <div className="group">
         <div className="lengths">
           {LENGTHS.map(([base, glyph]) => (
@@ -245,21 +277,28 @@ export function EditBar(props: { run: Run }) {
             />
           ))}
         </div>
-        <Tool id="dot" run={run} symbol="•" pressed={duration.dots > 0} />
+        <Tool
+          id="dot"
+          run={run}
+          glyph={DOT}
+          glyphKind="small"
+          pressed={duration.dots > 0}
+        />
         <Tool
           id="triplet"
           run={run}
-          symbol="3"
+          glyph={TRIPLET}
+          glyphKind="small"
           pressed={duration.tuplet !== undefined}
         />
         <div className="rest">
-          <Tool id="rest" run={run} glyph={REST} />
+          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
         </div>
         <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
       </div>
       <div className="group">
-        <Tool id="sharpen" run={run} symbol="♯" />
-        <Tool id="flatten" run={run} symbol="♭" />
+        <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
+        <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
       </div>
@@ -267,22 +306,7 @@ export function EditBar(props: { run: Run }) {
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
-      <div className="group">
-        <Tool id="playIn" run={run} text="Play in" />
-      </div>
-      <div className="group">
-        <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
-        <Tool id="line" run={run} symbol=":" />
-      </div>
-      <div className="group">
-        <button
-          className="tool"
-          popoverTarget="transpose"
-          onPointerDown={keepFocus}
-        >
-          Transpose
-        </button>
-      </div>
+
       <div id="transpose" popover="auto" className="transpose-menu">
         <PopoverHeading title="Transpose" popover="transpose" />
         <p>
@@ -330,7 +354,7 @@ export function TouchBar(props: { run: Run }) {
           {STEPS.map((step) => (
             <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
           ))}
-          <Tool id="rest" run={run} glyph={REST} />
+          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
         </div>
       )}
       {fingering && (
@@ -365,11 +389,15 @@ export function TouchBar(props: { run: Run }) {
         <Tool id={back} run={run} icon="left" />
         <Tool id={on} run={run} icon="right" />
         {fingering && <Tool id="removeFingers" run={run} icon="erase" />}
-        <Tool id="up" run={run} icon="up" />
-        <Tool id="down" run={run} icon="down" />
-        <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-        <Tool id="octaveDown" run={run} icon="down" symbol="8" />
-        <Tool id="delete" run={run} icon="erase" />
+        {NOTE_CHANGING.includes(mode) && (
+          <>
+            <Tool id="up" run={run} icon="up" />
+            <Tool id="down" run={run} icon="down" />
+            <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+            <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+            <Tool id="delete" run={run} icon="erase" />
+          </>
+        )}
       </div>
     </div>
   )

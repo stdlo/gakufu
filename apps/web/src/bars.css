@@ -47,13 +47,29 @@
   text-decoration: none;
 }
 
-/* A note from the music font, which sits on its text baseline. */
+/* A sign from the music font. A note stands on its line of text, low in the
+   button, and a sign that is centred on the line stands higher. */
 .tool.glyph {
   font-family: Bravura, system-ui;
   font-size: 22px;
   line-height: 1;
   padding: 16px 0 0;
   overflow: hidden;
+}
+
+.tool.glyph.centred {
+  padding-top: 0;
+}
+
+.tool.glyph.small {
+  padding-top: 6px;
+  font-size: 36px;
+}
+
+/* A tool that does nothing in the mode that is on keeps its place. */
+.tool[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .score-name {
@@ -137,9 +153,27 @@
   }
 }
 
+/* What does not fit is slid to sideways. While there is more past an edge,
+   the edge is shaded: the shades stay with the bar, and covers over them,
+   which slide with the tools, hide one once its end is reached. */
 .bar.edit {
+  --shade: color-mix(in srgb, var(--ink) 25%, transparent);
   gap: 0;
   padding: 4px 10px;
+  background:
+    linear-gradient(to right, var(--chrome) 60%, transparent) left / 24px 100%
+      no-repeat local,
+    linear-gradient(to left, var(--chrome) 60%, transparent) right / 24px 100%
+      no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 12px 100%
+      no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 12px 100%
+      no-repeat scroll,
+    var(--chrome);
+}
+
+.bar.edit .segmented > button:not([aria-pressed='true']) {
+  background: none;
 }
 
 .lengths {
@@ -160,18 +194,12 @@
   border-left: 1px solid var(--edge);
 }
 
-/* A mode in which none of a group's tools do anything has no group. */
-.bar.edit .group:not(:has(button)) {
-  display: none;
-}
-
 .bar.edit .group:first-child {
   padding-left: 0;
 }
 
-/* Every tool of the fullest mode, Notes, is in sight on a window 1200
-   pixels wide: the tools stand closer, and the plus sign says "Measure"
-   without its word. */
+/* Every tool is in sight on a window 1200 pixels wide: the tools stand
+   closer. */
 @media (max-width: 1660px) and (pointer: fine) {
   .bar.edit {
     padding-inline: 6px;
@@ -187,9 +215,10 @@
   }
 
   .bar.edit .tool {
+    gap: 2px;
     min-width: 26px;
-    padding-inline: 5px;
-    font-size: 0.88rem;
+    padding-inline: 4px;
+    font-size: 0.85rem;
   }
 
   .bar.edit .tool.glyph {
@@ -197,13 +226,8 @@
     font-size: 22px;
   }
 
-  .bar.edit .icon + span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .bar.edit .tool.glyph.small {
+    font-size: 36px;
   }
 }
 

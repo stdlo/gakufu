@@ -10,8 +10,8 @@ const PATHS = {
   erase: 'M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6',
   play: 'M8 5v14l11-7z',
   pause: 'M8 5v14M16 5v14',
-  undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',
-  redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12',
+  undo: 'M9 4L4 9l5 5M4 9h10a5.5 5.5 0 0 1 0 11h-3',
+  redo: 'M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   panel: 'M3 5h18v14H3zM15 5v14',
   pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
@@ -28,7 +28,7 @@ export function Icon(props: { name: IconName }) {
   return (
     <svg
       className="icon"
-      viewBox="0 0 24 26"
+      viewBox="0 0 24 24"
       width="18"
       height="18"
       fill={props.name === 'play' ? 'currentColor' : 'none'}

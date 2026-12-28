@@ -857,7 +857,10 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   const bar = page.locator('.bar.edit')
-  const lengths = page.getByRole('button', { name: /^Length: / })
+  const lengths = page.getByRole('button', {
+    name: /^Length: /,
+    disabled: false,
+  })
   const shown: [string | null, number, number][] = []
   for (const key of ['Escape', 'n', '#', 'm', 'w', 'Escape', 'q']) {
     await page.keyboard.press(key)
@@ -888,6 +891,42 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     return range.getBoundingClientRect().right <= right
   })
   assert.equal(lastSeen, true)
+  assert.deepEqual(errors, [])
+})
+
+test('a tool keeps its place in the editing bar in every mode, and one the mode does not offer says where it works', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const places = () =>
+    page
+      .locator('.bar.edit button')
+      .evaluateAll((tools) =>
+        tools.map((tool) => tool.getBoundingClientRect().left),
+      )
+  const inNormal = await places()
+  for (const mode of ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures']) {
+    await page.getByRole('button', { name: mode, exact: true }).click()
+    assert.deepEqual(await places(), inNormal, mode)
+    // What every mode has is never among what a narrow window cuts off.
+    for (const name of ['Line', 'Transpose', 'Play in']) {
+      const tool = page.getByRole('button', { name, exact: true })
+      const box = await tool.boundingBox()
+      assert.ok(box && box.x + box.width <= 1024, `${name} in ${mode}`)
+    }
+  }
+  // It is not disabled for the browser, which would keep the press from it.
+  await page
+    .getByRole('button', { name: 'Length: half note' })
+    .click({ force: true })
+  await page
+    .getByText('Not in Measures: “Length: half note” works in Normal or Notes.')
+    .waitFor()
+  assert.deepEqual(
+    (await savedScore(page, 'Ode to Joy')).parts,
+    odeToJoy().parts,
+  )
   assert.deepEqual(errors, [])
 })
 

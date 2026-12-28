@@ -224,10 +224,24 @@
     grid-template-rows: auto auto;
     justify-content: start;
     padding: 4px 6px;
+    /* Only the tools slide, so only their row is shaded. */
+    background-position-y: 100%;
+    background-size:
+      24px 50%,
+      24px 50%,
+      12px 50%,
+      12px 50%,
+      auto;
   }
 
   .bar.edit .group {
     grid-row: 2;
+  }
+
+  /* The lengths come before the tools that every mode has, so they are in
+     sight before the bar is slid. */
+  .bar.edit .group.always {
+    order: 1;
   }
 
   .bar.edit .group.modes {
