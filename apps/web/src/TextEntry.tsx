@@ -11,7 +11,7 @@ import { useRef } from 'react'
 import { apply, select, type Editor } from './editor.ts'
 import { getEditor, update } from './store.ts'
 
-export type TextKind = 'lyrics' | 'chord'
+type TextKind = 'lyrics' | 'chords'
 
 // The next or previous event that has notes, which is where a syllable
 // or a chord symbol goes.
@@ -48,7 +48,7 @@ export function TextEntry(props: {
   const event = eventAt(getEditor().score, props.at)
   const lyric = event.lyrics?.find((l) => l.verse === verse)
   const existing =
-    props.kind === 'chord'
+    props.kind === 'chords'
       ? (event.chordSymbol ?? '')
       : lyric
         ? lyric.text + (lyric.hyphenAfter ? '-' : '')
@@ -65,7 +65,7 @@ export function TextEntry(props: {
     }
     update((editor) => {
       const written = apply(editor, (score) =>
-        props.kind === 'chord'
+        props.kind === 'chords'
           ? setChordSymbol(score, props.at, text)
           : setLyric(score, props.at, verse, text),
       )

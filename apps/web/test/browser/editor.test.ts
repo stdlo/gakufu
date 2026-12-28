@@ -266,7 +266,7 @@ test('the question mark lists every command with its key, whatever the mode', as
   const stack = page.getByRole('option', { name: /Chord entry/ })
   assert.equal(
     await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
-    'Chord entry, where notes stack into one chord: on or off while editing O',
+    'Chord entry, where notes stack into one chord: on or off in note entry O',
   )
   await page.getByRole('combobox', { name: 'Search commands' }).fill('note g')
   const letter = page.getByRole('option', { name: /^Note G/ })

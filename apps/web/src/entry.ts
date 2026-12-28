@@ -146,7 +146,7 @@ function clefAt(score: Score, ref: MeasureRef): Clef {
 
 // Types a note by its letter, at the octave nearest the note before.
 function typeNote(editor: Editor, step: Step): Editor {
-  if (editor.mode !== 'entry') return editor
+  if (editor.mode.name !== 'notes') return editor
   const { score, cursor } = editor
   const measure = Math.min(cursor.measure, score.measures.length - 1)
   const key = measureMetaAt(score, measure).key
@@ -159,7 +159,7 @@ function typeNote(editor: Editor, step: Step): Editor {
   }
 }
 
-// Places a note where a staff was clicked. In chord entry, a click on the
+// Places a note where a staff was clicked. While stacking, a click on the
 // chord being stacked adds to it, and a click anywhere else starts a
 // chord there.
 export function placeNote(
@@ -194,7 +194,9 @@ export function insertNotes(
 ): Editor {
   const { score, mode, cursor, selection } = editor
   const here =
-    mode === 'entry' ? cursor : selection && cursorAt(score, selection.head)
+    mode.name === 'notes'
+      ? cursor
+      : selection && cursorAt(score, selection.head)
   if (!here) return editor
   const part = score.parts.findIndex((p) => p.instrument === instrument)
   const there =
@@ -213,8 +215,8 @@ export function insertNotes(
   )
 }
 
-// Puts a note picked on a guitar's neck into the score. In note entry
-// it is written at the cursor like a typed note, and in chord entry it
+// Puts a note picked on a guitar's neck into the score. In Notes mode
+// it is written at the cursor like a typed note, and while stacking it
 // goes into the chord being stacked. Otherwise it goes into
 // the selected event, in place of the note that event has on the same
 // string, so a fingering can be changed without retyping the event.
@@ -226,7 +228,7 @@ export function pickOnNeck(
   const head = editor.selection?.head
   const { chord } = editor
   if (chord && isStacking(editor)) return addToEvent(editor, chord.at, picked)
-  if (editor.mode === 'entry' || !head) {
+  if (editor.mode.name === 'notes' || !head) {
     return startingChord(editor, insertNotes(editor, [picked], 'guitar'))
   }
   const kept = eventAt(editor.score, head).notes.filter(
@@ -236,17 +238,17 @@ export function pickOnNeck(
 }
 
 export function typeRest(editor: Editor): Editor {
-  if (editor.mode !== 'entry') return editor
+  if (editor.mode.name !== 'notes') return editor
   return write(editor, { duration: editor.duration, notes: [] })
 }
 
-// Whether chord entry has a chord started that the next note goes into:
+// Whether stacking has a chord started that the next note goes into:
 // it is still selected, and the cursor is where writing it left it.
 function isStacking(editor: Editor): boolean {
-  const { chordEntry, chord, selection, cursor, mode } = editor
+  const { chord, selection, cursor, mode } = editor
   return (
-    mode === 'entry' &&
-    chordEntry &&
+    mode.name === 'notes' &&
+    mode.stacking &&
     chord !== undefined &&
     selection !== undefined &&
     sameEvent(selection.head, chord.at) &&
@@ -257,18 +259,21 @@ function isStacking(editor: Editor): boolean {
 
 const CURSOR_PLACE = ['part', 'staff', 'measure', 'voice', 'tick'] as const
 
-// What a write in chord entry made is the chord the next notes go into.
+// What a write while stacking made is the chord the next notes go into.
 function startingChord(before: Editor, written: Editor): Editor {
   const at = written.selection?.head
-  const isWritten = before.chordEntry && written.score !== before.score
+  const isStacked =
+    before.mode.name === 'notes' &&
+    before.mode.stacking &&
+    written.score !== before.score
   return {
     ...written,
-    chord: isWritten && at ? { at, after: written.cursor } : undefined,
+    chord: isStacked && at ? { at, after: written.cursor } : undefined,
   }
 }
 
-// Types a letter in note entry. It writes the next note, or in chord
-// entry adds to the chord the notes before it started.
+// Types a letter in Notes mode. It writes the next note, or while stacking
+// adds to the chord the notes before it started.
 export function typeLetter(editor: Editor, step: Step): Editor {
   if (isStacking(editor)) return typeChordNote(editor, step)
   return startingChord(editor, typeNote(editor, step))
@@ -312,11 +317,11 @@ export function typeChordNote(editor: Editor, step: Step): Editor {
 }
 
 // Gives the typed length to the selected event when one event is
-// selected outside entry mode, and to the next typed note either way.
+// selected outside Notes mode, and to the next typed note either way.
 function withDuration(editor: Editor, duration: Duration): Editor {
   const refs = selected(editor)
   const only = refs.length === 1 ? refs[0] : undefined
-  if (editor.mode === 'entry' || !only) return { ...editor, duration }
+  if (editor.mode.name === 'notes' || !only) return { ...editor, duration }
   // A note of a tuplet keeps its tuplet, as a note typed onto it would.
   const { tuplet } = eventAt(editor.score, only).duration
   const fitted = tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
@@ -330,13 +335,13 @@ export function setBase(editor: Editor, base: DurationBase): Editor {
   return withDuration(editor, { base, dots: 0 })
 }
 
-// Dots the selected event when one is selected outside entry mode, and
+// Dots the selected event when one is selected outside Notes mode, and
 // the next typed note otherwise.
 export function toggleDot(editor: Editor): Editor {
   const refs = selected(editor)
   const only = refs.length === 1 ? refs[0] : undefined
   const { base, dots, tuplet } =
-    editor.mode === 'select' && only
+    editor.mode.name === 'normal' && only
       ? eventAt(editor.score, only).duration
       : editor.duration
   const next: Duration = { base, dots: dots === 0 ? 1 : 0 }
@@ -351,7 +356,7 @@ export function toggleTriplet(editor: Editor): Editor {
   }
 }
 
-// Ties the selected note to the next. In entry mode, when the next note
+// Ties the selected note to the next. In Notes mode, when the next note
 // isn't the same pitch, the note is typed again right after it and tied.
 export function tie(editor: Editor): Editor {
   const selectedHead = editor.selection?.head
@@ -359,7 +364,7 @@ export function tie(editor: Editor): Editor {
   // A note cut by a barline is one note: its tie is its last piece's.
   const head = tiedChain(editor.score, selectedHead).at(-1) ?? selectedHead
   const tied = toggleTie(editor.score, head)
-  if (tied !== editor.score || editor.mode !== 'entry') {
+  if (tied !== editor.score || editor.mode.name !== 'notes') {
     return commit(editor, tied, {})
   }
   const source = eventAt(editor.score, head)
@@ -396,12 +401,12 @@ function withWholeTuplets(events: Event[]): Event[] {
   return whole
 }
 
-// Writes the copied events from the cursor on in entry mode, and from
+// Writes the copied events from the cursor on in Notes mode, and from
 // the start of the selection otherwise.
 export function paste(editor: Editor): Editor {
   const start = selected(editor)[0]
   const at =
-    editor.mode === 'entry'
+    editor.mode.name === 'notes'
       ? editor.cursor
       : start && cursorAt(editor.score, start)
   if (!at || editor.clipboard.length === 0) return editor

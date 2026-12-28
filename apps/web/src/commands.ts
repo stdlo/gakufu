@@ -41,6 +41,8 @@ import {
   apply,
   partAtSelection,
   display,
+  enterChords,
+  enterLyrics,
   move,
   moveMeasure,
   moveStaff,
@@ -50,10 +52,11 @@ import {
   selectMeasure,
   setEditing,
   setVoice,
-  toggleChordEntry,
-  toggleEntry,
+  toggleStacking,
+  toggleNotes,
   undo,
   type Editor,
+  type ModeName,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import {
@@ -71,8 +74,6 @@ import {
 export type Shell = {
   togglePlayback: () => void
   openPalette: () => void
-  editLyrics: () => void
-  editChordSymbol: () => void
   toggleSidePanel: () => void
   openOptions: () => void
   print: () => void
@@ -91,9 +92,9 @@ export type Shell = {
 export type Command = {
   // A name for the toolbar to find the command by.
   id?: string
-  // Where the command is offered: while viewing only, in note entry
+  // Where the command is offered: while viewing only, in Notes mode
   // only, or everywhere. With none, wherever the score can be edited.
-  in?: 'view' | 'entry' | 'any'
+  in?: 'view' | 'notes' | 'any'
   title: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
@@ -235,15 +236,15 @@ export const COMMANDS: Command[] = [
     edit: toggleRow('showNoteNames'),
   },
   {
-    id: 'entry',
+    id: 'notes',
     title: 'Note entry: on or off',
     key: 'N',
     alsoKey: 'I',
-    edit: toggleEntry,
+    edit: toggleNotes,
   },
   ...STEPS.map((step): Command => ({
     id: `note-${step}`,
-    in: 'entry',
+    in: 'notes',
     title: `Note ${step}`,
     key: step,
     edit: (editor: Editor) => typeLetter(editor, step),
@@ -254,12 +255,13 @@ export const COMMANDS: Command[] = [
     edit: (editor: Editor) => typeChordNote(editor, step),
   })),
   {
-    id: 'chordEntry',
+    id: 'stacking',
+    in: 'notes',
     title: 'Chord entry, where notes stack into one chord: on or off',
     key: 'O',
-    edit: toggleChordEntry,
+    edit: toggleStacking,
   },
-  { id: 'rest', in: 'entry', title: 'Rest', key: '0', edit: typeRest },
+  { id: 'rest', in: 'notes', title: 'Rest', key: '0', edit: typeRest },
   ...BASES.map((base, index) => ({
     id: `length-${base}`,
     title: `Length: ${base} note`,
@@ -411,13 +413,13 @@ export const COMMANDS: Command[] = [
     id: 'lyrics',
     title: 'Lyrics, the words under the notes',
     key: 'W',
-    act: (shell) => shell.editLyrics(),
+    edit: enterLyrics,
   },
   {
     id: 'chord',
     title: 'Chord symbol',
     key: 'Q',
-    act: (shell) => shell.editChordSymbol(),
+    edit: enterChords,
   },
   {
     id: 'panel',
@@ -654,23 +656,23 @@ export type KeyPress = Pick<
 
 // The editor saying why a command its mode doesn't offer did nothing.
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
-  return command.in === 'entry' && editor.mode !== 'view'
+  return command.in === 'notes' && editor.mode.name !== 'view'
     ? refuse(editor, 'Press Write notes, or N, first.')
     : refuseWhileViewing(editor)
 }
 
 // Whether a command is offered in a mode of the editor.
-export function isOffered(command: Command, mode: Editor['mode']): boolean {
+export function isOffered(command: Command, mode: ModeName): boolean {
   if (command.in === 'any') return true
   if (command.in === 'view') return mode === 'view'
-  if (command.in === 'entry') return mode === 'entry'
+  if (command.in === 'notes') return mode === 'notes'
   return mode !== 'view'
 }
 
 // The command a key press runs in a mode, if it runs one.
 export function commandFor(
   event: KeyPress,
-  mode: Editor['mode'],
+  mode: ModeName,
 ): Command | undefined {
   const key = keyOf(event)
   return COMMANDS.find(

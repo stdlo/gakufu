@@ -4,6 +4,7 @@ import { commandById, keysText, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
+import type { ModeName } from './editor.ts'
 import { useEditor } from './store.ts'
 
 // Each length's note in the music font, shortest first as the number
@@ -82,7 +83,7 @@ export function TopBar(props: {
   const { run } = props
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const viewing = useEditor((editor) => editor.mode === 'view')
+  const viewing = useEditor((editor) => editor.mode.name === 'view')
   return (
     <header className={viewing ? 'bar top viewing' : 'bar top'}>
       <a
@@ -168,13 +169,15 @@ export function TopBar(props: {
 // length of the next note, and the marks a note can carry.
 export function EditBar(props: { run: Run }) {
   const { run } = props
-  const entering = useEditor((editor) => editor.mode === 'entry')
-  const chordEntry = useEditor((editor) => editor.chordEntry)
-  // The length shown pressed: the selected note's own, or in note entry
+  const entering = useEditor((editor) => editor.mode.name === 'notes')
+  const stacking = useEditor(
+    ({ mode }) => mode.name === 'notes' && mode.stacking,
+  )
+  // The length shown pressed: the selected note's own, or in Notes mode
   // the one the next note gets.
   const duration = useEditor((editor) => {
     const only =
-      editor.mode === 'select' &&
+      editor.mode.name === 'normal' &&
       editor.selection?.anchor === editor.selection?.head
         ? editor.selection?.head
         : undefined
@@ -183,7 +186,7 @@ export function EditBar(props: { run: Run }) {
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
   const voice = useEditor((editor) =>
-    editor.mode === 'entry'
+    editor.mode.name === 'notes'
       ? editor.cursor.voice
       : (editor.selection?.head.voice ?? 0),
   )
@@ -195,7 +198,7 @@ export function EditBar(props: { run: Run }) {
       </div>
       <div className="group">
         <Tool
-          id="entry"
+          id="notes"
           run={run}
           icon="note"
           text="Write notes"
@@ -224,7 +227,13 @@ export function EditBar(props: { run: Run }) {
         <div className="rest">
           <Tool id="rest" run={run} glyph={REST} disabled={!entering} />
         </div>
-        <Tool id="chordEntry" run={run} text="Stack" pressed={chordEntry} />
+        <Tool
+          id="stacking"
+          run={run}
+          text="Stack"
+          pressed={stacking}
+          disabled={!entering}
+        />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} symbol="♯" />
@@ -277,7 +286,7 @@ export function EditBar(props: { run: Run }) {
 // keyboard's arrows and Backspace do, and while writing, its letters.
 export function TouchBar(props: { run: Run }) {
   const { run } = props
-  const entering = useEditor((editor) => editor.mode === 'entry')
+  const entering = useEditor((editor) => editor.mode.name === 'notes')
   return (
     <div className="bar touch" role="toolbar" aria-label="Notes">
       {entering && (
@@ -310,24 +319,28 @@ const TRANSPOSITIONS: [number, string][] = [
 
 // The keys worth knowing first, with the way to all the others and the
 // way out at the front, where a narrow window still shows them.
-const HINTS = {
+const HINTS: Record<ModeName, string> = {
   view: 'Viewing · E edits · ? every key · Space plays from the selected note',
-  select:
+  normal:
     'Editing · ? every key · Esc back to viewing · N writes notes · ' +
     'H L or the arrows go from note to note · up and down change it · ' +
     'J K change staff · M its measure · W lyrics',
-  entry:
+  notes:
     'Writing notes · ? every key · Esc stops · A to G a note · ' +
     '1 to 7 its length · 0 a rest · O stacks notes into a chord · L goes on',
+  lyrics:
+    'Lyrics · Space the next note · a hyphen carries the word on · ' +
+    'Down the next verse · Enter keeps it · Esc leaves it',
+  chords: 'Chord symbol · Tab the next note · Enter keeps it · Esc leaves it',
 }
 
 // The line at the bottom: what the keys do in this mode, where the
 // selection is, and anything that needs saying.
 export function StatusLine(props: { unsaved: boolean; hints: boolean }) {
-  const mode = useEditor((editor) => editor.mode)
+  const mode = useEditor((editor) => editor.mode.name)
   const notice = useEditor((editor) => editor.notice)
   const measure = useEditor((editor) =>
-    editor.mode === 'entry'
+    editor.mode.name === 'notes'
       ? editor.cursor.measure
       : editor.selection?.head.measure,
   )

@@ -44,6 +44,7 @@ import {
   firstEvent,
   hasEvent,
   lastEventOf,
+  NORMAL,
   refuse,
   selected,
   single,
@@ -218,10 +219,10 @@ export function slur(editor: Editor): Editor {
   return commit(editor, toggleSlur(editor.score, first, last), {})
 }
 
-// Turns the selection into rests. In entry mode it takes back the event
+// Turns the selection into rests. In Notes mode it takes back the event
 // before the cursor instead, and the cursor returns to it.
 export function remove(editor: Editor): Editor {
-  if (editor.mode === 'entry') {
+  if (editor.mode.name === 'notes') {
     const at = eventAtCursor(editor.score, editor.cursor)
     const before = at
       ? previousEvent(editor.score, at)
@@ -244,10 +245,12 @@ export function copy(editor: Editor): Editor {
 }
 
 export function cut(editor: Editor): Editor {
-  // Out of entry mode first, where delete takes back the note before the
+  // Out of Notes mode first, where delete takes back the note before the
   // cursor instead of the selection. While viewing it only copies.
   const copied = copy(editor)
-  return editor.mode === 'view' ? copied : remove({ ...copied, mode: 'select' })
+  return editor.mode.name === 'view'
+    ? copied
+    : remove({ ...copied, mode: NORMAL })
 }
 
 // Adds an empty measure before the selected one, or after it.

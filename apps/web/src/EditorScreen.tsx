@@ -26,7 +26,7 @@ import {
   refuseWhileViewing,
   select,
   setEditing,
-  toggleEntry,
+  toggleNotes,
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
@@ -41,7 +41,6 @@ import {
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { getEditor, update, useEditor } from './store.ts'
-import type { TextKind } from './TextEntry.tsx'
 
 // Selects the first note of the next measure that wants a look, going
 // round from the end to the start.
@@ -101,7 +100,7 @@ export function EditorScreen(props: {
   const id = useEditor((editor) => editor.score.id)
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
-  const mode = useEditor((editor) => editor.mode)
+  const mode = useEditor((editor) => editor.mode.name)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
@@ -109,7 +108,6 @@ export function EditorScreen(props: {
     (editor) => editor.score.parts[partAtSelection(editor)],
   )
   const [palette, setPalette] = useState(false)
-  const [text, setText] = useState<TextKind>()
   const [playing, setPlaying] = useState(false)
   // The fingering panel starts open on a guitar score, where it shows
   // the neck. On a narrow screen it would take half the music's room, so
@@ -144,8 +142,6 @@ export function EditorScreen(props: {
       setPlaying(isPlaying())
     },
     openPalette: () => setPalette(true),
-    editLyrics: () => setText('lyrics'),
-    editChordSymbol: () => setText('chord'),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
     openOptions: () => {
       const options = document.getElementById('options')
@@ -191,7 +187,7 @@ export function EditorScreen(props: {
 
   function run(command: Command, answer = '') {
     // A command the mode doesn't offer says why it did nothing.
-    if (!isOffered(command, getEditor().mode)) {
+    if (!isOffered(command, getEditor().mode.name)) {
       update((editor) => refuseUnoffered(command, editor))
       return
     }
@@ -220,17 +216,17 @@ export function EditorScreen(props: {
         // Escape steps back: from writing notes to editing, and from
         // editing to viewing.
         update((editor) =>
-          editor.mode === 'entry'
-            ? toggleEntry(editor)
+          editor.mode.name === 'notes'
+            ? toggleNotes(editor)
             : setEditing(editor, false),
         )
         return
       }
-      const { mode } = getEditor()
+      const mode = getEditor().mode.name
       const command = commandFor(event, mode)
       // A key that would change the score says why it didn't, while
       // viewing.
-      if (!command && mode === 'view' && commandFor(event, 'select')) {
+      if (!command && mode === 'view' && commandFor(event, 'normal')) {
         update(refuseWhileViewing)
       }
       if (!command || command.ask) return
@@ -269,7 +265,7 @@ export function EditorScreen(props: {
       )}
       <div className="work">
         {source?.shown && <SourcePane source={source} />}
-        <ScoreSurface text={text} onTextDone={() => setText(undefined)} />
+        <ScoreSurface />
         {sidePanel && <SidePanel />}
       </div>
       {mode !== 'view' && <TouchBar run={run} />}

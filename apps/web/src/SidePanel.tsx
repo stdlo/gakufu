@@ -65,7 +65,7 @@ function noteAt(editor: Editor, guitar: Guitar, place: TabPosition): Note {
 export function SidePanel() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
-  const editing = useEditor((editor) => editor.mode !== 'view')
+  const editing = useEditor((editor) => editor.mode.name !== 'view')
   const [sounding, setSounding] = useState<NoteGroup[]>()
 
   useEffect(() => {

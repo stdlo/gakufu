@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { COMMANDS, isOffered, keysText, type Command } from './commands.ts'
-import type { Editor } from './editor.ts'
+import type { ModeName } from './editor.ts'
 import { useLeaving } from './leaving.ts'
 
 // When a command that is not offered now would be.
 function offeredWhen(command: Command): string {
   if (command.in === 'view') return 'while viewing'
-  if (command.in === 'entry') return 'in note entry'
+  if (command.in === 'notes') return 'in note entry'
   return 'while editing'
 }
 
@@ -19,7 +19,7 @@ function matches(command: Command, words: string[]): boolean {
 // says so, and choosing it explains instead of running. A command that
 // needs a value asks for it in the same box.
 export function Palette(props: {
-  mode: Editor['mode']
+  mode: ModeName
   onRun: (command: Command, answer: string) => void
   onClose: () => void
 }) {

@@ -1,14 +1,21 @@
 import { cursorAt, type EventRef } from '@gakufu/core'
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { select, selectMeasure, selected, type Editor } from './editor.ts'
+import {
+  select,
+  selectMeasure,
+  selected,
+  setVerse,
+  toNormal,
+  type Editor,
+} from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
-import { TextEntry, type TextKind } from './TextEntry.tsx'
+import { TextEntry } from './TextEntry.tsx'
 
 // A place on the screen, as a mouse or pointer event gives it.
 type Point = { clientX: number; clientY: number }
@@ -63,7 +70,7 @@ function drawOverlay(
     if (isHead) focus = mark
     marks.push(mark)
   }
-  if (editor.mode === 'entry') {
+  if (editor.mode.name === 'notes') {
     const box = view.cursorBox(editor.cursor)
     if (box) {
       focus = marker('cursor', box, 6)
@@ -79,7 +86,7 @@ function drawOverlay(
   if (reveal) focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-// The event a pointer is on: in entry mode the nearest one in the voice
+// The event a pointer is on: in Notes mode the nearest one in the voice
 // being written, and otherwise the nearest one in any voice.
 function refAt(hit: Hit, entryVoice: number | undefined): EventRef | undefined {
   const found = hit.events
@@ -94,10 +101,7 @@ function refAt(hit: Hit, entryVoice: number | undefined): EventRef | undefined {
   return { part, staff, measure, voice: found.voice, event: found.event }
 }
 
-export function ScoreSurface(props: {
-  text: TextKind | undefined
-  onTextDone: () => void
-}) {
+export function ScoreSurface() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
@@ -125,8 +129,6 @@ export function ScoreSurface(props: {
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
-  // The verse being typed, kept while the box moves from note to note.
-  const [verse, setVerse] = useState(1)
 
   useLayoutEffect(() => {
     const root = systems.current
@@ -157,9 +159,10 @@ export function ScoreSurface(props: {
   }, [score, width, look, selection, cursor, mode, source])
 
   useLayoutEffect(() => {
-    const at = props.text ? selection?.head : undefined
+    const isTyping = mode.name === 'lyrics' || mode.name === 'chords'
+    const at = isTyping ? selection?.head : undefined
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
-  }, [props.text, selection, score, width, look])
+  }, [mode, selection, score, width, look])
 
   // While the score plays, a line follows the sound across the staff.
   useEffect(() => {
@@ -193,7 +196,7 @@ export function ScoreSurface(props: {
   const contact = useRef<Contact>(undefined)
   const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
 
-  // Selects the note at a click or a tap, or in entry mode writes one.
+  // Selects the note at a click or a tap, or in Notes mode writes one.
   function press(event: React.MouseEvent) {
     // A lyric or chord symbol being typed is kept before the click moves
     // the selection away from its note.
@@ -203,7 +206,7 @@ export function ScoreSurface(props: {
     const hit = hitAt(event)
     if (!hit) return
     const editor = getEditor()
-    if (editor.mode === 'entry') {
+    if (editor.mode.name === 'notes') {
       const ref = refAt(hit, editor.cursor.voice)
       const { part, staff, measure } = hit
       const at = ref
@@ -220,7 +223,7 @@ export function ScoreSurface(props: {
   function pressTwice(event: React.MouseEvent) {
     const hit = hitAt(event)
     const ref = hit && refAt(hit, undefined)
-    if (!ref || getEditor().mode === 'entry') return
+    if (!ref || getEditor().mode.name === 'notes') return
     update((current) => selectMeasure(select(current, ref)))
   }
 
@@ -250,7 +253,7 @@ export function ScoreSurface(props: {
       time - last.time < DOUBLE_TAP_MS &&
       Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_REACH
     lastTap.current = { x, y, time }
-    if (isSecond && getEditor().mode !== 'entry') pressTwice(event)
+    if (isSecond && getEditor().mode.name !== 'notes') pressTwice(event)
     else press(event)
   }
 
@@ -262,7 +265,7 @@ export function ScoreSurface(props: {
   // A finger drawn sideways selects from the note it came down on to the
   // one it is over. Up and down, it scrolls the page.
   function onContactMove(event: React.PointerEvent, from: Contact) {
-    if (getEditor().mode === 'entry') return
+    if (getEditor().mode.name === 'notes') return
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
     if (!from.isSelecting) {
@@ -294,9 +297,9 @@ export function ScoreSurface(props: {
     const mark = ghost.current
     if (!mark) return
     const hit = hitAt(event)
-    // In entry mode, a ghost note shows where a click would put one.
+    // In Notes mode, a ghost note shows where a click would put one.
     const ref =
-      editor.mode === 'entry' && hit
+      editor.mode.name === 'notes' && hit
         ? refAt(hit, editor.cursor.voice)
         : undefined
     const box = ref && view.current?.eventBox(ref)
@@ -308,10 +311,11 @@ export function ScoreSurface(props: {
     }
     // Dragging with the button down selects a run of notes in the voice
     // the drag started in.
-    if (editor.mode !== 'entry' && event.buttons === 1) extendTo(hit)
+    if (editor.mode.name !== 'notes' && event.buttons === 1) extendTo(hit)
   }
 
   const head = selection?.head
+  const verse = mode.name === 'lyrics' ? mode.verse : 1
 
   return (
     <div className="sheet" ref={sheet}>
@@ -321,7 +325,7 @@ export function ScoreSurface(props: {
           {composer && <p>{composer}</p>}
         </header>
         <div
-          className={mode === 'entry' ? 'music entry' : 'music'}
+          className={mode.name === 'notes' ? 'music entry' : 'music'}
           onPointerDown={onPointerDown}
           onClick={onClick}
           onDoubleClick={onDoubleClick}
@@ -337,20 +341,19 @@ export function ScoreSurface(props: {
           <div className="overlay" ref={overlay} />
           <div className="ghost" ref={ghost} hidden />
           <div className="playhead" ref={playheadMark} hidden />
-          {props.text && head && textBox && (
-            <TextEntry
-              key={`${props.text}-${head.measure}-${head.voice}-${head.event}-${verse}`}
-              kind={props.text}
-              at={head}
-              box={textBox}
-              verse={verse}
-              onVerse={setVerse}
-              onDone={() => {
-                setVerse(1)
-                props.onTextDone()
-              }}
-            />
-          )}
+          {(mode.name === 'lyrics' || mode.name === 'chords') &&
+            head &&
+            textBox && (
+              <TextEntry
+                key={`${mode.name}-${head.measure}-${head.voice}-${head.event}-${verse}`}
+                kind={mode.name}
+                at={head}
+                box={textBox}
+                verse={verse}
+                onVerse={(next) => update((editor) => setVerse(editor, next))}
+                onDone={() => update(toNormal)}
+              />
+            )}
         </div>
         <PrintedScore score={score} look={look} />
       </div>

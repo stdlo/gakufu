@@ -33,17 +33,32 @@ type Snapshot = {
   cursor: Cursor
 }
 
+// What the keys do. It is one value, so the editor is never in two modes
+// at once, and what only one mode needs is held only while it is on.
+export type Mode =
+  // Nothing changes the score.
+  | { name: 'view' }
+  // Keys move, select, and change what is selected.
+  | { name: 'normal' }
+  // Notes typed go in at the cursor. While stacking, notes typed, clicked,
+  // or picked go into one chord until the cursor is moved on.
+  | { name: 'notes'; stacking: boolean }
+  // Words are typed under the selected note, in a verse.
+  | { name: 'lyrics'; verse: number }
+  // A chord symbol is typed over the selected note.
+  | { name: 'chords' }
+
+export type ModeName = Mode['name']
+
+const VIEW: Mode = { name: 'view' }
+export const NORMAL: Mode = { name: 'normal' }
+
 export type Editor = Snapshot & {
-  // In view mode nothing changes the score. In entry mode, notes typed
-  // go in at the cursor.
-  mode: 'view' | 'select' | 'entry'
+  mode: Mode
   // The length the next typed note gets.
   duration: Duration
   // The last pitch typed, which the next one is placed near.
   lastPitch: Pitch | undefined
-  // In chord entry, notes typed, clicked, or picked stack into one chord
-  // until the cursor is moved on.
-  chordEntry: boolean
   // The chord being stacked, and where writing it left the cursor. It is
   // the chord only while it is selected with the cursor still there.
   chord: { at: EventRef; after: Cursor } | undefined
@@ -81,12 +96,11 @@ export function openScore(score: Score): Editor {
   const first = firstEvent(score)
   return {
     score,
-    mode: hasNotes(score) ? 'view' : 'select',
+    mode: hasNotes(score) ? VIEW : NORMAL,
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     duration: { base: 'quarter', dots: 0 },
     lastPitch: undefined,
-    chordEntry: false,
     chord: undefined,
     clipboard: [],
     copiedFrom: undefined,
@@ -171,7 +185,7 @@ export function commit(
 ): Editor {
   const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
-  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
   const { score: old, selection, cursor } = editor
@@ -198,7 +212,7 @@ export function refuse(editor: Editor, notice: string): Editor {
 export function undo(editor: Editor): Editor {
   const snapshot = editor.past.at(-1)
   if (!snapshot) return editor
-  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
   return {
     ...editor,
@@ -211,7 +225,7 @@ export function undo(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   const snapshot = editor.future.at(-1)
   if (!snapshot) return editor
-  if (editor.mode === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
   const { score, selection, cursor } = editor
   return {
     ...editor,
@@ -223,9 +237,9 @@ export function redo(editor: Editor): Editor {
 
 // Goes between viewing and editing. The selection stays.
 export function setEditing(editor: Editor, editing: boolean): Editor {
-  if (!editing) return { ...editor, mode: 'view', notice: undefined }
-  return editor.mode === 'view'
-    ? { ...editor, mode: 'select', notice: undefined }
+  if (!editing) return { ...editor, mode: VIEW, notice: undefined }
+  return editor.mode.name === 'view'
+    ? { ...editor, mode: NORMAL, notice: undefined }
     : editor
 }
 
@@ -252,20 +266,25 @@ export function display(editor: Editor, show: (score: Score) => Score): Editor {
   }
 }
 
-// Entry mode starts at the selected event; leaving it keeps the
+// Leaves a mode for Normal. Viewing stays viewing.
+export function toNormal(editor: Editor): Editor {
+  return editor.mode.name === 'view' ? editor : { ...editor, mode: NORMAL }
+}
+
+// Notes mode starts at the selected event; leaving it keeps the
 // selection.
-export function toggleEntry(editor: Editor): Editor {
-  if (editor.mode === 'entry') return { ...editor, mode: 'select' }
+export function toggleNotes(editor: Editor): Editor {
+  if (editor.mode.name === 'notes') return toNormal(editor)
   const head = editor.selection?.head
   return {
     ...editor,
-    mode: 'entry',
+    mode: { name: 'notes', stacking: false },
     cursor: head ? cursorAt(editor.score, head) : editor.cursor,
     selection: single(head),
   }
 }
 
-// Moves to the event before or after. In entry mode the cursor moves
+// Moves to the event before or after. In Notes mode the cursor moves
 // with it, and can also wait after the last event of the voice.
 export function move(
   editor: Editor,
@@ -273,7 +292,7 @@ export function move(
   extend = false,
 ): Editor {
   const { score, selection, mode, cursor } = editor
-  if (mode === 'entry') {
+  if (mode.name === 'notes') {
     const at = eventAtCursor(score, cursor)
     if (direction === 'right') {
       // After a note is written it stays selected and the cursor waits
@@ -342,25 +361,48 @@ export function select(editor: Editor, ref: EventRef, extend = false): Editor {
 // Moves to a voice of the staff: its event at the cursor's place, or in
 // entry mode the same place in a voice that has nothing there yet.
 export function setVoice(editor: Editor, voice: number): Editor {
-  const { score, cursor, selection, mode } = editor
-  const from =
-    mode === 'entry' ? cursor : selection && cursorAt(score, selection.head)
+  const { score, cursor, selection } = editor
+  const isWriting = editor.mode.name === 'notes'
+  const from = isWriting ? cursor : selection && cursorAt(score, selection.head)
   if (!from) return editor
   const measure = staffMeasureAt(score, from)
   const starts = eventStarts(measure.voices[voice] ?? { events: [] })
   const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
   const { part, staff } = from
   if (event === -1) {
-    return mode === 'entry'
+    return isWriting
       ? { ...editor, cursor: { ...from, voice }, selection: undefined }
       : editor
   }
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
-// Turns chord entry on or off. The next note starts a chord.
-export function toggleChordEntry(editor: Editor): Editor {
-  return { ...editor, chordEntry: !editor.chordEntry, chord: undefined }
+// Turns stacking on or off in Notes mode. The next note starts a chord.
+export function toggleStacking(editor: Editor): Editor {
+  const { mode } = editor
+  if (mode.name !== 'notes') return editor
+  return {
+    ...editor,
+    mode: { name: 'notes', stacking: !mode.stacking },
+    chord: undefined,
+  }
+}
+
+// Starts typing the words under the selected note, in the first verse.
+export function enterLyrics(editor: Editor): Editor {
+  return { ...editor, mode: { name: 'lyrics', verse: 1 } }
+}
+
+// Goes to another verse of the words being typed.
+export function setVerse(editor: Editor, verse: number): Editor {
+  return editor.mode.name === 'lyrics'
+    ? { ...editor, mode: { name: 'lyrics', verse } }
+    : editor
+}
+
+// Starts typing the chord symbol over the selected note.
+export function enterChords(editor: Editor): Editor {
+  return { ...editor, mode: { name: 'chords' } }
 }
 
 // Selects the whole measure the selection is in, in its voice.
@@ -369,9 +411,9 @@ export function selectMeasure(editor: Editor): Editor {
   if (!head) return editor
   const last = voiceAt(editor.score, head).events.length - 1
   const first = select(editor, { ...head, event: 0 })
-  // Note entry writes at one place, so selecting more than that leaves it.
-  const mode = editor.mode === 'entry' ? 'select' : editor.mode
-  return { ...select(first, { ...head, event: last }, last > 0), mode }
+  // Notes mode writes at one place, so selecting more than that leaves it.
+  const selecting = editor.mode.name === 'notes' ? toNormal(first) : first
+  return select(selecting, { ...head, event: last }, last > 0)
 }
 
 // Moves to the first event of the measure before or after.
