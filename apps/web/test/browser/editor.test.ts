@@ -618,15 +618,64 @@ test("Export PDF in a score's menu prints the score with every line drawn", asyn
   await page.evaluate(() => {
     window.print = () => {
       window.dispatchEvent(new Event('beforeprint'))
-      const lines = document.querySelectorAll('.systems svg').length
-      document.title = `printed ${lines} lines`
+      const lines = document.querySelectorAll('.printed svg').length
+      document.body.dataset.printed = `${lines} lines`
     }
   })
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.getByRole('menuitem', { name: 'Export PDF' }).click()
-  await page.waitForFunction(() => document.title.startsWith('printed'))
-  assert.equal(await page.title(), 'printed 3 lines')
+  await page.locator('body[data-printed="4 lines"]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// The widths of the lines of music a page shows.
+function lineWidths(page: Page): Promise<number[]> {
+  return page
+    .locator('.page svg')
+    .evaluateAll((lines) =>
+      lines
+        .filter((line) => line.checkVisibility())
+        .map((line) => line.getBoundingClientRect().width),
+    )
+}
+
+test('a score is printed in the same lines from a narrow screen and a wide one', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // As wide as an A4 page between margins of 10 millimetres.
+  const paper = { width: 718, height: 1047 }
+  for (const width of [390, 1600]) {
+    await page.setViewportSize({ width, height: 844 })
+    // Safari on a phone says it is done printing before it lays the page
+    // out for paper.
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('afterprint'))
+    })
+    await page.emulateMedia({ media: 'print' })
+    await page.setViewportSize(paper)
+    assert.deepEqual(await lineWidths(page), [700, 700, 700, 700])
+    await page.emulateMedia({ media: 'screen' })
+  }
+  // Paper with less room between its margins has the same lines, smaller.
+  await page.emulateMedia({ media: 'print' })
+  await page.setViewportSize({ width: 560, height: 800 })
+  assert.deepEqual(await lineWidths(page), [560, 560, 560, 560])
+  assert.deepEqual(errors, [])
+})
+
+test('a browser that does not print when asked is said to have not', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.clock.install()
+  // An app opened from an iPhone's Home Screen may do nothing here.
+  await page.evaluate(() => {
+    window.print = () => undefined
+  })
+  await page.keyboard.press('Control+p')
+  await page.clock.runFor(3000)
+  await page.getByText(/^The browser did not print\./).waitFor()
   assert.deepEqual(errors, [])
 })
 

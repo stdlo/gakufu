@@ -97,15 +97,16 @@ async function drawingOf(path: string): Promise<DrawnSystem[]> {
     .locator('input[type=file]')
     .setInputFiles(fileURLToPath(new URL(path, FIXTURES)))
   await page.locator('.systems svg').first().waitFor()
-  // Systems off the screen are drawn only when they are needed.
+  // The copy for paper has every system; the one on the screen has only
+  // those near it.
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
-  const systems = page.locator('.systems .system')
+  const systems = page.locator('.printed .system')
   assert.equal(
-    await page.locator('.systems svg').count(),
+    await page.locator('.printed svg').count(),
     await systems.count(),
   )
   const drawing: DrawnSystem[] = []
-  for (const svg of await page.locator('.systems svg').all()) {
+  for (const svg of await page.locator('.printed svg').all()) {
     drawing.push(await svg.evaluate(readSystem))
   }
   await context.close()

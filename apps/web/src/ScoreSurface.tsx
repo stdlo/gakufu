@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { select, selectMeasure, selected, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isPlaying, playhead } from './playback.ts'
-import { takePrintRequest } from './print.ts'
+import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
 import { getSource, unsureMeasures, useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -15,10 +15,6 @@ type Point = { clientX: number; clientY: number }
 
 // A finger on the score, from when it comes down.
 type Touch = { x: number; y: number; isSelecting: boolean }
-
-// The narrowest a line is printed, in CSS pixels: what an A4 page has
-// between its margins.
-const PAPER_WIDTH = 700
 
 // How far, in CSS pixels, a finger goes sideways before it is selecting
 // notes and not tapping one.
@@ -148,31 +144,6 @@ export function ScoreSurface(props: {
   useLayoutEffect(() => {
     if (width > 0) view.current?.update(score, width, look)
   }, [score, width, look])
-
-  // Every line is drawn for printing, and on a screen narrower than paper
-  // the lines are made as long as paper is wide.
-  useEffect(() => {
-    const layOut = (lineWidth: number) => {
-      if (width > 0) view.current?.update(score, lineWidth, look)
-    }
-    const beforePrint = () => {
-      layOut(Math.max(width, PAPER_WIDTH))
-      view.current?.drawAll()
-    }
-    const afterPrint = () => layOut(width)
-    window.addEventListener('beforeprint', beforePrint)
-    window.addEventListener('afterprint', afterPrint)
-    return () => {
-      window.removeEventListener('beforeprint', beforePrint)
-      window.removeEventListener('afterprint', afterPrint)
-    }
-  }, [score, width, look])
-
-  // A score opened by the library's "Export PDF" is printed once it has
-  // been laid out, which is when there is something to print.
-  useEffect(() => {
-    if (width > 0 && takePrintRequest(score.id)) window.print()
-  }, [width, score.id])
 
   useLayoutEffect(() => {
     if (width > 0 && view.current && overlay.current) {
@@ -361,6 +332,7 @@ export function ScoreSurface(props: {
             />
           )}
         </div>
+        <PrintedScore score={score} look={look} />
       </div>
     </div>
   )

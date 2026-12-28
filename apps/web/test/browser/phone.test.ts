@@ -423,20 +423,3 @@ test('words are typed under the last note of a line without the page sliding', a
   await page.getByText('joy', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
 })
-
-test('a score printed from a phone fills the width of the paper, and then the screen again', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  const widths = () =>
-    page
-      .locator('.systems svg')
-      .evaluateAll((lines) =>
-        lines.map((line) => Number(line.getAttribute('width'))),
-      )
-  const onScreen = await widths()
-  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
-  assert.deepEqual(await widths(), [700, 700, 700, 700])
-  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
-  assert.equal((await widths())[0], onScreen[0])
-  assert.deepEqual(errors, [])
-})

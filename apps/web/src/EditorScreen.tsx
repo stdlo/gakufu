@@ -30,6 +30,7 @@ import {
 } from './editor.ts'
 import { Palette } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
+import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
@@ -97,6 +98,7 @@ export function EditorScreen(props: {
   report: ImportReport | undefined
   onReportClosed: () => void
 }) {
+  const id = useEditor((editor) => editor.score.id)
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode)
@@ -118,10 +120,16 @@ export function EditorScreen(props: {
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
+  const print = usePrint()
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
   }, [title])
+
+  // A score opened by the library's "Export PDF" is printed at once.
+  useEffect(() => {
+    if (takePrintRequest(id)) print()
+  }, [id, print])
 
   // The play button shows what the player is doing, which also changes
   // when the score reaches its end.
@@ -144,7 +152,7 @@ export function EditorScreen(props: {
       options?.showPopover()
       options?.querySelector('input')?.focus()
     },
-    print: () => window.print(),
+    print,
     goToProblem,
     passMeasure: () => {
       const { score, selection } = getEditor()
