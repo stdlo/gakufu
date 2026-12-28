@@ -7,27 +7,13 @@ import {
   type Score,
 } from '@gakufu/core'
 import { useState } from 'react'
-import {
-  changeScore,
-  deleteScore,
-  loadScore,
-  type Change,
-  type Stored,
-} from './db.ts'
+import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
 import { download, fileName } from './download.ts'
 import { INSTRUMENT_REFUSALS, INSTRUMENTS, rangeNotice } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
 
 const GONE = 'It is no longer in the library.'
-
-// The score as it is stored now, which another tab may have changed
-// since the library was read.
-async function fresh(id: string): Promise<Score> {
-  const stored = await loadScore(id)
-  if (!stored) throw new Error(GONE)
-  return stored.score
-}
 
 function withInstrument(score: Score, instrument: Instrument): Score {
   const changed = setInstrument(score, 0, instrument)
@@ -49,14 +35,17 @@ export function ScoreRow(props: {
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
 
-  function run(work: () => Promise<void>) {
+  // The work starts at once, within the press that asked for it.
+  async function run(work: () => void | Promise<void>) {
     setNote(undefined)
-    work().catch((error: unknown) =>
+    try {
+      await work()
+    } catch (error) {
       setNote({
         text: error instanceof Error ? error.message : String(error),
         isProblem: true,
-      }),
-    )
+      })
+    }
   }
 
   async function changeTo(instrument: Instrument) {
@@ -99,42 +88,35 @@ export function ScoreRow(props: {
     {
       label: 'Save a copy',
       run: () =>
-        run(async () => {
-          const now = await fresh(id)
+        run(() =>
           download(
-            `${fileName(now.title)}.gakufu`,
-            scoreToFile(now),
+            `${fileName(title)}.gakufu`,
+            scoreToFile(score),
             'application/json',
-          )
-        }),
+          ),
+        ),
     },
     {
       label: 'Export MusicXML',
       run: () =>
-        run(async () => {
-          const now = await fresh(id)
+        run(() =>
           download(
-            `${fileName(now.title)}.musicxml`,
-            exportMusicXml(now),
+            `${fileName(title)}.musicxml`,
+            exportMusicXml(score),
             'application/xml',
-          )
-        }),
+          ),
+        ),
     },
     {
       label: 'Export MIDI',
       run: () =>
-        run(async () => {
-          const now = await fresh(id)
-          download(`${fileName(now.title)}.mid`, exportMidi(now), 'audio/midi')
-        }),
+        run(() =>
+          download(`${fileName(title)}.mid`, exportMidi(score), 'audio/midi'),
+        ),
     },
     {
       label: 'Export PDF',
-      run: () =>
-        run(async () => {
-          await fresh(id)
-          printWhenOpen(id)
-        }),
+      run: () => printWhenOpen(id),
     },
     {
       label: 'Delete',
@@ -159,7 +141,15 @@ export function ScoreRow(props: {
           {new Date(stored.updated).toLocaleDateString()}
         </span>
       </a>
-      <Menu label={`More for ${title}`} items={items} />
+      <Menu
+        label={`More for ${title}`}
+        items={items}
+        // Another tab may have changed the score since the library was read.
+        // It is read again here and not at an export, since a phone may
+        // refuse a file that is not saved within the tap that asks for it.
+        // When it can't be read, the menu is for the score as the row has it.
+        onOpen={() => void onChanged().catch(() => undefined)}
+      />
       {note && (
         <p
           className={note.isProblem ? 'row-note problem' : 'row-note'}

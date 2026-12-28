@@ -14,7 +14,11 @@ export type MenuItem = {
 // the keyboard while it is open: the arrow keys go from item to item,
 // and Escape, a choice, a press elsewhere, or the focus leaving closes
 // it.
-export function Menu(props: { label: string; items: MenuItem[] }) {
+export function Menu(props: {
+  label: string
+  items: MenuItem[]
+  onOpen: () => void
+}) {
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState<string>()
   const box = useRef<HTMLDivElement>(null)
@@ -25,7 +29,12 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
     box.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
   }, [open])
 
-  useLeaving(box, open, close)
+  useLeaving(box, open, close, closeToTrigger)
+
+  function openMenu() {
+    setOpen(true)
+    props.onOpen()
+  }
 
   function close() {
     setOpen(false)
@@ -47,10 +56,6 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape' && open) {
-      event.stopPropagation()
-      return closeToTrigger()
-    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const items = [...event.currentTarget.querySelectorAll('[role=menuitem]')]
@@ -68,7 +73,7 @@ export function Menu(props: { label: string; items: MenuItem[] }) {
         title="More"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : openMenu())}
       >
         <Icon name="more" />
       </button>

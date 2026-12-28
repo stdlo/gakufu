@@ -526,6 +526,21 @@ test("a score's menu in the library changes its instrument, and deletes it when 
   assert.deepEqual(errors, [])
 })
 
+test("a score's menu is for the score as another tab left it", async () => {
+  const { page, errors } = await openApp()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await other.getByRole('menuitem', { name: 'Change to piano' }).click()
+  await other.getByText('piano · 8 measures').waitFor()
+
+  await page.getByText('guitar · 8 measures').waitFor()
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Change to guitar' }).waitFor()
+  await page.getByText('piano · 8 measures').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a whole measure selected with M is fingered note by note for guitar and recorder', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

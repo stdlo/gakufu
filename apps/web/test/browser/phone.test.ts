@@ -275,16 +275,17 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   assert.deepEqual(errors, [])
 })
 
-test("every export in a score's menu saves its file, which can still be read afterwards", async () => {
+test("every export in a score's menu saves its file within the tap, and the file outlasts the next one", async () => {
   const { page, errors } = await openApp()
-  // Safari reads the file only after its question is answered, so its
-  // address has to outlast the tap.
+  // Safari may refuse a file saved after the tap, and reads one only once
+  // its question is answered.
   await page.evaluate(() => {
-    const create = URL.createObjectURL.bind(URL)
-    URL.createObjectURL = (file) => {
-      const address = create(file)
-      document.body.dataset.address = address
-      return address
+    const saved: string[] = []
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function save() {
+      saved.push(`${window.event?.type} ${this.href}`)
+      document.body.dataset.saved = saved.join('\n')
+      click.call(this)
     }
   })
   for (const [item, name] of [
@@ -298,12 +299,45 @@ test("every export in a score's menu saves its file, which can still be read aft
       page.getByRole('menuitem', { name: item }).tap(),
     ])
     assert.equal(download.suggestedFilename(), name)
-    const size = await page.evaluate(async () => {
-      const file = await fetch(document.body.dataset.address ?? '')
-      return (await file.blob()).size
-    })
-    assert.ok(size > 0)
   }
+  const saved = await page.evaluate(() =>
+    Promise.all(
+      (document.body.dataset.saved ?? '').split('\n').map(async (line) => {
+        const [during, address = ''] = line.split(' ')
+        const text = await (await fetch(address)).text()
+        return { during, starts: text.trimStart().slice(0, 5) }
+      }),
+    ),
+  )
+  assert.deepEqual(saved, [
+    { during: 'click', starts: '{"for' },
+    { during: 'click', starts: '<?xml' },
+    { during: 'click', starts: 'MThd\0' },
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('Escape closes a menu and the command list when nothing has the focus', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'More for Ode to Joy')
+  // Safari leaves it so after a tap on a button.
+  const loseFocus = () =>
+    page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
+      }
+    })
+  await loseFocus()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('menu').count(), 0)
+
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Commands')
+  await loseFocus()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
+  // It closes the list and no more: the score is still being edited.
+  await page.getByRole('toolbar', { name: 'Editing' }).waitFor()
   assert.deepEqual(errors, [])
 })
 

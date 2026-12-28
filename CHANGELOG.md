@@ -67,7 +67,7 @@
 - On a phone, a finger or a pen scrolls the score without writing notes on it, two fingers zoom it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - A tablet, which may have a keyboard, shows the keys of the commands. A phone does not.
-- On a phone, a score's menu and the command list stay open until something is chosen, and exported files can be saved.
+- On a phone, a score's menu and the command list stay open until something is chosen, Escape closes them wherever the focus is, and exported files can be saved.
 - A score is printed in the same lines from a phone as from a wide screen, as wide as the paper, and the app says when the browser did not print.
 - Lyrics go on to the next note at a space or a hyphen with a phone's keyboard too.
 - Options and Transpose have a Close button, and a button that was just clicked or tapped shows whether it is on.

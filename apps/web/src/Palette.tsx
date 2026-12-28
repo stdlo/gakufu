@@ -30,7 +30,7 @@ export function Palette(props: {
   const input = useRef<HTMLInputElement>(null)
   const { onClose } = props
 
-  useLeaving(box, true, onClose)
+  useLeaving(box, true, onClose, onClose)
 
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   // Every command is listed in every mode, with its keys, so the list is
@@ -54,8 +54,7 @@ export function Palette(props: {
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Escape') onClose()
-    else if (event.key === 'Enter') run(asking ?? chosen)
+    if (event.key === 'Enter') run(asking ?? chosen)
     else if (event.key === 'ArrowDown') {
       event.preventDefault()
       setIndex(Math.min(index + 1, found.length - 1))
