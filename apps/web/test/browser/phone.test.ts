@@ -275,7 +275,7 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   assert.deepEqual(errors, [])
 })
 
-test("every export in a score's menu saves its file within the tap, and the file outlasts the next one", async () => {
+test("every export in a score's menu saves its file within the tap, and the file outlasts the next two", async () => {
   const { page, errors } = await openApp()
   // Safari may refuse a file saved after the tap, and reads one only once
   // its question is answered.
@@ -314,6 +314,23 @@ test("every export in a score's menu saves its file within the tap, and the file
     { during: 'click', starts: '<?xml' },
     { during: 'click', starts: 'MThd\0' },
   ])
+  // With one more, the oldest is no longer held in memory.
+  await press(page, 'More for Ode to Joy')
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: 'Save a copy' }).tap(),
+  ])
+  const held = await page.evaluate(() =>
+    Promise.all(
+      (document.body.dataset.saved ?? '').split('\n').map((line) =>
+        fetch(line.split(' ')[1] ?? '').then(
+          () => true,
+          () => false,
+        ),
+      ),
+    ),
+  )
+  assert.deepEqual(held, [false, true, true, true])
   assert.deepEqual(errors, [])
 })
 

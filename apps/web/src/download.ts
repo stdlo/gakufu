@@ -3,9 +3,15 @@ export function fileName(title: string): string {
   return title.trim() || 'Untitled'
 }
 
-// Hands the browser a file to save. The file's address is never given up:
-// Safari on a phone asks before it saves and reads the file after the
-// answer, which may take any time. The browser frees it with the page.
+// How many of the files handed over last can still be read. Safari on a phone
+// asks before it saves and may read the file only after the answer, and no
+// browser tells the page when it has read one, so there is no moment at which
+// a file's address is surely done with. One is given up once this many have
+// come after it, and the page holds no more than these in memory.
+const KEPT = 3
+const addresses: string[] = []
+
+// Hands the browser a file to save.
 export function download(
   name: string,
   content: string | Uint8Array<ArrayBuffer>,
@@ -15,4 +21,8 @@ export function download(
   link.href = URL.createObjectURL(new Blob([content], { type }))
   link.download = name
   link.click()
+  addresses.push(link.href)
+  for (const old of addresses.splice(0, addresses.length - KEPT)) {
+    URL.revokeObjectURL(old)
+  }
 }
