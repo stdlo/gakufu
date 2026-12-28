@@ -109,6 +109,9 @@ export function hasChordInBrackets(
   )
 }
 
+// A bar line, single or double, or one that makes a repeat.
+export const BAR_LINE = /:?\|[|:.]*/
+
 const REMARK = /(?<!\S)\([^()]*\)/g
 const TOKEN = /:?\|[|:.]*|\[?[^\s|[\]]+\]?/g
 

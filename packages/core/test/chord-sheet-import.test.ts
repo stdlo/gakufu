@@ -68,6 +68,8 @@ function reported(text: string): string[] {
 
 const GUESS =
   'Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess: a measure for each chord, with its words spread evenly over it: changed 1 in 1'
+const BARS_KEPT =
+  'Measures and rhythm: a chord sheet has no note lengths, so its words are spread evenly over each measure. Its bar lines are kept, and a line without them has a guess at measures, one for each chord: changed 1 in 1'
 const NO_MELODY =
   'Melody: a chord sheet has none, so rests stand where it would be: changed 1 in 1'
 const NO_TIME = 'Time signature: the text gives none, so 4/4: changed 1 in 1'
@@ -318,7 +320,7 @@ describe('lines of chords with no words', () => {
     const { score } = read(GREENSLEEVES)
     assert.deepEqual(score.measures[0]?.key, { fifths: 0, mode: 'minor' })
     assert.deepEqual(reported(GREENSLEEVES), [
-      GUESS,
+      BARS_KEPT,
       NO_MELODY,
       'Section name "Intro": dropped 1 in 1',
       'Repeat counts, such as "x2": the music is written once: dropped 1 in 1',
@@ -336,6 +338,79 @@ describe('lines of chords with no words', () => {
     assert.deepEqual(reported(sheet).slice(4), [
       'Repeat signs: dropped 2 in 1',
       '"%" signs, written out as the measure before: changed 1 in 1',
+    ])
+  })
+})
+
+describe('bar lines', () => {
+  test('over words say which of them each measure has', () => {
+    assert.deepEqual(
+      written('| G      | C   D  | Am |\nOh my love come back to me'),
+      [
+        '2 [G] Oh | 2 my | 4 love',
+        '4 [C] come | 4 [D] back',
+        '4 [Am] to | 4 me',
+      ],
+    )
+  })
+
+  test('over fewer words leave measures with none', () => {
+    const sheet = [
+      '| Am            | C          | Am      |',
+      'Shady Grove, my little love',
+    ]
+    assert.deepEqual(written(sheet.join('\n')), [
+      '2 [Am] Shady | 2 Grove, | 4 my',
+      '4 [C] little | 4 love',
+      '8 [Am]',
+    ])
+  })
+
+  test('with words before the first give those a measure of their own', () => {
+    const sheet = [
+      '        | G        | C',
+      'Oh when the saints go marching in',
+    ]
+    assert.deepEqual(written(sheet.join('\n')), [
+      '4 Oh | 4 when',
+      '4 [G] the | 4 saints',
+      '2 [C] go | 2 marching | 4 in',
+    ])
+  })
+
+  test('hold more words than eighth notes in one measure', () => {
+    assert.deepEqual(written('| G |\na b c d e f g h i | C'), [
+      '0.5 [G] a | 0.5 b | 0.5 c | 0.5 d | 0.5 e | 0.5 f | 0.5 g | 0.5 h | 0.5 i | 0.5 C | 1 | 2',
+    ])
+  })
+
+  test('with only beats or nothing between them are a measure on which the chord goes on', () => {
+    assert.deepEqual(
+      written('| G / / / | / / / / | C |    | D |\n| . . . . | Am | |'),
+      ['8 [G]', '8', '8 [C]', '8', '8 [D]', '8', '8 [Am]'],
+    )
+  })
+
+  test('with a "%" over words have the chords of the measure before', () => {
+    const sheet = '| G   D   | %       |\nOh my love come back'
+    assert.deepEqual(written(sheet), [
+      '2 [G] Oh | 2 my | 4 [D] love',
+      '4 [G] come | 4 [D] back',
+    ])
+    assert.deepEqual(reported(sheet), [
+      BARS_KEPT,
+      NO_MELODY,
+      NO_TIME,
+      NO_KEY,
+      '"%" signs, written out as the measure before: changed 1 in 1',
+    ])
+  })
+
+  test('among words with chords in brackets are kept and not sung', () => {
+    assert.deepEqual(written('| [G]Oh my | [C]love | and [D]so |'), [
+      '4 [G] Oh | 4 my',
+      '8 [C] love',
+      '4 and | 4 [D] so',
     ])
   })
 })

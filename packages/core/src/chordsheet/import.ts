@@ -12,17 +12,25 @@ import {
   type ImportReport,
   type Reporter,
 } from '../musicxml/report.ts'
-import { chordsAbove } from '../tab/chordLine.ts'
+import { BAR_LINE, chordsAbove } from '../tab/chordLine.ts'
 import { plainLines, TabError } from '../tab/systems.ts'
 import { readFacts, reportDirective, sectionOf, type Facts } from './facts.ts'
 import { readLine } from './lines.ts'
 import {
   eventsOf,
+  measuresInBars,
+  measuresOfBar,
   measuresOfChords,
   measuresOfLine,
   type SheetMeasure,
 } from './measures.ts'
-import { slotsInline, slotsOfWords, slotsUnder, type Slot } from './slots.ts'
+import {
+  slotsInline,
+  slotsOfWords,
+  slotsUnder,
+  syllablesIn,
+  type Slot,
+} from './slots.ts'
 
 // The notes of the chord with this name, as semitones above C, or undefined
 // for a name that is no chord's.
@@ -36,6 +44,8 @@ const MOST_MEASURES = 10_000
 type Sheet = {
   facts: Facts
   measures: SheetMeasure[]
+  // Whether some of the measures are the text's own.
+  hasBars: boolean
   // What the score has no place for, by the measure it was written at.
   details: Reporter
 }
@@ -64,6 +74,7 @@ function readSheet(text: string, chordTones: ChordTones): Sheet {
   const facts = readFacts(lines, heading, details)
   const time = facts.time ?? COMMON_TIME
   const measures: SheetMeasure[] = []
+  let hasBars = false
   const add = (more: SheetMeasure[]) => {
     for (const measure of more) measures.push(measure)
   }
@@ -87,11 +98,20 @@ function readSheet(text: string, chordTones: ChordTones): Sheet {
     } else if (line.kind === 'words') {
       if (index >= heading) addLine(slotsOfWords(line.text))
     } else if (line.kind === 'inline') {
-      const { slots, notes } = slotsInline(line.text, isChordName)
-      if (notes > 0) {
-        details.dropped('Notes in brackets that are not chord names', at, notes)
+      const pieces = line.text.split(BAR_LINE)
+      for (const piece of pieces) {
+        const { slots, notes } = slotsInline(piece, isChordName)
+        if (notes > 0) {
+          details.dropped(
+            'Notes in brackets that are not chord names',
+            at,
+            notes,
+          )
+        }
+        if (pieces.length > 1) add(measuresOfBar(slots, time))
+        else addLine(slots)
       }
-      addLine(slots)
+      if (pieces.length > 1) hasBars = true
     } else if (line.chords) {
       const { repeatSigns, strays, marks } = line.chords
       if (repeatSigns > 0) details.dropped('Repeat signs', at, repeatSigns)
@@ -102,21 +122,26 @@ function readSheet(text: string, chordTones: ChordTones): Sheet {
           strays,
         )
       }
-      const under = lines[index + 1]
-      if (under?.kind === 'words' && !under.section) {
-        addLine(slotsUnder(chordsAbove(line.chords), under.text))
+      const again = marks.filter(({ kind }) => kind === 'again').length
+      if (again > 0) {
+        details.changed(
+          '"%" signs, written out as the measure before',
+          at,
+          again,
+        )
+      }
+      const next = lines[index + 1]
+      const under = next?.kind === 'words' && !next.section ? next : undefined
+      const before = measures.at(-1)
+      if (marks.some(({ kind }) => kind === 'bar')) {
+        hasBars = true
+        add(measuresInBars(marks, under?.text ?? '', time, before))
+      } else if (under) {
+        addLine(slotsUnder(chordsAbove(line.chords), syllablesIn(under.text)))
+      } else add(measuresOfChords(marks, before))
+      if (under) {
         repeatCounts += under.repeatCounts
         index += 1
-      } else {
-        const alone = measuresOfChords(marks, time, measures.at(-1))
-        if (alone.again > 0) {
-          details.changed(
-            '"%" signs, written out as the measure before',
-            at,
-            alone.again,
-          )
-        }
-        add(alone.measures)
       }
     }
     if (repeatCounts > 0) {
@@ -127,7 +152,7 @@ function readSheet(text: string, chordTones: ChordTones): Sheet {
       )
     }
   }
-  return { facts, measures, details }
+  return { facts, measures, hasBars, details }
 }
 
 function chordsOf(measures: SheetMeasure[]): string[] {
@@ -158,7 +183,7 @@ export function importChordSheet(
       'There is no text here. Paste a tab, or words with chords over them.',
     )
   }
-  const { facts, measures, details } = readSheet(text, chordTones)
+  const { facts, measures, hasBars, details } = readSheet(text, chordTones)
   const chords = chordsOf(measures)
   if (chords.length === 0) {
     throw new TabError(
@@ -178,9 +203,14 @@ export function importChordSheet(
     facts.key ?? likelyKey(chords.flatMap((name) => chordTones(name) ?? []))
   const reporter = createReporter()
   reporter.changed(
-    'Measures and rhythm: a chord sheet has no bar lines and no note ' +
-      'lengths, so both are a guess: a measure for each chord, with its ' +
-      'words spread evenly over it',
+    hasBars
+      ? 'Measures and rhythm: a chord sheet has no note lengths, so its ' +
+          'words are spread evenly over each measure. Its bar lines are ' +
+          'kept, and a line without them has a guess at measures, one for ' +
+          'each chord'
+      : 'Measures and rhythm: a chord sheet has no bar lines and no note ' +
+          'lengths, so both are a guess: a measure for each chord, with its ' +
+          'words spread evenly over it',
     0,
   )
   reporter.changed(

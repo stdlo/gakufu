@@ -18,10 +18,12 @@ function syllablesOf(word: string): Above<Syllable>[] {
   }))
 }
 
-// The syllables of a line, each from its column to the column it ends
-// before.
-function syllablesIn(line: string): (Above<Syllable> & { end: number })[] {
-  return [...line.matchAll(/\S+/g)].flatMap(({ 0: word, index }) =>
+// A syllable from its column to the column it ends before.
+type Placed = Above<Syllable> & { end: number }
+
+// The syllables of a line of words. A bar line among them is not sung.
+export function syllablesIn(line: string): Placed[] {
+  return [...line.matchAll(/[^\s|]+/g)].flatMap(({ 0: word, index }) =>
     syllablesOf(word).map(({ column, value }, at, all) => ({
       column: index + column,
       end: index + (all[at + 1]?.column ?? word.length),
@@ -34,14 +36,17 @@ export function slotsOfWords(line: string): Slot[] {
   return syllablesIn(line).map(({ value }) => ({ syllable: value }))
 }
 
-// Chords written over a line of words: each goes on the syllable its
+// Chords written over some words: each goes on the syllable its
 // column stands over, or on the next one when it stands over a space. A
 // second chord over one syllable, and a chord past the last word, has a
 // place of its own.
-export function slotsUnder(chords: Above<string>[], words: string): Slot[] {
+export function slotsUnder(
+  chords: Above<string>[],
+  syllables: Placed[],
+): Slot[] {
   const slots: Slot[] = []
   let next = 0
-  for (const { value: syllable, end } of syllablesIn(words)) {
+  for (const { value: syllable, end } of syllables) {
     const first = next
     for (let chord = chords[next]; chord && chord.column < end;) {
       slots.push(
