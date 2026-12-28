@@ -20,12 +20,9 @@ import {
   move,
   moveMeasure,
   moveStaff,
-  redo,
   setVoice,
-  undo,
-  type Editor,
-  type ModeName,
-} from './editor.ts'
+} from './selection.ts'
+import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { selectAll } from './measures.ts'
 import {
   paste,

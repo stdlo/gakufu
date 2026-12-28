@@ -16,11 +16,11 @@ import {
   hasEvent,
   here,
   refuse,
-  select,
   selectedMeasures,
   selectedSpan,
   type Editor,
 } from './editor.ts'
+import { select } from './selection.ts'
 
 // Enters the mode with the measure the selection is in selected on its
 // staff.

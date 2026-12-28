@@ -1,6 +1,6 @@
 import type { EventRef, Score } from '@gakufu/core'
 import { useEffect, useRef } from 'react'
-import { select } from './editor.ts'
+import { select } from './selection.ts'
 import { unsureMeasures, type OpenSource } from './source.ts'
 import { update, useEditor } from './store.ts'
 

@@ -13,14 +13,12 @@ import {
   isPrinted,
   EVENT_PLACE,
   sameEvent,
-  select,
-  selectMeasure,
   selected,
   selectedMeasures,
-  setVerse,
-  toNormal,
   type Editor,
 } from './editor.ts'
+import { setVerse, toNormal } from './modes.ts'
+import { select, selectMeasure } from './selection.ts'
 import { placeNote } from './entry.ts'
 import {
   fingerPlace,

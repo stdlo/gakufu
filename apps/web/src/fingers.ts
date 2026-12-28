@@ -21,7 +21,8 @@ import {
   type Score,
   type Side,
 } from '@gakufu/core'
-import { commit, here, refuse, select, single, type Editor } from './editor.ts'
+import { commit, here, refuse, single, type Editor } from './editor.ts'
+import { select } from './selection.ts'
 import { keyInWords } from './keyNames.ts'
 
 // What each instrument's notes take, said when a key is not one of them.

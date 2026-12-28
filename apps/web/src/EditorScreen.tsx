@@ -22,7 +22,8 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { commit, partAtSelection, refuse, select } from './editor.ts'
+import { commit, partAtSelection, refuse } from './editor.ts'
+import { select } from './selection.ts'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keyInWords } from './keyNames.ts'

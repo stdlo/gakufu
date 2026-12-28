@@ -1,8 +1,8 @@
-// What the editor holds besides the score, and how the selection and the
-// cursor move through it. Every change is a function from one editor
-// state to the next, so it runs under Node's test runner without a
-// browser. Typing is in `entry.ts`, and changes to what is already
-// written in `changes.ts`.
+// What the editor holds besides the score. Every change is a function from
+// one editor state to the next, so it runs under Node's test runner without
+// a browser. Moving the selection and the cursor is in `selection.ts`,
+// typing in `entry.ts`, and changes to what is already written in
+// `changes.ts`.
 
 import {
   cursorAt,
@@ -15,7 +15,6 @@ import {
   partAt,
   previousEvent,
   staffMeasureAt,
-  voiceAt,
   type Cursor,
   type Duration,
   type Event,
@@ -83,8 +82,8 @@ export const MODE_WORD: Record<ModeName, string> = {
   measures: 'Measures',
 }
 
-const VIEW: Mode = { name: 'view' }
-const NORMAL: Mode = { name: 'normal' }
+export const VIEW: Mode = { name: 'view' }
+export const NORMAL: Mode = { name: 'normal' }
 
 // Copied events that follow one another in a voice, and the staff and the
 // voice they were in.
@@ -204,7 +203,7 @@ export function isPrinted(score: Score, ref: EventRef): boolean {
 
 // The event at a place, or where that is not printed, the next one of its
 // voice that is, or else the last before it.
-function printedAt(score: Score, ref: EventRef): EventRef | undefined {
+export function printedAt(score: Score, ref: EventRef): EventRef | undefined {
   for (const step of [nextEvent, previousEvent]) {
     let at: EventRef | undefined = ref
     while (at && !isPrinted(score, at)) at = step(score, at)
@@ -362,16 +361,6 @@ export function redo(editor: Editor): Editor {
   })
 }
 
-// Goes between viewing and editing. The selection stays.
-export function setEditing(editor: Editor, editing: boolean): Editor {
-  if (!editing) {
-    return { ...withSelection(editor), mode: VIEW, notice: undefined }
-  }
-  return editor.mode.name === 'view'
-    ? { ...editor, mode: NORMAL, notice: undefined }
-    : editor
-}
-
 // The part the selection is in, or the cursor's when nothing is selected.
 export function partAtSelection(editor: Editor): number {
   return editor.selection?.head.part ?? editor.cursor.part
@@ -395,76 +384,6 @@ export function display(editor: Editor, show: (score: Score) => Score): Editor {
   }
 }
 
-// Leaves a mode for Normal. Viewing stays viewing.
-export function toNormal(editor: Editor): Editor {
-  return editor.mode.name === 'view'
-    ? editor
-    : { ...withSelection(editor), mode: NORMAL }
-}
-
-// Notes mode starts at the selected event; leaving it keeps the
-// selection.
-export function toggleNotes(editor: Editor): Editor {
-  if (editor.mode.name === 'notes') return toNormal(editor)
-  const head = editor.selection?.head
-  return {
-    ...editor,
-    mode: { name: 'notes', stacking: false },
-    cursor: head ? cursorAt(editor.score, head) : editor.cursor,
-    selection: single(head),
-  }
-}
-
-// Moves to the event before or after. In Notes mode the cursor moves
-// with it, and can also wait after the last event of the voice.
-export function move(
-  editor: Editor,
-  direction: 'left' | 'right',
-  extend = false,
-): Editor {
-  const { score, selection, mode, cursor } = editor
-  if (mode.name === 'notes') {
-    const at = eventAtCursor(score, cursor)
-    if (direction === 'right') {
-      // After a note is written it stays selected and the cursor waits
-      // past it. Going on first selects what is at the cursor, so a beat
-      // is skipped only by going on again.
-      // There is nothing to select in time that is not printed.
-      const isAtCursor =
-        at &&
-        (!isPrinted(score, at) || (selection && sameEvent(selection.head, at)))
-      if (!isAtCursor) return { ...editor, selection: single(at) }
-      const after = nextEvent(score, at)
-      const end = eventStarts(voiceAt(score, at)).at(-1) ?? 0
-      return after
-        ? atCursor(editor, after)
-        : { ...editor, cursor: { ...cursor, tick: end }, selection: undefined }
-    }
-    const before = at ? previousEvent(score, at) : lastEventOf(score, cursor)
-    if (!before) return editor
-    return atCursor(editor, before)
-  }
-  if (!selection) return { ...editor, selection: single(firstEvent(score)) }
-  const step = direction === 'left' ? previousEvent : nextEvent
-  let head = step(score, selection.head)
-  while (head && !isPrinted(score, head)) head = step(score, head)
-  if (!head) return editor
-  return {
-    ...editor,
-    selection: extend ? { anchor: selection.anchor, head } : single(head),
-  }
-}
-
-// The writing cursor at an event of its voice, which is selected when it is
-// printed.
-export function atCursor(editor: Editor, ref: EventRef): Editor {
-  return {
-    ...editor,
-    cursor: cursorAt(editor.score, ref),
-    selection: isPrinted(editor.score, ref) ? single(ref) : undefined,
-  }
-}
-
 // The last event at or before the end of the cursor's measure.
 export function lastEventOf(
   score: Score,
@@ -473,169 +392,6 @@ export function lastEventOf(
   const { part, staff, measure, voice } = cursor
   const event = staffMeasureAt(score, cursor).voices[voice]?.events.length ?? 0
   return previousEvent(score, { part, staff, measure, voice, event })
-}
-
-// The selection from its anchor to an event: undefined when the two are in
-// different voices, but for whole measures, which are from one to the other
-// on their staff whatever the voices.
-function extended(editor: Editor, ref: EventRef): Selection | undefined {
-  const { mode, selection } = editor
-  const anchor = selection?.anchor
-  const isOnEveryStaff = mode.name === 'measures' && mode.staves === 'part'
-  if (anchor?.part !== ref.part) return undefined
-  if (anchor.staff !== ref.staff && !isOnEveryStaff) return undefined
-  if (anchor.staff === ref.staff && anchor.voice === ref.voice) {
-    return { anchor, head: ref }
-  }
-  if (mode.name !== 'measures') return undefined
-  const inFirstVoice = { voice: 0, event: 0 }
-  return {
-    anchor: { ...anchor, staff: ref.staff, ...inFirstVoice },
-    head: { ...ref, ...inFirstVoice },
-  }
-}
-
-// What selecting on to another staff says. In Measures mode one more M takes
-// both.
-function oneStaff(mode: Mode): string {
-  const presses = mode.name === 'measures' ? 'M' : 'M twice'
-  return `A selection stays on one staff: press ${presses} for both.`
-}
-
-// Selects an event, as a click does; with `extend`, selects from the
-// current selection's anchor to it when both are in one voice, and says when
-// they are on two staves of a part. Where the event is not printed, the one
-// that is next to it is selected.
-export function select(
-  editor: Editor,
-  place: EventRef,
-  extend = false,
-): Editor {
-  const ref = hasEvent(editor.score, place)
-    ? printedAt(editor.score, place)
-    : undefined
-  if (!ref) return editor
-  const selection = extend ? extended(editor, ref) : undefined
-  const anchor = editor.selection?.anchor
-  const isOtherStaff =
-    extend && anchor?.part === ref.part && anchor.staff !== ref.staff
-  return {
-    ...editor,
-    ...(isOtherStaff && !selection && { notice: oneStaff(editor.mode) }),
-    selection: selection ?? single(ref),
-    cursor: cursorAt(editor.score, ref),
-    // The next typed note is placed near the one selected, or near the
-    // middle of its staff when a rest is.
-    lastPitch: eventAt(editor.score, ref).notes.at(-1),
-  }
-}
-
-// Moves to a voice of the staff: its event at the cursor's place, or in
-// Notes mode the same place in a voice that has nothing there yet.
-export function setVoice(editor: Editor, voice: number): Editor {
-  const { score, cursor, selection } = editor
-  const isWriting = editor.mode.name === 'notes'
-  const from = isWriting ? cursor : selection && cursorAt(score, selection.head)
-  if (!from) return editor
-  const measure = staffMeasureAt(score, from)
-  const starts = eventStarts(measure.voices[voice] ?? { events: [] })
-  const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
-  const { part, staff } = from
-  if (isWriting && event !== -1) {
-    const ref = { part, staff, measure: from.measure, voice, event }
-    if (!isPrinted(score, ref)) return atCursor(editor, ref)
-  }
-  if (event === -1) {
-    return isWriting
-      ? { ...editor, cursor: { ...from, voice }, selection: undefined }
-      : editor
-  }
-  return select(editor, { part, staff, measure: from.measure, voice, event })
-}
-
-// Turns stacking on or off in Notes mode. The next note starts a chord.
-export function toggleStacking(editor: Editor): Editor {
-  const { mode } = editor
-  if (mode.name !== 'notes') return editor
-  return {
-    ...editor,
-    mode: { name: 'notes', stacking: !mode.stacking },
-    chord: undefined,
-  }
-}
-
-// Starts typing the words under the selected note, in the first verse.
-export function enterLyrics(editor: Editor): Editor {
-  return { ...withSelection(editor), mode: { name: 'lyrics', verse: 1 } }
-}
-
-// Goes to another verse of the words being typed.
-export function setVerse(editor: Editor, verse: number): Editor {
-  return editor.mode.name === 'lyrics'
-    ? { ...editor, mode: { name: 'lyrics', verse } }
-    : editor
-}
-
-// Starts typing the chord symbol over the selected note.
-export function enterChords(editor: Editor): Editor {
-  return { ...withSelection(editor), mode: { name: 'chords' } }
-}
-
-// Selects the whole measure the selection is in, in its voice.
-export function selectMeasure(editor: Editor): Editor {
-  const head = here(editor)
-  if (!head) return editor
-  const last = voiceAt(editor.score, head).events.length - 1
-  const first = select(editor, { ...head, event: 0 })
-  return select(first, { ...head, event: last }, last > 0)
-}
-
-// Moves to the first event of the measure before or after; with `extend`,
-// selects from the current selection's anchor to it.
-export function moveMeasure(
-  editor: Editor,
-  by: 1 | -1,
-  extend = false,
-): Editor {
-  const head = here(editor)
-  if (!head) return editor
-  return goToMeasure(editor, head.measure + by, extend)
-}
-
-// Moves to the first event of a measure, on the staff and in the voice the
-// selection is in. Whole measures are gone to whatever voices they have.
-export function goToMeasure(
-  editor: Editor,
-  measure: number,
-  extend = false,
-): Editor {
-  const head = here(editor)
-  if (!head) return editor
-  const target = [head.voice, ...(editor.mode.name === 'measures' ? [0] : [])]
-    .map((voice) => ({ ...head, measure, voice, event: 0 }))
-    .find((ref) => hasEvent(editor.score, ref))
-  return target ? select(editor, target, extend) : editor
-}
-
-// Moves to the staff above or below, to what is on the same beat there.
-export function moveStaff(editor: Editor, by: 1 | -1): Editor {
-  const head = here(editor)
-  if (!head) return editor
-  const { score } = editor
-  const staves = score.parts.flatMap((part, partIndex) =>
-    part.staves.map((_, staff) => ({ part: partIndex, staff })),
-  )
-  const index = staves.findIndex(
-    (slot) => slot.part === head.part && slot.staff === head.staff,
-  )
-  const slot = staves[index + by]
-  if (!slot) return editor
-  const there = { ...head, ...slot, voice: 0 }
-  const { tick } = cursorAt(score, head)
-  const event = eventStarts(voiceAt(score, there)).findLastIndex(
-    (start, at, starts) => start <= tick && at < starts.length - 1,
-  )
-  return select(editor, { ...there, event: Math.max(0, event) })
 }
 
 // The printed event of a voice at a tick of its measure, or the last before

@@ -10,14 +10,13 @@ import { TEXT_BOXES, type Command } from './command.ts'
 import {
   enterChords,
   enterLyrics,
-  moveMeasure,
-  selectMeasure,
   setEditing,
   toggleNotes,
   toggleStacking,
   toNormal,
-  type Editor,
-} from './editor.ts'
+} from './modes.ts'
+import { type Editor } from './editor.ts'
+import { moveMeasure, selectMeasure } from './selection.ts'
 import { typeLetter, typeRest } from './entry.ts'
 import {
   enterFingers,

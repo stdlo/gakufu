@@ -50,7 +50,6 @@ import {
 } from '@gakufu/core'
 import {
   apply,
-  atCursor,
   commit,
   display,
   EVENT_PLACE,
@@ -66,6 +65,7 @@ import {
   type Editor,
   partAtSelection,
 } from './editor.ts'
+import { atCursor } from './selection.ts'
 import { FINGERS_OF } from './fingers.ts'
 import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
 import { removeRests } from './restChanges.ts'

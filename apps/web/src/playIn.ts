@@ -10,7 +10,8 @@ import {
   type TakeGrid,
 } from '@gakufu/core'
 import { audioOutput } from '@gakufu/playback'
-import { refuseWhileViewing, toggleNotes } from './editor.ts'
+import { refuseWhileViewing } from './editor.ts'
+import { toggleNotes } from './modes.ts'
 import { playNote } from './entry.ts'
 import { forgetDelays, hasMicrophone, openMicrophone } from './microphone.ts'
 import {

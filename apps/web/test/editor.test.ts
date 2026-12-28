@@ -41,28 +41,32 @@ import {
 import {
   apply,
   display,
-  move,
-  moveMeasure,
-  moveStaff,
   openScore,
   redo,
   refuse,
-  select,
   selected,
   selectedMeasures,
-  selectMeasure,
-  setEditing,
   single,
-  setVoice,
-  toggleStacking,
-  toggleNotes,
-  toNormal,
   undo,
   MODE_WORD,
   VIEW_ONLY,
   type Editor,
   type ModeName,
 } from '../src/editor.ts'
+import {
+  setEditing,
+  toggleStacking,
+  toggleNotes,
+  toNormal,
+} from '../src/modes.ts'
+import {
+  move,
+  moveMeasure,
+  moveStaff,
+  select,
+  selectMeasure,
+  setVoice,
+} from '../src/selection.ts'
 import {
   insertNotes,
   paste,

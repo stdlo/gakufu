@@ -9,7 +9,8 @@ import {
 import type { Box } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import type { BoxAction } from './command.ts'
-import { apply, select, type Editor } from './editor.ts'
+import { apply, type Editor } from './editor.ts'
+import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
 import { getEditor, update, useEditor } from './store.ts'
 
