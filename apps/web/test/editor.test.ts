@@ -928,6 +928,43 @@ test('the slur key joins the first and last notes of the selection', () => {
   assert.equal(eventAt(editor.score, eventOf(0, 2)).slurEnd, true)
 })
 
+test('a slur or a tie with no note to go to is refused in words', () => {
+  // G, A, and a rest.
+  const editor = keyed(blank(), 'n', 'g', 'a', 'Escape')
+  const refusals = [
+    [select(editor, eventOf(0, 1)), 's', 'A slur needs a note after this one.'],
+    [select(editor, eventOf(0, 2)), 's', 'A rest has no slur.'],
+    [
+      select(select(editor, eventOf(0, 1)), eventOf(0, 2), true),
+      's',
+      'A slur here needs two notes in one voice.',
+    ],
+    [
+      select(editor, eventOf(0, 0)),
+      't',
+      'A tie joins two notes of the same pitch.',
+    ],
+    [
+      keyed(select(editor, eventOf(0, 2)), 'n'),
+      't',
+      'A tie joins two notes of the same pitch.',
+    ],
+  ] as const
+  for (const [at, key, notice] of refusals) {
+    const refused = keyed(at, key)
+    assert.equal(refused.notice, notice)
+    assert.equal(refused.score, editor.score)
+  }
+})
+
+test('a slur over a run that ends in rests ends on its last note', () => {
+  const editor = keyed(blank(), 'n', 'g', 'a', 'Escape')
+  const run = select(select(editor, eventOf(0, 0)), eventOf(0, 2), true)
+  const slurred = keyed(run, 's')
+  assert.equal(eventAt(slurred.score, eventOf(0, 1)).slurEnd, true)
+  assert.equal(eventAt(slurred.score, eventOf(0, 2)).slurEnd, undefined)
+})
+
 test('cut leaves rests behind and keeps the notes for pasting', () => {
   let editor = toggleNotes(type(toggleNotes(blank()), 'G', 'A'))
   editor = cut(select(select(editor, eventOf(0, 0)), eventOf(0, 1), true))

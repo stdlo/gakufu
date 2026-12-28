@@ -240,25 +240,31 @@ function isAlone(refs: EventRef[]): boolean {
 // leaves them.
 export function slur(editor: Editor): Editor {
   const voices = selectedByVoice(editor)
+  const hasNotes = (ref: EventRef) =>
+    eventAt(editor.score, ref).notes.length > 0
   if (editor.mode.name === 'measures' && voices.every(isAlone)) {
     return refuse(editor, 'A slur here needs two notes in one voice.')
   }
   const [only] = voices
   const first = only?.[0]
   if (only && first && isAlone(only)) {
+    if (!hasNotes(first)) return refuse(editor, 'A rest has no slur.')
     const next = nextEvent(editor.score, first)
-    return next
+    // A saved score may have a slur that ends on a rest, to be taken off.
+    const isEnd = next && eventAt(editor.score, next).slurEnd === true
+    return next && (hasNotes(next) || isEnd)
       ? commit(editor, toggleSlur(editor.score, first, next), {})
-      : editor
+      : refuse(editor, 'A slur needs a note after this one.')
   }
+  // A slur starts and ends on a note, whatever rests are selected round it.
   const score = voices.reduce((slurred, refs) => {
-    const from = refs[0]
-    const to = refs.at(-1)
-    return from && to && !isAlone(refs)
-      ? toggleSlur(slurred, from, to)
-      : slurred
+    const from = refs.find(hasNotes)
+    const to = refs.findLast(hasNotes)
+    return from && to && from !== to ? toggleSlur(slurred, from, to) : slurred
   }, editor.score)
-  return commit(editor, score, {})
+  return score === editor.score
+    ? refuse(editor, 'A slur here needs two notes in one voice.')
+    : commit(editor, score, {})
 }
 
 // Turns the selection into rests. In Notes mode it takes back the event

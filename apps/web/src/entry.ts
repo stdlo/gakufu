@@ -396,11 +396,11 @@ export function tie(editor: Editor): Editor {
   // A note cut by a barline is one note: its tie is its last piece's.
   const head = tiedChain(editor.score, selectedHead).at(-1) ?? selectedHead
   const tied = toggleTie(editor.score, head)
-  if (tied !== editor.score || editor.mode.name !== 'notes') {
-    return commit(editor, tied, {})
-  }
+  if (tied !== editor.score) return commit(editor, tied, {})
   const source = eventAt(editor.score, head)
-  if (source.notes.length === 0) return editor
+  if (editor.mode.name !== 'notes' || source.notes.length === 0) {
+    return refuse(editor, 'A tie joins two notes of the same pitch.')
+  }
   const start = cursorAt(editor.score, head)
   const after = { ...start, tick: start.tick + durationTicks(source.duration) }
   const notes = source.notes.map(({ step, alter, octave }) => ({

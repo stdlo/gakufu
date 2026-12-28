@@ -112,3 +112,4 @@
 - When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost.
 - No key reaches the score while the command list or the typed line is open, where Tab let the next one through.
 - The two sample scores are given once: a library emptied since stays empty, and says how to start a score.
+- A slur or a tie with no note to go to is refused with why, where it drew a curve into the air or did nothing.
