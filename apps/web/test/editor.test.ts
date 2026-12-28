@@ -1146,7 +1146,7 @@ test('a key press the score refuses says why, and the next change clears it', ()
   let editor = toggleTriplet(setBase(toggleNotes(blank()), 'eighth'))
   editor = type(editor, 'G')
   editor = type(setBase(editor, 'half'), 'A')
-  assert.equal(editor.notice, "That length doesn't fit here.")
+  assert.equal(editor.notice, 'That length doesn’t fit here.')
   editor = type(setBase(editor, 'eighth'), 'A')
   assert.equal(editor.notice, undefined)
 })
@@ -2362,7 +2362,7 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
   for (const [key, shown] of [
     ['1', '1'],
     ['-', '-'],
-    ['Backspace', '⌫'],
+    ['Backspace', 'Backspace'],
   ] as const) {
     const refused = keyed(editor, key)
     assert.equal(refused.score, editor.score)
@@ -2490,7 +2490,7 @@ test('a key too many after the last note writes over nothing and says so', () =>
   assert.equal(more.score, done.score)
   assert.equal(
     more.notice,
-    'The last note is done. ⌫ removes its fingers, to give it others.',
+    'The last note is done. Backspace removes its fingers, to give it others.',
   )
   const again = keyed(more, 'Backspace', '3')
   assert.deepEqual(fingersIn(again), ['1', '2', '3', '4', '3'])
@@ -2652,7 +2652,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('pedal', piano()), {
-    says: '“pedal” is not one of them. The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be. “pedal” is none of these.',
   })
 })
 

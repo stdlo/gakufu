@@ -91,5 +91,5 @@ export function readLine(text: string, editor: Editor): Line {
       says: `After “${kind}” comes one of ${valuesOf(kind).join(', ')}.`,
     }
   }
-  return { says: `“${kind}” is not one of them. ${TAKES}` }
+  return { says: `${TAKES} “${kind}” is none of these.` }
 }

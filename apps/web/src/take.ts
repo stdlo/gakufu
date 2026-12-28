@@ -11,7 +11,7 @@ import {
 import { commit, refuse, selectedSpan, type Editor } from './editor.ts'
 import { attempt } from './entry.ts'
 
-const DOES_NOT_FIT = "The take doesn't fit over what is written there."
+const DOES_NOT_FIT = 'The take doesn’t fit over what is written there.'
 
 // The measure a take is written from, and its staff and voice: the
 // cursor's in Notes mode, and otherwise the first of those selected.

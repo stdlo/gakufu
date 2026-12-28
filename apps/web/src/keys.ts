@@ -6,7 +6,7 @@ import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, VIEW_ONLY, type ModeName } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
-import { keyName } from './keyNames.ts'
+import { keyInWords, keyName } from './keyNames.ts'
 import {
   commandOn,
   isOffered,
@@ -110,16 +110,16 @@ export function unboundNotice(
   // A key that is a finger elsewhere is told which fingers this staff has.
   if (where.mode === 'fingers' && isFingerKey(key)) {
     return (
-      `${keyName(key)} does nothing in Fingers here. ` +
+      `${keyInWords(key)} does nothing in Fingers here. ` +
       FINGERS_OF[where.instrument]
     )
   }
   const when = elsewhere && offeredWhen(elsewhere)
   if (when) {
-    return `Not in ${mode}: ${keyName(key)} is “${elsewhere.title}” ${when}.`
+    return `Not in ${mode}: ${keyInWords(key)} is “${elsewhere.title}” ${when}.`
   }
   const isCharacter = /^(Shift\+)?.$/.test(key)
-  return isCharacter ? `${keyName(key)} does nothing in ${mode}.` : undefined
+  return isCharacter ? `${keyInWords(key)} does nothing in ${mode}.` : undefined
 }
 
 // Whether a key is a finger on some instrument's staff: a digit, or a

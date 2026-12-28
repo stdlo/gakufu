@@ -71,7 +71,7 @@ export function PasteTab(props: {
         for each string, with the frets on them; a chord sheet has its chord
         names on a line over the words, or in brackets among them. A text may
         have both. Neither says how long anything lasts, so the rhythm, and a
-        chord sheet's measures, will be a guess for you to put right.
+        chord sheet’s measures, will be a guess for you to put right.
       </p>
       <label className="field">
         <span>Tab or chord sheet</span>

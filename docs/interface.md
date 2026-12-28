@@ -51,11 +51,12 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Messages
 
 - What happened, then what to do, in one or two sentences, each with a full stop. After a colon comes a small letter.
-- The words on a button, a command's name, and what is typed are in “curly” quotes.
+- The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
 - A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, and Escape clears it.
 - What means that work is not kept is a bar across the page with the button that keeps it.
 - Nothing asks “Really?”. What was taken away can be put back.
 - An edit that can change nothing says why.
+- What names what can be done instead names it first, and what was wrong after it.
 
 ## Motion
 
@@ -66,7 +67,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
-- Tempo is the score's, in beats a minute. Speed is the playback's.
+- Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. Speed is the playback's.
 - Commands on the button, and the command list in a sentence.
 - Make a score, for every form that ends in one.
 - Export for MusicXML, MIDI, and PDF, Print for paper, and Save a copy for a Gakufu file.
@@ -74,5 +75,5 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Delete for a score or a measure, and remove for a mark.
 - An instrument has a capital as a choice or a heading, and none in a sentence.
 - A distance is a semitone, a tone, or an octave where it has a name.
-- A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac.
+- A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
 - Build, for which version is running, in Options, where it is looked up. The round label in the library says Pressing for the same thing, as a record's label does, and nothing else does.

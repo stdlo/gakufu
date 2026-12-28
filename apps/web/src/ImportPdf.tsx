@@ -36,7 +36,7 @@ export function ImportPdf(props: {
     <div className="import-pdf">
       <p>
         Your own computer turns the PDF into a score, with a script that runs
-        Audiveris, a free program that reads printed music. The PDF isn't sent
+        Audiveris, a free program that reads printed music. The PDF isn’t sent
         anywhere.
       </p>
       <ol>
@@ -209,7 +209,7 @@ function ServiceImport(props: {
         }}
       >
         <p>
-          If you run Gakufu's import service, enter its address and its token.
+          If you run Gakufu’s import service, enter its address and its token.
         </p>
         <label className="field">
           <span>Address</span>

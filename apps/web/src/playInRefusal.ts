@@ -4,8 +4,8 @@
 export class PlayInRefused extends Error {}
 
 export const NO_MIDI =
-  "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
-  "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
+  'This browser has no Web MIDI, so it can’t hear a MIDI instrument. ' +
+  'Chrome and Edge have it, and Firefox on a computer; Safari doesn’t. ' +
   'The microphone works here.'
 export const NO_INSTRUMENT = 'No MIDI instrument is connected.'
 export const ANOTHER_INSTRUMENT =
@@ -15,14 +15,14 @@ export const INSTRUMENT_GONE =
   'The MIDI instrument was disconnected, which ended playing in. What you ' +
   'played is kept.'
 export const IN_USE =
-  "The MIDI instrument can't be opened: another program may be using it. " +
+  'The MIDI instrument can’t be opened: another program may be using it. ' +
   'Close that program, then press Start again.'
-export const NO_MICROPHONE = "This browser can't open a microphone."
+export const NO_MICROPHONE = 'This browser can’t open a microphone.'
 export const MICROPHONE_GONE =
   'The microphone was disconnected, which ended playing in. What you ' +
   'played is kept.'
 export const NOT_HEARD =
-  "The microphone didn't hear the clicks, as with headphones on, so the " +
+  'The microphone didn’t hear the clicks, as with headphones on, so the ' +
   'notes are timed by how late the browser says its own sound is.'
 
 export function notHeard(names: string[]): string {
@@ -33,7 +33,7 @@ export function notHeard(names: string[]): string {
 }
 
 const NOT_ALLOWED =
-  "The browser didn't allow it. Allow it for this site in the browser's " +
+  'The browser didn’t allow it. Allow it for this site in the browser’s ' +
   'settings, then press Start again.'
 
 // What each of the browser's own refusals means.
@@ -42,12 +42,12 @@ const REASONS: Record<string, string> = {
   NotAllowedError: NOT_ALLOWED,
   SecurityError: NOT_ALLOWED,
   NotReadableError:
-    "The microphone can't be opened: another program may be using it. " +
+    'The microphone can’t be opened: another program may be using it. ' +
     'Close that program, then press Start again.',
 }
 
 const OTHER_REASON =
-  "The browser couldn't open it. Reload the page, then press Start again."
+  'The browser couldn’t open it. Reload the page, then press Start again.'
 
 // The message for an error that stopped playing in from starting. One that
 // is neither ours nor the browser's refusal is a fault, and is thrown on.

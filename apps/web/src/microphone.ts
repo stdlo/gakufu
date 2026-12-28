@@ -10,7 +10,7 @@ import captureUrl from './capture.worklet.js?url&no-inline'
 import { PlayInRefused } from './playInRefusal.ts'
 
 const NOT_LOADED =
-  "The part of the app that hears the microphone didn't load. Reload the " +
+  'The part of the app that hears the microphone didn’t load. Reload the ' +
   'page, then press Start again.'
 
 // Samples, with the audio clock's time at the first of them.

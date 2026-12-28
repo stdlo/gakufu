@@ -44,7 +44,7 @@ function spell(position: number, midi: number): Pitch {
     const alter = midi - midiNumber({ ...natural, alter: 0 })
     if (isAlter(alter)) return { ...natural, alter }
   }
-  throw new RangeError(`MIDI note ${midi} can't be written near ${position}`)
+  throw new RangeError(`MIDI note ${midi} can’t be written near ${position}`)
 }
 
 // The pitch a MIDI note is written as in a key: the key's own note for

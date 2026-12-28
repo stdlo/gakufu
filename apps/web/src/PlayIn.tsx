@@ -1,4 +1,11 @@
-import { TAKE_GRIDS, tempoAt, type TakeGrid } from '@gakufu/core'
+import {
+  measureMetaAt,
+  quartersIn,
+  TAKE_GRIDS,
+  tempoAt,
+  tempoBeatOf,
+  type TakeGrid,
+} from '@gakufu/core'
 import { useState } from 'react'
 import {
   findInstruments,
@@ -6,6 +13,7 @@ import {
   MICROPHONE,
   startPlayIn,
   stopPlayIn,
+  TAKING,
   type PlayInChoices,
 } from './playIn.ts'
 import { usePlayIn } from './playInState.ts'
@@ -25,8 +33,8 @@ const STATUS: Record<string, string> = {
   measuring:
     'Measuring how late the microphone hears the speakers: four clicks.',
   counting: 'Counting in…',
-  playing: 'Playing in. Stop, or Esc, ends the take.',
-  steps: 'Each key writes a note. Stop, or Esc, ends it.',
+  playing: TAKING,
+  steps: 'Each key writes a note. Press Stop, or Esc, to end.',
 }
 
 const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
@@ -34,6 +42,7 @@ const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+// In quarter notes a minute, as a take's tempo is.
 const SLOWEST = 30
 const FASTEST = 240
 
@@ -74,6 +83,12 @@ export function PlayIn() {
   const scoreTempo = useEditor((editor) =>
     tempoAt(editor.score, takeStart(editor).measure),
   )
+  // A tempo is shown and typed in the beat of the measure.
+  const beat = useEditor((editor) =>
+    quartersIn(
+      tempoBeatOf(measureMetaAt(editor.score, takeStart(editor).measure)),
+    ),
+  )
   const isPiano = useEditor(
     (editor) =>
       editor.score.parts[takeStart(editor).part]?.instrument === 'piano',
@@ -103,7 +118,7 @@ export function PlayIn() {
   const inTime = isMicrophone || way === 'time'
 
   function start() {
-    const chosen = Number(tempo) || scoreTempo
+    const chosen = Number(tempo) * beat || scoreTempo
     void startPlayIn({
       source,
       way,
@@ -172,13 +187,13 @@ export function PlayIn() {
         )}
         <div className="form" hidden={!inTime}>
           <label className="field">
-            <span>Tempo, in quarter notes a minute</span>
+            <span>Tempo, in beats a minute</span>
             <input
               type="number"
               inputMode="numeric"
-              min={SLOWEST}
-              max={FASTEST}
-              value={tempo ?? scoreTempo}
+              min={Math.ceil(SLOWEST / beat)}
+              max={Math.floor(FASTEST / beat)}
+              value={tempo ?? Math.round((scoreTempo / beat) * 100) / 100}
               onChange={(event) => setTempo(event.target.value)}
               // Left empty, it is the score's again.
               onBlur={() => setTempo(tempo || undefined)}

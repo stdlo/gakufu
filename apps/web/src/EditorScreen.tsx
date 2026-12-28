@@ -17,12 +17,13 @@ import {
   commandFor,
   isOffered,
   keyOf,
-  keysText,
+  keysOf,
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
 import { partAtSelection, refuse, select } from './editor.ts'
 import { ImportedChanges } from './ImportedChanges.tsx'
+import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { Palette, type Listed } from './Palette.tsx'
@@ -200,7 +201,7 @@ export function EditorScreen(props: {
     // What a lyric or chord box does at a key is done by the box, at the
     // key: there is nothing to run from a list or a button.
     if (!edit && !act) {
-      const keys = keysText(command)
+      const keys = keysOf(command).map(keyInWords).join(' or ')
       const notice = `“${command.title}” is a key of the text box: ${keys}.`
       update((editor) => refuse(editor, notice))
       return

@@ -1604,7 +1604,7 @@ test('sound that never starts is told of, but not when it was paused meanwhile',
   const { page, errors, play } = await playWith(() => {
     AudioContext.prototype.resume = () => new Promise(() => undefined)
   })
-  const reason = page.getByText("the browser couldn't start it")
+  const reason = page.getByText('the browser couldn’t start it')
   await reason.waitFor()
   await play.waitFor()
   await page.keyboard.press('Space')
@@ -1624,7 +1624,7 @@ test('a browser with no sound output says so', async () => {
       }
     }
   })
-  await page.getByText("the browser couldn't start it").waitFor()
+  await page.getByText('the browser couldn’t start it').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -2336,7 +2336,7 @@ test('a take played to the click on a MIDI instrument is written into its measur
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Take')
   await openPlayIn(page)
-  await page.getByLabel('Quarter notes a minute').fill('120')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
   await page.waitForFunction(() => window.standIn.clicks.length >= 4)
@@ -2393,9 +2393,9 @@ test('a MIDI instrument that is unplugged ends the take, with what was played ke
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Pulled')
   await openPlayIn(page)
-  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Playing in. Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
   // The first beat's key is still down when the cable is pulled.
   await page.evaluate(({ on, g5 }) => {
     const { clicks, send, unplug } = window.standIn
@@ -2417,9 +2417,9 @@ test('of several MIDI instruments, only the one played or the last one ends the 
     window.standIn.plug('Spare One')
     window.standIn.plug('Spare Two')
   })
-  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Playing in. Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
   await page.evaluate(({ on, off, g5, a5 }) => {
     const { clicks, send, unplug } = window.standIn
     const downbeat = (clicks[0]?.time ?? 0) + 1
@@ -2431,7 +2431,13 @@ test('of several MIDI instruments, only the one played or the last one ends the 
   }, KEYS)
   // The notes played so far are written four times a second.
   await page.waitForTimeout(400)
-  assert.equal(await page.getByText('Playing in. Stop').isVisible(), true)
+  assert.equal(
+    await page
+      .getByRole('dialog')
+      .getByText('Playing in: press Stop')
+      .isVisible(),
+    true,
+  )
   await page.evaluate(() => window.standIn.unplug())
   await page.getByText('The MIDI instrument was disconnected').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
@@ -2461,7 +2467,7 @@ test('a MIDI instrument another program holds is told of, and the others are hea
   // Chosen by itself, there is nothing to hear.
   await page.getByLabel('From').selectOption('Taken Keys')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText("The MIDI instrument can't be opened").waitFor()
+  await page.getByText('The MIDI instrument can’t be opened').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.deepEqual(errors, [])
 })
@@ -2517,12 +2523,14 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await page.getByRole('button', { name: 'Fingering' }).click()
   await page.getByLabel('Look up a chord').fill('C')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Playing in. Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
   await page
     .getByRole('button', { name: /^Insert C/ })
     .first()
     .click()
-  const reason = page.getByText('Playing in: press Stop, or Esc')
+  const reason = page
+    .locator('.status')
+    .getByText('Playing in: press Stop, or Esc')
   await reason.waitFor()
   // The notes played so far are written again four times a second.
   await page.waitForTimeout(900)
@@ -2591,7 +2599,7 @@ test('the tempo box can be emptied and typed in, and left empty takes the score�
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Tempo')
   await openPlayIn(page)
-  const box = page.getByLabel('Quarter notes a minute')
+  const box = page.getByLabel('Tempo, in beats a minute')
   assert.equal(await box.inputValue(), '120')
   await box.focus()
   for (let key = 0; key < 3; key += 1) await page.keyboard.press('Delete')
@@ -2604,6 +2612,14 @@ test('the tempo box can be emptied and typed in, and left empty takes the score�
   await page.keyboard.press('Backspace')
   await page.keyboard.press('Tab')
   assert.equal(await box.inputValue(), '120')
+
+  // In 6/8 the same tempo is fewer beats, each a dotted quarter.
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press(':')
+  await page.keyboard.type('time 6/8')
+  await page.keyboard.press('Enter')
+  await openPlayIn(page)
+  assert.equal(await box.inputValue(), '80')
   assert.deepEqual(errors, [])
 })
 
@@ -2615,7 +2631,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
   await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
   await openPlayIn(page)
-  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   const oneStaff = page.getByLabel('This staff only')
   assert.equal(await oneStaff.isChecked(), true)
   // C3 and C5 together on the first beat, and what each staff then has.
@@ -2624,7 +2640,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
       window.standIn.clicks = []
     })
     await page.getByRole('button', { name: 'Start' }).click()
-    await page.getByText('Playing in. Stop').waitFor()
+    await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
     await page.evaluate(({ on, off }) => {
       const { clicks, send } = window.standIn
       const downbeat = (clicks[0]?.time ?? 0) + 1
@@ -2686,8 +2702,8 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
   await page.getByRole('button', { name: 'Start' }).click()
   await page
     .getByText(
-      "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
-        "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
+      'This browser has no Web MIDI, so it can’t hear a MIDI instrument. ' +
+        'Chrome and Edge have it, and Firefox on a computer; Safari doesn’t. ' +
         'The microphone works here.',
     )
     .waitFor()
@@ -2957,7 +2973,7 @@ test('a microphone that is unplugged ends the take and says so', async () => {
 })
 
 for (const [name, message] of [
-  ['NotAllowedError', "The browser didn't allow it."],
+  ['NotAllowedError', 'The browser didn’t allow it.'],
   ['NotReadableError', 'another program may be using it'],
   ['NotFoundError', 'No microphone was found.'],
 ] as const) {
@@ -2985,7 +3001,7 @@ test('a part of the app that fails to load is told as that, and the microphone i
     window.standIn.allow()
   })
   await startFromMicrophone(page)
-  await page.getByText("hears the microphone didn't load").waitFor()
+  await page.getByText('hears the microphone didn’t load').waitFor()
   assert.equal(
     await page.evaluate(() => window.standIn.tracks[0]?.readyState),
     'ended',
@@ -2999,7 +3015,7 @@ test('a line played into the microphone is written at its pitches, a note tongue
   await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('microphone')
-  await page.getByLabel('Quarter notes a minute').fill('120')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
   await page.getByRole('button', { name: 'Start' }).click()
   // Four clicks measure the delay, and the fifth starts the count.
   await page.waitForFunction(() => window.standIn.clicks.length >= 5)
@@ -3029,7 +3045,7 @@ test("with a sound that drowns the delay's clicks, the take says so and goes on"
   await startFromMicrophone(page)
   await page.getByText('Measuring how late the microphone').waitFor()
   // A steady tone drowns the test's clicks, as headphones would.
-  await page.getByText("The microphone didn't hear the clicks").waitFor()
+  await page.getByText('The microphone didn’t hear the clicks').waitFor()
   await page.locator('.playhead').waitFor()
   assert.deepEqual(errors, [])
 })

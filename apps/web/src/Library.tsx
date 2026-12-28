@@ -406,7 +406,7 @@ export function Library(props: {
         <p className="at-risk">
           These scores are only in this browser, which may delete them. Safari
           does when Gakufu is not opened for seven days of use, but not when it
-          is opened from the Home Screen. “Save a copy”, in a score's menu,
+          is opened from the Home Screen. “Save a copy”, in a score’s menu,
           makes a file to keep.
         </p>
       )}

@@ -112,7 +112,7 @@ function eventsToWrite(editor: Editor, event: Event): Event[] {
   return [event, ...Array.from({ length: tuplet.actual - 1 }, () => rest)]
 }
 
-const DOES_NOT_FIT = "That length doesn't fit here."
+const DOES_NOT_FIT = 'That length doesn’t fit here.'
 
 // The result of a write, or nothing when the score refuses it.
 export function attempt<T>(run: () => T): T | undefined {
