@@ -202,6 +202,26 @@ test("a soprano recorder's octave clef survives export and import", () => {
   assert.deepEqual(again.parts[0]?.staves, score.parts[0]?.staves)
 })
 
+test('two voices of whole notes keep their places, though the second is the higher', () => {
+  const whole = (step: 'C' | 'G'): Event => ({
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step, alter: 0, octave: 4 }],
+  })
+  const score = produce(guitarStudy(), (draft) => {
+    staffMeasureAt(draft, FIRST).voices = [
+      { events: [whole('C')] },
+      { events: [whole('G')] },
+    ]
+  })
+  const again = importMusicXml(exportMusicXml(score), 'id').score
+  assert.deepEqual(
+    staffMeasureAt(again, FIRST).voices.map(
+      ({ events }) => events[0]?.notes[0]?.step,
+    ),
+    ['C', 'G'],
+  )
+})
+
 test('syllables are exported by their place in the word', () => {
   let score = newScore({
     id: 'id',

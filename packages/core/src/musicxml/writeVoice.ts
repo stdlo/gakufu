@@ -165,10 +165,12 @@ function writeEvent(
 }
 
 // The stems tell a reader which of two voices is the upper, whatever their
-// numbers. A voice alone has them by the height of its notes, which is left
+// numbers, and that a whole note has none is said too, so that its pitch is
+// not taken for a sign. A voice alone has them by the height of its notes, which is left
 // to whoever draws it.
 function stem(event: Event, place: VoicePlace): XmlElement[] {
-  if (place.voices === 1 || event.duration.base === 'whole') return []
+  if (place.voices === 1) return []
+  if (event.duration.base === 'whole') return [element('stem', {}, 'none')]
   return [element('stem', {}, place.voice === 0 ? 'up' : 'down')]
 }
 
