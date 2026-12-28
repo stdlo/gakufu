@@ -9,6 +9,7 @@ import {
   measureNumbers,
   measureTicks,
   odeToJoy,
+  splitNote,
   splitSpan,
   unevenMeasures,
   voiceFullness,
@@ -195,4 +196,51 @@ test('a second voice may end before the barline, and a first voice may not', () 
     voices: [{ events: [quarter] }, { events: [whole] }],
   }
   assert.deepEqual(unevenMeasures(score), [3])
+})
+
+test('a held note is written so that the beats of its measure show', () => {
+  const EIGHTH = 3360
+  const written = (time: string, start: number, length: number) => {
+    const [beats = 4, beatType = 4] = time.split('/').map(Number)
+    const split = splitNote(start * EIGHTH, length * EIGHTH, {
+      beats,
+      beatType,
+    })
+    assert.equal(split.remainder, 0)
+    return split.durations
+      .map(({ base, dots }) => base + '.'.repeat(dots))
+      .join(' ')
+  }
+  // Each from an eighth of its measure, counted from 0, for so many eighths.
+  const cases: [string, number, number, string][] = [
+    ['4/4', 0, 6, 'half.'],
+    ['4/4', 0, 5, 'half eighth'],
+    ['4/4', 1, 2, 'quarter'],
+    ['4/4', 1, 4, 'quarter. eighth'],
+    ['4/4', 2, 3, 'quarter eighth'],
+    ['4/4', 2, 4, 'half'],
+    ['4/4', 2, 6, 'quarter half'],
+    ['4/4', 3, 2, 'eighth eighth'],
+    ['4/4', 4, 3, 'quarter.'],
+    ['3/4', 0, 5, 'half eighth'],
+    ['3/4', 1, 5, 'eighth half'],
+    ['3/4', 2, 4, 'half'],
+    ['6/8', 0, 4, 'quarter. eighth'],
+    ['6/8', 0, 5, 'quarter. quarter'],
+    ['6/8', 0, 6, 'half.'],
+    ['6/8', 1, 2, 'quarter'],
+    ['6/8', 1, 4, 'quarter quarter'],
+    ['6/8', 2, 2, 'eighth eighth'],
+    ['9/8', 0, 9, 'half. quarter.'],
+    ['12/8', 0, 9, 'half. quarter.'],
+    ['12/8', 0, 12, 'whole.'],
+    ['12/8', 3, 6, 'quarter. quarter.'],
+  ]
+  for (const [time, start, length, expected] of cases) {
+    assert.equal(
+      written(time, start, length),
+      expected,
+      `${length} eighths from ${start} in ${time}`,
+    )
+  }
 })

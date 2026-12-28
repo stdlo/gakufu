@@ -144,9 +144,8 @@ const PLAIN_VALUES = DURATION_BASES.map((base): NoteValue => ({
   dots: 0,
 }))
 
-// The plain note values that fill a span, each starting on a multiple of
-// its own length, as tied notes are written: a span from beat 2 to the
-// end of a 4/4 measure is a quarter and then a half.
+// The plain note values that fill a span outside any measure's beats, such
+// as one inside a tuplet, each starting on a multiple of its own length.
 export function splitSpan(start: number, length: number): Split {
   return fillSpan(
     start,
@@ -185,6 +184,99 @@ export function splitRest(
     const inBeat = tick % beatTicks
     return inBeat % ticks === 0 && inBeat + ticks <= beatTicks
   })
+}
+
+// The note values, tied together, that a note which fills a span of a
+// measure is written in, so that its beats show. One value will do where it
+// hides none of them; otherwise the note is cut at the middle of a measure
+// with an even number of beats, or else at the next beat, or after the
+// longest value that may start where it does.
+export function splitNote(
+  start: number,
+  length: number,
+  time: TimeSignature,
+): Split {
+  const single = NOTE_VALUES.find((value) => durationTicks(value) === length)
+  if (single && showsBeats(start, single, time)) {
+    return { durations: [{ ...single }], remainder: 0 }
+  }
+  const end = start + length
+  const beat = beatOf(time)
+  const beatTicks = durationTicks(beat)
+  const middle = middleOf(time)
+  const nextBeat = start - (start % beatTicks) + beatTicks
+  const cut = [middle, start % beatTicks === 0 ? undefined : nextBeat].find(
+    (place) => place !== undefined && start < place && place < end,
+  )
+  if (cut !== undefined) {
+    const before = splitNote(start, cut - start, time)
+    if (before.remainder > 0) return before
+    const after = splitNote(cut, end - cut, time)
+    return {
+      durations: [...before.durations, ...after.durations],
+      remainder: after.remainder,
+    }
+  }
+  return fillSpan(start, length, longestFirst(beat), (tick, value) => {
+    const ticks = durationTicks(value)
+    return ticks < beatTicks
+      ? (tick % beatTicks) % ticks === 0
+      : showsBeats(tick, value, time)
+  })
+}
+
+const NOTE_VALUES = DURATION_BASES.flatMap((base): NoteValue[] => [
+  { base, dots: 1 },
+  { base, dots: 0 },
+])
+
+// The values a long note is made up of: of a beat or more as the beat is,
+// dotted or not, and shorter ones plain.
+function longestFirst(beat: NoteValue): NoteValue[] {
+  const beatTicks = durationTicks(beat)
+  return [
+    ...DURATION_BASES.map((base): NoteValue => ({
+      base,
+      dots: beat.dots,
+    })).filter((value) => durationTicks(value) >= beatTicks),
+    ...PLAIN_VALUES.filter((value) => durationTicks(value) < beatTicks),
+  ]
+}
+
+// Where the second half of a measure starts, when that is on a beat.
+function middleOf(time: TimeSignature): number | undefined {
+  const middle = measureTicks(time) / 2
+  return middle % durationTicks(beatOf(time)) === 0 ? middle : undefined
+}
+
+// Whether one note of this value from a tick of a measure leaves the beats
+// for a reader to see. One that starts the measure may last over its middle,
+// and in simple time so may one of half the measure that lies evenly over it,
+// as the half note of a quarter, a half, and a quarter does.
+function showsBeats(
+  start: number,
+  value: NoteValue,
+  time: TimeSignature,
+): boolean {
+  const beat = beatOf(time)
+  const beatTicks = durationTicks(beat)
+  const ticks = durationTicks(value)
+  const end = start + ticks
+  const middle = middleOf(time)
+  const isOverMiddle = middle !== undefined && start < middle && middle < end
+  const isEven =
+    beat.dots === 0 && ticks === middle && middle - start === ticks / 2
+  if (isOverMiddle && start > 0 && !isEven) return false
+  const inBeat = start % beatTicks
+  // In compound time a beat is hidden by all but whole beats.
+  if (beat.dots > 0 && ticks >= beatTicks) {
+    return inBeat === 0 && value.dots === 1
+  }
+  if (ticks < beatTicks && inBeat + ticks > beatTicks) return false
+  const plain = durationTicks({ base: value.base, dots: 0 })
+  if (value.dots === 0) return inBeat % (plain / 2) === 0
+  const isInStep = (tick: number) => tick % (plain * 2) === 0
+  return inBeat === 0 || isInStep(inBeat) || isInStep(inBeat + ticks)
 }
 
 export type Fullness = 'full' | 'under' | 'over'

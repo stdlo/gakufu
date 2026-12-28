@@ -1,10 +1,19 @@
 // Writes the chords of a voice as events: in note values, with rests between
 // them, tied over barlines, and in triplets where they start or end on one.
 
-import type { Duration, Event, Note, Score, VoiceRef } from '../model.ts'
+import type {
+  Duration,
+  Event,
+  Note,
+  Score,
+  TimeSignature,
+  VoiceRef,
+} from '../model.ts'
 import {
   DURATION_BASES,
   durationTicks,
+  splitNote,
+  splitRest,
   splitSpan,
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
@@ -25,25 +34,6 @@ type Span = {
 const TRIPLET = { actual: 3, normal: 2 }
 const THIRTY_SECOND = TICKS_PER_QUARTER / 8
 
-// The note values a held note is written in: one, dotted if need be, unless
-// it starts at a place finer than half of that value, where a reader could
-// not see the beat.
-function noteValues(start: number, length: number, dots: 0 | 1): Duration[] {
-  const single = DURATION_BASES.flatMap((base): Duration[] =>
-    dots === 0
-      ? [{ base, dots: 0 }]
-      : [
-          { base, dots: 0 },
-          { base, dots: 1 },
-        ],
-  ).find(
-    (duration) =>
-      durationTicks(duration) === length &&
-      start % (durationTicks({ base: duration.base, dots: 0 }) / 2) === 0,
-  )
-  return single ? [single] : splitSpan(start, length).durations
-}
-
 function writeSpan(span: Span, durations: Duration[]): Event[] {
   const [first] = durations
   if (!first) return []
@@ -52,27 +42,29 @@ function writeSpan(span: Span, durations: Duration[]): Event[] {
   return tiedPieces(event, durations, false, !span.isHeld)
 }
 
-function writePlain(span: Span): Event[] {
-  const length = span.end - span.start
+function writePlain(span: Span, time: TimeSignature): Event[] {
+  const split = span.notes.length === 0 ? splitRest : splitNote
   return writeSpan(
     span,
-    span.notes.length === 0
-      ? splitSpan(span.start, length).durations
-      : noteValues(span.start, length, 1),
+    split(span.start, span.end - span.start, time).durations,
   )
 }
 
 // A span inside the triplet that starts at `beat`. Its values are worked out
-// at the length they would have outside it. None is dotted, for a dotted one
-// can leave the group short of a whole triplet.
+// at the length they would have outside it. A note is one value where it
+// starts on a multiple of half of it. None is dotted, for a dotted one can
+// leave the group short of a whole triplet.
 function writeInTriplet(span: Span, beat: number): Event[] {
   const plain = (ticks: number) => (ticks * TRIPLET.actual) / TRIPLET.normal
   const start = plain(span.start - beat)
   const length = plain(span.end - span.start)
-  const durations =
-    span.notes.length === 0
-      ? splitSpan(start, length).durations
-      : noteValues(start, length, 0)
+  const base = DURATION_BASES.find(
+    (one) => durationTicks({ base: one, dots: 0 }) === length,
+  )
+  const isOneNote = span.notes.length > 0 && base && start % (length / 2) === 0
+  const durations: Duration[] = isOneNote
+    ? [{ base, dots: 0 }]
+    : splitSpan(start, length).durations
   return writeSpan(
     span,
     durations.map((duration) => ({ ...duration, tuplet: { ...TRIPLET } })),
@@ -122,7 +114,9 @@ function writeMeasure(chords: WrittenChord[], bar: Bar): Event[] {
   const edges = [...triplets].flatMap((at) => [at, at + TICKS_PER_QUARTER])
   return cutAt(spans, [...new Set(edges)]).flatMap((span) => {
     const beat = beatOf(span.start)
-    return triplets.has(beat) ? writeInTriplet(span, beat) : writePlain(span)
+    return triplets.has(beat)
+      ? writeInTriplet(span, beat)
+      : writePlain(span, bar.time)
   })
 }
 

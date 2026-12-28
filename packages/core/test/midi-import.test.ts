@@ -202,10 +202,34 @@ describe('notes are written where they can be read', () => {
     ]
     const { score, report } = importMidi(fileOf(['00 c04a', ...track]), 'score')
     assert.deepEqual(written(score), [
-      [['rest quarter', 'C4~ half.']],
-      [['C4 quarter', 'E4 quarter.', 'rest eighth', 'rest quarter']],
+      [['rest quarter', 'C4~ quarter', 'C4~ half']],
+      [
+        [
+          'C4 quarter',
+          'E4~ quarter',
+          'E4 eighth',
+          'rest eighth',
+          'rest quarter',
+        ],
+      ],
     ])
     assert.deepEqual(report.items, [])
+  })
+
+  test('a long note in six-eight shows where the second beat is', () => {
+    // A note of four eighths, and one of two.
+    const track = [
+      '00 ff5804 06032408',
+      C_MAJOR,
+      '00 c04a',
+      '00 903c50',
+      '8140 803c00',
+      '00 904050',
+      '60 804000',
+    ]
+    assert.deepEqual(written(importMidi(fileOf(track), 'score').score), [
+      [['C4~ quarter.', 'C4 eighth', 'E4 quarter']],
+    ])
   })
 
   test('triplets are found, and a long note that ends in one is tied into it', () => {
