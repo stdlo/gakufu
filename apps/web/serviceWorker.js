@@ -58,11 +58,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      // Each file is fetched afresh, past the browser's own cache, so a
-      // new version never keeps an old page that names files now gone.
+      // The page and the other files with fixed names are fetched afresh,
+      // past the browser's own cache, so a new version never keeps an old
+      // page that names files now gone. A file under assets/ is named after
+      // its content, so the copy the browser has just fetched for the page
+      // is the same file, and is taken instead of fetching it twice.
       .then((cache) =>
         cache.addAll(
-          FILES.map((file) => new Request(file, { cache: 'reload' })),
+          FILES.map(
+            (file) =>
+              new Request(file, {
+                cache: file.startsWith('assets/') ? 'default' : 'reload',
+              }),
+          ),
         ),
       )
       // What can't be brought up to this version now is fetched when it is

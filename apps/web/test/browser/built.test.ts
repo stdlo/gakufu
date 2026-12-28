@@ -120,6 +120,8 @@ before(async () => {
         response
           .writeHead(200, {
             'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+            // GitHub Pages lets a browser keep every file for ten minutes.
+            'cache-control': 'max-age=600',
           })
           .end(body),
       () => response.writeHead(404).end(),
@@ -665,6 +667,17 @@ test('the licences, opened from Options, name every package in the app with the 
   ]) {
     assert.ok(licences.includes(notice), `“${notice}” is not there`)
   }
+})
+
+test('a first visit fetches the script it starts with once, and the page again for the next visit', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  const times = (name: RegExp) => asked.filter((file) => name.test(file)).length
+  // The service worker keeps the copy the browser already has of a file
+  // that is named after its content.
+  assert.equal(times(/^assets\/index-.*\.js$/), 1)
+  // The page has one name whatever it holds, so it is fetched afresh.
+  assert.equal(times(/^index\.html$/), 2)
   await page.context().close()
 })
 
