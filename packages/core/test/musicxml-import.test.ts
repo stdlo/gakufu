@@ -223,6 +223,100 @@ describe('importing a guitar part', () => {
   })
 })
 
+describe('importing a part with one staff', () => {
+  const inBass = PLAIN_ATTRIBUTES.replace(
+    '<sign>G</sign><line>2</line>',
+    '<sign>F</sign><line>4</line>',
+  )
+  // A document whose part says `more` about its instrument than its name.
+  const importPart = (name: string, more = '', attributes = PLAIN_ATTRIBUTES) =>
+    importMusicXml(
+      document(name, attributes + FOUR_NOTES).replace(
+        '</part-name>',
+        `</part-name>${more}`,
+      ),
+      'id',
+    )
+  const sound = (id: string) =>
+    '<score-instrument id="I1"><instrument-name/>' +
+    `<instrument-sound>${id}</instrument-sound></score-instrument>`
+  const program = (number: number) =>
+    `<midi-instrument id="I1"><midi-program>${number}</midi-program></midi-instrument>`
+  const instrumentOf = ({ score }: { score: Score }) =>
+    score.parts[0]?.instrument
+
+  test('a piano in the treble clef is the right hand, over an empty bass staff', () => {
+    const { score, report } = importPart('Piano')
+    assert.equal(instrumentOf({ score }), 'piano')
+    assert.deepEqual(voicesAt(score, 0, 0), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(voicesAt(score, 0, 1), [['rest whole']])
+    assert.deepEqual(
+      score.parts[0]?.staves.map(({ measures }) => measures[0]?.clef),
+      ['treble', 'bass'],
+    )
+    assert.deepEqual(
+      report.items.map(({ what }) => what),
+      ['The part Piano, now a piano part with an empty lower staff'],
+    )
+  })
+
+  test('a piano in the bass clef is the left hand, under an empty treble staff', () => {
+    const { score, report } = importPart('Piano', '', inBass)
+    assert.deepEqual(voicesAt(score, 0, 0), [['rest whole']])
+    assert.deepEqual(voicesAt(score, 0, 1), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(
+      score.parts[0]?.staves.map(({ measures }) => measures[0]?.clef),
+      ['treble', 'bass'],
+    )
+    assert.deepEqual(
+      report.items.map(({ what }) => what),
+      ['The part Piano, now a piano part with an empty upper staff'],
+    )
+  })
+
+  test("a piano's fingers are kept, on the side of the hand its clef is for", () => {
+    const note = quarter(
+      'C',
+      '<notations><technical><fingering placement="below">4</fingering>' +
+        '</technical></notations>',
+    )
+    const fingered = (attributes: string, staff: number) => {
+      const xml = document('Piano', attributes + note)
+      return eventAt(importMusicXml(xml, 'id').score, { ...FIRST, staff }).notes
+    }
+    assert.deepEqual(fingered(PLAIN_ATTRIBUTES, 0), [
+      { step: 'C', alter: 0, octave: 4, finger: 4, fingerSide: 'below' },
+    ])
+    assert.deepEqual(fingered(inBass, 1), [
+      { step: 'C', alter: 0, octave: 4, finger: 4 },
+    ])
+  })
+
+  test('a keyboard is known by its name, its sound, or its MIDI program', () => {
+    assert.equal(instrumentOf(importPart('Harpsichord')), 'piano')
+    assert.equal(
+      instrumentOf(importPart('Study', sound('keyboard.organ'))),
+      'piano',
+    )
+    assert.equal(instrumentOf(importPart('Study', program(1))), 'piano')
+  })
+
+  test('a wind or a voice is a recorder part, though its program is a piano’s', () => {
+    assert.equal(instrumentOf(importPart('Recorder', program(1))), 'recorder')
+    assert.equal(instrumentOf(importPart('Voice', program(1))), 'recorder')
+    assert.equal(
+      instrumentOf(importPart('Study', sound('wind.flutes') + program(1))),
+      'recorder',
+    )
+  })
+
+  test('drums are no piano, and a part that says nothing is a recorder part', () => {
+    const drums = PLAIN_ATTRIBUTES.replace('>G<', '>percussion<')
+    assert.equal(instrumentOf(importPart('Kit', program(1), drums)), 'recorder')
+    assert.equal(instrumentOf(importPart('Study')), 'recorder')
+  })
+})
+
 test('a transposing part is imported as it sounds, key and chords too', () => {
   const attributes = PLAIN_ATTRIBUTES.replace(
     '</attributes>',

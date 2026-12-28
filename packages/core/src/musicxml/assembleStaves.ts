@@ -21,12 +21,13 @@ import type { Reporter } from './report.ts'
 
 export const FILLED_GAPS = 'Empty time in a voice, now rests'
 
+// `startClefs` has the clef each staff is in until the part gives one.
 export function assembleStaves(
   part: RawPart,
-  staffCount: number,
+  startClefs: Clef[],
   reporter: Reporter,
 ): Staff[] {
-  const staffVoices = Array.from({ length: staffCount }, (_, staff) =>
+  const staffVoices = startClefs.map((_, staff) =>
     keptVoices(part, staff, reporter),
   )
   part.measures.forEach((measure, index) => {
@@ -38,8 +39,9 @@ export function assembleStaves(
     )
   })
   attachSlurs(part, staffVoices, reporter)
-  return staffVoices.map((voices, staff) => {
-    let clef: Clef = 'treble'
+  return startClefs.map((startClef, staff) => {
+    const voices = staffVoices[staff] ?? []
+    let clef = startClef
     let time: TimeSignature = { beats: 4, beatType: 4 }
     const measures = part.measures.map((measure, index): StaffMeasure => {
       clef = measure.clefs[staff] ?? clef

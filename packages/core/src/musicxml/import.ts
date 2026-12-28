@@ -143,7 +143,7 @@ function importPart(
   return {
     part: {
       ...setup.part,
-      staves: assembleStaves(reader, staffCount, reporter),
+      staves: assembleStaves(reader, setup.startClefs, reporter),
     },
     measures: reader.measures,
   }

@@ -97,3 +97,4 @@
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
 - `O` stacks notes into a chord only in Notes mode, and stacking ends when the mode is left.
 - A click on another note while typing lyrics or a chord symbol moves the box there.
+- A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part.

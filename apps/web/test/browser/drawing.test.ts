@@ -88,6 +88,32 @@ function expected(path: string) {
   )
 }
 
+// The staves the app adds to a piano part that has one staff in its file: the
+// other hand's, of rests. Each is given by its place on the page and its clef.
+const EMPTY_STAVES: Record<string, { at: number; clef: string }[]> = {
+  'piano-range': [
+    { at: 1, clef: 'bass' },
+    { at: 2, clef: 'treble' },
+  ],
+  'foster-jeanie': [{ at: 1, clef: 'bass' }],
+  'joplin-entertainer': [{ at: 1, clef: 'bass' }],
+}
+
+// What the page must show of a score, staff by staff.
+function expectedStaves(name: string): ExpectedMeasure[][] {
+  const staves: ExpectedMeasure[][] = expected(`drawing/${name}`)
+  for (const { at, clef } of EMPTY_STAVES[name] ?? []) {
+    const rests = (staves[0] ?? []).map(({ key, time }) => ({
+      clef,
+      key,
+      time,
+      voices: [['rest whole']],
+    }))
+    staves.splice(at, 0, rests)
+  }
+  return staves
+}
+
 // Opens a file in the app and reads every system of it off the page.
 async function drawingOf(path: string): Promise<DrawnSystem[]> {
   const context = await browser.newContext()
@@ -212,20 +238,20 @@ function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
 describe('every note is drawn on its line with its accidental, value, dots, and beam', () => {
   for (const { name, path } of SCORES) {
     test(name, async () => {
-      assertNotes(await drawingOf(path), expected(`drawing/${name}`))
+      assertNotes(await drawingOf(path), expectedStaves(name))
     })
   }
   for (const { name, path } of SONGS) {
     test(name, async () => {
       const drawing = await drawingOf(path)
-      assertNotes(drawing, expected(`drawing/${name}`), withoutRests)
+      assertNotes(drawing, expectedStaves(name), withoutRests)
     })
   }
 })
 
 describe('every tie is drawn to the note it leads to', () => {
   for (const { name, path } of [...SCORES, ...SONGS]) {
-    const staves: ExpectedMeasure[][] = expected(`drawing/${name}`)
+    const staves = expectedStaves(name)
     const written = (staves[0] ?? []).map((_, index) => {
       const notes = staves.flatMap((staff) => staff[index]?.voices.flat() ?? [])
       return notes.join(' ').split('~').length - 1
@@ -240,7 +266,7 @@ describe('every tie is drawn to the note it leads to', () => {
 describe('every clef, key signature, and time signature is drawn where it applies', () => {
   for (const { name, path } of [...SCORES, ...SONGS]) {
     test(name, async () => {
-      assertSigns(await drawingOf(path), expected(`drawing/${name}`))
+      assertSigns(await drawingOf(path), expectedStaves(name))
     })
   }
 })

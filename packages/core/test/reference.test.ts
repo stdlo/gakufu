@@ -12,6 +12,7 @@ import {
   exportMidi,
   importMidi,
   importMusicXml,
+  isEmpty,
   midiNumber,
   performScore,
   readMxl,
@@ -70,10 +71,15 @@ function quarters(ticks: number): string {
   return divisor === 1 ? String(ticks / a) : `${ticks / a}/${divisor}`
 }
 
-// Every note of each staff's measures: "START LENGTH PITCH MIDI".
-function notesRead(score: Score): string[][][] {
+// Every note of each staff's measures: "START LENGTH PITCH MIDI". The empty
+// staff that a piano part gains when the file has only one is not the file's.
+function notesRead({ score, report }: ReturnType<typeof read>): string[][][] {
+  const hasGained = report.items.some(({ what }) =>
+    /now a piano part with an empty (upper|lower) staff$/.test(what),
+  )
   return score.parts
     .flatMap(({ staves }) => staves)
+    .filter(({ measures }) => !hasGained || !measures.every(isEmpty))
     .map(({ measures }) =>
       measures.map(({ voices }) =>
         voices.flatMap((voice) => {
@@ -127,8 +133,9 @@ const LEFT_OUT: Record<string, { what: string; notes: string[] }> = {
 describe('every note is read with the pitch, spelling, start, and length music21 reads', () => {
   for (const file of FILES) {
     test(file.name, () => {
-      const { score, report } = read(file)
-      const staves = notesRead(score)
+      const imported = read(file)
+      const { report } = imported
+      const staves = notesRead(imported)
       const reference: string[][][] = expected(`reading/${file.name}.json`)
       assert.equal(staves.length, reference.length)
       const missing: string[] = []

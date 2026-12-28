@@ -110,7 +110,8 @@ test('the report lists every kind of mark that was left out', () => {
     ).report
   assert.deepEqual(lines(importReport('signs')), [
     'dropped 1 from measure 10: Chord diagrams',
-    'changed 1 from measure 0: The part Piano, now a recorder part',
+    'changed 1 from measure 0: The part Piano, now a piano part with ' +
+      'an empty lower staff',
     'dropped 1 from measure 0: Rehearsal marks',
     'dropped 1 from measure 0: Breath marks',
     'dropped 1 from measure 0: Segno signs',
@@ -118,8 +119,6 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 1: Crescendo and diminuendo hairpins',
     'dropped 3 from measure 1: Jumps such as da capo, dal segno, and fine',
     'dropped 1 from measure 2: Arpeggio signs',
-    'dropped 1 from measure 2: Fingerings on a part that is no piano’s or ' +
-      'guitar’s',
     'dropped 1 from measure 2: Tremolos',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
@@ -134,7 +133,8 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 9: Text directions',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
-    'changed 1 from measure 0: The part Piano, now a recorder part',
+    'changed 1 from measure 0: The part Piano, now a piano part with ' +
+      'an empty lower staff',
     'dropped 1 from measure 0: Text directions',
     'dropped 1 from measure 1: Ties that let a note ring on',
     'dropped 2 from measure 1: Tremolos',
@@ -178,6 +178,36 @@ test("a piano's fingerings are kept, with the side one is given", () => {
     [{ step: 'C', octave: 3, alter: 0, finger: 5 }],
   ])
   assert.deepEqual(lines(report), [])
+})
+
+test('a part with one staff and a keyboard for its instrument is a piano part', () => {
+  const importPart = (instrument: string) =>
+    importMuseScore(
+      {
+        mscx: `<museScore version="4.70"><Score>
+          <Part><Staff/><trackName>Study</trackName>
+            <Instrument><instrumentId>${instrument}</instrumentId></Instrument>
+          </Part>
+          <Staff id="1"><Measure><voice>${wholeNote(72, 14, fingering('3'))}
+          </voice></Measure></Staff></Score></museScore>`,
+      },
+      'test',
+    )
+  const piano = importPart('keyboard.piano')
+  const [part] = piano.score.parts
+  assert.equal(part?.instrument, 'piano')
+  assert.deepEqual(
+    part.staves.map(({ measures }) => measures[0]?.voices[0]?.events[0]?.notes),
+    [[{ step: 'C', octave: 5, alter: 0, finger: 3 }], []],
+  )
+  assert.deepEqual(lines(piano.report), [
+    'changed 1 from measure 0: The part Study, now a piano part with an ' +
+      'empty lower staff',
+  ])
+
+  const flute = importPart('wind.flutes.flute')
+  assert.equal(flute.score.parts[0]?.instrument, 'recorder')
+  assert.equal(flute.score.parts[0].staves.length, 1)
 })
 
 test("a guitar's fretting and plucking fingers are kept, and its string numbers reported", () => {
