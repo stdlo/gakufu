@@ -18,6 +18,7 @@ import {
   type Duration,
   type Event,
   type EventRef,
+  type Instrument,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -47,6 +48,9 @@ export type Editor = Snapshot & {
   // the chord only while it is selected with the cursor still there.
   chord: { at: EventRef; after: Cursor } | undefined
   clipboard: Event[]
+  // The instrument the copied notes were written for. Its fingers are not
+  // another's, so they are pasted only into a part of the same instrument.
+  copiedFrom: Instrument | undefined
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
   past: Snapshot[]
@@ -85,6 +89,7 @@ export function openScore(score: Score): Editor {
     chordEntry: false,
     chord: undefined,
     clipboard: [],
+    copiedFrom: undefined,
     notice: undefined,
     past: [],
     future: [],

@@ -26,6 +26,8 @@ import {
   changeRecorderSize,
   copy,
   cut,
+  finger,
+  hold,
   pitchAlter,
   pitchOctave,
   pitchSteps,
@@ -306,6 +308,14 @@ export const COMMANDS: Command[] = [
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
+  { title: 'Fermata: on or off', edit: hold },
+  {
+    title: 'Finger for this note',
+    ask:
+      'Finger: 1 to 5, or on guitar 0 to 4 or p i m a; for a chord, one ' +
+      'for each note from the lowest, with spaces (empty clears)',
+    edit: finger,
+  },
   {
     id: 'previous',
     in: 'any',

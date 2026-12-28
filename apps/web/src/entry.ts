@@ -13,6 +13,7 @@ import {
   midiNumber,
   nearestOctave,
   nextEvent,
+  partAt,
   pitchAtStaffLine,
   setDuration,
   setNotes,
@@ -20,6 +21,7 @@ import {
   tiedChain,
   toggleTie,
   tupletGroups,
+  unfingered,
   voiceAt,
   writeEvents,
   WriteRefused,
@@ -403,11 +405,19 @@ export function paste(editor: Editor): Editor {
       ? editor.cursor
       : start && cursorAt(editor.score, start)
   if (!at || editor.clipboard.length === 0) return editor
+  const isSameInstrument =
+    partAt(editor.score, at.part).instrument === editor.copiedFrom
+  const copied = isSameInstrument
+    ? editor.clipboard
+    : editor.clipboard.map((event) => ({
+        ...event,
+        notes: event.notes.map(unfingered),
+      }))
   const fitting = eventAtCursor(editor.score, at)
   const events =
     fitting && eventAt(editor.score, fitting).duration.tuplet
-      ? editor.clipboard
-      : withWholeTuplets(editor.clipboard)
+      ? copied
+      : withWholeTuplets(copied)
   const written = attempt(() => writeEvents(editor.score, at, events))
   if (!written) return refuse(editor, DOES_NOT_FIT)
   return commit(editor, written.score, {

@@ -19,6 +19,8 @@ import {
   changeRecorderSize,
   cut,
   copy,
+  finger,
+  hold,
   pitchAlter,
   pitchOctave,
   pitchSteps,
@@ -1058,4 +1060,144 @@ test('a note picked on the neck in note entry is written at the cursor', () => {
   const editor = pickOnNeck(toggleEntry(guitar()), A3_ON_THIRD, () => false)
   assert.deepEqual(eventAt(editor.score, eventOf(0, 0)).notes, [A3_ON_THIRD])
   assert.equal(editor.cursor.tick, 6720)
+})
+
+function piano(): Editor {
+  return openScore(
+    newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+  )
+}
+
+// The fingers of an event's notes, from the lowest: a number, a plucking
+// finger's letter, both together, or a dash for none.
+function fingersAt(editor: Editor, ref: EventRef): string[] {
+  return eventAt(editor.score, ref).notes.map(
+    ({ finger: number, pluck }) => `${number ?? ''}${pluck ?? ''}` || '-',
+  )
+}
+
+function commandTitled(title: string) {
+  const command = COMMANDS.find((one) => one.title === title)
+  assert.ok(command?.edit)
+  return { ...command, edit: command.edit }
+}
+
+test('the fermata command holds the selected notes and rests, and lets them go again', () => {
+  const { edit, key } = commandTitled('Fermata: on or off')
+  assert.equal(key, undefined)
+  let editor = toggleEntry(type(toggleEntry(blank()), 'G', 'A'))
+  editor = select(select(editor, eventOf(0, 1)), eventOf(0, 2), true)
+  editor = edit(editor, '')
+  const held = (event: number) =>
+    eventAt(editor.score, eventOf(0, event)).fermata
+  assert.deepEqual([held(0), held(1), held(2)], [undefined, true, true])
+  assert.equal(written(editor.score, 0)[2], 'r:half')
+  editor = hold(editor)
+  assert.deepEqual([held(1), held(2)], [undefined, undefined])
+  assert.equal(eventAt(undo(editor).score, eventOf(0, 1)).fermata, true)
+})
+
+test('the finger command asks, and gives a piano note the finger typed', () => {
+  const { edit, ask } = commandTitled('Finger for this note')
+  assert.ok(ask)
+  let editor = toggleEntry(type(toggleEntry(piano()), 'C', 'D'))
+  editor = edit(select(editor, eventOf(0, 1)), '2')
+  assert.deepEqual(fingersAt(editor, eventOf(0, 0)), ['-'])
+  assert.deepEqual(fingersAt(editor, eventOf(0, 1)), ['2'])
+  editor = finger(editor, '3')
+  assert.deepEqual(fingersAt(editor, eventOf(0, 1)), ['3'])
+  editor = finger(editor, '')
+  assert.deepEqual(fingersAt(editor, eventOf(0, 1)), ['-'])
+  assert.deepEqual(fingersAt(undo(editor), eventOf(0, 1)), ['3'])
+})
+
+test('a chord takes a finger for each note from the lowest, and a dash leaves one out', () => {
+  let editor = toggleChordEntry(toggleEntry(piano()))
+  editor = type(editor, 'C', 'E', 'G')
+  editor = select(toggleEntry(editor), eventOf(0, 0))
+  assert.equal(written(editor.score, 0)[0], 'C5+E5+G5:quarter')
+  assert.deepEqual(fingersAt(finger(editor, '1 3 5'), eventOf(0, 0)), [
+    '1',
+    '3',
+    '5',
+  ])
+  assert.deepEqual(fingersAt(finger(editor, '- - 5'), eventOf(0, 0)), [
+    '-',
+    '-',
+    '5',
+  ])
+  const fingered = finger(editor, '1 2')
+  assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['1', '2', '-'])
+  // An answer says them all anew: what it leaves out is cleared.
+  assert.deepEqual(fingersAt(finger(fingered, '- - 4'), eventOf(0, 0)), [
+    '-',
+    '-',
+    '4',
+  ])
+})
+
+test('a guitar note takes a fretting finger from 0 to 4, a plucking finger, or both', () => {
+  let editor = pickOnNeck(toggleEntry(guitar()), A3_ON_THIRD, () => false)
+  editor = select(toggleEntry(editor), eventOf(0, 0))
+  assert.deepEqual(fingersAt(finger(editor, '0'), eventOf(0, 0)), ['0'])
+  assert.deepEqual(fingersAt(finger(editor, 'm'), eventOf(0, 0)), ['m'])
+  assert.deepEqual(fingersAt(finger(editor, '2i'), eventOf(0, 0)), ['2i'])
+  assert.deepEqual(fingersAt(finger(editor, 'P'), eventOf(0, 0)), ['p'])
+  const { string, fret } =
+    eventAt(finger(editor, '2i').score, eventOf(0, 0)).notes[0] ?? {}
+  assert.deepEqual([string, fret], [3, 2])
+})
+
+test('a finger the instrument has not, or more fingers than notes, changes nothing and says why', () => {
+  let onPiano = toggleEntry(type(toggleEntry(piano()), 'C'))
+  onPiano = finger(select(onPiano, eventOf(0, 0)), '4')
+  for (const [answer, notice] of [
+    ['0', 'A piano finger is 1 to 5.'],
+    ['6', 'A piano finger is 1 to 5.'],
+    ['p', 'A piano finger is 1 to 5.'],
+    ['12', 'A piano finger is 1 to 5.'],
+    ['1 2', 'There are more fingers than notes here.'],
+  ] as const) {
+    const refused = finger(onPiano, answer)
+    assert.equal(refused.notice, notice)
+    assert.equal(refused.score, onPiano.score)
+  }
+  assert.equal(
+    finger(select(onPiano, eventOf(0, 1)), '1').notice,
+    'A rest has no finger.',
+  )
+  let onGuitar = pickOnNeck(toggleEntry(guitar()), A3_ON_THIRD, () => false)
+  onGuitar = select(toggleEntry(onGuitar), eventOf(0, 0))
+  for (const answer of ['5', 'c', 'pi']) {
+    const refused = finger(onGuitar, answer)
+    assert.equal(refused.notice, 'A guitar finger is 0 to 4, or p, i, m, or a.')
+    assert.equal(refused.score, onGuitar.score)
+  }
+  let onRecorder = toggleEntry(type(toggleEntry(blank()), 'G'))
+  onRecorder = finger(select(onRecorder, eventOf(0, 0)), '1')
+  assert.equal(onRecorder.notice, 'A recorder part has no finger numbers.')
+})
+
+test('copied notes are pasted with their fingers and fermatas on the same instrument, and with no fingers on another', () => {
+  const guitarPart = guitar().score.parts[0]
+  assert.ok(guitarPart)
+  const both = piano().score
+  let editor = openScore({ ...both, parts: [...both.parts, guitarPart] })
+  editor = toggleEntry(type(toggleEntry(editor), 'C'))
+  editor = hold(finger(select(editor, eventOf(0, 0)), '2'))
+  const copied = copy(editor)
+  const onPiano = paste(select(copied, eventOf(0, 1)))
+  assert.deepEqual(fingersAt(onPiano, eventOf(0, 1)), ['2'])
+  assert.equal(eventAt(onPiano.score, eventOf(0, 1)).fermata, true)
+  const first = { ...eventOf(0, 0), part: 1 }
+  const onGuitar = paste(select(copied, first))
+  assert.deepEqual(fingersAt(onGuitar, first), ['-'])
+  assert.equal(eventAt(onGuitar.score, first).fermata, true)
 })

@@ -8,28 +8,37 @@ import {
   deleteMeasures,
   eventAt,
   eventAtCursor,
+  fingersOf,
   insertMeasures,
   intervalForSemitones,
   measureMetaAt,
   nextEvent,
+  partAt,
+  PLUCKING_FINGERS,
   previousEvent,
+  setFinger,
   setInstrument,
+  setPluck,
   setRecorderSize,
   setRecorderSystem,
   shiftSteps,
   tiedChain,
   toggleArticulation,
+  toggleFermata,
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
   type Articulation,
   type EventRef,
+  type Finger,
   type Instrument,
   type Interval,
   type Part,
+  type PluckingFinger,
   type Score,
 } from '@gakufu/core'
 import {
+  apply,
   commit,
   display,
   firstEvent,
@@ -117,6 +126,76 @@ export function articulate(editor: Editor, articulation: Articulation): Editor {
   )
 }
 
+// Puts a fermata on the selected notes and rests, or takes it off when
+// all of them have one.
+export function hold(editor: Editor): Editor {
+  return editSelected(editor, toggleFermata)
+}
+
+const NO_FINGERS: Record<Instrument, string> = {
+  piano: 'A piano finger is 1 to 5.',
+  guitar: 'A guitar finger is 0 to 4, or p, i, m, or a.',
+  recorder: 'A recorder part has no finger numbers.',
+}
+
+type Fingers = { finger?: Finger; pluck?: PluckingFinger }
+
+// What is typed for one note: a finger's number, on a guitar a plucking
+// finger's letter or both together, and a dash for neither. Undefined for
+// anything the instrument has not.
+function fingersTyped(
+  typed: string,
+  instrument: Instrument,
+): Fingers | undefined {
+  if (typed === '-') return {}
+  const read = /^(\d)?([a-z])?$/.exec(typed)
+  if (!read) return undefined
+  const [, number, letter] = read
+  const finger = fingersOf(instrument).find((one) => String(one) === number)
+  const pluck =
+    instrument === 'guitar'
+      ? PLUCKING_FINGERS.find((one) => one === letter)
+      : undefined
+  const isKnown =
+    (number === undefined || finger !== undefined) &&
+    (letter === undefined || pluck !== undefined)
+  if (!isKnown) return undefined
+  return {
+    ...(finger !== undefined && { finger }),
+    ...(pluck !== undefined && { pluck }),
+  }
+}
+
+// Says anew which fingers play the selected note: of a chord, one answer
+// for each note from the lowest up, with spaces between. A note with no
+// answer is left with none, so an empty answer clears them all.
+export function finger(editor: Editor, answer: string): Editor {
+  const head = editor.selection?.head
+  if (!head) return editor
+  const { instrument } = partAt(editor.score, head.part)
+  if (instrument === 'recorder') return refuse(editor, NO_FINGERS.recorder)
+  const { notes } = eventAt(editor.score, head)
+  if (notes.length === 0) return refuse(editor, 'A rest has no finger.')
+  const typed = answer
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean)
+  if (typed.length > notes.length) {
+    return refuse(editor, 'There are more fingers than notes here.')
+  }
+  const fingers = typed.map((one) => fingersTyped(one, instrument))
+  if (fingers.includes(undefined)) return refuse(editor, NO_FINGERS[instrument])
+  return apply(editor, (score) =>
+    notes.reduce((fingered, _, note) => {
+      const { finger: number, pluck } = fingers[note] ?? {}
+      const numbered = setFinger(fingered, head, note, number)
+      return instrument === 'guitar'
+        ? setPluck(numbered, head, note, pluck)
+        : numbered
+    }, score),
+  )
+}
+
 // Slurs the selection from its first event to its last; a single
 // selected event is slurred to the one after it.
 export function slur(editor: Editor): Editor {
@@ -149,6 +228,7 @@ export function copy(editor: Editor): Editor {
   return {
     ...editor,
     clipboard: selected(editor).map((ref) => eventAt(editor.score, ref)),
+    copiedFrom: partAt(editor.score, partAtSelection(editor)).instrument,
   }
 }
 
@@ -231,7 +311,11 @@ export function changeInstrument(
 
 // The notes have moved an octave: the one typed last no longer says
 // where the next goes, and copied notes would be pasted an octave off.
-const movedOctave = { lastPitch: undefined, clipboard: [] }
+const movedOctave = {
+  lastPitch: undefined,
+  clipboard: [],
+  copiedFrom: undefined,
+}
 
 const NOT_A_RECORDER = 'This part is not a recorder part.'
 
