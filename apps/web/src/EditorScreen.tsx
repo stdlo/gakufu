@@ -17,6 +17,7 @@ import {
   commandFor,
   isOffered,
   keyOf,
+  keysText,
   refuseUnoffered,
   whereOf,
   type Command,
@@ -98,6 +99,7 @@ export function EditorScreen(props: {
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode.name)
+  const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
@@ -192,6 +194,14 @@ export function EditorScreen(props: {
       return
     }
     const { edit, act } = command
+    // What a lyric or chord box does at a key is done by the box, at the
+    // key: there is nothing to run from a list or a button.
+    if (!edit && !act) {
+      const keys = keysText(command)
+      const notice = `“${command.title}” is a key of the text box: ${keys}.`
+      update((editor) => refuse(editor, notice))
+      return
+    }
     if (edit) {
       // A lyric or chord symbol being typed is kept before the command
       // changes the score or moves the selection from its note.
@@ -297,7 +307,7 @@ export function EditorScreen(props: {
       {palette && (
         <Palette
           listed={palette}
-          where={{ mode, instrument: part?.instrument ?? 'piano' }}
+          where={{ mode, instrument }}
           onRun={run}
           onClose={() => setPalette(undefined)}
         />

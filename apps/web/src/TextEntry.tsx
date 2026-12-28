@@ -94,11 +94,11 @@ export function TextEntry(props: {
     // In a chord symbol a space is written, but for one before anything.
     if (!lyrics && text.trim() !== '') return
     input.value = text
-    save(action === 'hyphen' ? `${text}-` : text, 1)
+    actions[action](input)
   }
 
-  // What the box does at a key that is not text. A space and a hyphen are
-  // text until `onInput` has read them.
+  // What the box does at each of its keys. A space and a hyphen are text
+  // until `onInput` has read them.
   const actions: Record<BoxAction, (input: HTMLInputElement) => void> = {
     next: (input) => save(input.value, 1),
     previous: (input) => save(input.value, -1),

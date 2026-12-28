@@ -73,6 +73,7 @@ import {
   commandById,
   COMMANDS,
   commandFor,
+  refuseUnoffered,
   whereOf,
   isOffered,
   isOwn,
@@ -470,14 +471,43 @@ test('every mode is entered by its key from Normal, and Escape goes back', () =>
   const start = melody()
   const entered = (key: string) => keyed(start, key)
   assert.deepEqual(
-    ['n', 'i', 'w', 'q'].map((key) => entered(key).mode.name),
-    ['notes', 'notes', 'lyrics', 'chords'],
+    ['n', 'i', '#', 'w', 'q', 'm'].map((key) => entered(key).mode.name),
+    ['notes', 'notes', 'fingers', 'lyrics', 'chords', 'measures'],
   )
-  for (const key of ['n', 'w', 'q']) {
+  for (const key of ['n', '#', 'w', 'q', 'm']) {
     const back = keyed(entered(key), 'Escape')
     assert.deepEqual(back.mode, { name: 'normal' }, `after ${key}`)
     assert.equal(back.score, start.score)
   }
+})
+
+test('a mode is gone to straight from another by its key, except from a text box', () => {
+  const through = keyed(melody(), 'n', '#', 'm', 'n', 'm', '#', 'w')
+  assert.equal(through.mode.name, 'lyrics')
+  // In the box every one of those keys is a letter.
+  for (const key of ['n', '#', 'm', 'q']) {
+    assert.equal(commandFor(press(key), at('lyrics')), undefined)
+  }
+})
+
+test('a command its mode does not offer says where it works, and changes nothing', () => {
+  const normal = melody()
+  const rest = refuseUnoffered(commandById('rest'), normal)
+  assert.equal(rest.score, normal.score)
+  assert.equal(rest.notice, 'Not in Normal: “Rest” works in Notes.')
+  const fingering = keyed(normal, '#')
+  assert.equal(
+    refuseUnoffered(commandById('finger-3'), fingering).notice,
+    'Not in Fingers: “Finger 3” works in Fingers on a piano staff.',
+  )
+  assert.equal(
+    refuseUnoffered(commandById('length-half'), fingering).notice,
+    'Not in Fingers: “Length: half note” works in Normal or Notes.',
+  )
+  assert.equal(
+    refuseUnoffered(commandById('rest'), keyed(normal, 'v')).notice,
+    'Viewing only: press Edit, or E, to change it.',
+  )
 })
 
 test('Escape from Normal changes nothing, and View is left only by E', () => {

@@ -80,16 +80,14 @@
 - Finger numbers on a piano's notes, and a guitar's fretting numbers and plucking letters p, i, m, and a: typed with "Finger for this note", kept from an opened MusicXML or MuseScore file, written to MusicXML, and drawn clear of the notes, the slurs, and the rows under the staff.
 - Fermatas over a note or rest, or under a lower voice's: set with "Fermata: on or off", kept from an opened MusicXML or MuseScore file, written to MusicXML, and held when the score plays and in an exported MIDI file, where the time under one passes at half speed for every voice and staff alike.
 - A triplet's number over high notes at the top of the page is no longer cut off.
-- `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
-- Stacking notes into a chord is part of writing notes: `O` turns it on only there, and it ends when note entry does.
-- The status line starts with the mode's word in a block of the mode's colour, the cursor on the page has the same colour and its own shape in each mode, and hiding the key hints leaves both.
+- Editing is done in modes, as in a modal text editor: View, Normal, Notes, Fingers, Lyrics, Chords, and Measures. The mode's word stands at the start of the status line in a block of the mode's colour, the cursor on the page has the same colour and a shape of its own in each mode, hiding the key hints hides neither, and the editing bar has a button for each mode.
+- Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on, and on a touch screen the fingers are keys under the score.
+- Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures. Delete, the marks, a slur, and transposing act on both staves when measures are selected on both.
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
 - `Y` redoes, as `U` undoes.
-- A click on another note while typing lyrics or a chord symbol moves the box there.
-- Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures.
-- Delete, the marks, a slur, and transposing act on both staves when measures are selected on both.
-- Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on.
 - `Shift+U` puts a fermata on the selected notes, or takes it off.
 - `^` and `$` go to the first and the last measure.
-- A typed line on `:` for a key, a time, a clef, a tempo, a note's fingers, and the title, which says what `Enter` will do as it is typed.
-- A button for each mode in the editing bar, which on a phone stay in a row of their own, and the fingers as keys under the score in Fingers mode.
+- `:` opens a line to type a key, a time, a clef, a tempo, a note's fingers, or the title on, which says what `Enter` will do as it is typed.
+- `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
+- `O` stacks notes into a chord only in Notes mode, and stacking ends when the mode is left.
+- A click on another note while typing lyrics or a chord symbol moves the box there.
