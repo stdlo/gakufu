@@ -9,6 +9,7 @@ import {
   type PlayInChoices,
 } from './playIn.ts'
 import { PopoverHeading } from './PopoverHeading.tsx'
+import { chooseSetting, useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 import { takeStart } from './take.ts'
 
@@ -83,13 +84,14 @@ export function PlayIn() {
   const [grid, setGrid] = useState<TakeGrid>('eighth')
   const [countIn, setCountIn] = useState(1)
   const [clickThrough, setClickThrough] = useState(true)
-  // Until it is chosen, a take goes to the staff of the selection, or to
-  // both when measures are selected on both.
+  // A take goes where the last one was told to, but with measures selected on
+  // both staves it goes to both until it is told otherwise here.
+  const { hands: lastHands } = useSettings()
   const [chosenHands, setHands] = useState<PlayInChoices['hands']>()
   const onBothStaves = useEditor(
     ({ mode }) => mode.name === 'measures' && mode.staves === 'part',
   )
-  const hands = chosenHands ?? (onBothStaves ? 'hands' : 'staff')
+  const hands = chosenHands ?? (onBothStaves ? 'hands' : lastHands)
   const isIdle = phase === 'idle'
   // An instrument that is no longer connected can't be chosen.
   const isThere =
@@ -142,7 +144,8 @@ export function PlayIn() {
           <>
             <p>
               One note at a time, in the range of the part&rsquo;s instrument.
-              The same note again is heard when it is tongued or plucked afresh.
+              The same note again is heard when it is tongued or plucked afresh;
+              tongued very softly, it may be heard as one long note.
             </p>
             <p>
               {delayMeasured
@@ -212,7 +215,10 @@ export function PlayIn() {
               choices={['staff', 'hands']}
               names={['This staff only', 'Both, split at middle C']}
               chosen={hands}
-              choose={setHands}
+              choose={(choice) => {
+                setHands(choice)
+                chooseSetting('hands', choice)
+              }}
             />
           )}
           <p>

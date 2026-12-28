@@ -1,4 +1,4 @@
-// How the app looks, as the owner has set it on this device. Each setting
+// How the app looks and works, as the owner has set it on this device. Each setting
 // is one choice from a short list, kept in the browser.
 
 import { useSyncExternalStore } from 'react'
@@ -16,6 +16,8 @@ export const CHOICES = {
   hints: ['shown', 'hidden'],
   // The app's name over the library, in Latin letters or in kanji.
   wordmark: ['Gakufu', '楽譜'],
+  // Where the notes of a MIDI take go on a piano part: one staff, or both.
+  hands: ['staff', 'hands'],
 } as const
 
 export type Settings = {
@@ -33,6 +35,7 @@ const DEFAULTS: Settings = {
   octaveMarks: 'shown',
   hints: 'shown',
   wordmark: 'Gakufu',
+  hands: 'staff',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -77,6 +80,7 @@ function validated(stored: Record<string, unknown>): Settings {
     ),
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
+    hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
   }
 }
 

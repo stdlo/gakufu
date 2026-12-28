@@ -80,6 +80,9 @@ const ANOTHER_INSTRUMENT =
 const INSTRUMENT_GONE =
   'The MIDI instrument was disconnected, which ended playing in. What you ' +
   'played is kept.'
+const IN_USE =
+  "The MIDI instrument can't be opened: another program may be using it. " +
+  'Close that program, then press Start again.'
 const NO_MICROPHONE = "This browser can't open a microphone."
 const MICROPHONE_GONE =
   'The microphone was disconnected, which ended playing in. What you ' +
@@ -87,6 +90,13 @@ const MICROPHONE_GONE =
 const NOT_HEARD =
   "The microphone didn't hear the clicks, as with headphones on, so the " +
   'notes are timed by how late the browser says its own sound is.'
+
+function notHeard(names: string[]): string {
+  return (
+    `Not heard, as another program may be using it: ${names.join(', ')}. ` +
+    'Every other instrument is.'
+  )
+}
 
 // How often the notes played so far are written into the score.
 const SHOW_MILLISECONDS = 250
@@ -224,7 +234,8 @@ function begin(choices: PlayInChoices, signal: AbortSignal): Promise<void> {
 }
 
 // Listens to the instrument chosen. With none to hear, or once it is
-// unplugged, playing in ends and says why.
+// unplugged, playing in ends and says why. Of every instrument connected,
+// those that can't be heard are named.
 async function hearInstrument(
   source: string,
   key: (key: MidiKey) => void,
@@ -235,13 +246,17 @@ async function hearInstrument(
     stopPlayIn()
   }
   const id = source === '' ? undefined : source
-  const { instruments, isListening } = await listenToMidi(
+  const { instruments, listening, unopened } = await listenToMidi(
     id,
     { key, gone },
     signal,
   )
   set({ instruments })
-  if (isListening) return
+  if (listening > 0) {
+    if (unopened.length > 0) set({ message: notHeard(unopened) })
+    return
+  }
+  if (unopened.length > 0) throw new PlayInRefused(IN_USE)
   throw new PlayInRefused(
     instruments.length === 0 ? NO_INSTRUMENT : ANOTHER_INSTRUMENT,
   )

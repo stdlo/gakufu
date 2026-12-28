@@ -1529,8 +1529,11 @@ declare global {
       // Sends a MIDI message from the keyboard. With a time, on the
       // audio clock, it is stamped as sent when that sound was heard.
       send: (bytes: number[], time?: number) => void
-      // Unplugs the keyboard, and plugs in another if given its name.
-      unplug: (other?: string) => void
+      // Unplugs the keyboard, or another by its name.
+      unplug: (name?: string) => void
+      // Plugs in another, which is silent. One in use elsewhere can't be
+      // opened.
+      plug: (name: string, isInUse?: boolean) => void
       // The microphone: lets the page have it, when the browser is still
       // asking the owner; plays a tone in the room between two times on the
       // page's audio clock; the sound opened for the page; and the name of
@@ -1546,28 +1549,33 @@ declare global {
 // Stands a MIDI keyboard in for the one the test browser lacks, and
 // notes what the page asks the browser for and the clicks it plays.
 function midiKeyboard(): void {
-  const keyboard = (id: string, name: string) =>
+  const keyboard = (name: string, isInUse = false) =>
     Object.assign(new EventTarget(), {
-      id,
+      id: name,
       name,
       state: 'connected',
-      open: () => Promise.resolve(),
+      open: () =>
+        isInUse
+          ? Promise.reject(new DOMException('In use', 'InvalidAccessError'))
+          : Promise.resolve(),
     })
-  const keys = keyboard('keys', 'Test Keys')
+  const keys = keyboard('Test Keys')
   const inputs = new Map([[keys.id, keys]])
   const access = Object.assign(new EventTarget(), { inputs })
   const standIn: Window['standIn'] = {
     asked: [],
     audio: undefined,
     clicks: [],
-    unplug(other) {
-      keys.state = 'disconnected'
-      inputs.delete(keys.id)
-      if (other) inputs.set(other, keyboard(other, other))
+    unplug(name = keys.id) {
+      const pulled = inputs.get(name)
+      if (!pulled) return
+      pulled.state = 'disconnected'
+      inputs.delete(name)
       const change = new Event('statechange')
-      Object.defineProperty(change, 'port', { value: keys })
+      Object.defineProperty(change, 'port', { value: pulled })
       access.dispatchEvent(change)
     },
+    plug: (name, isInUse) => inputs.set(name, keyboard(name, isInUse)),
     allow: () => undefined,
     play: () => undefined,
     tracks: [],
@@ -1783,6 +1791,63 @@ test('a MIDI instrument that is unplugged ends the take, with what was played ke
   assert.deepEqual(errors, [])
 })
 
+test('of several MIDI instruments, only the one played or the last one ends the take when unplugged', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Several')
+  await openPlayIn(page)
+  await page.evaluate(() => {
+    window.standIn.plug('Spare One')
+    window.standIn.plug('Spare Two')
+  })
+  await page.getByLabel('Quarter notes a minute').fill('240')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Playing in. Stop').waitFor()
+  await page.evaluate(({ on, off, g5, a5 }) => {
+    const { clicks, send, unplug } = window.standIn
+    const downbeat = (clicks[0]?.time ?? 0) + 1
+    send([on, g5, 90], downbeat)
+    unplug('Spare One')
+    send([off, g5, 0], downbeat + 0.25)
+    send([on, a5, 90], downbeat + 0.25)
+    send([off, a5, 0], downbeat + 0.5)
+  }, KEYS)
+  // The notes played so far are written four times a second.
+  await page.waitForTimeout(400)
+  assert.equal(await page.getByText('Playing in. Stop').isVisible(), true)
+  await page.evaluate(() => window.standIn.unplug())
+  await page.getByText('The MIDI instrument was disconnected').waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  const notes = namesAndLengths(await savedScore(page, 'Several'), 0)
+  assert.deepEqual(notes?.slice(0, 2), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI instrument another program holds is told of, and the others are heard', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'In use')
+  await openPlayIn(page)
+  await page.evaluate(() => window.standIn.plug('Taken Keys', true))
+  await page.getByText('In steps, one by one').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page
+    .getByText('Not heard, as another program may be using it: Taken Keys.')
+    .waitFor()
+  await page.evaluate(({ on, g5 }) => window.standIn.send([on, g5, 90]), KEYS)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  const notes = namesAndLengths(await savedScore(page, 'In use'), 0)
+  assert.deepEqual(notes?.[0], ['G5', 'quarter'])
+
+  // Chosen by itself, there is nothing to hear.
+  await page.getByLabel('From').selectOption('Taken Keys')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText("The MIDI instrument can't be opened").waitFor()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('with the chosen MIDI instrument gone and another connected, Start says so', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Another')
@@ -1791,7 +1856,10 @@ test('with the chosen MIDI instrument gone and another connected, Start says so'
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('button', { name: 'Stop' }).click()
   await page.getByLabel('From').selectOption('Test Keys')
-  await page.evaluate(() => window.standIn.unplug('Other Keys'))
+  await page.evaluate(() => {
+    window.standIn.unplug()
+    window.standIn.plug('Other Keys')
+  })
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('is no longer connected, but another is').waitFor()
   assert.equal(await page.getByLabel('From').inputValue(), '')
@@ -1961,6 +2029,19 @@ test('with measures selected on both staves, a take goes to both unless told oth
   assert.deepEqual(errors, [])
 })
 
+test('where a piano take goes is kept for the next score', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await openSample(page, 'Ode to Joy')
+  await openPlayIn(page)
+  await page.getByText('Both, split at middle C').click()
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await openPlayIn(page)
+  const both = page.getByLabel('Both, split at middle C')
+  assert.equal(await both.isChecked(), true)
+  assert.deepEqual(errors, [])
+})
+
 test('a browser with no Web MIDI says so in words, and the score is still edited', async () => {
   const { page, errors } = await openApp(() => {
     Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess')
@@ -2065,6 +2146,7 @@ function microphoneByTheSpeakers(): void {
     clicks: [],
     send: () => undefined,
     unplug: () => undefined,
+    plug: () => undefined,
     allow: () => ownerAllows(),
     play(hertz, from, to) {
       const { audio } = standIn
