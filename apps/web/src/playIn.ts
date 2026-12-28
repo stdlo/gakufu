@@ -61,7 +61,7 @@ export const MICROPHONE = 'microphone'
 
 const NO_MIDI =
   "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
-  "Chrome, Edge, and Firefox have it; Safari doesn't. " +
+  "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
   'The microphone works here.'
 const NO_INSTRUMENT = 'No MIDI instrument is connected.'
 const NO_MICROPHONE = "This browser can't open a microphone."

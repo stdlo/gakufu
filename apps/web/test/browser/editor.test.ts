@@ -1260,7 +1260,7 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
   await page
     .getByText(
       "This browser has no Web MIDI, so it can't hear a MIDI instrument. " +
-        "Chrome, Edge, and Firefox have it; Safari doesn't. " +
+        "Chrome and Edge have it, and Firefox on a computer; Safari doesn't. " +
         'The microphone works here.',
     )
     .waitFor()
