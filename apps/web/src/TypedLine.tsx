@@ -46,6 +46,10 @@ export function TypedLine(props: {
           enterKeyHint="go"
           value={text}
           onChange={(event) => setText(event.target.value)}
+          // The line has one place for the keyboard.
+          onKeyDown={(event) => {
+            if (event.key === 'Tab') event.preventDefault()
+          }}
         />
       </label>
       <output className={line.run ? 'does' : undefined}>

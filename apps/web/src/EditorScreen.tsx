@@ -23,6 +23,7 @@ import {
 } from './lookup.ts'
 import { partAtSelection, refuse, select } from './editor.ts'
 import { unboundNotice } from './keys.ts'
+import { isCovered } from './leaving.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
@@ -247,15 +248,10 @@ export function EditorScreen(props: {
       const isClosing =
         event.key === 'Escape' && document.querySelector(':popover-open')
       if (isClosing || belongsToControl(event)) return
-      // An open popover has the keyboard, and no key reaches the score
-      // behind it. The ones for
-      // transposing and for playing in work on the score while they are
-      // open, so undo and the other keys still work under them.
-      if (
-        document.querySelector(':popover-open:not(.transpose-menu, .play-in)')
-      ) {
-        return
-      }
+      // No key reaches the score behind something that covers it, wherever
+      // the focus is. The ones for transposing and for playing in work on
+      // the score while they are open, so its keys still work under them.
+      if (isCovered()) return
       const where = whereOf(getEditor())
       const command = commandFor(event, where)
       if (!command) {

@@ -110,3 +110,4 @@
 - A press on the music that closes Options, the command list, or the typed line does only that, where it wrote a note or moved the selection too, and the grey note under the pointer goes when Notes is left by a key.
 - A score deleted in the library can be put back from its row until the library is left, and Delete no longer asks first.
 - When the browser refuses to store a score, a bar across the page says so with a button that saves a copy, and leaving the score saves one too, where the changes were lost.
+- No key reaches the score while the command list or the typed line is open, where Tab let the next one through.

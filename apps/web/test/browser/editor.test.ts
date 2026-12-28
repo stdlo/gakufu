@@ -321,6 +321,30 @@ test('a press on the music that closes something open over it changes nothing', 
   assert.deepEqual(errors, [])
 })
 
+test('no key reaches the score behind the command list or the typed line', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  for (const [key, name] of [
+    ['Control+k', 'Search commands'],
+    [':', 'Typed line'],
+  ] as const) {
+    await page.keyboard.press(key)
+    const box = page.getByLabel(name)
+    await box.waitFor()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('n')
+    assert.equal(await box.inputValue(), 'n')
+    // Nor with the focus gone, as when a tablet puts its keyboard away.
+    await box.blur()
+    await page.keyboard.press('n')
+    assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+    await page.keyboard.press('Escape')
+    assert.equal(await box.count(), 0)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('the ghost note goes when Notes is left by a key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

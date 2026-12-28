@@ -68,6 +68,8 @@ export function Palette(props: {
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === 'Enter') run(asking ?? chosen?.command)
+    // The list has one place for the keyboard, its text box.
+    else if (event.key === 'Tab') event.preventDefault()
     else if (event.key === 'ArrowDown') {
       event.preventDefault()
       setIndex(Math.min(index + 1, found.length - 1))
