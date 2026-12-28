@@ -6,13 +6,7 @@ import {
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
-import {
-  EditBar,
-  StatusLine,
-  TopBar,
-  TouchBar,
-  TransposePanel,
-} from './Bars.tsx'
+import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
 import { download, fileName, saveCopy } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -46,6 +40,8 @@ import {
   useSource,
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
+import { StatusLine } from './StatusLine.tsx'
+import { TouchBar } from './TouchBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 

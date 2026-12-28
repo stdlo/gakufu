@@ -1,0 +1,68 @@
+import { measureNumbers } from '@gakufu/core'
+import { Fragment } from 'react'
+import { MODE_WORD, type Editor } from './editor.ts'
+import { fingersDetail } from './fingers.ts'
+import { hintsIn } from './keys.ts'
+import { whereOf } from './lookup.ts'
+import { lengthNotice, measuresDetail } from './measures.ts'
+import { useEditor } from './store.ts'
+
+// What a mode's word on the status line is followed by: what of the mode
+// can differ while it is on.
+function modeDetail(editor: Editor): string | undefined {
+  const { mode } = editor
+  if (mode.name === 'notes' && mode.stacking) return 'stack'
+  if (mode.name === 'lyrics') return `verse ${mode.verse}`
+  if (mode.name === 'fingers') return fingersDetail(editor)
+  if (mode.name === 'measures') return measuresDetail(editor)
+  return undefined
+}
+
+// The line at the bottom: the mode, what its keys do, where the selection
+// is, and anything that needs saying. The mode's word stands in a block of
+// the mode's colour and is no key hint, so hiding the hints leaves it.
+export function StatusLine(props: { hints: boolean }) {
+  const mode = useEditor((editor) => editor.mode.name)
+  const instrument = useEditor((editor) => whereOf(editor).instrument)
+  const where = { mode, instrument }
+  const detail = useEditor(modeDetail)
+  const notice = useEditor((editor) => editor.notice)
+  // Measures says its measures beside its word.
+  const measure = useEditor(({ mode, cursor, selection }) => {
+    if (mode.name === 'measures') return undefined
+    return mode.name === 'notes' ? cursor.measure : selection?.head.measure
+  })
+  const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
+  const uneven = useEditor(lengthNotice)
+  return (
+    <footer className="status">
+      <strong className="mode">{MODE_WORD[mode]}</strong>
+      {detail && <span className="mode-detail">{detail}</span>}
+      {props.hints && (
+        <span className="hints">
+          {hintsIn(where).map(({ keys, does }, index) => (
+            <Fragment key={does}>
+              {index > 0 && ' · '}
+              <kbd>{keys}</kbd> {does}
+            </Fragment>
+          ))}
+        </span>
+      )}
+      <span className="gap" />
+      {notice && (
+        <span className="notice" role="status">
+          {notice}
+        </span>
+      )}
+
+      {uneven && <span className="place problem">{uneven}</span>}
+      {!uneven && measure !== undefined && (
+        <span className="place">
+          {numbers[measure] === 0
+            ? 'Pickup measure'
+            : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
+        </span>
+      )}
+    </footer>
+  )
+}
