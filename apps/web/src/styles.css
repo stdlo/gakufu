@@ -1,16 +1,12 @@
 /* Every colour and size comes from the variables here. `settings.ts`
-   puts the owner's choices on the page as attributes, and sets
-   `color-scheme` to light or dark, which `light-dark()` follows. */
+   puts the owner's choices on the page as attributes, and `data-dark`
+   when the page is dark, whether by choice or by the system. The colours
+   follow that attribute and not `light-dark()`, which the build rewrites
+   into rules that follow the system alone. No colour is set before the
+   attributes are, so a page still loading has the browser's own ground,
+   light or dark as the system is. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#ffffff, #1c1d20);
-  --desk: light-dark(#ecece8, #101113);
-  --ink: light-dark(#1b1b1a, #e9e9e6);
-  --chrome: light-dark(#fafaf8, #202226);
-  --edge: light-dark(#dcdcd6, #35373c);
-  --soft: light-dark(#6b6b66, #9c9c98);
-  --warn: light-dark(#c4321c, #ff8a75);
-  --accent: light-dark(#1f6feb, #6ea8fe);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --control: 34px;
   --round-small: 6px;
@@ -24,19 +20,29 @@
   font-size: 15px;
 }
 
+:root[data-look='plain'] {
+  --paper: #ffffff;
+  --desk: #ecece8;
+  --ink: #1b1b1a;
+  --chrome: #fafaf8;
+  --edge: #dcdcd6;
+  --soft: #6b6b66;
+  --warn: #c4321c;
+}
+
 /* The label look, after a record's printed label: a black or a pale
    ground with one colour on it, square corners, and small print set in
    capitals of one width, like the numbers on a pressing. */
 :root[data-look='label'] {
-  --paper: light-dark(#f6f4ee, #161514);
-  --desk: light-dark(#dddbd0, #090909);
-  --ink: light-dark(#151514, #ebe8e1);
-  --chrome: light-dark(#eceae1, #0f0f0e);
-  --edge: light-dark(#b4b1a3, #3b3936);
-  --soft: light-dark(#5a584f, #9d998f);
+  --paper: #f6f4ee;
+  --desk: #dddbd0;
+  --ink: #151514;
+  --chrome: #eceae1;
+  --edge: #b4b1a3;
+  --soft: #5a584f;
   /* Far from the look's own vermilion, so a warning is never taken for
      the selection. */
-  --warn: light-dark(#9c1458, #ff7ab0);
+  --warn: #9c1458;
   --round-small: 1px;
   --round: 2px;
   --round-large: 2px;
@@ -47,32 +53,96 @@
   --small-spacing: 0.06em;
 }
 
-:root[data-accent='vermilion'] {
-  --accent: light-dark(#a83a22, #e5623d);
-}
-
-:root[data-accent='teal'] {
-  --accent: light-dark(#0c7f74, #4fd1c5);
-}
-
-:root[data-accent='violet'] {
-  --accent: light-dark(#6a45d1, #b39dfc);
-}
-
-:root[data-accent='rose'] {
-  --accent: light-dark(#c92f66, #ff8fb3);
-}
-
-:root[data-accent='amber'] {
-  --accent: light-dark(#a86200, #f5b94a);
-}
-
-:root[data-paper='cream'] {
-  --paper: light-dark(#fbf5e6, #1c1d20);
+:root[data-look='plain'][data-paper='cream'] {
+  --paper: #fbf5e6;
 }
 
 :root[data-look='label'][data-paper='cream'] {
-  --paper: light-dark(#f1e6cc, #1b1916);
+  --paper: #f1e6cc;
+}
+
+/* The one colour, and what is written on it. */
+:root[data-accent] {
+  --on-accent: #fff;
+}
+
+:root[data-accent='vermilion'] {
+  --accent: #a83a22;
+}
+
+:root[data-accent='blue'] {
+  --accent: #1f6feb;
+}
+
+:root[data-accent='teal'] {
+  --accent: #0c7f74;
+}
+
+:root[data-accent='violet'] {
+  --accent: #6a45d1;
+}
+
+:root[data-accent='rose'] {
+  --accent: #c92f66;
+}
+
+:root[data-accent='amber'] {
+  --accent: #a86200;
+}
+
+/* A dark page, on a screen: paper is always printed light. */
+@media screen {
+  :root[data-dark][data-look='plain'] {
+    --paper: #1c1d20;
+    --desk: #101113;
+    --ink: #e9e9e6;
+    --chrome: #202226;
+    --edge: #35373c;
+    --soft: #9c9c98;
+    --warn: #ff8a75;
+  }
+
+  :root[data-dark][data-look='label'] {
+    --paper: #161514;
+    --desk: #090909;
+    --ink: #ebe8e1;
+    --chrome: #0f0f0e;
+    --edge: #3b3936;
+    --soft: #9d998f;
+    --warn: #ff7ab0;
+  }
+
+  :root[data-dark][data-look='label'][data-paper='cream'] {
+    --paper: #1b1916;
+  }
+
+  :root[data-dark][data-accent] {
+    --on-accent: #111;
+  }
+
+  :root[data-dark][data-accent='vermilion'] {
+    --accent: #e5623d;
+  }
+
+  :root[data-dark][data-accent='blue'] {
+    --accent: #6ea8fe;
+  }
+
+  :root[data-dark][data-accent='teal'] {
+    --accent: #4fd1c5;
+  }
+
+  :root[data-dark][data-accent='violet'] {
+    --accent: #b39dfc;
+  }
+
+  :root[data-dark][data-accent='rose'] {
+    --accent: #ff8fb3;
+  }
+
+  :root[data-dark][data-accent='amber'] {
+    --accent: #f5b94a;
+  }
 }
 
 :root[data-density='compact'] {
@@ -135,7 +205,7 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: light-dark(#fff, #111);
+  color: var(--on-accent);
 }
 
 button[aria-pressed='true'] {
@@ -232,15 +302,16 @@ button[aria-pressed='true'] {
     color: var(--paper);
     /* Any of the colours, darkened on a pale ground until the small
        print on it reads. */
-    background: light-dark(
-      color-mix(in srgb, var(--accent) 78%, black),
-      var(--accent)
-    );
+    background: color-mix(in srgb, var(--accent) 78%, black);
     border-radius: 50%;
     font: 600 0.56rem/1.5 var(--small-font);
     letter-spacing: 0.07em;
     text-align: center;
     text-transform: uppercase;
+  }
+
+  :root[data-look='label'][data-dark] .sticker {
+    background: var(--accent);
   }
 
   .sticker svg {
@@ -646,7 +717,7 @@ button[aria-pressed='true'] {
 }
 
 .fretboard .held text {
-  fill: light-dark(#fff, #111);
+  fill: var(--on-accent);
   font-weight: 600;
   text-anchor: middle;
 }

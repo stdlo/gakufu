@@ -96,6 +96,29 @@ test('the built app opens again with no network', async () => {
   await page.context().close()
 })
 
+// The build rewrites the stylesheet, so a colour that follows the choice
+// on the development server may not follow it here.
+test('a theme chosen against the system one colours the whole built page', async () => {
+  for (const [system, chosen, ground, ink] of [
+    ['dark', 'Light', 'rgb(221, 219, 208)', 'rgb(21, 21, 20)'],
+    ['light', 'Dark', 'rgb(9, 9, 9)', 'rgb(235, 232, 225)'],
+  ] as const) {
+    const context = await browser.newContext({ colorScheme: system })
+    const page = await context.newPage()
+    await page.goto(address)
+    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByText(chosen, { exact: true }).click()
+    assert.deepEqual(
+      await page.evaluate(() => {
+        const { backgroundColor, color } = getComputedStyle(document.body)
+        return { ground: backgroundColor, ink: color }
+      }),
+      { ground, ink },
+    )
+    await context.close()
+  }
+})
+
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
   await page.getByRole('button', { name: 'Import PDF' }).click()

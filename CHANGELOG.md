@@ -62,3 +62,4 @@
 - The app says when a newer version is ready and offers the reload that shows it, and an open tab looks for one each time it is looked at.
 - A library of scores kept in the browser, saved as they change, with search.
 - Every command in one searchable list, light and dark themes, and printing.
+- Light or Dark chosen in Options colours the whole page when the system is set to the other, where only the music changed.
