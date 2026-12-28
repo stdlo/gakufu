@@ -22,13 +22,7 @@ import {
   type Command,
   type Shell,
 } from './commands.ts'
-import {
-  partAtSelection,
-  refuse,
-  select,
-  setEditing,
-  toggleNotes,
-} from './editor.ts'
+import { partAtSelection, refuse, select } from './editor.ts'
 import { unboundNotice } from './keys.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
@@ -195,7 +189,15 @@ export function EditorScreen(props: {
       return
     }
     const { edit, act } = command
-    if (edit) update((editor) => edit(editor, answer))
+    if (edit) {
+      // A lyric or chord symbol being typed is kept before the command
+      // changes the score or moves the selection from its note.
+      const typing = document.activeElement
+      if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
+        typing.blur()
+      }
+      update((editor) => edit(editor, answer))
+    }
     act?.(shell)
   }
 
@@ -215,16 +217,6 @@ export function EditorScreen(props: {
       // transposing holds only buttons that change the score, so undo
       // and the other keys still work under it.
       if (document.querySelector(':popover-open:not(.transpose-menu)')) return
-      if (event.key === 'Escape') {
-        // Escape steps back: from writing notes to editing, and from
-        // editing to viewing.
-        update((editor) =>
-          editor.mode.name === 'notes'
-            ? toggleNotes(editor)
-            : setEditing(editor, false),
-        )
-        return
-      }
       const where = whereOf(getEditor())
       const command = commandFor(event, where)
       if (!command) {

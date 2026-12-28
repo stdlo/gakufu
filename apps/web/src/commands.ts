@@ -56,6 +56,7 @@ import {
   setVoice,
   toggleStacking,
   toggleNotes,
+  toNormal,
   undo,
   MODE_WORD,
   type Editor,
@@ -121,7 +122,8 @@ export type Command = {
 
 // What a lyric or chord box does with its text at a key: keeps it and
 // goes to the next note or the one before, carries a word on with a
-// hyphen, goes back from an empty box, changes verse, or leaves.
+// hyphen, goes back from an empty box, changes verse, or keeps it and
+// leaves.
 export type BoxAction =
   | 'next'
   | 'previous'
@@ -130,7 +132,6 @@ export type BoxAction =
   | 'verseDown'
   | 'verseUp'
   | 'keep'
-  | 'cancel'
 
 const BOXES: ModeName[] = ['lyrics', 'chords']
 
@@ -230,6 +231,13 @@ export const COMMANDS: Command[] = [
     key: '?',
     hint: 'every key',
     act: (shell) => shell.openKeys(),
+  },
+  {
+    id: 'normal',
+    title: 'Normal mode, keeping what was written',
+    key: 'Escape',
+    hint: 'back to Normal',
+    edit: toNormal,
   },
   {
     id: 'edit',
@@ -459,8 +467,22 @@ export const COMMANDS: Command[] = [
     edit: (e) => moveStaff(e, -1),
   },
   { id: 'delete', title: 'Delete', key: 'Backspace', edit: remove },
-  { id: 'undo', title: 'Undo', key: 'Ctrl+Z', alsoKey: 'U', edit: undo },
-  { id: 'redo', title: 'Redo', key: 'Ctrl+Shift+Z', edit: redo },
+  {
+    id: 'undo',
+    title: 'Undo',
+    key: 'Ctrl+Z',
+    alsoKey: 'U',
+    hint: 'undoes',
+    edit: undo,
+  },
+  {
+    id: 'redo',
+    title: 'Redo',
+    key: 'Ctrl+Shift+Z',
+    alsoKey: 'Y',
+    hint: 'redoes',
+    edit: redo,
+  },
   { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
   { title: 'Cut', key: 'Ctrl+X', edit: cut },
   { title: 'Paste', key: 'Ctrl+V', edit: paste },
@@ -536,17 +558,12 @@ export const COMMANDS: Command[] = [
   },
   {
     in: BOXES,
-    title: 'Keep the text and leave the box',
-    key: 'Enter',
-    hint: 'keeps it',
-    box: 'keep',
-  },
-  {
-    in: BOXES,
-    title: 'Leave the box as it was',
+    title: 'Keep the text and go back to Normal',
     key: 'Escape',
-    hint: 'leaves it',
-    box: 'cancel',
+    alsoKey: 'Enter',
+    hint: 'keeps it, back to Normal',
+    box: 'keep',
+    edit: toNormal,
   },
   {
     id: 'panel',

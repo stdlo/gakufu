@@ -83,3 +83,6 @@
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
 - Stacking notes into a chord is part of writing notes: `O` turns it on only there, and it ends when note entry does.
 - The status line starts with the mode's word in a block of the mode's colour, the cursor on the page has the same colour and its own shape in each mode, and hiding the key hints leaves both.
+- `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
+- `Y` redoes, as `U` undoes.
+- A click on another note while typing lyrics or a chord symbol moves the box there.

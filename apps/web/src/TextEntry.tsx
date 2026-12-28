@@ -32,8 +32,8 @@ function soundingNeighbour(
 // A small box under a note for its lyric, or over it for its chord
 // symbol. What it does at a key is in the table of commands: Space or a
 // hyphen moves on to the next note, as words are typed under a melody,
-// and Down and Up change verse. Leaving the box any other way than
-// Escape keeps what was typed.
+// and Down and Up change verse. What was typed is kept however the box
+// is left.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
@@ -45,8 +45,8 @@ export function TextEntry(props: {
   const { verse } = props
   const lyrics = props.kind === 'lyrics'
   const where = { mode: props.kind }
-  // Set once the box has saved its text or been cancelled, so that
-  // losing the focus afterwards doesn't save it again.
+  // Set once the box has saved its text, so that losing the focus
+  // afterwards doesn't save it again.
   const settled = useRef(false)
   const event = eventAt(getEditor().score, props.at)
   const lyric = event.lyrics?.find((l) => l.verse === verse)
@@ -110,10 +110,6 @@ export function TextEntry(props: {
       save(input.value, 0)
       props.onDone()
     },
-    cancel: () => {
-      settled.current = true
-      props.onDone()
-    },
   }
 
   function changeVerse(input: HTMLInputElement, by: 1 | -1) {
@@ -147,10 +143,9 @@ export function TextEntry(props: {
       enterKeyHint="done"
       onKeyDown={onKeyDown}
       onInput={onInput}
+      // The mode stays: only its key or its button leaves it.
       onBlur={(event) => {
-        if (settled.current) return
-        save(event.currentTarget.value, 0)
-        props.onDone()
+        if (!settled.current) save(event.currentTarget.value, 0)
       }}
       style={{
         // Never over the edge of the page, where a phone would slide it.

@@ -2,6 +2,7 @@ import { cursorAt, type EventRef } from '@gakufu/core'
 import { ScoreView, type Box, type Hit, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  sameEvent,
   select,
   selectMeasure,
   selected,
@@ -203,14 +204,20 @@ export function ScoreSurface() {
 
   // Selects the note at a click or a tap, or in Notes mode writes one.
   function press(event: React.MouseEvent) {
-    // A lyric or chord symbol being typed is kept before the click moves
-    // the selection away from its note.
-    if (document.activeElement instanceof HTMLInputElement) {
-      document.activeElement.blur()
-    }
     const hit = hitAt(event)
-    if (!hit) return
     const editor = getEditor()
+    const typing = document.activeElement
+    if (typing instanceof HTMLInputElement) {
+      // A click on the note a lyric or chord symbol is being typed at
+      // leaves its box be. One anywhere else keeps what was typed before
+      // the selection moves from the note; the mode stays, so the box
+      // opens again on the note clicked.
+      const at = hit && refAt(hit, undefined)
+      const head = editor.selection?.head
+      if (at && head && sameEvent(at, head)) return
+      typing.blur()
+    }
+    if (!hit) return
     if (editor.mode.name === 'notes') {
       const ref = refAt(hit, editor.cursor.voice)
       const { part, staff, measure } = hit
@@ -234,6 +241,11 @@ export function ScoreSurface() {
 
   function onPointerDown(event: React.PointerEvent) {
     contact.current = undefined
+    // A lyric or chord box keeps the keyboard through a press on the
+    // music, which only moves it.
+    if (mode.name === 'lyrics' || mode.name === 'chords') {
+      event.preventDefault()
+    }
     // A second finger zooms, and the first then does nothing more.
     if (event.button !== 0 || !event.isPrimary) return
     if (event.pointerType === 'mouse') return press(event)

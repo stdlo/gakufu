@@ -17,13 +17,13 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 ## Using it
 
-A score opens for viewing: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `Esc` steps back out. While editing, a second bar has undo and redo, the note lengths, and the marks a note carries; everything is also on the keyboard, and `Ctrl+K` lists every command with its key.
+A score opens for viewing: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `V`, or the View button, turns it off again. `Esc` goes back to Normal, the mode editing starts in, from any other mode, keeps what was written, and stops there. While editing, a second bar has undo and redo, the note lengths, and the marks a note carries; everything is also on the keyboard, and `Ctrl+K` lists every command with its key.
 
 On a phone or a tablet, a tap selects a note, a second tap its measure, and a finger drawn sideways a run of notes; up and down scrolls, and two fingers zoom. While editing, a bar under the score goes from note to note, moves the selected notes a step or an octave, and deletes. With "Write notes" on, it has the letters and a rest too, and a tap on the staff writes a note there, which the arrows put right if the finger missed. The editing bar slides sideways to its other tools, and the magnifying glass lists every command. The foot of Options says which build is running. Options and Transpose open as popovers, which Safari has from version 17, Chrome from 114, and Firefox from 125.
 
 - `N`, or `I`, turns note entry on and off. In note entry, `1` to `7` pick a length from a 64th to a whole note, `A` to `G` type a note at the octave nearest the one before, `0` types a rest, and the empty time around a note is filled with rests that show the beats, `.` dots, `Ctrl+3` makes triplets, `Shift+A` to `Shift+G` stack a note into a chord, `O` turns stacking on, where the letters you type, the places you click, and the frets you pick stack into one chord, each above the last, until `L` or the right arrow goes on or note entry is left, and `Ctrl+Alt+2` and `Ctrl+Alt+1` write a second voice and go back to the first. A click on a staff places a note there.
-- The arrow keys go from note to note and move the selected notes a step in the key. The letters under the right hand do the same without leaving the home row: `H` and `L` go back and on, `J` and `K` go to the staff below and above at the same beat, and `Shift+J` and `Shift+K` move the notes down and up a step, so no plain letter changes the music. `Ctrl+Up` and `Ctrl+Down` move an octave; `Shift` with left or right, or with `H` or `L`, selects more; `[` and `]` go a measure back and on; `M`, or a double click on a note, selects the measure; `U` undoes; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
-- `W` types lyrics, the words, under the selected note: a space goes to the next note, a hyphen carries the word on, and `Down` starts the next verse. A syllable held over notes that a slur or tie joins gets a line to the last of them, and the verses are numbered when there are several. `Q` types a chord symbol.
+- The arrow keys go from note to note and move the selected notes a step in the key. The letters under the right hand do the same without leaving the home row: `H` and `L` go back and on, `J` and `K` go to the staff below and above at the same beat, and `Shift+J` and `Shift+K` move the notes down and up a step, so no plain letter changes the music. `Ctrl+Up` and `Ctrl+Down` move an octave; `Shift` with left or right, or with `H` or `L`, selects more; `[` and `]` go a measure back and on; `M`, or a double click on a note, selects the measure; `U` undoes and `Y` redoes, as `Ctrl+Z` and `Ctrl+Shift+Z` do; `+` and `-` sharpen and flatten; `T` ties and `S` slurs.
+- `W` types lyrics, the words, under the selected note: a space goes to the next note, a hyphen carries the word on, `Down` starts the next verse, a click on another note moves the box there, and `Esc` or `Enter` keeps the word and leaves. A syllable held over notes that a slur or tie joins gets a line to the last of them, and the verses are numbered when there are several. `Q` types a chord symbol.
 - `?` lists the keys of the mode you are in, the mode's own first, and `Ctrl+K` every command with its keys and the mode it needs. A key that does nothing in a mode says so at the bottom, with the mode where it works. `Shift+T` shows and hides guitar tablature under the staff.
 - The Transpose button, while editing, moves the piece up or down a semitone, a tone, or an octave. Transposing by other distances, keys, times, clefs, tempo, repeats, endings, a pickup measure, and dynamics are commands in `Ctrl+K`. A tempo is counted in the beat of its measure: a dotted quarter in 6/8, a half note in 2/2. Transposing moves the whole score and its key signatures, or only the selected notes when more than one is selected.
 - `Ctrl+K`, then "Finger for this note", asks which finger plays the selected note: 1 to 5 on a piano, and on a guitar the fretting finger, 0 for an open string to 4, a plucking finger's letter, `p`, `i`, `m`, or `a`, or both together as `2i`. A chord takes one for each note from the lowest, with spaces between, and `-` for a note with none; an empty answer clears them. A piano's numbers stand over the notes of the upper staff and under those of the lower, outside the staff and clear of stems, beams, and slurs, and a chord's are stacked with the lowest note's at the bottom. A triplet's number, or its bracket, goes outside its fingers. A guitar's fretting number stands left of its head and of any sharp or flat, those of notes a second apart moved up and down just enough to be read, and its plucking letters over the notes, or on the side an opened file prints them. With two voices on a staff, each voice's stand on its own side. A recorder part takes none: its fingerings are the chart under the notes.
@@ -82,6 +82,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 
 | Key | What it does |
 | --- | --- |
+| `Escape` | Normal mode, keeping what was written |
 | `N` or `I` | Notes mode, where letters write notes: on or off |
 | `Shift+C` | Add C to the chord |
 | `Shift+D` | Add D to the chord |
@@ -104,7 +105,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Shift+O` | Marcato: on or off |
 | `Backspace` | Delete |
 | `Ctrl+Z` or `U` | Undo |
-| `Ctrl+Shift+Z` | Redo |
+| `Ctrl+Shift+Z` or `Y` | Redo |
 | `Ctrl+X` | Cut |
 | `Ctrl+V` | Paste |
 | `W` | Lyrics mode, for the words under the notes |
@@ -166,8 +167,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `ArrowUp` | Previous verse |
 | `Shift+Tab` | Keep the text and go to the note before |
 | `Backspace` | In an empty box, go back to the note before |
-| `Enter` | Keep the text and leave the box |
-| `Escape` | Leave the box as it was |
+| `Escape` or `Enter` | Keep the text and go back to Normal |
 
 #### Chords mode
 
@@ -177,8 +177,7 @@ Every key, as the app lists them with `?`. A mode's own key comes before the sam
 | `Space` | From an empty box, go to the next note |
 | `Shift+Tab` | Keep the text and go to the note before |
 | `Backspace` | In an empty box, go back to the note before |
-| `Enter` | Keep the text and leave the box |
-| `Escape` | Leave the box as it was |
+| `Escape` or `Enter` | Keep the text and go back to Normal |
 
 ## Layout
 

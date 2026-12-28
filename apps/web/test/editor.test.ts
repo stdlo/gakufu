@@ -39,12 +39,14 @@ import {
   moveStaff,
   openScore,
   redo,
+  refuse,
   select,
   selectMeasure,
   setEditing,
   setVoice,
   toggleStacking,
   toggleNotes,
+  toNormal,
   undo,
   MODE_WORD,
   type Editor,
@@ -67,6 +69,7 @@ import {
   commandById,
   COMMANDS,
   commandFor,
+  whereOf,
   isOffered,
   isOwn,
   keyName,
@@ -430,6 +433,84 @@ test('each letter key runs what it stands for', () => {
 
 const MODES = Object.keys(MODE_WORD) as ModeName[]
 
+// The editor after these keys, each doing what its command does where
+// the editor then is. A key with no command there is told so.
+function keyed(editor: Editor, ...keys: string[]): Editor {
+  return keys.reduce((before, key) => {
+    const [, shift, plain = key] = /^(Shift\+)?(.+)$/.exec(key) ?? []
+    const event = press(plain, shift ? { shift: true } : {})
+    const where = whereOf(before)
+    const command = commandFor(event, where)
+    const notice = unboundNotice(event, where)
+    if (command?.edit) return command.edit({ ...before, notice: undefined }, '')
+    return notice ? refuse(before, notice) : before
+  }, editor)
+}
+
+// A recorder score in Normal with G, A, and B written and the A selected.
+function melody(): Editor {
+  const typed = type(toggleNotes(blank()), 'G', 'A', 'B')
+  return select(toNormal(typed), eventOf(0, 1))
+}
+
+test('every mode is entered by its key from Normal, and Escape goes back', () => {
+  const start = melody()
+  const entered = (key: string) => keyed(start, key)
+  assert.deepEqual(
+    ['n', 'i', 'w', 'q'].map((key) => entered(key).mode.name),
+    ['notes', 'notes', 'lyrics', 'chords'],
+  )
+  for (const key of ['n', 'w', 'q']) {
+    const back = keyed(entered(key), 'Escape')
+    assert.deepEqual(back.mode, { name: 'normal' }, `after ${key}`)
+    assert.equal(back.score, start.score)
+  }
+})
+
+test('Escape from Normal changes nothing, and View is left only by E', () => {
+  const normal = melody()
+  assert.deepEqual(keyed(normal, 'Escape'), normal)
+  const viewing = keyed(normal, 'v')
+  assert.equal(viewing.mode.name, 'view')
+  assert.deepEqual(keyed(viewing, 'Escape'), viewing)
+  assert.equal(keyed(viewing, 'n', 'w', 'q').mode.name, 'view')
+  assert.equal(keyed(viewing, 'e').mode.name, 'normal')
+})
+
+test('Escape from Notes keeps what was written', () => {
+  const editor = keyed(blank(), 'n', 'g', 'a', 'Escape')
+  assert.equal(editor.mode.name, 'normal')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('U undoes and Y redoes in Normal and in Notes, and neither while viewing', () => {
+  const typed = keyed(blank(), 'n', 'g', 'a')
+  const undone = keyed(typed, 'u')
+  assert.deepEqual(written(undone.score, 0), [
+    'G4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  assert.equal(keyed(undone, 'y').score, typed.score)
+  const normal = keyed(typed, 'Escape', 'u')
+  assert.equal(normal.score, undone.score)
+  assert.equal(keyed(normal, 'y').score, typed.score)
+  const viewing = keyed(typed, 'v', 'u')
+  assert.equal(viewing.score, typed.score)
+  assert.equal(viewing.notice, 'Viewing only: press Edit, or E, to change it.')
+})
+
+test('in a lyric or chord box U and Y are letters, not undo and redo', () => {
+  for (const mode of ['lyrics', 'chords'] as const) {
+    assert.equal(commandFor(press('u'), { mode }), undefined)
+    assert.equal(commandFor(press('y'), { mode }), undefined)
+  }
+})
+
 test('no key runs two commands in one mode', () => {
   for (const mode of MODES) {
     const offered = COMMANDS.filter((command) => isOffered(command, { mode }))
@@ -473,8 +554,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
       ['ArrowUp', 'Previous verse'],
       ['Shift+Tab', 'Keep the text and go to the note before'],
       ['Backspace', 'In an empty box, go back to the note before'],
-      ['Enter', 'Keep the text and leave the box'],
-      ['Escape', 'Leave the box as it was'],
+      ['Escape,Enter', 'Keep the text and go back to Normal'],
     ],
   )
   const notes = keysIn({ mode: 'notes' }).map(({ keys }) => keys.join())

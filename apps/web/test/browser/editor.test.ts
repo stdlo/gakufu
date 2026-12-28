@@ -449,7 +449,7 @@ test('a click on the neck while editing moves the selected note along its string
   assert.deepEqual(errors, [])
 })
 
-test('escape steps from writing notes to editing to viewing', async () => {
+test('Escape goes to Normal and stops there, and V goes on to View', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const mode = page.locator('.status .mode')
@@ -459,7 +459,62 @@ test('escape steps from writing notes to editing to viewing', async () => {
   await page.keyboard.press('Escape')
   assert.equal(await mode.textContent(), 'Normal')
   await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'Normal')
+  await page.keyboard.press('v')
   assert.equal(await mode.textContent(), 'View')
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'View')
+  assert.deepEqual(errors, [])
+})
+
+test('Escape in a lyric box keeps the word, and a click on another note moves the box there', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const mode = page.locator('.status .mode')
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  await page.keyboard.type('Freu')
+  // The overlay lies over the notes, so the click is made at the note's
+  // place whatever is on top.
+  await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
+  assert.equal(await mode.textContent(), 'Lyrics')
+  await page.keyboard.type('de')
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'Normal')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
+    ['Freu', undefined, 'de', undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('U undoes and Y redoes in every mode, and both are letters in a text box', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Undone')
+  const notes = async () =>
+    firstVoice(await savedScore(page, 'Undone'), 0)?.map((event) =>
+      event.notes.map((note) => note.step).join(),
+    )
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a', 'u']) await page.keyboard.press(key)
+  assert.deepEqual(await notes(), ['G', '', ''])
+  await page.keyboard.press('y')
+  assert.deepEqual(await notes(), ['G', 'A', ''])
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('u')
+  assert.deepEqual(await notes(), ['G', '', ''])
+  await page.keyboard.press('y')
+  assert.deepEqual(await notes(), ['G', 'A', ''])
+  await page.keyboard.press('w')
+  await page.keyboard.type('you')
+  await page.keyboard.press('Escape')
+  const score = await savedScore(page, 'Undone')
+  assert.deepEqual(
+    firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
+    [undefined, 'you', undefined],
+  )
+  assert.deepEqual(await notes(), ['G', 'A', ''])
   assert.deepEqual(errors, [])
 })
 
