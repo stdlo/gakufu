@@ -26,6 +26,7 @@
   --ink: #1b1b1a;
   --chrome: #fafaf8;
   --edge: #dcdcd6;
+  --field-edge: #83837c;
   --soft: #6b6b66;
   --warn: #c4321c;
 }
@@ -39,6 +40,7 @@
   --ink: #151514;
   --chrome: #eceae1;
   --edge: #b4b1a3;
+  --field-edge: #7d7a6e;
   --soft: #5a584f;
   /* Far from the look's own vermilion, so a warning is never taken for
      the selection. */
@@ -98,6 +100,7 @@
     --ink: #e9e9e6;
     --chrome: #202226;
     --edge: #35373c;
+    --field-edge: #74777e;
     --soft: #9c9c98;
     --warn: #ff8a75;
   }
@@ -113,6 +116,7 @@
     --ink: #ebe8e1;
     --chrome: #0f0f0e;
     --edge: #3b3936;
+    --field-edge: #68655f;
     --soft: #9d998f;
     --warn: #ff7ab0;
   }
@@ -192,6 +196,14 @@ textarea,
   min-height: var(--control);
 }
 
+/* A field is found by its edge alone, so its edge is a stronger one than a
+   button's, which has a word in it. */
+input,
+select,
+textarea {
+  border-color: var(--field-edge);
+}
+
 textarea {
   padding: 8px 12px;
 }
@@ -227,7 +239,7 @@ select {
 }
 
 button:disabled {
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -314,6 +326,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
     letter-spacing: 0.07em;
     text-align: center;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   :root[data-look='label'][data-dark] .sticker {

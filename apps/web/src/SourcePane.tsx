@@ -30,7 +30,7 @@ export function SourcePane(props: { source: OpenSource }) {
   )
 
   useEffect(() => {
-    currentBox.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    currentBox.current?.scrollIntoView({ block: 'center' })
   }, [recognized])
 
   function goTo(recognizedMeasure: number) {

@@ -68,7 +68,7 @@
 
 /* A tool that does nothing in the mode that is on keeps its place. */
 .tool[aria-disabled='true'] {
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -88,12 +88,14 @@
   min-width: 0;
 }
 
-.score-name h1 {
+.score-name :is(h1, span) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* The composer gives way first, and is on the page too. */
 .score-name span {
+  flex-shrink: 1000;
   color: var(--soft);
   font-size: 0.85rem;
 }
@@ -302,6 +304,12 @@
 .status .hints {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The key stands out from what it does. */
+.status kbd {
+  color: var(--ink);
+  font-size: inherit;
 }
 
 /* What has to be known of the open score, in a bar across the page: what

@@ -117,6 +117,15 @@
   gap: 8px;
 }
 
+/* A button beside what a form is for, no wider than its words. */
+.popover-body .aside {
+  justify-self: start;
+}
+
+.popover-body p:empty {
+  display: none;
+}
+
 /* A setting with many choices has them in even columns. */
 [data-setting='accent'] .segmented {
   display: grid;

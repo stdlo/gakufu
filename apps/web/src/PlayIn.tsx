@@ -25,8 +25,8 @@ const STATUS: Record<string, string> = {
   measuring:
     'Measuring how late the microphone hears the speakers: four clicks.',
   counting: 'Counting in…',
-  playing: 'Playing in. Stop, or Escape, ends the take.',
-  steps: 'Each key writes a note. Stop, or Escape, ends it.',
+  playing: 'Playing in. Stop, or Esc, ends the take.',
+  steps: 'Each key writes a note. Stop, or Esc, ends it.',
 }
 
 const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
@@ -155,9 +155,9 @@ export function PlayIn() {
                 : 'The first take measures how late the microphone hears the ' +
                   'speakers.'}
             </p>
-            <p>
-              <button onClick={forgetDelay}>Measure it again next time</button>
-            </p>
+            <button className="aside" onClick={forgetDelay}>
+              Measure it again next time
+            </button>
           </>
         ) : (
           <Segments
@@ -171,7 +171,7 @@ export function PlayIn() {
         )}
         <div className="form" hidden={!inTime}>
           <label className="field">
-            <span>Quarter notes a minute</span>
+            <span>Tempo, in quarter notes a minute</span>
             <input
               type="number"
               inputMode="numeric"
@@ -233,9 +233,12 @@ export function PlayIn() {
           </p>
         )}
       </div>
-      <p role="status">
-        {message} {STATUS[phase]}
-      </p>
+      {message && (
+        <p className="problem" role="alert">
+          {message}
+        </p>
+      )}
+      <p role="status">{STATUS[phase]}</p>
       <button className="primary" onClick={isIdle ? start : stopPlayIn}>
         {isIdle ? 'Start' : 'Stop'}
       </button>
