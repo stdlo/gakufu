@@ -5,11 +5,15 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const WORKER = 'sw.js'
+// Where the build puts what only the transcriber needs: its worker, the
+// model, and the model's runtime, which are fetched when it is first used.
+const LATER = 'later/'
 
 // Writes the service worker into the finished build, with the list of
 // the build's files to keep for offline use and a name made from their
 // contents, so an installed app fetches them again whenever any of them
-// has changed: the page and the icon as much as the scripts.
+// has changed: the page and the icon as much as the scripts. The files
+// fetched later are listed apart, to be kept once they have been used.
 function serviceWorker(): Plugin {
   let outDir = ''
   return {
@@ -28,7 +32,10 @@ function serviceWorker(): Plugin {
       for (const file of built) {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
-      const files = built.map((file) => (file === 'index.html' ? './' : file))
+      const files = built
+        .filter((file) => !file.startsWith(LATER))
+        .map((file) => (file === 'index.html' ? './' : file))
+      const later = built.filter((file) => file.startsWith(LATER))
       const worker = readFileSync(
         new URL('./serviceWorker.js', import.meta.url),
         'utf8',
@@ -36,7 +43,8 @@ function serviceWorker(): Plugin {
       writeFileSync(
         join(outDir, WORKER),
         `const VERSION = ${JSON.stringify(`gakufu-${hash.digest('hex').slice(0, 12)}`)}\n` +
-          `const FILES = ${JSON.stringify(files)}\n${worker}`,
+          `const FILES = ${JSON.stringify(files)}\n` +
+          `const LATER = ${JSON.stringify(later)}\n${worker}`,
       )
     },
   }
@@ -50,4 +58,12 @@ export default defineConfig({
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
   plugins: [react(), serviceWorker()],
+  worker: {
+    rolldownOptions: {
+      output: {
+        entryFileNames: `${LATER}[name]-[hash].js`,
+        assetFileNames: `${LATER}[name]-[hash][extname]`,
+      },
+    },
+  },
 })

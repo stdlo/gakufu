@@ -1,6 +1,26 @@
 // Keeps the built app in the browser so it opens with no network. The
-// build puts `VERSION` and `FILES` above this code: the list of the
-// app's files, and a name that changes whenever one of them does.
+// build puts `VERSION`, `FILES`, and `LATER` above this code: a name that
+// changes whenever one of the app's files does, the list of the files
+// every visitor needs, and the list of those that only the transcriber
+// needs, which are large and so are fetched when it is first used.
+
+// What was fetched later is kept here, from one version to the next.
+const KEPT = 'gakufu-kept'
+const LATER_ADDRESSES = new Set(LATER.map(addressOf))
+
+function addressOf(file) {
+  return new URL(file, self.location).href
+}
+
+// Brings what is kept up to this version, in a browser that has used the
+// transcriber: once fetched, it goes on working with no network.
+async function renewKept() {
+  const kept = await caches.open(KEPT)
+  const had = await kept.keys()
+  if (had.length === 0) return
+  const have = new Set(had.map((request) => request.url))
+  await kept.addAll(LATER.filter((file) => !have.has(addressOf(file))))
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -13,9 +33,19 @@ self.addEventListener('install', (event) => {
           FILES.map((file) => new Request(file, { cache: 'reload' })),
         ),
       )
+      .then(renewKept)
       .then(() => self.skipWaiting()),
   )
 })
+
+// Drops what an earlier version fetched later and this one has no use for.
+async function pruneKept() {
+  const kept = await caches.open(KEPT)
+  const stale = (await kept.keys()).filter(
+    (request) => !LATER_ADDRESSES.has(request.url),
+  )
+  await Promise.all(stale.map((request) => kept.delete(request)))
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -26,13 +56,34 @@ self.addEventListener('activate', (event) => {
           names
             // Only Gakufu's own earlier versions: other apps on the same
             // address keep theirs.
-            .filter((name) => name.startsWith('gakufu-') && name !== VERSION)
+            .filter(
+              (name) =>
+                name.startsWith('gakufu-') && name !== VERSION && name !== KEPT,
+            )
             .map((name) => caches.delete(name)),
         ),
       )
+      .then(pruneKept)
       .then(() => self.clients.claim()),
   )
 })
+
+// The one fetch of the later files that is under way, if any.
+let fetchingLater
+
+// A file fetched later, from what is kept. The first time one is asked
+// for, all of them are fetched and kept together, since none is of use
+// without the others.
+async function later(request) {
+  const kept = await caches.open(KEPT)
+  const cached = await kept.match(request)
+  if (cached) return cached
+  fetchingLater ??= kept.addAll(LATER).finally(() => {
+    fetchingLater = undefined
+  })
+  await fetchingLater
+  return (await kept.match(request)) ?? fetch(request)
+}
 
 // The app's own files come from the cache; everything else, the import
 // service included, goes to the network untouched.
@@ -41,6 +92,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
+  if (LATER_ADDRESSES.has(url.href)) {
+    event.respondWith(later(request))
+    return
+  }
   // The page is kept as './', whatever address opened it. A link that
   // downloads one of the app's files is a navigation too, and must get
   // that file, not the page.
