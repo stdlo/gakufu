@@ -146,6 +146,43 @@ describe('what is never sung or played', () => {
     ])
   })
 
+  test('a list of chord names on the lines under "Chords:"', () => {
+    const verse = ['G        D7', 'Down in the valley']
+    const verseMeasures = ['4 [G] Down | 4 in', '4 [D7] the | 4 valley']
+    const list = ['Chords:', 'G D7 C', 'Em Am']
+    assert.deepEqual(written(...list, '', ...verse), verseMeasures)
+    assert.deepEqual(written(...verse, '', ...list), verseMeasures)
+    // Names over words, or between bar lines, are the song's.
+    assert.deepEqual(written('Chords:', ...verse), verseMeasures)
+    assert.deepEqual(written('Chords:', '| G | D7 |'), ['8 [G]', '8 [D7]'])
+    // With nothing else to play, so is the list.
+    assert.deepEqual(written('Chords:', 'G D7'), ['8 [G]', '8 [D7]'])
+  })
+
+  test('the shapes a key is played in', () => {
+    const { score } = read('Key: A (shapes G)\nCapo 2\n\nG\nla')
+    assert.deepEqual(score.measures[0]?.key, { fifths: 3, mode: 'major' })
+    assert.deepEqual(measuresOf(score), ['8 [G] la'])
+  })
+
+  test("words inside ChordPro's directives for a tab", () => {
+    const tab = ['{start_of_tab}', 'Let it ring', '{end_of_tab}']
+    const verse = ['[G]Over the hills']
+    const verseMeasures = ['2 [G] Over | 2 the | 4 hills']
+    assert.deepEqual(written(...verse, ...tab, ...verse), [
+      ...verseMeasures,
+      ...verseMeasures,
+    ])
+    assert.deepEqual(reported(...verse, ...tab).slice(4), [
+      'Lines that are not sung, such as comments: dropped 1 in 1',
+    ])
+    // A tab that nothing ends does not take the song with it.
+    assert.deepEqual(written('{start_of_tab}', ...verse, 'and home'), [
+      ...verseMeasures,
+      '4 and | 4 home',
+    ])
+  })
+
   test('the shapes of chords, before the music and after it', () => {
     const sheet = [
       'Am  x02210',
@@ -357,6 +394,21 @@ describe('whole sheets', () => {
     ])
     assert.deepEqual(written(...verse, ...RIFF), [
       ...verseMeasures,
+      ...RIFF_MEASURES,
+    ])
+  })
+
+  test('with a verse of words alone before a tab keep the verse', () => {
+    const first = ['[Verse 1]', 'G', 'Over the hills', '']
+    const sheet = (name: string) => [...first, name, 'and home', '', ...RIFF]
+    assert.deepEqual(written(...sheet('[Verse 2]')), [
+      '2 [G] Over | 2 the | 4 hills',
+      '4 and | 4 home',
+      ...RIFF_MEASURES,
+    ])
+    // Words under the name of a tab tell how to play it.
+    assert.deepEqual(written(...sheet('[Solo]')), [
+      '2 [G] Over | 2 the | 4 hills',
       ...RIFF_MEASURES,
     ])
   })

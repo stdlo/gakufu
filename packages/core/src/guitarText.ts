@@ -3,6 +3,7 @@
 // its intro is.
 
 import { produce } from 'immer'
+import { setAside } from './chordsheet/aside.ts'
 import { readFacts, reportUnsung, type Facts } from './chordsheet/facts.ts'
 import { hasChord, readLine, type SheetLine } from './chordsheet/lines.ts'
 import { eventsOf } from './chordsheet/measures.ts'
@@ -54,14 +55,17 @@ function withoutSheets(gaps: Gap[]): Gap[] {
 
 function layOut(text: string, isChordName: IsChordName): Layout {
   const { systems, below, otherSystems } = findSystems(text)
-  const readLines = (lines: string[]) =>
-    lines.map((line) => readLine(line, isChordName))
-  const read = systems.map(({ strings, above }, system) => {
-    const lines = readLines(above)
-    const row = readRow(strings, system, lines)
-    return { row, gap: splitGap(lines, row.over.from) }
+  const lines = setAside(
+    [...systems.map(({ above }) => above), below].map((group) =>
+      group.map((line) => readLine(line, isChordName)),
+    ),
+  )
+  const read = systems.map(({ strings }, system) => {
+    const above = lines[system] ?? []
+    const row = readRow(strings, system, above)
+    return { row, gap: splitGap(above, row.over.from) }
   })
-  const last = readLines(below)
+  const last = lines.at(-1) ?? []
   const found = [...read.map(({ gap }) => gap), splitGap(last, last.length)]
   const hasSheet = found.some(({ sheet }) => sheet.some(hasChord))
   const gaps = hasSheet ? found : withoutSheets(found)

@@ -21,10 +21,11 @@ const MODES = new Map<string, KeySignature['mode']>([
   ['minor', 'minor'],
 ])
 
-// The key with a name such as "G", "F#m", or "Bb major".
+// The key with a name such as "G", "F#m", or "Bb major", with any remark
+// after it in parentheses passed over, as in "A (shapes G)".
 function keyNamed(name: string): KeySignature | undefined {
   const [, tonic = '', word = ''] =
-    /^\s*([A-G][#b]?)\s*([A-Za-z]*)\s*$/.exec(name) ?? []
+    /^\s*([A-G][#b]?)\s*([A-Za-z]*)\s*(?:\([^()]*\)\s*)?$/.exec(name) ?? []
   const pitch = parsePitchClass(tonic)?.pitch
   const mode = MODES.get(word) ?? MODES.get(word.toLowerCase())
   if (!pitch || !mode) return undefined
@@ -102,6 +103,14 @@ const SECTION_DIRECTIVES = new Map([
 ])
 const COMMENT_DIRECTIVES =
   /^(c|ci|cb|comment|comment_italic|comment_box|highlight)$/
+// Whether a line is the directive that starts a tab or the one that ends it.
+export function edgeOfTab(line: SheetLine): 'start' | 'end' | undefined {
+  if (line.kind !== 'directive') return undefined
+  const { name } = directiveIn(line.text)
+  if (name === 'start_of_tab' || name === 'sot') return 'start'
+  return name === 'end_of_tab' || name === 'eot' ? 'end' : undefined
+}
+
 // Directives that end a section, or go around a tab or a grid of chords.
 const SILENT_DIRECTIVES = /^(end_of_\w+|eo[cvbtg]|start_of_(tab|grid)|so[tg])$/
 

@@ -20,6 +20,23 @@ export type Over = {
   from: number
 }
 
+const SUNG_SECTION = /verse|chorus|bridge|refrain|hook/i
+
+// Whether the lines from the name of a section on are words of a song: those
+// of a verse or a chorus, with a blank line between them and the strings.
+// Words under any other name, such as "Intro", tell how to play it.
+function isSung(lines: SheetLine[]): boolean {
+  const [first] = lines
+  const last = lines.at(-1)
+  return (
+    first !== undefined &&
+    last !== undefined &&
+    SUNG_SECTION.test(sectionOf(first) ?? '') &&
+    lines.some(({ kind }) => kind === 'words') &&
+    isEmpty(last)
+  )
+}
+
 function isEmpty(line: SheetLine): boolean {
   return line.kind === 'blank' && line.section === undefined
 }
@@ -56,11 +73,13 @@ export function readOver(above: SheetLine[], bars: TabBar[]): Over {
   )
   let from = firstTheirs === -1 ? above.length : firstTheirs
   if (isAllTheirs) from = start
-  // A section with no chords before the system is the system's.
+  // A section with no chords before the system is the system's, unless it is
+  // sung.
   const section = above.findLastIndex(
     (line, at) => at <= from && sectionOf(line) !== undefined,
   )
-  if (section !== -1 && !above.slice(section, from).some(hasChord)) {
+  const named = section === -1 ? [] : above.slice(section, from)
+  if (section !== -1 && !named.some(hasChord) && !isSung(named)) {
     from = section
   }
   return {
