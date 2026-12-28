@@ -369,12 +369,9 @@ test('a button turned on looks turned on with the pointer still over it', async 
       .getByRole('button', { name })
       .evaluate((button) => getComputedStyle(button).backgroundColor)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByRole('button', { name: 'Write notes' }).click()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
   // The quarter is on too, and the pointer is not over it.
-  assert.equal(
-    await ground('Write notes'),
-    await ground('Length: quarter note'),
-  )
+  assert.equal(await ground('Notes'), await ground('Length: quarter note'))
   assert.deepEqual(errors, [])
 })
 

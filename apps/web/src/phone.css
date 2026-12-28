@@ -155,8 +155,42 @@
     flex: 1;
   }
 
+  /* The modes have a row of their own, which stays where it is while the
+     tools under it slide sideways: a mode is one tap away wherever the
+     bar has been slid to. The row is set across more columns than the
+     bar has groups, and the ones left over are empty and take no room. */
   .bar.edit {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    grid-template-rows: auto auto;
+    justify-content: start;
     padding: 4px 6px;
+  }
+
+  .bar.edit .group {
+    grid-row: 2;
+  }
+
+  .bar.edit .group.modes {
+    grid-row: 1;
+    grid-column: 1 / span 24;
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 12px);
+    padding: 0 0 4px;
+    border-left: none;
+  }
+
+  .bar.edit .modes .tool {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font-size: 0.8rem;
+  }
+
+  .bar.edit .modes + .group {
+    border-left: none;
   }
 
   .bar.edit .group {

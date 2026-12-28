@@ -518,6 +518,11 @@ button[aria-pressed='true'] {
   padding-left: 0;
 }
 
+/* The mode that is on has its colour under its word. */
+.bar.edit .modes .tool[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--mode);
+}
+
 .status {
   display: flex;
   align-items: center;

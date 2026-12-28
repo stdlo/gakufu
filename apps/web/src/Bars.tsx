@@ -1,4 +1,11 @@
-import { eventAt, measureNumbers, STEPS, type DurationBase } from '@gakufu/core'
+import {
+  eventAt,
+  fingersOf,
+  measureNumbers,
+  PLUCKING_FINGERS,
+  STEPS,
+  type DurationBase,
+} from '@gakufu/core'
 import { useState } from 'react'
 import { commandById, keysText, whereOf, type Command } from './commands.ts'
 import { Icon, type IconName } from './icons.tsx'
@@ -169,10 +176,11 @@ export function TopBar(props: {
 }
 
 // The bar for changing the score, shown only while editing: undo, the
-// length of the next note, and the marks a note can carry.
+// modes, the length of the next note, and the marks a note can carry.
 export function EditBar(props: { run: Run }) {
   const { run } = props
-  const entering = useEditor((editor) => editor.mode.name === 'notes')
+  const mode = useEditor((editor) => editor.mode.name)
+  const entering = mode === 'notes'
   const stacking = useEditor(
     ({ mode }) => mode.name === 'notes' && mode.stacking,
   )
@@ -199,13 +207,23 @@ export function EditBar(props: { run: Run }) {
         <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
         <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
       </div>
-      <div className="group">
+      <div className="group modes" role="group" aria-label="Mode">
+        <Tool id="normal" run={run} text="Normal" pressed={mode === 'normal'} />
+        <Tool id="notes" run={run} text="Notes" pressed={entering} />
         <Tool
-          id="notes"
+          id="fingers"
           run={run}
-          icon="note"
-          text="Write notes"
-          pressed={entering}
+          text="Fingers"
+          pressed={mode === 'fingers'}
+        />
+        <Tool id="lyrics" run={run} text="Lyrics" pressed={mode === 'lyrics'} />
+        <Tool id="chords" run={run} text="Chords" pressed={mode === 'chords'} />
+        {/* In Measures the button is the M key: both staves, or one. */}
+        <Tool
+          id={mode === 'measures' ? 'staves' : 'measures'}
+          run={run}
+          text="Measures"
+          pressed={mode === 'measures'}
         />
       </div>
       <div className="group">
@@ -249,9 +267,8 @@ export function EditBar(props: { run: Run }) {
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
       <div className="group">
-        <Tool id="lyrics" run={run} text="Lyrics" />
-        <Tool id="chords" run={run} text="Chord" />
         <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
+        <Tool id="line" run={run} symbol=":" />
       </div>
       <div className="group">
         <button
@@ -286,13 +303,24 @@ export function EditBar(props: { run: Run }) {
 
 // The bar under the score that stands in for a keyboard while editing on
 // a touch screen; the stylesheet shows it only there. It holds what a
-// keyboard's arrows and Backspace do, and while writing, its letters.
+// keyboard's arrows and Backspace do, and a mode's own keys: the letters
+// in Notes, and the fingers in Fingers.
 export function TouchBar(props: { run: Run }) {
   const { run } = props
-  const entering = useEditor((editor) => editor.mode.name === 'notes')
+  const mode = useEditor((editor) => editor.mode.name)
+  const instrument = useEditor((editor) => whereOf(editor).instrument)
+  const otherSide = useEditor(
+    (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
+  )
+  const fingering = mode === 'fingers' && instrument !== 'recorder'
+  // In Measures the arrows go from measure to measure, as its keys do.
+  const [back, on] =
+    mode === 'measures'
+      ? ['previousMeasure', 'nextMeasure']
+      : ['previous', 'next']
   return (
     <div className="bar touch" role="toolbar" aria-label="Notes">
-      {entering && (
+      {mode === 'notes' && (
         <div className="keys">
           {STEPS.map((step) => (
             <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
@@ -300,14 +328,41 @@ export function TouchBar(props: { run: Run }) {
           <Tool id="rest" run={run} glyph={REST} />
         </div>
       )}
+      {fingering && (
+        <div className="keys">
+          {fingersOf(instrument).map((finger) => (
+            <Tool
+              key={finger}
+              id={`${instrument === 'piano' ? 'finger' : 'fret'}-${finger}`}
+              run={run}
+              symbol={String(finger)}
+            />
+          ))}
+          <Tool id="noFinger" run={run} symbol="–" />
+          {instrument === 'piano' && (
+            <Tool id="otherSide" run={run} symbol="~" pressed={otherSide} />
+          )}
+        </div>
+      )}
       <div className="keys">
-        <Tool id="previous" run={run} icon="left" />
-        <Tool id="next" run={run} icon="right" />
-        <Tool id="up" run={run} icon="up" />
-        <Tool id="down" run={run} icon="down" />
-        <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-        <Tool id="octaveDown" run={run} icon="down" symbol="8" />
-        <Tool id="delete" run={run} icon="erase" />
+        {fingering &&
+          instrument === 'guitar' &&
+          PLUCKING_FINGERS.map((pluck) => (
+            <Tool key={pluck} id={`pluck-${pluck}`} run={run} symbol={pluck} />
+          ))}
+        <Tool id={back} run={run} icon="left" />
+        <Tool id={on} run={run} icon="right" />
+        {fingering ? (
+          <Tool id="removeFingers" run={run} icon="erase" />
+        ) : (
+          <>
+            <Tool id="up" run={run} icon="up" />
+            <Tool id="down" run={run} icon="down" />
+            <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+            <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+            <Tool id="delete" run={run} icon="erase" />
+          </>
+        )}
       </div>
     </div>
   )

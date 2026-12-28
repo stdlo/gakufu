@@ -92,3 +92,4 @@
 - `Shift+U` puts a fermata on the selected notes, or takes it off.
 - `^` and `$` go to the first and the last measure.
 - A typed line on `:` for a key, a time, a clef, a tempo, a note's fingers, and the title, which says what `Enter` will do as it is typed.
+- A button for each mode in the editing bar, which on a phone stay in a row of their own, and the fingers as keys under the score in Fingers mode.
