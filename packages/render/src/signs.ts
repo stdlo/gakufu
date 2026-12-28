@@ -1,4 +1,4 @@
-// What stands over a measure for the road through the piece and for
+// What stands over a measure for the way through the score and for
 // changes of speed: the segno and the coda sign over its first barline,
 // "rit.", "accel.", and "a tempo" over its first note, and "To Coda",
 // "Fine", and the words of a jump before its last barline. The words are

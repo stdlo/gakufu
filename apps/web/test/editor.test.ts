@@ -2643,25 +2643,83 @@ test('a typed line runs the command its words name, and says which before Enter'
   assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['2'])
 })
 
-test('what the line does not take yet says so in words, and runs nothing', () => {
-  for (const dynamic of ['p', 'mf', 'ff']) {
-    assert.deepEqual(readLine(dynamic, piano()), {
-      says: 'Dynamics are not typed here yet. The command list has pp to ff.',
-    })
+test('the line takes a dynamic by its letters, and removes it when typed again', () => {
+  const start = select(piano(), eventOf(0, 0))
+  const dynamicOf = ({ score }: Editor) =>
+    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.dynamic
+  for (const dynamic of ['pp', 'p', 'mp', 'mf', 'f', 'ff']) {
+    assert.equal(dynamicOf(typedLine(start, dynamic)), dynamic)
   }
-  assert.deepEqual(readLine('tempo Allegro', piano()), {
-    says: 'Tempo words such as Allegro are not in Gakufu yet. Type the beats a minute, as in “tempo 72”.',
+  const loud = typedLine(start, 'FF')
+  assert.equal(dynamicOf(typedLine(loud, 'ff')), undefined)
+})
+
+test('the line takes tempo words after "tempo", and "rit", "accel", and "a tempo" alone', () => {
+  const start = select(piano(2), eventOf(1, 0))
+  const wordsOf = (text: string) =>
+    typedLine(start, text).score.measures[1]?.tempoWords
+  assert.equal(wordsOf('tempo Allegro'), 'Allegro')
+  assert.equal(wordsOf('tempo Allegro  ma non troppo'), 'Allegro ma non troppo')
+  assert.equal(wordsOf('rit'), 'rit.')
+  assert.equal(wordsOf('accel.'), 'accel.')
+  assert.equal(wordsOf('a tempo'), 'a tempo')
+  // Words that name no speed need the number that says it.
+  assert.deepEqual(readLine('tempo Dolce', start), {
+    says:
+      '“Dolce” names no tempo: a word such as Allegro or Andante does, and ' +
+      'so do rit., accel., and a tempo. Other words need the beats a minute ' +
+      'set first, as in “tempo 72”.',
   })
-  for (const jump of ['fine', 'dc al fine', 'D.S. al Coda', 'to coda']) {
-    assert.deepEqual(readLine(jump, piano()), {
-      says: 'Jumps such as Fine and D.C. al Fine are not in Gakufu yet.',
-    })
+  const numbered = typedLine(start, 'tempo 72')
+  assert.equal(
+    typedLine(numbered, 'tempo Dolce').score.measures[1]?.tempoWords,
+    'Dolce',
+  )
+})
+
+test('the line takes each jump and sign as it is said, with its dots or without', () => {
+  const start = select(piano(2), eventOf(1, 0))
+  const typedAs = (text: string) => {
+    const { segno, coda, toCoda, fine, jump } =
+      typedLine(start, text).score.measures[1] ?? {}
+    return { segno, coda, toCoda, fine, jump }
   }
+  const none = {
+    segno: undefined,
+    coda: undefined,
+    toCoda: undefined,
+    fine: undefined,
+    jump: undefined,
+  }
+  assert.deepEqual(typedAs('segno'), { ...none, segno: true })
+  assert.deepEqual(typedAs('coda'), { ...none, coda: true })
+  assert.deepEqual(typedAs('to coda'), { ...none, toCoda: true })
+  assert.deepEqual(typedAs('Fine'), { ...none, fine: true })
+  assert.deepEqual(typedAs('dc'), { ...none, jump: 'dc' })
+  assert.deepEqual(typedAs('D.C. al Fine'), { ...none, jump: 'dcAlFine' })
+  assert.deepEqual(typedAs('dc al coda'), { ...none, jump: 'dcAlCoda' })
+  assert.deepEqual(typedAs('ds'), { ...none, jump: 'ds' })
+  assert.deepEqual(typedAs('ds al fine'), { ...none, jump: 'dsAlFine' })
+  assert.deepEqual(typedAs('D.S. al Coda'), { ...none, jump: 'dsAlCoda' })
+})
+
+test('a jump that cannot be followed is said once, where it is made', () => {
+  const start = select(piano(2), eventOf(1, 0))
+  const lost = typedLine(start, 'ds')
+  assert.equal(
+    lost.notice,
+    'This score is played straight through: its D.S. has no segno before ' +
+      'it to go back to.',
+  )
+  // The next change that leaves it so does not say it again.
+  assert.equal(typedLine(lost, 'tempo 72').notice, undefined)
+  const found = typedLine(select(lost, eventOf(0, 0)), 'segno')
+  assert.equal(found.notice, undefined)
 })
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -2669,8 +2727,8 @@ test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('clef', piano()), {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
-  assert.deepEqual(readLine('pedal', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be. “pedal” is none of these.',
+  assert.deepEqual(readLine('barre', piano()), {
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”. “barre” is none of these.',
   })
 })
 
@@ -2714,5 +2772,62 @@ test('nothing is typed two ways', () => {
   assert.deepEqual(
     typed.filter((name, index) => typed.indexOf(name) !== index),
     [],
+  )
+})
+
+test('< and > put a hairpin over the selected notes and Shift+P the pedal, in Normal and Measures, and remove it when pressed again', () => {
+  const written = toNormal(type(toggleNotes(piano()), 'C', 'D', 'E', 'F'))
+  const marksOf = ({ score }: Editor) =>
+    (score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []).map(
+      ({ hairpinStart, hairpinEnd, pedalStart, pedalEnd }) =>
+        [
+          hairpinStart,
+          hairpinEnd && 'hairpin ends',
+          pedalStart && 'pedal',
+          pedalEnd && 'pedal ends',
+        ]
+          .filter(Boolean)
+          .join(', '),
+    )
+  const three = keyed(select(written, eventOf(0, 0)), 'Shift+l', 'Shift+l')
+  assert.deepEqual(marksOf(keyed(three, '<')), [
+    'crescendo',
+    '',
+    'hairpin ends',
+    '',
+  ])
+  assert.deepEqual(marksOf(keyed(three, '>', 'Shift+P')), [
+    'diminuendo, pedal',
+    '',
+    'hairpin ends, pedal ends',
+    '',
+  ])
+  assert.deepEqual(marksOf(keyed(three, '<', 'Shift+P', '<', 'Shift+P')), [
+    '',
+    '',
+    '',
+    '',
+  ])
+  const measure = keyed(written, 'm')
+  assert.deepEqual(marksOf(keyed(measure, '>', 'Shift+P')), [
+    'diminuendo, pedal',
+    '',
+    '',
+    'hairpin ends, pedal ends',
+  ])
+  assert.deepEqual(marksOf(keyed(measure, '>', 'Shift+P', '>', 'Shift+P')), [
+    '',
+    '',
+    '',
+    '',
+  ])
+  // Only a piano has a pedal, and the key says so on another staff.
+  const tune = melody()
+  const recorder = keyed(tune, 'Shift+P')
+  assert.equal(recorder.score, tune.score)
+  assert.equal(
+    recorder.notice,
+    'Not in Normal: Shift+P is “Pedal: on or off” in Normal or Measures on ' +
+      'a piano staff.',
   )
 })

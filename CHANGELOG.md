@@ -134,3 +134,8 @@
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
 - Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
 - Options links to the licences of what the app is made with.
+- Pedal marks: `Shift+P` puts the sustain pedal under a piano's notes as a line with a notch where it is retaken, files keep it, and it holds the notes when played and in MIDI.
+- Hairpins: `<` and `>` put a crescendo or a diminuendo over the selected notes, files keep them, and the loudness follows them when played and in MIDI.
+- Tempo words: "Allegro", "rit.", "a tempo", and the like stand over a measure, typed as `tempo Allegro` or `rit`, files keep them, and they set and change the speed when played.
+- Jumps: segno, coda, To Coda, Fine, D.C., and D.S. with al Fine or al Coda are set on a measure, typed as `dc al fine`, files keep them, and playing follows them.
+- The `:` line takes a dynamic, as `mf`.

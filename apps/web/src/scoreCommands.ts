@@ -36,6 +36,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
+import { setTempoWords } from './markCommands.ts'
 
 const KEY_NAMES = [
   'C♭ major, A♭ minor',
@@ -108,6 +109,8 @@ function setTempo(editor: Editor, answer: string): Editor {
           setMeasureMeta(score, first, { tempo: undefined }),
         )
   }
+  // What starts with a letter is the words of a tempo.
+  if (/^\p{L}/u.test(typed)) return setTempoWords(editor, typed)
   const quarters = quartersIn(tempoBeatOf(meta))
   const tempo = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) * quarters : NaN
   if (!(tempo >= SLOWEST_TEMPO && tempo <= FASTEST_TEMPO)) {
@@ -263,12 +266,13 @@ export const SCORE_COMMANDS: Command[] = [
   {
     title: 'Tempo here',
     typed: 'tempo',
-    ask: 'Tempo, in beats a minute (empty removes it)',
+    ask: 'Tempo, in beats a minute or in words such as Allegro (empty removes it)',
     unanswered: 'Remove the tempo here',
     edit: setTempo,
   },
   ...DYNAMICS.map((dynamic) => ({
     title: `Dynamic: ${dynamic}`,
+    said: dynamic,
     edit: (editor: Editor) => {
       const head = editor.selection?.head
       if (!head) return editor

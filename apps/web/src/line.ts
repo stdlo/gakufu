@@ -28,25 +28,15 @@ function kindOf(typed: string): string {
 
 const KINDS = [...new Set(TYPED.map(({ typed }) => kindOf(typed)))]
 
-const TAKES = `The line takes ${listed('and', KINDS)}, each with what it is to be.`
+// The marks that are typed whole, as they are said.
+const SAID = COMMANDS.filter(
+  (command): command is Command & { said: string } =>
+    command.said !== undefined,
+)
 
-// What a pianist would type that the score cannot hold yet, or that the
-// line does not take yet, each with the words that say so.
-const NOT_YET: [RegExp, string][] = [
-  [
-    /^(p{1,3}|m[pf]|f{1,3}|sfz?|fp)$/,
-    'Dynamics are not typed here yet. The command list has pp to ff.',
-  ],
-  [
-    /^tempo\s+\p{L}/u,
-    'Tempo words such as Allegro are not in Gakufu yet. Type the beats a ' +
-      'minute, as in “tempo 72”.',
-  ],
-  [
-    /^(fine|segno|coda|to coda|d\.?[cs]\.?( al (fine|coda))?)$/,
-    'Jumps such as Fine and D.C. al Fine are not in Gakufu yet.',
-  ],
-]
+const TAKES =
+  `The line takes ${listed('and', KINDS)}, each with what it is to be, or a ` +
+  'mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”.'
 
 // What follows a kind's word in each typed name of that kind: 'G', '3/4'.
 function valuesOf(kind: string): string[] {
@@ -58,7 +48,7 @@ function valuesOf(kind: string): string[] {
 // What Enter would do with a command and its answer where the editor is,
 // found by doing it to a copy: what the command refuses, the line refuses in
 // the same words before Enter is pressed.
-function trying(command: Typed, answer: string, editor: Editor): Line {
+function trying(command: Command, answer: string, editor: Editor): Line {
   const tried = command.edit?.({ ...editor, notice: undefined }, answer)
   if (tried?.score === editor.score) {
     return { says: tried.notice ?? 'That is how it is already.' }
@@ -77,8 +67,10 @@ export function readLine(text: string, editor: Editor): Line {
   const typed = words.join(' ').toLowerCase()
   const [kind = ''] = typed.split(' ')
   if (typed === '') return { says: TAKES }
-  const later = NOT_YET.find(([pattern]) => pattern.test(typed))
-  if (later) return { says: later[1] }
+  // "D.S. al Coda" is typed with its dots or without.
+  const whole = typed.replaceAll('.', '')
+  const said = SAID.find((one) => one.said.toLowerCase() === whole)
+  if (said) return trying(said, '', editor)
   const command = TYPED.find((one) =>
     one.ask ? one.typed === kind : one.typed.toLowerCase() === typed,
   )

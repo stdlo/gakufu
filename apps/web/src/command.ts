@@ -54,6 +54,9 @@ export type Command = {
   // What is typed on the line that `:` opens to run it. A command that
   // asks has its answer typed after it.
   typed?: string
+  // What is typed on that line to run it when it is a mark said whole,
+  // without its dots: 'mf', 'rit', 'ds al coda'.
+  said?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
   // What the command does when it is answered with nothing.

@@ -1,6 +1,7 @@
 import {
   exportMidi,
   exportMusicXml,
+  jumpProblem,
   measureNumbers,
   passUnsure,
   type ImportReport,
@@ -27,6 +28,7 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
+import { straightThrough } from './markCommands.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
@@ -46,6 +48,21 @@ import { StatusLine } from './StatusLine.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
+
+// The score and the problem with its jumps that were last said, so the
+// same is said once and not at every playing.
+let saidJumpProblem: string | undefined
+
+// Says, where playing has started, that the score's jumps cannot be
+// followed and it is played straight through.
+function sayJumpProblem(): void {
+  const { score } = getEditor()
+  const problem = jumpProblem(score.measures)
+  const key = problem && `${score.id} ${problem}`
+  if (!problem || key === saidJumpProblem) return
+  saidJumpProblem = key
+  update((editor) => refuse(editor, straightThrough(problem)))
+}
 
 // Selects the first note of the next measure that wants a look, going
 // round from the end to the start.
@@ -147,6 +164,7 @@ export function EditorScreen(props: {
     togglePlayback: () => {
       togglePlayback()
       setPlaying(isPlaying())
+      if (isPlaying()) sayJumpProblem()
     },
     openPalette: () => setPalette('commands'),
     openKeys: () => setPalette('keys'),

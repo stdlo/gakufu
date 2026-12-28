@@ -28,6 +28,8 @@ import {
   tiedChain,
   toggleArticulation,
   toggleFermata,
+  toggleHairpin,
+  togglePedal,
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
@@ -41,6 +43,7 @@ import {
   type MeasureRef,
   type Part,
   type PluckingFinger,
+  type Hairpin,
   type Score,
 } from '@gakufu/core'
 import {
@@ -269,6 +272,38 @@ export function slur(editor: Editor): Editor {
   return score === editor.score
     ? refuse(editor, 'A slur here needs two notes in one voice.')
     : commit(editor, score, {})
+}
+
+// Puts a hairpin of this kind over the selected notes of each voice, or
+// takes off the one that is over just those.
+export function swell(editor: Editor, hairpin: Hairpin): Editor {
+  return overSelected(editor, (score, from, to) =>
+    toggleHairpin(score, from, to, hairpin),
+  )
+}
+
+// Puts the pedal down over the selected notes of each voice, or takes off
+// the pedal mark that is over just those.
+export function pedal(editor: Editor): Editor {
+  const { instrument } = partAt(editor.score, partAtSelection(editor))
+  if (instrument !== 'piano') {
+    return refuse(editor, `A ${instrument} has no sustain pedal.`)
+  }
+  return overSelected(editor, togglePedal)
+}
+
+// Changes the score from the first to the last selected event of each
+// voice.
+function overSelected(
+  editor: Editor,
+  edit: (score: Score, from: EventRef, to: EventRef) => Score,
+): Editor {
+  const score = selectedByVoice(editor).reduce((marked, refs) => {
+    const from = refs[0]
+    const to = refs.at(-1)
+    return from && to ? edit(marked, from, to) : marked
+  }, editor.score)
+  return commit(editor, score, {})
 }
 
 // Turns the selection into rests. In Notes mode it takes back the event

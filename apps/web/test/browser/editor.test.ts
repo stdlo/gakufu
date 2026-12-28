@@ -949,13 +949,10 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
 
   await page.keyboard.press(':')
   await page.keyboard.type('mf')
+  assert.equal(await says.textContent(), 'Enter: Dynamic: mf')
   await page.keyboard.press('Enter')
-  await page
-    .getByRole('status')
-    .getByText(
-      'Dynamics are not typed here yet. The command list has pp to ff.',
-    )
-    .waitFor()
+  assert.equal(await line.count(), 0)
+  assert.equal(await mode.textContent(), 'Notes')
 
   const score = await savedScore(page, 'Typed line')
   assert.deepEqual(score.measures[0]?.time, { beats: 3, beatType: 4 })
@@ -965,6 +962,7 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
     firstVoice(score, 0)?.map(({ notes }) => notes[0]?.step),
     ['G', undefined, undefined],
   )
+  assert.equal(firstVoice(score, 0)?.[0]?.dynamic, 'mf')
   assert.deepEqual(errors, [])
 })
 

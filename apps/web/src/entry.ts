@@ -490,7 +490,7 @@ export function paste(editor: Editor): Editor {
   const written = attempt(() =>
     clipboard.reduce<{ score: Score; ends: Cursor[] }>(
       (before, { events }, index) => {
-        const copied = isSameInstrument ? events : events.map(withoutFingers)
+        const copied = isSameInstrument ? events : events.map(forAnother)
         const place = places[index] ?? at
         const fitting = eventsFitting(before.score, place, copied)
         const { score: after, cursor } = writeEvents(
@@ -512,8 +512,15 @@ export function paste(editor: Editor): Editor {
   })
 }
 
-function withoutFingers(event: Event): Event {
-  return { ...event, notes: event.notes.map(unfingered) }
+// An event as another instrument can have it: a finger's number is for
+// the instrument it was written for, and only a piano has a pedal. Its
+// other marks go with it, and one cut in two by the copy is taken off
+// where the events are written, as any mark missing an end is.
+function forAnother(event: Event): Event {
+  const copied = { ...event, notes: event.notes.map(unfingered) }
+  delete copied.pedalStart
+  delete copied.pedalEnd
+  return copied
 }
 
 // Copied events as they can be written at a place: a tuplet cut short goes

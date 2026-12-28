@@ -20,12 +20,15 @@ const LENGTHS: [DurationBase, string][] = [
   ['whole', '\uE1D2'],
 ]
 
-// More of the music font: a dot after a note, a triplet's number, and the
-// signs of an accidental.
+// More of the music font: a dot after a note, a triplet's number, the signs
+// of an accidental, the hairpins, and the pedal's mark.
 const DOT = '\uE1E7'
 const TRIPLET = '\uE883'
 const SHARP = '\uE262'
 const FLAT = '\uE260'
+const CRESCENDO = '\uE53E'
+const DIMINUENDO = '\uE53F'
+const PEDAL = '\uE650'
 
 // The bar every score has: where you are, viewing or editing, playing,
 // and the way to everything else.
@@ -241,6 +244,14 @@ export function EditBar(props: {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
+        <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="centred" />
+        <Tool
+          id="diminuendo"
+          run={run}
+          glyph={DIMINUENDO}
+          glyphKind="centred"
+        />
+        <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="centred" />
       </div>
       <div className="group segmented" role="group" aria-label="Voice">
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />

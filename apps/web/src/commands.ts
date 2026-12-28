@@ -4,6 +4,7 @@
 // key the others don't. Its entries are written in a file for each kind.
 
 import type { Command } from './command.ts'
+import { MARK_COMMANDS } from './markCommands.ts'
 import { MODE_COMMANDS } from './modeCommands.ts'
 import { NOTE_COMMANDS } from './noteCommands.ts'
 import { SCORE_COMMANDS } from './scoreCommands.ts'
@@ -11,5 +12,6 @@ import { SCORE_COMMANDS } from './scoreCommands.ts'
 export const COMMANDS: Command[] = [
   ...MODE_COMMANDS,
   ...NOTE_COMMANDS,
+  ...MARK_COMMANDS,
   ...SCORE_COMMANDS,
 ]
