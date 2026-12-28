@@ -587,6 +587,23 @@ describe('chords strummed', () => {
     ])
   })
 
+  test('that cross the middle of a measure are tied there, as any long note is', () => {
+    const { score } = strummed('| G D . . |')
+    const [measure] = score.parts[0]?.staves[0]?.measures ?? []
+    assert.deepEqual(
+      measure?.voices[0]?.events.map(({ duration, notes, chordSymbol }) => [
+        duration.base,
+        chordSymbol,
+        notes.every(({ tieToNext }) => tieToNext === true),
+      ]),
+      [
+        ['quarter', 'G', false],
+        ['quarter', 'D', true],
+        ['half', undefined, false],
+      ],
+    )
+  })
+
   test('are silent before the first chord, at "N.C.", and for a name with no known shape', () => {
     const sheet = ['Oh [G]my', '[N.C.]so [Dadd4]long, [C]love']
     assert.deepEqual(strums(...sheet), [
