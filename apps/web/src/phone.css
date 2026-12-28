@@ -53,8 +53,8 @@
 
   .bar.touch {
     display: grid;
-    gap: 2px;
-    padding: 2px 4px;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--edge);
     border-bottom: none;
   }
@@ -78,7 +78,7 @@
   }
 
   .bar.touch .tool.glyph:not(.centred) {
-    padding-top: 16px;
+    padding-top: var(--space-16);
   }
 
   /* The bar under the score has it. */
@@ -110,7 +110,7 @@
   }
 
   summary {
-    padding-block: 10px;
+    padding-block: var(--space-12);
   }
 
   .palette li {
@@ -185,8 +185,8 @@
      editing bar otherwise. The title is on the page just below. */
   .bar.top {
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px;
+    gap: var(--space-4);
+    padding: var(--space-6);
   }
 
   .bar.top .score-name {
@@ -202,7 +202,7 @@
     display: flex;
     order: 1;
     flex: 1 0 100%;
-    padding: 0 6px;
+    padding: 0 var(--space-6);
   }
 
   .bar.top.viewing .speed span {
@@ -223,7 +223,7 @@
     grid-auto-columns: max-content;
     grid-template-rows: auto auto;
     justify-content: start;
-    padding: 4px 6px;
+    padding: var(--space-4) var(--space-6);
     /* Only the tools slide, so only their row is shaded. */
     background-position-y: 100%;
     background-size:
@@ -250,15 +250,15 @@
     position: sticky;
     left: 0;
     width: calc(100vw - 12px);
-    padding: 0 0 4px;
+    padding: 0 0 var(--space-4);
     border-left: none;
   }
 
   .bar.edit .modes .tool {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     padding: 0;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 
   .bar.edit .modes + .group {
@@ -266,7 +266,7 @@
   }
 
   .bar.edit .group {
-    padding: 0 4px;
+    padding: 0 var(--space-4);
   }
 
   /* The common lengths come first, where the bar shows them before it is
@@ -276,11 +276,11 @@
   }
 
   .sheet {
-    padding: 8px 4px 0;
+    padding: var(--space-8) var(--space-4) 0;
   }
 
   .page {
-    padding: 20px 6px 32px;
+    padding: var(--space-24) var(--space-6);
   }
 
   /* The mode and what is said of it share the first row with the measure,
@@ -288,8 +288,7 @@
      block. */
   .status {
     flex-wrap: wrap;
-    gap: 0 12px;
-    padding-bottom: 0;
+    gap: 0 var(--space-12);
     white-space: normal;
   }
 
@@ -303,7 +302,6 @@
 
   .status .mode {
     align-self: stretch;
-    margin-bottom: 0;
   }
 
   /* The row is one line: what is said of the mode is cut short before its
@@ -319,7 +317,7 @@
   .status .notice {
     flex-basis: 100%;
     order: 1;
-    padding-block: 3px;
+    padding: var(--space-4) var(--space-12);
   }
 
   /* What Fingers says takes the row, and the note is in sight. */
@@ -341,13 +339,13 @@
   .library > header > button {
     order: 2;
     flex: 1 0 auto;
-    padding: 0 8px;
+    padding: 0 var(--space-8);
   }
 
   .library > header > :is(.primary, [popovertarget='options']) {
     order: 0;
     flex: none;
-    padding: 0 12px;
+    padding: 0 var(--space-12);
   }
 
   .library h1 {

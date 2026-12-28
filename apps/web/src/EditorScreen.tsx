@@ -269,7 +269,7 @@ export function EditorScreen(props: {
         <div className="report" role="alert">
           <p className="problem">
             The browser refused to store this score, so your changes are not
-            saved. Save a copy to keep them, as leaving the score will.
+            saved. Save a copy to keep them. Leaving the score saves one too.
           </p>
           <button onClick={() => saveCopy(getEditor().score)}>
             Save a copy

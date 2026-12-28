@@ -10,7 +10,7 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 20px clamp(8px, 2.5vw, 32px) 0;
+  padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px) 0;
 }
 
 /* A double click selects a measure, not the glyphs under it. */
@@ -25,7 +25,8 @@
 .page {
   max-width: 1100px;
   margin: 0 auto 40dvh;
-  padding: 28px clamp(10px, 2.5vw, 32px) 48px;
+  padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px)
+    calc(2 * var(--space-24));
   background: var(--paper);
   border-radius: var(--round-small);
   box-shadow:
@@ -34,18 +35,18 @@
 }
 
 .heading {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-16);
   text-align: center;
 }
 
 .heading h2 {
   font-family: Academico, Georgia, serif;
-  font-size: 1.9rem;
+  font-size: var(--text-title);
   font-weight: 400;
 }
 
 .heading p {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   text-align: right;
   font-family: Academico, Georgia, serif;
   font-style: italic;
@@ -123,7 +124,7 @@
    number already written in the mode's colour. */
 .overlay .slot {
   border: 1.5px dashed var(--mode);
-  border-radius: 2px;
+  border-radius: var(--round-small);
 }
 
 .editor[data-mode='fingers']
@@ -145,7 +146,7 @@
 /* In Notes, a bar where the next note goes. */
 .cursor {
   border-left: 2px solid var(--mode);
-  margin-left: 6px;
+  margin-left: var(--space-6);
 }
 
 .cursor.stacking::before {
@@ -175,7 +176,7 @@
 
 .playhead {
   border-left: 2px solid var(--accent);
-  margin-left: 8px;
+  margin-left: var(--space-8);
 }
 
 /* In Lyrics and Chords, the box that is typed in. */
@@ -183,7 +184,7 @@
   position: absolute;
   width: 9ch;
   min-height: 0;
-  padding: 1px 4px;
+  padding: var(--space-2) var(--space-4);
   z-index: 2;
   border-color: var(--mode);
 }
@@ -198,12 +199,12 @@
   overflow: auto;
   border-right: 1px solid var(--edge);
   background: var(--chrome);
-  padding: 8px;
+  padding: var(--space-8);
 }
 
 .source-page {
   position: relative;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-8);
   background: #fff;
 }
 
@@ -236,15 +237,15 @@
 }
 
 .side .neck {
-  padding: 12px 12px 4px;
+  padding: var(--space-12) var(--space-12) var(--space-4);
 }
 
 .side .neck .detail {
-  margin: 6px 0 0;
+  margin: var(--space-6) 0 0;
 }
 
 .neck-slide {
-  margin-top: 8px;
+  margin-top: var(--space-8);
   overflow-x: auto;
 }
 

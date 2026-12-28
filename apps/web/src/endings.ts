@@ -19,9 +19,8 @@ const NO_FIRST =
   'A second ending goes right after a first: press 1 on the measures of the ' +
   'first.'
 const FIRST_NEEDS_SECOND =
-  'A first ending needs its second: press 1 on the first to take both off.'
-const ALL_OF_FIRST =
-  'These are all of the first ending: press 1 to take it off.'
+  'A first ending needs its second: press 1 on the first to remove both.'
+const ALL_OF_FIRST = 'These are all of the first ending: press 1 to remove it.'
 const OTHER_ENDINGS =
   'These measures are under endings other than a first and a second, which ' +
   '1 and 2 leave alone.'

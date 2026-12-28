@@ -7,6 +7,20 @@
    light or dark as the system is. */
 :root {
   color-scheme: light dark;
+  /* Every gap, padding, and margin is one of these steps. */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  /* What is read or typed is 1rem, and explains it is small. A label of a
+     few words is set in the look's small print. Music is in its own font. */
+  --text-small: 0.85rem;
+  --text-label: var(--text-small);
+  --text-title: 1.9rem;
+  --text-music: 22px;
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --control: 34px;
   --round-small: 6px;
@@ -51,6 +65,9 @@
   --small-font:
     ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas,
     monospace;
+  /* Capitals of one width run wider and look larger than the same words in
+     the plain face. */
+  --text-label: 0.72rem;
   --small-case: uppercase;
   --small-spacing: 0.06em;
 }
@@ -192,7 +209,7 @@ textarea,
   background: var(--paper);
   border: 1px solid var(--edge);
   border-radius: var(--round);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   min-height: var(--control);
 }
 
@@ -205,7 +222,7 @@ textarea {
 }
 
 textarea {
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
 }
 
 /* A box to tick is as tall as the words beside it. */
@@ -272,7 +289,6 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 
 .detail {
   color: var(--soft);
-  font-size: 0.85rem;
 }
 
 .detail,
@@ -283,13 +299,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   font-family: var(--small-font);
   text-transform: var(--small-case);
   letter-spacing: var(--small-spacing);
-}
-
-/* Capitals of one width run wider and look larger than the same words
-   in the plain face. */
-:root[data-look='label']
-  :is(.detail, .status, .popover-body legend, .field > span) {
-  font-size: 0.72rem;
+  font-size: var(--text-label);
 }
 
 /* The label look's ground has the grain of paper that went through a
@@ -308,15 +318,15 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 @media (min-width: 1180px) {
   :root[data-look='label'] .sticker {
     position: absolute;
-    top: 18px;
+    top: 16px;
     right: -168px;
     display: grid;
     place-content: center;
     justify-items: center;
-    gap: 3px;
+    gap: var(--space-4);
     width: 148px;
     aspect-ratio: 1;
-    padding: 12px;
+    padding: var(--space-12);
     color: var(--paper);
     /* Any of the colours, darkened on a pale ground until the small
        print on it reads. */
@@ -335,7 +345,6 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 
   .sticker svg {
     width: 44px;
-    margin-bottom: 3px;
     fill: currentColor;
   }
 }
@@ -363,9 +372,9 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-6);
   min-height: calc(var(--control) - 2px);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: none;
   border-radius: 0;
   background: var(--paper);

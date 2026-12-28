@@ -15,6 +15,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 - `pnpm typecheck` type-checks every package.
 - `node tools/readme-keys.ts` writes the key tables below from the app's table of commands, after a key or a command's name changes; a test fails until it is run.
 - `pnpm lint` runs oxlint and checks formatting; `pnpm format` formats.
+- [`docs/interface.md`](docs/interface.md) has the rules for how the app looks and what it says.
 
 ## Using it
 

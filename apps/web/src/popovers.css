@@ -45,14 +45,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 8px 16px;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
 }
 
 .popover-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 4px 16px 16px;
+  gap: var(--space-12);
+  padding: var(--space-4) var(--space-16) var(--space-16);
   overflow: auto;
 }
 
@@ -69,35 +69,34 @@
 
 .popover-body legend {
   padding: 0;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
 }
 
 /* A setting's name, or a field's. */
 .popover-body legend,
 .field > span {
   color: var(--soft);
-  font-size: 0.85rem;
 }
 
 /* A field under its name. */
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 /* The form a popover holds, or the part of one a choice shows. */
 .form:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 /* Fields side by side. */
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .form textarea {
@@ -106,15 +105,15 @@
 }
 
 /* What explains, in a popover's own words. */
-.popover-body p:not(.problem) {
+.popover-body p:not(.problem, .detail) {
   color: var(--soft);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 /* A button beside what a form is for, no wider than its words. */
@@ -157,7 +156,7 @@
   translate: -50%;
   width: min(560px, 92vw);
   margin: 0;
-  padding: 8px;
+  padding: var(--space-8);
 }
 
 .palette input {
@@ -166,7 +165,7 @@
 
 .palette ul {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--space-6) 0 0;
   padding: 0;
   max-height: 50dvh;
   overflow: auto;
@@ -175,8 +174,8 @@
 .palette li {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 8px;
+  gap: var(--space-12);
+  padding: var(--space-6) var(--space-8);
   border-radius: var(--round-small);
   cursor: pointer;
 }
@@ -193,7 +192,7 @@
 
 kbd {
   font: inherit;
-  font-size: 0.85em;
+  font-size: var(--text-small);
   color: var(--soft);
   white-space: nowrap;
 }
@@ -207,8 +206,8 @@ kbd {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-8);
   margin: 0;
-  padding: 8px 8px 8px 16px;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
   border-color: var(--accent);
 }
