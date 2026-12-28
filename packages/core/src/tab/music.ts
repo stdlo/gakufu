@@ -4,7 +4,8 @@
 
 import { reportUnsung } from '../chordsheet/facts.ts'
 import type { SheetLine } from '../chordsheet/lines.ts'
-import { setChordSymbol, sortLowToHigh } from '../edit.ts'
+import { setChordSymbol } from '../marks.ts'
+import { sortLowToHigh } from '../edit.ts'
 import type { Bar } from '../midi/bars.ts'
 import { writeChords } from '../midi/notate.ts'
 import type { KeySignature, Score, TimeSignature } from '../model.ts'

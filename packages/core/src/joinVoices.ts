@@ -26,7 +26,8 @@ import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
 import { eventsOf } from './repair.ts'
 import { eventStarts, splitRest, tupletGroups } from './ticks.ts'
-import { asFirstVoice, barTicks, rest } from './write.ts'
+import { asFirstVoice, rest } from './fill.ts'
+import { barTicks } from './write.ts'
 
 // Why a measure still has two voices after they were to be made one: notes
 // of both sound together, no rests fit between the notes of its tuplets, a

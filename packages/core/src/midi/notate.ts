@@ -17,7 +17,8 @@ import {
   splitSpan,
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
-import { rest, tiedPieces, writeEvents } from '../write.ts'
+import { rest } from '../fill.ts'
+import { tiedPieces, writeEvents } from '../write.ts'
 import { barAt, type Bar } from './bars.ts'
 
 export type WrittenChord = { start: number; end: number; notes: Note[] }

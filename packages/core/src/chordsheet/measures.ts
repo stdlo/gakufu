@@ -10,7 +10,7 @@ import {
   measureTicks,
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
-import { restsFor } from '../write.ts'
+import { restsFor } from '../fill.ts'
 import type { Mark } from '../tab/chordLine.ts'
 import type { Above } from '../tab/words.ts'
 import { slotsUnder, syllablesIn, type Slot, type Syllable } from './slots.ts'

@@ -24,15 +24,8 @@ import {
   splitNote,
   voiceTicks,
 } from './ticks.ts'
-import {
-  asFirstVoice,
-  barTicks,
-  endedVoice,
-  rest,
-  restsFor,
-  tiedPieces,
-  unprinted,
-} from './write.ts'
+import { asFirstVoice, endedVoice, rest, restsFor, unprinted } from './fill.ts'
+import { barTicks, tiedPieces } from './write.ts'
 
 // The selected events of each voice of each measure, last first, so that
 // one made into several moves none still to come.

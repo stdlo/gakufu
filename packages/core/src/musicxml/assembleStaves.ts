@@ -16,13 +16,8 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
-import {
-  gapRests,
-  MAX_VOICES,
-  restsToWholeTuplet,
-  tiedPieces,
-  unprinted,
-} from '../write.ts'
+import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
+import { MAX_VOICES, tiedPieces } from '../write.ts'
 import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'

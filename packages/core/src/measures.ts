@@ -21,7 +21,7 @@ import { withMeasures, withoutMeasures } from './repeats.ts'
 import { cutAtMeasures } from './spans.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
-import { emptyStaffMeasure, endedVoice, restsFor } from './write.ts'
+import { emptyStaffMeasure, endedVoice, restsFor } from './fill.ts'
 
 // The clefs a new part for each instrument is written on, a staff each.
 export const HOME_CLEFS: Record<Instrument, Clef[]> = {

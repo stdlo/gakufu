@@ -16,7 +16,7 @@ import {
 import { CLEF_SOUNDS } from './staff.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { splitSpan, voiceTicks } from './ticks.ts'
-import { emptyStaffMeasure, rest } from './write.ts'
+import { emptyStaffMeasure, rest } from './fill.ts'
 
 // Why a part can't become another instrument's.
 export type InstrumentRefusal =

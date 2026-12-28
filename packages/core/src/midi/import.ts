@@ -11,7 +11,7 @@ import {
 import { placePedals } from '../pedalPlaces.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
-import { emptyStaffMeasure } from '../write.ts'
+import { emptyStaffMeasure } from '../fill.ts'
 import {
   barAt,
   barKeys,

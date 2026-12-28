@@ -10,7 +10,7 @@ import {
 } from '../model.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { passesThrough } from '../unfold.ts'
-import { gapRests } from '../write.ts'
+import { gapRests } from '../fill.ts'
 import {
   beatOf,
   measureTicks,
