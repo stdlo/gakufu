@@ -77,3 +77,4 @@
 - Options work in a browser that refuses to store them, until the page is closed.
 - The notice of a newer version can be put off with Later.
 - The small crosses in the corners of the library and the page are gone.
+- A fermata in an opened file is kept, and is held when the score plays and in an exported MIDI file: the time under it passes at half speed, for every voice and staff alike.

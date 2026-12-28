@@ -6,6 +6,7 @@ import {
   performScore,
   setMeasureMeta,
   setPickup,
+  ticksPlayed,
   timeOfEvent,
   toggleSlur,
   writeEvents,
@@ -287,4 +288,135 @@ test('an event in a measure added since the performance has no time', () => {
   const added: EventRef = { ...FIRST, measure: 1 }
   const now = wholeNotes('C', 'D')
   assert.equal(timeOfEvent(now, performance, added), undefined)
+})
+
+function held(event: Event): Event {
+  return { ...event, fermata: true }
+}
+
+const QUARTER_REST: Event = {
+  duration: { base: 'quarter', dots: 0 },
+  notes: [],
+}
+
+test('a fermata holds its note twice as long, and what follows waits', () => {
+  const score = melody(2, [
+    note('C', 'quarter'),
+    note('D', 'quarter'),
+    held(note('E', 'quarter')),
+    note('F', 'quarter'),
+    note('G', 'whole'),
+  ])
+  const performance = performScore(score)
+  assert.deepEqual(heard(performance), [
+    [60, 0, 0.5],
+    [62, 0.5, 0.5],
+    [64, 1, 1],
+    [65, 2, 0.5],
+    [67, 2.5, 2],
+  ])
+  assert.deepEqual(
+    performance.measures.map((m) => [m.start, m.length]),
+    [
+      [0, 2.5],
+      [2.5, 2],
+    ],
+  )
+  assert.equal(performance.length, 4.5)
+})
+
+test('a fermata on a rest holds the silence', () => {
+  const score = melody(1, [
+    note('C', 'quarter'),
+    held(QUARTER_REST),
+    note('E', 'half'),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.5],
+    [64, 1.5, 1],
+  ])
+})
+
+test('a fermata holds until the next note of any voice, and both voices go on together', () => {
+  const upper = melody(1, [held(note('G', 'half')), note('A', 'half')])
+  const second = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
+  const { score } = writeEvents(upper, second, [
+    note('C', 'quarter'),
+    note('D', 'quarter'),
+    note('E', 'half'),
+  ])
+  // Only the first quarter is held: the half note sounds on through the
+  // second, and both voices reach the third beat at a second and a half.
+  assert.deepEqual(heard(performScore(score)), [
+    [67, 0, 1.5],
+    [60, 0, 1],
+    [62, 1, 0.5],
+    [69, 1.5, 1],
+    [64, 1.5, 1],
+  ])
+})
+
+test('a fermata in one hand of a piano holds the other hand with it', () => {
+  const piano = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 2,
+  })
+  const right = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  let { score } = writeEvents(piano, right, [
+    note('E', 'quarter'),
+    note('F', 'quarter'),
+    note('G', 'half'),
+  ])
+  score = writeEvents(score, { ...right, staff: 1 }, [
+    note('C', 'quarter'),
+    held(note('D', 'quarter')),
+    note('E', 'half'),
+  ]).score
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.5],
+    [60, 0, 0.5],
+    [65, 0.5, 1],
+    [62, 0.5, 1],
+    [67, 1.5, 1],
+    [64, 1.5, 1],
+  ])
+})
+
+test('fermatas at the same time in two voices hold it once', () => {
+  const upper = melody(1, [held(note('G', 'whole'))])
+  const second = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
+  const { score } = writeEvents(upper, second, [held(note('C', 'whole'))])
+  assert.deepEqual(heard(performScore(score)), [
+    [67, 0, 4],
+    [60, 0, 4],
+  ])
+})
+
+test('half speed doubles a held note as it does every other', () => {
+  const score = melody(1, [held(note('C', 'half')), note('D', 'half')])
+  assert.deepEqual(heard(performScore(score, 0.5)), [
+    [60, 0, 4],
+    [62, 4, 2],
+  ])
+})
+
+test('an event after a fermata is found at the time it is played, and the time in its measure', () => {
+  const score = melody(1, [
+    held(note('C', 'quarter')),
+    note('D', 'quarter'),
+    note('E', 'half'),
+  ])
+  const performance = performScore(score)
+  const [measure] = performance.measures
+  assert.ok(measure)
+  assert.equal(timeOfEvent(score, performance, { ...FIRST, event: 2 }), 1.5)
+  // Ticks into the measure, of 6,720 to a quarter: half way through the
+  // held quarter, at its end, and a quarter of a second after it.
+  assert.equal(ticksPlayed(measure, 0.5), 3360)
+  assert.equal(ticksPlayed(measure, 1), 6720)
+  assert.equal(ticksPlayed(measure, 1.25), 10080)
 })

@@ -223,11 +223,26 @@ function differences(heard: Heard[], reference: Omit<Heard, 'part'>[]) {
   return { extra, missing }
 }
 
-function expectedPlaying(name: string): Omit<Heard, 'part'>[] {
-  return expected(`playing/${name}.json`).map((note: string) => {
+function expectedNotes(path: string): Omit<Heard, 'part'>[] {
+  return expected(path).map((note: string) => {
     const [start = NaN, length = NaN, midi = NaN] = note.split(' ').map(Number)
     return { start, end: start + length, midi }
   })
+}
+
+// What MuseScore plays of a file with its fermatas taken out, as the MIDI
+// file of the same name has it.
+function expectedPlaying(name: string): Omit<Heard, 'part'>[] {
+  return expectedNotes(`playing/${name}.json`)
+}
+
+// What MuseScore plays of a file as it is written: where it has fermatas
+// that are compared, with them held.
+function expectedHeld(name: string): Omit<Heard, 'part'>[] {
+  const held = `held/${name}.json`
+  return existsSync(new URL(held, EXPECTED))
+    ? expectedNotes(held)
+    : expectedPlaying(name)
 }
 
 const PLAYED = FILES.filter(({ name }) =>
@@ -239,7 +254,7 @@ describe('every note is played at the pitch, start, and length MuseScore plays i
     if (PLAYED_OTHERWISE.includes(file.name)) continue
     test(file.name, () => {
       const heard = heardFrom(read(file).score)
-      assert.deepEqual(differences(heard, expectedPlaying(file.name)), {
+      assert.deepEqual(differences(heard, expectedHeld(file.name)), {
         extra: [],
         missing: [],
       })
@@ -277,7 +292,7 @@ describe('an exported MIDI file has every note at the time it is played', () => 
       const played = differences(inFile, heardFrom(score))
       assert.deepEqual(played, { extra: [], missing: [] })
       if (PLAYED_OTHERWISE.includes(file.name)) return
-      const reference = differences(inFile, expectedPlaying(file.name))
+      const reference = differences(inFile, expectedHeld(file.name))
       assert.deepEqual(reference, { extra: [], missing: [] })
     })
   }

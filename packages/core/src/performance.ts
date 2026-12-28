@@ -10,6 +10,7 @@ import {
   type MeasureMeta,
   type Part,
   type Score,
+  type Voice,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
 import {
@@ -20,6 +21,16 @@ import {
 } from './ticks.ts'
 
 const DEFAULT_TEMPO = 120
+
+// How many times as long a fermata makes the time it holds. MuseScore plays
+// one twice as long unless told otherwise.
+export const FERMATA_STRETCH = 2
+
+// What a fermata holds of a measure, in ticks from the measure's start:
+// the time from its note or rest to the next one that starts in any voice
+// of any staff, or to the barline. Everything that sounds then is held
+// with it, so the voices and staves stay together.
+export type Hold = { from: number; to: number }
 
 export type PerformedNote = {
   // Seconds from the start of the performance.
@@ -43,6 +54,8 @@ export type PerformedMeasure = {
   length: number
   // Quarter notes a minute, as played.
   tempo: number
+  // In the order they come, none inside another.
+  holds: Hold[]
 }
 
 export type Performance = {
@@ -144,14 +157,18 @@ function playedOrder(measures: MeasureMeta[]): number[] {
   })
 }
 
+// Every voice of every staff and part in a measure.
+function voicesIn(score: Score, measure: number): Voice[] {
+  return score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => staff.measures[measure]?.voices ?? []),
+  )
+}
+
 // A measure lasts as long as its longest voice, so a pickup and a measure
 // still being written are played without a gap. One with no events at all
 // lasts what its time signature says.
 function playedTicks(score: Score, measure: number): number {
-  const voices = score.parts.flatMap((part) =>
-    part.staves.flatMap((staff) => staff.measures[measure]?.voices ?? []),
-  )
-  const longest = voices
+  const longest = voicesIn(score, measure)
     .map(voiceTicks)
     .reduce((most, ticks) => Math.max(most, ticks), 0)
   return longest > 0
@@ -159,12 +176,62 @@ function playedTicks(score: Score, measure: number): number {
     : measureTicks(measureMetaAt(score, measure).time)
 }
 
+// Fermatas at the same time in several voices or staves hold it once.
+function holdsIn(score: Score, measure: number, end: number): Hold[] {
+  const voices = voicesIn(score, measure)
+  const starts = voices.flatMap(eventStarts)
+  const held = voices.flatMap((voice) => {
+    const own = eventStarts(voice)
+    return voice.events.flatMap((event, index) =>
+      event.fermata ? [own[index] ?? 0] : [],
+    )
+  })
+  return [...new Set(held)]
+    .toSorted((a, b) => a - b)
+    .map((from) => ({
+      from,
+      to: Math.min(end, ...starts.filter((start) => start > from)),
+    }))
+}
+
 function ticksToSeconds(ticks: number, tempo: number): number {
   return (ticks * 60) / (tempo * TICKS_PER_QUARTER)
 }
 
+// The ticks that playing a measure up to `tick` takes as long as, with
+// what is held on the way counted at its full length.
+function ticksWithHolds(holds: Hold[], tick: number): number {
+  const held = holds.reduce(
+    (ticks, { from, to }) => ticks + Math.max(0, Math.min(tick, to) - from),
+    0,
+  )
+  return tick + held * (FERMATA_STRETCH - 1)
+}
+
 function secondsAt(measure: PerformedMeasure, tick: number): number {
-  return measure.start + ticksToSeconds(tick, measure.tempo)
+  const { start, tempo, holds } = measure
+  return start + ticksToSeconds(ticksWithHolds(holds, tick), tempo)
+}
+
+// How far into a measure, in ticks, a moment of the performance is.
+export function ticksPlayed(
+  measure: PerformedMeasure,
+  seconds: number,
+): number {
+  const { start, tempo, holds } = measure
+  // The ticks that would have gone by had nothing been held.
+  const unheld = ((seconds - start) * tempo * TICKS_PER_QUARTER) / 60
+  let added = 0
+  for (const { from, to } of holds) {
+    const begins = from + added
+    if (unheld <= begins) break
+    const lasts = (to - from) * FERMATA_STRETCH
+    if (unheld < begins + lasts) {
+      return from + (unheld - begins) / FERMATA_STRETCH
+    }
+    added += lasts - (to - from)
+  }
+  return unheld - added
 }
 
 function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
@@ -177,8 +244,10 @@ function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
   })
   let start = 0
   return playedOrder(score.measures).map((measure) => {
-    const played = { measure, start, tempo: tempos[measure] ?? tempo }
-    const length = ticksToSeconds(playedTicks(score, measure), played.tempo)
+    const ticks = playedTicks(score, measure)
+    const holds = holdsIn(score, measure, ticks)
+    const played = { measure, start, tempo: tempos[measure] ?? tempo, holds }
+    const length = ticksToSeconds(ticksWithHolds(holds, ticks), played.tempo)
     start += length
     return { ...played, length }
   })

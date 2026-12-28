@@ -4,6 +4,7 @@ import {
   measureTicks,
   midiNumber,
   performScore,
+  ticksPlayed,
   timeOfEvent,
   type Clef,
   type Cursor,
@@ -67,7 +68,12 @@ export function playhead(): Cursor | undefined {
   const measure = performance.measures.findLast((m) => m.start <= position)
   const meta = measure && getEditor().score.measures[measure.measure]
   if (!measure || !meta) return undefined
-  const through = Math.min(1, (position - measure.start) / measure.length)
+  // A fermata holds the playhead where the sound is held.
+  const end = measure.start + measure.length
+  const through = Math.min(
+    1,
+    ticksPlayed(measure, position) / ticksPlayed(measure, end),
+  )
   return {
     part: 0,
     staff: 0,

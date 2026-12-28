@@ -7,6 +7,7 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 | `reading/` | Every note's start, length, spelling, and MIDI number, by staff and measure | music21 10.5.3 | `packages/core/test/reference.test.ts` |
 | `playing/` | Every note played: start, length (both in seconds), and MIDI number | MuseScore 4.7.7, through MIDI | `packages/core/test/reference.test.ts` |
 | `midi/` | The MIDI files `playing/` is read from, for the import of MIDI | MuseScore 4.7.7 | `packages/core/test/reference.test.ts` |
+| `held/` | The same as `playing/`, with every fermata left in and held | MuseScore 4.7.7, through MIDI | `packages/core/test/reference.test.ts` |
 | `midi-with-instruments/` | A MIDI file with its instruments named, which MuseScore gives notes let go a little early | MuseScore 4.7.7 | `packages/core/test/reference.test.ts` |
 | `transposing.json` | Each key signature and note of the fixtures moved by ten intervals, and by ten numbers of semitones to the simplest key | music21 10.5.3 | `packages/core/test/reference.test.ts` |
 | `drawing/` | What each staff must show: clef, key, time, and for each note its line, accidental, value, dots, and beam | MuseScore 4.7.7 for the accidentals, music21 10.5.3 for the rest | `apps/web/test/browser/drawing.test.ts` |
@@ -17,9 +18,10 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 ## Files
 
 - `suite/` holds files from the [MusicXML test suite](https://github.com/cuthbertLab/musicxmlTestSuite) at commit `0618bdee`, under the MIT licence in `suite/LICENSE`. Those that `tools/verify/audible.py` names in `make.sh` are changed: each has notes where the suite has rests, so the order of its measures can be heard.
-- `scores/` holds scores made for the drawing check by `tools/verify/drawing_scores.py`, and `whole-rest-in-three-four.musicxml`, written by hand.
+- `scores/` holds scores made for the drawing check by `tools/verify/drawing_scores.py`, and `whole-rest-in-three-four.musicxml` and `fermatas.musicxml`, written by hand.
 
 - `midi/` holds what `mscore -o NAME.mid NAME.musicxml` makes of each score after `tools/verify/plain.py` has taken out what Gakufu doesn't play. `midi-with-instruments/hensel-bitte.mid` is made straight from `fixtures/musicxml/hensel-bitte.mxl`.
+- `midi/` and `playing/` are made with the fermatas taken out as well, though Gakufu holds them. A MIDI file says a fermata as a slower tempo for a while, and the import of MIDI spreads a tempo that changes inside a measure over the whole of it, so it is compared on files with none. `held/` is the playing of the three scores whose fermatas are compared, made the same way with the fermatas left in: MuseScore plays a note or rest under one at half the tempo until the next note or rest starts in any voice or staff, and so does Gakufu. A score that has an answer there is played and exported against it.
 
 ## Making them again
 

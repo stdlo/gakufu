@@ -83,6 +83,31 @@ test('a repeat is written out, and goes back to the tempo it began in', () => {
   ])
 })
 
+test('a fermata is written as half the tempo for as long as it holds', () => {
+  let score = writeEvents(recorderScore(2), START, [
+    quarterC(5),
+    { ...quarterC(5), fermata: true },
+    quarterC(5),
+    quarterC(5),
+  ]).score
+  score = setMeasureMeta(score, 0, { tempo: 120 })
+  const { lines, tempos } = readMidi(exportMidi(score))
+  assert.deepEqual(
+    lines[0]?.notes.map(({ start, end }) => [start / QUARTER, end / QUARTER]),
+    [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+  )
+  assert.deepEqual(tempos, [
+    { tick: 0, microseconds: 500_000 },
+    { tick: QUARTER, microseconds: 1_000_000 },
+    { tick: 2 * QUARTER, microseconds: 500_000 },
+  ])
+})
+
 test('a pickup has a time signature as long as it lasts, so later barlines are in place', () => {
   const { score } = writeEvents(recorderScore(2), START, [quarterC(5)])
   assert.deepEqual(readMidi(exportMidi(setPickup(score, 0, true))).times, [

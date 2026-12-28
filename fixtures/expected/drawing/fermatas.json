@@ -1,0 +1,119 @@
+[
+[
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"quarter 6",
+"quarter 7",
+"quarter 8"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"half 9",
+"half 7"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"rest half",
+"half 5"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"half 5",
+"half 6"
+]
+]
+},
+{
+"clef": "treble",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 5",
+"quarter 6",
+"quarter 7",
+"quarter 8"
+]
+]
+}
+],
+[
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"whole 3"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"quarter 3",
+"quarter 4",
+"quarter 5",
+"quarter 6"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"whole 7"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"half 3",
+"half 0"
+]
+]
+},
+{
+"clef": "bass",
+"key": 0,
+"time": "4/4",
+"voices": [
+[
+"whole 3"
+]
+]
+}
+]
+]

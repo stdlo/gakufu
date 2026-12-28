@@ -7,7 +7,12 @@
 
 import type { MeasureMeta, Part, Score } from '../model.ts'
 import { instrumentOf } from '../musicxml/export.ts'
-import { performScore, type PerformedMeasure } from '../performance.ts'
+import {
+  FERMATA_STRETCH,
+  performScore,
+  ticksPlayed,
+  type PerformedMeasure,
+} from '../performance.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { barAt, timeLasting } from './bars.ts'
 import { onOneKeyboard } from './keyboard.ts'
@@ -85,7 +90,7 @@ type Bar = PerformedMeasure & { tick: number; ticks: number }
 function inTicks(measures: PerformedMeasure[]): Bar[] {
   let tick = 0
   return measures.map((played) => {
-    const ticks = toTicks(played.length, played.tempo)
+    const ticks = ticksInto(played, played.start + played.length)
     const bar = { ...played, tick, ticks }
     tick += ticks
     return bar
@@ -94,14 +99,14 @@ function inTicks(measures: PerformedMeasure[]): Bar[] {
 
 // The performance's seconds are worked out from whole ticks, so rounding
 // gives those ticks back.
-function toTicks(seconds: number, tempo: number): number {
-  return Math.round((seconds * tempo * DIVISION) / 60)
+function ticksInto(measure: PerformedMeasure, seconds: number): number {
+  return Math.round(ticksPlayed(measure, seconds))
 }
 
 // The tick of a moment in the performance.
 function tickAt(bars: Bar[], seconds: number): number {
   const bar = bars[barAt(bars, seconds)]
-  return bar ? bar.tick + toTicks(seconds - bar.start, bar.tempo) : 0
+  return bar ? bar.tick + ticksInto(bar, seconds) : 0
 }
 
 function tempoEvent(tempo: number): number[] {
@@ -129,11 +134,12 @@ function keyEvent({ fifths, mode }: MeasureMeta['key']): number[] {
 }
 
 // The track every part follows. What a measure says is written where it is
-// not what the one played before it said.
+// not what the one played before it said. A fermata is a slower tempo for
+// as long as it holds, which is how a MIDI file says one.
 function conductorTrack(score: Score, bars: Bar[], end: number): number[] {
   const events: TrackEvent[] = [{ tick: 0, bytes: trackName(score.title) }]
   let said: string[] = []
-  for (const { measure, tick, ticks, tempo } of bars) {
+  for (const { measure, tick, ticks, tempo, holds } of bars) {
     const written = score.measures[measure]
     if (!written) continue
     const now = [
@@ -145,6 +151,12 @@ function conductorTrack(score: Score, bars: Bar[], end: number): number[] {
       if (bytes.join() !== said[index]) events.push({ tick, bytes })
     })
     said = now.map((bytes) => bytes.join())
+    for (const { from, to } of holds) {
+      events.push(
+        { tick: tick + from, bytes: tempoEvent(tempo / FERMATA_STRETCH) },
+        { tick: tick + to, bytes: tempoEvent(tempo) },
+      )
+    }
   }
   return writeTrack(events, end)
 }
