@@ -5,12 +5,14 @@ import { HOME_CLEFS, newPartSettings } from '../measures.ts'
 import type { Clef, Instrument, Part } from '../model.ts'
 import { ALTO_RECORDER_NAME, INSTRUMENT_NAMES } from '../musicxml/partSetup.ts'
 import type { Reporter } from '../musicxml/report.ts'
-import type { MidiLine, MidiNote } from './read.ts'
+import type { MidiLine, MidiNote, MidiPedal } from './read.ts'
 
 export type PartPlan = {
   // The part with its staves still to be filled.
   part: Part
   staves: { clef: Clef; notes: MidiNote[] }[]
+  // Where a piano's sustain pedal is down, in the order it goes down.
+  pedals: MidiPedal[]
 }
 
 const DRUM_CHANNEL = 9
@@ -93,6 +95,8 @@ function planPiano(hands: MidiLine[]): PartPlan {
       { clef: upperClef, notes: upper },
       { clef: lowerClef, notes: lower },
     ],
+    // Two hands on two channels say the one pedal twice.
+    pedals: hands[0]?.pedals ?? [],
   }
 }
 
@@ -100,6 +104,7 @@ function planGuitar({ notes }: MidiLine): PartPlan {
   return {
     part: { instrument: 'guitar', staves: [], ...newPartSettings('guitar') },
     staves: HOME_CLEFS.guitar.map((clef) => ({ clef, notes })),
+    pedals: [],
   }
 }
 
@@ -120,6 +125,7 @@ function planRecorder(line: MidiLine): PartPlan {
       recorder: { size, system: 'baroque' },
     },
     staves: [{ clef: isSoprano ? 'treble8va' : plain, notes }],
+    pedals: [],
   }
 }
 
@@ -141,6 +147,13 @@ export function planParts(lines: MidiLine[], reporter: Reporter): PartPlan[] {
     if (!statedInstrument(line)) {
       const shown = line.name?.replace(/\s+/g, ' ') ?? 'without a name'
       reporter.changed(`The part ${shown}, now a ${instrument} part`, 0)
+    }
+    if (instrument !== 'piano' && line.pedals) {
+      reporter.dropped(
+        'Pedal marks on a part that is no piano’s',
+        0,
+        line.pedals.length,
+      )
     }
     if (instrument === 'piano') plans.push(planPiano(hands))
     else if (instrument === 'guitar') plans.push(planGuitar(line))

@@ -437,6 +437,50 @@ describe('tracks become parts', () => {
     assert.deepEqual(written(score, 1), [[['B3 whole']]])
   })
 
+  test('the sustain pedal is read under the lower staff, with its retake', () => {
+    const file = fileOf([
+      FOUR_FOUR,
+      C_MAJOR,
+      '00 c000',
+      // Down with the first of four quarter notes, lifted and put down
+      // again at the third, and lifted at the end.
+      '00 b0407f',
+      '00 903050',
+      '60 803000',
+      '00 903050',
+      '60 803000',
+      '00 b04000',
+      '00 b0407f',
+      '00 903050',
+      '60 803000',
+      '00 903050',
+      '60 803000',
+      '00 b04000',
+    ])
+    const { score, report } = importMidi(file, 'score')
+    const [voice] = score.parts[0]?.staves[1]?.measures[0]?.voices ?? []
+    assert.deepEqual(
+      voice?.events.map(({ pedalStart, pedalEnd }) => [pedalStart, pedalEnd]),
+      [
+        [true, undefined],
+        [undefined, true],
+        [true, undefined],
+        [undefined, true],
+      ],
+    )
+    assert.deepEqual(report.items, [])
+  })
+
+  test('a pedal on a part that is no piano’s is left out, and the report says so', () => {
+    const file = fileOf(
+      [FOUR_FOUR, C_MAJOR],
+      ['00 c04a', '00 b0407f', '00 904850', '60 804800', '00 b04000'],
+    )
+    assert.deepEqual(reported(file), [
+      'Pedal marks on a part that is no piano’s: dropped 1',
+    ])
+  })
+
   test("a piano's two hands on two tracks are one part, the higher hand above", () => {
     const file = fileOf(
       [FOUR_FOUR, C_MAJOR],

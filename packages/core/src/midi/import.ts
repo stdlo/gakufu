@@ -29,7 +29,8 @@ import {
 import { onOneKeyboard } from './keyboard.ts'
 import { writeChords } from './notate.ts'
 import { planParts, type PartPlan } from './parts.ts'
-import { MidiError, readMidi, type MidiFile } from './read.ts'
+import { writePedals } from './pedals.ts'
+import { MidiError, readMidi, type MidiFile, type MidiPedal } from './read.ts'
 import { inTwoVoices } from './voices.ts'
 
 // The measures of every staff together. The longest works for a full
@@ -60,6 +61,12 @@ function fitToModel(file: MidiFile): MidiFile {
           end: end * scale,
           midi,
         })),
+      ...(line.pedals && {
+        pedals: line.pedals.map(({ down, up }) => ({
+          down: down * scale,
+          up: up * scale,
+        })),
+      }),
     })),
     tempos: file.tempos.map(move),
     times: file.times.map(move),
@@ -78,6 +85,7 @@ function reportTooLow(file: MidiFile, reporter: Reporter): void {
 type PlacedPart = {
   part: Part
   staves: { clef: Clef; notes: PlacedNote[] }[]
+  pedals: MidiPedal[]
 }
 
 function notesOf(parts: PlacedPart[]): PlacedNote[] {
@@ -111,8 +119,9 @@ function placeParts(
       barAt(bars, gone.start),
     )
   }
-  const parts = plans.map(({ part, staves }) => ({
+  const parts = plans.map(({ part, staves, pedals }) => ({
     part,
+    pedals,
     staves: staves.map(({ clef, notes }) => ({
       clef,
       notes: onOneKeyboard(
@@ -255,6 +264,7 @@ export function importMidi(
       const ref = { part: partIndex, staff }
       score = writeStaff(score, ref, notes, bars, reporter)
     })
+    score = writePedals(score, partIndex, part.pedals, bars, reporter)
   })
   return { score, report: reporter.report }
 }

@@ -9,6 +9,9 @@ export class MidiError extends Error {}
 
 export type MidiNote = { start: number; end: number; midi: number }
 
+// A stretch of ticks that the sustain pedal is down for.
+export type MidiPedal = { down: number; up: number }
+
 // The notes of one channel in one track: as near as MIDI comes to an
 // instrument, or a hand.
 export type MidiLine = {
@@ -19,6 +22,9 @@ export type MidiLine = {
   // The General MIDI program, counted from 0.
   program?: number
   notes: MidiNote[]
+  // Where its sustain pedal is down, if it ever is, in the order it goes
+  // down.
+  pedals?: MidiPedal[]
 }
 
 export type At<T> = T & { tick: number }
@@ -189,6 +195,11 @@ export function readMidi(bytes: Uint8Array): MidiFile {
   return file
 }
 
+// The controller that is the sustain pedal, which is down from the middle
+// of its range up.
+const SUSTAIN_PEDAL = 64
+const PEDAL_DOWN = 64
+
 const META = {
   trackName: 0x03,
   lyric: 0x05,
@@ -207,6 +218,8 @@ class TrackReader {
   readonly #lines = new Map<number, TrackLine>()
   // The notes still sounding, by channel and key, first struck first.
   readonly #sounding = new Map<number, MidiNote[]>()
+  // Each channel's pedals, the last still down where its `up` is undefined.
+  readonly #pedals = new Map<number, { down: number; up?: number }[]>()
   readonly #mostNotes: number
   #notes = 0
   #name: string | undefined
@@ -247,10 +260,17 @@ class TrackReader {
       }
     }
     this.#endUnended()
-    const lines = [...this.#lines.values()].map((line) => ({
-      ...line,
-      notes: line.notes.filter(({ start, end }) => end > start),
-    }))
+    const lines = [...this.#lines.values()].map((line) => {
+      // A pedal the file never lifts is down to the end of its track.
+      const pedals = (this.#pedals.get(line.channel) ?? [])
+        .map(({ down, up = this.#tick }) => ({ down, up }))
+        .filter(({ down, up }) => up > down)
+      return {
+        ...line,
+        notes: line.notes.filter(({ start, end }) => end > start),
+        ...(pedals.length > 0 && { pedals }),
+      }
+    })
     return { name: this.#name, lines }
   }
 
@@ -309,7 +329,18 @@ class TrackReader {
       }
     } else if (kind === 0xe0) {
       this.#remark('Pitch bends', 'dropped', this.#tick)
+    } else if (kind === 0xb0 && first === SUSTAIN_PEDAL) {
+      this.#pedal(channel, second >= PEDAL_DOWN)
     }
+  }
+
+  #pedal(channel: number, isDown: boolean): void {
+    const pedals = this.#pedals.get(channel) ?? []
+    this.#pedals.set(channel, pedals)
+    const last = pedals.at(-1)
+    const isHeld = last !== undefined && last.up === undefined
+    if (isDown && !isHeld) pedals.push({ down: this.#tick })
+    else if (!isDown && isHeld) last.up = this.#tick
   }
 
   #strike(channel: number, midi: number): void {

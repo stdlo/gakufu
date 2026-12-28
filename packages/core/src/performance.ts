@@ -148,6 +148,16 @@ function stretches({ tempo, steps = [], holds }: Pace) {
     })
 }
 
+// The tempo a measure is played at from each tick on where it changes: at
+// a step of a "rit." or an "accel.", and where a fermata's hold starts and
+// ends.
+export function tempoChanges(measure: PerformedMeasure): TempoStep[] {
+  return stretches(measure).map(({ from, lasts }) => ({
+    from,
+    tempo: measure.tempo / lasts,
+  }))
+}
+
 // The ticks that playing a measure up to `tick` takes as long as at its
 // first tempo, with what is held or slowed on the way counted at the
 // length it has.

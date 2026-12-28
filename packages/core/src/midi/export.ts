@@ -7,23 +7,21 @@
 
 import type { MeasureMeta, Part, Score } from '../model.ts'
 import { instrumentOf } from '../musicxml/export.ts'
+import { DEFAULT_VELOCITY } from '../loudness.ts'
 import {
-  FERMATA_STRETCH,
   performScore,
+  tempoChanges,
   ticksPlayed,
   type PerformedMeasure,
 } from '../performance.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { barAt, timeLasting } from './bars.ts'
 import { onOneKeyboard } from './keyboard.ts'
-import type { MidiNote } from './read.ts'
+import type { MidiNote, MidiPedal } from './read.ts'
 
 // A file counts time in parts of a quarter, at most 32,767 of them. The
 // model's own count fits, so every length it has is exact in the file.
 const DIVISION = TICKS_PER_QUARTER
-
-// How hard every note is struck, of 127. The app plays all notes alike too.
-const VELOCITY = 80
 
 const DRUM_CHANNEL = 9
 const CHANNELS = 16
@@ -135,11 +133,13 @@ function keyEvent({ fifths, mode }: MeasureMeta['key']): number[] {
 
 // The track every part follows. What a measure says is written where it is
 // not what the one played before it said. A fermata is a slower tempo for
-// as long as it holds, which is how a MIDI file says one.
+// as long as it holds, which is how a MIDI file says one, and a "rit." or
+// an "accel." is a tempo for each of its steps.
 function conductorTrack(score: Score, bars: Bar[], end: number): number[] {
   const events: TrackEvent[] = [{ tick: 0, bytes: trackName(score.title) }]
   let said: string[] = []
-  for (const { measure, tick, ticks, tempo, holds } of bars) {
+  for (const bar of bars) {
+    const { measure, tick, ticks, tempo } = bar
     const written = score.measures[measure]
     if (!written) continue
     const now = [
@@ -151,20 +151,33 @@ function conductorTrack(score: Score, bars: Bar[], end: number): number[] {
       if (bytes.join() !== said[index]) events.push({ tick, bytes })
     })
     said = now.map((bytes) => bytes.join())
-    for (const { from, to } of holds) {
-      events.push(
-        { tick: tick + from, bytes: tempoEvent(tempo / FERMATA_STRETCH) },
-        { tick: tick + to, bytes: tempoEvent(tempo) },
-      )
+    for (const { from, tempo: changed } of tempoChanges(bar)) {
+      const isFirstTempo = from === 0 && changed === tempo
+      if (isFirstTempo) continue
+      const bytes = tempoEvent(changed)
+      events.push({ tick: tick + from, bytes })
+      // The next measure says its tempo again unless this one ends in it.
+      said[2] = bytes.join()
     }
   }
   return writeTrack(events, end)
 }
 
+// The sustain pedal's controller, and its values when down and when up.
+const SUSTAIN_PEDAL = 64
+const PEDAL_DOWN = 127
+const PEDAL_UP = 0
+
+const MOST_VELOCITY = 127
+
+// A note with how hard it is struck, of 127.
+type StruckNote = MidiNote & { velocity: number }
+
 function partTrack(
   part: Part,
   index: number,
-  notes: MidiNote[],
+  notes: StruckNote[],
+  pedals: MidiPedal[],
   end: number,
 ): number[] {
   const { name, program } = instrumentOf(part)
@@ -173,16 +186,24 @@ function partTrack(
   const own = index % (CHANNELS - 1)
   const channel = own < DRUM_CHANNEL ? own : own + 1
   const struck = onOneKeyboard(notes)
+  const pedal = (tick: number, value: number) => ({
+    tick,
+    bytes: [0xb0 + channel, SUSTAIN_PEDAL, value],
+  })
   // A note's end comes before one that starts at the same time, or it would
-  // silence a note repeated on its key.
+  // silence a note repeated on its key. The pedal lifts after the notes it
+  // held end and goes down before the next are struck, so a retake lets
+  // the old notes go and catches the new.
   const events = [
     ...struck.map(({ end: tick, midi }) => ({
       tick,
       bytes: [0x80 + channel, midi, 0],
     })),
-    ...struck.map(({ start: tick, midi }) => ({
+    ...pedals.map(({ up }) => pedal(up, PEDAL_UP)),
+    ...pedals.map(({ down }) => pedal(down, PEDAL_DOWN)),
+    ...struck.map(({ start: tick, midi, velocity }) => ({
       tick,
-      bytes: [0x90 + channel, midi, VELOCITY],
+      bytes: [0x90 + channel, midi, velocity],
     })),
   ].toSorted((a, b) => a.tick - b.tick)
   return writeTrack(
@@ -196,7 +217,7 @@ function partTrack(
 }
 
 export function exportMidi(score: Score): Uint8Array<ArrayBuffer> {
-  const { notes, measures } = performScore(score)
+  const { notes, measures, pedals } = performScore(score)
   const bars = inTicks(measures)
   const last = bars.at(-1)
   const end = last ? last.tick + last.ticks : 0
@@ -205,11 +226,20 @@ export function exportMidi(score: Score): Uint8Array<ArrayBuffer> {
     partTrack(
       part,
       index,
-      (byPart.get(index) ?? []).map(({ start, length, midi }) => ({
-        start: tickAt(bars, start),
-        end: tickAt(bars, start + length),
-        midi,
-      })),
+      (byPart.get(index) ?? []).map(
+        ({ start, length, midi, velocity = DEFAULT_VELOCITY }) => ({
+          start: tickAt(bars, start),
+          end: tickAt(bars, start + length),
+          midi,
+          velocity: Math.min(MOST_VELOCITY, Math.max(1, Math.round(velocity))),
+        }),
+      ),
+      pedals
+        .filter((pedal) => pedal.part === index)
+        .map(({ down, up }) => ({
+          down: tickAt(bars, down),
+          up: tickAt(bars, up),
+        })),
       end,
     ),
   )

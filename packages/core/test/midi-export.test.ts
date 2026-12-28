@@ -3,8 +3,11 @@ import { test } from 'node:test'
 import {
   exportMidi,
   newScore,
+  setDynamic,
   setMeasureMeta,
   setPickup,
+  toggleHairpin,
+  togglePedal,
   writeEvents,
   type Event,
   type Part,
@@ -138,6 +141,92 @@ test('each part has its own channel and program, and none has the channel of the
       [8, 74],
       [10, 74],
       [11, 74],
+    ],
+  )
+})
+
+// The note and pedal messages of a file's last track, each with the ticks
+// since the one before: none, or the 6,720 of a quarter note.
+function partMessages(bytes: Uint8Array): string[] {
+  const hex = Buffer.from(bytes).toString('hex')
+  const track = hex.slice(hex.lastIndexOf('4d54726b'))
+  const afterProgram = track.slice(track.indexOf('00c0') + 6)
+  return afterProgram.match(/(?:00|b440)[89b]0..../g) ?? []
+}
+
+test('the pedal is controller 64, down before the notes it holds and lifted after them', () => {
+  const piano = newScore({
+    id: 'score',
+    title: 'Hi',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 3, beatType: 4 },
+    measures: 1,
+  })
+  const lower = { ...START, staff: 1 }
+  const at = (event: number) => ({ ...lower, event })
+  let score = writeEvents(piano, lower, [
+    quarterC(3),
+    quarterC(3),
+    quarterC(3),
+  ]).score
+  score = togglePedal(score, at(0), at(1))
+  score = togglePedal(score, at(2), at(2))
+  assert.deepEqual(partMessages(exportMidi(score)), [
+    // Down with the first C.
+    '00b0407f',
+    '00903050',
+    'b440803000',
+    '00903050',
+    // The retake: the second C ends, the foot lifts and goes down again,
+    // and the third C is struck.
+    'b440803000',
+    '00b04000',
+    '00b0407f',
+    '00903050',
+    'b440803000',
+    '00b04000',
+  ])
+})
+
+test('a note is struck as hard as its dynamic says, and a hairpin between two moves there evenly', () => {
+  let score = writeEvents(recorderScore(1), START, [
+    quarterC(5),
+    quarterC(5),
+    quarterC(5),
+  ]).score
+  const at = (event: number) => ({ ...START, event })
+  score = setDynamic(score, at(0), 'p')
+  score = setDynamic(score, at(2), 'f')
+  score = toggleHairpin(score, at(0), at(1), 'crescendo')
+  assert.deepEqual(partMessages(exportMidi(score)), [
+    // 49 of 127 for p, 96 for f, and half way between them 72, which is
+    // 72.5 rounded down.
+    '00904831',
+    'b440804800',
+    '00904848',
+    'b440804800',
+    '00904860',
+    'b440804800',
+  ])
+})
+
+test('a rit. is a tempo for each of its steps', () => {
+  let score = writeEvents(recorderScore(1), START, [quarterC(5)]).score
+  score = setMeasureMeta(score, 0, { tempo: 120, tempoWords: 'rit.' })
+  const { tempos } = readMidi(exportMidi(score))
+  // Eight steps over the three quarters, from 120 toward 90.
+  assert.deepEqual(
+    tempos.map(({ tick, microseconds }) => [tick, microseconds]),
+    [
+      [0, 500000],
+      [2520, 516129],
+      [5040, 533333],
+      [7560, 551724],
+      [10080, 571429],
+      [12600, 592593],
+      [15120, 615385],
+      [17640, 640000],
     ],
   )
 })
