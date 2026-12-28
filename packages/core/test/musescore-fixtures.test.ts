@@ -84,9 +84,6 @@ const KNOWN: Record<string, Difference[]> = {
     change('measures.2.key.fifths', { file: 0, musicXml: 3 }),
     change('measures.3.key.fifths', { file: 1, musicXml: 4 }),
   ],
-  // This dynamic stands between two notes at the end of a measure, where the
-  // model has no place for it, and the report says so. MuseScore rounds its
-  // place in the MusicXML to the start of the measure.
   // The word Fine is plain text at the end of the last measure in the
   // files saved by MuseScore 4, and its MusicXML leaves that text out.
   'version-4/quilter-interlude': [
@@ -95,6 +92,9 @@ const KNOWN: Record<string, Difference[]> = {
   'version-4/quilter-prelude': [
     change('measures.9.fine', { file: true, musicXml: undefined }),
   ],
+  // This dynamic stands between two notes at the end of a measure, where the
+  // model has no place for it, and the report says so. MuseScore rounds its
+  // place in the MusicXML to the start of the measure.
   '43e-Multistaff-ClefDynamics': [
     change('parts.0.staves.0.measures.0.voices.0.events.0.dynamic', {
       file: undefined,
