@@ -157,6 +157,28 @@ export function here(editor: Editor): EventRef | undefined {
   )
 }
 
+// The editor with something selected, which every mode but Notes always
+// has. In Notes the cursor can wait past the last note with nothing
+// selected, and the event at it is taken when the mode is left.
+export function withSelection(editor: Editor): Editor {
+  return editor.selection
+    ? editor
+    : { ...editor, selection: single(here(editor)) }
+}
+
+// The first and the last measure of the selection, whichever way it was
+// made, or the cursor's measure with nothing selected.
+export function selectedSpan(editor: Pick<Editor, 'selection' | 'cursor'>): {
+  first: number
+  last: number
+} {
+  const { selection, cursor } = editor
+  const ends = selection
+    ? [selection.anchor.measure, selection.head.measure]
+    : [cursor.measure]
+  return { first: Math.min(...ends), last: Math.max(...ends) }
+}
+
 export function single(ref: EventRef | undefined): Selection | undefined {
   return ref && { anchor: ref, head: ref }
 }

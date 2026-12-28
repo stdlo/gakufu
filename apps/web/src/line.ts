@@ -4,9 +4,11 @@
 
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
+import type { Editor } from './editor.ts'
 
 // What Enter would do with a line: the words that say it, and the command
-// it runs with the answer that command asks for, when it runs one.
+// it runs with the answer that command asks for. With no command, the words
+// say why it does nothing.
 export type Line = {
   says: string
   run?: { command: Command; answer: string }
@@ -36,7 +38,7 @@ const NOT_YET: [RegExp, string][] = [
       'pp to ff.',
   ],
   [
-    /^tempo\s+\D/,
+    /^tempo\s+\p{L}/u,
     'Tempo words such as Allegro are not in Gakufu yet: type the beats a ' +
       'minute, as in "tempo 72".',
   ],
@@ -53,8 +55,24 @@ function valuesOf(kind: string): string[] {
   )
 }
 
-// Reads a typed line. Capitals and extra spaces make no difference.
-export function readLine(text: string): Line {
+// What Enter would do with a command and its answer where the editor is,
+// found by doing it to a copy: what the command refuses, the line refuses in
+// the same words before Enter is pressed.
+function trying(command: Typed, answer: string, editor: Editor): Line {
+  const tried = command.edit?.({ ...editor, notice: undefined }, answer)
+  if (tried?.score === editor.score) {
+    return { says: tried.notice ?? 'That is how it is already.' }
+  }
+  if (!command.ask) return { says: command.title, run: { command, answer } }
+  const says = answer
+    ? `${command.title}: ${answer}`
+    : (command.unanswered ?? command.title)
+  return { says, run: { command, answer } }
+}
+
+// Reads a line typed where the editor is. Capitals and extra spaces make no
+// difference.
+export function readLine(text: string, editor: Editor): Line {
   const words = text.trim().split(/\s+/)
   const typed = words.join(' ').toLowerCase()
   const [kind = ''] = typed.split(' ')
@@ -64,14 +82,10 @@ export function readLine(text: string): Line {
   const command = TYPED.find((one) =>
     one.ask ? one.typed === kind : one.typed.toLowerCase() === typed,
   )
-  if (command?.ask) {
-    const answer = words.slice(1).join(' ')
-    return {
-      says: `${command.title}: ${answer || command.ask}`,
-      run: { command, answer },
-    }
+  if (command) {
+    const answer = command.ask ? words.slice(1).join(' ') : ''
+    return trying(command, answer, editor)
   }
-  if (command) return { says: command.title, run: { command, answer: '' } }
   if (KINDS.includes(kind)) {
     return {
       says: `After "${kind}" comes one of ${valuesOf(kind).join(', ')}.`,

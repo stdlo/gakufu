@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { Command } from './command.ts'
 import { useLeaving } from './leaving.ts'
 import { readLine } from './line.ts'
+import { useEditor } from './store.ts'
 
 // One line at the foot of the page, opened with `:`. It says what Enter
 // will do as the line is typed. Enter does it, or says why it does
@@ -15,7 +16,10 @@ export function TypedLine(props: {
   const [text, setText] = useState('')
   const box = useRef<HTMLFormElement>(null)
   const { onClose } = props
-  const line = readLine(text)
+  const line = readLine(
+    text,
+    useEditor((editor) => editor),
+  )
 
   useLeaving(box, true, onClose, onClose)
 

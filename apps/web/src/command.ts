@@ -56,6 +56,8 @@ export type Command = {
   typed?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
+  // What the command does when it is answered with nothing.
+  unanswered?: string
   edit?: (editor: Editor, answer: string) => Editor
   act?: (shell: Shell) => void
 }

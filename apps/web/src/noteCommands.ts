@@ -144,6 +144,7 @@ export const NOTE_COMMANDS: Command[] = [
     ask:
       'Finger: 1 to 5, or on guitar 0 to 4 or p i m a; for a chord, one ' +
       'for each note from the lowest, with spaces (empty clears)',
+    unanswered: "Take the note's fingers off",
     edit: finger,
   },
   {

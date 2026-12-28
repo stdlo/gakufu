@@ -2083,21 +2083,26 @@ test('^ and $ go to the first and the last measure, in any mode', () => {
 
 // The editor after a line is typed and Enter pressed.
 function typedLine(editor: Editor, text: string): Editor {
-  const { run } = readLine(text)
+  const { run } = readLine(text, editor)
   assert.ok(run?.command.edit, text)
   return run.command.edit(editor, run.answer)
 }
 
 test('a typed line runs the command its words name, and says which before Enter', () => {
-  assert.equal(readLine('time 3/4').says, 'Time from here: 3/4')
-  assert.equal(readLine('  Key   bb ').says, 'Key from here: B♭ major, G minor')
-  assert.equal(readLine('key b').says, 'Key from here: B major, G♯ minor')
-  assert.equal(readLine('clef bass').says, 'Clef from here: bass')
-  assert.equal(readLine('tempo 72').says, 'Tempo here: 72')
+  assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
-    readLine('tempo').says,
-    'Tempo here: Beats a minute (empty removes the tempo)',
+    readLine('  Key   bb ', piano()).says,
+    'Key from here: B♭ major, G minor',
   )
+  assert.equal(
+    readLine('key b', piano()).says,
+    'Key from here: B major, G♯ minor',
+  )
+  assert.equal(readLine('clef bass', piano()).says, 'Clef from here: bass')
+  assert.equal(readLine('tempo 72', piano()).says, 'Tempo here: 72')
+  const slow = typedLine(piano(), 'tempo 72')
+  assert.equal(readLine('tempo', slow).says, 'Take the tempo off here')
+  assert.equal(typedLine(slow, 'tempo').score.measures[0]?.tempo, undefined)
   const start = select(piano(2), eventOf(1, 0))
   const waltz = typedLine(start, 'time 3/4')
   assert.deepEqual(
@@ -2113,33 +2118,68 @@ test('a typed line runs the command its words name, and says which before Enter'
 
 test('what the line does not take yet says so in words, and runs nothing', () => {
   for (const dynamic of ['p', 'mf', 'ff']) {
-    assert.deepEqual(readLine(dynamic), {
+    assert.deepEqual(readLine(dynamic, piano()), {
       says: 'Dynamics are not typed here yet: the command list, on Ctrl+K, has pp to ff.',
     })
   }
-  assert.deepEqual(readLine('tempo Allegro'), {
+  assert.deepEqual(readLine('tempo Allegro', piano()), {
     says: 'Tempo words such as Allegro are not in Gakufu yet: type the beats a minute, as in "tempo 72".',
   })
   for (const jump of ['fine', 'dc al fine', 'D.S. al Coda', 'to coda']) {
-    assert.deepEqual(readLine(jump), {
+    assert.deepEqual(readLine(jump, piano()), {
       says: 'Jumps such as Fine and D.C. al Fine are not in Gakufu yet.',
     })
   }
 })
 
 test('a line that names nothing says what the line takes', () => {
-  assert.deepEqual(readLine(''), {
+  assert.deepEqual(readLine('', piano()), {
     says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be.',
   })
-  assert.deepEqual(readLine('time 7/8'), {
+  assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After "time" comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
   })
-  assert.deepEqual(readLine('clef'), {
+  assert.deepEqual(readLine('clef', piano()), {
     says: 'After "clef" comes one of treble, bass, guitar, soprano.',
   })
-  assert.deepEqual(readLine('pedal'), {
+  assert.deepEqual(readLine('pedal', piano()), {
     says: 'The line takes finger, key, time, clef, tempo, title, each with what it is to be: "pedal" is none of them.',
   })
+})
+
+test('a line that would do something else than it says is refused before Enter, in words', () => {
+  const start = typedLine(type(toggleNotes(piano()), 'C'), 'tempo 90')
+  const says = (text: string) => {
+    const line = readLine(text, start)
+    assert.equal(line.run, undefined, text)
+    return line.says
+  }
+  const tempo = 'A tempo is a number of beats a minute, from 1 to 1000.'
+  for (const typed of ['72bpm', '7/2', '0', '1e9', '-5', '1001', '72 80']) {
+    assert.equal(says(`tempo ${typed}`), tempo)
+  }
+  assert.equal(says('title'), 'A score needs a title.')
+  assert.equal(says('finger 9'), 'A piano finger is 1 to 5.')
+  assert.equal(says('finger 1 2'), 'There are more fingers than notes here.')
+  assert.equal(says('finger'), 'That is how it is already.')
+  assert.equal(says('key C'), 'That is how it is already.')
+  assert.equal(says('time 4/4'), 'That is how it is already.')
+  assert.match(says('time 3/4 now'), /^After "time" comes one of 2\/4/)
+  assert.match(says('clef basso'), /^After "clef" comes one of treble/)
+  assert.equal(
+    readLine('tempo', piano()).says,
+    'No tempo is set in this measure.',
+  )
+})
+
+test('a tempo is bounded in the beat of its measure', () => {
+  // In 2/2 a beat is two quarters, and a score holds a thousand a minute.
+  const cut = typedLine(piano(), 'time 2/2')
+  assert.equal(typedLine(cut, 'tempo 500').score.measures[0]?.tempo, 1000)
+  assert.equal(
+    readLine('tempo 501', cut).says,
+    'A tempo is a number of beats a minute, from 1 to 500.',
+  )
 })
 
 test('nothing is typed two ways', () => {

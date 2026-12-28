@@ -2,6 +2,8 @@
 // with the whole score.
 
 import {
+  FASTEST_TEMPO,
+  SLOWEST_TEMPO,
   eventAt,
   measureMetaAt,
   quartersIn,
@@ -25,7 +27,14 @@ import {
   transpose,
 } from './changes.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
-import { apply, display, partAtSelection, type Editor } from './editor.ts'
+import {
+  apply,
+  display,
+  partAtSelection,
+  refuse,
+  selectedSpan,
+  type Editor,
+} from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 
 const KEY_NAMES = [
@@ -66,22 +75,58 @@ const CLEFS: [Clef, string, string][] = [
   ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
   ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
 ]
-// Changes the score at the measure of the selection.
+// Changes the score at the first of the selected measures, which is where
+// something set from here on starts.
 function atMeasure(
   change: (score: Score, measure: number, editor: Editor) => Score,
 ): (editor: Editor) => Editor {
-  return (editor) => {
-    const measure = editor.selection?.head.measure ?? editor.cursor.measure
-    return apply(editor, (score) => change(score, measure, editor))
-  }
+  return (editor) =>
+    apply(editor, (score) => change(score, selectedSpan(editor).first, editor))
 }
 
 function toggleMeta(flag: 'repeatStart' | 'repeatEnd') {
-  return atMeasure((score, measure) =>
-    setMeasureMeta(score, measure, {
-      [flag]: !score.measures[measure]?.[flag],
-    }),
-  )
+  return (editor: Editor): Editor => {
+    const { first, last } = selectedSpan(editor)
+    const measure = flag === 'repeatStart' ? first : last
+    return apply(editor, (score) =>
+      setMeasureMeta(score, measure, {
+        [flag]: !score.measures[measure]?.[flag],
+      }),
+    )
+  }
+}
+
+// Sets how many beats a minute are played from the selection on, counted in
+// the beat of the measure, or with no number takes the tempo set there off.
+function setTempo(editor: Editor, answer: string): Editor {
+  const { first } = selectedSpan(editor)
+  const meta = measureMetaAt(editor.score, first)
+  const typed = answer.trim()
+  if (typed === '') {
+    return meta.tempo === undefined
+      ? refuse(editor, 'No tempo is set in this measure.')
+      : apply(editor, (score) =>
+          setMeasureMeta(score, first, { tempo: undefined }),
+        )
+  }
+  const quarters = quartersIn(tempoBeatOf(meta))
+  const tempo = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) * quarters : NaN
+  if (!(tempo >= SLOWEST_TEMPO && tempo <= FASTEST_TEMPO)) {
+    const least = Math.ceil(SLOWEST_TEMPO / quarters)
+    const most = Math.floor(FASTEST_TEMPO / quarters)
+    return refuse(
+      editor,
+      `A tempo is a number of beats a minute, from ${least} to ${most}.`,
+    )
+  }
+  return apply(editor, (score) => setMeasureMeta(score, first, { tempo }))
+}
+
+function rename(editor: Editor, answer: string): Editor {
+  const title = answer.trim()
+  return title === ''
+    ? refuse(editor, 'A score needs a title.')
+    : apply(editor, (score) => ({ ...score, title }))
 }
 
 // Shows or hides a row under the first staff of the part the selection is
@@ -217,14 +262,8 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Tempo here',
     typed: 'tempo',
     ask: 'Beats a minute (empty removes the tempo)',
-    edit: (editor, answer) =>
-      atMeasure((score, measure) => {
-        const beats = Number(answer)
-        const beat = tempoBeatOf(measureMetaAt(score, measure))
-        return setMeasureMeta(score, measure, {
-          tempo: beats > 0 ? beats * quartersIn(beat) : undefined,
-        })
-      })(editor),
+    unanswered: 'Take the tempo off here',
+    edit: setTempo,
   },
   ...DYNAMICS.map((dynamic) => ({
     title: `Dynamic: ${dynamic}`,
@@ -271,10 +310,7 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Rename the score',
     typed: 'title',
     ask: 'Title',
-    edit: (editor, answer) =>
-      answer.trim()
-        ? apply(editor, (score) => ({ ...score, title: answer.trim() }))
-        : editor,
+    edit: rename,
   },
   {
     in: 'any',
