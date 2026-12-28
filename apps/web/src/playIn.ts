@@ -90,6 +90,10 @@ const NOT_HEARD =
 
 // How often the notes played so far are written into the score.
 const SHOW_MILLISECONDS = 250
+// In steps, a key struck this long after the last one starts a new chord
+// even with a key still down, since the message of a key let go can be
+// lost.
+const CHORD_MILLISECONDS = 2000
 
 let state: PlayInState = {
   phase: 'idle',
@@ -248,12 +252,15 @@ async function writeInSteps(
   signal: AbortSignal,
 ): Promise<void> {
   const held = new Set<number>()
-  const onKey = ({ midi, isDown }: MidiKey) => {
+  let struck = 0
+  const onKey = ({ midi, isDown, time }: MidiKey) => {
     held.delete(midi)
     if (!isDown) return
+    if (time - struck > CHORD_MILLISECONDS) held.clear()
     // A key struck while another is down is part of its chord.
     update((editor) => playNote(editor, midi, held.size > 0))
     held.add(midi)
+    struck = time
   }
   await hearInstrument(source, onKey, signal)
   // The score is written with the keys and the editing bar as well.

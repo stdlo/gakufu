@@ -1314,6 +1314,30 @@ test('with the chosen MIDI instrument gone and another connected, Start says so'
   assert.deepEqual(errors, [])
 })
 
+test('in steps, a key whose release is never heard does not hold the next notes to its chord', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Stuck')
+  await openPlayIn(page)
+  await page.getByText('In steps, one by one').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Each key writes a note.').waitFor()
+  await page.evaluate(({ on, g5 }) => window.standIn.send([on, g5, 90]), KEYS)
+  await page.waitForTimeout(2100)
+  await page.evaluate(({ on, off, a5, b5 }) => {
+    const { send } = window.standIn
+    send([on, a5, 90])
+    send([off, a5, 0])
+    send([on, b5, 90])
+  }, KEYS)
+  assert.deepEqual(namesAndLengths(await savedScore(page, 'Stuck'), 0), [
+    ['G5', 'quarter'],
+    ['A5', 'quarter'],
+    ['B5', 'quarter'],
+    ['', 'quarter'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('during a take nothing else changes the score, and the reason stays in sight', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Held')
