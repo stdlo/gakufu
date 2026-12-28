@@ -9,10 +9,11 @@ import {
   MICROPHONE_GONE,
   NOTHING_HEARD,
   RECORDED_LONG_ENOUGH,
+  WRITING_DOWN,
 } from './playInRefusal.ts'
-import { setPlayIn } from './playInState.ts'
+import { sayRefusal, setPlayIn } from './playInState.ts'
 import { countIn, delayThrough, ended, showTake } from './playInTake.ts'
-import { getEditor } from './store.ts'
+import { getEditor, holdEditor } from './store.ts'
 import { takeStart } from './take.ts'
 import { openTranscriber } from './transcriber.ts'
 
@@ -25,13 +26,15 @@ const LONGEST_RECORDING_MILLISECONDS = 5 * 60 * 1000
 // Records a take to the click and, once the recording ends, has its notes
 // heard by the transcriber and writes them as one change; it settles when
 // they are written. The transcriber's model is fetched here, the first
-// time this is started. Aborting `recording` ends the recording: Stop
-// does, and so do unplugging the microphone and five minutes. Aborting
-// the signal, at any moment, drops the take and writes nothing.
+// time this is started. Aborting `recording` ends the recording. `stop` is
+// what the Stop button calls, and is called here when the microphone is
+// unplugged and after five minutes. Aborting the signal, at any moment,
+// drops the take and writes nothing.
 export async function takeFromRecording(
   choices: PlayInChoices,
   signal: AbortSignal,
-  recording: AbortController,
+  recording: AbortSignal,
+  stop: () => void,
 ): Promise<void> {
   const { context } = audioOutput()
   const base = getEditor()
@@ -44,10 +47,10 @@ export async function takeFromRecording(
 
   // The microphone and the click are let go when the recording ends,
   // while the transcriber goes on.
-  const recorded = AbortSignal.any([signal, recording.signal])
+  const recorded = AbortSignal.any([signal, recording])
   const gone = () => {
     setPlayIn({ message: MICROPHONE_GONE })
-    recording.abort()
+    stop()
   }
   const microphone = await openMicrophone(context, gone, recorded)
   const late = await delayThrough(context, microphone, recorded)
@@ -62,13 +65,14 @@ export async function takeFromRecording(
   })
   const tooLong = setTimeout(() => {
     setPlayIn({ message: RECORDED_LONG_ENOUGH })
-    recording.abort()
+    stop()
   }, LONGEST_RECORDING_MILLISECONDS)
   await ended(recorded)
   clearTimeout(tooLong)
   signal.throwIfAborted()
 
   setPlayIn({ phase: 'transcribing', progress: 0 })
+  holdEditor(WRITING_DOWN)
   const heard = await transcriber.transcribe(context.sampleRate, (share) =>
     setPlayIn({ progress: share }),
   )
@@ -78,7 +82,10 @@ export async function takeFromRecording(
     start: first + note.start,
     end: first + note.end,
   }))
-  if (notes.length === 0) setPlayIn({ message: NOTHING_HEARD })
+  if (notes.length === 0) {
+    sayRefusal(NOTHING_HEARD)
+    return
+  }
   const takeOf = part.instrument === 'recorder' ? 'line' : choices.hands
   showTake(base, { notes, tempo: choices.tempo, grid: choices.grid }, takeOf)
 }

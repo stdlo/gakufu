@@ -34,7 +34,12 @@ import {
   reasonFor,
   TAKING,
 } from './playInRefusal.ts'
-import { isHearing, setPlayIn } from './playInState.ts'
+import {
+  isHearing,
+  isWritingDown,
+  sayRefusal,
+  setPlayIn,
+} from './playInState.ts'
 import {
   countIn,
   delayThrough,
@@ -96,8 +101,10 @@ export function forgetDelay(): void {
 
 // Ends a take or step entry, or keeps one that is starting from starting.
 // A take's notes stay written, and a recording goes on to be transcribed
-// and written; one that is being transcribed is dropped.
+// and written. One that is being transcribed has ended already, and
+// nothing but `cancelPlayIn` drops it.
 export function stopPlayIn(): void {
+  if (isWritingDown()) return
   if (recording && isHearing()) recording.abort()
   else running?.abort()
 }
@@ -147,16 +154,12 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
     await Promise.race([begin(choices, signal), ended(signal)])
     await ended(signal)
   } catch (error) {
-    setPlayIn({ message: reasonFor(error) })
+    sayRefusal(reasonFor(error))
   } finally {
     controller.abort()
     running = undefined
     recording = undefined
     holdEditor(undefined)
-    // What a refused edit was told is no longer so.
-    if (signal.reason !== SCORE_CLOSED && getEditor().notice === TAKING) {
-      update((editor) => editor)
-    }
     setPlayIn({ phase: 'idle' })
   }
 }
@@ -166,9 +169,12 @@ function begin(choices: PlayInChoices, signal: AbortSignal): Promise<void> {
   if (choices.source === RECORDING) {
     recording = new AbortController()
     // Once it is written, the take is over.
-    return takeFromRecording(choices, signal, recording).then(() =>
-      running?.abort(),
-    )
+    return takeFromRecording(
+      choices,
+      signal,
+      recording.signal,
+      stopPlayIn,
+    ).then(cancelPlayIn)
   }
   return choices.way === 'steps'
     ? writeInSteps(choices, signal)

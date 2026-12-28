@@ -31,7 +31,6 @@ import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
-import { TAKING } from './playInRefusal.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
@@ -193,9 +192,9 @@ export function EditorScreen(props: {
   useEffect(() => dropPlayIn, [])
 
   function run(command: Command, answer = '') {
-    // The score is the take's until it ends.
+    // The score is the take's until it ends, which `update` says.
     if (isTaking()) {
-      update((editor) => refuse(editor, TAKING))
+      update((editor) => editor)
       return
     }
     // A command the mode doesn't offer says why it did nothing.
@@ -235,7 +234,8 @@ export function EditorScreen(props: {
         return
       }
       // Escape does one thing. It ends a take or step entry, or one that is
-      // starting, wherever the keys are going; or else what the control
+      // starting, wherever the keys are going, and does nothing while a
+      // recording is written down; or else what the control
       // with the focus has it do; or else it closes what stays open over
       // the score.
       if (event.key === 'Escape') {

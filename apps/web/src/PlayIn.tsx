@@ -32,14 +32,14 @@ const GRID_NAMES: Record<TakeGrid, string> = {
 
 const STATUS: Record<string, string> = {
   starting: 'Starting…',
-  fetching: 'Getting what hears chords ready…',
+  fetching: 'Getting ready to hear chords…',
   measuring:
     'Measuring how late the microphone hears the speakers: four clicks.',
   counting: 'Counting in…',
   playing: TAKING,
   recording:
-    'Recording. Stop, or Esc, ends it and writes it down. Cancel drops it.',
-  transcribing: 'Writing down what was recorded. Cancel, or Esc, drops it.',
+    'Recording. Press Stop, or Esc, to write it down, or Cancel to drop it.',
+  transcribing: 'Writing down what was recorded. Press Cancel to drop it.',
   steps: 'Each key writes a note. Press Stop, or Esc, to end.',
 }
 
@@ -127,9 +127,6 @@ export function PlayIn() {
   const isLine = source === MICROPHONE
   const isMicrophone = isLine || isRecorded
   const inTime = isMicrophone || way === 'time'
-  // A recorded take is ended with Stop once it is heard, and dropped with
-  // Cancel at any moment.
-  const canStop = !isRecorded || phase === 'counting' || phase === 'recording'
 
   function start() {
     const chosen = Number(tempo) * beat || scoreTempo
@@ -151,7 +148,7 @@ export function PlayIn() {
       staysOpen
       isHeld={!isIdle}
       onOpen={() => void findInstruments()}
-      onClose={cancelPlayIn}
+      onClose={stopPlayIn}
     >
       <div className="form" hidden={!isIdle}>
         <label className="field">
@@ -277,7 +274,7 @@ export function PlayIn() {
       {phase === 'transcribing' && (
         <progress aria-label="How much is written down" value={progress} />
       )}
-      {(isIdle || canStop) && (
+      {phase !== 'transcribing' && (
         <button className="primary" onClick={isIdle ? start : stopPlayIn}>
           {isIdle ? 'Start' : 'Stop'}
         </button>
@@ -305,8 +302,8 @@ function RecordedTakeWords() {
         steady playing to the click reads best.
       </p>
       <p>
-        Wear headphones for the click, or turn it off after the count: the
-        microphone hearing the click costs notes.
+        Wear headphones for the click, or turn it off after the count: heard by
+        the microphone, it hides notes and adds some that were never played.
       </p>
       <p>
         The first time, about 1 MB is fetched for this, and kept for use with no

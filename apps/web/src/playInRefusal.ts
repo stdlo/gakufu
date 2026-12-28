@@ -1,8 +1,11 @@
 // Why playing in could not start, or has ended, and what is said during
 // a take, in plain words.
 
-// What anything that would change the score is told during a take.
+// What anything that would change the score is told during a take,
 export const TAKING = 'Playing in: press Stop, or Esc, to end the take.'
+// and while a recorded one is written down, when the panel may be closed.
+export const WRITING_DOWN =
+  'Writing down what was recorded: press Cancel in “Play in” to drop it.'
 
 // Playing in that can't go on, with a message for the owner.
 export class PlayInRefused extends Error {}

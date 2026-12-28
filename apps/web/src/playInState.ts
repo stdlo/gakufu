@@ -2,7 +2,9 @@
 
 import { useSyncExternalStore } from 'react'
 import { lastMeasured } from './microphone.ts'
+import { refuse } from './editor.ts'
 import type { MidiInstrument } from './midiInput.ts'
+import { getEditor, setEditor } from './store.ts'
 
 export type PlayInState = {
   phase:
@@ -38,6 +40,16 @@ export function setPlayIn(change: Partial<PlayInState>): void {
   for (const listener of listeners) listener()
 }
 
+// Says why playing in did not start, or wrote nothing: in the panel, and
+// on the status line when the panel is closed, as it may be while a
+// recording is written down.
+export function sayRefusal(message: string): void {
+  setPlayIn({ message })
+  const panel = document.getElementById('play-in')
+  if (panel?.matches(':popover-open')) return
+  setEditor(refuse(getEditor(), message))
+}
+
 export function usePlayIn(): PlayInState {
   return useSyncExternalStore(
     (listener) => {
@@ -53,13 +65,18 @@ export function isBusy(): boolean {
   return state.phase !== 'idle'
 }
 
-// Whether a take is being counted in, played, or recorded: whether what
-// is played now is heard.
+// Whether a take is being counted in, played, or recorded, so that what is
+// played now is heard.
 export function isHearing(): boolean {
   return ['counting', 'playing', 'recording'].includes(state.phase)
 }
 
-// Whether a take is starting, being counted in, played, or transcribed,
+// Whether what was recorded is being written down.
+export function isWritingDown(): boolean {
+  return state.phase === 'transcribing'
+}
+
+// Whether a take is starting, being counted in, played, or written down,
 // when nothing else may change the score.
 export function isTaking(): boolean {
   return state.phase !== 'idle' && state.phase !== 'steps'

@@ -2167,9 +2167,10 @@ declare global {
       allow: () => void
       play: (hertz: number, from: number, to: number) => void
       strike: (hertz: number, from: number, to: number) => void
-      // Keeps a recorded take from being transcribed, so that it stays as
-      // it is while it would be.
+      // Keeps a recorded take waiting to be transcribed, until the test
+      // lets it be.
       holdsTranscribing: boolean
+      transcribe: () => void
       tracks: MediaStreamTrack[]
       speakers: string
     }
@@ -2210,6 +2211,7 @@ function midiKeyboard(): void {
     play: () => undefined,
     strike: () => undefined,
     holdsTranscribing: false,
+    transcribe: () => undefined,
     tracks: [],
     speakers: '',
     send(bytes, time) {
@@ -2860,6 +2862,7 @@ function microphoneByTheSpeakers(): void {
     tracks: [],
     speakers: 'Desk speakers',
     holdsTranscribing: false,
+    transcribe: () => undefined,
   }
   window.standIn = standIn
   const post: (
@@ -2869,8 +2872,12 @@ function microphoneByTheSpeakers(): void {
   ) => void = Worker.prototype.postMessage
   Object.defineProperty(Worker.prototype, 'postMessage', {
     value(this: Worker, message: { kind?: string }, transfer: Transferable[]) {
-      const isHeld = standIn.holdsTranscribing && message.kind === 'transcribe'
-      if (!isHeld) post.call(this, message, transfer)
+      const send = () => post.call(this, message, transfer)
+      if (standIn.holdsTranscribing && message.kind === 'transcribe') {
+        standIn.transcribe = send
+      } else {
+        send()
+      }
     },
   })
   window.AudioContext = class extends AudioContext {
@@ -3141,10 +3148,32 @@ async function recordTwoMeasures(page: Page): Promise<void> {
       strike(hertz, downbeat + from, downbeat + to - 0.04)
     }
   })
-  await page.getByText('Recording. Stop').waitFor()
+  await page.getByText('Recording. Press Stop').waitFor()
 }
 
 const EMPTY_MEASURE = [['', 'whole']]
+
+// The two measures it plays, as they are written.
+const TWO_MEASURES = [
+  [
+    [
+      ['C4+E4', 'half'],
+      ['G4', 'quarter'],
+      ['A4', 'quarter'],
+    ],
+    [
+      ['D4+F4', 'half'],
+      ['', 'half'],
+    ],
+  ],
+  [
+    EMPTY_MEASURE,
+    [
+      ['', 'half'],
+      ['B3', 'half'],
+    ],
+  ],
+]
 
 test('a passage recorded from the microphone is written with its chords on both staves, as one step for Undo', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
@@ -3153,26 +3182,10 @@ test('a passage recorded from the microphone is written with its chords on both 
   await page.waitForTimeout(4500)
   await page.getByRole('button', { name: 'Stop' }).click()
   await page.getByRole('button', { name: 'Start' }).waitFor()
-  assert.deepEqual(staffMeasures(await savedScore(page, 'Recorded')), [
-    [
-      [
-        ['C4+E4', 'half'],
-        ['G4', 'quarter'],
-        ['A4', 'quarter'],
-      ],
-      [
-        ['D4+F4', 'half'],
-        ['', 'half'],
-      ],
-    ],
-    [
-      EMPTY_MEASURE,
-      [
-        ['', 'half'],
-        ['B3', 'half'],
-      ],
-    ],
-  ])
+  assert.deepEqual(
+    staffMeasures(await savedScore(page, 'Recorded')),
+    TWO_MEASURES,
+  )
   assert.equal(
     await page.evaluate(() => window.standIn.tracks[0]?.readyState),
     'ended',
@@ -3190,13 +3203,139 @@ const EMPTY_STAVES = [
   [EMPTY_MEASURE, EMPTY_MEASURE],
 ]
 
+// Waits until a take is over, whether the panel is open or not.
+async function takeIsOver(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: 'Start', includeHidden: true })
+    .waitFor({ state: 'attached' })
+}
+
+test('opening Options and Transpose while a take is recorded leaves it going, and Escape then ends and writes it', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await newPianoScore(page, 'Kept on')
+  await recordTwoMeasures(page)
+  for (const name of ['Transpose', 'Options']) {
+    await openFrom(page, name)
+    assert.equal(
+      await page.getByText('Recording. Press Stop').isVisible(),
+      true,
+    )
+  }
+  await page.waitForTimeout(4500)
+  await page.keyboard.press('Escape')
+  await takeIsOver(page)
+  assert.deepEqual(
+    staffMeasures(await savedScore(page, 'Kept on')),
+    TWO_MEASURES,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('closing the panel while a take is recorded ends it and writes it', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Closed')
+  await recordTwoMeasures(page)
+  await page.waitForTimeout(4500)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await takeIsOver(page)
+  assert.deepEqual(
+    staffMeasures(await savedScore(page, 'Closed')),
+    TWO_MEASURES,
+  )
+  assert.equal(
+    await page.evaluate(() => window.standIn.tracks[0]?.readyState),
+    'ended',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('while a recorded take is written down, only Cancel is there to drop it: Escape, other popovers, and closing the panel let it finish', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await newPianoScore(page, 'Finished')
+  await recordTwoMeasures(page)
+  await page.evaluate(() => {
+    window.standIn.holdsTranscribing = true
+  })
+  await page.waitForTimeout(4500)
+  // The first Escape ends the recording.
+  await page.keyboard.press('Escape')
+  const writing = page.getByText('Writing down what was recorded. Press Cancel')
+  await writing.waitFor()
+  await page.getByRole('progressbar').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
+  for (const name of ['Transpose', 'Options']) {
+    await openFrom(page, name)
+    assert.equal(await writing.isVisible(), true)
+  }
+  // The next closes Options, and one more has nothing to do.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  assert.equal(await writing.isVisible(), true)
+  await page
+    .getByRole('dialog', { name: 'Play in' })
+    .getByRole('button', { name: 'Close' })
+    .click()
+
+  // The score waits for it, and an edit is told what for.
+  await page.getByRole('button', { name: 'Measure', exact: true }).click()
+  const reason = page
+    .locator('.status')
+    .getByText('press Cancel in “Play in” to drop it.')
+  await reason.waitFor()
+  await page.evaluate(() => window.standIn.transcribe())
+  await takeIsOver(page)
+  await reason.waitFor({ state: 'hidden' })
+  assert.deepEqual(
+    staffMeasures(await savedScore(page, 'Finished')),
+    TWO_MEASURES,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a recording in which nothing is heard is told of on the status line when the panel is closed', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Silent')
+  await page.evaluate(() => window.standIn.allow())
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('recording')
+  await page.getByText('Click while playing, after the count').click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page
+    .locator('.status')
+    .getByText('No notes were heard in the recording')
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a microphone unplugged while its delay is measured for a recorded take is told of as that', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Unplugged')
+  await page.evaluate(() => window.standIn.allow())
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('recording')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.evaluate(() =>
+    window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
+  )
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  await page.getByText('The microphone was disconnected').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 // The ways to drop a recorded take, each leaving the page where a take
 // that went on would be seen.
-const WAYS_TO_DROP = WAYS_OUT.filter(([way]) => way !== 'Stop').concat([
+const WAYS_TO_DROP = WAYS_OUT.filter(
+  ([way]) => way === 'leaving the score',
+).concat([
   ['Cancel', (page) => page.getByRole('button', { name: 'Cancel' }).click()],
 ])
 
-for (const [way, leave] of WAYS_TO_DROP.filter(([way]) => way !== 'Escape')) {
+for (const [way, leave] of WAYS_TO_DROP) {
   test(`${way} while a take is recorded drops it: nothing is written, and the microphone is let go`, async () => {
     const { page, errors } = await openApp(microphoneByTheSpeakers)
     await newPianoScore(page, 'Dropped')
@@ -3216,10 +3355,8 @@ for (const [way, leave] of WAYS_TO_DROP.filter(([way]) => way !== 'Escape')) {
     )
     assert.deepEqual(errors, [])
   })
-}
 
-for (const [way, leave] of WAYS_TO_DROP) {
-  test(`${way} while a recorded take is written down drops it, with the microphone let go already`, async () => {
+  test(`${way} while a recorded take is written down drops it and ends the worker that heard it`, async () => {
     const { page, errors } = await openApp(microphoneByTheSpeakers)
     await newPianoScore(page, 'Dropped')
     await recordTwoMeasures(page)
@@ -3229,17 +3366,13 @@ for (const [way, leave] of WAYS_TO_DROP) {
     await page.waitForTimeout(1500)
     await page.getByRole('button', { name: 'Stop' }).click()
     await page.getByText('Writing down what was recorded').waitFor()
-    await page.getByRole('progressbar').waitFor()
     assert.equal(
       await page.evaluate(() => window.standIn.tracks[0]?.readyState),
       'ended',
     )
-    // Only Cancel is left to press, and the score is not to be changed.
-    assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
-    await page.keyboard.press('Delete')
-    await page.getByText('Playing in: press Stop, or Esc').waitFor()
-    await leave(page)
-    await page.waitForTimeout(700)
+    const [worker] = page.workers()
+    assert.ok(worker)
+    await Promise.all([worker.waitForEvent('close'), leave(page)])
     assert.deepEqual(
       staffMeasures(await savedScore(page, 'Dropped')),
       EMPTY_STAVES,

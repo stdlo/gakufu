@@ -133,7 +133,7 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   assert.deepEqual(askedLater(), [])
 
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
+  await page.getByText('Recording. Press Stop').waitFor()
   assert.deepEqual(askedLater(), [
     'later/group1-shard1of1.bin',
     'later/model.json',
@@ -147,7 +147,7 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   await page.reload()
   await openRecordedTake(page)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
+  await page.getByText('Recording. Press Stop').waitFor()
   await page.context().close()
 })
 

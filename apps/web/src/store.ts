@@ -25,8 +25,12 @@ export function setEditor(editor: Editor | undefined): void {
 }
 
 // Keeps the open editor from changing by `update`, which says this instead,
-// or with none given lets it change again.
+// or with none given lets it change again. What a refused edit was told
+// goes with the reason it was told.
 export function holdEditor(notice: string | undefined): void {
+  if (held !== undefined && current?.notice === held) {
+    setEditor({ ...current, notice })
+  }
   held = notice
 }
 
