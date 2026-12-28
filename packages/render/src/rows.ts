@@ -35,6 +35,12 @@ const SIGNS_ROOM = 3.6
 const PEDAL_ROOM = 2.2
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
+// An octave line's number and hook both reach from it back toward the
+// staff, the number this far and the hook this far, and keep this far from
+// what is nearest the staff on their side: all in spaces.
+export const OCTAVE_NUMBER = 1.5
+export const OCTAVE_LINE_HOOK = 1
+const OCTAVE_LINE_GAP = 0.7
 
 export type StaffRows = {
   // Drawing units from the top line up, and from the bottom line down.
@@ -76,46 +82,63 @@ function lowestStem({ clef, voices }: StaffMeasure): number {
   return Math.max(...second, ...turned) + STEM
 }
 
-// How far the stems of a measure's first voice reach over the staff, in half
-// spaces out from its top line. The notes under one beam all have their stems
-// the way most of them lie from the middle line, and end at the beam, over
-// the highest of them.
-function stemsReach(measure: StaffMeasure, time: TimeSignature): number {
-  const [voice] = measure.voices
-  if (!voice) return 0
+// How far the stems of a measure reach out of the staff on a side, in half
+// spaces out from its line there. The notes under one beam all have their
+// stems the way most of them lie from the middle line, and end at the beam,
+// past the outermost of them. With two voices the first has its stems up
+// and the second down.
+function stemsReach(
+  measure: StaffMeasure,
+  time: TimeSignature,
+  side: Side,
+): number {
   const linesOf = (event: Event) =>
     event.notes.map((note) => staffLine(measure.clef, note))
-  const beamed = beamRuns(voice, time).map(({ from, to }) =>
-    voice.events.slice(from, to),
-  )
-  const alone = voice.events.filter(
-    (event) =>
-      event.duration.base !== 'whole' &&
-      !beamed.some((events) => events.includes(event)),
-  )
-  const tops = [...beamed, ...alone.map((event) => [event])]
-    .map((events) => events.flatMap(linesOf))
-    .filter(
-      (lines) =>
-        lines.length > 0 && (beamGoesUp(lines) || voicesIn(measure) > 1),
+  const ends = measure.voices.flatMap((voice, index) => {
+    const beamed = beamRuns(voice, time).map(({ from, to }) =>
+      voice.events.slice(from, to),
     )
-    .map((lines) => STEM - Math.min(...lines))
-  return Math.max(0, ...tops)
+    const alone = voice.events.filter(
+      (event) =>
+        event.duration.base !== 'whole' &&
+        !beamed.some((events) => events.includes(event)),
+    )
+    const goesUp = (lines: number[]) =>
+      voicesIn(measure) > 1 ? index === 0 : beamGoesUp(lines)
+    return [...beamed, ...alone.map((event) => [event])]
+      .map((events) => events.flatMap(linesOf))
+      .filter(
+        (lines) => lines.length > 0 && goesUp(lines) === (side === 'above'),
+      )
+      .map((lines) =>
+        side === 'above'
+          ? STEM - Math.min(...lines)
+          : Math.max(...lines) - 8 + STEM,
+      )
+  })
+  return Math.max(0, ...ends)
 }
 
 // Every system is planned at each change to the score, and nearly all of its
 // measures are the same objects as before, so theirs is not worked out again.
 const reaches = new WeakMap<
   StaffMeasure,
-  { time: TimeSignature; reach: number }
+  { time: TimeSignature; reach: Record<Side, number> }
 >()
 
-function stemsOver(measure: StaffMeasure, { time }: MeasureMeta): number {
+function stemsPast(
+  measure: StaffMeasure,
+  { time }: MeasureMeta,
+  side: Side,
+): number {
   const kept = reaches.get(measure)
-  if (kept?.time === time) return kept.reach
-  const reach = stemsReach(measure, time)
+  if (kept?.time === time) return kept.reach[side]
+  const reach = {
+    above: stemsReach(measure, time, 'above'),
+    below: stemsReach(measure, time, 'below'),
+  }
   reaches.set(measure, { time, reach })
-  return reach
+  return reach[side]
 }
 
 export function staffRows(
@@ -127,6 +150,9 @@ export function staffRows(
   // The same of the numbers and brackets of its tuplets. The room every staff
   // has is enough for them where no row of text or signs is on their side.
   tuplets: Record<Side, number> = { above: 0, below: 0 },
+  // For each side an octave line runs along: how far the slurs and
+  // articulations of its notes reach there, in spaces.
+  octaveLines: Partial<Record<Side, number>> = {},
 ): StaffRows {
   const { isTop, isLower, hasSetup, hasNoteNames, hasFingerings } = place
   let highest = 0
@@ -177,13 +203,31 @@ export function staffRows(
   // Dynamics stand under a staff, but between the staves of a piano, and
   // over sung notes, clear of the words.
   const areDynamicsAbove = isLower || verses > 0
+  // An octave line runs nearest the notes on its side, clear of their stems,
+  // slurs, marks, and tuplets, and every row of that side is beyond it.
+  const stems = (side: Side) =>
+    Math.max(
+      0,
+      ...measures.map((measure, index) => {
+        const meta = metas[index]
+        return meta ? stemsPast(measure, meta, side) / 2 : 0
+      }),
+    )
+  const lineClearOf = (side: Side, notes: number) => {
+    const curves = octaveLines[side]
+    if (curves === undefined) return undefined
+    const shapes = Math.max(notes, tuplets[side], curves, stems(side))
+    return shapes + OCTAVE_LINE_GAP + Math.max(OCTAVE_NUMBER, OCTAVE_LINE_HOOK)
+  }
   const hasRowsAbove =
+    octaveLines.above !== undefined ||
     hasChordSymbols ||
     (hasDynamics && areDynamicsAbove) ||
     hasMarks ||
     signsRoom > 0 ||
     hasSetup
   const hasRowsBelow =
+    octaveLines.below !== undefined ||
     verses > 0 ||
     (hasDynamics && !areDynamicsAbove) ||
     place.hasPedal === true ||
@@ -191,29 +235,28 @@ export function staffRows(
     hasFingerings
   // The text keeps clear of the notes, of the marks that stand by them, and of
   // their tuplets.
-  const notesAbove = Math.max(
-    -highest / 2,
-    marks.above,
-    hasRowsAbove ? tuplets.above : 0,
+  const lineAbove = lineClearOf('above', Math.max(-highest / 2, marks.above))
+  const lineBelow = lineClearOf(
+    'below',
+    Math.max((lowest - 8) / 2, marks.below),
   )
-  const notesBelow = Math.max(
-    (lowest - 8) / 2,
-    marks.below,
-    hasRowsBelow ? tuplets.below : 0,
-  )
+  const notesAbove =
+    lineAbove === undefined
+      ? Math.max(-highest / 2, marks.above, hasRowsAbove ? tuplets.above : 0)
+      : lineAbove
+  const notesBelow =
+    lineBelow === undefined
+      ? Math.max(
+          (lowest - 8) / 2,
+          marks.below,
+          hasRowsBelow ? tuplets.below : 0,
+        )
+      : lineBelow
   const dynamicsAbove = hasDynamics && areDynamicsAbove ? 2.5 : 0
   const dynamicsBelow = hasDynamics && !areDynamicsAbove ? 2.5 : 0
   const marksRoom = hasMarks ? 3 : 0
   // Chord symbols keep clear of the stems and beams they stand over too.
-  const stemsAbove = hasChordSymbols
-    ? Math.max(
-        0,
-        ...measures.map((measure, index) => {
-          const meta = metas[index]
-          return meta ? stemsOver(measure, meta) / 2 : 0
-        }),
-      )
-    : 0
+  const stemsAbove = hasChordSymbols ? stems('above') : 0
   const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
   const lyricsRoom = verses > 0 ? (rowsOver[verses] ?? 0) * VERSE_STEP + 1.2 : 0
   // The pedal's line runs nearest the notes of the staves it is under.
@@ -242,6 +285,8 @@ export function staffRows(
         ? -(notesAbove + 1.7)
         : 4 + notesBelow + pedalRoom + 2.8,
       pedal: 4 + notesBelow + PEDAL_LINE,
+      octaveLineAbove: -(lineAbove ?? 0),
+      octaveLineBelow: 4 + (lineBelow ?? 0),
       lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
       rowsOver,
       noteNames: 4 + rowsTop + 0.6,

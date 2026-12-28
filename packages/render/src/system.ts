@@ -27,8 +27,9 @@ import {
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
-import { marksReach, tupletsReach } from './markRoom.ts'
+import { curvesReach, marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
+import { drawOctaveLines, octaveLineSides } from './octaveLines.ts'
 import { drawSigns, signsRoom } from './signs.ts'
 import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
 import {
@@ -123,6 +124,8 @@ export function planSystem(
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
     const at = { instrument: part.instrument, staff: slot.staff }
+    const sides = octaveLineSides(score, slot, first, widths.length)
+    const curves = sides.length > 0 ? curvesReach(measures, at) : undefined
     return staffRows(
       measures,
       metas,
@@ -137,6 +140,7 @@ export function planSystem(
       },
       marksReach(measures, at),
       tupletsReach(measures, metas, at),
+      Object.fromEntries(sides.map((side) => [side, curves?.[side] ?? 0])),
     )
   })
   const heldVerses = slots.map((slot, index) =>
@@ -432,6 +436,7 @@ export function drawSystem(
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
   drawSpans(ctx, score, plan.rows, geometry)
+  drawOctaveLines(ctx, score, plan.rows, geometry)
   const slurs = played.map((voices) =>
     voices.flatMap((events) => drawSlurs(ctx, events)),
   )

@@ -284,6 +284,29 @@ export function marksReach(
   return { above: reach('above'), below: reach('below') }
 }
 
+// How far the slurs and articulations of a staff's notes may reach over and
+// under it on one system, in spaces out from its top and bottom lines,
+// whether or not a mark stands by them.
+export function curvesReach(
+  measures: StaffMeasure[],
+  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+): Record<Side, number> {
+  const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
+    eventsOf(measures, { ...place, voice }),
+  )
+  const reach = (side: Side) =>
+    Math.max(
+      0,
+      ...voices.flatMap(({ events }) => [
+        ...slurSpans(events).map((span) => slurReach(span, side)),
+        ...events
+          .filter(({ event }) => event.articulations?.length)
+          .map((placed) => reachOf(placed, side)),
+      ]),
+    )
+  return { above: reach('above'), below: reach('below') }
+}
+
 // From the end of a beam to the far side of the number of the tuplet under
 // it, and how far out of the staff such a beam counts as ending at the least,
 // in spaces: where VexFlow puts the number.

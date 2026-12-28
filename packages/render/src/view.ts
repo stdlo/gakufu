@@ -13,6 +13,7 @@ import {
   eventStarts,
   measureNumbers,
   measureTicks,
+  octaveLinesKey,
   pickupAfter,
 } from '@gakufu/core'
 import { Renderer, VexFlow } from 'vexflow/bravura'
@@ -183,6 +184,8 @@ export class ScoreView {
           staff.measures[index],
           staff.measures[index - 1],
           staff.measures[index + 1]?.clef,
+          octaveLinesKey(staff, index),
+          octaveLinesKey(staff, index - 1),
         )
       }
     }

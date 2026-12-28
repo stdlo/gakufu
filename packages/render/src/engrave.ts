@@ -32,7 +32,7 @@ import { addFrettingFingers } from './frettingFingers.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
-import { partOf, tabTuning, type StaffSlot } from './staff.ts'
+import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
   addAccidentals,
   addArticulations,
@@ -65,6 +65,9 @@ export type TextRows = {
   dynamics: number
   // The pedal's line.
   pedal: number
+  // An octave line over the staff, and one under it.
+  octaveLineAbove: number
+  octaveLineBelow: number
   // The line of the first row of words, and how many rows are over each
   // verse.
   lyrics: number
@@ -255,7 +258,10 @@ export function engraveStaff(
   index: number,
   rows: TextRows,
 ): EngravedStaff {
-  const measure = staffMeasureAt(score, { ...slot, measure: index })
+  // The notes are drawn where they are written, and a guitar's tablature
+  // says where they sound.
+  const sounding = staffMeasureAt(score, { ...slot, measure: index })
+  const measure = measuresOf(score, slot)[index] ?? sounding
   const meta = measureMetaAt(score, index)
   const { capo, instrument } = partOf(score, slot)
   const tuning = tabTuning(score, slot)
@@ -279,21 +285,21 @@ export function engraveStaff(
     })
     return engraved
   }
-  const sounding = voicesIn(measure)
+  const voices = voicesIn(measure)
   const accidentals = accidentalsOf(score, slot, index, meta.key)
   measure.voices.forEach((scoreVoice, voiceIndex) => {
     const { events } = scoreVoice
     if (events.length === 0) return
     const runs = tupletRuns(events)
     const notes = events.map((event, e) => {
-      const note = staveNote(event, measure.clef, voiceIndex, sounding)
+      const note = staveNote(event, measure.clef, voiceIndex, voices)
       addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
       if (instrument === 'guitar') {
         addFrettingFingers(note, event, measure.clef)
       }
       return note
     })
-    const side = bracketSide(voiceIndex, sounding)
+    const side = bracketSide(voiceIndex, voices)
     const own = tuplets(notes, runs, side)
     const beamed = beamRuns(scoreVoice, meta.time)
     engraved.tuplets.push(...own)
@@ -301,7 +307,7 @@ export function engraveStaff(
       ...beamed.flatMap(({ from, to }) =>
         Beam.generateBeams(notes.slice(from, to), {
           groups: [ONE_BEAM],
-          ...(sounding > 1
+          ...(voices > 1
             ? { stemDirection: voiceIndex === 0 ? Stem.UP : Stem.DOWN }
             : {}),
         }),
@@ -318,7 +324,8 @@ export function engraveStaff(
     engraved.noteVoices.push(softVoice(meta, notes))
     engraved.notes[voiceIndex] = notes
     if (tuning) {
-      engraved.tabVoices.push(tabVoice(meta, scoreVoice, runs, tuning, capo))
+      const heard = sounding.voices[voiceIndex] ?? scoreVoice
+      engraved.tabVoices.push(tabVoice(meta, heard, runs, tuning, capo))
     }
     const under = engraved.under.filter(({ voice }) => voice === voiceIndex)
     if (under.length > 0) {
