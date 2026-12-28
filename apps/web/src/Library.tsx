@@ -16,6 +16,7 @@ import { Help } from './Help.tsx'
 import { HelpAt } from './HelpAt.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
+import { loadEditingWhenIdle } from './lazy.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { Options } from './Options.tsx'
@@ -123,6 +124,11 @@ export function Library(props: {
         ),
       )
   }, [])
+
+  const isListed = scores !== undefined
+  useEffect(() => {
+    if (isListed) loadEditingWhenIdle()
+  }, [isListed])
 
   // Opens one score. An .mxl file may come with the .omr file made with it.
   async function openFiles(files: File[]) {

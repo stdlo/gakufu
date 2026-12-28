@@ -1,4 +1,4 @@
-import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
+import type { ImportReport } from '@gakufu/core'
 import type { JobStatus, OmrClient } from '@gakufu/omr-client'
 import { useEffect, useRef, useState } from 'react'
 import convertPs1 from '../../../tools/pdf-to-score/convert.ps1?url&no-inline'
@@ -11,6 +11,7 @@ import {
   type ImportService,
 } from './importService.ts'
 import { ReadInPage } from './ReadInPage.tsx'
+import { loadReaders } from './lazy.ts'
 import { tiedToPages } from './source.ts'
 
 const POLL_MS = 1000
@@ -161,6 +162,7 @@ function ServiceImport(props: {
       if (latest.state === 'failed') {
         throw new Error(latest.error ?? 'The music could not be read.')
       }
+      const { importMusicXml, readMxl } = await loadReaders()
       const xml = readMxl(await client.result(id))
       const { score, report } = importMusicXml(xml, newId())
       const fallback = file.name.replace(/\.[^.]+$/, '')

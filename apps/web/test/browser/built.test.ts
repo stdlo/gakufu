@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { strFromU8, unzipSync } from 'fflate'
@@ -145,11 +146,13 @@ async function openControlled(): Promise<Page> {
   return page
 }
 
-test('the built app opens again with no network', async () => {
+test('the built app opens again with no network, and opens a score', async () => {
   const page = await openControlled()
   await page.context().setOffline(true)
   await page.reload()
-  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  // The editor is in files of its own, which are kept too.
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems .vf-notehead').first().waitFor()
   await page.context().close()
 })
 
@@ -772,6 +775,22 @@ test('a font fetched before the service worker took over is there with no networ
     true,
   )
   await context.close()
+})
+
+// The library is all a visit may need, so it is not kept waiting for the
+// editor, the notation, or the music fonts.
+test('the scripts the page starts with are under 300,000 bytes gzipped', async () => {
+  const page = await readFile(join(dist, 'index.html'), 'utf8')
+  const scripts = [
+    ...page.matchAll(/<script[^>]+src="([^"]+)"/g),
+    ...page.matchAll(/<link rel="modulepreload"[^>]+href="([^"]+)"/g),
+  ].map(([, address = '']) => address)
+  assert.notEqual(scripts.length, 0)
+  let bytes = 0
+  for (const script of scripts) {
+    bytes += gzipSync(await readFile(join(dist, script))).length
+  }
+  assert.ok(bytes < 300_000, `${bytes} bytes`)
 })
 
 test('the built app starts and draws a score with every other host refused, and asks none for anything', async () => {

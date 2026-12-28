@@ -3661,6 +3661,44 @@ test('a MIDI file that was cut off is refused in words', async () => {
   assert.deepEqual(errors, [])
 })
 
+// A page whose requests for one of the app's files all fail, as on a first
+// visit that has lost its connection.
+async function openWithout(file: string): Promise<Page> {
+  const context = await browser.newContext()
+  await context.route(`**/src/${file}*`, (route) => route.abort())
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  return page
+}
+
+test('a score whose editor cannot be fetched is not opened, and the library says why', async () => {
+  const page = await openWithout('editing.ts')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    '“Ode to Joy” was not opened: the editor could not be fetched. Check ' +
+      'the network, or reload the page, then open it again.',
+  )
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.equal(await page.getByRole('alert').count(), 0)
+})
+
+test('a file opened when its reader cannot be fetched is refused in words', async () => {
+  const page = await openWithout('readers.ts')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tune.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'tune.mid could not be opened. What reads files could not be fetched. ' +
+      'Check the network, or reload the page, then open it again.',
+  )
+})
+
 const TAB = [
   'e|-0---0---1---3---|-3---1---0-------|',
   'B|-----------------|-------------3---|',
