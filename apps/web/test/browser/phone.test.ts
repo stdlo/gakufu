@@ -244,6 +244,38 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   assert.deepEqual(errors, [])
 })
 
+test("every export in a score's menu saves its file, which can still be read afterwards", async () => {
+  const { page, errors } = await openApp()
+  // Safari reads the file only after its question is answered, so its
+  // address has to outlast the tap.
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (file) => {
+      const address = create(file)
+      document.body.dataset.address = address
+      return address
+    }
+  })
+  for (const [item, name] of [
+    ['Save a copy', 'Ode to Joy.gakufu'],
+    ['Export MusicXML', 'Ode to Joy.musicxml'],
+    ['Export MIDI', 'Ode to Joy.mid'],
+  ] as const) {
+    await press(page, 'More for Ode to Joy')
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: item }).tap(),
+    ])
+    assert.equal(download.suggestedFilename(), name)
+    const size = await page.evaluate(async () => {
+      const file = await fetch(document.body.dataset.address ?? '')
+      return (await file.blob()).size
+    })
+    assert.ok(size > 0)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('the command list outlives the keyboard being put away, and closes at a tap outside it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
