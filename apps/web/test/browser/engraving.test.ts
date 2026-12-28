@@ -1871,3 +1871,25 @@ test('pedal, hairpin, tempo words, and jumps stand clear of each other and of fi
   )
   assert.deepEqual(onStaff.map(name), [])
 })
+
+test('a rest that is not printed is not drawn, and the note after it stands on its own beat', async () => {
+  const score = written([['E5/q F5/q G5/q A5/q | r/h C4/h']])
+  const unprinted = structuredClone(score)
+  const rest = unprinted.parts[0]?.staves[0]?.measures[0]?.voices[1]?.events[0]
+  assert.ok(rest)
+  rest.hidden = true
+
+  const halfRests = (system: Mark[]) =>
+    system.filter(({ text }) => text === HALF_REST).length
+  const [printed = []] = await draw(score)
+  assert.equal(halfRests(printed), 1)
+  const [system = []] = await draw(unprinted)
+  assert.equal(halfRests(system), 0)
+  // From the top down the heads are A, G, F, E, and the lower voice's C,
+  // which is under the G of the third beat.
+  const heads = marksIn(system, 'notehead').filter(({ text }) => isHead(text))
+  const [, g5, , , c4] = heads.toSorted((a, b) => a.y - b.y)
+  assert.equal(heads.length, 5)
+  assert.ok(g5 && c4)
+  assert.ok(Math.abs(g5.x - c4.x) < 2)
+})

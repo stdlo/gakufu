@@ -146,3 +146,4 @@
 - MusicXML files say which way the stems of two voices point, so other programs know the upper one.
 - "Tidy the voices" takes the voices of nothing but rests off a score already in the library, or off the selected measures.
 - On a phone the speed is a button in the top bar that opens its slider, where the slider had a row of its own, and the top bar is one row on the narrowest phones too, where View and Edit show the one that is not on.
+- A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests.

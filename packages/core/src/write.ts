@@ -179,12 +179,18 @@ function overwrite(
   if (filler.remainder > 0) {
     throw new WriteRefused('The length does not fit the tuplet it lands in')
   }
+  // What is left of time that was not printed is not printed either.
+  const wasHidden = voice.events
+    .slice(first, after)
+    .every((event) => event.hidden)
+  const left = (rests: Event[]) =>
+    wasHidden ? rests.map((event) => ({ ...event, hidden: true })) : rests
   voice.events.splice(
     first,
     after - first,
-    ...head.durations.map(rest),
+    ...left(head.durations.map(rest)),
     ...events,
-    ...filler.rests,
+    ...left(filler.rests),
   )
 }
 
@@ -209,6 +215,7 @@ export function tiedPieces(
         return last ? held : { ...held, tieToNext: true }
       }),
     }
+    if (event.hidden) piece.hidden = true
     if (first) {
       if (event.articulations) piece.articulations = [...event.articulations]
       if (event.dynamic) piece.dynamic = event.dynamic
@@ -336,15 +343,24 @@ function isBefore(a: Cursor, b: Cursor): boolean {
   return a.measure < b.measure || (a.measure === b.measure && a.tick < b.tick)
 }
 
+// An event as the first voice has it: printed.
+function printed(event: Event): Event {
+  const { hidden: _, ...shown } = event
+  return shown
+}
+
 // Writes events one after another from the cursor, and returns the score
 // with the cursor after the last of them. Throws `WriteRefused`, leaving
 // the score as it was, when they can't go in without moving later notes.
+// A rest that is not printed is printed when it goes into the first voice,
+// whose rests show the beats.
 export function writeEvents(
   score: Score,
   at: Cursor,
-  events: Event[],
+  given: Event[],
 ): { score: Score; cursor: Cursor } {
   let cursor = at
+  const events = at.voice === 0 ? given.map(printed) : given
   const groups = tupletGroups(events)
   const written = produce(score, (draft) => {
     let index = 0

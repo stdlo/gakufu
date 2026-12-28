@@ -323,27 +323,30 @@ function reportRepeats(
   }
 }
 
-// A voice that stops early is filled up with rests as far as the file goes in
-// its measure, in any voice or in empty time, at most to the barline. A
-// measure the file leaves short stays short.
+// A first voice that stops early is filled up with rests as far as the file
+// goes in its measure, in any voice or in empty time, at most to the barline.
+// A measure the file leaves short stays short, and so does a voice after the
+// first, which may end with its last note.
 function fillShortVoices(
   score: Score,
   ends: number[],
   reporter: Reporter,
 ): void {
   score.measures.forEach((meta, index) => {
-    const voices = score.parts.flatMap((part) =>
-      part.staves.flatMap((staff) => staff.measures[index]?.voices ?? []),
+    const staffMeasures = score.parts.flatMap((part) =>
+      part.staves.flatMap((staff) => staff.measures[index] ?? []),
     )
     const whole = measureTicks(meta.time)
-    const longest = voices
-      .map(voiceTicks)
+    const longest = staffMeasures
+      .flatMap(({ voices }) => voices.map(voiceTicks))
       .reduce(
         (most, ticks) => Math.max(most, ticks),
         Math.round(ends[index] ?? 0),
       )
     const target = longest === 0 ? whole : Math.min(whole, longest)
-    for (const voice of voices) {
+    for (const { voices } of staffMeasures) {
+      const [voice] = voices
+      if (!voice) continue
       const length = voiceTicks(voice)
       if (length >= target) continue
       const isUnused = voice.events.length === 0

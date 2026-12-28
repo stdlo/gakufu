@@ -406,3 +406,25 @@ test('a file with a pedal off a piano, a hairpin of no kind, tempo words that ar
     })
   }
 })
+
+test('a rest that is not printed is kept by a file, and a note that says so is refused', () => {
+  const second = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
+  const unprinted: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [],
+    hidden: true,
+  }
+  const sounding: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'E', alter: 0, octave: 4 }],
+  }
+  const gapped = writeEvents(odeToJoy(), second, [unprinted, sounding]).score
+  assert.deepEqual(scoreFromFile(scoreToFile(gapped), gapped.id), gapped)
+  const wrong = writeEvents(odeToJoy(), second, [
+    { ...sounding, hidden: true },
+  ]).score
+  assert.throws(
+    () => scoreFromFile(scoreToFile(wrong), wrong.id),
+    ScoreFileError,
+  )
+})

@@ -430,7 +430,30 @@ test('the first two voices of a staff are kept, whatever their numbers', () => {
   ])
 })
 
-test('time a voice leaves empty becomes rests', () => {
+test('time the first voice leaves empty becomes rests', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        quarter('C') +
+        '<forward><duration>4</duration></forward>' +
+        quarter('E') +
+        quarter('F'),
+    ),
+    'id',
+  )
+  assert.deepEqual(voicesAt(score, 0), [['C4', 'rest quarter', 'E4', 'F4']])
+  assert.deepEqual(report.items, [
+    {
+      what: 'Empty time in a voice, now rests',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+})
+
+test('time the upper of two voices leaves empty becomes rests, and it is the first', () => {
   const { score } = importMusicXml(
     document(
       'Recorder',
@@ -446,6 +469,33 @@ test('time a voice leaves empty becomes rests', () => {
     ['rest quarter', 'A4', 'rest half'],
     ['C4', 'D4', 'E4', 'F4'],
   ])
+})
+
+test('time a second voice leaves empty is not printed, and the voice ends with its last note', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        FOUR_NOTES +
+        '<backup><duration>16</duration></backup>' +
+        '<forward><duration>4</duration></forward>' +
+        quarter('A', '<stem>down</stem>', '2'),
+    ),
+    'id',
+  )
+  assert.deepEqual(voicesAt(score, 0), [
+    ['C4', 'D4', 'E4', 'F4'],
+    ['rest quarter', 'A4'],
+  ])
+  assert.deepEqual(
+    staffMeasureAt(score, {
+      part: 0,
+      staff: 0,
+      measure: 0,
+    }).voices[1]?.events.map((event) => event.hidden === true),
+    [true, false],
+  )
+  assert.deepEqual(report.items, [])
 })
 
 describe('the voices of a staff', () => {

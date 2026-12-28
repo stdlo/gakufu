@@ -136,6 +136,16 @@ function writeEvent(
 ): XmlElement[] {
   const tiedBefore = line.tied
   line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  // A rest that is not printed is time the voice moves on by.
+  if (event.hidden) {
+    return [
+      element('forward', {}, [
+        element('duration', {}, durationTicks(event.duration)),
+        element('voice', {}, place.number),
+        element('staff', {}, place.staff),
+      ]),
+    ]
+  }
   const lyrics = writeLyrics(event, line)
   // A rest is written as a note too, one with no pitch.
   const notes = event.notes.length > 0 ? event.notes : [undefined]

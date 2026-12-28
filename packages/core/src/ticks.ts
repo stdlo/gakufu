@@ -210,24 +210,26 @@ export function pickupAfter(score: Score, measure: number): number {
   return Math.max(0, ...voices.map(voiceTicks))
 }
 
-// Whether a staff's measure has a voice that is too short or too long for
-// its time signature. A pickup may be short, and so may the measure that
-// makes a whole one with it.
+// Whether a staff's measure has a voice that is too long for its time
+// signature, or a first voice that is too short. A pickup may be short, and
+// so may the measure that makes a whole one with it. A voice after the first
+// may end before the barline, as print lets a second voice end with its last
+// note.
 export function measureFullness(
   score: Score,
   ref: MeasureRef,
 ): Exclude<Fullness, 'full'> | undefined {
   const meta = measureMetaAt(score, ref.measure)
   const whole = measureTicks(meta.time)
-  for (const voice of staffMeasureAt(score, ref).voices) {
-    const fullness = voiceFullness(voice, meta.time)
-    if (fullness === 'over') return 'over'
-    const isShortened =
-      meta.pickup ||
-      voiceTicks(voice) + pickupAfter(score, ref.measure) === whole
-    if (fullness === 'under' && !isShortened) return 'under'
+  const { voices } = staffMeasureAt(score, ref)
+  if (voices.some((voice) => voiceFullness(voice, meta.time) === 'over')) {
+    return 'over'
   }
-  return undefined
+  const [first] = voices
+  if (!first || voiceFullness(first, meta.time) !== 'under') return undefined
+  const isShortened =
+    meta.pickup || voiceTicks(first) + pickupAfter(score, ref.measure) === whole
+  return isShortened ? undefined : 'under'
 }
 
 // The measures that don't add up to their time signature on some staff:

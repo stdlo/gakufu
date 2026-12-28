@@ -94,6 +94,9 @@ export function staveNote(
   for (let dot = 0; dot < event.duration.dots; dot += 1) {
     Dot.buildAndAttach([note], { all: true })
   }
+  // A rest that is not printed still takes its time, so the voice's later
+  // notes stand on their beats.
+  if (event.hidden) note.renderOptions.draw = false
   return note
 }
 

@@ -488,3 +488,45 @@ test('a note typed over the end of a tie is no longer tied to', () => {
   ])
   assert.deepEqual(describe(score, 0), ['C:quarter', 'G:quarter', 'r:half'])
 })
+
+test('a note written into time a second voice leaves unprinted leaves the rest of it unprinted', () => {
+  const unprinted: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [],
+    hidden: true,
+  }
+  const second = { ...START, voice: 1 }
+  const gapped = writeEvents(emptyScore(1), second, [
+    unprinted,
+    note('half', 0, 'G'),
+  ]).score
+  const { score } = writeEvents(gapped, second, [note('quarter')])
+  assert.deepEqual(
+    voiceAt(score, second).events.map((event) => [
+      event.notes.map((n) => n.step).join('') || 'r',
+      event.duration.base,
+      event.hidden === true,
+    ]),
+    [
+      ['C', 'quarter', false],
+      ['r', 'quarter', true],
+      ['G', 'half', false],
+    ],
+  )
+})
+
+test('a rest that is not printed is printed when it is written into the first voice', () => {
+  const unprinted: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [],
+    hidden: true,
+  }
+  const { score } = writeEvents(emptyScore(1), START, [
+    unprinted,
+    note('half', 0, 'G'),
+  ])
+  assert.deepEqual(voiceAt(score, START).events, [
+    { duration: { base: 'half', dots: 0 }, notes: [] },
+    note('half', 0, 'G'),
+  ])
+})

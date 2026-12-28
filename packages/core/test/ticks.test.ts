@@ -176,3 +176,23 @@ test('a measure may be short by the pickup that follows it', () => {
     [0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14],
   )
 })
+
+test('a second voice may end before the barline, and a first voice may not', () => {
+  const quarter: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 4 }],
+  }
+  const whole: Event = { duration: { base: 'whole', dots: 0 }, notes: [] }
+  const score = odeToJoy()
+  const staff = score.parts[0]?.staves[0]
+  if (!staff) throw new Error('The sample has no staff')
+  staff.measures[1] = {
+    clef: 'treble',
+    voices: [{ events: [whole] }, { events: [quarter] }],
+  }
+  staff.measures[3] = {
+    clef: 'treble',
+    voices: [{ events: [quarter] }, { events: [whole] }],
+  }
+  assert.deepEqual(unevenMeasures(score), [3])
+})

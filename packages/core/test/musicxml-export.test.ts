@@ -648,3 +648,41 @@ test('a jump tells a player where to go, and tempo words how fast they are', () 
     '<words>D.S. al Fine</words>',
   ])
 })
+
+test('time a second voice leaves unprinted is exported as a move forward, and imports unprinted', () => {
+  const score = newScore({
+    id: 'gap',
+    title: 'Gap',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const upper = { part: 0, staff: 0, measure: 0 }
+  const sounding = (step: 'C' | 'E', base: 'whole' | 'quarter'): Event => ({
+    duration: { base, dots: 0 },
+    notes: [{ step, alter: 0, octave: 4 }],
+  })
+  const gapped = produce(score, (draft) => {
+    staffMeasureAt(draft, upper).voices = [
+      { events: [sounding('E', 'whole')] },
+      {
+        events: [
+          { duration: { base: 'half', dots: 0 }, notes: [], hidden: true },
+          sounding('C', 'quarter'),
+        ],
+      },
+    ]
+  })
+  const xml = exportMusicXml(gapped)
+  assert.match(
+    xml,
+    /<forward>\s*<duration>13440<\/duration>\s*<voice>2<\/voice>\s*<staff>1<\/staff>\s*<\/forward>/,
+  )
+  const again = importMusicXml(xml, gapped.id)
+  assert.deepEqual(
+    staffMeasureAt(again.score, upper).voices,
+    staffMeasureAt(gapped, upper).voices,
+  )
+  assert.deepEqual(again.report.items, [])
+})

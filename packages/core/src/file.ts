@@ -147,6 +147,9 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
     Array.isArray(notes) &&
     notes.length <= MOST.notes &&
     notes.every((note) => isNote(note, instrument)) &&
+    // Only a rest can be left unprinted.
+    (value.hidden === undefined ||
+      (typeof value.hidden === 'boolean' && notes.length === 0)) &&
     (articulations === undefined ||
       (Array.isArray(articulations) &&
         articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&

@@ -84,11 +84,10 @@ export function lengthNotice(editor: Editor): string | undefined {
   const fullness = at && measureFullness(score, at)
   if (!at || !fullness) return undefined
   const { time } = measureMetaAt(score, at.measure)
-  const lengths = staffMeasureAt(score, at)
-    .voices.filter(({ events }) => events.length > 0)
-    .map(voiceTicks)
-  const ticks =
-    fullness === 'over' ? Math.max(...lengths) : Math.min(...lengths)
+  // Too long is said of the longest voice, and too short of the first,
+  // since a voice after it may end early.
+  const lengths = staffMeasureAt(score, at).voices.map(voiceTicks)
+  const ticks = fullness === 'over' ? Math.max(...lengths) : (lengths[0] ?? 0)
   const beat = durationTicks(beatOf(time))
   const beats = Math.round((ticks / beat) * 100) / 100
   const number = measureNumbers(score.measures)[at.measure]

@@ -704,3 +704,23 @@ test('a piano part that becomes a recorder keeps its hairpins and loses its peda
   assert.ok(typeof recorder !== 'string')
   assert.equal(runs(recorder), '<. . .) . . . .')
 })
+
+test('a deleted note beside a rest that is not printed leaves that rest unprinted', () => {
+  const gapped = writeEvents(
+    melody(),
+    { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 },
+    [
+      { duration: { base: 'quarter', dots: 0 }, notes: [], hidden: true },
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'D', alter: 0, octave: 4 }],
+      },
+    ],
+  ).score
+  const second = { ...FIRST, voice: 1 }
+  const score = deleteEvents(gapped, [second, { ...second, event: 1 }])
+  assert.deepEqual(
+    voiceAt(score, second).events.map((event) => event.hidden === true),
+    [true, false, false],
+  )
+})

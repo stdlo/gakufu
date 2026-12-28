@@ -52,8 +52,8 @@ export function assembleStaves(
     const measures = part.measures.map((measure, index): StaffMeasure => {
       clef = measure.clefs[staff] ?? clef
       time = measure.meta.time ?? time
-      const written = (voices[index] ?? []).map((events) => ({
-        events: writeVoice(events, index, time, reporter),
+      const written = (voices[index] ?? []).map((events, voice) => ({
+        events: writeVoice(events, index, time, voice > 0, reporter),
       }))
       const assembled = {
         clef,
@@ -321,10 +321,15 @@ function pedalsOf(part: RawPart, staffVoices: RawEvent[][][][]): RawPedal[] {
   return pedals
 }
 
+// The events of one voice of a measure. Time the file leaves empty before a
+// note becomes rests in the first voice, whose rests show the beats, and
+// rests that are not printed in a voice after it, which reads as the file
+// does.
 function writeVoice(
   raws: RawEvent[],
   measure: number,
   time: TimeSignature,
+  isLaterVoice: boolean,
   reporter: Reporter,
 ): Event[] {
   const events: Event[] = []
@@ -332,8 +337,12 @@ function writeVoice(
   let tick = 0
   for (const raw of raws) {
     const tuplet = raw.event.duration.tuplet ?? events.at(-1)?.duration.tuplet
-    const rests = gapRests(tick, Math.round(raw.start - end), time, tuplet)
-    if (rests.length > 0) reporter.changed(FILLED_GAPS, measure)
+    const rests = gapRests(tick, Math.round(raw.start - end), time, tuplet).map(
+      (gap) => (isLaterVoice ? { ...gap, hidden: true } : gap),
+    )
+    if (rests.length > 0 && !isLaterVoice) {
+      reporter.changed(FILLED_GAPS, measure)
+    }
     const written = [
       ...rests,
       ...(raw.durations.length > 1

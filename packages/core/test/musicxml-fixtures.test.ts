@@ -255,7 +255,7 @@ test('the report lists what a score lost, how often, and where first', () => {
         'or miss an end',
       'dropped 2 from measure 6: Crescendo and diminuendo hairpins that ' +
         'miss an end',
-      'changed 7 from measure 2: Empty time in a voice, now rests',
+      'changed 3 from measure 8: Empty time in a voice, now rests',
       'dropped 1 from measure 0: The title of the whole work, To Julia, Op.8',
       'dropped 1 from measure 0: Credits other than the composer',
       'dropped 1 from measure 0: The copyright line',

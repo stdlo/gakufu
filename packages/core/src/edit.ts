@@ -85,15 +85,15 @@ export function sortLowToHigh(notes: Note[]): void {
 // Turns events into rests of the same length, each as many rests as it
 // takes for the beats to show. A tie into one of them, or a slur, a
 // hairpin, or a pedal that ended or started on one, goes with it: what is
-// deleted takes what was hung on it.
+// deleted takes what was hung on it. A rest that is not printed stays so.
 export function deleteEvents(score: Score, refs: EventRef[]): Score {
   const rested = produce(score, (draft) => {
     for (const ref of refs) {
       const voice = voiceAt(draft, ref)
-      voice.events[ref.event] = {
-        duration: eventAt(draft, ref).duration,
-        notes: [],
-      }
+      const { duration, hidden } = eventAt(draft, ref)
+      voice.events[ref.event] = hidden
+        ? { duration, notes: [], hidden }
+        : { duration, notes: [] }
     }
   })
   // From the last on, so that one turned into several moves no other.
@@ -101,8 +101,8 @@ export function deleteEvents(score: Score, refs: EventRef[]): Score {
   return produce(repairEvents(rested, refs), (draft) => {
     for (const ref of backwards) {
       const voice = voiceAt(draft, ref)
-      const { duration } = eventAt(draft, ref)
-      if (duration.tuplet) continue
+      const { duration, hidden } = eventAt(draft, ref)
+      if (duration.tuplet || hidden) continue
       const { time } = measureMetaAt(draft, ref.measure)
       const { tick } = cursorAt(draft, ref)
       const { rests, remainder } = fillerRests(

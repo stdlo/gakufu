@@ -79,6 +79,10 @@ export type Event = {
   duration: Duration
   // No notes is a rest; more than one is a chord.
   notes: Note[]
+  // A rest that is not printed: time a second voice leaves empty before
+  // one of its notes, as print does where a voice comes in during a
+  // measure. The first voice has none, since its rests show the beats.
+  hidden?: boolean
   articulations?: Articulation[]
   dynamic?: Dynamic
   chordSymbol?: string
