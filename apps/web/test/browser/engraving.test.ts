@@ -2379,3 +2379,29 @@ test('an 8vb runs as near the notes under it as it would alone, whatever stands 
   assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 5.2)
   assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 5.2)
 })
+
+test('an octave line over the last note of a second voice that ends early runs up to the next printed note, not to the time left unprinted', async () => {
+  // The second voice rests, has its A on the second beat, and prints
+  // nothing after it; the first holds a C under it and has a D on the
+  // fourth beat.
+  const score = written([['C5/h. D5/q | r/q A6/q r/h']])
+  const unprinted = score.parts[0]?.staves[0]?.measures[0]?.voices[1]?.events[2]
+  assert.ok(unprinted)
+  unprinted.hidden = true
+  const lined = toggleOctaveLine(
+    score,
+    UPPER_STAFF,
+    quarters([0, 1], [0, 2]),
+    '8va',
+  )
+  const [system = []] = await draw(lined)
+  const { hook } = octaveLineOf(system, '8va')
+  // From the left the heads are the C, the A, and the D.
+  const d = marksIn(system, 'notehead')
+    .filter(({ text }) => isHead(text))
+    .toSorted((a, b) => a.x - b.x)
+    .at(-1)
+  assert.ok(hook && d)
+  // The hook is a space before the D.
+  assert.equal(hook.path[0], d.x - 10)
+})
