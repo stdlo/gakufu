@@ -8439,3 +8439,131 @@ test('an octave line put over notes on three lines, taken off, and put back leav
   assert.deepEqual(await drawnAnew(page, 'Octaves'), under)
   assert.deepEqual(errors, [])
 })
+
+test('words typed as a verse’s text are drawn on their line and no other while they are typed, and cancelled leave every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Words', 12))
+  // Wider than four measures need, so words under them move none to the
+  // next line.
+  await page.setViewportSize({ width: 780, height: 1000 })
+  await laidOut(page)
+  const lines = page.locator('.systems .system')
+  assert.equal(await lines.count(), 3)
+  const opened = await drawings(page)
+
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').first().click({ force: true })
+  await openVersesAsText(page)
+  await page.keyboard.type('la la mi')
+  await lines.first().getByText('mi').waitFor()
+  const typed = await drawings(page)
+  assert.notEqual(typed[0], opened[0])
+  assert.deepEqual(typed.slice(1), opened.slice(1))
+
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.deepEqual(await drawings(page), opened)
+  assert.deepEqual(await drawnAnew(page, 'Words'), opened)
+  assert.deepEqual(errors, [])
+})
+
+test('a measure passed as right loses its tag, comes by it again when that is undone, and every line is as the score opened anew shows it', async () => {
+  const score = quarters('Passed', 12)
+  const [piano] = score.parts
+  const [right, left] = piano?.staves ?? []
+  assert.ok(piano && right && left)
+  // The tenth measure is a beat short.
+  const measures = right.measures.map((measure, index) => {
+    const [voice] = measure.voices
+    return index === 9 && voice
+      ? { ...measure, voices: [{ events: voice.events.slice(1) }] }
+      : measure
+  })
+  const short = {
+    ...score,
+    parts: [{ ...piano, staves: [{ measures }, left] }],
+  }
+  const { page, errors } = await openApp()
+  await openQuarters(page, short)
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+  const tags = page.locator('.overlay .check-tag')
+  assert.deepEqual(await tags.allTextContents(), ['short'])
+
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  await page.keyboard.press('Enter')
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'Passed as right. Nothing left to check.',
+  )
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('u')
+  assert.deepEqual(await tags.allTextContents(), ['short'])
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('Shift+U')
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(await drawnAnew(page, 'Passed'), opened)
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a dark theme, and a score left on its light paper under it, change how the lines look and nothing of what is drawn, which is as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Paper', 12))
+  const opened = await drawings(page)
+  const filters = () =>
+    page
+      .locator('.systems svg')
+      .evaluateAll((all) => all.map((svg) => getComputedStyle(svg).filter))
+  const count = opened.length
+  assert.ok(count >= 3, `${count} lines`)
+  assert.deepEqual(await filters(), Array(count).fill('none'))
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.deepEqual(
+    await filters(),
+    Array(count).fill('invert(1) hue-rotate(180deg)'),
+  )
+  assert.deepEqual(await drawings(page), opened)
+  const choice = page.getByRole('group', { name: 'Score when dark' })
+  await choice.getByLabel('On its paper').check()
+  assert.deepEqual(await filters(), Array(count).fill('none'))
+  assert.deepEqual(await drawings(page), opened)
+  await choice.getByLabel('As the app').check()
+  assert.deepEqual(
+    await filters(),
+    Array(count).fill('invert(1) hue-rotate(180deg)'),
+  )
+  assert.deepEqual(await drawings(page), opened)
+
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Paper'), opened)
+  assert.deepEqual(errors, [])
+})
+
+test('the music made larger, and smaller again, leaves every line as the score opened anew at that size shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Sizes', 12))
+  const opened = await drawings(page)
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  const size = page.getByRole('group', { name: 'Music size' })
+  await size.getByLabel('Large').check()
+  await laidOut(page)
+  const large = await drawings(page)
+  assert.notEqual(large[0], opened[0])
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Sizes'), large)
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  await size.getByLabel('Medium').check()
+  await laidOut(page)
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Sizes'), opened)
+  assert.deepEqual(errors, [])
+})
