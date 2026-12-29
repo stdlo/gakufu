@@ -123,7 +123,7 @@ export function TopBar(props: {
         <Opener
           popover="this-score"
           className="tool"
-          title="This score: what is shown under its staves"
+          title="This score: save or export it, change its instrument, and choose what is shown under its staves"
           onPointerDown={keepFocus}
         >
           <Icon name="sheet" />

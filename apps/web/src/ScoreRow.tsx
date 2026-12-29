@@ -1,7 +1,6 @@
 import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import { useState } from 'react'
 import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
-import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import {
   INSTRUMENT_NAMES,
   INSTRUMENT_REFUSALS,
@@ -80,13 +79,9 @@ export function ScoreRow(props: {
     ...scoreActions(score).map((action) => {
       const { label } = action
       switch (action.does) {
-        case 'saveCopy':
-          return { label, run: () => run(() => saveCopy(score)) }
-        case 'exportMusicXml':
-          return { label, run: () => run(() => saveMusicXml(score)) }
-        case 'exportMidi':
-          return { label, run: () => run(() => saveMidi(score)) }
-        case 'exportPdf':
+        case 'save':
+          return { label, run: () => run(() => action.save(score)) }
+        case 'print':
           return { label, run: () => printWhenOpen(id) }
         case 'changeTo':
           return { label, run: () => run(() => changeTo(action.instrument)) }

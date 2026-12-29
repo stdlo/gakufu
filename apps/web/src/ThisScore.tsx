@@ -3,24 +3,9 @@ import { Icon } from './icons.tsx'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { scoreActions, type ScoreAction } from './scoreActions.ts'
+import { scoreActions } from './scoreActions.ts'
 import { update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
-
-// The command that does each thing to the open score, which the command
-// list has too.
-function commandOf(action: ScoreAction): string {
-  switch (action.does) {
-    case 'saveCopy':
-    case 'exportMusicXml':
-    case 'exportMidi':
-      return action.does
-    case 'exportPdf':
-      return 'print'
-    case 'changeTo':
-      return `instrument-${action.instrument}`
-  }
-}
 
 // What can be shown under the staves of a part, each with its command.
 const ROWS = [
@@ -45,8 +30,8 @@ const ROWS = [
 // it is, saving and exporting it, changing its instrument, and what is
 // shown under the staves of the part the selection is in. What a choice
 // did, or why it did nothing, is said under the heading, since the status
-// line may be under the popover. The way to the app's own options is at
-// its foot, set apart.
+// line may be under the popover. On a phone, whose top bar has no room for
+// it, the way to the app's own options is at its foot, set apart.
 export function ThisScore(props: { run: Run }) {
   const { run } = props
   const score = useEditor((editor) => editor.score)
@@ -63,7 +48,7 @@ export function ThisScore(props: { run: Run }) {
       .map((action) => (
         <Tool
           key={action.label}
-          id={commandOf(action)}
+          id={action.command}
           run={run}
           text={action.label}
         />
@@ -90,13 +75,10 @@ export function ThisScore(props: { run: Run }) {
       onClose={() => setOpen(false)}
     >
       <p className="detail">
-        {[
-          score.title,
-          score.composer,
-          `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
+        <span className="typed">
+          {[score.title, score.composer].filter(Boolean).join(' · ')}
+        </span>
+        {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
       </p>
       <fieldset>
         <legend>Save or export</legend>
