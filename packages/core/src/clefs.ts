@@ -11,8 +11,10 @@ import {
   type MeasureRef,
   type Score,
   type StaffMeasure,
+  type Voice,
 } from './model.ts'
 import { cursorAt } from './navigate.ts'
+import { eventStarts } from './ticks.ts'
 
 // The clef a staff is under at a tick of a measure.
 export function clefAt(measure: StaffMeasure, tick: number): Clef {
@@ -30,7 +32,15 @@ export function clefsIn(measure: StaffMeasure): Clef[] {
   return [measure.clef, ...(measure.clefChanges ?? []).map(({ clef }) => clef)]
 }
 
-// The clef an event is read under: the one in force where it starts.
+// The clef each event of a voice of a measure is read under: the one in
+// force where it starts.
+export function clefsOfEvents(measure: StaffMeasure, voice: Voice): Clef[] {
+  if (!measure.clefChanges) return voice.events.map(() => measure.clef)
+  const starts = eventStarts(voice)
+  return voice.events.map((_, event) => clefAt(measure, starts[event] ?? 0))
+}
+
+// The clef an event is read under.
 export function clefOf(score: Score, ref: EventRef): Clef {
   return clefAt(staffMeasureAt(score, ref), cursorAt(score, ref).tick)
 }

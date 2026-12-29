@@ -276,6 +276,152 @@ test('a new clef is small and stands before the barline', async () => {
   )
 })
 
+const BLACK_HEAD = 'e0a4'
+const HALF_HEAD = 'e0a3'
+
+// The small clefs drawn among the notes of a system, and the noteheads of a
+// kind on a staff, from the left.
+function clefChanges(marks: Mark[]): Mark[] {
+  return marksIn(marks, 'clef-change')
+}
+
+function headsOn(marks: Mark[], code: string, staff: number[]): Mark[] {
+  const [top = 0, , , , bottom = 0] = staff
+  return marksIn(marks, 'notehead')
+    .filter(({ text }) => text === code)
+    .filter(({ y }) => y > top - 45 && y < bottom + 45)
+    .toSorted((a, b) => a.x - b.x)
+}
+
+test('a clef that changes inside a measure is small, before its note and that note’s accidental, and the notes after it are read under it', async () => {
+  const lower = ['C3/q D3/q F#4/q G4/q', 'C3/w']
+  const score = setClef(
+    setClef(
+      written([['C5/w', 'C5/w'], lower], { instrument: 'piano' }),
+      { part: 0, staff: 1, measure: 0 },
+      'treble',
+      13440,
+    ),
+    { part: 0, staff: 1, measure: 1 },
+    'bass',
+  )
+  const [system = []] = await draw(score)
+  const [, staff = []] = staffLines(system)
+  const [top = 0, , , gLine = 0, bottom = 0] = staff
+  const [changed, ...others] = clefChanges(system)
+  assert.deepEqual(
+    [changed?.text, changed?.size, changed?.y, others.length],
+    [G_CLEF, 20, gLine - 0.5, 0],
+  )
+  const [c3, d3, fSharp4, g4] = headsOn(system, BLACK_HEAD, staff)
+  // C3 in the second space of the bass clef and D3 on its middle line, then
+  // F4 in the first space of the treble clef and G4 on its second line.
+  assert.deepEqual(
+    [c3?.y, d3?.y, fSharp4?.y, g4?.y].map((y) => (y ?? 0) + 0.5),
+    [top + 25, top + 20, bottom - 5, bottom - 10],
+  )
+  const sharp = marksIn(system, 'notehead').find(({ text }) => text === SHARP)
+  const across = [
+    d3?.box.right ?? 0,
+    changed?.box.left ?? 0,
+    changed?.box.right ?? 0,
+    sharp?.box.left ?? 0,
+    fSharp4?.box.left ?? 0,
+  ]
+  assert.deepEqual(
+    across,
+    across.toSorted((a, b) => a - b),
+  )
+  // The bass clef the next measure is in stands before the barline.
+  const small = marksIn(system, 'clef').filter(({ size }) => size === 20)
+  const [barline] = barlines(system)
+  assert.deepEqual(
+    small.map(({ text }) => text),
+    [F_CLEF],
+  )
+  assert.ok((g4?.box.right ?? Infinity) < (small[0]?.box.left ?? 0))
+  assert.ok((small[0]?.box.right ?? Infinity) < (barline?.x ?? 0))
+})
+
+test('a clef that changes where only the second voice has a note reaches the first voice from there', async () => {
+  const lower = ['C4/h C4/h | A3/q A3/q A3/q A3/q']
+  const score = setClef(
+    written([['C5/w'], lower], { instrument: 'piano' }),
+    { part: 0, staff: 1, measure: 0 },
+    'treble',
+    6720,
+  )
+  const [system = []] = await draw(score)
+  const [, staff = []] = staffLines(system)
+  const [top = 0, , , , bottom = 0] = staff
+  // Middle C is a ledger line over the bass clef and one under the treble
+  // clef. The A below it is the bass clef's top line, and hangs under the
+  // second ledger line of the treble clef.
+  assert.deepEqual(
+    headsOn(system, HALF_HEAD, staff).map(({ y }) => y + 0.5),
+    [top - 10, bottom + 10],
+  )
+  const quarters = headsOn(system, BLACK_HEAD, staff)
+  assert.deepEqual(
+    quarters.map(({ y }) => y + 0.5),
+    [top, bottom + 20, bottom + 20, bottom + 20],
+  )
+  const [changed, ...others] = clefChanges(system)
+  assert.deepEqual([changed?.text, others.length], [G_CLEF, 0])
+  assert.ok((quarters[0]?.box.right ?? Infinity) < (changed?.box.left ?? 0))
+  // A staff space stands between the clef and its note.
+  const room = (quarters[1]?.box.left ?? 0) - (changed?.box.right ?? 0)
+  assert.ok(room > 9 && room < 11, `${room}`)
+})
+
+test('a clef that changed inside the last measure of a line is not drawn again at its end, and the next line starts with it', async () => {
+  const whole = Array.from({ length: 6 }, () => 'C4/w')
+  const lower = ['C4/w', 'C4/w', 'C4/h C4/h', 'C4/w', 'C4/w', 'C4/w']
+  const score = setClef(
+    written([whole, lower], { instrument: 'piano' }),
+    { part: 0, staff: 1, measure: 2 },
+    'treble',
+    13440,
+  )
+  const [first = [], second = []] = await draw(score, 360)
+  assert.equal(numberOf(second), '4')
+  assert.deepEqual(
+    clefChanges(first).map(({ text, size }) => [text, size]),
+    [[G_CLEF, 20]],
+  )
+  assert.deepEqual(
+    marksIn(first, 'clef').map(({ text, size }) => [text, size]),
+    [
+      [G_CLEF, 30],
+      [F_CLEF, 30],
+    ],
+  )
+  assert.deepEqual(
+    marksIn(second, 'clef').map(({ text, size }) => [text, size]),
+    [
+      [G_CLEF, 30],
+      [G_CLEF, 30],
+    ],
+  )
+})
+
+test('a measure of rests with a clef change among them shows its rests, and the clef before the one it changes at', async () => {
+  const score = setClef(
+    written([['C5/w'], ['r/h r/h']], { instrument: 'piano' }),
+    { part: 0, staff: 1, measure: 0 },
+    'treble',
+    13440,
+  )
+  const [system = []] = await draw(score)
+  const rests = marksIn(system, 'notehead')
+    .filter(({ text }) => text === HALF_REST)
+    .toSorted((a, b) => a.x - b.x)
+  const [changed] = clefChanges(system)
+  assert.equal(rests.length, 2)
+  assert.ok((rests[0]?.box.right ?? Infinity) < (changed?.box.left ?? 0))
+  assert.ok((changed?.box.right ?? Infinity) < (rests[1]?.box.left ?? 0))
+})
+
 test('a line ends with a warning of a new key, time, or clef on the next', async () => {
   const whole = Array.from({ length: 4 }, () => 'C4/w')
   const plain = written([whole, whole], { instrument: 'piano', fifths: 1 })

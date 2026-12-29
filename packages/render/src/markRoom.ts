@@ -5,6 +5,7 @@
 // before it is drawn.
 
 import {
+  clefsOfEvents,
   durationTicks,
   fermataSide,
   fingerSide,
@@ -213,8 +214,14 @@ function eventsOf(
 ): { events: Placed[]; tuplets: Placed[][] } {
   const inMeasures = measures.map((measure) => {
     const at = { ...place, voices: voicesIn(measure) }
-    const written = measure.voices[place.voice]?.events ?? []
-    const events = written.map((event) => ({ event, clef: measure.clef, at }))
+    const voice = measure.voices[place.voice]
+    const written = voice?.events ?? []
+    const clefs = voice ? clefsOfEvents(measure, voice) : []
+    const events = written.map((event, index) => ({
+      event,
+      clef: clefs[index] ?? measure.clef,
+      at,
+    }))
     const tuplets = tupletRuns(written).map(({ from, to }) =>
       events.slice(from, to),
     )
@@ -328,9 +335,10 @@ export function tupletsReach(
       const runs = tupletRuns(written.events)
       if (!time || runs.length === 0) return
       const at = { ...place, voice, voices }
-      const events = written.events.map((event) => ({
+      const clefs = clefsOfEvents(measure, written)
+      const events = written.events.map((event, index) => ({
         event,
-        clef: measure.clef,
+        clef: clefs[index] ?? measure.clef,
         at,
       }))
       const beams = beamRuns(written, time)

@@ -16,6 +16,7 @@ import {
   Stem,
 } from 'vexflow/bravura'
 import type { Accidental } from './accidentals.ts'
+import { vexClef } from './clefs.ts'
 
 const DURATION = {
   whole: 'w',
@@ -35,11 +36,6 @@ const ARTICULATION = {
   tenuto: 'a-',
   marcato: 'a^',
 } as const
-
-// An octave clef is drawn as a treble clef, with or without its 8.
-export function vexClef(clef: Clef): 'treble' | 'bass' {
-  return clef === 'bass' ? 'bass' : 'treble'
-}
 
 // Where a rest sits: on the middle of the staff, a whole rest hanging from
 // the line above, or with two voices, above the middle for the first and

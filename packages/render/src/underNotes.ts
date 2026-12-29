@@ -2,6 +2,7 @@
 // name, and how it is fingered on a recorder.
 
 import {
+  clefsOfEvents,
   eventStarts,
   midiNumber,
   staffMeasureAt,
@@ -99,10 +100,12 @@ export function underNotes(
   const held = part.showFingerings
     ? heldNotes(part, slot.staff, index)
     : new Set<string>()
+  const clefs = measure.voices.map((voice) => clefsOfEvents(measure, voice))
   const fingeringOf = (top: PlacedNote): UnderNote['fingering'] => {
     if (!part.showFingerings || held.has(placeKey(top))) return undefined
+    const clef = clefs[top.voice]?.[top.event] ?? measure.clef
     const { problem, fingerings } = recorderNote(
-      soundedOnRecorder(top.pitch, recorder, measure.clef),
+      soundedOnRecorder(top.pitch, recorder, clef),
       recorder,
     )
     return problem ? 'off the instrument' : fingerings[0]

@@ -197,7 +197,7 @@ export function measureWidth(score: Score, index: number, ease = EASE): number {
   const voices: Voice[] = []
   const formatter = new Formatter()
   for (const slot of staffSlots(score)) {
-    const engraved = engraveStaff(score, slot, index, rows.text)
+    const engraved = engraveStaff(score, slot, index, rows.text, true)
     const group = [...engraved.noteVoices, ...engraved.textVoices]
     formatter.joinVoices(group)
     voices.push(...group)
@@ -303,7 +303,13 @@ export function drawSystem(
         hasOctaveMarks: marks.octaveMarks,
       })
       const part = partOf(score, slot)
-      const engraved = engraveStaff(score, slot, index, row.text)
+      const engraved = engraveStaff(
+        score,
+        slot,
+        index,
+        row.text,
+        marks.octaveMarks,
+      )
       const group = [...engraved.noteVoices, ...engraved.textVoices]
       for (const voice of group) voice.setStave(stave)
       formatter.joinVoices(group)

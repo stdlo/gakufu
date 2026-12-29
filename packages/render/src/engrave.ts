@@ -3,6 +3,7 @@
 // are built afresh for every measuring and every drawing.
 
 import {
+  clefsOfEvents,
   measureMetaAt,
   staffMeasureAt,
   tabPositions,
@@ -28,6 +29,7 @@ import {
 import { accidentalsOf } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
+import { addClefChanges } from './clefs.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
@@ -134,14 +136,16 @@ function textVoice(
   return softVoice(meta, notes)
 }
 
-// A measure of nothing but rests in one voice is drawn as one centred whole
-// rest, whatever its time and the text over or under it.
+// A measure of nothing but rests in one voice and under one clef is drawn as
+// one centred whole rest, whatever its time and the text over or under it.
 function isMeasureRest(measure: StaffMeasure): boolean {
   const sounding = measure.voices.filter((voice) => voice.events.length > 0)
   const only = sounding[0]
   return (
     sounding.length === 1 &&
     only !== undefined &&
+    // A clef that changes among the rests stands before one of them.
+    measure.clefChanges === undefined &&
     only.events.every((event) => event.notes.length === 0)
   )
 }
@@ -254,6 +258,7 @@ export function engraveStaff(
   slot: StaffSlot,
   index: number,
   rows: TextRows,
+  hasOctaveMarks: boolean,
 ): EngravedStaff {
   const measure = staffMeasureAt(score, { ...slot, measure: index })
   const meta = measureMetaAt(score, index)
@@ -285,12 +290,12 @@ export function engraveStaff(
     const { events } = scoreVoice
     if (events.length === 0) return
     const runs = tupletRuns(events)
+    const clefs = clefsOfEvents(measure, scoreVoice)
     const notes = events.map((event, e) => {
-      const note = staveNote(event, measure.clef, voiceIndex, sounding)
+      const clef = clefs[e] ?? measure.clef
+      const note = staveNote(event, clef, voiceIndex, sounding)
       addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
-      if (instrument === 'guitar') {
-        addFrettingFingers(note, event, measure.clef)
-      }
+      if (instrument === 'guitar') addFrettingFingers(note, event, clef)
       return note
     })
     const side = bracketSide(voiceIndex, sounding)
@@ -326,5 +331,6 @@ export function engraveStaff(
     }
     addText(engraved, measure, voiceIndex, meta, rows)
   })
+  addClefChanges(measure, engraved.notes, hasOctaveMarks)
   return engraved
 }

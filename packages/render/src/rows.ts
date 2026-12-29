@@ -3,14 +3,15 @@
 // alone so a system's height is known before it is drawn.
 
 import {
+  clefsOfEvents,
   durationTicks,
   staffLine,
   TICKS_PER_QUARTER,
-  type Event,
   type MeasureMeta,
   type Side,
   type StaffMeasure,
   type TimeSignature,
+  type Voice,
   voicesIn,
 } from '@gakufu/core'
 import { beamGoesUp, beamRuns } from './beams.ts'
@@ -60,18 +61,29 @@ export type StaffPlace = {
   hasPedal?: boolean
 }
 
+// How far below the staff's top line the notes of each event of a voice are
+// drawn, in half spaces, each under the clef in force where its event starts.
+function linesOfVoice(measure: StaffMeasure, voice: Voice): number[][] {
+  const clefs = clefsOfEvents(measure, voice)
+  return voice.events.map(({ notes }, event) =>
+    notes.map((note) => staffLine(clefs[event] ?? measure.clef, note)),
+  )
+}
+
 // The lowest a measure's stems may reach, in half spaces from the top line:
 // a second voice's go down, and so do those under a beam with a note above
 // the middle line.
-function lowestStem({ clef, voices }: StaffMeasure): number {
-  const linesOf = (events: Event[]) =>
-    events.flatMap(({ notes }) => notes.map((note) => staffLine(clef, note)))
-  const second = linesOf(voices[1]?.events ?? [])
-  const beamed = linesOf(
-    (voices[0]?.events ?? []).filter(
-      ({ duration }) => durationTicks(duration) < TICKS_PER_QUARTER,
-    ),
-  )
+function lowestStem(measure: StaffMeasure): number {
+  const [first, lower] = measure.voices
+  const second = lower ? linesOfVoice(measure, lower).flat() : []
+  const beamed = first
+    ? linesOfVoice(measure, first).flatMap((lines, event) => {
+        const duration = first.events[event]?.duration
+        const isShort =
+          duration !== undefined && durationTicks(duration) < TICKS_PER_QUARTER
+        return isShort ? lines : []
+      })
+    : []
   const turned = beamed.some((line) => line <= 4) ? beamed : []
   return Math.max(...second, ...turned) + STEM
 }
@@ -83,18 +95,16 @@ function lowestStem({ clef, voices }: StaffMeasure): number {
 function stemsReach(measure: StaffMeasure, time: TimeSignature): number {
   const [voice] = measure.voices
   if (!voice) return 0
-  const linesOf = (event: Event) =>
-    event.notes.map((note) => staffLine(measure.clef, note))
-  const beamed = beamRuns(voice, time).map(({ from, to }) =>
-    voice.events.slice(from, to),
-  )
-  const alone = voice.events.filter(
-    (event) =>
-      event.duration.base !== 'whole' &&
-      !beamed.some((events) => events.includes(event)),
-  )
-  const tops = [...beamed, ...alone.map((event) => [event])]
-    .map((events) => events.flatMap(linesOf))
+  const lines = linesOfVoice(measure, voice)
+  const beamed = beamRuns(voice, time)
+  const alone = voice.events.flatMap(({ duration }, event) => {
+    const isBeamed = beamed.some(({ from, to }) => event >= from && event < to)
+    return duration.base === 'whole' || isBeamed
+      ? []
+      : [{ from: event, to: event + 1 }]
+  })
+  const tops = [...beamed, ...alone]
+    .map(({ from, to }) => lines.slice(from, to).flat())
     .filter(
       (lines) =>
         lines.length > 0 && (beamGoesUp(lines) || voicesIn(measure) > 1),
@@ -138,12 +148,11 @@ export function staffRows(
   let hasDynamics = place.hasHairpin === true
   for (const measure of measures) {
     for (const voice of measure.voices) {
+      for (const line of linesOfVoice(measure, voice).flat()) {
+        highest = Math.min(highest, line)
+        lowest = Math.max(lowest, line)
+      }
       for (const event of voice.events) {
-        for (const note of event.notes) {
-          const line = staffLine(measure.clef, note)
-          highest = Math.min(highest, line)
-          lowest = Math.max(lowest, line)
-        }
         hasChordSymbols ||= event.chordSymbol !== undefined
         hasDynamics ||= event.dynamic !== undefined
         for (const lyric of event.lyrics ?? []) {

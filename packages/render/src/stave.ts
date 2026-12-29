@@ -7,7 +7,6 @@ import {
   quartersIn,
   staffMeasureAt,
   tempoBeatOf,
-  type Clef,
   type KeySignature,
   type MeasureMeta,
   type MeasureRef,
@@ -30,7 +29,7 @@ import {
 import { SPACE } from './rows.ts'
 import { changeWords } from './signWords.ts'
 import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
-import { vexClef } from './staveNote.ts'
+import { lastShownClef, octaveMark, vexClef } from './clefs.ts'
 
 const KEY_NAMES = [
   'Cb',
@@ -53,12 +52,6 @@ const KEY_NAMES = [
 // VexFlow names a key signature by its major key.
 function keyName(key: KeySignature): string {
   return KEY_NAMES[key.fifths + 7] ?? 'C'
-}
-
-// The small 8 under a guitar's clef and over a soprano recorder's.
-const OCTAVE_MARK: Partial<Record<Clef, string>> = {
-  treble8vb: '8vb',
-  treble8va: '8va',
 }
 
 function sameKey(a: MeasureMeta, b: MeasureMeta | undefined): boolean {
@@ -187,18 +180,23 @@ export function dressedStave(
   const meta = measureMetaAt(score, index)
   const before = score.measures[index - 1]
   const after = score.measures[index + 1]
-  const { clef } = staffMeasureAt(score, { ...slot, measure: index })
+  const measure = staffMeasureAt(score, { ...slot, measure: index })
+  const { clef } = measure
   const nextClef = measuresOf(score, slot)[index + 1]?.clef
-  const octaveMark = (of: Clef) =>
-    hasOctaveMarks ? OCTAVE_MARK[of] : undefined
   const { x, y, width } = place
   const stave = new (isSystemStart ? SystemStartStave : Stave)(x, y, width, {
     clef: vexClef(clef),
   })
-  if (isSystemStart) stave.addClef(vexClef(clef), 'default', octaveMark(clef))
+  if (isSystemStart) {
+    stave.addClef(vexClef(clef), 'default', octaveMark(clef, hasOctaveMarks))
+  }
   // A new clef is small and stands before the barline.
-  if (nextClef && nextClef !== clef) {
-    stave.addEndClef(vexClef(nextClef), 'small', octaveMark(nextClef))
+  if (nextClef && nextClef !== lastShownClef(measure)) {
+    stave.addEndClef(
+      vexClef(nextClef),
+      'small',
+      octaveMark(nextClef, hasOctaveMarks),
+    )
   }
   if (isSystemStart) {
     if (meta.key.fifths !== 0) stave.addKeySignature(keyName(meta.key))
