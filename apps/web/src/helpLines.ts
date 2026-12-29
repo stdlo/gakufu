@@ -4,6 +4,7 @@
 import type { Command, Kind } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { keyName } from './keyNames.ts'
+import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS } from './kinds.ts'
 import { isOwn, keysNow, offeredWhen, type Where } from './lookup.ts'
@@ -145,8 +146,8 @@ export function topicsFound(text: string): Topic[] {
   const searched = wordsOf(text)
   if (searched.length === 0) return []
   return TOPIC_NAMES.filter((topic) => {
-    const { title, lines } = TOPICS[topic]
-    return matchIn(wordsOf([title, ...lines].join(' ')), searched) !== undefined
+    const said = [TOPICS[topic].title, ...TOPIC_LINES[topic]].join(' ')
+    return matchIn(wordsOf(said), searched) !== undefined
   })
 }
 

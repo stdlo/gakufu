@@ -814,10 +814,9 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts. Its scripts are 173,000 bytes
-// now, and the limit leaves a tenth over that for what the library gains:
-// more than that is to be looked at, and the limit moved only with a
-// reason.
+// editor, the notation, or the music fonts. Its scripts are 185,300 bytes
+// now, and the limit leaves little over that: more than it is to be looked
+// at, and the limit moved only with a reason.
 test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')
   const scripts = [

@@ -10,6 +10,7 @@ import {
   topicsFound,
   type Line,
 } from './helpLines.ts'
+import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
@@ -172,11 +173,10 @@ function WaysToSelect() {
 
 // One entry of how things work, under its title.
 function Entry(props: { topic: Topic; isOpen: boolean }) {
-  const { title, lines } = TOPICS[props.topic]
   return (
     <details id={`help-${props.topic}`} open={props.isOpen}>
-      <summary>{title}</summary>
-      {lines.map((line) => (
+      <summary>{TOPICS[props.topic].title}</summary>
+      {TOPIC_LINES[props.topic].map((line) => (
         <p key={line}>{line}</p>
       ))}
     </details>
