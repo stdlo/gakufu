@@ -48,7 +48,7 @@ const WORDED = [
   '.speed',
   '.help-opener',
   '.commands',
-  '.for-mouse',
+  '.piano-opener',
   '.app-options',
   '.fingering',
   '.this-score',
@@ -68,7 +68,7 @@ export function TopBar(props: {
   run: Run
   playing: boolean
   sidePanel: boolean
-  // Whether the piano keys are shown for a mouse.
+  // Whether the piano keys are shown under the score.
   piano: boolean
   // Whether the list of what is left to check is shown.
   checks: boolean
@@ -185,7 +185,7 @@ export function TopBar(props: {
             opened={props.listing}
           />
         </div>
-        <div className="for-mouse">
+        <div className="piano-opener">
           <Tool
             id="piano"
             run={run}

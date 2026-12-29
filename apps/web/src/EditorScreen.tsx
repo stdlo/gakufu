@@ -108,7 +108,7 @@ function goTo(check: Check): void {
   showSource()
 }
 
-const ALWAYS_PIANO = 'On a touch screen the piano keys stay.'
+const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
 
 const SLIDER_KEYS = [
   'ArrowLeft',
@@ -175,14 +175,15 @@ export function EditorScreen(props: {
       ? 'fingering'
       : undefined,
   )
-  // The piano keys for a mouse, when they are asked for. A finger has them
-  // whenever notes are written, but where the guitar's neck, which writes
-  // them too, is open.
+  // The piano keys under the score, when they are asked for, in any mode. A
+  // finger has them besides whenever notes are written, but where the
+  // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
-  const isTouch = pressedBy() === 'touch'
-  const showsPiano =
+  const staysForFinger =
+    pressedBy() === 'touch' &&
     mode === 'notes' &&
-    (isTouch ? !(sidePanel === 'fingering' && instrument === 'guitar') : piano)
+    !(sidePanel === 'fingering' && instrument === 'guitar')
+  const showsPiano = piano || staysForFinger
   const toggleSide = (panel: 'fingering' | 'checks') =>
     setSidePanel((shown) => (shown === panel ? undefined : panel))
   const leftToCheck = useEditor((editor) => toCheck(editor.score).length)
@@ -227,7 +228,7 @@ export function EditorScreen(props: {
     toggleSidePanel: () => toggleSide('fingering'),
     toggleChecks: () => toggleSide('checks'),
     togglePiano: () => {
-      if (isTouch) update((editor) => refuse(editor, ALWAYS_PIANO))
+      if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
     },
     openOptions: () => document.getElementById('options')?.showPopover(),
@@ -354,7 +355,7 @@ export function EditorScreen(props: {
         playing={playing}
         sidePanel={sidePanel === 'fingering'}
         checks={sidePanel === 'checks'}
-        piano={piano}
+        piano={showsPiano}
         listing={palette !== undefined}
       />
       {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
@@ -402,10 +403,10 @@ export function EditorScreen(props: {
         )}
       </div>
       {isTextOpen && <VerseText />}
-      {mode !== 'view' && !isTextOpen && (
+      {(showsPiano || mode !== 'view') && !isTextOpen && (
         <div className="under-score">
           {showsPiano && <EntryPiano />}
-          <UnderBar run={run} />
+          {mode !== 'view' && <UnderBar run={run} />}
         </div>
       )}
       {typedLine && (

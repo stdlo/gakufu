@@ -5,12 +5,14 @@ import {
   midiNumber,
   partAt,
   pitchFromMidi,
+  soundOf,
   type KeySignature,
   type Range,
 } from '@gakufu/core'
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
-import type { Editor } from './editor.ts'
+import { partAtSelection, selected, type Editor } from './editor.ts'
 import { clefHere, nearPitch, pitchName, typePitch } from './entry.ts'
+import { audition } from './playback.ts'
 import { useSounding } from './sounding.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { keepFocus } from './Tool.tsx'
@@ -38,13 +40,32 @@ function keysOver({ lowest, highest }: Range): PianoKey[] {
   })
 }
 
-function write(midi: number): void {
-  update((editor) => typePitch(editor, midi))
+// Writes a key's note where notes are written. In any other mode the key
+// only sounds, in the sound of the part the keyboard is for, and the score
+// is left as it is.
+function press(midi: number): void {
+  const editor = getEditor()
+  if (editor.mode.name === 'notes') {
+    update((now) => typePitch(now, midi))
+    return
+  }
+  const { score } = editor
+  const { key } = measureMetaAt(score, measureOf(editor))
+  const part = partAt(score, partAtSelection(editor))
+  audition([pitchFromMidi(midi, key)], soundOf(part))
 }
 
-// It writes when the finger is lifted, and not at the click, which a browser
-// does not give for the second of two fingers that overlap. A finger that
-// slides the keyboard is taken over by the browser before that.
+// The measure the selection is in, or else the cursor.
+function measureOf({ selection, cursor, score }: Editor): number {
+  return Math.min(
+    selection?.head.measure ?? cursor.measure,
+    score.measures.length - 1,
+  )
+}
+
+// It is pressed when the finger is lifted, and not at the click, which a
+// browser does not give for the second of two fingers that overlap. A finger
+// that slides the keyboard is taken over by the browser before that.
 const Key = memo(function Key(props: {
   midi: number
   from: number
@@ -70,14 +91,14 @@ const Key = memo(function Key(props: {
         if (event.button === 0) pointer.current = event.pointerId
       }}
       onPointerUp={(event) => {
-        if (pointer.current === event.pointerId) write(midi)
+        if (pointer.current === event.pointerId) press(midi)
         lift()
       }}
       onPointerCancel={lift}
       onPointerLeave={lift}
       onClick={(event) => {
         // Pressed by something that is no pointer, such as a screen reader.
-        if (event.detail === 0) write(midi)
+        if (event.detail === 0) press(midi)
       }}
     >
       <span>{midi % 12 === 0 && name}</span>
@@ -117,19 +138,21 @@ function showOctave(box: HTMLElement, midi: number): void {
   if (ends.length > 0) box.scrollLeft = (left + right - box.clientWidth) / 2
 }
 
-// The piano keyboard under the score, which writes notes in Notes mode: a key
-// writes its very pitch where a letter would write the nearest one. It has
-// the notes of the part's instrument and slides sideways to the others. The
-// keys of the note at the cursor are lit, or while the score plays, those
-// that sound.
+// The piano keyboard under the score. In Notes mode it writes notes: a key
+// writes its very pitch where a letter would write the nearest one. In every
+// other mode a key only sounds. It has the notes of the part's instrument and
+// slides sideways to the others. The keys of the selected notes are lit, or
+// while the score plays, those that sound.
 export function EntryPiano() {
   const score = useEditor((editor) => editor.score)
-  const head = useEditor((editor) => editor.selection?.head)
-  const measure = useEditor(({ selection, cursor, score: { measures } }) =>
-    Math.min(selection?.head.measure ?? cursor.measure, measures.length - 1),
+  const selection = useEditor((editor) => editor.selection)
+  const editing = useEditor((editor) => editor.mode)
+  const head = selection?.head
+  const measure = useEditor(measureOf)
+  const partIndex = useEditor(partAtSelection)
+  const staff = useEditor(
+    (editor) => editor.selection?.head.staff ?? editor.cursor.staff,
   )
-  const partIndex = useEditor((editor) => editor.cursor.part)
-  const staff = useEditor((editor) => editor.cursor.staff)
   const part = partAt(score, partIndex)
   const { fifths, mode } = measureMetaAt(score, measure).key
   const clef = useEditor(clefHere)
@@ -146,11 +169,18 @@ export function EntryPiano() {
   }, [lowest, highest, fifths, mode])
 
   const written = head ? eventAt(score, head).notes : []
-  const lit = (
-    sounding
-      ?.filter((group) => group.part === partIndex)
-      .flatMap(({ notes }) => notes) ?? written
-  ).map((note) => midiNumber(note))
+  const lit = useMemo(
+    () =>
+      (
+        sounding
+          ?.filter((group) => group.part === partIndex)
+          .flatMap(({ notes }) => notes) ??
+        selected({ score, selection, mode: editing })
+          .filter((ref) => ref.part === partIndex)
+          .flatMap((ref) => eventAt(score, ref).notes)
+      ).map((note) => midiNumber(note)),
+    [sounding, score, selection, editing, partIndex],
+  )
   const [lowestWritten] = written.map((note) => midiNumber(note))
 
   const box = useRef<HTMLDivElement>(null)

@@ -6325,6 +6325,51 @@ test('the piano keys are shown for a mouse when they are asked for, and a click 
   assert.deepEqual(errors, [])
 })
 
+test('the piano keys are shown in every mode, View too, light what is selected or sounds, and write a note only in Notes', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const piano = page.getByRole('group', { name: 'Piano keys' })
+  const button = page.getByRole('button', { name: /^Piano keys/ })
+  const key = (name: string) => piano.getByRole('button', { name, exact: true })
+  const lit = () =>
+    piano
+      .locator('[data-lit]')
+      .evaluateAll((keys) => keys.map((one) => one.getAttribute('aria-label')))
+  assert.equal(await button.getAttribute('aria-disabled'), null)
+  await button.click()
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  for (const pressed of ['Home', 'm']) await page.keyboard.press(pressed)
+  assert.deepEqual(await lit(), ['E4', 'F4', 'G4'])
+
+  // While the score plays, the left hand's chord is lit with the melody.
+  await page.keyboard.press('Space')
+  await piano.locator('[data-lit][data-midi="48"]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Play' }).waitFor()
+
+  // A key sounds and writes nothing while viewing, and in Normal. In Notes
+  // it writes over the note the cursor is on, the last that was selected.
+  await key('A4').click()
+  await page.keyboard.press('e')
+  await piano.waitFor()
+  await key('A4').click()
+  const melody = (score: Score) =>
+    firstVoice(score, 0)?.map(({ notes }) => notes.map((n) => n.step).join())
+  assert.deepEqual(melody(await savedScore(page, 'Ode to Joy')), [
+    ...['E', 'E', 'F', 'G'],
+  ])
+  await page.keyboard.press('n')
+  await key('A4').click()
+  assert.deepEqual(melody(await savedScore(page, 'Ode to Joy')), [
+    ...['E', 'E', 'F', 'A'],
+  ])
+  await page.keyboard.press('z')
+  await piano.waitFor()
+  await button.click()
+  assert.equal(await piano.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 // The middle of each notehead of the first line of Ode to Joy, from left to
 // right and top to bottom: the melody's, and the left hand's under them.
 function firstLine(page: Page) {

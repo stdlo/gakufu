@@ -2031,6 +2031,38 @@ for (const [width, height] of [
   })
 }
 
+test('on a phone the piano keys are asked for from the command list in any mode, and stay in Notes', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const keys = page.locator('.entry-piano button')
+  const ask = async () => {
+    await press(page, 'Commands')
+    await page
+      .getByRole('combobox', { name: 'Search commands' })
+      .fill('piano keys')
+    await page.getByRole('option', { name: 'Piano keys' }).tap()
+  }
+  await ask()
+  await keys.first().waitFor()
+  await page.locator('.entry-piano [data-midi="69"]').tap()
+  await press(page, 'Edit')
+  await keys.first().waitFor()
+  await ask()
+  assert.equal(await keys.count(), 0)
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    ...['E4 quarter', 'E4 quarter', 'F4 quarter', 'G4 quarter'],
+  ])
+
+  await press(page, 'Notes')
+  await keys.first().waitFor()
+  await ask()
+  await page
+    .getByText('In Notes a touch screen keeps the piano keys.')
+    .waitFor()
+  assert.notEqual(await keys.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test("a recorder's piano keys are its own notes, and a guitar's give way to its neck", async () => {
   const { page, errors } = await openApp()
   await press(page, 'New score')

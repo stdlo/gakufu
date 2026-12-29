@@ -159,8 +159,8 @@
     padding-top: var(--space-16);
   }
 
-  /* A finger has the piano keys without asking, and no letters besides. */
-  .bar:is(.top, .under) .for-mouse {
+  /* A finger has the piano keys in place of the letters. */
+  .bar.under .for-mouse {
     display: none;
   }
 
@@ -204,11 +204,17 @@
   }
 }
 
-/* Under the score, the neck at a finger's size takes half of the room for
-   most of its strings to be in sight. */
 @media screen and (pointer: coarse) and (max-width: 800px) {
+  /* Under the score, the neck at a finger's size takes half of the room for
+     most of its strings to be in sight. */
   .side:has(.for-fingers) {
     flex-basis: 50%;
+  }
+
+  /* The top bar is full of controls a finger wide, so the piano keys are
+     asked for from the command list. */
+  .bar.top > .piano-opener {
+    display: none;
   }
 }
 
@@ -241,35 +247,38 @@
     padding: 0 var(--space-4);
   }
 
-  /* The piano's keys take the width that the tools of Notes leave. */
-  .under-score:has(.entry-piano) {
+  /* In Notes the piano's keys take the width that its tools leave. In
+     another mode, whose tools fill the row, they stand over them. */
+  [data-mode='notes'] .under-score:has(.entry-piano) {
     display: flex;
     align-items: stretch;
     border-top: 1px solid var(--edge);
   }
 
-  .under-score .entry-piano {
+  [data-mode='notes'] .under-score .entry-piano {
     flex: 1;
     min-width: 0;
     border-top: none;
   }
 
-  .under-score:has(.entry-piano) .bar.under {
+  [data-mode='notes'] .under-score:has(.entry-piano) .bar.under {
     border: none;
   }
 
-  .under-score:has(.entry-piano) .keys:not(.for-mouse) {
+  [data-mode='notes'] .under-score:has(.entry-piano) .keys:not(.for-mouse) {
     display: grid;
     grid-template-columns: repeat(4, var(--control));
     gap: var(--space-2);
   }
 
   /* Copy, Cut, and Paste take no more of the width than two rows need. */
-  .under-score:has(.entry-piano) .keys:not(.for-mouse, :last-child) {
+  [data-mode='notes']
+    .under-score:has(.entry-piano)
+    .keys:not(.for-mouse, :last-child) {
     grid-template-columns: repeat(2, var(--control));
   }
 
-  .under-score:has(.entry-piano) .keys .tool {
+  [data-mode='notes'] .under-score:has(.entry-piano) .keys .tool {
     border-left: 1px solid var(--edge);
   }
 
