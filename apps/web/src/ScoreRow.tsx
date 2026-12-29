@@ -1,21 +1,15 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  setInstrument,
-  type Instrument,
-  type Score,
-} from '@gakufu/core'
+import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import { useState } from 'react'
 import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
-import { download, fileName, saveCopy } from './download.ts'
+import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import {
   INSTRUMENT_NAMES,
   INSTRUMENT_REFUSALS,
-  INSTRUMENTS,
   rangeNotice,
 } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
+import { scoreActions } from './scoreActions.ts'
 
 const GONE = 'It is no longer in the library.'
 
@@ -82,43 +76,22 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
-  const [only, ...others] = score.parts
   const items: MenuItem[] = [
-    // A score of several parts is changed part by part, in the editor.
-    ...(only && others.length === 0
-      ? INSTRUMENTS.filter((name) => name !== only.instrument).map(
-          (instrument) => ({
-            label: `Change to ${instrument}`,
-            run: () => run(() => changeTo(instrument)),
-          }),
-        )
-      : []),
-    {
-      label: 'Save a copy',
-      run: () => run(() => saveCopy(score)),
-    },
-    {
-      label: 'Export MusicXML',
-      run: () =>
-        run(() =>
-          download(
-            `${fileName(title)}.musicxml`,
-            exportMusicXml(score),
-            'application/xml',
-          ),
-        ),
-    },
-    {
-      label: 'Export MIDI',
-      run: () =>
-        run(() =>
-          download(`${fileName(title)}.mid`, exportMidi(score), 'audio/midi'),
-        ),
-    },
-    {
-      label: 'Export PDF',
-      run: () => printWhenOpen(id),
-    },
+    ...scoreActions(score).map((action) => {
+      const { label } = action
+      switch (action.does) {
+        case 'saveCopy':
+          return { label, run: () => run(() => saveCopy(score)) }
+        case 'exportMusicXml':
+          return { label, run: () => run(() => saveMusicXml(score)) }
+        case 'exportMidi':
+          return { label, run: () => run(() => saveMidi(score)) }
+        case 'exportPdf':
+          return { label, run: () => printWhenOpen(id) }
+        case 'changeTo':
+          return { label, run: () => run(() => changeTo(action.instrument)) }
+      }
+    }),
     {
       label: 'Delete',
       run: () =>

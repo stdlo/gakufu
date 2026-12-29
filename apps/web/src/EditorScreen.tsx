@@ -1,14 +1,8 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  measureNumbers,
-  passUnsure,
-  type ImportReport,
-} from '@gakufu/core'
+import { measureNumbers, passUnsure, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
-import { download, fileName, saveCopy } from './download.ts'
+import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import { SidePanel } from './SidePanel.tsx'
@@ -187,18 +181,8 @@ export function EditorScreen(props: {
     },
     toggleSource: toggleSourceShown,
     detachSource: () => void detachSource(),
-    exportMusicXml: () => {
-      const { score } = getEditor()
-      download(
-        `${fileName(score.title)}.musicxml`,
-        exportMusicXml(score),
-        'application/xml',
-      )
-    },
-    exportMidi: () => {
-      const { score } = getEditor()
-      download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
-    },
+    exportMusicXml: () => saveMusicXml(getEditor().score),
+    exportMidi: () => saveMidi(getEditor().score),
     saveCopy: () => saveCopy(getEditor().score),
     closeScore: () => {
       location.hash = '#/'
