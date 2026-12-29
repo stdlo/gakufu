@@ -799,7 +799,9 @@ test('an appearance option is applied at once and kept after a reload', async ()
 // Every look, ground, paper, and colour the app can wear, each with what
 // is under its line: a pair of colours that are too close to read, or two
 // modes whose colours are too close to tell apart. The colours are those
-// the stylesheets give, worked out by the browser.
+// the stylesheets give, worked out by the browser. The score's sheet is
+// dressed for itself, so a mode's cursor is measured there, on a sheet
+// dressed as the app is and, in a dark app, on one left light.
 function tooClose(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     // Each pair: what it is, the foreground, the ground, with what a
@@ -874,7 +876,10 @@ function tooClose(page: Page): Promise<string[]> {
     const root = document.documentElement
     const editor = document.querySelector<HTMLElement>('.editor')
     if (!editor) throw new Error('No score is open')
+    const sheet = editor.querySelector<HTMLElement>('.page')
+    if (!sheet) throw new Error('The score has no sheet')
     const probe = editor.appendChild(document.createElement('div'))
+    const onSheet = sheet.appendChild(document.createElement('div'))
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const context = canvas.getContext('2d', { willReadFrequently: true })
@@ -882,10 +887,10 @@ function tooClose(page: Page): Promise<string[]> {
     type Colour = [number, number, number, number]
     // A colour as the browser works it out: red, green, blue, and how
     // much of it there is.
-    const colour = (variable: string): Colour => {
-      probe.style.color = `var(${variable})`
+    const colour = (variable: string, at = probe): Colour => {
+      at.style.color = `var(${variable})`
       context.clearRect(0, 0, 1, 1)
-      context.fillStyle = getComputedStyle(probe).color
+      context.fillStyle = getComputedStyle(at).color
       context.fillRect(0, 0, 1, 1)
       const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(
         0,
@@ -950,6 +955,9 @@ function tooClose(page: Page): Promise<string[]> {
             root.toggleAttribute('data-dark', dark)
             root.dataset.paper = paper
             root.dataset.accent = accent
+            sheet.dataset.look = look
+            sheet.dataset.paper = paper
+            sheet.dataset.accent = accent
             const worn = `${look}, ${dark ? 'dark' : 'light'}, ${paper}, ${accent}`
             for (const [name, over, under, least, looks] of pairs) {
               if (looks && !looks.includes(look)) continue
@@ -970,11 +978,21 @@ function tooClose(page: Page): Promise<string[]> {
               editor.dataset.mode = mode
               const block = colour('--mode')
               const word = ratio(colour('--on-accent'), block)
-              const cursor = ratio(block, colour('--paper'))
               if (word < 4.5)
                 found.push(`${worn}: ${mode}’s word is ${word.toFixed(2)}`)
-              if (cursor < 3)
-                found.push(`${worn}: ${mode}’s cursor is ${cursor.toFixed(2)}`)
+              for (const darkSheet of dark ? [true, false] : [false]) {
+                sheet.toggleAttribute('data-dark', darkSheet)
+                const cursor = ratio(
+                  colour('--mode', onSheet),
+                  colour('--paper', onSheet),
+                )
+                if (cursor < 3) {
+                  const where = darkSheet === dark ? '' : ' on a light score'
+                  found.push(
+                    `${worn}: ${mode}’s cursor${where} is ${cursor.toFixed(2)}`,
+                  )
+                }
+              }
               return { mode, block }
             })
             for (const [index, one] of modes.entries()) {
@@ -1663,6 +1681,117 @@ test('a theme chosen against the system’s stays when the system’s scheme cha
   await context.close()
 })
 
+// The score's sheet and the desk it lies on, as the browser draws them: the
+// drawn music is turned over on a dark sheet, and the line that follows the
+// sound has the colour.
+function sheetShown(page: Page) {
+  return page.evaluate(() => {
+    const styleOf = (selector: string) => {
+      const element = document.querySelector(selector)
+      if (!element) throw new Error(`The page has no ${selector}`)
+      return getComputedStyle(element)
+    }
+    return {
+      desk: styleOf('body').backgroundColor,
+      paper: styleOf('.page').backgroundColor,
+      title: styleOf('.heading h2').color,
+      music: styleOf('.systems svg').filter,
+      playhead: styleOf('.playhead').borderLeftColor,
+    }
+  })
+}
+
+test('a dark theme leaves the score on its light paper where Options says so, with the app dark around it, and the choice is kept', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.deepEqual(await sheetShown(page), {
+    desk: 'rgb(9, 9, 9)',
+    paper: 'rgb(22, 21, 20)',
+    title: 'rgb(235, 232, 225)',
+    music: 'invert(1) hue-rotate(180deg)',
+    playhead: 'rgb(229, 98, 61)',
+  })
+  const choice = page.getByRole('group', { name: 'Score when dark' })
+  assert.equal(await choice.getByLabel('As the app').isChecked(), true)
+  await choice.getByLabel('On its paper').check()
+  const light = {
+    desk: 'rgb(9, 9, 9)',
+    paper: 'rgb(246, 244, 238)',
+    title: 'rgb(21, 21, 20)',
+    music: 'none',
+    playhead: 'rgb(168, 58, 34)',
+  }
+  assert.deepEqual(await sheetShown(page), light)
+  // The paper chosen is the score's, and its picture shows it.
+  await page.getByRole('radio', { name: 'Cream' }).check()
+  const cream = { ...light, paper: 'rgb(241, 230, 204)' }
+  assert.deepEqual(await sheetShown(page), cream)
+  assert.equal(
+    await page
+      .locator('[data-setting=paper] input:checked ~ .sheet-of')
+      .evaluate((sheet) => getComputedStyle(sheet).backgroundColor),
+    'rgb(241, 230, 204)',
+  )
+  // A light theme has nothing to leave light.
+  await page.getByRole('radio', { name: 'Light', exact: true }).check()
+  assert.equal(await choice.count(), 0)
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(await sheetShown(page), cream)
+  assert.deepEqual(errors, [])
+})
+
+test('a score left light is on the look’s own light paper in every look with a dark page, under a dark system, forced colours, and in print', async () => {
+  const sheets = {
+    label: {
+      desk: 'rgb(9, 9, 9)',
+      paper: 'rgb(241, 230, 204)',
+      title: 'rgb(21, 21, 20)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+    plain: {
+      desk: 'rgb(16, 17, 19)',
+      paper: 'rgb(251, 245, 230)',
+      title: 'rgb(27, 27, 26)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+    treatise: {
+      desk: 'rgb(20, 18, 13)',
+      paper: 'rgb(244, 237, 218)',
+      title: 'rgb(17, 17, 16)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+  }
+  for (const [look, sheet] of Object.entries(sheets)) {
+    for (const forcedColors of ['none', 'active'] as const) {
+      // The theme is the system's, which is dark.
+      const { page, errors } = await openWith(
+        { look, darkScore: 'light', paper: 'cream' },
+        { colorScheme: 'dark', forcedColors },
+      )
+      await openSample(page, 'Ode to Joy')
+      const shown = await sheetShown(page)
+      // With forced colours the ground around the sheet is the browser's.
+      assert.deepEqual(
+        forcedColors === 'active' ? { ...shown, desk: sheet.desk } : shown,
+        sheet,
+        `${look}, forced colours ${forcedColors}`,
+      )
+      await page.emulateMedia({ media: 'print' })
+      assert.equal((await sheetShown(page)).paper, 'rgb(255, 255, 255)', look)
+      assert.deepEqual(errors, [])
+      await page.context().close()
+    }
+  }
+})
+
 test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -1759,6 +1888,7 @@ test('the menu of an open score offers what its menu in the library does, but De
   assert.deepEqual(await options.locator('legend').allTextContents(), [
     'Look',
     'Light or dark',
+    'Score when dark',
     'Colour',
     'Paper',
     'Music size',

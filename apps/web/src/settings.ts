@@ -16,6 +16,9 @@ export const CHOICES = {
   // register, with less on the page.
   riso: ['full', 'simple'],
   theme: ['system', 'light', 'dark'],
+  // What a dark theme does with the score: turns it dark too, or leaves it
+  // on its light paper, with the app dark around it.
+  darkScore: ['dark', 'light'],
   // In the order of the colour wheel.
   accent: ['vermilion', 'amber', 'teal', 'blue', 'violet', 'rose'],
   paper: ['white', 'cream', 'grey'],
@@ -54,6 +57,7 @@ const DEFAULTS: Settings = {
   look: FALLBACK,
   riso: 'full',
   theme: 'system',
+  darkScore: 'dark',
   accent: 'vermilion',
   paper: 'white',
   scoreSize: 'medium',
@@ -96,6 +100,7 @@ function validated(stored: Record<string, unknown>): Settings {
     look: pick(CHOICES.look, stored.look, DEFAULTS.look),
     riso: pick(CHOICES.riso, stored.riso, DEFAULTS.riso),
     theme: pick(CHOICES.theme, stored.theme, DEFAULTS.theme),
+    darkScore: pick(CHOICES.darkScore, stored.darkScore, DEFAULTS.darkScore),
     accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
     paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
     scoreSize: pick(CHOICES.scoreSize, stored.scoreSize, DEFAULTS.scoreSize),
@@ -140,6 +145,9 @@ let isKept = true
 // The look that was to be worn and could not be fetched, if any.
 let unfetched: LookName | undefined
 
+// The look the page wears: the one chosen, once it is fetched.
+let wearing: LookName | undefined
+
 // Whether the page is dark: as chosen, or as the system is. A look with a
 // ground of its own has that one.
 function isDark({ look, theme }: Settings): boolean {
@@ -157,6 +165,7 @@ function dress(look: LookName): void {
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.toggleAttribute('data-dark', dark)
   root.dataset.look = look
+  wearing = look
   // How it is printed is Riso's alone.
   if (look === 'riso') root.dataset.riso = current.riso
   else delete root.dataset.riso
@@ -197,9 +206,7 @@ async function apply(): Promise<void> {
   // Another may have been chosen meanwhile.
   if (current.look !== look) return
   if (worn) dress(worn)
-  const missing = worn === look ? undefined : look
-  if (missing === unfetched) return
-  unfetched = missing
+  unfetched = worn === look ? undefined : look
   for (const listener of listeners) listener()
 }
 
@@ -262,6 +269,14 @@ export function dressedAs(settings: Settings): Record<
   }
 }
 
+// The settings the score is drawn with: the app's, but light where a dark
+// theme is to leave the score on its paper.
+export function ofTheScore(settings: Settings): Settings {
+  return settings.darkScore === 'light'
+    ? { ...settings, theme: 'light' }
+    : settings
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -275,4 +290,13 @@ export function useSettings(): Settings {
 // another.
 export function useUnfetchedLook(): LookName | undefined {
   return useSyncExternalStore(subscribe, () => unfetched)
+}
+
+// The attributes that dress the score's sheet of paper, in the look the
+// page wears. The sheet is dressed for itself, so that it can be light on a
+// dark page.
+export function useScoreDress(): Partial<ReturnType<typeof dressedAs>> {
+  const settings = useSettings()
+  const look = useSyncExternalStore(subscribe, () => wearing)
+  return look ? dressedAs(ofTheScore({ ...settings, look })) : {}
 }

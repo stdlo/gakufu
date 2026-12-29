@@ -150,47 +150,57 @@
    turned colour is a little darker than the accent, since white letters
    on a green as light as a blue are too faint to read; on a dark page
    it is as light. A browser that cannot turn a colour shows them all in
-   the accent, and the word still says the mode. */
-.editor {
+   the accent, and the word still says the mode. The score's sheet makes
+   them again from its own colours, which are light ones where a dark theme
+   leaves the score on its paper. */
+.editor,
+.page {
   --mode: var(--accent);
   --mode-soft: color-mix(in srgb, var(--mode) 16%, transparent);
   --turned-lightness: 0.88;
 }
 
-:root[data-dark] .editor {
+:root[data-dark] .editor,
+.page[data-dark] {
   --turned-lightness: 1;
 }
 
-.editor[data-mode='view'] {
+.editor[data-mode='view'],
+.editor[data-mode='view'] .page {
   --mode: var(--soft);
 }
 
 @supports (color: oklch(from red l c h)) {
-  .editor[data-mode='notes'] {
+  .editor[data-mode='notes'],
+  .editor[data-mode='notes'] .page {
     --mode: oklch(
       from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 120)
     );
   }
 
-  .editor[data-mode='fingers'] {
+  .editor[data-mode='fingers'],
+  .editor[data-mode='fingers'] .page {
     --mode: oklch(
       from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 240)
     );
   }
 
-  .editor[data-mode='lyrics'] {
+  .editor[data-mode='lyrics'],
+  .editor[data-mode='lyrics'] .page {
     --mode: oklch(
       from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 300)
     );
   }
 
-  .editor[data-mode='chords'] {
+  .editor[data-mode='chords'],
+  .editor[data-mode='chords'] .page {
     --mode: oklch(
       from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 60)
     );
   }
 
-  .editor[data-mode='measures'] {
+  .editor[data-mode='measures'],
+  .editor[data-mode='measures'] .page {
     --mode: oklch(
       from var(--accent) calc(l * var(--turned-lightness)) c calc(h + 180)
     );

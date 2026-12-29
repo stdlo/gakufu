@@ -6,7 +6,7 @@ import { drawOverlay, place } from './overlay.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
-import { SCORE_SCALE, useSettings } from './settings.ts'
+import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Check } from './toCheck.ts'
@@ -37,6 +37,7 @@ export function ScoreSurface(props: {
   const view = useRef<ScoreView>(undefined)
   const [width, setWidth] = useState(0)
   const settings = useSettings()
+  const dress = useScoreDress()
   const look = useMemo(
     (): Look => ({
       scale: SCORE_SCALE[settings.scoreSize],
@@ -124,7 +125,7 @@ export function ScoreSurface(props: {
 
   return (
     <div className="sheet" ref={sheet}>
-      <div className="page">
+      <div className="page" {...dress}>
         <header className="heading">
           <h2>{title}</h2>
           {composer && <p>{composer}</p>}

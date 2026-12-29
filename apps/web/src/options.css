@@ -215,6 +215,16 @@
   border-radius: var(--round-small);
 }
 
+/* What a dark theme does with the score: its sheet, dark or light, on the
+   dark desk. */
+.desk-of {
+  display: grid;
+  width: 100%;
+  padding: var(--space-6) var(--space-12);
+  background: var(--desk);
+  border-radius: var(--round-small);
+}
+
 /* The size of the music: the same measure at each size, standing on one
    line. */
 [data-setting='scoreSize'] .pictures {

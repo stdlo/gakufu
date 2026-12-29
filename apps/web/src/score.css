@@ -22,17 +22,27 @@
 
 /* The score is a sheet of paper on a desk. The room under it lets its end be
    scrolled up the screen. It is the page's own, since padding of the desk
-   would keep that from being less high beside a panel. */
+   would keep that from being less high beside a panel. The sheet is dressed
+   for itself, as a picture in Options is, since a dark theme may leave it
+   light: its ink is its own, and so are the colours of what is laid over the
+   music. */
 .page {
   max-width: 1100px;
   margin: 0 auto 40dvh;
   padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px)
     calc(2 * var(--space-24));
   background: var(--paper);
+  color: var(--ink);
   border-radius: var(--round-small);
   box-shadow:
     0 1px 2px var(--shadow-near),
     0 8px 24px var(--shadow-far);
+}
+
+/* What the browser draws on a light sheet, as the caret of a lyric, is for a
+   light ground whatever the page around it is. */
+.page:not([data-dark]) {
+  color-scheme: light;
 }
 
 .heading {
@@ -72,8 +82,8 @@
   display: block;
 }
 
-/* VexFlow draws in black: on a dark page the drawing is turned over. */
-:root[data-dark] .systems svg {
+/* VexFlow draws in black: on a dark sheet the drawing is turned over. */
+.page[data-dark] .systems svg {
   filter: invert(1) hue-rotate(180deg);
 }
 
@@ -132,10 +142,10 @@
   fill: var(--mode);
 }
 
-/* A dark page turns the drawing over, so what is coloured in it is
+/* A dark sheet turns the drawing over, so what is coloured in it is
    turned over once more to come out as it was meant. */
-:root[data-dark]
-  .editor[data-mode='fingers']
+.editor[data-mode='fingers']
+  .page[data-dark]
   .systems
   :is(.vf-finger, .vf-pluck, .vf-fretting-finger) {
   filter: invert(1) hue-rotate(180deg);

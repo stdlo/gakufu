@@ -10,6 +10,7 @@ import {
   CHOICES,
   chooseSetting,
   dressedAs,
+  ofTheScore,
   SCORE_SCALE,
   useSettings,
   type Settings,
@@ -19,6 +20,11 @@ const THEME_NAMES: Record<Settings['theme'], string> = {
   system: 'As the system',
   light: 'Light',
   dark: 'Dark',
+}
+
+const DARK_SCORE_NAMES: Record<Settings['darkScore'], string> = {
+  dark: 'As the app',
+  light: 'On its paper',
 }
 
 const ACCENT_NAMES: Record<Settings['accent'], string> = {
@@ -71,7 +77,14 @@ const TRIED = [
   },
 ] as const
 
-type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize' | 'density'
+type Pictured =
+  | 'look'
+  | 'theme'
+  | 'darkScore'
+  | 'accent'
+  | 'paper'
+  | 'scoreSize'
+  | 'density'
 
 // One setting: its name, and a picture of each of its choices to pick
 // from. A choice's name comes before its picture, for a screen reader,
@@ -178,25 +191,51 @@ function Choices() {
         </label>
       )}
       {LOOKS[settings.look].ground === 'either' && (
-        <Pictures
-          setting="theme"
-          choices={CHOICES.theme}
-          chosen={settings.theme}
-          label="Light or dark"
-          names={THEME_NAMES}
-          picture={(theme) =>
-            theme === 'system' ? (
-              <span className="ground both">
-                <span {...dressedAs({ ...settings, theme: 'light' })} />
-                <span {...dressedAs({ ...settings, theme: 'dark' })} />
-              </span>
-            ) : (
-              <span className="ground">
-                <span {...dressedAs({ ...settings, theme })} />
-              </span>
-            )
-          }
-        />
+        <div className="pair">
+          <Pictures
+            setting="theme"
+            choices={CHOICES.theme}
+            chosen={settings.theme}
+            label="Light or dark"
+            names={THEME_NAMES}
+            picture={(theme) =>
+              theme === 'system' ? (
+                <span className="ground both">
+                  <span {...dressedAs({ ...settings, theme: 'light' })} />
+                  <span {...dressedAs({ ...settings, theme: 'dark' })} />
+                </span>
+              ) : (
+                <span className="ground">
+                  <span {...dressedAs({ ...settings, theme })} />
+                </span>
+              )
+            }
+          />
+          {settings.theme !== 'light' && (
+            <Pictures
+              setting="darkScore"
+              choices={CHOICES.darkScore}
+              chosen={settings.darkScore}
+              label="Score when dark"
+              names={DARK_SCORE_NAMES}
+              picture={(darkScore) => (
+                <span
+                  className="desk-of"
+                  {...dressedAs({ ...settings, theme: 'dark' })}
+                >
+                  <span
+                    className="sheet-of"
+                    {...dressedAs(
+                      ofTheScore({ ...settings, theme: 'dark', darkScore }),
+                    )}
+                  >
+                    <Measure />
+                  </span>
+                </span>
+              )}
+            />
+          )}
+        </div>
       )}
       <Pictures
         setting="accent"
@@ -216,7 +255,10 @@ function Choices() {
           label="Paper"
           names={PAPER_NAMES}
           picture={(paper) => (
-            <span className="sheet-of" {...dressedAs({ ...settings, paper })}>
+            <span
+              className="sheet-of"
+              {...dressedAs(ofTheScore({ ...settings, paper }))}
+            >
               <Measure />
             </span>
           )}

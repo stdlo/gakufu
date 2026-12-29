@@ -19,8 +19,10 @@
   }
 
   /* Paper is white and ink black, whatever the screen's theme and look:
-     the selectors are doubled to win over a look's own colours. */
-  :root:root:root {
+     the selectors are doubled to win over a look's own colours, on the page
+     and on the score's sheet, which is dressed for itself. */
+  :root:root:root,
+  :root:root:root .page {
     color-scheme: light !important;
     --paper: #fff;
     --ink: #000;
