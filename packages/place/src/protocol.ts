@@ -1,0 +1,13 @@
+// What a place itself needs of the protocol: its words, and how a request
+// is signed and checked. Nothing here reads a score.
+
+export {
+  MOST_CHANGES,
+  PROTOCOL,
+  type Change,
+  type Changes,
+  type Description,
+  type Limits,
+  type Refused,
+} from './contract.ts'
+export { authorization, SIGNED_FOR, signerOf } from './signing.ts'

@@ -263,6 +263,12 @@ importers:
         specifier: ^0.8.4
         version: 0.8.4
 
+  packages/place:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/playback:
     dependencies:
       '@gakufu/core':

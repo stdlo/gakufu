@@ -1,0 +1,16 @@
+{
+  "name": "@gakufu/place",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*"
+  }
+}
