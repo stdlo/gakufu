@@ -4,6 +4,7 @@ import {
   previousEvent,
   setChordSymbol,
   setLyric,
+  sungNeighbour,
   type EventRef,
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
@@ -13,11 +14,13 @@ import { apply, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { setOpenBox } from './textBox.ts'
+import { changeVerse, moveVerse, openVerseText } from './verseText.ts'
 
 type TextKind = 'lyrics' | 'chords'
 
-// The next or previous event that has notes, which is where a syllable
-// or a chord symbol goes.
+// The next or previous event that has notes, which is where a chord symbol
+// goes.
 function soundingNeighbour(
   editor: Editor,
   from: EventRef,
@@ -33,16 +36,16 @@ function soundingNeighbour(
 
 // A small box under a note for its lyric, or over it for its chord
 // symbol. What it does at a key is in the table of commands: Space or a
-// hyphen moves on to the next note, as words are typed under a melody,
-// but is typed where the lyric has several words already, and Down and Up
-// change verse. What was typed is kept however the box
-// is left.
+// hyphen moves on to the next note that starts a sound, as words are typed
+// under a melody, but is typed where the lyric has several words already,
+// and Down and Up change verse. What a note has already is selected, so
+// that typing puts new text in its place. What was typed is kept however
+// the box is left.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
   box: Box
   verse: number
-  onVerse: (verse: number) => void
   onDone: () => void
 }) {
   const { verse } = props
@@ -70,8 +73,11 @@ export function TextEntry(props: {
 
   function save(text: string, go: 1 | -1 | 0) {
     settled.current = true
-    const to =
-      go === 0 ? undefined : soundingNeighbour(getEditor(), props.at, go)
+    const neighbour = () =>
+      lyrics
+        ? sungNeighbour(getEditor().score, props.at, go || 1)
+        : soundingNeighbour(getEditor(), props.at, go || 1)
+    const to = go === 0 ? undefined : neighbour()
     // Text left as it was is not a change to undo.
     if (text.trim() === existing) {
       if (to) update((editor) => select(editor, to))
@@ -115,18 +121,38 @@ export function TextEntry(props: {
     previous: (input) => save(input.value, -1),
     hyphen: (input) => save(`${input.value}-`, 1),
     back: () => save('', -1),
-    verseDown: (input) => changeVerse(input, 1),
-    verseUp: (input) => changeVerse(input, -1),
+    verseDown: (input) => toVerse(input, 1),
+    verseUp: (input) => toVerse(input, -1),
+    later: (input) => inVerse(input, (editor) => moveVerse(editor, 1)),
+    earlier: (input) => inVerse(input, (editor) => moveVerse(editor, -1)),
+    asText: (input) => inVerse(input, openVerseText),
     keep: (input) => {
       save(input.value, 0)
       props.onDone()
     },
   }
 
-  function changeVerse(input: HTMLInputElement, by: 1 | -1) {
+  // Keeps what is typed, then changes the verse it is part of.
+  function inVerse(
+    input: HTMLInputElement,
+    change: (editor: Editor) => Editor,
+  ) {
     save(input.value, 0)
-    props.onVerse(Math.max(1, verse + by))
+    update(change)
   }
+
+  function toVerse(input: HTMLInputElement, by: 1 | -1) {
+    inVerse(input, (editor) => changeVerse(editor, by))
+  }
+
+  // A button of the bar, or the command list, asks the box for what one
+  // of its keys does.
+  useEffect(() => {
+    setOpenBox((action) => {
+      if (input.current) actions[action](input.current)
+    })
+    return () => setOpenBox(undefined)
+  })
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget
@@ -155,6 +181,7 @@ export function TextEntry(props: {
       enterKeyHint="done"
       onKeyDown={onKeyDown}
       onInput={onInput}
+      onFocus={(event) => event.currentTarget.select()}
       // The mode stays: only its key or its button leaves it.
       onBlur={(event) => {
         if (!settled.current) save(event.currentTarget.value, 0)

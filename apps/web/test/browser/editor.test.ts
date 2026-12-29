@@ -10,7 +10,9 @@ import {
   scoreFromFile,
   scoreToFile,
   writeTake,
+  type Event,
   type Score,
+  type Step,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { clipboardPermissions, engine, launch } from '@gakufu/test-browser'
@@ -2247,6 +2249,232 @@ test('a word undone from the button is undone in the lyric box too', async () =>
   assert.deepEqual(errors, [])
 })
 
+// A tune in 3/4 to put words under: G, then A and B under a slur; A, G,
+// and a G tied over the barline; the note it is tied to, a rest, and E; a
+// long D. Eight of its notes start a sound.
+function tuneToSing(): Score {
+  const note = (step: Step, more: Partial<Event> = {}): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step, alter: 0, octave: 4 }],
+    ...more,
+  })
+  const tied = note('G')
+  const measures: Event[][] = [
+    [note('G'), note('A', { slurStart: true }), note('B', { slurEnd: true })],
+    [
+      note('A'),
+      note('G'),
+      { ...tied, notes: tied.notes.map((g) => ({ ...g, tieToNext: true })) },
+    ],
+    [note('G'), { ...note('G'), notes: [] }, note('E')],
+    [{ ...note('D'), duration: { base: 'half', dots: 1 } }],
+  ]
+  const score = newScore({
+    id: 'sung',
+    title: 'Sung',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 3, beatType: 4 },
+    measures: measures.length,
+  })
+  return {
+    ...score,
+    parts: score.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        measures: staff.measures.map((measure, index) => ({
+          ...measure,
+          voices: [{ events: measures[index] ?? [] }],
+        })),
+      })),
+    })),
+  }
+}
+
+async function openTuneToSing(page: Page): Promise<void> {
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sung.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(tuneToSing())),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+}
+
+// The first voice's words in a verse, a measure at a time: 'ly,' is a
+// syllable, 'Ho-' one whose word goes on, and '.' a note or rest with none.
+async function wordsSaved(page: Page, verse = 1): Promise<string> {
+  const score = await savedScore(page, 'Sung')
+  return (score.parts[0]?.staves[0]?.measures ?? [])
+    .map(({ voices }) =>
+      (voices[0]?.events ?? [])
+        .map(({ lyrics }) => {
+          const lyric = lyrics?.find((found) => found.verse === verse)
+          return lyric ? lyric.text + (lyric.hyphenAfter ? '-' : '') : '.'
+        })
+        .join(' '),
+    )
+    .join(' | ')
+}
+
+const NO_WORDS = '. . . | . . . | . . . | .'
+
+function versesBox(page: Page) {
+  return page.getByRole('textbox', { name: 'Words of the verses' })
+}
+
+// Puts the caret right after these words of the verses' text, as a click
+// there does.
+async function clickAfter(page: Page, words: string): Promise<void> {
+  await versesBox(page).evaluate((box: HTMLTextAreaElement, wanted) => {
+    const at = box.value.indexOf(wanted) + wanted.length
+    box.setSelectionRange(at, at)
+    box.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }, words)
+}
+
+test('two verses pasted as text are split and held along the slurs by a button each, drawn before they are kept, and kept as one change', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.keyboard.press('Shift+W')
+  await page.keyboard.insertText(
+    'Holy, holy are you, Lord\n\nGlory, glory to your name',
+  )
+  const fit = page.locator('.verse-text output')
+  assert.equal(
+    await fit.textContent(),
+    'Verse 1 stops 3 notes before the last. ' +
+      'Verse 2 stops 3 notes before the last.',
+  )
+  await page.getByRole('button', { name: 'Split words' }).click()
+  await page.getByRole('button', { name: 'Hold along slurs' }).click()
+  assert.equal(
+    await versesBox(page).inputValue(),
+    'Ho-ly,_ ho-ly are you, Lord\n\nGlo-ry,_ glo-ry to your name',
+  )
+  assert.equal(
+    await fit.textContent(),
+    'Verse 1 fills all 8 notes. Verse 2 fills all 8 notes.',
+  )
+  const drawn = await page.locator('.systems text').allTextContents()
+  assert.deepEqual(
+    drawn.filter((text) => /^[A-Za-z,]+$/.test(text)).toSorted(),
+    [
+      ...['Glo', 'Ho', 'Lord', 'are', 'glo', 'ho', 'ly', 'ly,'],
+      ...['name', 'ry', 'ry,', 'to', 'you,', 'your'],
+    ],
+  )
+  assert.equal(await wordsSaved(page), NO_WORDS)
+
+  await page.keyboard.press('Control+Enter')
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(
+    await wordsSaved(page, 1),
+    'Ho- ly, . | ho- ly are | . . you, | Lord',
+  )
+  assert.equal(
+    await wordsSaved(page, 2),
+    'Glo- ry, . | glo- ry to | . . your | name',
+  )
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('u')
+  assert.equal(await wordsSaved(page, 1), NO_WORDS)
+  assert.equal(await wordsSaved(page, 2), NO_WORDS)
+  assert.deepEqual(errors, [])
+})
+
+test('a mistake in the middle of a verse is mended in its text, where the caret’s note is the selected one, and Escape leaves the words as they were', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.keyboard.press('Shift+W')
+  await page.keyboard.type('Ho-ly, ho-ly are you, Lord')
+  await page.keyboard.press('Control+Enter')
+  const early = 'Ho- ly, ho- | ly are you, | . . Lord | .'
+  assert.equal(await wordsSaved(page), early)
+
+  // From the note box, Shift+Enter opens the same text.
+  await page.keyboard.press('Shift+Enter')
+  assert.equal(await versesBox(page).inputValue(), 'Ho-ly, ho-ly are you, Lord')
+  await clickAfter(page, 'Ho-ly,')
+  assert.equal(
+    await page.locator('.status .place').textContent(),
+    'Measure 1 of 4',
+  )
+  await page.keyboard.type('_')
+  assert.equal(
+    await page.locator('.verse-text output').textContent(),
+    'Verse 1 fills all 8 notes.',
+  )
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(await wordsSaved(page), early)
+
+  await page.keyboard.press('Shift+Enter')
+  await clickAfter(page, 'Ho-ly,')
+  await page.keyboard.type('_')
+  await page.getByRole('button', { name: 'Keep' }).click()
+  assert.equal(
+    await wordsSaved(page),
+    'Ho- ly, . | ho- ly are | . . you, | Lord',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('Alt with an arrow moves a verse’s words, from the note on, a note later or earlier, and says why when it cannot', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.keyboard.press('Shift+W')
+  await page.keyboard.type('Ho-ly, ho-ly are you')
+  await page.keyboard.press('Control+Enter')
+  await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), 'ho-')
+
+  await page.keyboard.press('Alt+ArrowRight')
+  assert.equal(await box.inputValue(), '')
+  assert.equal(await wordsSaved(page), 'Ho- ly, . | ho- ly are | . . you | .')
+  await page.keyboard.press('Alt+ArrowLeft')
+  assert.equal(await box.inputValue(), 'ho-')
+  assert.equal(await wordsSaved(page), 'Ho- ly, ho- | ly are you | . . . | .')
+  await page.keyboard.press('Alt+ArrowLeft')
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'The note before has a word, or there is none, so the words cannot move earlier.',
+  )
+  assert.equal(await wordsSaved(page), 'Ho- ly, ho- | ly are you | . . . | .')
+  // A key of the box is done from the command list too.
+  await page.getByRole('button', { name: 'Commands' }).click()
+  await page.keyboard.type('Next verse')
+  await page.keyboard.press('Enter')
+  await page.getByRole('textbox', { name: 'Lyric, verse 2' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('in a lyric box Space passes a note tied from the one before, typing takes the place of the word a note has, and Down at a new verse starts under the first word', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.locator('.systems .vf-notehead').nth(5).click({ force: true })
+  await page.keyboard.press('w')
+  await page.keyboard.type('long ago')
+  await page.keyboard.press('Enter')
+  assert.equal(await wordsSaved(page), '. . . | . . long | . . ago | .')
+
+  await page.keyboard.press('w')
+  await page.keyboard.type('now')
+  await page.keyboard.press('ArrowDown')
+  const second = page.getByRole('textbox', { name: 'Lyric, verse 2' })
+  assert.equal(await second.inputValue(), '')
+  assert.equal(
+    await page.locator('.status .place').textContent(),
+    'Measure 2 of 4',
+  )
+  await page.keyboard.type('far')
+  await page.keyboard.press('Enter')
+  assert.equal(await wordsSaved(page, 1), '. . . | . . long | . . now | .')
+  assert.equal(await wordsSaved(page, 2), '. . . | . . far | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
 test('Escape does one thing: it leaves the look-up box, or closes an open menu, and the mode stays', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -3820,6 +4048,36 @@ test('where a note has several words, a space and a hyphen are typed, and Tab go
   assert.deepEqual(firstVoice(score, 0)?.[0]?.lyrics, [
     { verse: 1, text: 'Amazing grace, how ve-ry' },
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('the words of a chord sheet open as text, those of one strum joined, and another command keeps what was typed there', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  await page.keyboard.press('Shift+W')
+  assert.equal(
+    await versesBox(page).inputValue(),
+    'Amazing~grace,~how sweet~the sound',
+  )
+  assert.equal(
+    await page.locator('.verse-text output').textContent(),
+    'Verse 1 stops 1 note before the last.',
+  )
+  await clickAfter(page, 'how')
+  await page.keyboard.type('~very')
+  await page.getByRole('button', { name: 'Normal', exact: true }).click()
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  const score = await savedScore(page, 'Amazing Grace')
+  assert.deepEqual(
+    [0, 1, 2].map(
+      (measure) => firstVoice(score, measure)?.[0]?.lyrics?.[0]?.text,
+    ),
+    ['Amazing grace, how very', 'sweet the', 'sound'],
+  )
   assert.deepEqual(errors, [])
 })
 

@@ -18,7 +18,10 @@ const REPEAT_SIGNS = '\uE040 \uE041'
 // holds selecting on, picks one note of a chord, opens what can be done to
 // their rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
 // a chord held longer or shorter, the repeat signs, and the endings. The
-// letters are for a mouse: a finger has the piano's keys above the bar.
+// letters are for a mouse: a finger has the piano's keys above the bar. In
+// Lyrics it has what a phone's keyboard has no key for: the hyphen that
+// carries a word on, the verses, a verse's words moved a note, and the
+// verses as text.
 export function UnderBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
@@ -41,10 +44,15 @@ export function UnderBar(props: { run: Run }) {
   )
   const fingering = mode === 'fingers' && instrument !== 'recorder'
   // In Measures the arrows go from measure to measure, as its keys do.
-  const [back, on] =
-    mode === 'measures'
-      ? ['previousMeasure', 'nextMeasure']
-      : ['previous', 'next']
+  // In Lyrics they go from one note that takes a word to the next, and
+  // keep what the box has.
+  const arrows = {
+    measures: ['previousMeasure', 'nextMeasure'],
+    lyrics: ['textBack', 'wordsOn'],
+  }
+  const [back = 'previous', on = 'next'] =
+    mode === 'measures' || mode === 'lyrics' ? arrows[mode] : []
+  const named = mode === 'lyrics' ? ['Previous note', 'Next note'] : []
   const isSelected = useEditor((editor) => editor.selection !== undefined)
   const isCopied = useEditor((editor) => editor.clipboard.length > 0)
   const noSelection = isSelected ? undefined : NOTHING_SELECTED
@@ -120,14 +128,24 @@ export function UnderBar(props: { run: Run }) {
           <MenuOpener place="rests">Rests</MenuOpener>
         </div>
       )}
+      {mode === 'lyrics' && (
+        <div className="keys">
+          <Tool id="previousVerse" run={run} icon="up" label="Previous verse" />
+          <Tool id="nextVerse" run={run} icon="down" label="Next verse" />
+          <Tool id="wordsEarlier" run={run} text="Earlier" />
+          <Tool id="wordsLater" run={run} text="Later" />
+          <Tool id="verseText" run={run} text="As text" />
+        </div>
+      )}
       <div className="keys">
+        {mode === 'lyrics' && <Tool id="carryOn" run={run} symbol="-" />}
         {fingering &&
           instrument === 'guitar' &&
           PLUCKING_FINGERS.map((pluck) => (
             <Tool key={pluck} id={`pluck-${pluck}`} run={run} symbol={pluck} />
           ))}
-        <Tool id={back} run={run} icon="left" />
-        <Tool id={on} run={run} icon="right" />
+        <Tool id={back} run={run} icon="left" label={named[0]} />
+        <Tool id={on} run={run} icon="right" label={named[1]} />
         {fingering && <Tool id="removeFingers" run={run} icon="erase" />}
         {mode === 'notes' && (
           <>

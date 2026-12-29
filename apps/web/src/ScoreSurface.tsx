@@ -1,7 +1,7 @@
 import { ScoreView, type Box, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
-import { setVerse, toNormal } from './modes.ts'
+import { toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playInTake.ts'
@@ -10,10 +10,13 @@ import { SCORE_SCALE, useSettings } from './settings.ts'
 import { useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { TextEntry } from './TextEntry.tsx'
+import { openText, shownScore } from './verseText.ts'
 import { useScorePointer } from './useScorePointer.ts'
 
 export function ScoreSurface() {
-  const score = useEditor((editor) => editor.score)
+  // With the words of an open text laid on it, to show what they will do.
+  const score = useEditor(shownScore)
+  const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
@@ -127,6 +130,7 @@ export function ScoreSurface() {
           <div className="ghost" ref={ghost} hidden />
           <div className="playhead" ref={playheadMark} hidden />
           {(mode.name === 'lyrics' || mode.name === 'chords') &&
+            !isTextOpen &&
             head &&
             textBox && (
               <TextEntry
@@ -139,7 +143,6 @@ export function ScoreSurface() {
                 at={head}
                 box={textBox}
                 verse={verse}
-                onVerse={(next) => update((editor) => setVerse(editor, next))}
                 onDone={() => update(toNormal)}
               />
             )}

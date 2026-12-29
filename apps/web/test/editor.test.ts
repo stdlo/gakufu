@@ -133,6 +133,18 @@ import {
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { tiedToPages, unsureMeasures } from '../src/source.ts'
+import {
+  caretAt,
+  changeVerse,
+  dropVerseText,
+  fitOf,
+  keepVerseText,
+  moveVerse,
+  openText,
+  shownScore,
+  typeVerseText,
+  whereAt,
+} from '../src/verseText.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 import { accompaniment } from '../../../packages/core/test/accompaniment.ts'
 
@@ -791,8 +803,17 @@ test("a mode's keys are listed with its own first, each key once", () => {
       [' ', 'Keep word, next note'],
       ['Tab', 'Keep words, next note'],
       ['-', 'Carry word on with a hyphen'],
-      ['ArrowDown', 'Next verse'],
+      ['ArrowDown', 'Next verse, a new one from the first word'],
       ['ArrowUp', 'Previous verse'],
+      [
+        'Alt+ArrowRight',
+        'Move this verse’s words, from this note on, one note later',
+      ],
+      [
+        'Alt+ArrowLeft',
+        'Move this verse’s words, from this note on, one note earlier',
+      ],
+      ['Shift+Enter', 'Keep the word and open the words of the verses as text'],
       ['Shift+Tab', 'Keep text, note before'],
       ['Backspace', 'Empty box: note before'],
       ['Escape,Enter', 'Keep text, back to Normal'],
@@ -1523,6 +1544,122 @@ test('the measure key while viewing selects every note of the measure in its voi
   assert.equal(editor.mode.name, 'view')
   const whole = selectMeasure(select(openScore(sopranoScore(1)), eventOf(0, 0)))
   assert.equal(whole.selection?.anchor, whole.selection?.head)
+})
+
+// The words under the notes of the first measure in a verse: 'ri-' is a
+// syllable whose word goes on, and '.' a note with none.
+function wordsIn(score: Score, verse = 1): string {
+  return voiceAt(score, { part: 0, staff: 0, measure: 0, voice: 0 })
+    .events.filter(({ notes }) => notes.length > 0)
+    .map(({ lyrics }) => {
+      const lyric = lyrics?.find((found) => found.verse === verse)
+      return lyric ? lyric.text + (lyric.hyphenAfter ? '-' : '') : '.'
+    })
+    .join(' ')
+}
+
+// The melody's three notes with the verses' text open on them and typed.
+function versesTyped(text: string): Editor {
+  return typeVerseText(keyed(melody(), 'Shift+W'), text)
+}
+
+test('the verses typed as text are shown on the notes before they are kept, and are kept as one change', () => {
+  const typed = versesTyped('Glo-ri-a\n\nSing to God')
+  assert.equal(typed.mode.name, 'lyrics')
+  assert.equal(wordsIn(shownScore(typed)), 'Glo- ri- a')
+  assert.equal(wordsIn(shownScore(typed), 2), 'Sing to God')
+  assert.equal(wordsIn(typed.score), '. . .')
+
+  const kept = keepVerseText(typed)
+  assert.equal(openText(kept), undefined)
+  assert.equal(kept.mode.name, 'lyrics')
+  assert.equal(wordsIn(kept.score), 'Glo- ri- a')
+  assert.equal(wordsIn(kept.score, 2), 'Sing to God')
+  assert.equal(wordsIn(undo(kept).score), '. . .')
+  assert.equal(wordsIn(undo(kept).score, 2), '. . .')
+})
+
+test('the verses’ text left by Escape, or kept as it was opened, changes nothing', () => {
+  const typed = versesTyped('Glo-ri-a')
+  const dropped = dropVerseText(typed)
+  assert.equal(openText(dropped), undefined)
+  assert.equal(dropped.mode.name, 'lyrics')
+  assert.equal(shownScore(dropped), dropped.score)
+  assert.equal(wordsIn(dropped.score), '. . .')
+  assert.equal(dropped.past.length, typed.past.length)
+
+  const reopened = keyed(toNormal(keepVerseText(typed)), 'Shift+W')
+  assert.equal(openText(reopened)?.now, 'Glo-ri-a')
+  assert.equal(keepVerseText(reopened).past.length, reopened.past.length)
+})
+
+test('the verses’ text says how each verse fits the notes', () => {
+  const says = (text: string) => {
+    const open = openText(versesTyped(text))
+    assert.ok(open)
+    return fitOf(open)
+  }
+  assert.deepEqual(says(''), {
+    says: 'No words: 3 notes to fill.',
+    isOver: false,
+  })
+  assert.deepEqual(says('Glo-ri-a\n\nSing'), {
+    says: 'Verse 1 fills all 3 notes. Verse 2 stops 2 notes before the last.',
+    isOver: false,
+  })
+  assert.deepEqual(says('Glo-ri-a in ex-cel-sis'), {
+    says: 'Verse 1 has 4 syllables more than notes, left out.',
+    isOver: true,
+  })
+})
+
+test('the caret in the verses’ text is at the syllable of one note, and a note’s syllable is found in each verse', () => {
+  const open = openText(versesTyped('Glo-ri-a\n\nSing to God'))
+  assert.ok(open)
+  // The caret in "ri" of the first verse, and in "to" of the second.
+  assert.deepEqual(whereAt(open, 5), { verse: 1, place: eventOf(0, 1) })
+  assert.deepEqual(whereAt(open, 16), { verse: 2, place: eventOf(0, 1) })
+  // Before "a" of the first verse, and before "to" of the second.
+  assert.equal(caretAt(open, eventOf(0, 2), 1), 7)
+  assert.equal(caretAt(open, eventOf(0, 1), 2), 15)
+  // A verse that stops before the note has the caret after its last word.
+  const short = openText(versesTyped('Glo\n\nSing'))
+  assert.ok(short)
+  assert.equal(caretAt(short, eventOf(0, 2), 1), 3)
+})
+
+test('a verse’s words move a note later or earlier from the selected note, each as one change, and are never pushed off the end or onto another word', () => {
+  const kept = keepVerseText(versesTyped('one two'))
+  const atSecond = select(kept, eventOf(0, 1))
+  const later = moveVerse(atSecond, 1)
+  assert.equal(wordsIn(later.score), 'one . two')
+  assert.equal(wordsIn(undo(later).score), 'one two .')
+  // The note left with no word takes the next one back.
+  assert.equal(wordsIn(moveVerse(later, -1).score), 'one two .')
+
+  const off = moveVerse(later, 1)
+  assert.equal(
+    off.notice,
+    'The last note has a word, so the words cannot move later: remove it first.',
+  )
+  assert.equal(wordsIn(off.score), 'one . two')
+  const onto = moveVerse(atSecond, -1)
+  assert.equal(
+    onto.notice,
+    'The note before has a word, or there is none, so the words cannot move earlier.',
+  )
+  assert.equal(wordsIn(onto.score), 'one two .')
+})
+
+test('a verse with no words yet is started under the first note that has words, and the first verse is the highest', () => {
+  const kept = select(keepVerseText(versesTyped('* two three')), eventOf(0, 2))
+  const second = changeVerse(kept, 1)
+  assert.deepEqual(second.mode, { name: 'lyrics', verse: 2 })
+  assert.deepEqual(second.selection?.head, eventOf(0, 1))
+  const first = changeVerse(second, -1)
+  assert.deepEqual(first.mode, { name: 'lyrics', verse: 1 })
+  assert.deepEqual(first.selection?.head, eventOf(0, 1))
+  assert.deepEqual(changeVerse(first, -1).mode, { name: 'lyrics', verse: 1 })
 })
 
 // Ode to Joy for piano, in Normal with the third note of its second

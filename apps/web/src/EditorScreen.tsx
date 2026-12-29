@@ -53,7 +53,10 @@ import {
 import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
+import { askBox } from './textBox.ts'
 import { UnderBar } from './UnderBar.tsx'
+import { VerseText } from './VerseText.tsx'
+import { keepVerseText, openText } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
@@ -147,6 +150,7 @@ export function EditorScreen(props: {
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
+  const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -262,9 +266,10 @@ export function EditorScreen(props: {
       return
     }
     const { edit, act } = command
-    // What a lyric or chord box does at a key is done by the box, at the
-    // key: there is nothing to run from a list or a button.
+    // What a lyric or chord box does at a key is done by the box, which
+    // has the text: with no box open there is nothing to run.
     if (!edit && !act) {
+      if (command.box && askBox(command.box)) return
       const keys = keysOf(command).map(keyInWords).join(' or ')
       const notice = `“${command.title}” is a key of the text box: ${keys}.`
       update((editor) => refuse(editor, notice))
@@ -277,7 +282,8 @@ export function EditorScreen(props: {
       if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
         typing.blur()
       }
-      update((editor) => edit(editor, answer))
+      // So are the words of an open text.
+      update((editor) => edit(keepVerseText(editor), answer))
     }
     act?.(shell)
   }
@@ -372,7 +378,8 @@ export function EditorScreen(props: {
         <ScoreSurface />
         {sidePanel && <SidePanel />}
       </div>
-      {mode !== 'view' && (
+      {isTextOpen && <VerseText />}
+      {mode !== 'view' && !isTextOpen && (
         <div className="under-score">
           {showsPiano && <EntryPiano />}
           <UnderBar run={run} />

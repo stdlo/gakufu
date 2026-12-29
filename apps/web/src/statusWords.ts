@@ -54,7 +54,9 @@ function pickedInWords(editor: Editor, by: By): Partial<Status> | undefined {
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
   if (isStacking(editor)) return 'notes go into one chord'
-  if (mode.name === 'lyrics') return `verse ${mode.verse}`
+  if (mode.name === 'lyrics') {
+    return mode.text ? 'as text' : `verse ${mode.verse}`
+  }
   if (mode.name === 'fingers') return fingersDetail(editor)
   if (mode.name === 'measures') return measuresDetail(editor)
   return undefined

@@ -76,6 +76,18 @@
     justify-content: center;
   }
 
+  .verse-text .marks {
+    display: flex;
+  }
+
+  .verse-text .marks button {
+    min-width: var(--control);
+  }
+
+  .verse-text output {
+    flex-basis: 100%;
+  }
+
   /* The keys of a row share its width and touch, one edge between two, so
      seven of them are as wide as a finger on a small phone. */
   .bar.under .tool {

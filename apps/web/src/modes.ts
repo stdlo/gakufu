@@ -63,13 +63,6 @@ export function enterLyrics(editor: Editor): Editor {
   return { ...withSelection(editor), mode: { name: 'lyrics', verse: 1 } }
 }
 
-// Goes to another verse of the words being typed.
-export function setVerse(editor: Editor, verse: number): Editor {
-  return editor.mode.name === 'lyrics'
-    ? { ...editor, mode: { name: 'lyrics', verse } }
-    : editor
-}
-
 // Starts typing the chord symbol over the selected note.
 export function enterChords(editor: Editor): Editor {
   return { ...withSelection(editor), mode: { name: 'chords' } }

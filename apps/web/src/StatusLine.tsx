@@ -8,6 +8,7 @@ import { lengthNotice } from './measures.ts'
 import { pressedBy, type By, type Told } from './pointer.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
+import { openText } from './verseText.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
 const PLAYING: Told = {
@@ -41,12 +42,15 @@ export function StatusLine(props: {
   const hasSeveralWords = useEditor(
     (editor) => whereOf(editor).hasSeveralWords ?? false,
   )
+  // The keys of the lyric box are not those of the verses' text.
+  const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
+  const isHinting = props.hints && !isTextOpen
   const hints = useMemo(
     () =>
-      props.hints
+      isHinting
         ? hintsIn({ mode, instrument, hasSeveralWords, chordKeys })
         : undefined,
-    [props.hints, mode, instrument, hasSeveralWords, chordKeys],
+    [isHinting, mode, instrument, hasSeveralWords, chordKeys],
   )
   const notice = useEditor((editor) => editor.notice)
   // A finger is told what a tap does, and a keyboard its keys.

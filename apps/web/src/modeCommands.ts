@@ -16,6 +16,7 @@ import { backToNormal, stepBack, toggleSelecting } from './selecting.ts'
 import { typeLetter, typeRest } from './entry.ts'
 import { enterFingers } from './fingers.ts'
 import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
+import { openVerseText } from './verseText.ts'
 import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
 import {
   enterMeasures,
@@ -80,6 +81,14 @@ export const MODE_COMMANDS: Command[] = [
     key: 'W',
     hint: 'lyrics',
     edit: enterLyrics,
+  },
+  {
+    kind: 'lyrics',
+    button: 'under',
+    id: 'verseText',
+    title: 'The words of the verses as text, to type, paste, or mend whole',
+    key: 'Shift+W',
+    edit: openVerseText,
   },
   {
     kind: 'modes',

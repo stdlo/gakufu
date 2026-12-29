@@ -1023,8 +1023,19 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(
     await bar
       .getByRole('button')
-      .evaluateAll((keys) => keys.map((key) => key.ariaLabel)),
-    ['Previous note', 'Next note'],
+      .evaluateAll((keys) =>
+        keys.map((key) => key.ariaLabel ?? key.textContent),
+      ),
+    [
+      'Previous verse',
+      'Next verse',
+      'Earlier',
+      'Later',
+      'As text',
+      'Carry the word on to the next note with a hyphen',
+      'Previous note',
+      'Next note',
+    ],
   )
   await page.keyboard.insertText('Freu')
   await press(page, 'Next note')
@@ -1229,6 +1240,74 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+// What has the keyboard: a text box by its name, or the tag of anything
+// else.
+function focused(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const active = document.activeElement
+    return active?.getAttribute('aria-label') ?? active?.tagName ?? null
+  })
+}
+
+test('the keys under the score carry a word on, change the verse, and move a verse’s words, and the lyric box keeps the keyboard', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Lyrics')
+  await page.keyboard.insertText('Joy')
+  await press(page, 'Carry the word on to the next note with a hyphen')
+  assert.equal(await focused(page), 'Lyric, verse 1')
+  await page.keyboard.insertText('ful')
+  // A new verse starts under the first word of the one over it.
+  await press(page, 'Next verse')
+  assert.equal(await focused(page), 'Lyric, verse 2')
+  await page.keyboard.insertText('Sing')
+  await press(page, 'Previous verse', 'Later')
+  assert.equal(await focused(page), 'Lyric, verse 1')
+  await page.keyboard.press('Enter')
+  const score = await savedScore(page, 'Ode to Joy')
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ lyrics }) => lyrics),
+    [
+      [{ verse: 2, text: 'Sing' }],
+      [{ verse: 1, text: 'Joy', hyphenAfter: true }],
+      [{ verse: 1, text: 'ful' }],
+      undefined,
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('the verses are typed as text with a button for each mark, which leaves the keyboard up, and Keep puts them under the notes', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Lyrics', 'As text')
+  assert.equal(await focused(page), 'Words of the verses')
+  await page.keyboard.insertText('Joy')
+  await press(page, 'A hyphen: the word goes on under the next note')
+  await page.keyboard.insertText('ful')
+  await press(page, 'An underscore: the syllable is held for one more note')
+  assert.equal(await focused(page), 'Words of the verses')
+  await page.keyboard.insertText(' sing')
+  assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing')
+  assert.deepEqual(await troubles(page), [])
+  assert.deepEqual(await sliding(page), [])
+  await press(page, 'Keep')
+  const score = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(
+      ({ lyrics }) => lyrics,
+    ),
+    [
+      [{ verse: 1, text: 'Joy', hyphenAfter: true }],
+      [{ verse: 1, text: 'ful' }],
+      undefined,
+      [{ verse: 1, text: 'sing' }],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
 
 test('keys are named in the command list on a tablet, and not on a phone', async () => {
   const { page, errors } = await openApp()

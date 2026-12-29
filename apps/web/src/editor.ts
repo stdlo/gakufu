@@ -71,8 +71,9 @@ export type Mode =
   // With `otherSide`, the next number goes on the side of the staff that is
   // not its hand's.
   | { name: 'fingers'; otherSide: boolean }
-  // Words are typed under the selected note, in a verse.
-  | { name: 'lyrics'; verse: number }
+  // Words are typed under the selected note, in a verse, or the words of
+  // every verse as one text, which is laid on the notes once it is kept.
+  | { name: 'lyrics'; verse: number; text?: VerseText }
   // A chord symbol is typed over the selected note.
   | { name: 'chords' }
   // Whole measures are selected: those from the selection's anchor to its
@@ -81,6 +82,10 @@ export type Mode =
   | { name: 'measures'; staves: 'one' | 'part'; selecting?: true }
 
 export type ModeName = Mode['name']
+
+// The words of the verses being typed as text: the places they go on, the
+// text those places had, and the text as it is now.
+export type VerseText = { places: EventRef[]; was: string; now: string }
 
 // Each mode's name as the app says it.
 export const MODE_WORD: Record<ModeName, string> = {
