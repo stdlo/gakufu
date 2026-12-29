@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
 import {
+  eventAt,
   importMuseScore,
   isMscz,
   readMscz,
@@ -61,6 +62,18 @@ describe('an .mscz file', () => {
       message: 'The score in the .mscz file is too large.',
     })
   })
+})
+
+test('a verse past the 20th is left out and reported', () => {
+  const sung = mscx('4.20').replace(
+    '<Note>',
+    '<Lyrics><no>19</no><text>last</text></Lyrics>' +
+      '<Lyrics><no>20</no><text>over</text></Lyrics><Note>',
+  )
+  const { score, report } = importMuseScore({ mscx: sung }, 'test')
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  assert.deepEqual(eventAt(score, first).lyrics, [{ verse: 20, text: 'last' }])
+  assert.ok(lines(report).includes('dropped 1 from measure 0: Verses past 20'))
 })
 
 describe('a file that can’t be read is refused with what to do', () => {

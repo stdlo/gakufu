@@ -3,6 +3,7 @@
 // the next chord. Where it has bar lines, they are
 // its measures.
 
+import { lyricsWithin } from '../file.ts'
 import { joinLyrics } from '../lyricText.ts'
 import type { Event, Note, TimeSignature } from '../model.ts'
 import {
@@ -351,7 +352,9 @@ export function eventsOf(measure: SheetMeasure, time: TimeSignature): Event[] {
     )
     if (!first) return
     if (slot.chord) first.chordSymbol = slot.chord
-    if (slot.syllable) first.lyrics = [{ verse: 1, ...slot.syllable }]
+    if (slot.syllable) {
+      first.lyrics = lyricsWithin([{ verse: 1, ...slot.syllable }])
+    }
     events.push(first, ...others)
   })
   return events

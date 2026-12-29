@@ -3,6 +3,7 @@
 
 import type { Draft } from 'immer'
 import { editEvents } from './edit.ts'
+import { lyricsWithin } from './file.ts'
 import {
   eventAt,
   fingersOf,
@@ -205,7 +206,8 @@ export function setLyric(
       others.push(hyphenAfter ? { verse, text, hyphenAfter } : { verse, text })
       others.sort((a, b) => a.verse - b.verse)
     }
-    if (others.length > 0) event.lyrics = others
+    const lyrics = lyricsWithin(others)
+    if (lyrics.length > 0) event.lyrics = lyrics
     else delete event.lyrics
   })
 }

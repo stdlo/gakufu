@@ -9,6 +9,8 @@ import {
   exportMusicXml,
   importMusicXml,
   performScore,
+  scoreFromFile,
+  scoreToFile,
   staffMeasureAt,
   unevenMeasures,
   type Score,
@@ -932,6 +934,26 @@ test('a note with no length and no type is reported', () => {
       count: 1,
       firstMeasure: 0,
     },
+  ])
+})
+
+test('verses and letters past what a file can hold are left out and reported, and the score’s own file opens again', () => {
+  const lyrics = [
+    `<lyric number="1"><text>${'a'.repeat(1001)}</text></lyric>`,
+    '<lyric number="20"><text>last</text></lyric>',
+    '<lyric number="21"><text>over</text></lyric>',
+  ]
+  const { score, report } = importMusicXml(
+    document('Recorder', PLAIN_ATTRIBUTES + quarter('C', lyrics.join(''))),
+    'id',
+  )
+  const said = report.items.map(({ outcome, what }) => `${outcome}: ${what}`)
+  assert.ok(said.includes('dropped: Verses past 20'))
+  assert.ok(said.includes('dropped: Letters of a syllable past 1000'))
+  const opened = scoreFromFile(scoreToFile(score), 'again')
+  assert.deepEqual(eventAt(opened, FIRST).lyrics, [
+    { verse: 1, text: 'a'.repeat(1000) },
+    { verse: 20, text: 'last' },
   ])
 })
 

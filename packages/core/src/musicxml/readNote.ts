@@ -9,6 +9,7 @@ import type {
   Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
+import { LONGEST_TEXT, lyricsWithin, MOST_VERSES } from '../file.ts'
 import { isSameNote, midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
@@ -431,7 +432,16 @@ function readLyrics(
     }
     const syllabic = childrenNamed(lyric, 'syllabic').at(-1)?.text.trim()
     const goesOn = syllabic === 'begin' || syllabic === 'middle'
-    lyrics.push(goesOn ? { verse, text, hyphenAfter: true } : { verse, text })
-    event.lyrics = lyrics.toSorted((a, b) => a.verse - b.verse)
+    const read = goesOn ? { verse, text, hyphenAfter: true } : { verse, text }
+    const [kept] = lyricsWithin([read])
+    if (!kept) {
+      reporter.dropped(`Verses past ${MOST_VERSES}`, reader.index)
+      return
+    }
+    if (kept.text !== text) {
+      const longest = LONGEST_TEXT.lyric
+      reporter.dropped(`Letters of a syllable past ${longest}`, reader.index)
+    }
+    event.lyrics = [...lyrics, kept].toSorted((a, b) => a.verse - b.verse)
   })
 }

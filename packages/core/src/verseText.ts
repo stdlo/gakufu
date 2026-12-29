@@ -6,7 +6,7 @@
 // ends a verse; a line break alone is a space.
 
 import { produce } from 'immer'
-import { LONGEST_TEXT, MOST_VERSES } from './file.ts'
+import { lyricsWithin } from './file.ts'
 import {
   eventAt,
   type Event,
@@ -299,15 +299,14 @@ export function layVerses(
 ): Score {
   return produce(score, (draft) => {
     places.forEach((ref, index) => {
-      const sung = verses.slice(0, MOST_VERSES)
-      const lyrics = sung.flatMap((tokens, verse): Lyric[] => {
+      const sung = verses.flatMap((tokens, verse): Lyric[] => {
         const token = tokens[index]
         if (token?.kind !== 'syllable') return []
-        const { hyphenAfter } = token
-        const text = token.text.slice(0, LONGEST_TEXT.lyric)
+        const { text, hyphenAfter } = token
         const lyric = { verse: verse + 1, text }
         return [hyphenAfter ? { ...lyric, hyphenAfter } : lyric]
       })
+      const lyrics = lyricsWithin(sung)
       const event = eventAt(draft, ref)
       if (lyrics.length > 0) event.lyrics = lyrics
       else delete event.lyrics

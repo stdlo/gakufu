@@ -20,6 +20,7 @@ import {
   type Duration,
   type Event,
   type Instrument,
+  type Lyric,
   type MeasureMeta,
   type Note,
   type OctaveLine,
@@ -133,6 +134,17 @@ export const LONGEST_TEXT = {
   lyric: 1000,
   chordSymbol: 200,
   finding: 200,
+}
+
+// The words of one note as far as a file can hold them: those of the first
+// verses, each cut to the longest there is.
+export function lyricsWithin(lyrics: Lyric[]): Lyric[] {
+  return lyrics
+    .filter(({ verse }) => verse <= MOST_VERSES)
+    .map((lyric) => ({
+      ...lyric,
+      text: lyric.text.slice(0, LONGEST_TEXT.lyric),
+    }))
 }
 
 function isText(value: unknown, longest: number): value is string {
