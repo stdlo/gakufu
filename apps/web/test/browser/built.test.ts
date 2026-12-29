@@ -6,7 +6,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import {
@@ -97,7 +97,18 @@ before(async () => {
   await build({
     root,
     logLevel: 'silent',
-    build: { outDir: newer, emptyOutDir: true },
+    build: {
+      outDir: newer,
+      emptyOutDir: true,
+      // Every script of the newer build has another name than in the
+      // first, as when every part of the app has changed.
+      rolldownOptions: {
+        output: {
+          entryFileNames: 'assets/[name]-newer-[hash].js',
+          chunkFileNames: 'assets/[name]-newer-[hash].js',
+        },
+      },
+    },
   })
   delete process.env.GITHUB_SHA
   served = dist
@@ -907,15 +918,21 @@ test('a script downloaded from Import PDF is the script, not the page', async ()
   await page.context().close()
 })
 
-test('a tab is told when a newer build is published, and reloads into it', async () => {
-  const page = await openControlled()
-  await page.setViewportSize({ width: 1400, height: 800 })
-  await page.getByText('Pressing dev').waitFor()
+// Publishes the newer build in the place of the first, and has a page that
+// the service worker controls ask for it, as it does when it is looked at.
+async function publishNewer(page: Page): Promise<void> {
   served = newer
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration()
     await registration?.update()
   })
+}
+
+test('a tab is told when a newer build is published, and reloads into it', async () => {
+  const page = await openControlled()
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await page.getByText('Pressing dev').waitFor()
+  await publishNewer(page)
   await page.getByText('A newer Gakufu is ready.').waitFor()
   // What changed says so too, with the same reload.
   await page.getByRole('button', { name: 'Pressing dev' }).click()
@@ -949,16 +966,102 @@ test('a newer build is taken though a recording that was kept can’t be brought
     }
   })
   asked.length = 0
-  served = newer
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration()
-    await registration?.update()
-  })
+  await publishNewer(page)
   await page.getByText('A newer Gakufu is ready.').waitFor()
   assert.ok(asked.includes(refused))
   refused = undefined
   isKept = true
   served = dist
+  await page.context().close()
+})
+
+const CHORD_SHEET = ['Amazing Grace', '', 'G        C', 'Amazing grace'].join(
+  '\n',
+)
+
+// Opens Help, makes a strummed score of a chord sheet, and opens a score
+// from a file, each from the library: the three things there that fetch a
+// part of the app when they are first done.
+async function useEachLaterPart(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByRole('heading', { name: 'First things' }).waitFor()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems .vf-tabnote').first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile({ ...odeToJoy(), title: 'From a file' })),
+  })
+  await page.getByRole('heading', { name: 'From a file', level: 1 }).waitFor()
+  await page.locator('.systems .vf-notehead').first().waitFor()
+}
+
+// The scripts of the first build that the newer one has under other names,
+// so that the server has them no longer once the newer is published.
+async function scriptsReplaced(): Promise<string[]> {
+  const later = new Set(await readdir(join(newer, 'assets')))
+  const first = await readdir(join(dist, 'assets'))
+  return first.filter((file) => file.endsWith('.js') && !later.has(file))
+}
+
+// Has the server hand out the first build again, which a browser may keep,
+// once a test that changed either is over, however it ended.
+function firstBuildAfter(t: TestContext): void {
+  t.after(() => {
+    served = dist
+    isKept = true
+  })
+}
+
+for (const network of ['there', 'gone'] as const) {
+  test(`a page left open goes on fetching parts of its own build after a newer one is published, with the network ${network}`, async (t) => {
+    firstBuildAfter(t)
+    const replaced = await scriptsReplaced()
+    for (const part of ['Help', 'readers', 'strumShapes']) {
+      assert.ok(
+        replaced.some((file) => file.startsWith(`${part}-`)),
+        `${part} is in ${replaced.join(', ')}`,
+      )
+    }
+    // A copy the browser kept by itself would stand in for the server.
+    isKept = false
+    const page = await openControlled()
+    await publishNewer(page)
+    await page.getByText('A newer Gakufu is ready.').waitFor()
+    if (network === 'gone') await page.context().setOffline(true)
+    await useEachLaterPart(page)
+    await page.context().close()
+  })
+}
+
+test('the files of a build are dropped once no page of it is open', async (t) => {
+  firstBuildAfter(t)
+  const page = await openControlled()
+  const versions = () =>
+    page.evaluate(async () =>
+      (await caches.keys()).filter((name) => name !== 'gakufu-kept'),
+    )
+  const [first] = await versions()
+  assert.ok(first)
+  await publishNewer(page)
+  await page.getByText('A newer Gakufu is ready.').waitFor()
+  assert.equal((await versions()).length, 2)
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await page.getByText('Pressing newer00').waitFor()
+  // The page of the first build is gone by the next time one is opened.
+  await page.reload()
+  await page.getByText('Pressing newer00').waitFor()
+  await page.waitForFunction(
+    async (first) => !(await caches.keys()).includes(first),
+    first,
+  )
+  assert.equal((await versions()).length, 1)
   await page.context().close()
 })
 

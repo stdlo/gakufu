@@ -13,11 +13,24 @@ function changed(): void {
   for (const listener of listeners) listener()
 }
 
+// Tells the service worker that a page of this build is open, for as long
+// as it is, by a lock named after the build that is never let go. The page
+// asks for parts of its build when it first needs them, and the worker
+// keeps a build's files while its lock is held.
+function holdBuild(): void {
+  void navigator.locks.request(
+    `gakufu-${__BUILD__}`,
+    { mode: 'shared' },
+    () => new Promise(() => {}),
+  )
+}
+
 // Keeps the built app in the browser through its service worker, and
 // notices when a newer build has taken over from the one this page was
 // loaded from. The page keeps running the old one until it is reloaded.
 export function watchForUpdates(): void {
   const { serviceWorker } = navigator
+  holdBuild()
   // The worker a page gets on its first visit is not an update. Every
   // one after it is.
   let hadWorker = serviceWorker.controller !== null

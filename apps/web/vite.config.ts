@@ -44,16 +44,19 @@ function folderOf(sources: string[]): string {
   return alone ? `${LATER}${parse(alone).name.toLowerCase()}/` : 'assets/'
 }
 
+// What the build is called: GitHub's workflow names the commit it builds.
+const BUILD = process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'
+
 function isFetchedLater(file: string): boolean {
   return file.startsWith(LATER) || file.startsWith(READER)
 }
 
 // Writes the service worker into the finished build, with the list of
-// the build's files to keep for offline use and a name made from their
-// contents, so an installed app fetches them again whenever any of them
-// has changed: the page and the icon as much as the scripts. The files
-// fetched later, the reader's among them, are listed apart, to be kept once
-// they have been used.
+// the build's files to keep for offline use and a name made from the
+// build's own and their contents, so an installed app fetches them again
+// whenever any of them has changed: the page and the icon as much as the
+// scripts. The files fetched later, the reader's among them, are listed
+// apart, to be kept once they have been used.
 function serviceWorker(): Plugin {
   let outDir = ''
   return {
@@ -82,7 +85,7 @@ function serviceWorker(): Plugin {
       )
       writeFileSync(
         join(outDir, WORKER),
-        `const VERSION = ${JSON.stringify(`gakufu-${hash.digest('hex').slice(0, 12)}`)}\n` +
+        `const VERSION = ${JSON.stringify(`gakufu-${BUILD}-${hash.digest('hex').slice(0, 12)}`)}\n` +
           `const FILES = ${JSON.stringify(files)}\n` +
           `const LATER = ${JSON.stringify(later)}\n` +
           `const READER = ${JSON.stringify(READER)}\n${worker}`,
@@ -146,10 +149,7 @@ export default defineConfig({
       'src/readPages.worker.ts',
     ],
   },
-  // GitHub's workflow names the commit it builds.
-  define: {
-    __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
-  },
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [
     react(),
     sendToGakufu(),
