@@ -159,6 +159,6 @@
 - Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
 - Sharing a score as a link that holds the whole of it, with nothing uploaded: whoever opens it sees the score at once and can keep it in their library.
 - A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.
-- Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed or from `Ctrl+K`, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files keep the lines.
+- Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed or from `Ctrl+K`, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files, and copied passages, keep the lines.
 - "Fewer ledger lines here" puts the runs of notes that are written more than three ledger lines from their staff under an 8va over a treble staff or an 8vb under a bass staff.
 - An edit that would put a note under octave 0 or over octave 9 is not made, and says so: a score with such a note could be saved but not opened again.

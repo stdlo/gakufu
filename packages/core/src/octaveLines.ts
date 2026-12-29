@@ -166,7 +166,7 @@ export function writtenMeasures(staff: Staff): StaffMeasure[] {
 }
 
 // How long a staff's measure is, by its longest voice.
-function measureLength(staff: Staff, measure: number): number {
+export function measureLength(staff: Staff, measure: number): number {
   return Math.max(0, ...(staff.measures[measure]?.voices ?? []).map(voiceTicks))
 }
 
@@ -299,11 +299,22 @@ export function overTies(staff: Staff, stretch: StaffStretch): StaffStretch {
   }
 }
 
-// Puts an octave line of a kind over a stretch of a staff, in place of
-// whatever part of another line was there. A stretch that is already under
-// a line of that kind comes out from under it instead: the whole line goes
-// when the stretch is all of it. Either way the stretch takes in both notes
-// of a tie.
+// Puts an octave line on a staff, in place of whatever part of another line
+// was where it runs.
+export function putOctaveLine(
+  score: Score,
+  ref: StaffRef,
+  line: OctaveLine,
+): Score {
+  const lines = staffAt(score, ref).octaveLines ?? []
+  const left = lines.flatMap((old) => outside(old, line))
+  return withLines(score, ref, joined([...left, line]))
+}
+
+// Puts an octave line of a kind over a stretch of a staff, or takes a
+// stretch that is already under a line of that kind out from under it: the
+// whole line goes when the stretch is all of it. Either way the stretch
+// takes in both notes of a tie.
 export function toggleOctaveLine(
   score: Score,
   ref: StaffRef,
@@ -321,11 +332,11 @@ export function toggleOctaveLine(
       !isEarlier(over.from, line.from) &&
       !isEarlier(line.to, over.to),
   )
-  const left = lines.flatMap((line) => outside(line, over))
+  if (!isUnder) return putOctaveLine(score, ref, { kind, ...over })
   return withLines(
     score,
     ref,
-    isUnder ? left : joined([...left, { kind, ...over }]),
+    lines.flatMap((line) => outside(line, over)),
   )
 }
 

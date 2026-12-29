@@ -17,6 +17,7 @@ import {
   pastWritableOctaves,
   settleOctaveLines,
   staffMeasureAt,
+  type CopiedOctaveLine,
   type Cursor,
   type Duration,
   type Event,
@@ -87,9 +88,14 @@ export const MODE_WORD: Record<ModeName, string> = {
 export const VIEW: Mode = { name: 'view' }
 export const NORMAL: Mode = { name: 'normal' }
 
-// Copied events that follow one another in a voice, and the staff and the
-// voice they were in.
-export type CopiedLine = { staff: number; voice: number; events: Event[] }
+// Copied events that follow one another in a voice, the staff and the voice
+// they were in, and the octave lines their staff had over them.
+export type CopiedLine = {
+  staff: number
+  voice: number
+  events: Event[]
+  octaveLines: CopiedOctaveLine[]
+}
 
 export type Editor = Snapshot & {
   mode: Mode

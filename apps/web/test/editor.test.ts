@@ -3206,6 +3206,33 @@ test('an edit that would put a note under octave 0 is not made, and says so', ()
   ])
 })
 
+test('a pasted passage has the octave lines it was copied with, cut to what was copied', () => {
+  const typed = type(toggleNotes(piano(3)), 'C', 'D', 'E', 'F')
+  const start = select(toNormal(typed), eventOf(0, 0))
+  const three = keyed(start, 'Shift+l', 'Shift+l')
+  const lined = keyed(typedLine(three, '8va'), 'Escape')
+  assert.deepEqual(octaveLinesOf(lined), [['8va 0:0-0:3'], []])
+  // A whole measure takes its line with it.
+  const measure = paste(measuresTaken(copy(measuresTaken(lined, 1)), 2))
+  assert.deepEqual(octaveLinesOf(measure), [['8va 0:0-0:3', '8va 1:0-1:3'], []])
+  assert.deepEqual(written(measure.score, 1), written(lined.score, 0))
+  // Of the second note to the fourth, the first two were under the line.
+  const run = copy(keyed(select(lined, eventOf(0, 1)), 'Shift+l', 'Shift+l'))
+  const pasted = paste(select(run, eventOf(2, 0)))
+  assert.deepEqual(octaveLinesOf(pasted), [['8va 0:0-0:3', '8va 2:0-2:2'], []])
+  // The fourth note alone was under none. It sounds as it did where it
+  // lands, under the line that is there.
+  const fourth = copy(select(lined, eventOf(0, 3)))
+  const under = paste(select(fourth, eventOf(0, 1)))
+  assert.deepEqual(octaveLinesOf(under), [['8va 0:0-0:3'], []])
+  assert.deepEqual(written(under.score, 0), [
+    'C5:quarter',
+    'F5:quarter',
+    'E5:quarter',
+    'F5:quarter',
+  ])
+})
+
 test('on one note under a line its own word takes the whole line off, and on some of its notes takes those out from under it', () => {
   const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   const one = select(lined, eventOf(0, 2))
