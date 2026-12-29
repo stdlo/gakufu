@@ -110,6 +110,7 @@ import { hintsIn, keysIn, unboundNotice, unboundOffer } from '../src/keys.ts'
 import { LINES, linesFound, otherKeysTold } from '../src/helpLines.ts'
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
+import { tiedToPages, unsureMeasures } from '../src/source.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 import { accompaniment } from '../../../packages/core/test/accompaniment.ts'
 
@@ -2954,6 +2955,21 @@ test('a clef set with a note selected changes at that note, and with a measure s
   assert.deepEqual(clefsOf(atMeasure), [['bass'], ['bass']])
 })
 
+test('with both staves selected from the left hand, a clef is set on the left hand', () => {
+  const lower = select(piano(2), { ...eventOf(1, 0), staff: 1 })
+  const both = keyed(keyed(lower, 'm'), 'm')
+  const set = typedLine(both, 'clef treble')
+  assert.deepEqual(
+    set.score.parts[0]?.staves.map(({ measures }) =>
+      measures.map(({ clef }) => clef),
+    ),
+    [
+      ['treble', 'treble'],
+      ['bass', 'treble'],
+    ],
+  )
+})
+
 test('setting the clef from before a change removes it, and the clef already there is refused', () => {
   const changed = typedLine(select(fourQuarters(), eventOf(0, 2)), 'clef bass')
   assert.deepEqual(clefsOf(typedLine(changed, 'clef treble')), [
@@ -4117,4 +4133,25 @@ test('a field that asks opens with the answer in force', () => {
   assert.deepEqual(asked(editor), ['Ode to Joy', 'Ludwig van Beethoven', '108'])
   const later = select(editor, eventOf(1, 0))
   assert.equal(asked(later)[2], '')
+})
+
+test('a pickup that a score read from pages starts with wants a look until it is passed', () => {
+  const read = tiedToPages(odeToJoy())
+  const withPickup = {
+    ...read,
+    measures: read.measures.map((meta, index) =>
+      index === 0 ? { ...meta, pickup: true } : meta,
+    ),
+  }
+  const source = {
+    id: read.id,
+    pages: [],
+    layout: { pages: [] },
+    checked: [],
+    urls: [],
+    shown: true,
+  }
+  assert.deepEqual(unsureMeasures(read, source), [])
+  assert.deepEqual(unsureMeasures(withPickup, source), [0])
+  assert.deepEqual(unsureMeasures(withPickup, { ...source, checked: [0] }), [])
 })

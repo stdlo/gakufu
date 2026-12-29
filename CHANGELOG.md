@@ -116,7 +116,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.
-- "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.
+- "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of and a short first one tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.
 - A PDF that is damaged or locked with a password says so, and Cancel ends the fetching of what reads it.
 - "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.
 - Bringing a tab or a chord sheet straight from its page on Ultimate Guitar, with a userscript or a bookmark that opens it in "Paste a tab" with its title, artist, tuning, capo, key, and chord shapes.

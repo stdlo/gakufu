@@ -331,8 +331,9 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
   await page.getByRole('img', { name: 'Original page 1' }).waitFor()
   assert.equal(await page.locator('.source-page > div').count(), 30)
   // Tinted are the two that don't add up, the halves of the measure a
-  // repeat sign divides. The pickup and the last measure make a whole one.
-  assert.equal(await page.locator('.source-page > .unsure').count(), 2)
+  // repeat sign divides, and the pickup, which may be a measure misread as
+  // short. The last measure makes a whole one with it.
+  assert.equal(await page.locator('.source-page > .unsure').count(), 3)
   // The notation's fonts are still asked of another host when a score
   // opens, and the score opens without them. The reader asks for nothing.
   assert.deepEqual(

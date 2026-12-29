@@ -103,20 +103,21 @@ export function boxesOf(source: Source): MeasureBox[] {
   return source.layout.pages.flatMap((page) => page.measures)
 }
 
-// The score's measures the engine was unsure of and nobody has passed.
+// The score's measures the engine was unsure of and nobody has passed. A
+// pickup the score starts with is among them: a first measure read as short may
+// be one the engine left notes out of.
 export function unsureMeasures(score: Score, source: OpenSource): number[] {
   const unsure = new Set(
     boxesOf(source)
       .filter(
-        (box) =>
-          box.confidence !== undefined &&
-          box.confidence <= UNSURE &&
-          !source.checked.includes(box.measure),
+        ({ confidence }) => confidence !== undefined && confidence <= UNSURE,
       )
       .map((box) => box.measure),
   )
-  return score.measures.flatMap((meta, index) =>
-    meta.recognized !== undefined && unsure.has(meta.recognized) ? [index] : [],
+  if (score.measures[0]?.pickup) unsure.add(0)
+  for (const measure of source.checked) unsure.delete(measure)
+  return score.measures.flatMap(({ recognized }, index) =>
+    recognized !== undefined && unsure.has(recognized) ? [index] : [],
   )
 }
 
