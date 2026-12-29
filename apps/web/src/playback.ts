@@ -10,6 +10,7 @@ import {
   timeOfEvent,
   type Clef,
   type Cursor,
+  type EventRef,
   type Instrument,
   type Note,
   type Performance,
@@ -17,6 +18,7 @@ import {
   type Pitch,
   type Score,
   type Sound,
+  type StaffTime,
 } from '@gakufu/core'
 import {
   areFetched,
@@ -27,6 +29,7 @@ import {
 } from '@gakufu/playback'
 import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Selection } from './editor.ts'
+import { timeOf } from './hands.ts'
 import { instrumentOf, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, update } from './store.ts'
 import type { Told } from './pointer.ts'
@@ -176,12 +179,12 @@ export function playhead(): Cursor | undefined {
   }
 }
 
-// The notes of one event, with the part and the measure it is in and the
-// clef of its staff there.
+// The notes of one event, with where it is, when it starts, and the clef of
+// its staff there.
 export type NoteGroup = {
-  part: number
+  at: EventRef
+  time: StaffTime
   clef: Clef
-  measure: number
   notes: Note[]
 }
 
@@ -196,15 +199,15 @@ export function soundingEvents(): NoteGroup[] | undefined {
     if (note.start > position || position >= note.start + note.length) continue
     const { part, staff, measure, voice, event } = note.source
     const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
-    if (!staffMeasure) continue
-    const inVoice = staffMeasure.voices[voice]
-    const written = inVoice?.events[event]?.notes ?? []
+    const inVoice = staffMeasure?.voices[voice]
+    const written = inVoice?.events[event]?.notes
+    if (!staffMeasure || !inVoice || !written) continue
     const key = `${part}:${staff}:${measure}:${voice}:${event}`
-    const clefs = inVoice ? clefsOfEvents(staffMeasure, inVoice) : []
+    const clefs = clefsOfEvents(staffMeasure, inVoice)
     const entry = events.get(key) ?? {
-      part,
+      at: note.source,
+      time: timeOf(score, note.source),
       clef: clefs[event] ?? staffMeasure.clef,
-      measure,
       notes: [],
     }
     entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))

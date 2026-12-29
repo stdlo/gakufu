@@ -220,7 +220,7 @@ export function EntryPiano() {
     () =>
       (
         sounding
-          ?.filter((group) => group.part === partIndex)
+          ?.filter(({ at }) => at.part === partIndex)
           .flatMap(({ notes }) => notes) ??
         selected({ score, selection, mode: editing })
           .filter((ref) => ref.part === partIndex)

@@ -235,7 +235,7 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   })
   await press(page, 'Previous note')
   await moved.waitFor()
-  const held = page.locator('.fretboard .held circle')
+  const held = page.locator('.fretboard .mark.now circle:not(.ring)')
   const dot = await held.boundingBox()
   assert.ok(dot && dot.x >= 0 && dot.x + dot.width <= 390)
   assert.deepEqual(errors, [])

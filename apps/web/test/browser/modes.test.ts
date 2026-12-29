@@ -72,6 +72,107 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   assert.deepEqual(errors, [])
 })
 
+// The shapes over the neck, each as its button is named, with the one the
+// hand holds and the one after it.
+function shapesOver(page: Page) {
+  return page
+    .getByRole('list', { name: 'Shapes' })
+    .getByRole('listitem')
+    .evaluateAll((items) => {
+      const names = items.map(
+        (item) => item.querySelector('.play')?.getAttribute('aria-label') ?? '',
+      )
+      return {
+        names,
+        present: names[items.findIndex((item) => item.ariaCurrent === 'true')],
+        next: names[items.findIndex((item) => item.matches('.next'))],
+      }
+    })
+}
+
+// How many marks of each kind are on the neck.
+async function marksOnNeck(page: Page) {
+  const count = (kind: string) =>
+    page.locator(`.fretboard .mark${kind}`).count()
+  return {
+    now: await count('.now'),
+    hand: await count('.hand'),
+    next: await count('.next'),
+    stays: await count('.stays'),
+  }
+}
+
+const AM = 'Go to Am, frets x 0 2 2 1 0'
+const C = 'Go to C, frets x 3 2 0 1 0'
+const G = 'Go to G, frets 3 x 0 0 0 3'
+const EM = 'Go to Em, frets 0 x 2 0 0 0'
+
+test('the neck shows the whole shape a picked note belongs to and the next one, and a press on a shape goes to it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  assert.deepEqual(await shapesOver(page), {
+    names: [AM, C, G, EM, AM, C, G, AM],
+    present: AM,
+    next: C,
+  })
+  // The open A at the cursor, the other four strings of the shape, and of C
+  // the two places that A minor has not. Three of the five stay.
+  assert.deepEqual(await marksOnNeck(page), {
+    now: 1,
+    hand: 4,
+    next: 2,
+    stays: 3,
+  })
+  await page.getByRole('button', { name: G }).first().click()
+  await page.getByRole('img', { name: 'string 6 fret 3' }).waitFor()
+  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
+  assert.equal((await shapesOver(page)).next, EM)
+  // The whole measure selected is still one shape, and two measures are not.
+  await page.keyboard.press('m')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.fretboard .mark.now').length === 5,
+  )
+  assert.equal((await marksOnNeck(page)).hand, 0)
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.locator('.fretboard .mark.next').first().waitFor({
+    state: 'detached',
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a chord’s name worked out from the notes is written over them with one press, only while editing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  const strip = page.getByRole('list', { name: 'Shapes' })
+  await strip.getByText('(Em)').waitFor()
+  assert.equal(await strip.getByRole('button', { name: /^Write/ }).count(), 0)
+  await page.keyboard.press('e')
+  await strip.getByRole('button', { name: 'Write Em' }).click()
+  await strip.getByText('Em', { exact: true }).waitFor()
+  assert.equal(await strip.getByRole('button', { name: 'Write Em' }).count(), 0)
+  const score = await savedScore(page, 'Study in A minor')
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(
+      (measure) => firstVoice(score, measure)?.[0]?.chordSymbol,
+    ),
+    [undefined, undefined, undefined, 'Em', undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('while the score plays the shapes go on with the music', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  await page.keyboard.press('Space')
+  await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
+  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
+  assert.equal((await shapesOver(page)).next, EM)
+  // Stopped, the panel is at the selected note again.
+  await page.keyboard.press('Escape')
+  await page.locator('.shapes li:nth-child(1)[aria-current]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

@@ -371,6 +371,16 @@
   padding: var(--space-12) var(--space-12) var(--space-4);
 }
 
+.side .neck header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.side .neck h2 {
+  margin: 0;
+}
+
 .side .neck p {
   margin: var(--space-6) 0 0;
   color: var(--soft);
@@ -423,13 +433,7 @@
   font-size: 14px;
 }
 
-.fretboard .held circle {
-  fill: var(--accent);
-}
-
-.fretboard .held text {
-  fill: var(--on-accent);
-  font-weight: 600;
+.fretboard .fret-number {
   text-anchor: middle;
 }
 

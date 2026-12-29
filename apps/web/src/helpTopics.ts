@@ -12,6 +12,7 @@ export const TOPIC_NAMES = [
   'line',
   'words',
   'checking',
+  'hands',
 ] as const
 
 export type Topic = (typeof TOPIC_NAMES)[number]
@@ -135,6 +136,18 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'While editing, Enter passes the one you are at as right and goes to the next. Undo takes that back.',
       'One you passed is asked again only if its measure changes.',
       'What an import left out or changed for good is in the bar over the score, and stays under the list.',
+    ],
+  },
+  hands: {
+    title: 'The hand',
+    lines: [
+      'The panel shows the whole shape the hand holds around the cursor, with a number for each finger.',
+      'Filled: the notes at the cursor. In outline: the rest of the hand. In a broken outline: where it goes next.',
+      'A ring is round a finger that stays where it is for the next shape.',
+      'The shapes over the neck are those of eight measures. A press on one goes to it.',
+      'A name in parentheses is worked out from the notes. While editing, “+” writes it over them.',
+      'Notes picked in turn are one shape while one hand can hold them all, and a melody while it stays in four frets.',
+      'The fingers are a suggestion, but for those the score gives.',
     ],
   },
 }

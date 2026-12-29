@@ -12,28 +12,31 @@ import {
   type TabPosition,
 } from '@gakufu/core'
 import type { Guitar, Recorder } from '@gakufu/theory'
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { ChordPanel } from './chords/ChordPanel.tsx'
-import type { Shown } from './chords/shown.ts'
+import type { Shown, ShownEvent } from './chords/shown.ts'
 import { selected, type Editor } from './editor.ts'
 import { insertNotes, pickOnNeck } from './entry.ts'
-import { Fretboard } from './Fretboard.tsx'
+import { HandOnNeck } from './HandOnNeck.tsx'
+import { HandSection } from './HandSection.tsx'
+import { timeOf, type Looking } from './hands.ts'
 import { audition, type NoteGroup } from './playback.ts'
-import { useSounding } from './sounding.ts'
+import { useLastHeard, useSounding } from './sounding.ts'
 import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 
 // A passage's events without the notes that only hold a tie on from the
 // event before, which are not played again.
-function withoutTiedOn(groups: NoteGroup[]): NoteGroup[] {
+function withoutTiedOn(groups: NoteGroup[]): ShownEvent[] {
   return groups.map((group, index) => {
     const before = groups[index - 1]?.notes ?? []
     const held = new Set(
       before.filter((note) => note.tieToNext).map((note) => midiNumber(note)),
     )
     return {
-      ...group,
+      clef: group.clef,
+      measure: group.at.measure,
       notes: group.notes.filter((note) => !held.has(midiNumber(note))),
     }
   })
@@ -53,32 +56,32 @@ function noteAt(editor: Editor, guitar: Guitar, place: TabPosition): Note {
 }
 
 // The panel beside the score that shows how to play what is selected:
-// on a guitar score the neck with each note's string and fret, then the
-// chord or note as guitar shapes, piano keys, and recorder fingerings.
+// the hand there and where it goes next on a guitar's neck, and then the
+// chord or note on each of three instruments.
 // While the score plays it follows the notes that are sounding.
 export function SidePanel() {
   const score = useEditor((editor) => editor.score)
   const selection = useEditor((editor) => editor.selection)
   const mode = useEditor((editor) => editor.mode)
   const editing = useEditor((editor) => editor.mode.name !== 'view')
+  const cursor = useEditor((editor) => editor.cursor)
   const sounding = useSounding()
 
-  // What is shown: each event sounding, or else each selected event,
-  // with the part and the staff it belongs to.
+  // What is shown: each event sounding, or else each selected event.
   const groups = useMemo(
     (): NoteGroup[] =>
       sounding ??
       selected({ score, selection, mode }).map((ref) => ({
-        part: ref.part,
+        at: ref,
+        time: timeOf(score, ref),
         clef: clefOf(score, ref),
-        measure: ref.measure,
         notes: eventAt(score, ref).notes,
       })),
     [score, selection, mode, sounding],
   )
   // The guitar and the recorder fingered are the ones the shown notes
   // are written for, or else the score's first of each.
-  const shownPart = score.parts[groups[0]?.part ?? 0]
+  const shownPart = score.parts[groups[0]?.at.part ?? 0]
   const guitarPart =
     shownPart?.instrument === 'guitar'
       ? shownPart
@@ -117,13 +120,28 @@ export function SidePanel() {
   const positions = useMemo(
     () =>
       groups
-        .filter((group) => group.part === guitarIndex)
+        .filter(({ at }) => at.part === guitarIndex)
         .flatMap((group) =>
           tabPositions(group.notes, guitar.tuning, guitar.capo),
         )
         .filter((position) => position !== undefined),
     [groups, guitarIndex, guitar],
   )
+
+  // The shapes of the hand are worked out and drawn a moment after everything
+  // else, so that they hold back neither a key nor the notes shown.
+  const heard = useLastHeard(sounding)
+  const now = useMemo((): Looking => {
+    // A measure can be deleted while it sounds.
+    if (heard && heard.measure < score.measures.length) {
+      return { score, from: heard, to: heard }
+    }
+    const [from = cursor, ...others] = sounding
+      ? []
+      : groups.map(({ time }) => time)
+    return { score, from, to: others.at(-1) ?? from }
+  }, [score, groups, sounding, heard, cursor])
+  const looking = useDeferredValue(now)
 
   function pick(place: TabPosition) {
     update((editor) => {
@@ -141,16 +159,16 @@ export function SidePanel() {
   return (
     <aside className="side" aria-label="Fingering">
       {guitarPart && (
-        <section className="neck">
-          <h2>On the neck</h2>
-          <Fretboard
-            tuning={guitar.tuning}
-            capo={guitar.capo}
+        <HandSection title="On the neck">
+          <HandOnNeck
+            looking={looking}
+            part={guitarIndex}
+            staff={0}
+            guitar={guitar}
             positions={positions}
             onPick={editing ? pick : undefined}
           />
-          {editing && <p>Press a string at a fret to put the note there.</p>}
-        </section>
+        </HandSection>
       )}
       <ChordPanel
         shown={shown}
