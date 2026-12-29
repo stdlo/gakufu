@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import {
+  createReadStream,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { copyFile, mkdir } from 'node:fs/promises'
+import { dirname, join, resolve, sep } from 'node:path'
+import { readerFiles } from '@gakufu/reader/fetch'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { sendToGakufu } from './sendToGakufu.ts'
@@ -9,6 +17,11 @@ const WORKER = 'sw.js'
 // Where the build puts what only the transcriber needs: its worker, the
 // model, and the model's runtime, which are fetched when it is first used.
 const LATER = 'later/'
+// Where it puts what only reading a PDF or a photo needs, fetched when one
+// is first read: far more than the rest of the app together.
+const READER = 'reader/'
+// The reader's worker, and the one pdf.js starts from inside it.
+const READER_WORKERS = ['readPages.worker', 'pdf.worker']
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
 
@@ -16,7 +29,8 @@ const LICENCES = 'licences.txt'
 // the build's files to keep for offline use and a name made from their
 // contents, so an installed app fetches them again whenever any of them
 // has changed: the page and the icon as much as the scripts. The files
-// fetched later are listed apart, to be kept once they have been used.
+// fetched later are listed apart, to be kept once they have been used, and
+// so are the reader's.
 function serviceWorker(): Plugin {
   let outDir = ''
   return {
@@ -36,9 +50,15 @@ function serviceWorker(): Plugin {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
       const files = built
-        .filter((file) => !file.startsWith(LATER) && file !== LICENCES)
+        .filter(
+          (file) =>
+            !file.startsWith(LATER) &&
+            !file.startsWith(READER) &&
+            file !== LICENCES,
+        )
         .map((file) => (file === 'index.html' ? './' : file))
       const later = built.filter((file) => file.startsWith(LATER))
+      const reader = built.filter((file) => file.startsWith(READER))
       const worker = readFileSync(
         new URL('./serviceWorker.js', import.meta.url),
         'utf8',
@@ -47,10 +67,53 @@ function serviceWorker(): Plugin {
         join(outDir, WORKER),
         `const VERSION = ${JSON.stringify(`gakufu-${hash.digest('hex').slice(0, 12)}`)}\n` +
           `const FILES = ${JSON.stringify(files)}\n` +
-          `const LATER = ${JSON.stringify(later)}\n${worker}`,
+          `const LATER = ${JSON.stringify(later)}\n` +
+          `const READER = ${JSON.stringify(reader)}\n${worker}`,
       )
     },
   }
+}
+
+// Puts the reader's files, which no script imports, into the build, and
+// serves them from the development server. The large ones are downloaded
+// the first time either needs them.
+function reader(): Plugin {
+  let outDir = ''
+  return {
+    name: 'gakufu-reader',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use(`/${READER}`, (request, response, next) => {
+        const name = new URL(request.url ?? '/', 'http://localhost').pathname
+        readerFiles()
+          .then((files) => {
+            const file = files.find((one) => `/${one.name}` === name)
+            if (!file) return next()
+            response.setHeader('Content-Type', typeOf(name))
+            createReadStream(file.path).pipe(response)
+          })
+          .catch(next)
+      })
+    },
+    async writeBundle() {
+      for (const { name, path } of await readerFiles()) {
+        const copy = join(outDir, READER, name)
+        await mkdir(dirname(copy), { recursive: true })
+        await copyFile(path, copy)
+      }
+    },
+  }
+}
+
+// A browser compiles WebAssembly, and imports a script, only when each is
+// served as what it is.
+function typeOf(name: string): string {
+  if (name.endsWith('.wasm')) return 'application/wasm'
+  if (/\.m?js$/.test(name)) return 'text/javascript'
+  if (name.endsWith('.json')) return 'application/json'
+  return 'application/octet-stream'
 }
 
 export default defineConfig({
@@ -59,17 +122,27 @@ export default defineConfig({
   // The development server looks for packages from here before the page
   // opens. Found only when the transcriber starts, its own would have the
   // page reload in the middle of a take.
-  optimizeDeps: { entries: ['index.html', 'src/transcribe.worker.ts'] },
+  optimizeDeps: {
+    entries: [
+      'index.html',
+      'src/transcribe.worker.ts',
+      'src/readPages.worker.ts',
+    ],
+  },
   // GitHub's workflow names the commit it builds.
   define: {
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
-  plugins: [react(), sendToGakufu(), serviceWorker()],
+  plugins: [react(), sendToGakufu(), reader(), serviceWorker()],
   worker: {
     rolldownOptions: {
       output: {
-        entryFileNames: `${LATER}[name]-[hash].js`,
-        assetFileNames: `${LATER}[name]-[hash][extname]`,
+        entryFileNames: ({ name }) =>
+          `${READER_WORKERS.includes(name) ? READER : LATER}[name]-[hash].js`,
+        // The one file a worker's packages bring that is the reader's is
+        // ONNX Runtime's WebAssembly.
+        assetFileNames: ({ names }) =>
+          `${names.some((name) => name.startsWith('ort-')) ? READER : LATER}[name]-[hash][extname]`,
       },
     },
   },

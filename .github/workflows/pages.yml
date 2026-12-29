@@ -28,6 +28,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # What reads a PDF is downloaded when it changes, not at every publish.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/gakufu-reader
+          key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
       - run: pnpm --filter @gakufu/web build
       - uses: actions/upload-pages-artifact@v5
         with:
