@@ -152,6 +152,14 @@ function hangs(moment: Moment, octaves: number): boolean {
   return outside > 0
 }
 
+// How far it is from one moment to another, in staff places between their
+// notes farthest out on a line's side.
+function leap(a: Moment, b: Moment, octaves: number): number {
+  const outermost = ({ lines }: Moment) =>
+    octaves > 0 ? Math.min(...lines) : Math.max(...lines)
+  return Math.abs(outermost(a) - outermost(b))
+}
+
 // What a line of so many octaves does for a moment: 1 for one that cannot
 // be read without it, -1 for one that reads without it and has more ledger
 // lines under it, and 0 for one it leaves as easy to read.
@@ -202,7 +210,9 @@ function runFrom(
 // whole measure of silence, and at a note that would be badly written under
 // it. It takes in the notes before and after it that are written outside
 // the staff on its side, which would read as a leap beside notes moved an
-// octave. One for fewer than three notes, or one that most of its notes do
+// octave, as long as each is nearer the line's notes than the note on its
+// other side: a line ends at the wider leap, not inside a run that climbs
+// away from it. One for fewer than three notes, or one that most of its notes do
 // not need, is not drawn: those notes keep their ledger lines.
 function linesFor(score: Score, staff: Staff, over: StaffStretch) {
   const moments = momentsOf(score, staff, over)
@@ -237,11 +247,13 @@ function linesFor(score: Score, staff: Staff, over: StaffStretch) {
       if (!moment || !beside || run.needing * 2 <= tail - head + 2) return false
       const [earlier, later] =
         index < neighbour ? [moment, beside] : [beside, moment]
+      const past = moments[index + index - neighbour]
       return (
         hangs(moment, octaves) &&
         reads(moment, octaves) &&
         suits(moment.clef, octaves) &&
-        later.start - earlier.end < moment.measure
+        later.start - earlier.end < moment.measure &&
+        (!past || leap(moment, beside, octaves) < leap(moment, past, octaves))
       )
     }
     while (head > free && joins(head - 1, head)) head -= 1

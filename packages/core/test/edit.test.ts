@@ -1051,6 +1051,14 @@ test('a line takes in the notes beside it that hang under the staff too, and not
   assert.deepEqual(linesFor('C3 A1 B0 D1 | F1 B0 G1 C3'), ['8vb 0:1-1:3'])
 })
 
+test('a line ends before notes that climb away from it, and not partway through them', () => {
+  // C2, D2, and E2 hang under the staff, but each is a step from the note
+  // after it and an octave from the low notes before.
+  assert.deepEqual(linesFor('B0 r D1 r | A0 r C1 r | C2 D2 E2 G2'), [
+    '8vb 0:0-1:3',
+  ])
+})
+
 test('a right hand far over the treble staff gets an 8va, and a 15ma only where an 8va leaves more than three ledger lines', () => {
   assert.deepEqual(linesFor('G6 A6 B6 C7 | D7 C7 B6 A6', 0), ['8va 0:0-2:0'])
   assert.deepEqual(linesFor('G7 A7 B7 C8 | C5 C5 C5 C5', 0), ['15ma 0:0-1:0'])
