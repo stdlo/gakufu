@@ -5,6 +5,8 @@
 import {
   eventAt,
   layVerses,
+  LONGEST_TEXT,
+  MOST_VERSES,
   readVerses,
   shiftVerse,
   sungNeighbour,
@@ -12,11 +14,13 @@ import {
   versesText,
   type EventRef,
   type Score,
+  type VerseToken,
 } from '@gakufu/core'
 import {
   commit,
   refuse,
   sameEvent,
+  selected,
   withSelection,
   type Editor,
   type VerseText,
@@ -35,16 +39,37 @@ function isBefore(a: EventRef, b: EventRef): boolean {
   return a.measure < b.measure || (a.measure === b.measure && a.event < b.event)
 }
 
-// Opens the words of the verses as text: those of the selected notes when
-// several are selected, and else of the whole voice.
+// The first and the last event of the selected notes, or of the selected
+// measures in the voice the selection is in, whichever events it stands on
+// there. Undefined when only one event is selected.
+export function selectedRange(
+  editor: Editor,
+): { from: EventRef; to: EventRef } | undefined {
+  const { mode, selection } = editor
+  if (!selection) return undefined
+  const { anchor, head } = selection
+  if (mode.name === 'measures') {
+    const inVoice = selected(editor).filter(
+      ({ staff, voice }) => staff === head.staff && voice === head.voice,
+    )
+    const [from] = inVoice
+    const to = inVoice.at(-1)
+    return from && to && { from, to }
+  }
+  if (sameEvent(anchor, head)) return undefined
+  return isBefore(head, anchor)
+    ? { from: head, to: anchor }
+    : { from: anchor, to: head }
+}
+
+// Opens the words of the verses as text: those of the selected notes or
+// measures when several notes are selected, and else of the whole voice.
 export function openVerseText(editor: Editor): Editor {
   const selecting = withSelection(editor)
   const { score, selection, mode } = selecting
   if (!selection) return editor
-  const { anchor, head } = selection
-  const [from, to] = isBefore(head, anchor) ? [head, anchor] : [anchor, head]
-  const range = sameEvent(anchor, head) ? undefined : { from, to }
-  const places = sungPlaces(score, head, range)
+  const range = selectedRange(selecting)
+  const places = sungPlaces(score, selection.head, range)
   if (places.length === 0) {
     return refuse(editor, 'No notes here. Write some first.')
   }
@@ -83,6 +108,22 @@ export function shownScore(editor: Editor): Score {
   return shown.laid
 }
 
+// What of a text is left out because no file of a score can hold it.
+function pastLimits(verses: VerseToken[][]): string | undefined {
+  if (verses.length > MOST_VERSES) {
+    return `Only the first ${MOST_VERSES} verses are kept.`
+  }
+  const isLong = verses.some((tokens) =>
+    tokens.some(
+      (token) =>
+        token.kind === 'syllable' && token.text.length > LONGEST_TEXT.lyric,
+    ),
+  )
+  return isLong
+    ? `Only ${LONGEST_TEXT.lyric} letters of a syllable are kept.`
+    : undefined
+}
+
 // Closes the open text and keeps its words, as one change to undo. Text
 // left as it was is not a change.
 export function keepVerseText(editor: Editor): Editor {
@@ -90,7 +131,23 @@ export function keepVerseText(editor: Editor): Editor {
   if (!text || editor.mode.name !== 'lyrics') return editor
   const mode = { name: 'lyrics' as const, verse: editor.mode.verse }
   if (text.now === text.was) return { ...editor, mode }
-  return commit(editor, laid(editor.score, text), { mode })
+  const kept = commit(editor, laid(editor.score, text), { mode })
+  const leftOut = pastLimits(readVerses(text.now))
+  return leftOut ? { ...kept, notice: leftOut } : kept
+}
+
+// Makes a change of the editor. One that would change the score under an
+// open text, or leave Lyrics, is made once the text's words are kept, so
+// that they are neither lost nor laid on notes that are no longer there.
+export function overText(
+  editor: Editor,
+  change: (editor: Editor) => Editor,
+): Editor {
+  const changed = change(editor)
+  const isClear =
+    !openText(editor) ||
+    (changed.score === editor.score && changed.mode.name === 'lyrics')
+  return isClear ? changed : change(keepVerseText(editor))
 }
 
 // Closes the open text and leaves the words as they were.
@@ -124,6 +181,8 @@ export function fitOf(text: VerseText): { says: string; isOver: boolean } {
     if (over === 0) return `${verse} fills all ${counted(notes, 'note')}.`
     return `${verse} stops ${counted(-over, 'note')} before the last.`
   })
+  const leftOut = pastLimits(verses)
+  if (leftOut) return { says: leftOut, isOver: true }
   return {
     says: said.join(' '),
     isOver: verses.some((tokens) => tokens.length > notes),
@@ -163,7 +222,8 @@ export function caretAt(
 
 // Moves the words of the verse being typed, from the selected note on, one
 // note later or earlier. A note with no word takes the next one when the
-// words move earlier, so that it undoes a move later made there.
+// words move earlier, so that it undoes a move later made there. Where no
+// word can be, as on a rest, the words after it are moved.
 export function moveVerse(editor: Editor, by: 1 | -1): Editor {
   const { mode, selection, score } = editor
   if (mode.name !== 'lyrics' || !selection) return editor
@@ -171,9 +231,11 @@ export function moveVerse(editor: Editor, by: 1 | -1): Editor {
   const hasWord = eventAt(score, head).lyrics?.some(
     (lyric) => lyric.verse === mode.verse,
   )
-  const from = by === 1 || hasWord ? head : sungNeighbour(score, head, 1)
+  const isPlace = sungPlaces(score, head, { from: head, to: head }).length > 0
+  const staysHere = by === 1 ? isPlace : hasWord
+  const from = staysHere ? head : sungNeighbour(score, head, 1)
   const moved = from ? shiftVerse(score, from, mode.verse, by) : score
-  if (moved === score) return editor
+  if (moved === score) return refuse(editor, 'No words from here on.')
   if (moved) return commit(editor, moved, {})
   if (by === 1) {
     return refuse(editor, 'The last note has a word. Remove it first.')
@@ -192,6 +254,9 @@ export function moveVerse(editor: Editor, by: 1 | -1): Editor {
 export function changeVerse(editor: Editor, by: 1 | -1): Editor {
   const { mode, selection, score } = editor
   if (mode.name !== 'lyrics') return editor
+  if (by === 1 && mode.verse >= MOST_VERSES) {
+    return refuse(editor, `${MOST_VERSES} verses at most.`)
+  }
   const verse = Math.max(1, mode.verse + by)
   const next: Editor = { ...editor, mode: { name: 'lyrics', verse } }
   if (!selection || verse <= mode.verse) return next

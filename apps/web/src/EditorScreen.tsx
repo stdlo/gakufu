@@ -57,7 +57,12 @@ import { UnderBar } from './UnderBar.tsx'
 import { ToCheckPanel } from './ToCheck.tsx'
 import { toCheck, type Check } from './toCheck.ts'
 import { VerseText } from './VerseText.tsx'
-import { dropVerseText, keepVerseText, openText } from './verseText.ts'
+import {
+  dropVerseText,
+  keepVerseText,
+  openText,
+  shownScore,
+} from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
@@ -76,6 +81,14 @@ function sayJumpNotice(): void {
   if (!notice || saidOfJumps === `${score.id} ${notice}`) return
   saidOfJumps = `${score.id} ${notice}`
   update((editor) => refuse(editor, notice))
+}
+
+// Keeps the lyric or chord symbol being typed, or the words of an open text,
+// for a command that does something with the score and changes nothing in it.
+// The box stays, with the keyboard.
+function keepTyped(): void {
+  askBox('save')
+  if (openText(getEditor())) update(keepVerseText)
 }
 
 // Changes the open score or moves in it, with a lyric or chord symbol being
@@ -270,6 +283,7 @@ export function EditorScreen(props: {
       return
     }
     if (edit) keepingTyped((editor) => edit(editor, answer))
+    else keepTyped()
     act?.(shell)
   }
 
@@ -345,7 +359,7 @@ export function EditorScreen(props: {
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
-          <button onClick={() => saveCopy(getEditor().score)}>
+          <button onClick={() => saveCopy(shownScore(getEditor()))}>
             Save a copy
           </button>
         </div>

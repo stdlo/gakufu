@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
 import { inWords } from './pointer.ts'
+import { overText } from './verseText.ts'
 
 let current: Editor | undefined
 // Why `update` changes nothing now, while a take is played into the score.
@@ -64,7 +65,9 @@ export function holdEditor(notice: string | undefined): void {
   held = notice
 }
 
-// Changes the open editor with one of the functions in `editor.ts`.
+// Changes the open editor with one of the functions in `editor.ts`. Whatever
+// makes the change, the words of an open text are kept before it when it
+// would lose them.
 export function update(change: (editor: Editor) => Editor): void {
   const editor = getEditor()
   if (held !== undefined) {
@@ -72,8 +75,9 @@ export function update(change: (editor: Editor) => Editor): void {
     return
   }
   // What the last key press was told is gone before the next one acts.
-  const next = change(
+  const next = overText(
     editor.notice ? { ...editor, notice: undefined, offer: undefined } : editor,
+    change,
   )
   const wouldEdit =
     next.mode.name !== 'view' || next.notice === inWords(VIEW_ONLY)

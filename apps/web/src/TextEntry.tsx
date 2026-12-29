@@ -1,5 +1,6 @@
 import {
   eventAt,
+  LONGEST_TEXT,
   nextEvent,
   previousEvent,
   setChordSymbol,
@@ -55,6 +56,8 @@ export function TextEntry(props: {
   // afterwards doesn't save it again.
   const settled = useRef(false)
   const input = useRef<HTMLInputElement>(null)
+  // What the box held before the last key.
+  const held = useRef('')
   const event = eventAt(getEditor().score, props.at)
   const lyric = event.lyrics?.find((l) => l.verse === verse)
   const existing =
@@ -65,10 +68,15 @@ export function TextEntry(props: {
         : ''
 
   // Undone or redone from a button, the note's text is not what the box
-  // last kept.
+  // last kept, nor is it once the verse's words have moved. It is selected
+  // then as when the box opens.
   useEditor((editor) => editor.future)
   useEffect(() => {
-    if (settled.current && input.current) input.current.value = existing
+    const box = input.current
+    if (!settled.current || !box || box.value.trim() === existing) return
+    box.value = existing
+    held.current = existing
+    box.select()
   })
 
   function save(text: string, go: 1 | -1 | 0) {
@@ -95,7 +103,9 @@ export function TextEntry(props: {
 
   // A space or a hyphen is read from what went into the box, since a
   // phone's keyboard seldom says which key was pressed. It may also put in
-  // a whole word with the space after it.
+  // a whole word with the space after it. One typed over all of the box, as
+  // over a word that was selected when the box opened, goes after the text
+  // and never takes its place.
   function onInput(event: React.InputEvent<HTMLInputElement>) {
     // The box stays open after some keys; what is typed next is new.
     settled.current = false
@@ -103,14 +113,22 @@ export function TextEntry(props: {
     const isTyped =
       inputType === 'insertText' || inputType === 'insertCompositionText'
     const typed = isTyped ? data?.at(-1) : undefined
+    const input = event.currentTarget
+    const isOverAll =
+      (typed === ' ' || typed === '-') &&
+      input.value === typed &&
+      held.current.trim() !== ''
+    if (isOverAll) input.value = held.current + typed
+    held.current = input.value
     const action = typed && commandOn(typed, where)?.box
     if (action !== 'next' && action !== 'hyphen') return
-    const input = event.currentTarget
     const caret = input.selectionStart ?? input.value.length
     const text = input.value.slice(0, caret - 1) + input.value.slice(caret)
-    // In a chord symbol a space is written, but for one before anything.
-    if (!lyrics && text.trim() !== '') return
+    // In a chord symbol a space is written, but for one before anything or
+    // over all of it.
+    if (!lyrics && !isOverAll && text.trim() !== '') return
     input.value = text
+    held.current = text
     actions[action](input)
   }
 
@@ -119,13 +137,15 @@ export function TextEntry(props: {
   const actions: Record<BoxAction, (input: HTMLInputElement) => void> = {
     next: (input) => save(input.value, 1),
     previous: (input) => save(input.value, -1),
-    hyphen: (input) => save(`${input.value}-`, 1),
+    // A word that carries on already has its hyphen.
+    hyphen: (input) => save(`${input.value.trim().replace(/-$/, '')}-`, 1),
     back: () => save('', -1),
     verseDown: (input) => toVerse(input, 1),
     verseUp: (input) => toVerse(input, -1),
     later: (input) => inVerse(input, (editor) => moveVerse(editor, 1)),
     earlier: (input) => inVerse(input, (editor) => moveVerse(editor, -1)),
     asText: (input) => inVerse(input, openVerseText),
+    save: (input) => save(input.value, 0),
     keep: (input) => {
       save(input.value, 0)
       props.onDone()
@@ -173,6 +193,7 @@ export function TextEntry(props: {
       aria-label={above ? 'Chord symbol' : `Lyric, verse ${verse}`}
       placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
       defaultValue={existing}
+      maxLength={lyrics ? LONGEST_TEXT.lyric : LONGEST_TEXT.chordSymbol}
       autoFocus
       autoCapitalize="none"
       autoComplete="off"
@@ -181,7 +202,10 @@ export function TextEntry(props: {
       enterKeyHint="done"
       onKeyDown={onKeyDown}
       onInput={onInput}
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={(event) => {
+        held.current = event.currentTarget.value
+        event.currentTarget.select()
+      }}
       // The mode stays: only its key or its button leaves it.
       onBlur={(event) => {
         if (!settled.current) save(event.currentTarget.value, 0)

@@ -50,6 +50,7 @@ import {
 } from './playInTake.ts'
 import { takeFromRecording } from './recordedTake.ts'
 import { getEditor, holdEditor, update } from './store.ts'
+import { keepVerseText } from './verseText.ts'
 import { takeStart, type TakeOf } from './take.ts'
 import { inWords } from './pointer.ts'
 
@@ -147,6 +148,9 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   const { signal } = controller
   running = controller
   setPlayIn({ phase: 'starting', message: undefined })
+  // A take is written over the score as it is now, so the words of an open
+  // text are in it first.
+  update(keepVerseText)
   holdEditor(inWords(TAKING))
   stopPlayback()
   try {

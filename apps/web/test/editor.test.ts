@@ -8,6 +8,8 @@ import {
   odeToJoy,
   partAt,
   performScore,
+  scoreFromFile,
+  scoreToFile,
   setClef,
   setDuration,
   setLyric,
@@ -90,6 +92,7 @@ import {
   stepThroughChord,
 } from '../src/chordNotes.ts'
 import { statusOf } from '../src/statusWords.ts'
+import { getEditor, setEditor, update } from '../src/store.ts'
 import {
   insertNotes,
   pickOnNeck,
@@ -1668,6 +1671,92 @@ test('a verse’s words move a note later or earlier from the selected note, eac
   const before = moveVerse(select(kept, eventOf(0, 0)), -1)
   assert.equal(before.notice, 'The words start at the first note.')
   assert.equal(wordsIn(before.score), 'one two .')
+})
+
+test('words are moved later from a rest as from the note after it, and where there are none the move says so', () => {
+  const kept = keepVerseText(versesTyped('one two'))
+  const rested = remove(select(toNormal(kept), eventOf(0, 0)))
+  const later = moveVerse({ ...rested, mode: kept.mode }, 1)
+  assert.equal(later.notice, undefined)
+  assert.equal(wordsIn(later.score), '. two')
+  const pastLast = select(kept, eventOf(0, 2))
+  for (const by of [1, -1] as const) {
+    const moved = moveVerse(pastLast, by)
+    assert.equal(moved.notice, 'No words from here on.')
+    assert.equal(moved.score, kept.score)
+  }
+})
+
+test('the words as text are those of the selected measures, from Measures and from Lyrics entered there, with the box at their first note', () => {
+  const typed = typeVerseText(
+    openVerseText(ode()),
+    'a b c d e f g h i j k l m n o p',
+  )
+  const words = toNormal(keepVerseText(typed))
+  const first = keyed(select(words, eventOf(1, 2)), 'm')
+  const two = keyed(first, 'Shift+ArrowRight')
+  for (const [measures, text] of [
+    [first, 'e f g h'],
+    [two, 'e f g h i j k l'],
+  ] as const) {
+    assert.equal(openText(openVerseText(measures))?.now, text)
+    const inLyrics = enterLyrics(measures)
+    assert.deepEqual(inLyrics.selection?.head, eventOf(1, 0))
+    assert.equal(openText(openVerseText(inLyrics))?.now, text)
+  }
+})
+
+test('a change of the score or the mode from anywhere keeps the words of an open text first, and makes no change with them on other notes', () => {
+  const typed = versesTyped('Glo-ri-a')
+  const changes: [string, (editor: Editor) => Editor][] = [
+    [
+      'a note from a panel',
+      (editor) =>
+        insertNotes(editor, [{ step: 'C', alter: 0, octave: 5 }], 'recorder'),
+    ],
+    ['a key of a MIDI instrument', (editor) => toggleNotes(editor)],
+  ]
+  for (const [what, change] of changes) {
+    setEditor(typed)
+    update(change)
+    const { past } = getEditor()
+    assert.equal(openText(getEditor()), undefined, what)
+    const kept = past[typed.past.length + 1]?.score ?? getEditor().score
+    assert.equal(wordsIn(kept), 'Glo- ri- a', what)
+  }
+  // The text goes on over a change of neither, and Escape still drops it.
+  setEditor(typed)
+  update((editor) => select(editor, eventOf(0, 0)))
+  assert.equal(openText(getEditor())?.now, 'Glo-ri-a')
+  update(dropVerseText)
+  assert.equal(getEditor().score, typed.score)
+  setEditor(undefined)
+})
+
+test('more verses, or a longer syllable, than a file can hold are said and left out', () => {
+  const verses = (count: number) =>
+    Array.from({ length: count }, () => 'la').join('\n\n')
+  for (const [text, says] of [
+    [verses(21), 'Only the first 20 verses are kept.'],
+    ['a'.repeat(1001), 'Only 1000 letters of a syllable are kept.'],
+  ] as const) {
+    const typed = versesTyped(text)
+    const open = openText(typed)
+    assert.ok(open)
+    assert.deepEqual(fitOf(open), { says, isOver: true })
+    const kept = keepVerseText(typed)
+    assert.equal(kept.notice, says)
+    assert.deepEqual(
+      scoreFromFile(scoreToFile(kept.score), kept.score.id).parts,
+      kept.score.parts,
+    )
+  }
+  const twenty = keepVerseText(versesTyped(verses(20)))
+  assert.equal(twenty.notice, undefined)
+  const last: Editor = { ...twenty, mode: { name: 'lyrics', verse: 20 } }
+  const past = changeVerse(last, 1)
+  assert.deepEqual(past.mode, { name: 'lyrics', verse: 20 })
+  assert.equal(past.notice, '20 verses at most.')
 })
 
 test('a verse with no words yet is started under the first note that has words, and the first verse is the highest', () => {

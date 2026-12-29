@@ -135,7 +135,7 @@ export type Command = {
 // goes to the next note or the one before, carries a word on with a
 // hyphen, goes back from an empty box, changes verse, moves the verse's
 // words from its note one note later or earlier, opens the verses as text,
-// or keeps it and leaves.
+// keeps it and leaves, or only keeps it, as before a copy is saved.
 export type BoxAction =
   | 'next'
   | 'previous'
@@ -147,6 +147,7 @@ export type BoxAction =
   | 'earlier'
   | 'asText'
   | 'keep'
+  | 'save'
 
 // The modes in which the notes that are written are changed or taken away.
 export const NOTE_CHANGING: ModeName[] = ['normal', 'notes', 'measures']

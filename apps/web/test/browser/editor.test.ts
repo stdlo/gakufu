@@ -2371,7 +2371,6 @@ test('two verses pasted as text are split and held along the slurs by a button e
       ...['name', 'ry', 'ry,', 'to', 'you,', 'your'],
     ],
   )
-  assert.equal(await wordsSaved(page), NO_WORDS)
 
   await page.keyboard.press('Control+Enter')
   assert.equal(await page.locator('.verse-text').count(), 0)
@@ -2504,6 +2503,102 @@ test('in a lyric box Space passes a note tied from the one before, typing takes 
   await page.keyboard.press('Enter')
   assert.equal(await wordsSaved(page, 1), '. . . | . . long | . . now | .')
   assert.equal(await wordsSaved(page, 2), '. . . | . . far | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
+test('in a lyric box Space and a hyphen over the word that is there leave it, a hyphen is put after it once, and what comes by Undo or a move is replaced by typing', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('A ma-zing grace')
+  await page.keyboard.press('Control+Enter')
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), 'A')
+  await page.keyboard.press('Space')
+  assert.equal(await box.inputValue(), 'ma-')
+  await page
+    .getByRole('button', { name: 'Carry word on with a hyphen' })
+    .click()
+  assert.equal(await box.inputValue(), 'zing')
+  assert.equal(await wordsSaved(page), 'A ma- zing | grace . . | . . . | .')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('-')
+  assert.equal(await box.inputValue(), 'ma-')
+  assert.equal(await wordsSaved(page), 'A- ma- zing | grace . . | . . . | .')
+
+  await page.keyboard.press('Alt+ArrowRight')
+  await page.keyboard.press('Alt+ArrowLeft')
+  assert.equal(await box.inputValue(), 'ma-')
+  await page.keyboard.type('mi ')
+  assert.equal(await wordsSaved(page), 'A- mi zing | grace . . | . . . | .')
+  // A box that was emptied is passed as empty.
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Space')
+  assert.equal(await wordsSaved(page), 'A- mi . | grace . . | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
+test('in a chord symbol’s box Space over the symbol that is there goes to the next note and leaves it', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.keyboard.press('q')
+  const box = page.getByRole('textbox', { name: 'Chord symbol' })
+  await page.keyboard.type('Am7')
+  await page.keyboard.press('Tab')
+  assert.equal(await box.inputValue(), '')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await box.inputValue(), 'Am7')
+  await page.keyboard.press('Space')
+  assert.equal(await box.inputValue(), '')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await box.inputValue(), 'Am7')
+  assert.deepEqual(errors, [])
+})
+
+test('the words of an open text are kept when the score is left, reloaded, or saved as a copy, and go again when the text is cancelled', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('Ho-ly')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ])
+  assert.match(await readFile(await download.path(), 'utf8'), /"text":"Ho"/)
+  assert.equal(await page.locator('.verse-text').count(), 0)
+
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' ho-ly')
+  assert.equal(await wordsSaved(page), 'Ho- ly ho- | ly . . | . . . | .')
+  await page.keyboard.press('Escape')
+  assert.equal(await wordsSaved(page), 'Ho- ly . | . . . | . . . | .')
+
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Lord')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('searchbox').waitFor()
+  assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
+test('a chord put in from the panel while the words are typed as text keeps them first, and the score goes on', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.keyboard.press('p')
+  await openVersesAsText(page)
+  await page.keyboard.type('Ho-ly, ho-ly are you, dear Lord')
+  await page.getByLabel('Look up a chord').fill('G')
+  await page
+    .getByRole('button', { name: /^Insert/ })
+    .first()
+    .click()
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(await page.locator('.systems svg').first().isVisible(), true)
+  assert.match(await wordsSaved(page), /ly, ho- \| ly are you, \| \. \. dear/)
   assert.deepEqual(errors, [])
 })
 
@@ -4203,6 +4298,14 @@ test('the save key saves a copy while a lyric is being typed', async () => {
     page.keyboard.press('Control+s'),
   ])
   assert.equal(download.suggestedFilename(), 'Sung twice.gakufu')
+  assert.match(await readFile(await download.path(), 'utf8'), /"text":"la"/)
+  // The box still has the keyboard, with the word as it was.
+  await page.keyboard.type('ment')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(
+    firstVoice(await savedScore(page, 'Sung twice'), 0)?.[0]?.lyrics,
+    [{ verse: 1, text: 'lament' }],
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -6770,6 +6873,15 @@ test('while the words are typed as text the list stands clear of them, Enter the
     page.locator('.verse-text').boundingBox(),
   ])
   assert.ok(panel && form && panel.y + panel.height <= form.y + 0.5)
+
+  // With the focus outside the text, Enter keeps the words and that is all.
+  await list.getByRole('heading', { name: 'To check' }).click()
+  await page.keyboard.press('Enter')
+  assert.equal(await words.count(), 0)
+  assert.equal((await checkLines(page)).length, 4)
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  await page.keyboard.press('w')
+  await page.getByRole('button', { name: 'As text' }).click()
 
   await list.getByRole('button', { name: /Measure 2: 3 beats where/ }).click()
   await page.getByText('1 of 4 to check.').waitFor()

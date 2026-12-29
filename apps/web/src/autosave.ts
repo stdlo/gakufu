@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { saveScore } from './db.ts'
 import { saveCopy } from './download.ts'
 import { getEditor, onChange } from './store.ts'
+import { shownScore } from './verseText.ts'
 
 const SAVE_DELAY = 400
 
@@ -38,7 +39,8 @@ export function useUnsaved(): boolean {
 }
 
 // Starts saving the open score as it changes, and at once when the page
-// is hidden. A save that fails is tried again with the next change.
+// is hidden. It is saved as it is shown, with the words of an open text on
+// it, so that a page that goes away before they are kept loses none. A save that fails is tried again with the next change.
 // Returns the function that stops it, after one last save. When the browser
 // refuses that too, the score is handed over as a file.
 export function autosave(): () => void {
@@ -48,7 +50,7 @@ export function autosave(): () => void {
   let isLeft = false
   const store = async () => {
     window.clearTimeout(timer)
-    const { score } = getEditor()
+    const score = shownScore(getEditor())
     // Undoing back to what is stored leaves nothing unsaved.
     if (score === saved) {
       if (!isLeft) setUnsaved(false)
@@ -81,7 +83,7 @@ export function autosave(): () => void {
     window.removeEventListener('pagehide', save)
     window.removeEventListener('beforeunload', ask)
     isLeft = true
-    const { score } = getEditor()
+    const score = shownScore(getEditor())
     // A phone saves a file only within the press that asked for it, so one
     // known to be needed is not left until the last save has failed.
     if (unsaved && score !== saved) {
