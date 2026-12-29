@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- “More”, at the right end of a phone’s editing bar, lists what stands furthest along it: Measure, Marks, Line, Transpose, Play in, and the voices.
 - Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
 - `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
 - One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar under the score; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.

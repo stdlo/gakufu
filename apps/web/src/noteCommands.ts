@@ -245,7 +245,7 @@ export const NOTE_COMMANDS: Command[] = [
     in: ['normal', 'notes'],
     title: 'One note of the chord, the next one up, to change alone',
     key: ';',
-    hint: 'one note of the chord',
+    hint: 'one note',
     edit: (e) => pickStep(e, 1),
   },
   {
@@ -256,7 +256,7 @@ export const NOTE_COMMANDS: Command[] = [
     name: 'One note',
     title: 'One note of the chord, the next one down, to change alone',
     key: ',',
-    hint: 'one note of the chord',
+    hint: 'one note',
     edit: (e) => pickStep(e, -1),
   },
   {

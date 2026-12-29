@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { Help } from './Help.tsx'
-import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
+import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
@@ -396,6 +396,7 @@ export function EditorScreen(props: {
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
+          <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
           <CommandMenu place="marks" title="Marks" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />

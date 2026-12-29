@@ -15,8 +15,8 @@ const REPEAT_SIGNS = '\uE040 \uE041'
 // The bar under the score, which does to the selection what a keyboard's
 // keys do, for a finger or a mouse: it goes from note to note, moves the
 // selected notes, deletes, copies, and pastes them, where the mode does,
-// holds selecting on, opens what can be done to their rests, and holds a mode's own keys: the
-// letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
+// holds selecting on, picks one note of a chord, opens what can be done to
+// their rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
 // a chord held longer or shorter, the repeat signs, and the endings. The
 // letters are for a mouse: a finger has the piano's keys above the bar.
 export function UnderBar(props: { run: Run }) {
@@ -69,7 +69,12 @@ export function UnderBar(props: { run: Run }) {
           ))}
         </div>
       )}
-      {mode === 'notes' && <div className="keys">{copying}</div>}
+      {mode === 'notes' && (
+        <div className="keys">
+          {oneNote}
+          {copying}
+        </div>
+      )}
       {fingering && (
         <div className="keys">
           {fingersOf(instrument).map((finger) => (
@@ -128,7 +133,6 @@ export function UnderBar(props: { run: Run }) {
           <>
             <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
             <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
-            {oneNote}
           </>
         )}
         {NOTE_CHANGING.includes(mode) && (

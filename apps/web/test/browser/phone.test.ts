@@ -938,13 +938,40 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   assert.deepEqual(errors, [])
 })
 
+test('“More” stays at the end of the editing bar, and lists what stands furthest along it, one tap away', async () => {
+  const { page, errors } = await openApp(320)
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const more = page.getByRole('button', { name: 'More', exact: true })
+  const list = page.getByRole('dialog', { name: 'More', exact: true })
+  const before = await more.boundingBox()
+  assert.ok(before && before.x + before.width <= 320)
+  await page.locator('.bar.edit').evaluate((bar) => {
+    bar.scrollLeft = 200
+  })
+  assert.deepEqual(await more.boundingBox(), before)
+  for (const name of ['Measure', 'Marks', 'Transpose', 'Play in']) {
+    await more.tap()
+    await assertUsable(page, 'More')
+    await list.getByRole('button', { name, exact: true }).tap()
+    await page.getByRole('dialog', { name, exact: true }).waitFor()
+    assert.equal(await list.isVisible(), false)
+    await press(page, 'Close')
+  }
+  await more.tap()
+  await list.getByRole('button', { name: 'Add a measure' }).tap()
+  assert.equal(await list.isVisible(), false)
+  await page.getByText('Measure 1 of 17').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('in Measures the All key under the score selects every measure on both staves', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit', 'Measures', 'All')
   assert.equal(
     await page.locator('.status .mode-detail').textContent(),
-    '1 to 16 of 16 · both staves',
+    'measures 1 to 16 of 16 · both staves',
   )
   assert.deepEqual(errors, [])
 })

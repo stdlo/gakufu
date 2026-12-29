@@ -6,7 +6,7 @@ import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
-import { MenuOpener } from './CommandMenu.tsx'
+import { closingFirst, MenuOpener } from './CommandMenu.tsx'
 import { HelpOpener } from './Help.tsx'
 import { hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
@@ -250,22 +250,8 @@ export function EditBar(props: {
         <Tool id="addMeasure" run={run} icon="plus" />
         <MenuOpener place="measure">Measure</MenuOpener>
         <Tool id="line" run={run} text="Line" opened={props.lining} />
-        <Opener
-          popover="transpose"
-          className="tool"
-          title="Transpose the score, or what is selected"
-          onPointerDown={keepFocus}
-        >
-          Transpose
-        </Opener>
-        <Opener
-          popover="play-in"
-          className="tool"
-          title={hint(commandById('playIn'))}
-          onPointerDown={keepFocus}
-        >
-          Play in
-        </Opener>
+        <TransposeOpener />
+        <PlayInOpener />
       </div>
       <div className="group">
         {[SHORTEST, LENGTHS].map((lengths) => (
@@ -313,7 +299,61 @@ export function EditBar(props: {
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
+      <Opener
+        popover="more"
+        className="tool more-opener"
+        title="More: the tools at the far end of this row"
+        onPointerDown={keepFocus}
+      >
+        More
+      </Opener>
     </div>
+  )
+}
+
+// What stands furthest along a phone's editing bar, as a list that its “More”
+// button opens: what each button there opens, or does.
+export function MorePanel(props: { run: Run }) {
+  const run = closingFirst('more', props.run)
+  return (
+    <Popover id="more" title="More">
+      <div className="choices">
+        <Tool id="addMeasure" run={run} text="Add a measure" />
+        <MenuOpener place="measure">Measure</MenuOpener>
+        <MenuOpener place="marks">Marks</MenuOpener>
+        <Tool id="line" run={run} text="Line" />
+        <TransposeOpener />
+        <PlayInOpener />
+        <Tool id="voice1" run={run} text="Voice 1" />
+        <Tool id="voice2" run={run} text="Voice 2" />
+      </div>
+    </Popover>
+  )
+}
+
+function TransposeOpener() {
+  return (
+    <Opener
+      popover="transpose"
+      className="tool"
+      title="Transpose the score, or what is selected"
+      onPointerDown={keepFocus}
+    >
+      Transpose
+    </Opener>
+  )
+}
+
+function PlayInOpener() {
+  return (
+    <Opener
+      popover="play-in"
+      className="tool"
+      title={hint(commandById('playIn'))}
+      onPointerDown={keepFocus}
+    >
+      Play in
+    </Opener>
   )
 }
 

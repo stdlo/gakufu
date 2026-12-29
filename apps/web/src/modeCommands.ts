@@ -125,7 +125,7 @@ export const MODE_COMMANDS: Command[] = [
     title: 'Selecting, where each move takes more or fewer: on or off',
     words: 'several many run range multiple visual',
     key: 'V',
-    hint: 'selects more',
+    hint: 'selects',
     edit: toggleSelecting,
   },
   {

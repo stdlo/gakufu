@@ -839,9 +839,9 @@ test('the key hints are made from the same commands as the keys', () => {
     'W lyrics',
     'Q chord symbols',
     'M measures',
-    'V selects more',
+    'V selects',
     '1 to 7 the length',
-    '; , one note of the chord',
+    '; , one note',
   ])
   assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
   assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
@@ -849,7 +849,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'O stacks notes into a chord',
     '0 a rest',
     '1 to 7 the length',
-    '; , one note of the chord',
+    '; , one note',
   ])
 })
 

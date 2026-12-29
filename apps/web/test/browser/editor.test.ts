@@ -5191,7 +5191,7 @@ test('Ctrl+A selects the whole score, and Shift+R and Shift+X change every selec
   await page.keyboard.press('Control+a')
   assert.equal(
     await page.locator('.status .mode-detail').textContent(),
-    '1 to 37 of 37 · both staves',
+    'measures 1 to 37 of 37 · both staves',
   )
   await page.keyboard.press('Shift+R')
   assert.equal(await savedRests(page), 35)

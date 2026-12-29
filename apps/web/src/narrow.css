@@ -146,6 +146,25 @@
     order: 4;
   }
 
+  /* It stays at the right end of the row while the tools slide under it, and
+     one that the keyboard goes to is slid clear of it. */
+  .bar.edit {
+    scroll-padding-right: 56px;
+  }
+
+  .bar.edit .more-opener {
+    display: inline-flex;
+    grid-row: 2;
+    order: 6;
+    position: sticky;
+    /* Up to the screen's edge, over the bar's own padding. */
+    right: calc(-1 * var(--space-6));
+    z-index: 1;
+    background: var(--chrome);
+    border-left-color: var(--edge);
+    border-radius: 0;
+  }
+
   .bar.edit > :not(.modes) .tool[aria-disabled='true'],
   .bar.edit .lengths:has([aria-disabled='true']) {
     order: 5;
