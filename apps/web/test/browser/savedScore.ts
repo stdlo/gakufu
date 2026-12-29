@@ -1,11 +1,10 @@
 import type { Score } from '@gakufu/core'
 import type { Page } from 'playwright'
 
-// The score as the library has it saved, read from the browser's own
-// storage once the editor's autosave has run. A deleted one is kept there for a
-// while, and is not in the library.
-export async function savedScore(page: Page, title: string): Promise<Score> {
-  await page.waitForTimeout(700)
+// A score as the library has it stored, read from the browser's own
+// storage. A deleted one is kept there for a while, and is not in the
+// library.
+export function storedScore(page: Page, title: string): Promise<Score> {
   return page.evaluate(
     (wanted) =>
       new Promise<Score>((resolve, reject) => {
@@ -26,4 +25,43 @@ export async function savedScore(page: Page, title: string): Promise<Score> {
       }),
     title,
   )
+}
+
+// Waits until a score that was stored has been deleted, which leaves it in
+// storage marked as that. Each reading begins once the last has ended, so
+// what the page writes meanwhile has its turn between them. The page does
+// the waiting, since `waitForFunction` takes a promise for a yes.
+export async function scoreDeleted(page: Page, title: string): Promise<void> {
+  await page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = () => {
+            const all = request.result
+              .transaction('scores')
+              .objectStore('scores')
+              .getAll()
+            all.onsuccess = () => {
+              const isDeleted = all.result.some(
+                (stored) => stored.title === wanted && stored.deleted,
+              )
+              if (isDeleted) resolve()
+              else read()
+            }
+          }
+          read()
+        }
+      }),
+    title,
+  )
+}
+
+// The open score as the library has it once its page is hidden, which is
+// when the editor saves at once: no test waits out the moment the editor
+// leaves between a change and saving it by itself. Storage answers the read
+// after the write, which was asked for first.
+export async function savedScore(page: Page, title: string): Promise<Score> {
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  return storedScore(page, title)
 }

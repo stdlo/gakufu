@@ -36,7 +36,7 @@ function connectedInputs(access: MIDIAccess): MIDIInput[] {
   )
 }
 
-// The instruments connected, when the owner has already let the site use
+// The instruments connected, when the user has already let the site use
 // them: asking the browser then shows no prompt. Otherwise none.
 export async function knownInstruments(): Promise<MidiInstrument[]> {
   if (!hasMidi()) return []
@@ -46,14 +46,14 @@ export async function knownInstruments(): Promise<MidiInstrument[]> {
     return instrumentsOf(await navigator.requestMIDIAccess())
   } catch {
     // A browser that doesn't know the permission by name says nothing
-    // about it without asking the owner.
+    // about it without asking the user.
     return []
   }
 }
 
 // Listens to one instrument, or to every one connected with no `id`, until
-// the signal is aborted. The browser asks the owner the first time. Rejects
-// when the owner or the browser refuses, or when it is allowed too late.
+// the signal is aborted. The browser asks the user the first time. Rejects
+// when the user or the browser refuses, or when it is allowed too late.
 // `on.gone` is called with those still connected when the last one listened
 // to is unplugged, or the one that was played last. Settles with every
 // instrument connected, how many of them are listened to, and the names of

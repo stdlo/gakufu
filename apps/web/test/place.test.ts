@@ -5,13 +5,20 @@
 
 import assert from 'node:assert/strict'
 import { after, before, test, type TestContext } from 'node:test'
-import { odeToJoy, scoreFromFile, type Score } from '@gakufu/core'
+import {
+  odeToJoy,
+  SCHEMA_VERSION,
+  scoreFromFile,
+  scoreToFile,
+  type Score,
+} from '@gakufu/core'
 import {
   identityOf,
   newSecret,
   PlaceError,
   PlaceLies,
   placeOf,
+  seal,
   sync,
   unseal,
   type Identity,
@@ -702,6 +709,59 @@ test('a place that goes back to an earlier revision of a score is found out: the
   phone.save(score('a', 'Aria in A'))
   assert.deepEqual((await phone.sync()).wrong, ['a'])
   assert.deepEqual(phone.scores(), ['Aria in A @2*'])
+})
+
+// Writes a score to the place as a Gakufu whose files are of `version`
+// seals it, in the place of revision `replaces`.
+async function writeAsVersion(
+  identity: Identity,
+  saved: Score,
+  version: number,
+  replaces: number | undefined,
+): Promise<void> {
+  const file = JSON.parse(scoreToFile(saved))
+  const versioned = {
+    ...file,
+    score: { ...file.score, schemaVersion: version },
+  }
+  const bound = {
+    id: saved.id,
+    rev: (replaces ?? 0) + 1,
+    kind: 'score',
+  } as const
+  const body = await seal(
+    identity.sealing,
+    bound,
+    `${Date.now()}\n${JSON.stringify(versioned)}`,
+  )
+  await placeOf(running.address, identity).write(
+    saved.id,
+    body,
+    replaces,
+    false,
+  )
+}
+
+test('a score an older Gakufu sealed is taken and not sent again, and one a newer Gakufu sealed is left as it is at the place and here, with an edit made here still to be sent', async () => {
+  const identity = await identityOf(newSecret())
+  await writeAsVersion(identity, score('a', 'Aria'), 2, undefined)
+  const phone = device(identity)
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(phone.scores(), ['Aria @1'])
+  // The same music stored here by this Gakufu is the same score.
+  const desk = device(identity)
+  desk.save(score('a', 'Aria'))
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scores(), ['Aria @1'])
+  const there = placeOf(running.address, identity)
+  assert.equal((await there.read('a'))?.rev, 1)
+
+  const newer = score('a', 'Aria, from a newer Gakufu')
+  await writeAsVersion(identity, newer, SCHEMA_VERSION + 1, 1)
+  phone.save(score('a', 'Aria, edited here'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1, newer: ['a'] })
+  assert.deepEqual(phone.scores(), ['Aria, edited here @1*'])
+  assert.equal((await there.read('a'))?.rev, 2)
 })
 
 test('a place whose list of changes does not go on is asked no further, and nothing is changed', async () => {

@@ -130,7 +130,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 3 },
+    score: { ...odeToJoy(), schemaVersion: 4 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -249,7 +249,53 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in the first version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(2))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(3))
+})
+
+// Three quarter notes as a file of a version, the first with a word and all
+// under one slur.
+function slurredIn(version: number): string {
+  const note = (marks: string) =>
+    `{"duration":{"base":"quarter","dots":0},"notes":[{"step":"C","alter":0,` +
+    `"octave":5}]${marks}}`
+  const events = [
+    note(',"lyrics":[{"verse":1,"text":"oh"}],"slurStart":true'),
+    note(''),
+    note(',"slurEnd":true'),
+  ]
+  return (
+    `{"format":"gakufu","score":{"id":"old","schemaVersion":${version},` +
+    '"title":"Slurred","parts":[{"instrument":"recorder","staves":[' +
+    `{"measures":[{"clef":"treble","voices":[{"events":[${events.join()}]}]}]}` +
+    ']}],"measures":[{"time":{"beats":3,"beatType":4},' +
+    '"key":{"fifths":0,"mode":"major"}}]}}'
+  )
+}
+
+function firstLyrics(score: Score) {
+  return score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.lyrics
+}
+
+test('a syllable of a file saved before version 3 is held along its slur, as it was drawn then, and one saved since only as it says', () => {
+  assert.deepEqual(firstLyrics(scoreFromFile(slurredIn(2), 'old')), [
+    { verse: 1, text: 'oh', heldOver: 2 },
+  ])
+  assert.deepEqual(firstLyrics(scoreFromFile(slurredIn(3), 'new')), [
+    { verse: 1, text: 'oh' },
+  ])
+})
+
+test('how long a syllable is held is kept in a file, and a hold over no whole number of notes is damaged', () => {
+  const held = (heldOver: unknown) =>
+    slurredIn(3).replace('"text":"oh"', `"text":"oh","heldOver":${heldOver}`)
+  assert.deepEqual(firstLyrics(scoreFromFile(held(2), 'id')), [
+    { verse: 1, text: 'oh', heldOver: 2 },
+  ])
+  for (const heldOver of [0, -1, 1.5, '"2"', true]) {
+    assert.throws(() => scoreFromFile(held(heldOver), 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
 })
 
 test('a clef that changes inside a measure is kept in a file', () => {

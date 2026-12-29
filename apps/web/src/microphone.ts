@@ -4,7 +4,12 @@
 // those of a recorded take once its notes are written; none leaves the
 // page.
 
-import { clickDelay, LONGEST_DELAY_SECONDS } from '@gakufu/core'
+import {
+  clickDelay,
+  LONGEST_DELAY_SECONDS,
+  withoutGaps,
+  type SampleListener,
+} from '@gakufu/core'
 import { Click, setAudioSession } from '@gakufu/playback'
 // The build keeps the worklet a file of its own, which every browser
 // loads; a file this small would otherwise be folded into the script.
@@ -13,15 +18,13 @@ import { PlayInRefused } from './playInRefusal.ts'
 
 const NOT_LOADED = 'The listener didn’t load. Reload the page, then Start.'
 
-// Samples, with the audio clock's time at the first of them.
-type Listener = (samples: Float32Array, time: number) => void
-
 export type Microphone = {
   // The microphone and the speakers in use, by the browser's names for
   // them.
   devices: string
-  // Hands the samples to a listener from now on, in place of the last.
-  hearWith: (listener: Listener) => void
+  // Hands the samples to a listener from now on, in place of the last, with
+  // silence for those the device never handed over.
+  hearWith: (listener: SampleListener) => void
 }
 
 export function hasMicrophone(): boolean {
@@ -31,8 +34,8 @@ export function hasMicrophone(): boolean {
 // Until when the microphone that was last asked for is wanted.
 let lastWanted: AbortSignal | undefined
 
-// Opens the microphone, which the browser asks the owner about, until the
-// signal is aborted. Rejects when the owner or the browser refuses, or when
+// Opens the microphone, which the browser asks the user about, until the
+// signal is aborted. Rejects when the user or the browser refuses, or when
 // it is opened too late. `onGone` is called when it is unplugged.
 export async function openMicrophone(
   context: AudioContext,
@@ -97,10 +100,11 @@ export async function openMicrophone(
   return {
     devices,
     hearWith: (listener) => {
+      const hear = withoutGaps(listener, context.sampleRate)
       capture.port.onmessage = ({
         data,
       }: MessageEvent<{ samples: Float32Array; time: number }>) =>
-        listener(data.samples, data.time)
+        hear(data.samples, data.time)
     },
   }
 }
@@ -130,22 +134,28 @@ async function devicesInUse(stream: MediaStream): Promise<string> {
 
 // The clicks of the delay test, in seconds from its start.
 const TEST_CLICKS = [0.5, 1, 1.5, 2]
-// How long after the last of them could be heard the test goes on.
-const TEST_MARGIN_SECONDS = 0.3
+// The test should be over in two and a half seconds. A device that has not
+// handed over that much sound in this long is not measured.
+const TEST_GIVEN_UP_MILLISECONDS = 8000
 
 // Plays four clicks and listens for them: the seconds between the audio
 // clock playing a sound and the microphone's samples holding it, or
-// nothing when they aren't heard.
+// nothing when they aren't heard. It listens until the samples reach the
+// time the last click could be heard at, by the audio clock: a busy device
+// falls behind the time of day, and its samples come later still.
 export async function measureDelay(
   context: AudioContext,
   microphone: Microphone,
   signal: AbortSignal,
 ): Promise<number | undefined> {
   let from: number | undefined
+  let until = Infinity
   const pieces: Float32Array[] = []
+  const heard = Promise.withResolvers<void>()
   microphone.hearWith((samples, time) => {
     from ??= time
     pieces.push(samples)
+    if (time >= until) heard.resolve()
   })
   const click = new Click()
   const started = await click.start(
@@ -156,9 +166,13 @@ export async function measureDelay(
     0,
     signal,
   )
-  const seconds =
-    (TEST_CLICKS.at(-1) ?? 0) + LONGEST_DELAY_SECONDS + TEST_MARGIN_SECONDS
-  await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+  until = started + (TEST_CLICKS.at(-1) ?? 0) + LONGEST_DELAY_SECONDS
+  const over = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(TEST_GIVEN_UP_MILLISECONDS),
+  ])
+  over.addEventListener('abort', () => heard.resolve(), { once: true })
+  if (!over.aborted) await heard.promise
   signal.throwIfAborted()
   click.stop()
 

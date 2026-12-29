@@ -4,11 +4,9 @@
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { after, before, describe, test } from 'node:test'
+import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { launch } from '@gakufu/test-browser'
-import type { Browser } from 'playwright'
-import { createServer, type ViteDevServer } from 'vite'
+import { address, newContext } from './app.ts'
 import {
   clefName,
   drawnVoices,
@@ -64,23 +62,6 @@ type ExpectedMeasure = {
   voices: string[][]
 }
 
-let server: ViteDevServer
-let browser: Browser
-
-before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'warn',
-  })
-  await server.listen()
-  browser = await launch()
-})
-
-after(async () => {
-  await browser?.close()
-  await server?.close()
-})
-
 function expected(path: string) {
   return JSON.parse(
     readFileSync(new URL(`expected/${path}.json`, FIXTURES), 'utf8'),
@@ -112,11 +93,23 @@ function expectedStaves(name: string): ExpectedMeasure[][] {
   return staves
 }
 
+// Each file's drawing, kept for every test of that file: a file is drawn
+// once, however many things are looked for in its drawing.
+const drawings = new Map<string, Promise<DrawnSystem[]>>()
+
+function drawingOf(path: string): Promise<DrawnSystem[]> {
+  const known = drawings.get(path)
+  if (known) return known
+  const drawing = draw(path)
+  drawings.set(path, drawing)
+  return drawing
+}
+
 // Opens a file in the app and reads every system of it off the page.
-async function drawingOf(path: string): Promise<DrawnSystem[]> {
-  const context = await browser.newContext()
+async function draw(path: string): Promise<DrawnSystem[]> {
+  const context = await newContext()
   const page = await context.newPage()
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page
     .locator('input[type=file]')
     .setInputFiles(fileURLToPath(new URL(path, FIXTURES)))

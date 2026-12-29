@@ -23,8 +23,21 @@ let pressed: Pressed | undefined
 type Opening = { opener: HTMLElement | null; before?: HTMLElement }
 const opened = new WeakMap<Element, Opening>()
 
+// The popover of that name, while it is open.
+function openPopover(id: string): HTMLElement | undefined {
+  const box = document.getElementById(id)
+  return box?.matches(':popover-open') ? box : undefined
+}
+
+// The popovers open over `box`, each opened from something inside it.
+export function openOver(box: Element): Element[] {
+  return [...document.querySelectorAll('.popover:popover-open')].filter(
+    (popover) => box.contains(opened.get(popover)?.opener ?? null),
+  )
+}
+
 // The button that opens a popover, and closes it again. It looks pressed
-// while the popover is open.
+// while the popover is open from it, and not while another button opened it.
 export function Opener(props: {
   popover: string
   className?: string
@@ -41,17 +54,18 @@ export function Opener(props: {
   onOpening?: () => void
   children: ReactNode
 }) {
-  const isOpen = useSyncExternalStore(
-    subscribe,
-    () =>
-      document.getElementById(props.popover)?.matches(':popover-open') ?? false,
-  )
+  const button = useRef<HTMLButtonElement>(null)
+  const isOpenFromHere = useSyncExternalStore(subscribe, () => {
+    const box = openPopover(props.popover)
+    return box !== undefined && opened.get(box)?.opener === button.current
+  })
   return (
     <button
+      ref={button}
       type="button"
       className={props.className}
       popoverTarget={props.popover}
-      aria-expanded={isOpen}
+      aria-expanded={isOpenFromHere}
       aria-label={props.label}
       aria-disabled={props.dimmed ? true : undefined}
       title={props.title}
@@ -61,7 +75,7 @@ export function Opener(props: {
           opener: event.currentTarget,
           isOver: props.isOver ?? false,
         }
-        if (!isOpen) props.onOpening?.()
+        if (!openPopover(props.popover)) props.onOpening?.()
       }}
     >
       {props.children}
@@ -86,17 +100,19 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
 // What a popover is opened from, given the opener that was pressed, if one
 // was. One pressed inside another popover, which has closed, stands for the
 // button that one was opened from. The keyboard goes back only to an opener
-// that it was on.
+// that it was on, or to what it was on in what the popover opened over.
 function openingOf(box: HTMLElement, by: Pressed | undefined): Opening {
   const outer = by?.isOver ? undefined : by?.opener.closest('.popover')
   const outers = outer && opened.get(outer)
   if (outers) return outers
   const opener = by?.opener ?? openerInSight(box)
   const focused = document.activeElement
-  const wasOnOpener =
+  const goesBack =
     focused instanceof HTMLElement &&
-    (focused === opener || focused.getAttribute('popovertarget') === box.id)
-  return { opener, ...(wasOnOpener && { before: focused }) }
+    (focused === opener ||
+      focused.getAttribute('popovertarget') === box.id ||
+      by?.isOver === true)
+  return { opener, ...(goesBack && { before: focused }) }
 }
 
 // Puts a popover under its opener, or over one that is in the lower half of

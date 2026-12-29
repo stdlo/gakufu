@@ -16,6 +16,7 @@ export function TypedLine(props: {
 }) {
   const [text, setText] = useState('')
   const box = useRef<HTMLFormElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const { onClose } = props
   const line = readLine(
     text,
@@ -28,6 +29,11 @@ export function TypedLine(props: {
     <form
       ref={box}
       className="typed-line"
+      // The line has one place for the keyboard, which a press on its “?”
+      // does not take from it.
+      onMouseDown={(event) => {
+        if (event.target !== input.current) event.preventDefault()
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         if (line.run) props.onRun(line.run.command, line.run.answer)
@@ -38,6 +44,7 @@ export function TypedLine(props: {
       <label>
         <span aria-hidden="true">:</span>
         <input
+          ref={input}
           autoFocus
           aria-label="Typed line"
           autoCapitalize="none"
@@ -47,7 +54,7 @@ export function TypedLine(props: {
           enterKeyHint="go"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          // The line has one place for the keyboard.
+          // Nor does Tab.
           onKeyDown={(event) => {
             if (event.key === 'Tab') event.preventDefault()
           }}

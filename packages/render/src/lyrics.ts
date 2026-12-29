@@ -1,7 +1,7 @@
 // What is drawn around the syllables of sung words: hyphens between them,
 // lines after those held over several notes, and the numbers of the verses.
 
-import type { Event, Score } from '@gakufu/core'
+import type { Event, HeldSyllable, VoiceEvent } from '@gakufu/core'
 import {
   Element,
   type RenderContext,
@@ -9,7 +9,6 @@ import {
   type StaveNote,
   type TextNote,
 } from 'vexflow/bravura'
-import { measuresOf, type StaffSlot } from './staff.ts'
 
 // Words sung under one note are set in rows of about this many letters, so
 // that they fit a phone.
@@ -98,103 +97,66 @@ export function drawVerseNumbers(ctx: RenderContext, sung: Sung[]): void {
 // An event of a voice across a system, as far as its lyrics go.
 export type SungOver = {
   event: Event
+  // Its measure, and which of its voice's events there it is.
+  measure: number
+  index: number
   note: StaveNote | undefined
   stave: Stave
   syllables: Syllable[]
 }
 
-// Whether a slur is under way where these events of a voice start.
-function startsInSlur(events: Event[]): boolean {
-  const first = events.find(({ slurStart, slurEnd }) => slurStart || slurEnd)
-  return first?.slurEnd === true
-}
-
-function isTiedOn(event: Event | undefined): boolean {
-  return event?.notes.some(({ tieToNext }) => tieToNext) ?? false
-}
-
-// For each event of a voice, whether a tie or slur carries it on into the
-// next one: notes sung to one syllable are joined so.
-function carriesOn(events: Event[]): boolean[] {
-  let isInSlur = startsInSlur(events)
-  return events.map((event) => {
-    if (event.slurEnd) isInSlur = false
-    if (event.slurStart) isInSlur = true
-    return event.notes.length > 0 && (isInSlur || isTiedOn(event))
-  })
-}
-
-// The verses whose last syllable is still held where a measure starts, for
-// one voice, whose events from there on are given. Only the notes that ties
-// and slurs join to that place are looked at.
-export function versesHeldInto(
-  score: Score,
-  slot: StaffSlot,
-  voice: number,
-  measure: number,
-  from: Event[],
-): number[] {
-  const measures = measuresOf(score, slot)
-  let isInSlur = startsInSlur(from)
-  const said = new Set<number>()
-  const held: number[] = []
-  for (let m = measure - 1; m >= 0; m -= 1) {
-    for (const event of (
-      measures[m]?.voices[voice]?.events ?? []
-    ).toReversed()) {
-      if (event.notes.length === 0) return held
-      if (!isInSlur && !isTiedOn(event)) return held
-      for (const { verse, hyphenAfter } of event.lyrics ?? []) {
-        if (!said.has(verse) && !hyphenAfter) held.push(verse)
-        said.add(verse)
-      }
-      if (event.slurStart) isInSlur = false
-      if (event.slurEnd) isInSlur = true
-    }
-  }
-  return held
-}
-
-// The lines after syllables held over several notes, each from its syllable
-// to the last of its notes. `held` are the verses held from the system
-// before, and `lineOf` is the staff line a verse sits on.
+// The lines after the held syllables of a voice, on one system: each from
+// its syllable to the last note it sounds on, or from the system's start
+// when it is held from the system before, and to its end when it is held
+// on. `lineOf` is the staff line a verse sits on.
 export function drawExtenders(
   ctx: RenderContext,
   voice: SungOver[],
-  held: number[],
+  held: HeldSyllable[],
   lineOf: (verse: number) => number,
 ): void {
-  const carries = carriesOn(voice.map(({ event }) => event))
-  const syllableAt = (index: number, verse: number) =>
-    voice[index]?.syllables.find((syllable) => syllable.verse === verse)
-  const extend = (verse: number, from: number, x: number, line: number) => {
-    let last = from
-    while (
-      (last < 0 || carries[last]) &&
-      voice[last + 1]?.event.notes.length &&
-      !syllableAt(last + 1, verse)
-    ) {
-      last += 1
-    }
-    const end = voice[last]
-    if (!end?.note) return
-    const leaves = last === voice.length - 1 && carries[last]
-    if (last === from && !leaves) return
-    const right = leaves ? end.stave.getNoteEndX() : end.note.getNoteHeadEndX()
-    if (right <= x) return
+  const first = voice[0]
+  const last = voice.at(-1)
+  if (!first || !last) return
+  const at = ({ measure, event }: VoiceEvent) =>
+    voice.find((sung) => sung.measure === measure && sung.index === event)
+  for (const { lyric, from, to } of held) {
+    if (lyric.hyphenAfter) continue
+    const { verse } = lyric
+    const start = at(from)
+    const syllable = start?.syllables.find((one) => one.verse === verse)
+    // A syllable on this system whose text is not drawn has no line.
+    if (start && !syllable) continue
+    const end = at(to)
+    const leaves = to.measure > last.measure
+    if (!leaves && !end?.note) continue
+    const x = syllable
+      ? textSpan(syllable.note).right + 2
+      : first.stave.getNoteStartX()
+    const right =
+      leaves || !end?.note
+        ? last.stave.getNoteEndX()
+        : end.note.getNoteHeadEndX()
+    if (right <= x) continue
+    const stave = leaves || !end ? last.stave : end.stave
     ctx.openGroup('extender')
-    ctx.fillRect(x, end.stave.getYForLine(line), right - x, 1)
+    ctx.fillRect(
+      x,
+      stave.getYForLine(syllable?.line ?? lineOf(verse)),
+      right - x,
+      1,
+    )
     ctx.closeGroup()
   }
-  const [first] = voice
-  if (first) {
-    for (const verse of held) {
-      extend(verse, -1, first.stave.getNoteStartX(), lineOf(verse))
-    }
-  }
-  voice.forEach(({ syllables }, index) => {
-    for (const { verse, hyphenAfter, note, line } of syllables) {
-      if (!hyphenAfter) extend(verse, index, textSpan(note).right + 2, line)
-    }
-  })
+}
+
+// What the lines after held syllables are drawn from, as text: the same text
+// is the same lines.
+export function heldLinesKey(held: HeldSyllable[]): string {
+  return held
+    .filter(({ lyric }) => !lyric.hyphenAfter)
+    .map(({ lyric, from, to }) =>
+      [lyric.verse, from.measure, from.event, to.measure, to.event].join(' '),
+    )
+    .join('|')
 }

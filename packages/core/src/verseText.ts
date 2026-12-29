@@ -5,18 +5,18 @@
 // one note, and a backslash before a mark makes it a letter. A blank line
 // ends a verse; a line break alone is a space.
 
-import { produce } from 'immer'
-import { lyricsWithin } from './file.ts'
+import { produce, type Draft } from 'immer'
+import { LONGEST_TEXT, MOST_VERSES } from './file.ts'
 import {
   eventAt,
   type Event,
   type EventRef,
   type Lyric,
   type Score,
+  type StaffMeasure,
   type VoiceRef,
 } from './model.ts'
-import { nextEvent } from './navigate.ts'
-import { midiNumber } from './pitch.ts'
+import { heldSyllables, sungIn, type VoiceEvent } from './sungPlaces.ts'
 
 // What one note takes from a verse's text. `at` is where it is written in
 // the text.
@@ -112,44 +112,23 @@ function written(text: string): string {
   }).join('')
 }
 
-function isTiedOn(event: Event): boolean {
-  return event.notes.some(({ tieToNext }) => tieToNext)
-}
-
-// Whether every note of an event only goes on sounding from the event
-// before, so that nothing new is sung at it.
-function isTiedFrom(before: Event | undefined, event: Event): boolean {
-  if (!before || event.notes.length === 0) return false
-  const tied = before.notes.filter(({ tieToNext }) => tieToNext).map(midiNumber)
-  return event.notes.every((note) => tied.includes(midiNumber(note)))
-}
-
 // A place of a voice where a syllable can be sung, and whether a slur or
-// tie joins it to the note before, so that a syllable held there has its
-// line or its hyphen drawn through it.
+// tie joins it to the note before, where a syllable laid from a text is held
+// and not sung.
 type Place = { ref: EventRef; isJoined: boolean }
 
-// Where the words of a voice go, in order: every note that starts a sound,
-// and whatever has words already, as the rests of a lead sheet without its
-// melody have. A note tied from the one before takes none.
+function measuresOf(score: Score, voice: VoiceRef): StaffMeasure[] {
+  return score.parts[voice.part]?.staves[voice.staff]?.measures ?? []
+}
+
+// Where the words of a voice go, in order.
 function placesIn(score: Score, voice: VoiceRef): Place[] {
-  const places: Place[] = []
-  const first = { ...voice, measure: 0, event: -1 }
-  let before: Event | undefined
-  let isInSlur = false
-  let carries = false
-  for (let ref = nextEvent(score, first); ref; ref = nextEvent(score, ref)) {
-    const event = eventAt(score, ref)
-    const hasNotes = event.notes.length > 0
-    const isPlace =
-      event.lyrics !== undefined || (hasNotes && !isTiedFrom(before, event))
-    if (isPlace) places.push({ ref, isJoined: carries })
-    if (event.slurEnd) isInSlur = false
-    if (event.slurStart) isInSlur = true
-    carries = hasNotes && (isInSlur || isTiedOn(event))
-    before = event
-  }
-  return places
+  return sungIn(measuresOf(score, voice), voice.voice).map(
+    ({ measure, event, isJoined }) => ({
+      ref: { ...voice, measure, event },
+      isJoined,
+    }),
+  )
 }
 
 function isBefore(a: EventRef, b: EventRef): boolean {
@@ -246,29 +225,113 @@ function versesAt(score: Score, places: EventRef[]): number {
   return Math.max(0, ...verses)
 }
 
-// One verse's words at these places as text.
-function verseText(score: Score, places: Place[], verse: number): string {
-  const lyrics = places.map(({ ref }) => lyricOf(eventAt(score, ref), verse))
-  const last = lyrics.findLastIndex((lyric) => lyric !== undefined)
+// What a place has of one verse: its syllable, the syllable before held over
+// it, or nothing.
+type Sung = Lyric | 'held' | undefined
+
+function isSyllable(sung: Sung): sung is Lyric {
+  return typeof sung === 'object'
+}
+
+function keyOf({ measure, event }: VoiceEvent): string {
+  return `${measure} ${event}`
+}
+
+// What each place of a voice has of one verse.
+function sungOf(score: Score, places: Place[], verse: number): Sung[] {
+  const sung: Sung[] = places.map(({ ref }) =>
+    lyricOf(eventAt(score, ref), verse),
+  )
+  const [first] = places
+  if (!first) return sung
+  const indexes = new Map(places.map(({ ref }, index) => [keyOf(ref), index]))
+  const { ref } = first
+  for (const { lyric, over } of heldSyllables(
+    measuresOf(score, ref),
+    ref.voice,
+  )) {
+    if (lyric.verse !== verse) continue
+    for (const place of over) {
+      const index = indexes.get(keyOf(place))
+      if (index !== undefined) sung[index] = 'held'
+    }
+  }
+  return sung
+}
+
+// How many of the places after one its syllable is held over.
+function heldAfter(sung: Sung[], index: number): number {
+  const end = sung.findIndex((one, at) => at > index && one !== 'held')
+  return (end === -1 ? sung.length : end) - index - 1
+}
+
+// A place's syllable of one verse, with how long it is held.
+function syllableAt(sung: Sung[], index: number): Lyric | undefined {
+  const one = sung[index]
+  if (!isSyllable(one)) return undefined
+  const { verse, text, hyphenAfter } = one
+  const heldOver = heldAfter(sung, index)
+  return {
+    verse,
+    text,
+    ...(hyphenAfter && { hyphenAfter }),
+    ...(heldOver > 0 && { heldOver }),
+  }
+}
+
+// Sets what each place of a voice has of one verse where that is no longer
+// what it had. A syllable is held over the places after it that say so, and
+// a place that is held with no syllable before it has nothing.
+function setSung(
+  draft: Draft<Score>,
+  places: Place[],
+  was: Sung[],
+  now: Sung[],
+  verse: number,
+): void {
+  places.forEach(({ ref }, index) => {
+    const before = syllableAt(was, index)
+    const after = syllableAt(now, index)
+    const isSame =
+      before?.text === after?.text &&
+      before?.hyphenAfter === after?.hyphenAfter &&
+      before?.heldOver === after?.heldOver
+    if (isSame) return
+    const event = eventAt(draft, ref)
+    const others = (event.lyrics ?? []).filter((lyric) => lyric.verse !== verse)
+    const lyrics = after
+      ? [...others, after].toSorted((a, b) => a.verse - b.verse)
+      : others
+    if (lyrics.length > 0) event.lyrics = lyrics
+    else delete event.lyrics
+  })
+}
+
+// One verse's words as text, from what each place has of it.
+function verseText(sung: Sung[]): string {
+  const last = sung.findLastIndex((one) => one !== undefined)
   let text = ''
-  // Whether the word goes on, and whether anything is being sung.
+  // Whether the word goes on.
   let goesOn = false
-  let isSinging = false
-  lyrics.slice(0, last + 1).forEach((lyric, index) => {
-    if (lyric) {
-      text += (goesOn || text === '' ? '' : ' ') + written(lyric.text)
-      goesOn = lyric.hyphenAfter === true
-      if (goesOn) text += '-'
-      isSinging = true
-    } else if (isSinging && places[index]?.isJoined) {
+  for (const one of sung.slice(0, last + 1)) {
+    if (one === 'held') {
       text += '_'
+    } else if (one) {
+      text += (goesOn || text === '' ? '' : ' ') + written(one.text)
+      goesOn = one.hyphenAfter === true
+      if (goesOn) text += '-'
     } else {
       text += `${text === '' ? '' : ' '}*`
       goesOn = false
-      isSinging = false
     }
-  })
+  }
   return text === '' ? '*' : text
+}
+
+// Which of a voice's places each of these is.
+function indexesOf(all: Place[], places: EventRef[]): number[] {
+  const indexes = new Map(all.map(({ ref }, index) => [keyOf(ref), index]))
+  return places.flatMap((ref) => indexes.get(keyOf(ref)) ?? [])
 }
 
 // The words at these places of one voice as text: a verse a paragraph, the
@@ -277,77 +340,78 @@ function verseText(score: Score, places: Place[], verse: number): string {
 export function versesText(score: Score, places: EventRef[]): string {
   const [first] = places
   if (!first) return ''
-  const wanted = new Set(
-    places.map(({ measure, event }) => `${measure} ${event}`),
-  )
-  const inVoice = placesIn(score, first).filter(({ ref }) =>
-    wanted.has(`${ref.measure} ${ref.event}`),
-  )
-  return Array.from({ length: versesAt(score, places) }, (_, index) =>
-    verseText(score, inVoice, index + 1),
-  ).join('\n\n')
+  const all = placesIn(score, first)
+  const wanted = indexesOf(all, places)
+  return Array.from({ length: versesAt(score, places) }, (_, index) => {
+    const sung = sungOf(score, all, index + 1)
+    return verseText(wanted.map((at) => sung[at]))
+  }).join('\n\n')
+}
+
+// What a place has of a verse by its token of the verse's text.
+function sungBy(token: VerseToken | undefined, verse: number): Sung {
+  if (token?.kind === 'held') return 'held'
+  if (token?.kind !== 'syllable') return undefined
+  const { text, hyphenAfter } = token
+  const lyric = { verse, text: text.slice(0, LONGEST_TEXT.lyric) }
+  return hyphenAfter ? { ...lyric, hyphenAfter } : lyric
 }
 
 // Sets the words at these places to the verses read from a text: each
 // verse's tokens go on the places in order, one a place, and take the place
-// of every word that was there. Tokens past the last place are left out, and
-// so are verses and letters past what a file of a score can hold.
+// of every word that was there. A syllable is held over the places after it
+// that are held, those after the last of these places too. Tokens past the
+// last place are left out, and so are verses and letters past what a file of
+// a score can hold.
 export function layVerses(
   score: Score,
   places: EventRef[],
   verses: VerseToken[][],
 ): Score {
+  const [first] = places
+  if (!first) return score
+  const all = placesIn(score, first)
+  const wanted = indexesOf(all, places)
+  const count = Math.min(
+    Math.max(verses.length, versesAt(score, places)),
+    MOST_VERSES,
+  )
   return produce(score, (draft) => {
-    places.forEach((ref, index) => {
-      const sung = verses.flatMap((tokens, verse): Lyric[] => {
-        const token = tokens[index]
-        if (token?.kind !== 'syllable') return []
-        const { text, hyphenAfter } = token
-        const lyric = { verse: verse + 1, text }
-        return [hyphenAfter ? { ...lyric, hyphenAfter } : lyric]
+    for (let verse = 1; verse <= count; verse += 1) {
+      const was = sungOf(score, all, verse)
+      const now = [...was]
+      const tokens = verses[verse - 1] ?? []
+      wanted.forEach((at, index) => {
+        now[at] = sungBy(tokens[index], verse)
       })
-      const lyrics = lyricsWithin(sung)
-      const event = eventAt(draft, ref)
-      if (lyrics.length > 0) event.lyrics = lyrics
-      else delete event.lyrics
-    })
+      setSung(draft, all, was, now, verse)
+    }
   })
 }
 
 // Moves one verse's words one place later from a place on, leaving that
-// place empty, or one place earlier onto the place before it. Undefined
-// when a word would fall off the end, or land on another.
+// place empty, or one place earlier onto the place before it. A syllable
+// held over that place is held one place more, or one less. Undefined when a
+// word would fall off the end, or land on another.
 export function shiftVerse(
   score: Score,
   from: EventRef,
   verse: number,
   by: 1 | -1,
 ): Score | undefined {
-  const places = sungPlaces(score, from)
+  const places = placesIn(score, from)
   const start = places.findIndex(
-    (ref) => ref.measure === from.measure && ref.event === from.event,
+    ({ ref }) => ref.measure === from.measure && ref.event === from.event,
   )
-  const lyrics = places.map((ref) => lyricOf(eventAt(score, ref), verse))
   if (start === -1) return undefined
-  if (!lyrics.slice(start).some((lyric) => lyric)) return score
-  const lost = by === 1 ? lyrics.at(-1) : lyrics[start - 1]
-  if (lost || (by === -1 && start === 0)) return undefined
-  const moved =
+  const was = sungOf(score, places, verse)
+  if (!was.slice(start).some(isSyllable)) return score
+  const lost = by === 1 ? was.at(-1) : was[start - 1]
+  if (isSyllable(lost) || (by === -1 && start === 0)) return undefined
+  const opened: Sung = was[start] === 'held' ? 'held' : undefined
+  const now =
     by === 1
-      ? [...lyrics.slice(0, start), undefined, ...lyrics.slice(start, -1)]
-      : [...lyrics.slice(0, start - 1), ...lyrics.slice(start), undefined]
-  return produce(score, (draft) => {
-    places.forEach((ref, index) => {
-      const lyric = moved[index]
-      if (lyric === lyrics[index]) return
-      const event = eventAt(draft, ref)
-      const others = (event.lyrics ?? []).filter(
-        (other) => other.verse !== verse,
-      )
-      const sung = [...others, ...(lyric ? [lyric] : [])]
-      if (sung.length > 0) {
-        event.lyrics = sung.toSorted((a, b) => a.verse - b.verse)
-      } else delete event.lyrics
-    })
-  })
+      ? [...was.slice(0, start), opened, ...was.slice(start, -1)]
+      : [...was.slice(0, start - 1), ...was.slice(start), undefined]
+  return produce(score, (draft) => setSung(draft, places, was, now, verse))
 }

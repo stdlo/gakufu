@@ -2,48 +2,29 @@
 // a place started for the test.
 
 import assert from 'node:assert/strict'
-import { after, afterEach, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { after, before, test } from 'node:test'
 import { odeToJoy, type Score } from '@gakufu/core'
-import { chromiumOnly, launch } from '@gakufu/test-browser'
-import type { Browser, BrowserContext, Page } from 'playwright'
-import { createServer, type ViteDevServer } from 'vite'
+import { chromiumOnly } from '@gakufu/test-browser'
+import type { BrowserContext, Page } from 'playwright'
 import {
   startOnNode,
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
-import { savedScore } from './savedScore.ts'
+import { address, newContext } from './app.ts'
+import { savedScore, storedScore } from './savedScore.ts'
 
-let server: ViteDevServer
-let browser: Browser
 let place: TestPlace
-let app: string
 
 before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'warn',
-  })
-  await server.listen()
-  app = server.resolvedUrls?.local[0] ?? ''
   place = await startOnNode({ PLACE_NAME: 'The test’s place' })
-  browser = await launch()
 })
 
-after(async () => {
-  await browser?.close()
-  await place?.stop()
-  await server?.close()
-})
-
-afterEach(async () => {
-  await Promise.all(browser.contexts().map((context) => context.close()))
-})
+after(() => place?.stop())
 
 // A device: a browser with storage of its own, at the library.
 async function device(): Promise<Page> {
-  const page = await (await browser.newContext()).newPage()
-  await page.goto(app)
+  const page = await (await newContext()).newPage()
+  await page.goto(address)
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   return page
 }
@@ -119,12 +100,15 @@ async function kept(page: Page, title: string): Promise<void> {
     .waitFor()
 }
 
-// The first note of a score as the device has it stored.
-async function firstNote(page: Page, title: string): Promise<string> {
-  const score: Score = await savedScore(page, title)
+function firstNoteOf(score: Score): string {
   const [note] =
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.notes ?? []
   return `${note?.step}${note?.octave}`
+}
+
+// The first note of a score as the device has it saved.
+async function firstNote(page: Page, title: string): Promise<string> {
+  return firstNoteOf(await savedScore(page, title))
 }
 
 // Empties everything the browser keeps for the app, as clearing its data
@@ -225,6 +209,21 @@ async function notedCount(
   )
 }
 
+// Brings on the sync that is due a few seconds after a change, by the
+// page's own clock, which the test has installed.
+async function syncDue(page: Page): Promise<void> {
+  await page.clock.fastForward(4000)
+}
+
+// Waits until no tab of the page's browser has the turn to sync, or waits
+// for it.
+async function turnsOver(page: Page): Promise<void> {
+  await page.waitForFunction(async () => {
+    const { held = [], pending = [] } = await navigator.locks.query()
+    return [...held, ...pending].every(({ name }) => name !== 'gakufu-place')
+  })
+}
+
 async function openScore(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(`^${title}`) }).click()
   await page.locator('.systems svg').first().waitFor()
@@ -244,10 +243,10 @@ async function deleteScore(page: Page, title: string): Promise<void> {
 }
 
 test('with no place chosen the app asks no other host for anything, and fetches nothing of what keeps scores at one', async () => {
-  const context = await browser.newContext()
+  const context = await newContext()
   const made = requestsOf(context)
   const page = await context.newPage()
-  await page.goto(app)
+  await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
@@ -258,13 +257,13 @@ test('with no place chosen the app asks no other host for anything, and fetches 
   await page.getByText('This browser', { exact: true }).waitFor()
 
   assert.deepEqual(
-    made.filter(({ origin }) => origin !== new URL(app).origin),
+    made.filter(({ origin }) => origin !== new URL(address).origin),
     [],
   )
   assert.deepEqual(
     made
       .map(({ path }) => path)
-      .filter((path) => /\/src\/place\/|\/packages\/place\//.test(path)),
+      .filter((path) => path.includes('/later/place/')),
     [],
   )
 })
@@ -349,7 +348,7 @@ test('a score made on one device is on the other, one edited on both while apart
   // alone, and the place was sent nothing it could read.
   assert.deepEqual(
     [...new Set(sent.map(({ origin }) => origin))].toSorted(),
-    [new URL(app).origin, place.address].toSorted(),
+    [new URL(address).origin, place.address].toSorted(),
   )
   const toPlace = sent.filter(({ origin }) => origin === place.address)
   assert.equal(
@@ -395,6 +394,29 @@ test(
   },
 )
 
+test('with a place chosen, a note typed is kept by a reload right after it, and the place is then told of it', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+
+  await openScore(desk, 'Aria')
+  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.reload()
+  await desk.locator('.systems svg').first().waitFor()
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
+
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+  assert.equal(firstNoteOf(await storedScore(phone, 'Aria')), 'G5')
+})
+
 test('a sync in another tab leaves a score that is open as it is, and its next edit and another device’s become two scores', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
@@ -415,7 +437,7 @@ test('a sync in another tab leaves a score that is open as it is, and its next e
 
   // A second tab of the desk's browser opens, and syncs.
   const second = await desk.context().newPage()
-  await second.goto(app)
+  await second.goto(address)
   await second.getByText('Kept at the place.').waitFor()
   assert.equal(await firstNote(second, 'Aria'), 'C6')
 
@@ -458,8 +480,9 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   // A place chosen in one tab is the other tab's too.
   const desk = await device()
   const second = await desk.context().newPage()
-  await second.goto(app)
+  await second.goto(address)
   await second.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  for (const page of [desk, second]) await page.clock.install()
   await startKeeping(desk)
   await second.getByText('Kept at the place.').waitFor()
 
@@ -492,7 +515,12 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
-  await desk.waitForTimeout(4000)
+  // The sync each change would have brought on is due, and each tab's has
+  // had its turn.
+  for (const page of [desk, second]) {
+    await syncDue(page)
+    await turnsOver(page)
+  }
 
   const toPlace = made.filter(({ origin }) => origin === place.address)
   // One score was on its way, and the other was never sent.
@@ -541,16 +569,21 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   await toLibrary(first)
   await kept(first, 'Aria')
   const second = await first.context().newPage()
-  await second.goto(app)
+  await second.goto(address)
   await kept(second, 'Aria')
 
   const asking = await holdAsking(first)
   await first.evaluate(() => window.dispatchEvent(new Event('online')))
   await asking.held
+  await second.clock.install()
   await openScore(second, 'Aria')
   await writeFirstNote(second, 'g')
-  // Long enough for the second tab's own sync to be due.
-  await second.waitForTimeout(4000)
+  // The second tab's own sync is due, and waits for its turn.
+  await syncDue(second)
+  await second.waitForFunction(async () => {
+    const { pending = [] } = await navigator.locks.query()
+    return pending.some(({ name }) => name === 'gakufu-place')
+  })
   assert.equal((await stored(second, 'Aria')).rev, 1)
   asking.release()
 
@@ -608,30 +641,26 @@ test('words the place has nothing for bring no scores back and choose no place, 
   assert.equal(await page.locator('.words-to-save li').count(), 0)
 })
 
-test('a place that takes no one new says so before it is taken, and is not chosen', async () => {
+test('a place that takes no one new says so before it is taken, and is not chosen', async (t) => {
   const full = await startOnNode({ PLACE_MOST_KEYS: '1' })
-  try {
-    const first = await device()
-    await startKeeping(first, full.address)
+  t.after(() => full.stop())
+  const first = await device()
+  await startKeeping(first, full.address)
 
-    const friend = await device()
-    await findPlace(friend, full.address)
-    await friend.getByRole('button', { name: 'Keep my scores here' }).click()
-    const words = await friend.locator('.words-to-save li').allInnerTexts()
-    await friend.getByLabel('The words, typed back').fill(words.join(' '))
-    await friend.getByRole('button', { name: 'Start keeping' }).click()
-    await friend
-      .getByRole('alert')
-      .getByText('The place takes no one new.')
-      .waitFor()
-    assert.equal(
-      await friend.evaluate(() => localStorage.getItem('gakufu.place')),
-      null,
-    )
-  } finally {
-    await Promise.all(browser.contexts().map((context) => context.close()))
-    await full.stop()
-  }
+  const friend = await device()
+  await findPlace(friend, full.address)
+  await friend.getByRole('button', { name: 'Keep my scores here' }).click()
+  const words = await friend.locator('.words-to-save li').allInnerTexts()
+  await friend.getByLabel('The words, typed back').fill(words.join(' '))
+  await friend.getByRole('button', { name: 'Start keeping' }).click()
+  await friend
+    .getByRole('alert')
+    .getByText('The place takes no one new.')
+    .waitFor()
+  assert.equal(
+    await friend.evaluate(() => localStorage.getItem('gakufu.place')),
+    null,
+  )
 })
 
 test('the words bring a person back on another device before any score has been sent', async () => {
@@ -686,7 +715,7 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
   await kept(desk, 'Aria')
   // A second tab holds the turn to sync as one the browser suspended does.
   const second = await desk.context().newPage()
-  await second.goto(app)
+  await second.goto(address)
   await second.getByText('Kept at the place.').waitFor()
   await second.evaluate(() => {
     // Its turn is taken from it, which the browser tells it by a
@@ -763,7 +792,7 @@ test('a score left for another page and come back to is held open again, and a p
 
   await makeScore(page, 'Aria')
   assert.equal(await holdsOpen(), true)
-  await page.goto(`${app}licences.txt`)
+  await page.goto(`${address}licences.txt`)
   await page.goBack()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await holdsOpen(), true)
@@ -926,7 +955,7 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   await getBack(phone, words)
   await kept(phone, 'Aria')
   const second = await desk.context().newPage()
-  await second.goto(app)
+  await second.goto(address)
   await kept(second, 'Aria')
 
   // The phone changes the score, and the desk's first tab is suspended as
@@ -955,10 +984,7 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   // with the score as the second tab read it.
   await desk.clock.fastForward(3000)
   await desk.evaluate(() => window.dispatchEvent(new Event('wake')))
-  await desk.waitForFunction(async () => {
-    const { held = [] } = await navigator.locks.query()
-    return held.every(({ name }) => name !== 'gakufu-place')
-  })
+  await turnsOver(desk)
   assert.equal(await firstNote(second, 'Aria'), 'C6')
 
   await writeFirstNote(second, 'a')

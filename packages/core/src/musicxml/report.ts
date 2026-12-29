@@ -1,5 +1,7 @@
 // What an import could not take over as it was, for the app to show.
 
+import { LONGEST_TEXT } from '../file.ts'
+
 export type ImportReportItem = {
   what: string
   // Left out of the score, kept in another form, added to it as a guess to be
@@ -14,6 +16,9 @@ export type ImportReportItem = {
 }
 
 export type ImportReport = { items: ImportReportItem[] }
+
+// What is left out of a syllable that has more letters than a score keeps.
+export const LETTERS_PAST_LONGEST = `Letters of a syllable past ${LONGEST_TEXT.lyric}`
 
 export type Reporter = {
   report: ImportReport

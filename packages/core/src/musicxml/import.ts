@@ -178,11 +178,13 @@ function importPart(
     transposition: setup.transposition,
     ticksPerDivision: TICKS_PER_QUARTER,
     openSlurs: new Map(),
+    openHolds: new Map(),
     ending: undefined,
     measures: Array.from({ length: measureCount }, () =>
       emptyRawMeasure(staffCount),
     ),
     slurs: [],
+    holds: [],
     octaveLinesStopEarly,
   }
   childrenNamed(element, 'measure').forEach((measure, index) => {

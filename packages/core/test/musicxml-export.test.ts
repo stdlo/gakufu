@@ -10,9 +10,11 @@ import {
   exportMusicXml,
   guitarStudy,
   importMusicXml,
+  layVerses,
   newScore,
   setNotes,
   readMxl,
+  readVerses,
   setChordSymbol,
   setClef,
   setFinger,
@@ -20,6 +22,7 @@ import {
   setMeasureMeta,
   setPluck,
   staffMeasureAt,
+  sungPlaces,
   toggleFermata,
   toggleHairpin,
   toggleOctaveLine,
@@ -274,6 +277,34 @@ test('syllables are exported by their place in the word', () => {
     '<syllabic>end',
     '<syllabic>single',
   ])
+})
+
+test('a held syllable is exported with where its line starts and ends, and imported held as long', () => {
+  let score = newScore({
+    id: 'id',
+    title: 'Held',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const quarters = (['C', 'D', 'E', 'F'] as const).map((step): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step, alter: 0, octave: 5 }],
+  }))
+  score = writeEvents(score, START, quarters).score
+  const voice = { part: 0, staff: 0, measure: 0, voice: 0 }
+  score = layVerses(score, sungPlaces(score, voice), readVerses('oh__ my'))
+  const xml = exportMusicXml(score)
+  const onOneLine = xml.replaceAll(/>\s+</g, '><')
+  assert.deepEqual(onOneLine.match(/<lyric.*?<\/lyric>/g), [
+    '<lyric number="1"><syllabic>single</syllabic><text>oh</text>' +
+      '<extend type="start"/></lyric>',
+    '<lyric number="1"><extend type="stop"/></lyric>',
+    '<lyric number="1"><syllabic>single</syllabic><text>my</text></lyric>',
+  ])
+  assert.ok(!xml.includes('<slur'))
+  assert.deepEqual(importMusicXml(xml, 'id').score, score)
 })
 
 test('a tempo keeps the note it is counted in through export and import', () => {
