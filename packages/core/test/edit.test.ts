@@ -8,7 +8,10 @@ import {
   deleteEvents,
   eventAt,
   eventsBetween,
+  eventStarts,
+  exportMusicXml,
   fewerLedgerLines,
+  importMusicXml,
   insertMeasures,
   newScore,
   nextEvent,
@@ -21,7 +24,10 @@ import {
   setFingerSide,
   setInstrument,
   setLyric,
+  setPickup,
   setPluck,
+  setTime,
+  settleOctaveLines,
   shiftSteps,
   scoreFromFile,
   scoreToFile,
@@ -920,12 +926,12 @@ test('a line moves the notes of both voices of its staff', () => {
   )
 })
 
-test('a line that ends with a measure is said to end where the next starts, and the last measure ends at its own end', () => {
+test('a line that ends with a measure is said to end where the next starts, and one that ends with the last measure where a measure after it would', () => {
   const score = hands('C6 D6 E6 F6 | G6 A6 B6 C7', 'r r r r | r r r r')
   const first = toggleOctaveLine(score, UPPER, stretch([0, 0], [0, 4]), '8va')
   assert.deepEqual(octaveLines(first), ['8va 0:0-1:0'])
   const second = toggleOctaveLine(score, UPPER, stretch([1, 0], [1, 4]), '8va')
-  assert.deepEqual(octaveLines(second), ['8va 1:0-1:4'])
+  assert.deepEqual(octaveLines(second), ['8va 1:0-2:0'])
 })
 
 test('the same line over the same stretch takes it off, and over a part of it takes that part out', () => {
@@ -934,7 +940,7 @@ test('the same line over the same stretch takes it off, and over a part of it ta
   const lined = toggleOctaveLine(score, UPPER, whole, '8va')
   assert.deepEqual(toggleOctaveLine(lined, UPPER, whole, '8va'), score)
   const parted = toggleOctaveLine(lined, UPPER, stretch([0, 2], [1, 2]), '8va')
-  assert.deepEqual(octaveLines(parted), ['8va 0:0-0:2', '8va 1:2-1:4'])
+  assert.deepEqual(octaveLines(parted), ['8va 0:0-0:2', '8va 1:2-2:0'])
   assert.equal(written(parted), 'C5 D5 E6 F6 | G6 A6 B5 C6')
 })
 
@@ -945,7 +951,7 @@ test('a line of another kind takes the place of what it covers, and two of a kin
   assert.deepEqual(octaveLines(cut), [
     '8va 0:0-0:2',
     '15ma 0:2-1:0',
-    '8va 1:0-1:4',
+    '8va 1:0-2:0',
   ])
   const half = toggleOctaveLine(score, UPPER, stretch([0, 0], [0, 4]), '8va')
   const joined = toggleOctaveLine(half, UPPER, stretch([1, 0], [1, 2]), '8va')
@@ -995,7 +1001,7 @@ test('“Fewer ledger lines” puts a left hand that is written up to six ledger
   // The B is on the sixth ledger line, and the A on the third.
   assert.deepEqual(placesOf(score, 1), [20, 18, 16, 14, 20, 18, 16, 14])
   const fewer = fewerLedgerLines(score, LOWER)
-  assert.deepEqual(octaveLines(fewer.score, 1), ['8vb 0:0-1:4'])
+  assert.deepEqual(octaveLines(fewer.score, 1), ['8vb 0:0-2:0'])
   assert.deepEqual(fewer.lines, fewer.score.parts[0]?.staves[1]?.octaveLines)
   assert.equal(written(fewer.score, 1), 'B1 D2 F2 A2 | B1 D2 F2 A2')
   // The B now hangs under the second ledger line, and the A is in the
@@ -1022,21 +1028,21 @@ test('a line runs from its first note to the end of its last, over the rests bet
 
 test('a line goes on over notes that read as well under it, and does not stop and start with each measure', () => {
   assert.deepEqual(linesFor('B0 D1 F1 C3 | E3 B0 D1 F1 | B0 E3 D1 F1'), [
-    '8vb 0:0-2:4',
+    '8vb 0:0-3:0',
   ])
 })
 
 test('a whole measure without a note that needs the line ends it, and the next run has its own', () => {
   assert.deepEqual(
     linesFor('B0 D1 F1 B0 | C3 E3 G3 C3 | E3 G3 C3 E3 | B0 D1 F1 B0'),
-    ['8vb 0:0-1:0', '8vb 3:0-3:4'],
+    ['8vb 0:0-1:0', '8vb 3:0-4:0'],
   )
 })
 
 test('a note that would be written far over the staff under the line ends it', () => {
   assert.deepEqual(linesFor('B0 D1 F1 B0 | G4 B0 D1 F1'), [
     '8vb 0:0-1:0',
-    '8vb 1:1-1:4',
+    '8vb 1:1-2:0',
   ])
 })
 
@@ -1045,16 +1051,124 @@ test('a line takes in the notes beside it that hang under the staff too, and not
 })
 
 test('a right hand far over the treble staff gets an 8va, and a 15ma only where an 8va leaves more than three ledger lines', () => {
-  assert.deepEqual(linesFor('G6 A6 B6 C7 | D7 C7 B6 A6', 0), ['8va 0:0-1:4'])
+  assert.deepEqual(linesFor('G6 A6 B6 C7 | D7 C7 B6 A6', 0), ['8va 0:0-2:0'])
   assert.deepEqual(linesFor('G7 A7 B7 C8 | C5 C5 C5 C5', 0), ['15ma 0:0-1:0'])
+})
+
+test('a long low passage gets its line whatever follows it, and the line ends where it would make more of the notes after it harder to read than it helps', () => {
+  const low = Array<string>(4).fill('B0 D1 F1 B0')
+  // The E is on the fourth ledger line, and the others are in the staff.
+  const mixed = Array<string>(12).fill('E1 C3 E3 G3')
+  assert.deepEqual(linesFor([...low, ...mixed].join(' | ')), ['8vb 0:0-4:1'])
+})
+
+test('low measures that take turns with measures in the staff are under one line where they are most of the passage, and under none where they are not', () => {
+  assert.deepEqual(
+    linesFor('B0 D1 F1 B0 | C3 E3 G3 C3 | B0 D1 F1 B0 | C3 E3 G3 C3'),
+    ['8vb 0:0-3:0'],
+  )
+  assert.deepEqual(
+    linesFor('B0 D1 r r | C3 E3 G3 C3 | B0 D1 r r | C3 E3 G3 C3'),
+    [],
+  )
+})
+
+test('a line does not run on over a whole measure of silence', () => {
+  assert.deepEqual(linesFor('B0 D1 F1 B0 | r r r r | B0 D1 F1 B0'), [
+    '8vb 0:0-1:0',
+    '8vb 2:0-3:0',
+  ])
+})
+
+test('low notes on a treble staff get no 8vb and high notes on a bass staff no 8va, and each is named', () => {
+  const low = hands('D3 F3 A3 D3 | D3 F3 A3 D3', 'r r r r | r r r r')
+  const upper = fewerLedgerLines(low, UPPER)
+  assert.equal(upper.score, low)
+  assert.deepEqual(upper.lines, [])
+  assert.deepEqual(upper.unsuited, ['8vb'])
+  const high = hands('r r r r | r r r r', 'B4 D5 B4 D5 | B4 D5 B4 D5')
+  const lower = fewerLedgerLines(high, LOWER)
+  assert.equal(lower.score, high)
+  assert.deepEqual(lower.unsuited, ['8va'])
+  // What a staff's clef takes has nothing left to name.
+  const suited = hands('r r r r', 'B0 D1 F1 B0')
+  assert.deepEqual(fewerLedgerLines(suited, LOWER).unsuited, [])
+})
+
+test('“Fewer ledger lines” a second time changes nothing, on 2,000 left hands of eight measures', () => {
+  const names = ['B0', 'D1', 'F1', 'A1', 'C2', 'C3', 'E3', 'G3', 'r']
+  const next = numbers(7)
+  for (let hand = 0; hand < 2000; hand += 1) {
+    const left = Array.from({ length: 8 }, () =>
+      Array.from({ length: 4 }, () => names[next(names.length)]).join(' '),
+    ).join(' | ')
+    const score = hands(left.replaceAll(/[A-G]\d/g, 'r'), left)
+    const once = fewerLedgerLines(score, LOWER)
+    const twice = fewerLedgerLines(once.score, LOWER)
+    assert.deepEqual(twice.lines, [], left)
+    assert.equal(twice.score, once.score, left)
+  }
+})
+
+test('a line is held to its notes: from where the first under it starts to where the last ends, and one with no note under it is gone', () => {
+  const rests = 'r r r r | r r r r'
+  const score = hands('r D6 E6 r | r r r r', rests)
+  const wide = toggleOctaveLine(score, UPPER, stretch([0, 0], [1, 2]), '8va')
+  assert.deepEqual(octaveLines(wide), ['8va 0:0-1:2'])
+  const held = settleOctaveLines(wide)
+  assert.deepEqual(octaveLines(held.score), ['8va 0:1-0:3'])
+  assert.equal(held.removed, 0)
+  // Held already, it is the same score.
+  assert.equal(settleOctaveLines(held.score).score, held.score)
+  const empty = toggleOctaveLine(score, UPPER, stretch([1, 0], [1, 2]), '8va')
+  const gone = settleOctaveLines(empty)
+  assert.equal(gone.removed, 1)
+  assert.deepEqual(gone.score, score)
+})
+
+test('a line ends with its last note, and before a note of the other voice that starts outside it', () => {
+  const half = (name: string): Event => ({
+    ...quarterOf(name),
+    duration: { base: 'half', dots: 0 },
+  })
+  const upper = writeEvents(
+    hands('r r r r', 'r r r r'),
+    { ...FIRST, tick: 0 },
+    [half('C6'), half('E6')],
+  ).score
+  const two = writeEvents(upper, { ...FIRST, voice: 1, tick: 0 }, [
+    quarterOf('A5'),
+    quarterOf('r'),
+    quarterOf('A5'),
+    quarterOf('A5'),
+  ]).score
+  const first = toggleOctaveLine(two, UPPER, stretch([0, 0], [0, 1]), '8va')
+  // The half note under the line sounds for two quarters.
+  assert.deepEqual(octaveLines(settleOctaveLines(first).score), ['8va 0:0-0:2'])
+  const later = toggleOctaveLine(two, UPPER, stretch([0, 2], [0, 3]), '8va')
+  // The second voice's last quarter starts outside it.
+  assert.deepEqual(octaveLines(settleOctaveLines(later).score), ['8va 0:2-0:3'])
+})
+
+test('a pickup that cuts a measure back leaves no line over the time that is gone, and a line up to the new barline ends at it', () => {
+  const rests = 'r r r r | r r r r'
+  const score = hands('C6 D6 E6 r | C6 D6 E6 F6', rests)
+  const third = { ...FIRST, event: 2 }
+  const over = toggleOctaveLine(score, UPPER, stretch([0, 2], [0, 3]), '8va')
+  const cut = settleOctaveLines(setPickup(deleteEvents(over, [third]), 0, true))
+  assert.equal(cut.removed, 1)
+  assert.deepEqual(octaveLines(cut.score), [])
+  const two = toggleOctaveLine(score, UPPER, stretch([0, 0], [0, 2]), '8va')
+  const short = setPickup(deleteEvents(two, [third]), 0, true)
+  assert.deepEqual(octaveLines(settleOctaveLines(short).score), ['8va 0:0-1:0'])
 })
 
 test('a line that is there already stays, and only the notes under no line are looked at', () => {
   const score = hands('r r r r | r r r r', 'C3 E3 G3 C3 | B0 D1 F1 B0')
   const own = toggleOctaveLine(score, LOWER, stretch([0, 0], [0, 2]), '15mb')
   const fewer = fewerLedgerLines(own, LOWER)
-  assert.deepEqual(octaveLines(fewer.score, 1), ['15mb 0:0-0:2', '8vb 1:0-1:4'])
-  assert.deepEqual(fewer.lines, [{ kind: '8vb', ...stretch([1, 0], [1, 4]) }])
+  assert.deepEqual(octaveLines(fewer.score, 1), ['15mb 0:0-0:2', '8vb 1:0-2:0'])
+  assert.deepEqual(fewer.lines, [{ kind: '8vb', ...stretch([1, 0], [2, 0]) }])
   const again = fewerLedgerLines(fewer.score, LOWER)
   assert.equal(again.score, fewer.score)
   assert.deepEqual(again.lines, [])
@@ -1119,16 +1233,41 @@ test('no edit leaves a staff with an octave line that has one end, runs backward
           return transposeScoreBy(score, isUp ? 2 : -2)
         },
         () => toggleTie(score, event),
+        () => setPickup(score, measure, next(2) === 0),
+        () => setTime(score, measure, { beats: 3 + next(2), beatType: 4 }),
       ]
-      score = edits[next(edits.length)]?.() ?? score
+      // An edit is settled once, as the editor settles each.
+      score = settleOctaveLines(edits[next(edits.length)]?.() ?? score).score
+      const where = `seed ${seed}, step ${step}`
       for (const staff of score.parts[0]?.staves ?? []) {
         assert.ok(
           areOctaveLines(staff.octaveLines ?? [], score.measures.length),
-          `seed ${seed}, step ${step}`,
+          where,
         )
         assert.notDeepEqual(staff.octaveLines, [])
+        // Each line starts with a note, so it is over one.
+        for (const { from } of staff.octaveLines ?? []) {
+          const starts = (staff.measures[from.measure]?.voices ?? []).flatMap(
+            (voice) =>
+              voice.events.flatMap((held, at) =>
+                held.notes.length > 0 ? [eventStarts(voice)[at]] : [],
+              ),
+          )
+          assert.ok(starts.includes(from.tick), where)
+        }
       }
       assert.deepEqual(scoreFromFile(scoreToFile(score), score.id), score)
+      const again = importMusicXml(exportMusicXml(score), score.id)
+      assert.deepEqual(
+        again.score.parts[0]?.staves.map((staff) => staff.octaveLines),
+        score.parts[0]?.staves.map((staff) => staff.octaveLines),
+        where,
+      )
+      assert.deepEqual(
+        again.report.items.filter(({ what }) => what.includes('ctave')),
+        [],
+        where,
+      )
     }
   }
 })

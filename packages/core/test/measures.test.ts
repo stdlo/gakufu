@@ -795,7 +795,21 @@ describe('the octave lines of a staff when measures are added or removed', () =>
       { kind: '8va', from: at(1), to: at(3) },
     ])
     assert.deepEqual(lines(deleteMeasures(lined, 3, 3)), [
-      { kind: '8va', from: at(1, 1), to: at(2, 3) },
+      { kind: '8va', from: at(1, 1), to: at(3) },
+    ])
+  })
+
+  test('a line over the last measure ends where it did when a measure is added after it, comes off in one step, and is one with a line put on the new measure', () => {
+    const staff = { part: 0, staff: 0 }
+    const last = { from: at(5), to: at(5, 3) }
+    const ended = toggleOctaveLine(waltz(6), staff, last, '8va')
+    assert.deepEqual(lines(ended), [{ kind: '8va', from: at(5), to: at(6) }])
+    const longer = insertMeasures(ended, 6, 1)
+    assert.deepEqual(lines(longer), lines(ended))
+    assert.equal(lines(toggleOctaveLine(longer, staff, last, '8va')), undefined)
+    const added = { from: at(6), to: at(6, 3) }
+    assert.deepEqual(lines(toggleOctaveLine(longer, staff, added, '8va')), [
+      { kind: '8va', from: at(5), to: at(7) },
     ])
   })
 

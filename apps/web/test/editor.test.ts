@@ -3178,41 +3178,68 @@ test('on one note under a line its key takes the whole line off, and on some of 
   ])
 })
 
-test('the keys of the octave lines refuse both staves at once and a rest, in words, and say where they work in another mode', () => {
+test('an octave line refuses both staves at once and a rest under no line, in words', () => {
   const both = keyed(twoHands(), 'm', 'm')
-  for (const key of ['8', '9']) {
-    const after = keyed(both, key)
-    assert.equal(after.score, both.score)
-    assert.equal(
-      after.notice,
-      'Select the measures of one staff with M, or use “Fewer ledger lines ' +
-        'here”: an octave line is for one staff.',
-    )
+  for (const said of ['8va', '8vb']) {
+    assert.deepEqual(readLine(said, both), {
+      says:
+        'Select the measures of one staff with M, or use “Fewer ledger ' +
+        'lines here”: an octave line is for one staff.',
+    })
   }
   const resting = select(piano(), eventOf(0, 0))
-  assert.equal(keyed(resting, '8').score, resting.score)
-  assert.equal(
-    keyed(resting, '8').notice,
-    'An octave line needs a note to go over.',
-  )
-  const start = twoHands()
-  const refused = (way: string, key: string) => {
-    const there = keyed(start, way)
-    const after = keyed(there, key)
-    assert.equal(after.score, there.score)
-    return after.notice
+  assert.deepEqual(readLine('8va', resting), {
+    says: 'An octave line needs a note to go over.',
+  })
+})
+
+test('rests under a line come out from under it with the line’s own word, and a rest alone takes the whole line off', () => {
+  const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
+  // The second and third notes are deleted, and are rests under the line.
+  const rested = keyed(select(lined, eventOf(0, 1)), 'Shift+l', 'Backspace')
+  assert.deepEqual(octaveLinesOf(rested), [['8va 0:0-1:0'], []])
+  const rests = keyed(select(rested, eventOf(0, 1)), 'Shift+l')
+  assert.deepEqual(octaveLinesOf(typedLine(rests, '8va')), [
+    ['8va 0:0-0:1', '8va 0:3-1:0'],
+    [],
+  ])
+  // Under another kind's line they are refused, as under none.
+  assert.deepEqual(readLine('8vb', rests), {
+    says: 'An octave line needs a note to go over.',
+  })
+  const one = select(rested, eventOf(0, 2))
+  assert.deepEqual(octaveLinesOf(typedLine(one, '8va')), [[], []])
+})
+
+test('an edit that leaves no note under an octave line takes the line off and says so, and one that leaves some holds the line to them', () => {
+  const second = select(twoHands(), eventOf(0, 1))
+  const one = typedLine(second, '8va')
+  assert.deepEqual(octaveLinesOf(one), [['8va 0:1-0:2'], []])
+  const half = {
+    duration: { base: 'half' as const, dots: 0 as const },
+    notes: [{ step: 'C' as const, alter: 0 as const, octave: 5 }],
   }
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  // A half note written over the first two quarters starts before the line.
+  const across = (editor: Editor) =>
+    apply(editor, (score) => writeEvents(score, start, [half]).score)
+  assert.deepEqual(octaveLinesOf(across(one)), [[], []])
   assert.equal(
-    refused('n', '8'),
-    'Not in Notes: 8 is “8va, an octave line over the staff: on or off” in ' +
-      'Normal or Measures.',
+    across(one).notice,
+    'An octave line with no note left under it was taken off.',
   )
-  // In Fingers a number is a finger, and is refused as one.
+  assert.deepEqual(octaveLinesOf(undo(across(one))), [['8va 0:1-0:2'], []])
+  const two = typedLine(keyed(second, 'Shift+l'), '8va')
+  assert.deepEqual(octaveLinesOf(two), [['8va 0:1-0:3'], []])
+  assert.deepEqual(octaveLinesOf(across(two)), [['8va 0:2-0:3'], []])
+  assert.equal(across(two).notice, undefined)
+  // Its notes deleted, a line has nothing to be over.
+  const deleted = keyed(two, 'Backspace')
+  assert.deepEqual(octaveLinesOf(deleted), [[], []])
   assert.equal(
-    refused('#', '9'),
-    '9 does nothing in Fingers here. A piano finger is 1 to 5.',
+    deleted.notice,
+    'An octave line with no note left under it was taken off.',
   )
-  for (const key of ['8', '9']) assert.equal(refused('v', key), VIEW_ONLY)
 })
 
 test('the typed line takes 8va, 8vb, 15ma, and 15mb, and says which line before Enter', () => {

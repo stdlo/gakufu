@@ -14,6 +14,7 @@ import {
   nextEvent,
   partAt,
   previousEvent,
+  settleOctaveLines,
   staffMeasureAt,
   type Cursor,
   type Duration,
@@ -294,14 +295,20 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure a take was unsure of is no longer
-// marked once its notes are changed. An edit that leaves a jump that cannot
-// be followed, such as by deleting its coda, says so.
+// marked once its notes are changed. An octave line is held to the notes
+// that are left under it, and goes when none is. An edit that leaves a jump
+// that cannot be followed, such as by deleting its coda, says so, and
+// otherwise one that took an octave line off does.
 export function commit(
   editor: Editor,
   changed: Score,
   change: Partial<Editor>,
 ): Editor {
-  const score = changed === editor.score ? changed : dropStaleMarks(changed)
+  const settled =
+    changed === editor.score
+      ? { score: changed, removed: 0 }
+      : settleOctaveLines(dropStaleMarks(changed))
+  const { score } = settled
   const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
   if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
@@ -311,10 +318,18 @@ export function commit(
   return {
     ...next,
     selection: head && anchor && { anchor, head },
-    notice: brokenJump(old, score),
+    notice: brokenJump(old, score) ?? linesGone(settled.removed),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
+}
+
+// What is said when an edit left octave lines with no note under them.
+function linesGone(count: number): string | undefined {
+  if (count === 0) return undefined
+  return count === 1
+    ? 'An octave line with no note left under it was taken off.'
+    : `${count} octave lines with no note left under them were taken off.`
 }
 
 export const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'

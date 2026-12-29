@@ -139,7 +139,11 @@ export function deleteMeasures(
         }
         // An octave line keeps what it had outside the measures that are
         // gone, and goes with them when it had nothing else.
-        const lines = octaveLinesWithoutMeasures(staff, from, count)
+        const lines = octaveLinesWithoutMeasures(
+          staff.octaveLines ?? [],
+          from,
+          count,
+        )
         if (lines.length > 0) staff.octaveLines = lines
         else delete staff.octaveLines
       }

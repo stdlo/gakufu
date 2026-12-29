@@ -11,6 +11,7 @@ import {
   staffMeasureAt,
   setLyric,
   setMeasureMeta,
+  toggleOctaveLine,
   toggleSlur,
   unsureOfTakes,
   writeEvents,
@@ -532,7 +533,14 @@ test('a score of more than 200,000 notes and rests is refused, though each of it
 
 test('a file with fields that Gakufu does not have opens without them, wherever they are', () => {
   const junk = { junk: { of: ['a', 'later', 'Gakufu'] } }
-  const score = structuredClone(odeToJoy())
+  const score = structuredClone(
+    toggleOctaveLine(
+      odeToJoy(),
+      { part: 0, staff: 0 },
+      { from: { measure: 0, tick: 0 }, to: { measure: 1, tick: 0 } },
+      '8va',
+    ),
+  )
   const spoil = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(spoil)
     if (typeof value !== 'object' || value === null) return value
@@ -571,6 +579,7 @@ test('a title and a composer are opened on one line and in their own order', () 
   assert.equal(opened.title, 'Ode to Joy')
   assert.equal(opened.composer, 'Ludwig van')
 })
+
 // A piano score of two measures in two-four whose upper staff has these
 // octave lines, as they are in a file.
 function withOctaveLines(octaveLines: unknown): unknown {
@@ -607,7 +616,8 @@ test('a score with octave lines saves and opens as it was', () => {
     {
       kind: '8vb',
       from: { measure: 1, tick: 0 },
-      to: { measure: 1, tick: 2 * QUARTER },
+      // The end of the last measure, said as the start of one after it.
+      to: { measure: 2, tick: 0 },
     },
   ])
   const text = JSON.stringify({ format: 'gakufu', score })
@@ -632,7 +642,8 @@ test('a file with an octave line of no kind, without an end, backwards, over ano
         to: { measure: 1, tick: 2 * QUARTER },
       },
     ],
-    [{ kind: '8va', from: start, to: { measure: 2, tick: 0 } }],
+    [{ kind: '8va', from: start, to: { measure: 2, tick: QUARTER } }],
+    [{ kind: '8va', from: start, to: { measure: 3, tick: 0 } }],
     [{ kind: '8va', from: start, to: { measure: 1, tick: 0.5 } }],
     [{ kind: '8va', from: { measure: -1, tick: 0 }, to: later }],
   ]

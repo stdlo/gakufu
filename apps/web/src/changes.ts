@@ -26,6 +26,7 @@ import {
   shiftSteps,
   slurOver,
   tiedChain,
+  settledTime,
   toggleArticulation,
   toggleFermata,
   toggleHairpin,
@@ -304,14 +305,18 @@ export function pedal(editor: Editor): Editor {
 }
 
 // The stretch of each staff that the selected notes take, from where the
-// first of them starts to where the last ends. An octave line is for notes,
-// so the rests at either end of a selection stay outside it.
+// first of them starts to where the last ends, or with `withRests` that
+// the selected notes and rests take. An octave line is for notes, so the
+// rests at either end of a selection stay outside it.
 function selectedStretches(
   editor: Editor,
+  withRests = false,
 ): { ref: StaffRef; stretch: StaffStretch }[] {
   const { score } = editor
   const staves = Map.groupBy(
-    selected(editor).filter((ref) => eventAt(score, ref).notes.length > 0),
+    selected(editor).filter(
+      (ref) => withRests || eventAt(score, ref).notes.length > 0,
+    ),
     ({ part, staff }) => `${part}:${staff}`,
   )
   return [...staves.values()].flatMap((refs) => {
@@ -337,14 +342,21 @@ function selectedStretches(
   })
 }
 
+const NEEDS_A_NOTE = 'An octave line needs a note to go over.'
+
 // Puts an octave line of a kind over the selected notes of a staff, in
 // place of any other there, or takes it off notes that are already under
 // one of that kind. One note under such a line takes the whole line off, as
-// one under a slur or a pedal does.
+// one under a slur or a pedal does. Rests alone get no line, and take the
+// one of that kind they are under off themselves.
 export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
   const { score } = editor
-  const [own, ...others] = selectedStretches(editor)
-  if (!own) return refuse(editor, 'An octave line needs a note to go over.')
+  const overNotes = selectedStretches(editor)
+  const hasNotes = overNotes.length > 0
+  const [own, ...others] = hasNotes
+    ? overNotes
+    : selectedStretches(editor, true)
+  if (!own) return refuse(editor, NEEDS_A_NOTE)
   if (others.length > 0) {
     return refuse(
       editor,
@@ -354,8 +366,13 @@ export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
   }
   const staff = partAt(score, own.ref.part).staves[own.ref.staff]
   const over = staff && octaveLineAt(staff, own.stretch.from)
+  const under = over?.kind === kind ? over : undefined
   const isAlone = selected(editor).length === 1
-  const stretch = isAlone && over?.kind === kind ? over : own.stretch
+  const end = staff ? settledTime(staff, own.stretch.to) : own.stretch.to
+  if (!hasNotes && (!under || isEarlier(under.to, end))) {
+    return refuse(editor, NEEDS_A_NOTE)
+  }
+  const stretch = isAlone && under ? under : own.stretch
   return commit(editor, toggleOctaveLine(score, own.ref, stretch, kind), {})
 }
 
@@ -370,9 +387,26 @@ function saidOf(score: Score, { kind, from, to }: OctaveLine): string {
     : `${kind} from measure ${first} to ${last}`
 }
 
+// What is said of notes that need a line their clef does not take.
+const UNSUITED: Record<OctaveLineKind, string> = {
+  '8va':
+    'High notes on a bass staff got no line: an 8va is for a treble ' +
+    'staff, and a clef change or the other staff suits them.',
+  '8vb':
+    'Low notes on a treble staff got no line: an 8vb is for a bass staff, ' +
+    'and a clef change or the other staff suits them.',
+  '15ma':
+    'High notes on a bass staff got no line: a 15ma is for a treble ' +
+    'staff, and a clef change or the other staff suits them.',
+  '15mb':
+    'Low notes on a treble staff got no line: a 15mb is for a bass staff, ' +
+    'and a clef change or the other staff suits them.',
+}
+
 // Puts the notes that are written far outside their staff under octave
 // lines: those of the selection, or with one note or none selected those of
-// its whole staff, and in Measures those of every selected staff.
+// its whole staff, and in Measures those of every selected staff. Notes
+// that need a line their clef does not take are left, and said.
 export function fewerLedgers(editor: Editor): Editor {
   const chosen = selectedStretches(editor)
   const head = here(editor)
@@ -389,15 +423,14 @@ export function fewerLedgers(editor: Editor): Editor {
   if (put.length === 0) {
     return refuse(
       editor,
-      `No run of notes ${isWhole ? 'on this staff' : 'in the selection'} ` +
-        'is written more than three ledger lines from its staff. To put a ' +
-        'line anyway, select the notes and press 8 or 9.',
+      [...unsuited].join(' ') ||
+        `No run of notes ${isWhole ? 'on this staff' : 'in the selection'} ` +
+          'is written more than three ledger lines from its staff. To put ' +
+          'a line anyway, select the notes and type “:8va” or “:8vb”.',
     )
   }
-  return {
-    ...commit(editor, score, {}),
-    notice: `Now under an octave line: ${put.join(', ')}.`,
-  }
+  const said = [`Now under an octave line: ${put.join(', ')}.`, ...unsuited]
+  return { ...commit(editor, score, {}), notice: said.join(' ') }
 }
 
 function stretches(voices: EventRef[][]): Stretch[] {

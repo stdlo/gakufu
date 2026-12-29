@@ -175,9 +175,12 @@ function writeStaves(
 
 // Where a staff's octave lines start and stop in a measure no longer than
 // `length`, each said at its own time, with the time back at the start of
-// the measure after them. The file's `down` is a line whose notes are
-// written lower than they sound, an 8va or a 15ma, and its `up` an 8vb or a
-// 15mb: the words say which way the notes are moved on the page.
+// the measure after them. A line that ends at a barline stops at the end of
+// the measure before it, where its last note is. The file's `down` is a
+// line whose notes are written lower than they sound, an 8va or a 15ma, and
+// its `up` an 8vb or a 15mb: the words say which way the notes are moved on
+// the page. Each line has its staff's number, since a reader tells the
+// lines that are open at once apart by number alone.
 function octaveLineMarks(
   staff: Staff,
   measure: number,
@@ -191,9 +194,13 @@ function octaveLineMarks(
         size: String(Math.abs(octaves) * 7 + 1),
         placement: octaveLineSide(kind),
       }
+      const stop =
+        to.tick === 0
+          ? { measure: to.measure - 1, tick: length }
+          : { measure: to.measure, tick: Math.min(to.tick, length) }
       return [
-        ...(to.measure === measure
-          ? [{ ...said, tick: to.tick, type: 'stop' }]
+        ...(stop.measure === measure
+          ? [{ ...said, tick: stop.tick, type: 'stop' }]
           : []),
         ...(from.measure === measure
           ? [{ ...said, tick: from.tick, type: octaves > 0 ? 'down' : 'up' }]
@@ -204,12 +211,11 @@ function octaveLineMarks(
   const written: XmlElement[] = []
   let position = 0
   for (const { tick, type, size, placement } of marks) {
-    const at = Math.min(tick, length)
-    if (at > position) {
+    if (tick > position) {
       written.push(
-        element('forward', {}, [element('duration', {}, at - position)]),
+        element('forward', {}, [element('duration', {}, tick - position)]),
       )
-      position = at
+      position = tick
     }
     written.push(
       element('direction', { placement }, [

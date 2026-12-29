@@ -3,6 +3,7 @@
 // notes under it are written.
 
 import { produce } from 'immer'
+import type { StaffRef } from './marksRemoved.ts'
 import type {
   OctaveLine,
   OctaveLineKind,
@@ -28,7 +29,7 @@ export function octaveLineSide(kind: OctaveLineKind): Side {
   return OCTAVES_ABOVE_WRITTEN[kind] > 0 ? 'above' : 'below'
 }
 
-export type StaffRef = { part: number; staff: number }
+export type { StaffRef }
 
 // A stretch of a staff, from one moment up to another.
 export type StaffStretch = { from: StaffTime; to: StaffTime }
@@ -156,10 +157,11 @@ function measureLength(staff: Staff, measure: number): number {
 }
 
 // The end of a measure is the start of the next, and is written as that, so
-// that two lines that meet at a barline say the same moment.
+// that two lines that meet at a barline say the same moment. The end of the
+// last measure is the start of one the staff has not got yet, so that a
+// line which ends there still ends there when a measure is added.
 export function settledTime(staff: Staff, time: StaffTime): StaffTime {
-  const isAtEnd = time.tick >= measureLength(staff, time.measure)
-  return isAtEnd && time.measure + 1 < staff.measures.length
+  return time.tick > 0 && time.tick >= measureLength(staff, time.measure)
     ? { measure: time.measure + 1, tick: 0 }
     : time
 }
@@ -213,14 +215,14 @@ function withLines(score: Score, ref: StaffRef, lines: OctaveLine[]): Score {
 }
 
 // Whether lines are what a staff of so many measures can hold: each from a
-// moment of the staff up to a later one, in order, and no two over the same
-// moment.
+// moment of the staff up to a later one, which is at the latest the end of
+// its last measure, in order, and no two over the same moment.
 export function areOctaveLines(lines: OctaveLine[], measures: number): boolean {
   return lines.every(({ from, to }, index) => {
     const before = lines[index - 1]
     return (
       from.measure < measures &&
-      to.measure < measures &&
+      (to.measure < measures || (to.measure === measures && to.tick === 0)) &&
       isEarlier(from, to) &&
       (!before || !isEarlier(from, before.to))
     )
@@ -308,29 +310,103 @@ export function octaveLinesWithMeasures(
   }))
 }
 
-// A staff's lines once `count` measures from measure `from` on are gone,
-// for the staff as it is without them. A line keeps what it had outside
-// those measures, and one that was wholly inside them goes with them.
+// A staff's lines once `count` measures from measure `from` on are gone. A
+// line keeps what it had outside those measures, and one that was wholly
+// inside them goes with them.
 export function octaveLinesWithoutMeasures(
-  staff: Staff,
+  lines: OctaveLine[],
   from: number,
   count: number,
 ): OctaveLine[] {
-  const last = staff.measures.length - 1
   const moved = (time: StaffTime): StaffTime => {
     if (time.measure < from) return time
-    if (time.measure >= from + count) {
-      return { ...time, measure: time.measure - count }
-    }
-    return from <= last
-      ? { measure: from, tick: 0 }
-      : { measure: last, tick: measureLength(staff, last) }
+    return time.measure >= from + count
+      ? { ...time, measure: time.measure - count }
+      : { measure: from, tick: 0 }
   }
-  return (staff.octaveLines ?? [])
+  return lines
     .map((line) => ({
       kind: line.kind,
       from: moved(line.from),
       to: moved(line.to),
     }))
     .filter(({ from: start, to }) => isEarlier(start, to))
+}
+
+// When each note of a staff's measure starts and ends, in either voice.
+function noteSpans(staff: Staff, measure: number) {
+  return (staff.measures[measure]?.voices ?? []).flatMap((voice) => {
+    const starts = eventStarts(voice)
+    return voice.events.flatMap((event, at) =>
+      event.notes.length > 0
+        ? [{ start: starts[at] ?? 0, end: starts[at + 1] ?? 0 }]
+        : [],
+    )
+  })
+}
+
+// A line as the notes under it leave it: from where the first of them
+// starts to where the last of them ends, or to the note of the other voice
+// that starts outside the line before that. A line no note starts under is
+// no line.
+export function octaveLineOverNotes(
+  staff: Staff,
+  line: OctaveLine,
+): OctaveLine | undefined {
+  const isUnder = (measure: number, tick: number) => {
+    const time = { measure, tick }
+    return !isEarlier(time, line.from) && isEarlier(time, line.to)
+  }
+  const lastMeasure = Math.min(line.to.measure, staff.measures.length - 1)
+  let from: StaffTime | undefined
+  for (let at = line.from.measure; at <= lastMeasure && !from; at += 1) {
+    const starts = noteSpans(staff, at)
+      .map(({ start }) => start)
+      .filter((start) => isUnder(at, start))
+    if (starts.length > 0) from = { measure: at, tick: Math.min(...starts) }
+  }
+  if (!from) return undefined
+  for (let at = lastMeasure; at >= from.measure; at -= 1) {
+    const spans = noteSpans(staff, at)
+    const under = spans.filter(({ start }) => isUnder(at, start))
+    if (under.length === 0) continue
+    const last = Math.max(...under.map(({ start }) => start))
+    const end = Math.max(
+      ...under.filter(({ start }) => start === last).map((span) => span.end),
+    )
+    const tick = Math.min(
+      end,
+      ...spans.filter(({ start }) => start > last).map(({ start }) => start),
+    )
+    const to = settledTime(staff, { measure: at, tick })
+    return { kind: line.kind, from, to }
+  }
+  return undefined
+}
+
+// The score with every octave line held to the notes it is over, and how
+// many lines went because no note was left under them. Any edit can take
+// the notes from under a line or change where a measure ends, so this is
+// done once, to the score an edit or an import leaves, and not in each.
+export function settleOctaveLines(score: Score): {
+  score: Score
+  removed: number
+} {
+  let settled = score
+  let removed = 0
+  score.parts.forEach((part, partIndex) => {
+    part.staves.forEach((staff, staffIndex) => {
+      if (!staff.octaveLines) return
+      const lines = staff.octaveLines.flatMap(
+        (line) => octaveLineOverNotes(staff, line) ?? [],
+      )
+      removed += staff.octaveLines.length - lines.length
+      settled = withLines(
+        settled,
+        { part: partIndex, staff: staffIndex },
+        lines,
+      )
+    })
+  })
+  return { score: settled, removed }
 }
