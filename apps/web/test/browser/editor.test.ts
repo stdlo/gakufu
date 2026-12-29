@@ -2609,6 +2609,8 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' Lord')
+  // A moment after the last letter it is stored, with the text still open.
+  await wordsSaved(page)
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')
