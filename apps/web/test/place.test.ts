@@ -15,12 +15,14 @@ import {
 import {
   identityOf,
   newSecret,
+  nothingFound,
   PlaceError,
   PlaceLies,
   placeOf,
   seal,
   sync,
   unseal,
+  type Found,
   type Identity,
   type LocalLibrary,
   type NoteReached,
@@ -69,6 +71,8 @@ function device(
   const noted = new Map<string, Noted>()
   const open = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
+  // What a sync that was cut short had found, for the one after it.
+  let unfinished: Found | undefined
   const entry = (id: string): Entry => ({
     stored: stored.get(id),
     noted: noted.get(id),
@@ -103,6 +107,7 @@ function device(
   }
   return {
     open,
+    scoreOf: (id: string) => stored.get(id)?.score,
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
@@ -117,7 +122,11 @@ function device(
       const note: NoteReached = async (now) => {
         reached = now
       }
-      const did = await sync(place, library, identity.sealing, reached, note)
+      const found = unfinished ?? nothingFound()
+      unfinished = found
+      const { sealing } = identity
+      const did = await sync(place, library, sealing, reached, note, found)
+      unfinished = undefined
       return { since: reached.since, ...did }
     },
     // Each score's title and the revision it stands on, in order, with a
@@ -154,7 +163,7 @@ async function held(
 }
 
 // What a sync that had nothing to say of resolves with, but for `since`.
-const QUIET = { copies: 0, waiting: 0, wrong: [], newer: [] }
+const QUIET = { copies: 0, waiting: 0, unsent: 0, wrong: [], newer: [] }
 
 async function twoDevices() {
   const identity = await identityOf(newSecret())
@@ -579,6 +588,85 @@ test('a sync cut short at a store made again goes on from where it came to: each
   assert.equal(await held(identity, 'é', there), 'Écossaise @1')
 })
 
+test('a sync cut short goes on past the scores a place refused: each is asked for once, and one written since is sent again', async (t) => {
+  const small = await startOnNode({ PLACE_SCORE_BYTES: '100' })
+  t.after(() => small.stop())
+  const identity = await identityOf(newSecret())
+  const { place, turn, asked } = placeInTurns(identity, () => small.address)
+  const phone = device(identity, place)
+  for (const id of ['a', 'b', 'c', 'd']) phone.save(score(id, `Study ${id}`))
+  turn.left = 3
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(asked, [0, 'a', 'b'])
+
+  // The score whose write the place never had is asked for and then sent,
+  // after the others.
+  phone.save(score('b', 'Study b, edited'))
+  asked.length = 0
+  turn.left = 5
+  assert.deepEqual(await phone.sync(), {
+    ...QUIET,
+    since: 0,
+    refused: 'tooLarge',
+  })
+  assert.deepEqual(asked, [0, 'b', 'c', 'd', 'c'])
+})
+
+test('a sync cut short goes on past the scores a newer Gakufu sealed, and comes to the others', async () => {
+  const identity = await identityOf(newSecret())
+  for (const id of ['x', 'y', 'z']) {
+    const newer = score(id, `Study ${id}`)
+    await writeAsVersion(identity, newer, SCHEMA_VERSION + 1, undefined)
+  }
+  const desk = device(identity)
+  desk.save(score('a', 'Aria'))
+  await desk.sync()
+
+  const { place, turn, asked } = placeInTurns(identity, () => running.address)
+  const phone = device(identity, place)
+  turn.left = 3
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(asked, [0, 'x', 'y'])
+  asked.length = 0
+  turn.left = 3
+  assert.deepEqual(await phone.sync(), {
+    ...QUIET,
+    since: 0,
+    newer: ['x', 'y', 'z'],
+  })
+  assert.deepEqual(asked, [0, 'z', 'a'])
+  assert.deepEqual(phone.scores(), ['Aria @1'])
+})
+
+test('a score written on another device each time it is sent is said to be still unsent', async () => {
+  const identity = await identityOf(newSecret())
+  const desk = device(identity)
+  desk.save(score('a', 'Aria'))
+  await desk.sync()
+  let edits = 0
+  // The desk writes the score each time just before the phone's write.
+  const phone = device(
+    identity,
+    otherwise(identity, ({ write }) => ({
+      async write(...sent) {
+        edits += 1
+        desk.save(score('a', `Aria, desk ${edits}`))
+        await desk.sync()
+        await write(...sent)
+      },
+    })),
+  )
+  await phone.sync()
+  phone.save(score('a', 'Aria, phone'))
+  assert.deepEqual(await phone.sync(), {
+    ...QUIET,
+    since: 1,
+    copies: 2,
+    unsent: 2,
+  })
+  assert.ok(phone.scores().includes('Aria, phone @3*'))
+})
+
 test('a new device passes over the deletions of scores it never had without asking, and a sync cut short while taking scores goes on after the last it took', async () => {
   const identity = await identityOf(newSecret())
   const desk = device(identity)
@@ -742,24 +830,45 @@ async function writeAsVersion(
   )
 }
 
-test('a score an older Gakufu sealed is taken and not sent again, and one a newer Gakufu sealed is left as it is at the place and here, with an edit made here still to be sent', async () => {
+// A score whose first note has a syllable and a slur to the second. `held`
+// is what the syllable itself says of being held, as each does since
+// version 3 of a score's file: before, the slur alone said it.
+function sung(held: { heldOver?: number }): Score {
+  const slurred = structuredClone(score('a', 'Aria'))
+  const [first, second] =
+    slurred.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+  assert.ok(first && second)
+  first.lyrics = [{ verse: 1, text: 'oh', ...held }]
+  first.slurStart = true
+  second.slurEnd = true
+  return slurred
+}
+
+test('a score an older Gakufu sealed is taken as this one holds it, and is not sent again nor made a second score', async () => {
   const identity = await identityOf(newSecret())
-  await writeAsVersion(identity, score('a', 'Aria'), 2, undefined)
+  await writeAsVersion(identity, sung({}), 2, undefined)
   const phone = device(identity)
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
   assert.deepEqual(phone.scores(), ['Aria @1'])
+  assert.deepEqual(phone.scoreOf('a'), sung({ heldOver: 1 }))
   // The same music stored here by this Gakufu is the same score.
   const desk = device(identity)
-  desk.save(score('a', 'Aria'))
+  desk.save(sung({ heldOver: 1 }))
   assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
   assert.deepEqual(desk.scores(), ['Aria @1'])
-  const there = placeOf(running.address, identity)
-  assert.equal((await there.read('a'))?.rev, 1)
+  assert.equal(await held(identity, 'a'), 'Aria @1')
+})
 
+test('a score a newer Gakufu sealed is left as it is at the place and here, with an edit made here still to be sent', async () => {
+  const identity = await identityOf(newSecret())
+  const phone = device(identity)
+  phone.save(score('a', 'Aria'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+  const there = placeOf(running.address, identity)
   const newer = score('a', 'Aria, from a newer Gakufu')
   await writeAsVersion(identity, newer, SCHEMA_VERSION + 1, 1)
   phone.save(score('a', 'Aria, edited here'))
-  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1, newer: ['a'] })
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0, newer: ['a'] })
   assert.deepEqual(phone.scores(), ['Aria, edited here @1*'])
   assert.equal((await there.read('a'))?.rev, 2)
 })

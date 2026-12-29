@@ -101,13 +101,41 @@ export type NoteReached = (
   reached: Reached & { store: string },
 ) => Promise<void>
 
-export type Synced = {
+// What a sync has found so far of what it tells at its end. The sync adds to
+// it as it goes, so that one that goes on with a sync cut short is given what
+// that one found: a score that could not be brought into step is then not
+// tried again before all the others have had their turn.
+export type Found = {
   // How many scores were found changed on two devices, and kept as two.
+  copies: number
+  // The scores the place answered wrongly for, and those a newer Gakufu
+  // wrote that this one can't open, by id. Each is left as it is here.
+  wrong: Set<string>
+  newer: Set<string>
+  // The scores the place refused, by id, each with the mark its record had
+  // then: one written since is worth sending again.
+  refused: Map<string, string>
+  // Why the place refused the first of them.
+  refusal: Refusal | undefined
+}
+
+export function nothingFound(): Found {
+  return {
+    copies: 0,
+    wrong: new Set(),
+    newer: new Set(),
+    refused: new Map(),
+    refusal: undefined,
+  }
+}
+
+export type Synced = {
   copies: number
   // How many of the place's changes wait for a score to be closed.
   waiting: number
-  // The scores the place answered wrongly for, and those a newer Gakufu
-  // wrote that this one can't open, by id. Each is left as it is here.
+  // How many scores are still to be sent, of those the place may yet take:
+  // each was changed here, or by another device, while the sync ran.
+  unsent: number
   wrong: string[]
   newer: string[]
   refused?: Refusal
@@ -159,11 +187,10 @@ export async function sync(
   sealing: CryptoKey,
   reached: Reached,
   note: NoteReached,
+  found: Found,
 ): Promise<Synced> {
-  let copies = 0
-  let refused: Refusal | undefined
-  const wrong = new Set<string>()
-  const newer = new Set<string>()
+  const { wrong, newer, refused } = found
+  const isLeft = (id: string) => wrong.has(id) || newer.has(id)
 
   // The score a place holds, or none for one that was deleted.
   async function opened(
@@ -251,7 +278,7 @@ export async function sync(
       ...theirs,
       score: { ...score, title: copyTitle(score.title) },
     })
-    copies += 1
+    found.copies += 1
     return library.standOn(local, held.rev, false)
   }
 
@@ -294,7 +321,8 @@ export async function sync(
       if (error instanceof MovedOn) return meet(local.id, local)
       const reason = error instanceof PlaceError && REFUSALS[error.status ?? 0]
       if (!reason) throw error
-      refused ??= reason
+      refused.set(local.id, local.written)
+      found.refusal ??= reason
       // The place took nothing, so no write is under way.
       await library.noteSending(local, undefined)
       return false
@@ -348,7 +376,7 @@ export async function sync(
       // is not here, are met without asking.
       let isMet = local ? local.rev === change.rev : change.deleted
       if (!isMet && local && (await library.isOpen(change.id))) waiting += 1
-      else if (!isMet) {
+      else if (!isMet && !isLeft(change.id)) {
         isMet = await unlessWrong(change.id, async () => {
           if (local?.rev !== undefined && change.rev < local.rev) {
             throw new PlaceLies('The place went back to an earlier revision')
@@ -367,23 +395,29 @@ export async function sync(
   }
   await note({ since, store })
 
+  // The scores that are still to be sent, but for those that are left and
+  // those the place has refused as they are.
+  async function toSend(): Promise<Local[]> {
+    return (await library.list()).filter(
+      ({ id, isChanged, written }) =>
+        isChanged && !isLeft(id) && refused.get(id) !== written,
+    )
+  }
+
   // What met another device's change in the first round is sent in the
   // second, on the revision it met.
-  for (const _round of [1, 2]) {
-    for (const local of await library.list()) {
-      const isLeft = wrong.has(local.id) || newer.has(local.id)
-      if (local.isChanged && !isLeft) {
-        await unlessWrong(local.id, () => send(local))
-      }
-    }
-    if (refused) break
+  let unsent = await toSend()
+  for (let round = 1; round <= 2 && unsent.length > 0; round += 1) {
+    for (const local of unsent) await unlessWrong(local.id, () => send(local))
+    unsent = await toSend()
   }
 
   return {
-    copies,
+    copies: found.copies,
     waiting,
+    unsent: unsent.length,
     wrong: [...wrong],
     newer: [...newer],
-    ...(refused && { refused }),
+    ...(found.refusal && { refused: found.refusal }),
   }
 }

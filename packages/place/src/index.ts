@@ -17,7 +17,9 @@ export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export { seal, SealError, unseal, type Bound } from './sealing.ts'
 export * from './protocol.ts'
 export {
+  nothingFound,
   sync,
+  type Found,
   type KeptScore,
   type Local,
   type LocalLibrary,

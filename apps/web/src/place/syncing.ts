@@ -12,11 +12,13 @@
 
 import {
   identityOf,
+  nothingFound,
   OtherProtocol,
   PlaceError,
   PlaceLies,
   placeOf,
   sync,
+  type Found,
   type LocalLibrary,
   type NoteReached,
   type Place,
@@ -65,6 +67,9 @@ let isAskedAgain = false
 let timer: number | undefined
 // Ends the sync this tab has under way.
 let stopping = new AbortController()
+// What the sync whose turn ended here had found, and as whose, for the one
+// that goes on with it.
+let unfinished: { kept: Kept; found: Found } | undefined
 
 // Does `then`, told whether a score is open in no tab's editor. That is
 // asked by taking the lock an editor holds, and where it is taken it is
@@ -90,14 +95,23 @@ function withClosed<T>(id: string, then: (isClosed: boolean) => Promise<T>) {
     })
 }
 
+// Whether two are the same person at the same place.
+function isSame(one: Kept | undefined, other: Kept | undefined): boolean {
+  return one?.address === other?.address && one?.key === other?.key
+}
+
 // What a sync asks before each step: it goes on only while the place is
 // still this browser's, and its turn is not over. Left in any tab, or out
-// of time, the sync ends there; one out of time goes on in another turn.
-function goingOn(kept: Kept, stop: AbortController): () => Promise<void> {
+// of time, the sync ends there; one out of time goes on in another turn,
+// with what it has found.
+function goingOn(
+  kept: Kept,
+  found: Found,
+  stop: AbortController,
+): () => Promise<void> {
   const began = Date.now()
   return async () => {
-    const now = await loadKept()
-    const isLeft = now?.address !== kept.address || now.key !== kept.key
+    const isLeft = !isSame(await loadKept(), kept)
     // By the clock, since a timer stands still in a tab the browser has
     // suspended, which is the tab that must not go on when it wakes.
     const isOver = Date.now() - began > TURN_LASTS
@@ -106,6 +120,7 @@ function goingOn(kept: Kept, stop: AbortController): () => Promise<void> {
       // There is more to do than one turn holds. Until it is done, nothing
       // says that all is kept.
       say('asking')
+      unfinished = { kept, found }
       void syncNow()
     }
     stop.signal.throwIfAborted()
@@ -156,6 +171,7 @@ function libraryWhile(
       await write(id, (entry) => added(entry, id, kept))
     },
     async forget() {
+      await goOn()
       // No score is known to be kept any longer, so nothing says that all
       // are, and none keeps its mark.
       say('asking')
@@ -202,6 +218,7 @@ async function sayHow(synced: Synced): Promise<void> {
     const scores = await listScores()
     say('wrong', scores.find(({ id }) => id === wrongId)?.title)
   } else if (synced.newer.length > 0) say('newer')
+  else if (synced.unsent > 0) say('asking')
   else say(synced.copies > 0 ? 'copied' : 'kept')
 }
 
@@ -211,16 +228,25 @@ async function syncOnce(stop: AbortController): Promise<void> {
   const kept = await loadKept()
   if (!kept || stopped.aborted) return
   if (standingNow() === undefined) setStanding('asking')
+  const found =
+    unfinished && isSame(unfinished.kept, kept)
+      ? unfinished.found
+      : nothingFound()
+  unfinished = undefined
   try {
-    const goOn = goingOn(kept, stop)
+    const goOn = goingOn(kept, found, stop)
     const place = placeWhile(placeOf(kept.address, kept, stopped), goOn)
     const library = libraryWhile(goOn, stopped)
-    const { address, sealing, since, store } = kept
+    const { address, sealing } = kept
     const note: NoteReached = async (reached) => {
       await goOn()
       await changeKept(address, reached)
     }
-    await sayHow(await sync(place, library, sealing, { since, store }, note))
+    const synced = await sync(place, library, sealing, kept, note, found)
+    await sayHow(synced)
+    // A change made here meanwhile has a sync due already, and one made
+    // elsewhere has none.
+    if (synced.unsent > 0 && timer === undefined) syncSoon(TRY_AGAIN)
   } catch (error) {
     // Stopped by leaving the place, or at the end of its turn: there is
     // nothing to say of it.
@@ -236,6 +262,7 @@ async function syncOnce(stop: AbortController): Promise<void> {
 // Syncs now, or once more after the sync that is under way.
 export function syncNow(): Promise<void> {
   window.clearTimeout(timer)
+  timer = undefined
   if (running) {
     isAskedAgain = true
     return running
@@ -326,6 +353,7 @@ export function notePasskey(address: string): Promise<void> {
 // place. Every score stays in the library, and at the place.
 export async function leavePlace(): Promise<void> {
   window.clearTimeout(timer)
+  timer = undefined
   await clearKept()
   stopping.abort()
   const told: Told = { stop: true }

@@ -902,6 +902,11 @@ async function storeScores(page: Page, count: number): Promise<void> {
   )
 }
 
+// What the foot of the library says of the place, where it is these words.
+function footSays(page: Page, words: string) {
+  return page.locator('p.at-risk[role="status"]').filter({ hasText: words })
+}
+
 test('a library that takes more than one turn to send is sent turn by turn to a store made again: each score once, and nothing says kept until every score is', async (t) => {
   const desk = await device()
   await storeScores(desk, 150)
@@ -914,9 +919,6 @@ test('a library that takes more than one turn to send is sent turn by turn to a 
   const madeAgain = await startOnNode({ PLACE_ADDRESS: place.address })
   t.after(() => madeAgain.stop())
   await desk.clock.install()
-  // What the foot of the library says of the place.
-  const said = (words: string) =>
-    desk.locator('p.at-risk[role="status"]').filter({ hasText: words })
   const asked: string[] = []
   const sent: string[] = []
   let saidKeptWhileSending = 0
@@ -930,7 +932,7 @@ test('a library that takes more than one turn to send is sent turn by turn to a 
     if (asked.at(-1) !== kind) asked.push(kind)
     if (request.method() === 'PUT' && id !== undefined) {
       sent.push(id)
-      saidKeptWhileSending += await said('Kept at the place.').count()
+      saidKeptWhileSending += await footSays(desk, 'Kept at the place.').count()
     }
     await desk.clock.fastForward(1000)
     await route.continue({
@@ -938,8 +940,8 @@ test('a library that takes more than one turn to send is sent turn by turn to a 
     })
   })
   await desk.evaluate(() => window.dispatchEvent(new Event('online')))
-  await said('Asking the place.').waitFor()
-  await said('Kept at the place.').waitFor({ timeout: 120_000 })
+  await footSays(desk, 'Asking the place.').waitFor()
+  await footSays(desk, 'Kept at the place.').waitFor({ timeout: 120_000 })
 
   // Two turns, each of which asked what changed and then sent scores.
   assert.deepEqual(asked, ['list', 'scores', 'list', 'scores'])
@@ -947,6 +949,29 @@ test('a library that takes more than one turn to send is sent turn by turn to a 
   assert.equal(new Set(sent).size, 150)
   assert.equal(saidKeptWhileSending, 0)
   await notedCount(desk, 150, 1)
+})
+
+test('a place that refuses more scores than one turn can send is asked once for each, and is then said to be full', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await desk.clock.install()
+  const sent: string[] = []
+  await desk.route(`${place.address}/v1/library/*`, async (route) => {
+    sent.push(route.request().url())
+    // Each answer costs the device's clock a second.
+    await desk.clock.fastForward(1000)
+    await route.fulfill({
+      status: 507,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { error: 'No room', protocol: 1 },
+    })
+  })
+  await storeScores(desk, 150)
+  await desk.evaluate(() => window.dispatchEvent(new Event('online')))
+  await footSays(desk, 'The place is full.').waitFor({ timeout: 120_000 })
+  await turnsOver(desk)
+  assert.equal(sent.length, 150)
+  assert.equal(new Set(sent).size, 150)
 })
 
 test('a score opened straight from another is still held once the first is let go, so the page shown again as the browser kept it is loaded anew', async () => {
