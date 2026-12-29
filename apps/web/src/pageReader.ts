@@ -91,6 +91,7 @@ export function readInPage(
       { type: 'module' },
     )
     signal.addEventListener('abort', () => worker.terminate())
+    let isReading = false
     const end = (act: () => void) => {
       worker.terminate()
       act()
@@ -106,14 +107,19 @@ export function readInPage(
         } else if (data.kind === 'failed') {
           const message = data.while === 'fetching' ? NOT_FETCHED : STOPPED
           end(() => reject(new ReadFailed(message)))
-        } else onProgress(data)
+        } else {
+          isReading = data.kind === 'reading'
+          onProgress(data)
+        }
       },
       { signal },
     )
-    // The worker's own script could not be fetched.
+    // The worker's own script could not be fetched, or the worker broke
+    // in a way it could not tell of itself, as when it runs out of memory.
     worker.addEventListener(
       'error',
-      () => end(() => reject(new ReadFailed(NOT_FETCHED))),
+      () =>
+        end(() => reject(new ReadFailed(isReading ? STOPPED : NOT_FETCHED))),
       { signal },
     )
     const message: ToReader = {
