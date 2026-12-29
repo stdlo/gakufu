@@ -12,6 +12,7 @@ export const TOPIC_NAMES = [
   'line',
   'words',
   'checking',
+  'lists',
   'reading',
 ] as const
 
@@ -136,6 +137,20 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'While editing, Enter passes the one you are at as right and goes to the next. Undo takes that back.',
       'One you passed is asked again only if its measure changes.',
       'What an import left out or changed for good is in the bar over the score, and stays under the list.',
+    ],
+  },
+  lists: {
+    title: 'Lists',
+    lines: [
+      'A list is scores to go through in an order, as for a lesson: a setlist, or a playlist.',
+      'A score can be in several lists.',
+      'Opening a list opens its first score for reading. The bar under it goes to the next score and the one before.',
+      'A turn past a score’s last line opens the next score. So does a finger drawn sideways across the page.',
+      'Each score is left where you stopped, until the tab is closed.',
+      '“Edit”, in a list’s menu, opens its page: add scores, remove one, or move one by its handle, dragged or with ↑ and ↓.',
+      'Removing a score from a list deletes no score, and neither does deleting a list.',
+      'A deleted score is left out of its lists, and is back in them when it is put back.',
+      'Lists are kept in this browser with the scores. “Save a copy” saves one score, and no list.',
     ],
   },
   reading: {

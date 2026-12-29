@@ -108,7 +108,7 @@
 
 /* Read has a place on the bar, while viewing, only from the width at which
    the bar holds one tool more with something to check. On a narrower screen
-   `R` and the command list read a score. */
+   a list is read as it opens, and `R` and the command list read any score. */
 @media screen and (max-width: 839px) {
   .bar.top > .read {
     display: none;
@@ -635,4 +635,48 @@
    them back. */
 .editor[data-reading] > :is(.bar.top, .status, .report) {
   display: none;
+}
+
+/* What a score read in a list has under it, which stays while it is read:
+   the score and its number in the list, between the ways to the one before
+   and the next, each a finger wide in a corner where a thumb is. */
+.list-bar {
+  -webkit-user-select: none;
+  user-select: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-12);
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+}
+
+.list-bar > p {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.list-bar strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-bar span {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.list-bar > .tool {
+  display: grid;
+  place-items: center;
+  min-width: max(44px, var(--control));
+  min-height: max(44px, var(--control));
+  padding: 0;
 }

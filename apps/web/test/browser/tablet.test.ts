@@ -1,0 +1,646 @@
+// The app on a tablet on a music stand: at an iPad's sizes, upright and on
+// its side, where a list of scores is read through by touch, with the keys a
+// page-turning pedal sends.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { newScore, scoreToFile, writeEvents } from '@gakufu/core'
+import { chromiumOnly } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
+import { address, newContext } from './app.ts'
+
+const UPRIGHT = { width: 1024, height: 1366 }
+const ON_ITS_SIDE = { width: 1366, height: 1024 }
+type Screen = typeof UPRIGHT
+
+// Each lock on the screen the page was given, in the order it asked. The
+// browser's own are counted where it has them, and a stand-in's where it has
+// none.
+type Lock = { released: boolean }
+type Counted = typeof globalThis & { screenLocks: Lock[] }
+
+function countScreenLocks(): void {
+  const locks: Lock[] = []
+  Object.assign(globalThis, { screenLocks: locks })
+  const own: WakeLock | undefined = navigator.wakeLock
+  const standIn = async (): Promise<Lock> => {
+    const lock = {
+      released: false,
+      release: async () => {
+        lock.released = true
+      },
+    }
+    return lock
+  }
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: {
+      request: async (type: 'screen') => {
+        const lock = own ? await own.request(type) : await standIn()
+        locks.push(lock)
+        return lock
+      },
+    },
+  })
+}
+
+// How many locks on the screen the page holds, and how many it has let go.
+function screenLocks(page: Page): Promise<{ held: number; letGo: number }> {
+  return page.evaluate(() => {
+    const locks = (globalThis as Counted).screenLocks
+    const held = locks.filter(({ released }) => !released).length
+    return { held, letGo: locks.length - held }
+  })
+}
+
+// Resolves once the page holds so many locks on the screen.
+async function holds(page: Page, count: number): Promise<void> {
+  await page.waitForFunction(
+    (wanted) =>
+      (globalThis as Counted).screenLocks.filter(({ released }) => !released)
+        .length === wanted,
+    count,
+  )
+}
+
+// A test that says the page is looked at again has the app's service worker,
+// which the app then asks for a newer build.
+async function openApp(
+  screen: Screen,
+  serviceWorkers: 'allow' | 'block' = 'block',
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await newContext({
+    viewport: screen,
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers,
+  })
+  const page = await context.newPage()
+  await page.addInitScript(countScreenLocks)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return { page, errors }
+}
+
+// Puts a piano score of quarter notes in the library, long enough for
+// several screens, and leaves the library open.
+async function addPiece(
+  page: Page,
+  title: string,
+  measures = 160,
+): Promise<void> {
+  const quarter = {
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: [{ step: 'G' as const, alter: 0 as const, octave: 4 }],
+  }
+  const { score } = writeEvents(
+    newScore({
+      id: title.toLowerCase(),
+      title,
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    Array.from({ length: measures * 4 }, () => quarter),
+  )
+  await page.locator('input[type=file]').setInputFiles({
+    name: `${title}.gakufu`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: new RegExp(title) }).waitFor()
+}
+
+async function tap(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name, exact: true }).tap()
+}
+
+// Makes a list of scores that are in the library, and leaves its page open.
+async function makeList(
+  page: Page,
+  name: string,
+  titles: string[],
+): Promise<void> {
+  await page.getByLabel('Name of a new list').fill(name)
+  await tap(page, 'Make')
+  for (const title of titles) await tap(page, `Add ${title}`)
+}
+
+// A list of three long scores, opened at its first.
+async function readLesson(page: Page): Promise<void> {
+  for (const title of ['First', 'Second', 'Third']) await addPiece(page, title)
+  await makeList(page, 'Lesson', ['First', 'Second', 'Third'])
+  await tap(page, 'Read')
+  await numbered(page, '1 of 3')
+  await page.locator('.systems svg').first().waitFor()
+}
+
+// Resolves once the bar under a score read in a list has the score's number
+// in the list, as '2 of 3'.
+async function numbered(page: Page, number: string): Promise<void> {
+  await page.locator('.list-bar').getByText(number).waitFor()
+}
+
+// What the bar under a score read in a list says: 'First · 1 of 3'.
+async function placeInList(page: Page): Promise<string> {
+  const bar = page.locator('.list-bar')
+  const title = await bar.locator('strong').textContent()
+  return `${title} · ${await bar.locator('span').textContent()}`
+}
+
+// The lines of the score that are whole on the screen, each by its number
+// from the first, in order.
+function wholeLines(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const screen = document.querySelector('.sheet')?.getBoundingClientRect()
+    if (!screen) return []
+    return [...document.querySelectorAll('.system')].flatMap((line, index) => {
+      const { top, bottom } = line.getBoundingClientRect()
+      return top >= screen.top - 2 && bottom <= screen.bottom + 2 ? [index] : []
+    })
+  })
+}
+
+// A tap on the page's left, middle, or right, at half its height.
+async function tapPage(
+  page: Page,
+  side: 'left' | 'middle' | 'right',
+): Promise<void> {
+  const size = page.viewportSize()
+  assert.ok(size)
+  const across = { left: 0.1, middle: 0.5, right: 0.9 }[side]
+  await page.touchscreen.tap(size.width * across, size.height / 2)
+}
+
+function isReading(page: Page): Promise<boolean> {
+  return page.locator('.editor[data-reading]').isVisible()
+}
+
+for (const screen of [UPRIGHT, ON_ITS_SIDE]) {
+  const size = `${screen.width} by ${screen.height}`
+
+  test(`at ${size}, a turn brings up the next screen with the last line of the one before at its top`, async () => {
+    const { page, errors } = await openApp(screen)
+    await readLesson(page)
+    const first = await wholeLines(page)
+    assert.ok(first.length >= 2, `${first.length} whole lines on a screen`)
+    assert.equal(first[0], 0)
+
+    await tapPage(page, 'right')
+    const second = await wholeLines(page)
+    assert.equal(second[0], first.at(-1))
+    assert.ok(second.length >= 2)
+
+    // The keys a pedal sends turn it as a tap does.
+    await page.keyboard.press('ArrowDown')
+    const third = await wholeLines(page)
+    assert.equal(third[0], second.at(-1))
+    await page.keyboard.press('PageDown')
+    assert.equal((await wholeLines(page))[0], third.at(-1))
+
+    // Back, each line that was at the top is the last whole one.
+    await page.keyboard.press('PageUp')
+    assert.deepEqual(await wholeLines(page), third)
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await wholeLines(page), second)
+    await tapPage(page, 'left')
+    assert.deepEqual(await wholeLines(page), first)
+    // The page never slides sideways.
+    assert.equal(
+      await page.evaluate(() => document.querySelector('.sheet')?.scrollLeft),
+      0,
+    )
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a list of three scores is read through forward and back, each where it was left', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await readLesson(page)
+  assert.equal(await placeInList(page), 'First · 1 of 3')
+  assert.ok(await isReading(page))
+  await tapPage(page, 'right')
+  const inFirst = await wholeLines(page)
+  assert.notEqual(inFirst[0], 0)
+
+  await tap(page, 'Next score')
+  await numbered(page, '2 of 3')
+  assert.equal(await placeInList(page), 'Second · 2 of 3')
+  assert.ok(await isReading(page))
+  assert.equal((await wholeLines(page))[0], 0)
+  await tapPage(page, 'right')
+  await tapPage(page, 'right')
+  const inSecond = await wholeLines(page)
+
+  await tap(page, 'Next score')
+  await numbered(page, '3 of 3')
+  assert.equal(await placeInList(page), 'Third · 3 of 3')
+  assert.ok(await page.getByRole('button', { name: 'Next score' }).isDisabled())
+
+  await tap(page, 'Previous score')
+  await numbered(page, '2 of 3')
+  assert.deepEqual(await wholeLines(page), inSecond)
+  await tap(page, 'Previous score')
+  await numbered(page, '1 of 3')
+  assert.deepEqual(await wholeLines(page), inFirst)
+  assert.ok(
+    await page.getByRole('button', { name: 'Previous score' }).isDisabled(),
+  )
+
+  // A reload, as of a tab that was put away, loses no place either.
+  await page.reload()
+  await numbered(page, '1 of 3')
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(await wholeLines(page), inFirst)
+  assert.deepEqual(errors, [])
+})
+
+test('the bars go while a score is read, and a tap in the middle brings them back at the same line', async () => {
+  const { page, errors } = await openApp(ON_ITS_SIDE)
+  await readLesson(page)
+  const topBar = page.locator('.bar.top')
+  const status = page.locator('.status')
+  assert.equal(await topBar.isVisible(), false)
+  assert.equal(await status.isVisible(), false)
+  assert.ok(await page.locator('.list-bar').isVisible())
+  await tapPage(page, 'right')
+  await tapPage(page, 'right')
+  const [atTop] = await wholeLines(page)
+  assert.ok(atTop)
+  // A line's number is that of its first measure.
+  const firstMeasure = await page.evaluate((line) => {
+    const drawn = document.querySelectorAll('.system')[line]
+    return [...(drawn?.querySelectorAll('text') ?? [])]
+      .map((text) => text.textContent ?? '')
+      .find((text) => /^\d+$/.test(text))
+  }, atTop)
+  assert.ok(firstMeasure)
+
+  await tapPage(page, 'middle')
+  await topBar.waitFor()
+  assert.equal(await isReading(page), false)
+  // The line that was read is the one selected, in sight, and the status
+  // line names its measure: Play and Edit go on from there.
+  const selected = page.locator('.overlay .selected')
+  await selected.waitFor()
+  const mark = await selected.boundingBox()
+  const sheet = await page.locator('.sheet').boundingBox()
+  assert.ok(mark && sheet)
+  assert.ok(mark.y >= sheet.y && mark.y + mark.height <= sheet.y + sheet.height)
+  assert.match(
+    (await status.locator('.place').textContent()) ?? '',
+    new RegExp(`^Measure ${firstMeasure} of 160$`),
+  )
+
+  // Editing is the same switch as anywhere, and the way back is to the list.
+  await page.getByRole('button', { name: /^Edit/ }).tap()
+  assert.equal(await status.locator('.mode').textContent(), 'Normal')
+  assert.equal(await page.locator('.list-bar').count(), 0)
+  await page.getByRole('button', { name: /^View/ }).tap()
+  await tap(page, 'Read')
+  assert.ok(await isReading(page))
+  await tapPage(page, 'middle')
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page.getByRole('button', { name: 'Move First', exact: true }).waitFor()
+  assert.equal(
+    await page.getByLabel('Name', { exact: true }).inputValue(),
+    'Lesson',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('the screen is kept on while a list is read, and let go when the page is hidden or the list is left', async () => {
+  const { page, errors } = await openApp(UPRIGHT, 'allow')
+  for (const title of ['First', 'Second']) await addPiece(page, title)
+  // A score opened from the library for viewing holds nothing.
+  assert.deepEqual(await screenLocks(page), { held: 0, letGo: 0 })
+  await makeList(page, 'Lesson', ['First', 'Second'])
+  await tap(page, 'Read')
+  await holds(page, 1)
+
+  // The browser lets go of the screen when the page is hidden, which the
+  // page here only says it is, and is asked again when it is back.
+  const say = (state: 'hidden' | 'visible') =>
+    page.evaluate((said) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => said,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+  await say('hidden')
+  await holds(page, 0)
+  await say('visible')
+  await holds(page, 1)
+
+  // From score to score it is held, and with the bars back, since a list
+  // is still being read. In the list's own page nothing is.
+  await tap(page, 'Next score')
+  await numbered(page, '2 of 2')
+  await holds(page, 1)
+  await tapPage(page, 'middle')
+  await page.locator('.bar.top').waitFor()
+  assert.equal((await screenLocks(page)).held, 1)
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page.getByRole('button', { name: 'Move First', exact: true }).waitFor()
+  await holds(page, 0)
+
+  // Any score is read with “Read”, in a list or not, and held while it is.
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: /Ode to Joy/ }).tap()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal((await screenLocks(page)).held, 0)
+  await tap(page, 'Read')
+  await holds(page, 1)
+  await tapPage(page, 'middle')
+  await holds(page, 0)
+  assert.deepEqual(errors, [])
+})
+
+// The scores of the open list's page, in its order.
+function listed(page: Page): Promise<string[]> {
+  return page.locator('.list-page ol .title').allTextContents()
+}
+
+// The list as the browser has it stored, by the ids of its scores.
+function storedList(page: Page, name: string): Promise<string[]> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<string[]>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('lists')
+            .objectStore('lists')
+            .getAll()
+          all.onsuccess = () => {
+            const found = all.result.find((list) => list.name === wanted)
+            if (found) resolve(found.scores)
+            else reject(new Error(`No list is named ${wanted}`))
+          }
+        }
+      }),
+    name,
+  )
+}
+
+test('a list is ordered from the keyboard, and a score taken out of it stays in the library', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await makeList(page, 'Evening', [
+    'Ode to Joy',
+    'Study in A minor',
+    'Jingle Bells',
+  ])
+  assert.deepEqual(await listed(page), [
+    'Ode to Joy',
+    'Study in A minor',
+    'Jingle Bells',
+  ])
+  // The handle keeps the keyboard, so one score goes down the list and up.
+  const handle = page.getByRole('button', {
+    name: 'Move Ode to Joy',
+    exact: true,
+  })
+  await handle.focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  assert.deepEqual(await listed(page), [
+    'Study in A minor',
+    'Jingle Bells',
+    'Ode to Joy',
+  ])
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual(await listed(page), [
+    'Study in A minor',
+    'Ode to Joy',
+    'Jingle Bells',
+  ])
+
+  await tap(page, 'Remove Ode to Joy')
+  assert.deepEqual(await listed(page), ['Study in A minor', 'Jingle Bells'])
+  await page.getByRole('button', { name: 'Add Ode to Joy' }).waitFor()
+  assert.equal((await storedList(page, 'Evening')).length, 2)
+
+  // A score can be in several lists, and the library lists both.
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await makeList(page, 'Morning', ['Jingle Bells'])
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: /Morning/ }).waitFor()
+  const rows = page.locator('.lists .rows a')
+  assert.deepEqual(await rows.allTextContents(), [
+    'Evening2 scores',
+    'Morning1 score',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a score deleted from the library is left out of its list, and a deleted list can be put back', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await makeList(page, 'Evening', ['Ode to Joy', 'Jingle Bells'])
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await tap(page, 'More for Ode to Joy')
+  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  // The list opens at what is left of it.
+  await page.getByRole('link', { name: /Evening/ }).tap()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await placeInList(page), 'Jingle Bells · 1 of 1')
+  await tapPage(page, 'middle')
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page
+    .getByRole('button', { name: 'Move Jingle Bells', exact: true })
+    .waitFor()
+  assert.deepEqual(await listed(page), ['Jingle Bells'])
+
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await tap(page, 'More for Evening')
+  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByText('Deleted “Evening”.').waitFor()
+  assert.equal(await page.getByRole('link', { name: /Evening/ }).count(), 0)
+  await page.getByRole('link', { name: /Jingle Bells/ }).waitFor()
+  await page.locator('.lists').getByRole('button', { name: 'Undo' }).tap()
+  await page.getByRole('link', { name: /Evening/ }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+type Point = { x: number; y: number }
+
+// Draws a finger from one place to another, as a touch screen reports it.
+async function draw(page: Page, from: Point, to: Point): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: Point[]) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at.map((point, id) => ({ ...point, id })),
+    })
+  await send('touchStart', [from])
+  for (let step = 1; step <= 10; step += 1) {
+    await send('touchMove', [
+      {
+        x: from.x + ((to.x - from.x) * step) / 10,
+        y: from.y + ((to.y - from.y) * step) / 10,
+      },
+    ])
+  }
+  await send('touchEnd', [])
+}
+
+test(
+  'a finger drags a score of a list to another place by its handle',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen.'),
+  async () => {
+    const { page, errors } = await openApp(UPRIGHT)
+    await makeList(page, 'Evening', [
+      'Ode to Joy',
+      'Study in A minor',
+      'Jingle Bells',
+    ])
+    const middle = async (name: string) => {
+      const box = await page
+        .getByRole('button', { name, exact: true })
+        .boundingBox()
+      assert.ok(box)
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    await draw(
+      page,
+      await middle('Move Ode to Joy'),
+      await middle('Move Jingle Bells'),
+    )
+    assert.deepEqual(await listed(page), [
+      'Study in A minor',
+      'Jingle Bells',
+      'Ode to Joy',
+    ])
+    assert.deepEqual(await storedList(page, 'Evening'), [
+      'sample-guitar-study',
+      'sample-jingle-bells',
+      'sample-ode-to-joy',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'a finger drawn sideways goes to the next score of a list or back, and one drawn up scrolls',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen.'),
+  async () => {
+    const { page, errors } = await openApp(ON_ITS_SIDE)
+    await readLesson(page)
+    const { width, height } = ON_ITS_SIDE
+    const y = height / 2
+    await draw(page, { x: width * 0.7, y }, { x: width * 0.3, y: y + 20 })
+    await numbered(page, '2 of 3')
+    assert.equal(await placeInList(page), 'Second · 2 of 3')
+    assert.ok(await isReading(page))
+    await draw(page, { x: width * 0.3, y }, { x: width * 0.7, y: y - 20 })
+    await numbered(page, '1 of 3')
+    // Up the page it scrolls the music, and the score stays.
+    await draw(
+      page,
+      { x: width / 2, y: height * 0.8 },
+      { x: width / 2 + 40, y: height * 0.3 },
+    )
+    await page.waitForFunction(
+      () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 100,
+    )
+    assert.equal(await placeInList(page), 'First · 1 of 3')
+    assert.deepEqual(errors, [])
+  },
+)
+
+test('a turn past a score’s last line opens the next score of the list, one back from its top the score before, and neither leaves a score being edited', async () => {
+  const { page, errors } = await openApp(ON_ITS_SIDE)
+  for (const title of ['First', 'Second']) await addPiece(page, title, 4)
+  await makeList(page, 'Short', ['First', 'Second'])
+  await tap(page, 'Read')
+  await numbered(page, '1 of 2')
+  // Four measures are one line, so the first turn is past the end.
+  await page.keyboard.press('PageDown')
+  await numbered(page, '2 of 2')
+  assert.equal(await placeInList(page), 'Second · 2 of 2')
+  // The last score's end is the list's, and a turn there goes nowhere.
+  await tapPage(page, 'right')
+  assert.equal(await placeInList(page), 'Second · 2 of 2')
+  await tapPage(page, 'left')
+  await numbered(page, '1 of 2')
+  // Shift with the page keys goes from score to score wherever the page is.
+  await page.keyboard.press('Shift+PageDown')
+  await numbered(page, '2 of 2')
+  await page.keyboard.press('Shift+PageUp')
+  await numbered(page, '1 of 2')
+  // A score that is being edited is not left by a turn past its end.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('e')
+  await page.locator('.status .mode', { hasText: 'Normal' }).waitFor()
+  const address = page.url()
+  await page.keyboard.press('PageDown')
+  assert.equal(page.url(), address)
+  await page.keyboard.press('z')
+  assert.equal(await placeInList(page), 'First · 1 of 2')
+  assert.deepEqual(errors, [])
+})
+
+test('a long score’s page is turned from what is laid out, and draws only the lines that come into sight', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await addPiece(page, 'Long', 400)
+  await makeList(page, 'One', ['Long'])
+  await tap(page, 'Read')
+  await page.locator('.systems svg').first().waitFor()
+  // Each line is a box the layout made and a drawing put in it when it
+  // nears the screen. A turn makes no box anew, and leaves each drawing
+  // there as it is.
+  const mark = () =>
+    page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.system')]
+      for (const line of lines) line.setAttribute('data-laid-out', '')
+      for (const drawing of document.querySelectorAll('.system svg')) {
+        drawing.setAttribute('data-drawn', '')
+      }
+      return lines.length
+    })
+  const count = await mark()
+  assert.ok(count > 60, `${count} lines`)
+  for (let turn = 0; turn < 3; turn += 1) await tapPage(page, 'right')
+  const after = await page.evaluate(() => ({
+    lines: document.querySelectorAll('.system').length,
+    laidOutBefore: document.querySelectorAll('.system[data-laid-out]').length,
+    drawn: document.querySelectorAll('.system svg').length,
+    drawnBefore: document.querySelectorAll('.system svg[data-drawn]').length,
+  }))
+  assert.equal(after.lines, count)
+  assert.equal(after.laidOutBefore, count)
+  assert.ok(after.drawnBefore >= 2)
+  assert.ok(after.drawn < count / 2, `${after.drawn} of ${count} lines drawn`)
+  // A turn draws what it shows before it is over, so that no frame of the
+  // page is blank: within the tap itself, every line on the screen is drawn.
+  const blank = await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet')
+    if (!sheet) throw new Error('No score is open')
+    const screen = sheet.getBoundingClientRect()
+    const from = sheet.scrollTop
+    sheet.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        clientX: screen.right - 50,
+        clientY: screen.top + screen.height / 2,
+      }),
+    )
+    if (sheet.scrollTop === from) throw new Error('The page did not turn')
+    return [...document.querySelectorAll('.system')].filter((line) => {
+      const { top, bottom } = line.getBoundingClientRect()
+      const isOnScreen = bottom > screen.top && top < screen.bottom
+      return isOnScreen && line.childElementCount === 0
+    }).length
+  })
+  assert.equal(blank, 0)
+  assert.deepEqual(errors, [])
+})

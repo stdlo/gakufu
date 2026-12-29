@@ -5215,6 +5215,7 @@ test('Help finds each thing by what a newcomer calls it', () => {
     ['ultimate guitar', ['tab']],
     ['safari', ['keeping', 'playIn', 'reading']],
     ['typed line', ['line']],
+    ['setlist', ['lists']],
     ['pedal', ['playIn', 'reading']],
     ['hemidemisemiquaver', []],
     [' ', []],

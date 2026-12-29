@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
+import { keepPlace, leftAt } from './places.ts'
 import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
@@ -22,11 +23,22 @@ import { openText, shownScore } from './verseText.ts'
 // the sheet and is as large as the screen's width allows.
 const FULL_LINE = 1036
 
+// How far a finger goes sideways, in CSS pixels, and how much further than
+// up or down, to go to another score of a list and not turn the page.
+const SWIPE = 60
+const SWIPE_SLANT = 2
+
 export function ScoreSurface(props: {
   // A press on a mark for a thing to check.
   onCheck: (check: Check) => void
+  // Whether the place the page is left at is kept, and opened at again, as
+  // for a score read in a list.
+  keepsPlace: boolean
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
+  // A finger drawn sideways across the page while reading: on to the next
+  // score of a list, or back.
+  onSwipe: (direction: 1 | -1) => void
 }) {
   // With the words of an open text laid on it, to show what they will do.
   const score = useEditor(shownScore)
@@ -35,6 +47,7 @@ export function ScoreSurface(props: {
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
   const reading = useEditor(isReading)
+  const id = useEditor((editor) => editor.score.id)
   const checking = useEditor((editor) => editor.checking)
   // The marks call what is given now, though they were made before.
   const onCheck = useRef(props.onCheck)
@@ -48,9 +61,13 @@ export function ScoreSurface(props: {
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   // The first measure of the line at the top of the screen, or nothing while
-  // the page's own top is there.
-  const top = useRef<number>(undefined)
+  // the page's own top is there. It starts where the score was left.
+  const [leftAtOpening] = useState(() =>
+    props.keepsPlace ? leftAt(id) : undefined,
+  )
+  const top = useRef(leftAtOpening)
   const wasReading = useRef(reading)
+  const swipe = useRef<{ pointerId: number; x: number; y: number }>(undefined)
   const [width, setWidth] = useState(0)
   const settings = useSettings()
   const dress = useScoreDress()
@@ -154,6 +171,17 @@ export function ScoreSurface(props: {
     if (hasStopped) update((editor) => goToMeasure(editor, at))
   }, [score, width, look, reading])
 
+  useEffect(() => {
+    if (!props.keepsPlace) return
+    const keep = () => keepPlace(id, top.current)
+    // A tab that is put away may be reloaded when it is come back to.
+    window.addEventListener('pagehide', keep)
+    return () => {
+      window.removeEventListener('pagehide', keep)
+      keep()
+    }
+  }, [id, props.keepsPlace])
+
   // A key or a button turns the page from what is laid out: nothing is laid
   // out again, and only lines never yet in sight are drawn.
   useEffect(() => {
@@ -196,6 +224,33 @@ export function ScoreSurface(props: {
     const third = Math.floor(((clientX - left) / across) * 3)
     if (third === 1) update((editor) => setReading(editor, false))
     else props.onTurn(third < 1 ? -1 : 1)
+  }
+
+  function endSwipe(event: React.PointerEvent): void {
+    const from = swipe.current
+    swipe.current = undefined
+    if (from?.pointerId !== event.pointerId) return
+    const across = event.clientX - from.x
+    const along = event.clientY - from.y
+    const isSideways =
+      Math.abs(across) >= SWIPE &&
+      Math.abs(across) > SWIPE_SLANT * Math.abs(along)
+    // As a page is turned: drawn to the left, it goes on.
+    if (isSideways) props.onSwipe(across < 0 ? 1 : -1)
+  }
+
+  const readingHandlers = {
+    onClick: tapToRead,
+    onPointerDown: (event: React.PointerEvent) => {
+      const isFinger = event.pointerType !== 'mouse' && event.isPrimary
+      swipe.current = isFinger
+        ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+        : undefined
+    },
+    onPointerUp: endSwipe,
+    onPointerCancel: () => {
+      swipe.current = undefined
+    },
   }
 
   useLayoutEffect(() => {
@@ -244,7 +299,7 @@ export function ScoreSurface(props: {
       className="sheet"
       ref={sheet}
       onScroll={noteTop}
-      onClick={reading ? tapToRead : undefined}
+      {...(reading && readingHandlers)}
     >
       <div className="page" {...dress}>
         <header className="heading">

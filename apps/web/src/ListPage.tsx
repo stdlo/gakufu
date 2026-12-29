@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState } from 'react'
+import { changeList, listScores, loadList, type Stored } from './db.ts'
+import { Icon } from './icons.tsx'
+import {
+  listAddress,
+  scoresOf,
+  withoutScore,
+  withScore,
+  withScoreAt,
+  type ScoreList,
+} from './lists.ts'
+
+// A list's own page: its name, its scores in their order, each opened in the
+// list from here, moved by its handle, or taken out, and under them the rest
+// of the library, to add from.
+export function ListPage(props: { id: string }) {
+  const { id } = props
+  const [list, setList] = useState<ScoreList>()
+  const [library, setLibrary] = useState<Stored[]>([])
+  const [problem, setProblem] = useState<string>()
+  // The score whose handle a pointer has hold of.
+  const [dragged, setDragged] = useState<string>()
+  const rows = useRef<HTMLOListElement>(null)
+  // The score whose handle the keyboard is to stay on once it has moved.
+  const moved = useRef<string>(undefined)
+
+  useEffect(() => {
+    Promise.all([loadList(id), listScores()])
+      .then(([stored, scores]) => {
+        // A list that was deleted in another tab is gone from here too.
+        if (!stored) return location.replace('#/')
+        document.title = `${stored.name} · Gakufu`
+        setList(stored)
+        setLibrary(scores)
+      })
+      .catch(refuse)
+  }, [id])
+
+  useEffect(() => {
+    if (!moved.current) return
+    rows.current
+      ?.querySelector<HTMLElement>(`[data-score="${moved.current}"] .handle`)
+      ?.focus()
+    moved.current = undefined
+  })
+
+  function refuse(error: unknown) {
+    setProblem(
+      'The list could not be stored. ' +
+        (error instanceof Error ? error.message : String(error)),
+    )
+  }
+
+  // Shows a change at once, and stores it as a change to the list as it is
+  // then stored, which another tab may have changed.
+  function change(made: (list: ScoreList) => ScoreList) {
+    setProblem(undefined)
+    setList((shown) => shown && made(shown))
+    changeList(id, made).catch(refuse)
+  }
+
+  if (!list) {
+    return problem ? (
+      <main className="library">
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      </main>
+    ) : null
+  }
+
+  const scores = scoresOf(list, library)
+  const [first] = scores
+  const others = library
+    .filter(({ id, deleted }) => !list.scores.includes(id) && !deleted)
+    .toSorted((a, b) => b.updated - a.updated)
+
+  // The score whose row a pointer is over.
+  function scoreUnder(event: React.PointerEvent): string | undefined {
+    const row = [...(rows.current?.children ?? [])].find((one) => {
+      const { top, bottom } = one.getBoundingClientRect()
+      return event.clientY >= top && event.clientY < bottom
+    })
+    return row instanceof HTMLElement ? row.dataset.score : undefined
+  }
+
+  // A dragged score takes the place of each score its handle is drawn over.
+  function drag(event: React.PointerEvent, score: string) {
+    const over = scoreUnder(event)
+    if (!over || over === score) return
+    change((shown) => withScoreAt(shown, score, over))
+  }
+
+  function step(event: React.KeyboardEvent, index: number) {
+    const by = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+    const score = scores[index]
+    const place = by === undefined ? undefined : scores[index + by]
+    if (!score || !place) return
+    event.preventDefault()
+    moved.current = score.id
+    change((shown) => withScoreAt(shown, score.id, place.id))
+  }
+
+  return (
+    <main className="library list-page">
+      <header>
+        <a
+          className="tool"
+          href="#/"
+          aria-label="Back to the library"
+          title="Library"
+        >
+          <Icon name="back" />
+        </a>
+        <input
+          aria-label="Name"
+          defaultValue={list.name}
+          maxLength={80}
+          autoComplete="off"
+          onBlur={(event) => {
+            const name = event.target.value.trim()
+            if (!name) event.target.value = list.name
+            else if (name !== list.name) change((shown) => ({ ...shown, name }))
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+        />
+        {first && (
+          <button
+            className="primary"
+            onClick={() => {
+              location.hash = listAddress(id, first.id)
+            }}
+          >
+            Read
+          </button>
+        )}
+      </header>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <ol
+        className="rows"
+        ref={rows}
+        // The list has the pointer from when a handle is pressed: a row
+        // that moves would lose it.
+        onPointerMove={(event) => {
+          if (dragged) drag(event, dragged)
+        }}
+        onLostPointerCapture={() => setDragged(undefined)}
+      >
+        {scores.map((stored, index) => (
+          <li
+            key={stored.id}
+            data-score={stored.id}
+            className={dragged === stored.id ? 'dragged' : undefined}
+          >
+            <button
+              className="handle"
+              aria-label={`Move ${stored.title}`}
+              title="Drag, or ↑ and ↓"
+              onKeyDown={(event) => step(event, index)}
+              onPointerDown={(event) => {
+                rows.current?.setPointerCapture(event.pointerId)
+                setDragged(stored.id)
+              }}
+            >
+              <Icon name="grip" />
+            </button>
+            <a href={listAddress(id, stored.id)}>
+              <span className="title">{stored.title}</span>
+              <span className="detail">
+                {index + 1} of {scores.length}
+              </span>
+            </a>
+            <button
+              aria-label={`Remove ${stored.title}`}
+              onClick={() => change((shown) => withoutScore(shown, stored.id))}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ol>
+      {scores.length === 0 && <p className="empty">No scores yet.</p>}
+      {others.length > 0 && (
+        <section aria-labelledby="add-to-list">
+          <h2 id="add-to-list">Add</h2>
+          <ul className="adding">
+            {others.map((stored) => (
+              <li key={stored.id}>
+                <button
+                  aria-label={`Add ${stored.title}`}
+                  onClick={() => change((shown) => withScore(shown, stored.id))}
+                >
+                  <Icon name="plus" />
+                  <span>{stored.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  )
+}

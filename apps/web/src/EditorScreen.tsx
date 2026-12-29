@@ -30,6 +30,8 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
+import { ListBar, type ReadIn } from './ListBar.tsx'
+import { listAddress } from './lists.ts'
 import { isReading } from './modes.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import {
@@ -151,6 +153,8 @@ function belongsToControl(event: KeyboardEvent): boolean {
 export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
   linked: { alreadyThere: Named | undefined } | undefined
+  // Given for a score read in a list: the list, and where the score is in it.
+  list: ReadIn | undefined
   report: ImportReport | undefined
   // What was kept of the import with the score.
   keptReport: KeptReport | undefined
@@ -204,8 +208,23 @@ export function EditorScreen(props: {
     document.title = `${title} · Gakufu`
   }, [title])
 
-  // The screen stays on while a score is read.
-  useEffect(() => (reading ? keepAwake() : undefined), [reading])
+  // The screen stays on while a score is read, and through a list, where
+  // the bars are back only to go on to something.
+  const staysAwake = reading || (props.list !== undefined && mode === 'view')
+  useEffect(() => (staysAwake ? keepAwake() : undefined), [staysAwake])
+
+  // Opens the score before or after this one in its list, in this one's
+  // place, so that going back leaves the list. With none, it says so.
+  function openNeighbour(direction: 1 | -1) {
+    const { list } = props
+    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+    if (list && neighbour) {
+      location.replace(listAddress(list.id, neighbour.id))
+      return
+    }
+    const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
+    update((editor) => refuse(editor, list ? end : 'Not read in a list.'))
+  }
 
   // A score opened by the library's "Export PDF" is printed at once.
   useEffect(() => {
@@ -253,9 +272,15 @@ export function EditorScreen(props: {
     },
     saveCopy: () => saveCopy(getEditor().score),
     closeScore: () => {
-      location.hash = '#/'
+      location.hash = props.list ? listAddress(props.list.id) : '#/'
     },
-    turnPage,
+    turnPage: (direction) => {
+      // While a list is read, the page after a score's last is the next
+      // score's first. A score that is being edited is not left by a turn.
+      if (turnPage(direction) || !props.list) return
+      if (getEditor().mode.name === 'view') openNeighbour(direction)
+    },
+    openNeighbour,
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
@@ -364,6 +389,11 @@ export function EditorScreen(props: {
     >
       <TopBar
         run={run}
+        back={
+          props.list
+            ? { to: listAddress(props.list.id), name: props.list.name }
+            : undefined
+        }
         playing={playing}
         sidePanel={sidePanel === 'fingering'}
         checks={sidePanel === 'checks'}
@@ -403,7 +433,11 @@ export function EditorScreen(props: {
             setSidePanel('checks')
             goTo(check)
           }}
+          keepsPlace={props.list !== undefined}
           onTurn={shell.turnPage}
+          onSwipe={(direction) => {
+            if (props.list) openNeighbour(direction)
+          }}
         />
         {sidePanel === 'fingering' && !reading && <SidePanel />}
         {sidePanel === 'checks' && !reading && (
@@ -421,6 +455,9 @@ export function EditorScreen(props: {
           {showsPiano && <EntryPiano />}
           {mode !== 'view' && <UnderBar run={run} />}
         </div>
+      )}
+      {props.list && mode === 'view' && (
+        <ListBar title={title} list={props.list} onOpen={openNeighbour} />
       )}
       {typedLine && (
         <TypedLine

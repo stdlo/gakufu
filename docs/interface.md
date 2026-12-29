@@ -53,7 +53,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Tools in the bars
 
 - A tool of the top bar has one place, whatever the length of the score's title.
-- The top bar is one row with every control in sight at every width from 320 pixels up, with something to check too. Over 800 pixels it has the words there is room for, by measuring, and drops the rest to icons in one order, the least needed first: the count's, Speed, Help, Commands, Piano, Options, Fingering, “This score”, Read, and last View and Edit. Up to 800 its tools are icons, and up to 660 the title is left to the page and the speed's slider opens from its button. Read stands there while viewing, from 840 pixels up, after View and Edit: the tools after it stand its width further on than while editing, and the title has that much less room; a narrower screen leaves it to `R` and the command list. On a phone the bar is the same while viewing and editing. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
+- The top bar is one row with every control in sight at every width from 320 pixels up, with something to check too. Over 800 pixels it has the words there is room for, by measuring, and drops the rest to icons in one order, the least needed first: the count's, Speed, Help, Commands, Piano, Options, Fingering, “This score”, Read, and last View and Edit. Up to 800 its tools are icons, and up to 660 the title is left to the page and the speed's slider opens from its button. Read stands there while viewing, from 840 pixels up, after View and Edit: the tools after it stand its width further on than while editing, and the title has that much less room; a narrower screen leaves it to `R` and the command list, and a list is read as it opens. On a phone the bar is the same while viewing and editing. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
 
 - A tool of the editing bar has one place in every mode. One that the mode does not offer is dimmed where it stands.
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.
@@ -82,10 +82,12 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Reading
 
 - Reading is a way of viewing, not a mode: the status line's word stays View, and what ends it is Escape, its own key, or a tap in the middle of the page.
-- While a score is read nothing is on the screen but the music. No tap or key there selects or changes anything.
+- While a score is read nothing is on the screen but the music, and in a list the bar that says where you are. No tap or key there selects or changes anything.
 - A turn shows the last whole line that was in sight again, at the top, and is made at once, with no slide: a player's eye is on the page.
 - A turn lays nothing out and draws only the lines it brings into sight, before it shows them.
 - The music is as large as the width allows: a line holds what a line of the full sheet holds, drawn to the width of the screen, and never smaller than the size chosen in Options.
+- The bar of a list is one row at the foot of the screen: the score before in the left corner, the score after in the right, each a finger wide, and between them the title and its number in the list.
+- A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls.
 
 ## What opens over the page
 

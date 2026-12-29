@@ -2,6 +2,7 @@ import { sampleScores, type ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import {
   clearDeleted,
+  listLists,
   listScores,
   restoreScore,
   storeScore,
@@ -11,6 +12,8 @@ import { Help } from './Help.tsx'
 import { HelpAt } from './HelpAt.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
+import { Lists } from './Lists.tsx'
+import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { Options } from './Options.tsx'
@@ -37,6 +40,7 @@ export function Library(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [scores, setScores] = useState<Stored[]>()
+  const [lists, setLists] = useState<ScoreList[]>([])
   // The scores deleted since the library was opened.
   const [justDeleted, setJustDeleted] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -109,6 +113,8 @@ export function Library(props: {
         chooseSetting('samples', 'given')
         setScores(await listScores())
       })
+      .then(listLists)
+      .then(setLists)
       .catch((error: unknown) =>
         refuse(
           'The library could not be opened. ' +
@@ -298,6 +304,14 @@ export function Library(props: {
       <Options {...refusing('options')} />
       <Help />
       {refusalIn(undefined)}
+      {scores && (
+        <Lists
+          lists={lists}
+          library={scores}
+          onChanged={() => listLists().then(setLists)}
+          onRefused={refuse}
+        />
+      )}
       <ul className="rows">
         {shown.map((stored) =>
           stored.deleted !== undefined ? (
