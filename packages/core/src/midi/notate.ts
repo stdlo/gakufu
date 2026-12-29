@@ -28,6 +28,8 @@ type Span = {
   start: number
   end: number
   notes: Note[]
+  // The notes are struck in it, and not held on from before it.
+  isStruck: boolean
   // The notes go on after it.
   isHeld: boolean
 }
@@ -40,7 +42,7 @@ function writeSpan(span: Span, durations: Duration[]): Event[] {
   if (!first) return []
   if (span.notes.length === 0) return durations.map(rest)
   const event = { duration: first, notes: span.notes }
-  return tiedPieces(event, durations, false, !span.isHeld)
+  return tiedPieces(event, durations, span.isStruck, !span.isHeld)
 }
 
 function writePlain(span: Span, time: TimeSignature): Event[] {
@@ -77,15 +79,21 @@ function writeInTriplet(span: Span, beat: number): Event[] {
 function spansOf(chords: WrittenChord[], bar: Bar): Span[] {
   const spans: Span[] = []
   let at = 0
-  const add = (end: number, notes: Note[], isHeld: boolean) => {
-    if (end > at) spans.push({ start: at, end, notes, isHeld })
+  const add = (
+    end: number,
+    notes: Note[],
+    isStruck = false,
+    isHeld = false,
+  ) => {
+    if (end > at) spans.push({ start: at, end, notes, isStruck, isHeld })
     at = Math.max(at, end)
   }
   for (const { start, end, notes } of chords) {
-    add(start - bar.start, [], false)
-    add(Math.min(end, bar.end) - bar.start, notes, end > bar.end)
+    add(start - bar.start, [])
+    const until = Math.min(end, bar.end) - bar.start
+    add(until, notes, start >= bar.start, end > bar.end)
   }
-  add(bar.end - bar.start, [], false)
+  add(bar.end - bar.start, [])
   return spans
 }
 
@@ -97,6 +105,7 @@ function cutAt(spans: Span[], places: number[]): Span[] {
       ...span,
       start: cuts[index - 1] ?? span.start,
       end,
+      isStruck: span.isStruck && index === 0,
       isHeld: span.isHeld || end < span.end,
     }))
   })
