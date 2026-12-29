@@ -152,6 +152,14 @@ test('measures added after a change of clef go on in the new clef', () => {
   ])
 })
 
+test('a measure added before the first is in the clef the first starts in, not the one it ends in', () => {
+  const changed = setClef(waltz(1), { ...UPPER, measure: 0 }, 'bass', 6720)
+  assert.deepEqual(upperClefs(insertMeasures(changed, 0, 1)), [
+    ['treble'],
+    ['treble', 'bass at 6720'],
+  ])
+})
+
 test('a pickup cut back to its notes loses the clef changes after them', () => {
   const noted = writeEvents(
     waltz(2),

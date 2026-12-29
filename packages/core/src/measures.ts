@@ -74,9 +74,9 @@ export function newScore(options: {
 }
 
 // Adds empty measures before the measure at `at` (or at the end, when
-// `at` is the number of measures), in the time, key, and clefs of the
-// measure they follow, and under an ending where they go in among those of a
-// repeat.
+// `at` is the number of measures), in the time, key, and clefs that the
+// measure they follow ends in, or those the first one starts in when they go
+// before it, and under an ending where they go in among those of a repeat.
 export function insertMeasures(score: Score, at: number, count: number): Score {
   const inserted = produce(score, (draft) => {
     const model = measureMetaAt(draft, Math.max(0, at - 1))
@@ -87,8 +87,10 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
     draft.measures = withMeasures(score.measures, at, metas)
     for (const part of draft.parts) {
       for (const staff of part.staves) {
-        const before = staff.measures[Math.max(0, at - 1)]
-        const clef = before ? endClef(before) : 'treble'
+        const before = staff.measures[at - 1]
+        const clef = before
+          ? endClef(before)
+          : (staff.measures[at]?.clef ?? 'treble')
         staff.measures.splice(
           at,
           0,
