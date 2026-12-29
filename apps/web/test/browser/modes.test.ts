@@ -1530,7 +1530,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
   assert.deepEqual(errors, [])
 })
 
-test('M twice selects the measure on both staves, and the fingering panel then shows both hands', async () => {
+test('M twice selects the measure on both staves, the fingering panel then shows both hands, and {, Shift+Home, and Shift+End select on to other measures', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'p', ']', 'm']) await page.keyboard.press(key)
@@ -1556,6 +1556,15 @@ test('M twice selects the measure on both staves, and the fingering panel then s
 
   await page.keyboard.press('m')
   assert.equal(await keys(), 'Keys D4 E4 F4 G4')
+
+  for (const [key, detail] of [
+    ['Shift+End', 'measures 2 to 16 of 16'],
+    ['{', 'measures 2 to 15 of 16'],
+    ['Shift+Home', 'measures 1 to 2 of 16'],
+  ] as const) {
+    await page.keyboard.press(key)
+    assert.equal(await status.locator('.mode-detail').textContent(), detail)
+  }
   assert.deepEqual(errors, [])
 })
 

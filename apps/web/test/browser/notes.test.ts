@@ -109,7 +109,7 @@ test('Delete held down takes the selected rest out and nothing after it', async 
   assert.deepEqual(errors, [])
 })
 
-test('Shift+M makes one voice of two, from the command list too, and a deleted rest of a second voice is no longer drawn', async () => {
+test('Shift+M makes one voice of two, from the command list too, a deleted rest of a second voice is no longer drawn, and Ctrl+A takes Shift+R and Shift+X to the whole score', async () => {
   const { page, errors } = await openApp()
   await openAccompaniment(page)
   await page.keyboard.press('Control+k')
@@ -146,6 +146,22 @@ test('Shift+M makes one voice of two, from the command list too, and a deleted r
   await page.keyboard.press('Shift+M')
   assert.deepEqual(await savedVoices(page, 0, 31), [
     'r:quarter B2+D3+G3:quarter r:quarter D3+G3+B3:quarter',
+  ])
+
+  await page.keyboard.press('Control+a')
+  assert.equal(
+    await page.locator('.status .mode-detail').textContent(),
+    'measures 1 to 37 of 37 · both staves',
+  )
+  // The browser's own Ctrl+A would have selected the page's text.
+  assert.equal(await page.evaluate(() => String(getSelection())), '')
+  await page.keyboard.press('Shift+R')
+  assert.deepEqual(await savedVoices(page, 0, 1), [
+    'r:quarter C3+E3+A3:half E3+A3+C4:quarter',
+  ])
+  await page.keyboard.press('Shift+X')
+  assert.deepEqual(await savedVoices(page, 0, 1), [
+    'r:quarter C3+E3+A3:quarter r:quarter E3+A3+C4:eighth r:eighth',
   ])
   assert.deepEqual(errors, [])
 })
@@ -353,7 +369,7 @@ async function firstChord(page: Page): Promise<string | undefined> {
     .join(' ')
 }
 
-test('a note dragged up with the mouse goes up a step for each step dragged, and one Undo takes the drag back', async () => {
+test('a note dragged up with the mouse goes up a step for each step dragged, one Undo takes the drag back, and Shift+U gives it again', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
@@ -379,6 +395,13 @@ test('a note dragged up with the mouse goes up a step for each step dragged, and
   assert.deepEqual(names(await savedScore(page, 'Ode to Joy')), [
     'E4',
     'E4',
+    'F4',
+    'G4',
+  ])
+  await page.keyboard.press('Shift+U')
+  assert.deepEqual(names(await savedScore(page, 'Ode to Joy')), [
+    'E4',
+    'G4',
     'F4',
     'G4',
   ])
