@@ -441,6 +441,9 @@ async function openFrom(page: Page, name: string): Promise<void> {
     .waitFor()
 }
 
+// What unfolds the script in Import PDF.
+const ANOTHER_WAY = 'Another way: a script on your own computer'
+
 function focusedName(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     const focused = document.activeElement
@@ -455,7 +458,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   await page.setViewportSize({ width: 1440, height: 900 })
   const opened = [
     ['New score', 'Title'],
-    ['Import PDF', 'for Windows'],
+    ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
     ['Options', 'Label'],
   ] as const
@@ -575,6 +578,7 @@ test('why a file was not opened is said in the popover that is open', async () =
     buffer: Buffer.from('Not music'),
   }
   await openFrom(page, 'Import PDF')
+  await page.getByText(ANOTHER_WAY).click()
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Open both files' }).click(),
@@ -2576,9 +2580,12 @@ test('an .omr file alone is told to need its .mxl file', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('importing a PDF offers the scripts, and asks for a service only when unfolded', async () => {
+test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'Import PDF' }).click()
+  const windows = page.getByRole('link', { name: 'for Windows' })
+  assert.equal(await windows.isVisible(), false)
+  await page.getByText(ANOTHER_WAY).click()
   for (const [link, name, firstLine] of [
     ['for Windows', 'convert.ps1', '<#'],
     ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],

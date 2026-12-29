@@ -10,8 +10,10 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
+import { strFromU8, unzipSync } from 'fflate'
 import { chromium, type Browser, type Page } from 'playwright'
 import { build, type Plugin } from 'vite'
+import { savedScore } from './savedScore.ts'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -23,6 +25,8 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
   // A browser compiles the model's runtime only when it is served as this.
   '.wasm': 'application/wasm',
+  // A browser imports a script only when it is served as one.
+  '.mjs': 'text/javascript',
 }
 
 // Two builds of the app, and the one the server hands out now.
@@ -33,6 +37,8 @@ let served: string
 const packages = new Set<string>()
 // Each file the server was asked for, in order.
 const asked: string[] = []
+// A file the server refuses for now, as a network that fails would.
+let refused: string | undefined
 let server: Server
 let browser: Browser
 let address: string
@@ -81,6 +87,10 @@ before(async () => {
       return
     }
     asked.push(file)
+    if (file === refused) {
+      response.writeHead(503).end()
+      return
+    }
     readFile(join(served, file)).then(
       (body) =>
         response
@@ -233,6 +243,176 @@ test('a recorded take starts in a browser with no room to keep what hears it', a
   await page.context().close()
 })
 
+const MINUET = fileURLToPath(
+  new URL(
+    '../../../../fixtures/pdf/bach-minuet-bwv-anh-120.pdf',
+    import.meta.url,
+  ),
+)
+
+// The reader's files the server was asked for.
+function askedOfReader(): string[] {
+  return asked.filter((file) => file.startsWith('reader/'))
+}
+
+// Opens Import PDF with the minuet chosen, ready for “Read”.
+async function chooseMinuet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(MINUET)
+}
+
+function pressRead(page: Page): Promise<void> {
+  return page.getByRole('button', { name: 'Read', exact: true }).click()
+}
+
+// The reader has all it needs and has begun on the page.
+function readingBegun(page: Page): Promise<void> {
+  return page
+    .getByText('Reading the music: page 1 of 1…')
+    .waitFor({ timeout: 120_000 })
+}
+
+// Cancels a reading, and waits until its workers have ended.
+async function cancelReading(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  while (page.workers().length > 0) await page.waitForTimeout(50)
+}
+
+test('a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  const elsewhere: string[] = []
+  const sent: string[] = []
+  await page.context().route('**', (route) => {
+    const request = route.request()
+    if (request.url().startsWith(address)) {
+      if (request.method() !== 'GET') sent.push(request.url())
+      return route.continue()
+    }
+    elsewhere.push(request.url())
+    return route.abort()
+  })
+  await chooseMinuet(page)
+  await page
+    .getByText('The first time, about 200 MB is fetched for this')
+    .waitFor()
+  assert.deepEqual(askedOfReader(), [])
+
+  await pressRead(page)
+  await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
+  const score = await savedScore(page, 'bach-minuet-bwv-anh-120')
+  assert.deepEqual(
+    score.parts.map((part) => part.instrument),
+    ['piano'],
+  )
+  assert.equal(score.measures.length, 30)
+  const heads = score.parts
+    .flatMap((part) => part.staves)
+    .flatMap((staff) => staff.measures)
+    .flatMap((measure) => measure.voices)
+    .flatMap((voice) => voice.events)
+    .reduce((sum, event) => sum + event.notes.length, 0)
+  assert.equal(heads, 173)
+  // The notation's fonts are still asked of another host when a score
+  // opens, and the score opens without them. The reader asks for nothing.
+  assert.deepEqual(
+    elsewhere.filter((url) => !url.includes('@vexflow-fonts')),
+    [],
+  )
+  assert.deepEqual(sent, [])
+
+  // What it fetched is kept: a second reading begins with no network.
+  // The watching ends first: while its requests are watched, a browser
+  // doesn't open the app with no network.
+  await page.context().unrouteAll()
+  await page.context().setOffline(true)
+  await page.goto(address)
+  await chooseMinuet(page)
+  await pressRead(page)
+  await readingBegun(page)
+  await cancelReading(page)
+  await page.context().close()
+})
+
+test('“Cancel” ends the reader’s workers, and “Read” is there again with the file still chosen', async () => {
+  const page = await openControlled()
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page.getByText('Fetching what reads the music…').waitFor()
+  assert.ok(page.workers().length > 0)
+  await cancelReading(page)
+  await page.getByRole('button', { name: 'Read', exact: true }).waitFor()
+  assert.equal(
+    await page
+      .getByLabel('PDF or photos')
+      .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
+    'bach-minuet-bwv-anh-120.pdf',
+  )
+  await page.waitForTimeout(700)
+  assert.equal(await page.getByRole('link', { name: /bach-minuet/ }).count(), 0)
+  await page.context().close()
+})
+
+test('a reader that can’t be fetched says so, and reads once it can', async () => {
+  const page = await openControlled()
+  await chooseMinuet(page)
+  refused = 'reader/homr-1.0.0/numbers_v1.zip'
+  await pressRead(page)
+  await page
+    .getByRole('alert')
+    .getByText(
+      'What reads the music couldn’t be fetched. Check the network, then press “Read” again.',
+    )
+    .waitFor({ timeout: 120_000 })
+  assert.equal(page.workers().length, 0)
+  refused = undefined
+  await pressRead(page)
+  await readingBegun(page)
+  await cancelReading(page)
+  await page.context().close()
+})
+
+test('a reading begins in a browser with no room to keep what reads', async () => {
+  const page = await openControlled()
+  const browserSide = await page.context().newCDPSession(page)
+  await browserSide.send('Storage.overrideQuotaForOrigin', {
+    origin: new URL(address).origin,
+    quotaSize: 1,
+  })
+  await chooseMinuet(page)
+  await pressRead(page)
+  await readingBegun(page)
+  await cancelReading(page)
+  assert.deepEqual(
+    await page.evaluate(async () => {
+      const kept = await caches.open('gakufu-kept')
+      return (await kept.keys()).length
+    }),
+    0,
+  )
+  await page.context().close()
+})
+
+test('a device that says it has 2 GB of memory is told to use the script, and nothing is fetched', async () => {
+  const context = await browser.newContext()
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }),
+  )
+  const page = await context.newPage()
+  await page.goto(address)
+  asked.length = 0
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page
+    .getByRole('alert')
+    .getByText(
+      'Use the script below, on a computer: this device has too little memory to read music in the browser, which takes about 2 GB.',
+    )
+    .waitFor()
+  assert.deepEqual(askedOfReader(), [])
+  await context.close()
+})
+
 function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
@@ -245,16 +425,19 @@ test('the licences, opened from Options, name every package in the app with the 
     page.waitForEvent('popup'),
     page.getByRole('link', { name: 'Licences' }).click(),
   ])
+  await opened.waitForLoadState()
   const licences = inOneLine(await opened.locator('body').innerText())
   // They are not among the files every visitor gets.
   assert.deepEqual(asked, ['licences.txt'])
 
-  // Some of the app itself, some of what hears chords.
+  // Some of the app itself, some of what hears chords, some of what reads
+  // a PDF.
   const names = [...packages].map((folder) =>
     folder.split('node_modules/').at(-1),
   )
   assert.ok(names.includes('react'))
   assert.ok(names.includes('@tensorflow/tfjs-core'))
+  assert.ok(names.includes('pyodide'))
   for (const folder of packages) {
     const name = folder.split('node_modules/').at(-1) ?? folder
     assert.ok(licences.includes(name), `${name} is not named`)
@@ -264,8 +447,33 @@ test('the licences, opened from Options, name every package in the app with the 
       assert.ok(licences.includes(licence), `${name}'s licence is not there`)
     }
   }
-  // The model, the runtime's parts, and the fonts are no packages.
+  // What the reader's Python runs on is served as wheels, each a zip file
+  // with its licences inside.
+  const reader = join(dist, 'reader')
+  const wheels = (await readdir(reader, { recursive: true })).filter((file) =>
+    file.endsWith('.whl'),
+  )
+  assert.equal(wheels.length, 5)
+  for (const wheel of wheels) {
+    const inside = unzipSync(await readFile(join(reader, wheel)), {
+      filter: ({ name }) =>
+        /\.dist-info\/(licenses\/.+|LICEN[^/]*)$/.test(name),
+    })
+    for (const [name, licence] of Object.entries(inside)) {
+      assert.ok(
+        licences.includes(inOneLine(strFromU8(licence))),
+        `${name} is not there`,
+      )
+    }
+  }
+  // The models, the runtimes' parts, and the fonts are no packages.
   for (const notice of [
+    'Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0',
+    'homr model weights by the homr contributors, https://github.com/liebharc/homr, licensed under CC BY-SA 4.0',
+    'Creative Commons Attribution-ShareAlike 4.0 International Public License',
+    'Mozilla Public License Version 2.0',
+    'PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2',
+    'Copyright (c) Microsoft Corporation',
     'Copyright 2022 Spotify AB',
     'For XNNPACK software Copyright (c) Facebook, Inc. and its affiliates.',
     'with Reserved Font Name "Bravura".',
@@ -331,6 +539,7 @@ test('the built page and its music are light or dark as chosen, or as the system
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
   await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByText('Another way: a script on your own computer').click()
   for (const [link, name, start] of [
     ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],
     ['for Windows', 'convert.ps1', '<#\n.SYNOPSIS'],

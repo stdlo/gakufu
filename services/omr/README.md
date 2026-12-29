@@ -78,7 +78,7 @@ After a new build of the image, `sudo systemctl restart podman-gakufu-omr` start
 
 ## Point the app at it
 
-The app asks for the service's address and the token under "Import PDF", in "Use an import service instead". Open the app from the service itself, at `http://<the PC's name>:8717`, and the address is that same one. A browser won't let an app opened over HTTPS call a service over plain HTTP, so an app served from elsewhere needs the service behind HTTPS, and its own origin in `OMR_ALLOWED_ORIGIN`.
+The app asks for the service's address and the token under "Import PDF": unfold "Another way", then "Use an import service instead". Open the app from the service itself, at `http://<the PC's name>:8717`, and the address is that same one. A browser won't let an app opened over HTTPS call a service over plain HTTP, so an app served from elsewhere needs the service behind HTTPS, and its own origin in `OMR_ALLOWED_ORIGIN`.
 
 The token travels as it is over plain HTTP. Keep the service on the home network or a private VPN.
 

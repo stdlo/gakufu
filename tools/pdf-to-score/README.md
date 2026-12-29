@@ -1,6 +1,6 @@
 # PDF to score
 
-Two scripts that turn a PDF of printed sheet music into a score Gakufu opens, on your own computer. They install and run [Audiveris](https://github.com/Audiveris/audiveris), a free program that reads printed music. The PDF is sent nowhere. The app links to both under "Import PDF".
+Two scripts that turn a PDF of printed sheet music into a score Gakufu opens, on your own computer. They install and run [Audiveris](https://github.com/Audiveris/audiveris), a free program that reads printed music. The PDF is sent nowhere. The app links to both under "Import PDF", as another way than reading the PDF in the page, and one that reads the lyrics too.
 
 **`convert.ps1` has never run on Windows, and `convert.sh` has never run on a Mac.** What has been tried:
 

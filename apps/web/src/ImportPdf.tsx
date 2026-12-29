@@ -10,6 +10,7 @@ import {
   setImportService,
   type ImportService,
 } from './importService.ts'
+import { ReadInPage } from './ReadInPage.tsx'
 import { tiedToPages } from './source.ts'
 
 const POLL_MS = 1000
@@ -25,19 +26,37 @@ function progress(status: JobStatus | undefined): string {
   return `Reading the music: page ${status.pagesDone + 1}${of}…`
 }
 
-// The two ways to turn a PDF into a score: a script that runs on one's own
-// computer, which works wherever the app is served from, and the import
-// service, for someone who runs one.
+// The ways to turn a PDF into a score: in the page itself, which needs
+// nothing else; with a script that runs on one's own computer; and with the
+// import service, for someone who runs one.
 export function ImportPdf(props: {
   onImported: (id: string, report: ImportReport) => void
   onChooseFiles: () => void
 }) {
   return (
     <div className="import-pdf how-to">
+      <ReadInPage onImported={props.onImported} />
+      <details>
+        <summary>
+          Another way: a script on your own computer, which also reads lyrics
+        </summary>
+        <ScriptImport onChooseFiles={props.onChooseFiles} />
+        <details>
+          <summary>Use an import service instead</summary>
+          <ServiceImport onImported={props.onImported} />
+        </details>
+      </details>
+    </div>
+  )
+}
+
+function ScriptImport(props: { onChooseFiles: () => void }) {
+  return (
+    <>
       <p>
         Your own computer turns the PDF into a score, with a script that runs
-        Audiveris, a free program that reads printed music. The PDF isn’t sent
-        anywhere.
+        Audiveris, a free program that reads printed music and the words under
+        it. The PDF isn’t sent anywhere.
       </p>
       <ol>
         <li>
@@ -77,11 +96,7 @@ export function ImportPdf(props: {
           at once, or drop them on this page.
         </li>
       </ol>
-      <details>
-        <summary>Use an import service instead</summary>
-        <ServiceImport onImported={props.onImported} />
-      </details>
-    </div>
+    </>
   )
 }
 
