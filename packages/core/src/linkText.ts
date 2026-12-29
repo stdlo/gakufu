@@ -3,8 +3,8 @@
 // needs is in `link.ts`, which the app fetches when there is a link to make
 // or to open.
 
-// Thrown when a score can't be put in a link, or read from one. Its message
-// is for the person with the score or the link.
+// Thrown when a score can't be put in a link, or when what a link holds can't
+// be read. Its message is for the person with the score or the link.
 export class LinkError extends Error {}
 
 // The longest address made with a score in it, in characters, and so the most

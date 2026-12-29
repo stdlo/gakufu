@@ -12,16 +12,22 @@
 // was damaged on its way and says nothing of who made it. It stands last, so
 // that a link that was cut short has none.
 
-import { deflateSync, Inflate, strToU8 } from 'fflate'
+import { deflateSync, strToU8 } from 'fflate'
 import { NewerFileError, scoreFromFile, scoreToFile } from './file.ts'
-import { hashOf } from './hash.ts'
+import {
+  CHECK_LENGTH,
+  checkOf,
+  expand,
+  ExpandsTooFarError,
+  fromBase64Url,
+  toBase64Url,
+} from './fragment.ts'
 import { LINK_START, LinkError, linkText, LONGEST_LINK } from './linkText.ts'
 import type { Score } from './model.ts'
 
 // The way the rest of the fragment is written. Another way gets another
 // number, so that each is told from the others.
 const VERSION = 1
-const CHECK_LENGTH = 8
 
 // The largest file a link holds, in bytes. The longest score measured, 333
 // measures for the piano, is 493,254. A link of the longest length could
@@ -40,44 +46,6 @@ const NEWER =
 const TOO_LARGE =
   'The link holds more than a score sent as a link does, so it was not ' +
   'opened. Ask for the score as a file.'
-
-function checkOf(text: string): string {
-  return hashOf(text).toString(16).padStart(CHECK_LENGTH, '0')
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  const characters = Array.from(bytes, (byte) => String.fromCharCode(byte))
-  return btoa(characters.join(''))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '')
-}
-
-function fromBase64Url(text: string): Uint8Array {
-  const characters = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
-  return Uint8Array.from(characters, (character) => character.charCodeAt(0))
-}
-
-// How many compressed bytes are expanded at a time. Each byte becomes about a
-// thousand at most, so no step goes far past the limit before it is noticed.
-const STEP = 1024
-
-// The text in compressed bytes. A few of them can expand to more than memory
-// holds, so it stops at the size of the largest file a link is made of.
-function inflate(bytes: Uint8Array): string {
-  const decoder = new TextDecoder()
-  let text = ''
-  let size = 0
-  const inflater = new Inflate((chunk, isLast) => {
-    size += chunk.length
-    if (size > LARGEST_IN_LINK) throw new LinkError(TOO_LARGE)
-    text += decoder.decode(chunk, { stream: !isLast })
-  })
-  for (let at = 0; at < bytes.length; at += STEP) {
-    inflater.push(bytes.subarray(at, at + STEP), at + STEP >= bytes.length)
-  }
-  return text
-}
 
 // The score as whoever opens the link is to have it. Which rows are shown
 // under a staff goes along: a guitarist's tablature is how the score is meant
@@ -151,9 +119,11 @@ export function scoreFromLink(fragment: string): Score {
   }
   if (check !== checkOf(`${id}/${data}`)) throw new LinkError(CHANGED)
   try {
-    return scoreFromFile(inflate(fromBase64Url(data)), id)
+    return scoreFromFile(expand(fromBase64Url(data), LARGEST_IN_LINK), id)
   } catch (error) {
-    if (error instanceof LinkError) throw error
+    if (error instanceof ExpandsTooFarError) {
+      throw new LinkError(TOO_LARGE, { cause: error })
+    }
     // What is left can't be decoded, expanded, or read as a score.
     const why = error instanceof NewerFileError ? NEWER : CHANGED
     throw new LinkError(why, { cause: error })

@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { deflateRawSync } from 'node:zlib'
+import {
+  isSheetLink,
+  sheetFragment,
+  sheetFromLink,
+  LinkError,
+} from '../src/index.ts'
+
+const SHEET = {
+  text: 'G     C\nLa la ♪',
+  title: 'Kettle',
+  artist: 'The Tea Towels',
+  capo: 2,
+  tuning: 'E A D G B E',
+  key: 'A',
+  shapes: [
+    { name: 'C', frets: [null, 3, 2, 0, 1, 0] },
+    { name: 'G', frets: [10, 12, 12, 11, 10, 10] },
+  ],
+}
+
+function linkTo(text: string): string {
+  return sheetFragment(deflateRawSync(text))
+}
+
+function refusalOf(fragment: string): string {
+  try {
+    sheetFromLink(fragment)
+  } catch (error) {
+    if (error instanceof LinkError) return error.message
+    throw error
+  }
+  return 'none'
+}
+
+const NOT_WHOLE =
+  'The tab did not arrive whole. Go back to its page and send it again, or ' +
+  'copy its text and paste it here.'
+
+test('compressed bytes are written with a version and a check, in characters an address keeps', () => {
+  assert.equal(
+    sheetFragment(Uint8Array.of(0xfb, 0xff, 0xbf, 0x01)),
+    '#/sheet/1/-_-_AQ/99a502a7',
+  )
+})
+
+test('a sheet’s fragment gives back its text, its facts, and its shapes', () => {
+  const fragment =
+    '#/sheet/1/TYyxDoJADIZfpencAXC7DZEw6MimDBdThXgehCtRQ3gQX8HH8knsORibDn' +
+    '_-72tnFL4LGqwgTnHwOwvOwvv5QkLpxLHCLUsMhHaULkS9bhlqtlD3N3ZBydEOPZpMby' +
+    'bf-bMqJeSwgQrWUCq_8EO7XFNo7cABzX5Gb6_xfaHtaWSJpZ-coxVllFBKSbPQz6r-rF' +
+    'Rp9t2UYlaxWT4/c607553e'
+  assert.ok(isSheetLink(fragment))
+  assert.deepEqual(sheetFromLink(fragment), {
+    text: 'G     C\nLa la ♪',
+    title: 'Kettle',
+    artist: 'The Tea Towels',
+    capo: 2,
+    tuning: 'E A D G B E',
+    key: 'A',
+    shapes: [
+      {
+        name: 'C',
+        written: 'x32010',
+        frets: [undefined, 3, 2, 0, 1, 0],
+      },
+      {
+        name: 'G',
+        written: '10-12-12-11-10-10',
+        frets: [10, 12, 12, 11, 10, 10],
+      },
+    ],
+  })
+})
+
+test('a fragment that is no sheet’s is told from one that is', () => {
+  assert.ok(!isSheetLink(''))
+  assert.ok(!isSheetLink('#/score/sheet'))
+  assert.ok(!isSheetLink('#/shared/1/a/b/c'))
+})
+
+test('a fragment that was cut short or changed says that the tab did not arrive whole', () => {
+  const whole = linkTo(JSON.stringify(SHEET))
+  assert.equal(refusalOf(whole), 'none')
+  assert.equal(refusalOf(whole.slice(0, -1)), NOT_WHOLE)
+  assert.equal(refusalOf(whole.slice(0, 40)), NOT_WHOLE)
+  assert.equal(refusalOf('#/sheet/'), NOT_WHOLE)
+  assert.equal(refusalOf(whole.replace('/1/', '/1/A')), NOT_WHOLE)
+})
+
+test('a fragment of a later version asks for the newest Gakufu', () => {
+  assert.equal(
+    refusalOf('#/sheet/2/anything'),
+    'The tab was sent by a newer script than this Gakufu can read. Reload the ' +
+      'page to get the newest, then send the tab again.',
+  )
+})
+
+test('a small fragment that expands without end is refused', () => {
+  const bomb = linkTo(' '.repeat(50 * 1024 * 1024))
+  assert.equal(
+    refusalOf(bomb),
+    'The tab that was sent is too long to be one song.',
+  )
+})
+
+test('a whole fragment that holds something else than a sheet is refused', () => {
+  const others = [
+    'no JSON',
+    'null',
+    '[]',
+    JSON.stringify({ text: 'G' }),
+    JSON.stringify({ ...SHEET, text: 1 }),
+    JSON.stringify({ ...SHEET, capo: 40 }),
+    JSON.stringify({ ...SHEET, capo: '2' }),
+    JSON.stringify({ ...SHEET, shapes: {} }),
+    JSON.stringify({ ...SHEET, shapes: [null] }),
+    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [] }] }),
+    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [1.5] }] }),
+    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [-1] }] }),
+  ]
+  for (const other of others) {
+    assert.equal(refusalOf(linkTo(other)), NOT_WHOLE, other)
+  }
+  assert.equal(refusalOf(sheetFragment(Uint8Array.of(1, 2, 3))), NOT_WHOLE)
+})

@@ -44,6 +44,13 @@ function fretsOf(written: string): GivenShape['frets'] {
   return frets.map((fret) => (/x/i.test(fret) ? undefined : Number(fret)))
 }
 
+// Frets as a sheet writes them: "x02210", or "x-10-12-12-11-10" when one has
+// two digits.
+export function writtenShape(frets: GivenShape['frets']): string {
+  const isLong = frets.some((fret = 0) => fret > 9)
+  return frets.map((fret) => fret ?? 'x').join(isLong ? '-' : '')
+}
+
 // The shapes on a line, each with the last chord named before it. One with
 // no name before it is left out.
 export function shapesIn(text: string, isChordName: IsChordName): GivenShape[] {
