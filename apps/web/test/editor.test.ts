@@ -2896,6 +2896,56 @@ test('a typed line runs the command its words name, and says which before Enter'
   assert.deepEqual(fingersAt(fingered, eventOf(0, 0)), ['2'])
 })
 
+// The clefs of a score's first staff: each measure's at its start, then its
+// changes.
+function clefsOf({ score }: Editor) {
+  return score.parts[0]?.staves[0]?.measures.map((measure) => [
+    measure.clef,
+    ...(measure.clefChanges ?? []).map(({ at, clef }) => `${clef} at ${at}`),
+  ])
+}
+
+// Two measures for a piano, the first with four quarter notes, in Normal.
+function fourQuarters(): Editor {
+  return toNormal(type(toggleNotes(piano(2)), 'C', 'D', 'E', 'F'))
+}
+
+test('a clef set with a note selected changes at that note, and with a measure selected at its barline', () => {
+  const third = select(fourQuarters(), eventOf(0, 2))
+  const atNote = typedLine(third, 'clef bass')
+  assert.deepEqual(clefsOf(atNote), [['treble', 'bass at 13440'], ['bass']])
+  assert.deepEqual(clefsOf(undo(atNote)), [['treble'], ['treble']])
+  const atMeasure = typedLine(keyed(third, 'm'), 'clef bass')
+  assert.deepEqual(clefsOf(atMeasure), [['bass'], ['bass']])
+})
+
+test('setting the clef from before a change removes it, and the clef already there is refused', () => {
+  const changed = typedLine(select(fourQuarters(), eventOf(0, 2)), 'clef bass')
+  assert.deepEqual(clefsOf(typedLine(changed, 'clef treble')), [
+    ['treble'],
+    ['treble'],
+  ])
+  const again = commandTitled('Clef from here: bass').edit(changed, '')
+  assert.equal(again.score, changed.score)
+  assert.equal(again.notice, 'This staff is in that clef here already.')
+})
+
+test('a click on a staff after a change of clef writes the pitch the new clef has there', () => {
+  const changed = typedLine(select(fourQuarters(), eventOf(0, 2)), 'clef bass')
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const clicked = placeNote(
+    placeNote(toggleNotes(changed), start, 4),
+    { ...start, tick: 13440 },
+    4,
+  )
+  assert.deepEqual(written(clicked.score, 0), [
+    'B4:quarter',
+    'D5:quarter',
+    'D3:quarter',
+    'F5:quarter',
+  ])
+})
+
 test('the line takes a dynamic by its letters, and removes it when typed again', () => {
   const start = select(piano(), eventOf(0, 0))
   const dynamicOf = ({ score }: Editor) =>

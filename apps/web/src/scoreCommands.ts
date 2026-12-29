@@ -4,6 +4,7 @@
 import {
   FASTEST_TEMPO,
   SLOWEST_TEMPO,
+  cursorAt,
   eventAt,
   measureMetaAt,
   quartersIn,
@@ -28,8 +29,10 @@ import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   apply,
   display,
+  here,
   partAtSelection,
   refuse,
+  selected,
   selectedSpan,
   type Editor,
 } from './editor.ts'
@@ -93,6 +96,24 @@ function atMeasure(
 ): (editor: Editor) => Editor {
   return (editor) =>
     apply(editor, (score) => change(score, selectedSpan(editor).first, editor))
+}
+
+// Sets the clef of the selection's staff from where the selection starts, up
+// to the staff's next change of clef: from the first selected measure in
+// Measures, and otherwise from the first selected note or rest, before which
+// the new clef is drawn.
+function setClefHere(editor: Editor, clef: Clef): Editor {
+  const [first = here(editor)] = selected(editor)
+  if (!first) return editor
+  const from =
+    editor.mode.name === 'measures'
+      ? { measure: selectedSpan(editor).first, tick: 0 }
+      : cursorAt(editor.score, first)
+  const place = { part: first.part, staff: first.staff, measure: from.measure }
+  const changed = setClef(editor.score, place, clef, from.tick)
+  return changed === editor.score
+    ? refuse(editor, 'This staff is in that clef here already.')
+    : apply(editor, () => changed)
 }
 
 // Sets how many beats a minute are played from the selection on, counted in
@@ -258,14 +279,7 @@ export const SCORE_COMMANDS: Command[] = [
   ...CLEFS.map(([clef, name, typed]) => ({
     title: `Clef from here: ${name}`,
     typed: `clef ${typed}`,
-    edit: atMeasure((score, measure, editor) => {
-      const head = editor.selection?.head ?? editor.cursor
-      return setClef(
-        score,
-        { part: head.part, staff: head.staff, measure },
-        clef,
-      )
-    }),
+    edit: (editor: Editor) => setClefHere(editor, clef),
   })),
   {
     title: 'Tempo here',

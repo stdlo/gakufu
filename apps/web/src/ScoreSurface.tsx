@@ -1,9 +1,9 @@
 import {
+  clefOf,
   cursorAt,
   eventAt,
   partAt,
   staffLine,
-  staffMeasureAt,
   unsureOfTakes,
   type EventRef,
 } from '@gakufu/core'
@@ -88,8 +88,8 @@ function slotBox(
   if (!note || !staff || !pitch || instrument === 'recorder') return undefined
   const size = { width: SLOT_SIZE, height: SLOT_SIZE }
   if (instrument === 'guitar') {
-    const { clef } = staffMeasureAt(editor.score, at)
-    const head = view.staffLineY(at, staffLine(clef, pitch)) ?? note.top
+    const line = staffLine(clefOf(editor.score, at), pitch)
+    const head = view.staffLineY(at, line) ?? note.top
     return {
       left: note.left - SLOT_SIZE - SLOT_GAP,
       top: head - SLOT_SIZE / 2,

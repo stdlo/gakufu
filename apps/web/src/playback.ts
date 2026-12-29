@@ -1,6 +1,7 @@
 // Playing the open score.
 
 import {
+  clefsOfEvents,
   measureTicks,
   midiNumber,
   performScore,
@@ -180,11 +181,13 @@ export function soundingEvents(): NoteGroup[] | undefined {
     const { part, staff, measure, voice, event } = note.source
     const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
     if (!staffMeasure) continue
-    const written = staffMeasure.voices[voice]?.events[event]?.notes ?? []
+    const inVoice = staffMeasure.voices[voice]
+    const written = inVoice?.events[event]?.notes ?? []
     const key = `${part}:${staff}:${measure}:${voice}:${event}`
+    const clefs = inVoice ? clefsOfEvents(staffMeasure, inVoice) : []
     const entry = events.get(key) ?? {
       part,
-      clef: staffMeasure.clef,
+      clef: clefs[event] ?? staffMeasure.clef,
       measure,
       notes: [],
     }

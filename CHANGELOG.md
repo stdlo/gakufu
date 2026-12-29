@@ -174,3 +174,4 @@
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A clef that changes inside a measure is drawn small before the note or rest it changes at, with a staff space after it, and the notes after it stand where the new clef puts them, in every voice of the staff.
+- "Clef from here", in `Ctrl+K` and on the typed line, changes the clef at the selected note, and in Measures at the first selected measure. Setting the clef from before a change removes it. A typed or clicked note, a guitar's finger slot, and the fingering panel go by the clef where the note is.

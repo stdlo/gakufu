@@ -1,10 +1,10 @@
 import {
+  clefOf,
   eventAt,
   measureMetaAt,
   midiNumber,
   pitchFromMidi,
   soundOf,
-  staffMeasureAt,
   STANDARD_GUITAR_TUNING,
   tabPositions,
   type Instrument,
@@ -70,7 +70,7 @@ export function SidePanel() {
       sounding ??
       selected({ score, selection, mode }).map((ref) => ({
         part: ref.part,
-        clef: staffMeasureAt(score, ref).clef,
+        clef: clefOf(score, ref),
         measure: ref.measure,
         notes: eventAt(score, ref).notes,
       })),

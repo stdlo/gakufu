@@ -2,6 +2,8 @@
 // the cursor is.
 
 import {
+  clefAt,
+  clefOf,
   addNote,
   cursorAt,
   durationTicks,
@@ -133,8 +135,9 @@ function write(editor: Editor, event: Event): Editor {
   })
 }
 
-function clefAt(score: Score, ref: MeasureRef): Clef {
-  return staffMeasureAt(score, ref).clef
+// The clef a staff is under where a cursor stands.
+function clefUnder(score: Score, cursor: Cursor): Clef {
+  return clefAt(staffMeasureAt(score, cursor), cursor.tick)
 }
 
 // The measure the next note is written in, or the last when the cursor waits
@@ -151,8 +154,10 @@ function keyAtCursor(editor: Editor): KeySignature {
 // The pitch the next note is likely near: the last one written, or the
 // middle of the staff.
 export function nearPitch(editor: Editor): Pitch {
+  const { measure } = measureAtCursor(editor)
   return (
-    editor.lastPitch ?? MIDDLE[clefAt(editor.score, measureAtCursor(editor))]
+    editor.lastPitch ??
+    MIDDLE[clefUnder(editor.score, { ...editor.cursor, measure })]
   )
 }
 
@@ -208,7 +213,7 @@ export function placeNote(
   staffLine: number,
 ): Editor {
   const key = measureMetaAt(editor.score, at.measure).key
-  const pitch = pitchAtStaffLine(clefAt(editor.score, at), staffLine, key)
+  const pitch = pitchAtStaffLine(clefUnder(editor.score, at), staffLine, key)
   const there = goneTo(editor, at)
   const onto = stackedOn(there)
   return onto ? addToEvent(there, onto, pitch) : writePitch(there, pitch)
@@ -360,7 +365,7 @@ export function typeChordNote(editor: Editor, step: Step): Editor {
     (a, b) => midiNumber(b) - midiNumber(a),
   )
   const reference =
-    top ?? editor.lastPitch ?? MIDDLE[clefAt(editor.score, head)]
+    top ?? editor.lastPitch ?? MIDDLE[clefOf(editor.score, head)]
   const near = nearestOctave(step, alter, reference)
   const isAbove = !top || midiNumber(near) > midiNumber(top)
   return addToEvent(
