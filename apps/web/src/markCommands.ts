@@ -136,7 +136,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'marks',
+    button: 'octaves',
     id: 'octave-line-8va',
     in: OVER_SELECTION,
     title: '8va',
@@ -146,7 +146,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'marks',
+    button: 'octaves',
     id: 'octave-line-8vb',
     in: OVER_SELECTION,
     title: '8vb',
@@ -156,7 +156,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'marks',
+    button: 'octaves',
     id: 'octave-line-15ma',
     in: OVER_SELECTION,
     title: '15ma',
@@ -166,7 +166,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'marks',
+    button: 'octaves',
     id: 'octave-line-15mb',
     in: OVER_SELECTION,
     title: '15mb',
@@ -177,7 +177,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'marks',
+    button: 'octaves',
     in: OVER_SELECTION,
     name: 'Fewer ledger lines',
     title: 'Fewer ledger lines here',

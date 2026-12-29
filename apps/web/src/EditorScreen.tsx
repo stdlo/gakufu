@@ -428,6 +428,7 @@ export function EditorScreen(props: {
           <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
           <CommandMenu place="marks" title="Marks" run={run} />
+          <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}

@@ -29,7 +29,8 @@ const LENGTHS: [DurationBase, string][] = [
 ]
 
 // More of the music font: a dot after a note, a triplet's number, the signs
-// of an accidental, the hairpins, and the pedal's mark.
+// of an accidental, the hairpins, the pedal's mark, and the 8va an octave
+// line starts with.
 const DOT = '\uE1E7'
 const TRIPLET = '\uE883'
 const SHARP = '\uE262'
@@ -37,6 +38,7 @@ const FLAT = '\uE260'
 const CRESCENDO = '\uE53E'
 const DIMINUENDO = '\uE53F'
 const PEDAL = '\uE650'
+const OTTAVA = '\uE511'
 
 // What the top bar has words on, the least needed first: the count is told by
 // its number, the slider by its percentage, and Help and the command list by
@@ -334,6 +336,9 @@ export function EditBar(props: {
         <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="low" />
         <Tool id="diminuendo" run={run} glyph={DIMINUENDO} glyphKind="low" />
         <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="low" />
+        <MenuOpener place="octaves" glyph={OTTAVA}>
+          Octave lines
+        </MenuOpener>
         <MenuOpener place="marks">Marks</MenuOpener>
       </div>
       <div className="group segmented" role="group" aria-label="Voice">
@@ -362,6 +367,7 @@ export function MorePanel(props: { run: Run }) {
         <Tool id="addMeasure" run={run} text="Add a measure" />
         <MenuOpener place="measure">Measure</MenuOpener>
         <MenuOpener place="marks">Marks</MenuOpener>
+        <MenuOpener place="octaves">Octave lines</MenuOpener>
         <Tool id="line" run={run} text="Line" />
         <TransposeOpener />
         <PlayInOpener />

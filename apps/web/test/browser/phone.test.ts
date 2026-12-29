@@ -728,7 +728,7 @@ test('the tools that work in a mode come first in the editing bar, in one order 
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
-  const spans = [...['Crescendo', 'Diminuendo', 'Pedal']]
+  const spans = ['Crescendo', 'Diminuendo', 'Pedal', 'Octave lines']
   const whole = [
     ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
     ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
@@ -958,7 +958,10 @@ test('“More” stays at the end of the editing bar, and lists what stands furt
     bar.scrollLeft = 200
   })
   assert.deepEqual(await more.boundingBox(), before)
-  for (const name of ['Measure', 'Marks', 'Transpose', 'Play in']) {
+  for (const name of [
+    ...['Measure', 'Marks', 'Octave lines'],
+    ...['Transpose', 'Play in'],
+  ]) {
     await more.tap()
     await assertUsable(page, 'More')
     await list.getByRole('button', { name, exact: true }).tap()
@@ -2275,7 +2278,10 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await page.getByRole('searchbox', { name: 'Search Help' }).fill('rest')
   await assertUsable(page, 'Help, searched')
   await press(page, 'Close', 'Edit')
-  for (const menu of ['Measure', 'This score', 'Marks', 'Rests']) {
+  for (const menu of [
+    ...['Measure', 'This score', 'Marks'],
+    ...['Octave lines', 'Rests'],
+  ]) {
     await press(page, menu)
     await assertUsable(page, menu)
     await press(page, 'Close')

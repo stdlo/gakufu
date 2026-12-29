@@ -33,6 +33,7 @@ export const PLACE_WORD: Record<Place, string> = {
   measure: '“Measure” on the editing bar',
   score: '“This score” on the top bar',
   marks: '“Marks” on the editing bar',
+  octaves: '“8va” on the editing bar',
   rests: '“Rests” on the bar under the score',
   transpose: '“Transpose” on the editing bar',
   help: 'Help',

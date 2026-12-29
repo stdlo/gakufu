@@ -25,7 +25,7 @@ import type {
 } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
-import type { Command } from '../../src/command.ts'
+import type { Command, Place } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
@@ -2851,6 +2851,41 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     await page.getByRole('button', { name, exact: true }).click()
     await page.locator(opened).waitFor({ state: 'detached' })
   }
+  assert.deepEqual(errors, [])
+})
+
+test('the 8va beside the pedal on the editing bar opens the four octave lines and “Fewer ledger lines”, and puts the one pressed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const tools = await page
+    .locator('.bar.edit button')
+    .evaluateAll((all) =>
+      all.map((tool) => tool.getAttribute('aria-label') ?? tool.textContent),
+    )
+  assert.deepEqual(
+    tools.slice(tools.indexOf('Pedal'), tools.indexOf('Marks')),
+    ['Pedal', 'Octave lines'],
+  )
+  await openFrom(page, 'Octave lines')
+  const menu = page.getByRole('dialog', { name: 'Octave lines' })
+  assert.deepEqual(await menu.locator('.choices button').allTextContents(), [
+    '8va',
+    '8vb',
+    '15ma',
+    '15mb',
+    'Fewer ledger lines',
+  ])
+  await menu.getByRole('button', { name: '8va' }).click()
+  assert.equal(await menu.isVisible(), false)
+  const { parts } = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(parts[0]?.staves[0]?.octaveLines, [
+    {
+      kind: '8va',
+      from: { measure: 0, tick: 0 },
+      to: { measure: 0, tick: 6720 },
+    },
+  ])
   assert.deepEqual(errors, [])
 })
 
@@ -6820,10 +6855,17 @@ function isTakenOver(command: Command, where: Where): boolean {
 
 test('every command the table gives a button has it on the screen: on the top and editing bars and in the menus in every mode that offers it, and under the score in one that does', async () => {
   const { page, errors } = await openApp()
-  const menus = [
-    ...['Measure', 'This score', 'Marks', 'Rests', 'Transpose'],
-    ...['Options', 'Help'],
-  ]
+  // The menu that holds the commands of each place that has one.
+  const menuOf: Partial<Record<Place, string>> = {
+    measure: 'Measure',
+    score: 'This score',
+    marks: 'Marks',
+    octaves: 'Octave lines',
+    rests: 'Rests',
+    transpose: 'Transpose',
+    help: 'Help',
+  }
+  const menus = [...Object.values(menuOf), 'Options']
   const editing: [ModeName, string[]][] = [
     ['normal', ['e']],
     ['notes', ['n']],
@@ -6869,7 +6911,7 @@ test('every command the table gives a button has it on the screen: on the top an
         if (button === 'top' || button === 'edit') {
           if (!onBar) missing.push(`${title}, in ${mode} on a ${instrument}`)
         }
-        const menu = menus.find((one) => one.toLowerCase().endsWith(button))
+        const menu = menuOf[button]
         if (!menu) continue
         // A choice is listed by its name, or by what its title says after
         // the name of what is chosen.

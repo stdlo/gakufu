@@ -61,6 +61,7 @@ export type Place =
   | 'measure'
   | 'score'
   | 'marks'
+  | 'octaves'
   | 'rests'
   | 'transpose'
   | 'help'
