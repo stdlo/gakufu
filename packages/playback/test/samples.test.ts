@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { releaseAddress } from '../samples/release.ts'
 import { servedSamples } from '../samples/served.ts'
 import { SAMPLE_SETS } from '../samples/sets.ts'
 import { cutBytes, cutWav } from '../samples/wav.ts'
@@ -104,7 +105,19 @@ test('a served recording is named by its note and what it holds, in a folder of 
   }
 })
 
-test('every recording is fetched from a commit, never a branch that can move', () => {
+test("every recording is fetched from this project's own release, under its SHA-256", () => {
+  for (const { files } of Object.values(SAMPLE_SETS)) {
+    for (const file of files) {
+      const extension = file.path.endsWith('.wav') ? 'wav' : 'mp3'
+      assert.equal(
+        releaseAddress(file),
+        `https://github.com/stdlo/gakufu/releases/download/sounds-1/${file.sha256}.${extension}`,
+      )
+    }
+  }
+})
+
+test('the source of every recording is recorded at a commit, never a branch that can move', () => {
   for (const { from, files } of Object.values(SAMPLE_SETS)) {
     assert.match(
       from,

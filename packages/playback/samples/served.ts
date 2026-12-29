@@ -8,6 +8,7 @@ import { extname } from 'node:path'
 import { SOUNDS } from '@gakufu/core'
 import type { SampleFiles } from '../src/sampleFiles.ts'
 import { isSampled, type SampledSound } from '../src/sounds.ts'
+import { releaseAddress } from './release.ts'
 import { SAMPLE_SETS, type PinnedFile } from './sets.ts'
 import { cutBytes, cutWav } from './wav.ts'
 
@@ -61,11 +62,11 @@ const KEPT = new URL('../node_modules/.cache/samples/', import.meta.url)
 
 // A file of the list as it was published, from this computer if it was
 // fetched before. It is checked against its sum either way.
-async function pinned(from: string, file: PinnedFile): Promise<Buffer> {
+async function pinned(file: PinnedFile): Promise<Buffer> {
   const kept = new URL(file.sha256, KEPT)
   const had = await readFile(kept).catch(() => undefined)
   if (had && sha256(had) === file.sha256) return had
-  const address = from + file.path.split('/').map(encodeURIComponent).join('/')
+  const address = releaseAddress(file)
   const response = await fetch(address)
   if (!response.ok) {
     throw new Error(`${address} was not fetched: ${response.status}`)
@@ -87,10 +88,11 @@ async function pinned(from: string, file: PinnedFile): Promise<Buffer> {
 // recording is served there.
 export async function servedFile(address: string): Promise<Buffer | undefined> {
   for (const sound of SOUNDS.filter(isSampled)) {
-    const { from, files } = SAMPLE_SETS[sound]
-    const file = files.find((one) => addressOf(sound, one) === address)
+    const file = SAMPLE_SETS[sound].files.find(
+      (one) => addressOf(sound, one) === address,
+    )
     if (!file) continue
-    const bytes = await pinned(from, file)
+    const bytes = await pinned(file)
     return file.frames ? cutWav(bytes, file.frames) : bytes
   }
   return undefined

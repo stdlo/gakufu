@@ -1,13 +1,15 @@
-// The recordings the sampled sounds are played from: where each file is,
-// at a commit that will not change, with its size and its SHA-256, so the
-// build knows it has the file that was chosen. None of them is in this
-// repository: the build fetches them, and `licences.txt` has their credits.
+// The recordings the sampled sounds are played from: each file's size and
+// SHA-256, so the build knows it has the file that was chosen, and where it
+// was copied from. None of them is among this repository's files: the
+// build fetches the copies in its release, whose address is in `release.ts`,
+// and `licences.txt` has their credits.
 
 import type { SampledSound } from '../src/sounds.ts'
 
 export type PinnedFile = {
   // The note the recording is of.
   midi: number
+  // Where the file is in the repository it was published in.
   path: string
   bytes: number
   sha256: string
@@ -18,7 +20,13 @@ export type PinnedFile = {
   frames?: [number, number]
 }
 
-export type PinnedSet = { from: string; files: PinnedFile[] }
+export type PinnedSet = {
+  // The repository the files were published in, at the commit they were
+  // copied from. It is the record of their source: nothing is fetched
+  // from it.
+  from: string
+  files: PinnedFile[]
+}
 
 export const SAMPLE_SETS: Record<SampledSound, PinnedSet> = {
   'grand-piano': {
