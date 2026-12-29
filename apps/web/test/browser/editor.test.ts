@@ -1326,6 +1326,48 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
   await page.locator(':root[data-dark]').waitFor()
 })
 
+test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
+  const context = await browser.newContext({ colorScheme: 'light' })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('button', { name: 'Options' }).click()
+  const picture = page.locator('.miniature[data-look=label]')
+  await picture.locator('.mini-bar').waitFor()
+  const dark = async () => ({
+    page: await page.locator(':root[data-dark]').count(),
+    picture: await picture.and(page.locator('[data-dark]')).count(),
+  })
+  assert.deepEqual(await dark(), { page: 0, picture: 0 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.locator(':root[data-dark]').waitFor()
+  assert.deepEqual(await dark(), { page: 1, picture: 1 })
+  await context.close()
+})
+
+test('a theme chosen against the system’s stays when the system’s scheme changes, and after a reload', async () => {
+  const context = await browser.newContext({ colorScheme: 'dark' })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.locator(':root[data-dark]').waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Light', exact: true }).check()
+  const shown = () =>
+    page.evaluate(() => ({
+      dark: document.documentElement.hasAttribute('data-dark'),
+      scheme: document.documentElement.style.colorScheme,
+    }))
+  const light = { dark: false, scheme: 'light' }
+  assert.deepEqual(await shown(), light)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    assert.deepEqual(await shown(), light, colorScheme)
+  }
+  await page.reload()
+  await page.locator(':root[data-look]').waitFor()
+  assert.deepEqual(await shown(), light)
+  await context.close()
+})
+
 test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

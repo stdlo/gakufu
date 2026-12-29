@@ -194,8 +194,6 @@ async function apply(): Promise<void> {
   for (const listener of listeners) listener()
 }
 
-prefersDark.addEventListener('change', () => void apply())
-
 // Resolves once the page first wears a look, or can't be given one.
 export const dressed = apply()
 
@@ -216,6 +214,14 @@ function changed(): void {
   void apply()
   for (const listener of listeners) listener()
 }
+
+// The system's scheme is part of how the settings show. The page is dressed
+// again, and whatever draws by the settings draws again, as a picture of a
+// choice in Options does.
+prefersDark.addEventListener('change', () => {
+  current = { ...current }
+  changed()
+})
 
 // A choice made in another tab shows in this one too.
 window.addEventListener('storage', (event) => {
