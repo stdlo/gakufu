@@ -108,6 +108,13 @@ const PIANO = marked({ instrument: 'piano', showNoteNames: true }, [
 const GUITAR = marked(
   {
     instrument: 'guitar',
+    importedSound: {
+      font: '4b2-9zk1f',
+      fontName: 'Test tones',
+      bank: 0,
+      program: 24,
+      name: 'Pluck',
+    },
     tuning: [38, 45, 50, 55, 59, 64],
     capo: 2,
     showTab: true,

@@ -5,19 +5,7 @@
 import type { Instrument, Sound } from '@gakufu/core'
 import { samplesOf, type Sample } from './samples.ts'
 import { isSampled, OWN_SOUND, type SampledSound } from './sounds.ts'
-
-// A note given to the audio graph.
-export type Voice = {
-  // Gives the note a new written end, in place of the one it had. A wind
-  // note is let go a breath before it. It has no effect on a note that
-  // has already been let go.
-  releaseAt: (time: number) => void
-  // Drops a note that hasn't started.
-  cancel: () => void
-}
-
-// A note that has been started, and is still to be let go.
-type Tone = { sources: AudioScheduledSourceNode[]; output: AudioNode }
+import { gainNode, ringing, type Tone, type Voice } from './voice.ts'
 
 type Timbre = {
   // Starts a MIDI note. `isTongued` is false for one a slur joins to the
@@ -32,13 +20,6 @@ type Timbre = {
   // How long before its written end a note is let go, at most: the
   // breath a wind player takes between notes. A string rings on.
   breathSeconds: number
-}
-
-// A short note gives up no more of its length than this to the breath.
-const MOST_BREATH = 0.2
-
-function gainNode(context: BaseAudioContext, value: number): GainNode {
-  return new GainNode(context, { gain: value })
 }
 
 // A gain that rises to a peak and then dies away. `decaySeconds` is how
@@ -243,6 +224,11 @@ const TIMBRES: Record<Instrument, Timbre> = {
   guitar: { tone: guitarTone, releaseSeconds: 0.2, breathSeconds: 0 },
 }
 
+// The breath that a player of an instrument takes between two notes, at most.
+export function breathOf(instrument: Instrument): number {
+  return TIMBRES[instrument].breathSeconds
+}
+
 // How a sound's notes are made. A sampled sound is let go, and breathes,
 // as the sound made here for its instrument does; until its recordings
 // have been fetched its notes are that sound's.
@@ -280,45 +266,14 @@ export function startVoice(
     note.start,
     !note.slur?.fromBefore,
   )
-  // The release has a gain of its own, so it fades from wherever the
-  // attack or the decay has got to. It holds the note's loudness too.
-  const release = gainNode(context, level)
-  output.connect(release).connect(destination)
-
-  let end = Infinity
-  const releaseAt = (time: number) => {
-    if (end <= context.currentTime) return
-    // No breath is taken inside a slur, nor out of a note that has not
-    // begun. A short note gives up only part of itself, and fades in what
-    // it gave up, so there is still a gap before the next.
-    const sounded = Math.max(0, time - note.start)
-    const pause = note.slur?.toNext
-      ? 0
-      : Math.min(breathSeconds, sounded * MOST_BREATH)
-    const fade =
-      pause > 0 ? Math.min(releaseSeconds, pause * 0.8) : releaseSeconds
-    // An end that has already passed is moved to now, which would cut the
-    // fade short: the note is let go no earlier than a moment from now.
-    end = Math.max(time - pause, Math.min(time, context.currentTime + SOONEST))
-    release.gain.cancelScheduledValues(0)
-    release.gain.setValueAtTime(level, end)
-    release.gain.linearRampToValueAtTime(0, end + fade)
-    for (const source of sources) source.stop(end + fade)
-  }
-  releaseAt(note.end)
-
-  return {
-    releaseAt,
-    cancel: () => {
-      for (const source of sources) source.stop()
-      release.disconnect()
-    },
-  }
+  return ringing(
+    context,
+    destination,
+    { sources, output },
+    { ...note, level },
+    { seconds: releaseSeconds, breathSeconds },
+  )
 }
-
-// How far ahead of the audio clock a change is scheduled, so that it is
-// still in the future when the audio thread reads it.
-const SOONEST = 0.01
 
 // Where every voice is mixed. The compressor holds down the peaks of a
 // full chord, which would clip if they were only added up.

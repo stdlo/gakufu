@@ -201,12 +201,13 @@ export function SidePanel() {
         instrument={shownPart?.instrument ?? 'piano'}
         onPlay={(notes, instrument) =>
           // A chord shown for another instrument is heard as that one.
-          audition(
-            notes,
-            shownPart?.instrument === instrument
-              ? soundOf(shownPart)
-              : instrument,
-          )
+          audition(notes, {
+            instrument,
+            sound:
+              shownPart?.instrument === instrument
+                ? soundOf(shownPart)
+                : instrument,
+          })
         }
         onInsert={
           editing

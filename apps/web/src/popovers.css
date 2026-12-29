@@ -198,13 +198,13 @@
   gap: var(--space-4);
 }
 
-.sounds > div {
+.sound {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-8);
 }
 
-.sounds > div > button:first-child {
+.sound > button:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -212,9 +212,44 @@
   text-align: start;
 }
 
-/* The size is too faint in its own grey on the sound that is chosen. */
-.sounds button[aria-pressed='true'] .detail {
+/* The size is too faint in its own grey on the sound that is chosen, and on
+   the soundfont that is open. */
+.sounds button:is([aria-pressed='true'], [aria-expanded='true']) .detail {
   color: inherit;
+}
+
+/* An imported soundfont, folded: its name and its size, as a sound's are. */
+.soundfont {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  text-align: start;
+}
+
+.soundfont-sounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.soundfont-sounds > input,
+.soundfont-sounds > .sounds {
+  width: 100%;
+}
+
+/* A soundfont can have some three hundred sounds, which scroll by
+   themselves so that what is under them stays in reach. */
+.soundfont-sounds > .sounds {
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.import-sound {
+  display: flex;
+  gap: var(--space-8);
 }
 
 /* A pair of opposites takes the width between them. */

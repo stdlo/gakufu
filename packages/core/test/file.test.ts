@@ -129,6 +129,31 @@ test('a score keeps the sound chosen for a part, and one with none opens with no
   assert.equal('sound' in (opened.parts[0] ?? {}), false)
 })
 
+// Ode to Joy, its part played in a sound of a soundfont.
+function imported(changes: object = {}) {
+  const score = odeToJoy()
+  const importedSound = {
+    font: '4b2-9zk1f',
+    fontName: 'Test tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+    ...changes,
+  }
+  return { ...score, parts: [{ ...score.parts[0], importedSound }] }
+}
+
+test('a score keeps the name of an imported sound on one line, and nothing else that a file says of it', () => {
+  const text = JSON.stringify({
+    format: 'gakufu',
+    score: imported({ name: 'Pluck\n\u202eed', samples: 'AAAA' }),
+  })
+  assert.deepEqual(
+    scoreFromFile(text, 'ode-to-joy').parts,
+    imported({ name: 'Pluck ed' }).parts,
+  )
+})
+
 test('a file that is not a Gakufu file is refused in plain words', () => {
   for (const text of ['<score-partwise/>', '{"score": {}}', '[1, 2]', '']) {
     assert.throws(() => scoreFromFile(text, 'id'), {
@@ -169,6 +194,11 @@ test('a file whose score would break the editor is refused as damaged', () => {
     { ...score, parts: [{ ...score.parts[0], showNoteNames: 1 }] },
     { ...score, parts: [{ ...score.parts[0], sound: 'kazoo' }] },
     { ...score, parts: [{ ...score.parts[0], sound: 3 }] },
+    { ...score, parts: [{ ...score.parts[0], importedSound: 'Pluck' }] },
+    imported({ font: '../another' }),
+    imported({ bank: -1 }),
+    imported({ program: 1.5 }),
+    imported({ name: 'P'.repeat(257) }),
   ]
   for (const broken of damaged) {
     const text = JSON.stringify({ format: 'gakufu', score: broken })

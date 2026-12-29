@@ -1239,6 +1239,7 @@ test('a score read from pages before its measures to check were kept in it has t
     'noted',
     'reports',
     'scores',
+    'soundfonts',
     'sources',
   ])
   assert.deepEqual(errors, [])
@@ -1368,6 +1369,7 @@ test('a library that kept what an import left out, and no list of its scores, is
     noted: [],
     reports,
     scores,
+    soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
   })
 
@@ -1417,6 +1419,7 @@ test('a library with its syllables held as they are now, and no list of its scor
     noted: [],
     reports: [],
     scores,
+    soundfonts: [],
     sources: [],
   })
   assert.deepEqual(errors, [])
@@ -1444,6 +1447,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
     noted: [],
     reports: [],
     scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 4 } }],
+    soundfonts: [],
     sources: [],
   })
   assert.deepEqual(errors, [])
@@ -1479,6 +1483,7 @@ test('a library with lists, from before it noted what a place has of its scores,
   assert.deepEqual(await libraryNow(page), {
     ...before,
     noted: [],
+    soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
   })
   assert.deepEqual(errors, [])
@@ -1513,6 +1518,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     ...before,
     lists: [],
     noted: [],
+    soundfonts: [],
     sources,
   })
 
@@ -1527,7 +1533,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     lists?.map(({ name, scores }) => ({ name, scores })),
     [{ name: 'Evening', scores: [id] }],
   )
-  assert.deepEqual(others, { ...before, noted: [], sources })
+  assert.deepEqual(others, { ...before, noted: [], soundfonts: [], sources })
   assert.deepEqual(errors, [])
 })
 
@@ -1552,6 +1558,7 @@ test('a library that kept a list of its scores, and the measures passed as right
     lists: [],
     noted: [],
     reports: [],
+    soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
   })
   assert.deepEqual(
@@ -1566,6 +1573,25 @@ test('a library that kept a list of its scores, and the measures passed as right
     'Measure 1: the import was unsure of these notes.',
   ])
   assert.equal(await page.locator('.source-page > .unsure').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a library with no room for soundfonts gains it, and its scores, its lists, and what a place has of them are as they were', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const stored = { id, title, updated: 1, written: 'mine' }
+  const library = {
+    listed: [{ ...stored, instruments: ['piano'], measures: 16 }],
+    lists: [{ id: 'evening', name: 'Evening', scores: [id] }],
+    noted: [{ id, rev: 3, holds: 'mine' }],
+    reports: [{ id, numbers: [1, 2, 3], items: [] }],
+    scores: [{ ...stored, score }],
+    sources: [],
+  }
+  const { page, errors } = await pageWithLibrary(8, library)
+  await page.goto(address)
+  await page.getByRole('link', { name: new RegExp(title) }).waitFor()
+  assert.deepEqual(await libraryNow(page), { ...library, soundfonts: [] })
   assert.deepEqual(errors, [])
 })
 

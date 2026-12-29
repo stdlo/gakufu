@@ -2,9 +2,10 @@
 // one audio clock: a click, the notes played to it, and what a microphone
 // hears can be timed against each other.
 
-import type { Sound } from '@gakufu/core'
+import type { PerformedNote, Sound } from '@gakufu/core'
+import { layersFor } from './layers.ts'
 import { fetchSamples, samplesOf } from './samples.ts'
-import { isSampled } from './sounds.ts'
+import { isImported, isSampled } from './sounds.ts'
 import { createMaster } from './voices.ts'
 
 export type Output = { context: AudioContext; master: AudioNode }
@@ -59,10 +60,20 @@ export function expectSound(): void {
     .catch(() => undefined)
 }
 
-// Whether these sounds can be played as they are, with nothing to fetch
-// first.
-export function areFetched(sounds: Iterable<Sound>): boolean {
-  return [...sounds].every((sound) => !isSampled(sound) || samplesOf(sound))
+// What a note says of the sound it is played in.
+export type Sounded = Pick<
+  PerformedNote,
+  'instrument' | 'sound' | 'midi' | 'velocity'
+>
+
+// Whether these notes can be played in their sounds as they are, with
+// nothing to fetch or to read first.
+export function areReady(notes: Sounded[]): boolean {
+  return notes.every((note) => {
+    const { instrument, sound = instrument } = note
+    if (isImported(sound)) return layersFor(sound, note) !== undefined
+    return !isSampled(sound) || samplesOf(sound) !== undefined
+  })
 }
 
 // Fetches the recordings of those of these sounds that are played from

@@ -1,10 +1,11 @@
 export * from './click.ts'
 export {
-  areFetched,
+  areReady,
   audioOutput,
   expectSound,
   fetchSounds,
   SoundOff,
+  type Sounded,
   setAudioSession,
   turnOn,
 } from './output.ts'

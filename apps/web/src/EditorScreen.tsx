@@ -26,6 +26,7 @@ import { goToCheck } from './checking.ts'
 import { refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
+import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
@@ -240,6 +241,12 @@ export function EditorScreen(props: {
       if (isPlaying()) sayJumpNotice()
     },
     fetchSound: (sound) => void fetchSound(sound),
+    importSound: () => {
+      // Its sounds are listed there.
+      const menu = document.getElementById('this-score')
+      if (!menu?.matches(':popover-open')) menu?.showPopover()
+      document.getElementById(SOUNDFONT_FILE)?.click()
+    },
     openPalette: () => {
       prepareToShare()
       setPalette('commands')

@@ -42,6 +42,7 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
   return (
     oneOf === 'Instrument' ||
     oneOf === 'Sound of this part' ||
+    id === 'importSound' ||
     ROWS.some((row) => row.id === id) ||
     UNCHANGING_ACTIONS.some(({ command }) => command === id)
   )

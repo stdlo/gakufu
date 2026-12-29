@@ -18,7 +18,8 @@ const WORKER = 'sw.js'
 // Where the build puts what is fetched when it is first used: in the
 // folder itself what only the transcriber needs, which is its worker, the
 // model, and the model's runtime, in a folder for each sampled sound its
-// recordings, and in one of its own each file that is used by itself.
+// recordings, and in one of its own each file that is used by itself, as what
+// reads soundfonts is.
 const LATER = 'later/'
 // Where it puts what only reading a PDF or a photo needs, fetched when one
 // is first read: far more than the rest of the app together.
@@ -29,6 +30,9 @@ const READER_WORKERS = ['readPages.worker', 'pdf.worker']
 function isOfReader(asset: string): boolean {
   return asset.startsWith('ort-') || asset.endsWith('.py')
 }
+
+// What reads soundfonts, fetched when a sound of one is first wanted.
+const SOUNDFONTS = 'soundfonts'
 
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
@@ -168,8 +172,16 @@ export default defineConfig({
       output: {
         // A chunk that only hands on what another holds has no modules of
         // its own, and is told by the module it stands for.
-        chunkFileNames: ({ facadeModuleId, moduleIds }) =>
-          `${[facadeModuleId ?? '', ...moduleIds].some(isOfPlace) ? `${LATER}place/` : 'assets/'}[name]-[hash].js`,
+        chunkFileNames: ({ name, facadeModuleId, moduleIds }) => {
+          const isForPlace = [facadeModuleId ?? '', ...moduleIds].some(
+            isOfPlace,
+          )
+          if (isForPlace) return `${LATER}place/[name]-[hash].js`
+          if (name === SOUNDFONTS) {
+            return `${LATER}${SOUNDFONTS}/[name]-[hash].js`
+          }
+          return 'assets/[name]-[hash].js'
+        },
         assetFileNames: ({ originalFileNames }) =>
           `${folderOf(originalFileNames)}[name]-[hash][extname]`,
       },

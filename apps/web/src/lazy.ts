@@ -96,6 +96,15 @@ export async function loadChordShapes(): Promise<
   return chordShapes
 }
 
+// What reads soundfonts, for a sound the user imports. Most visits import
+// none, and play none that was.
+export function loadSoundfonts(): Promise<typeof import('./soundfonts.ts')> {
+  return fetched(
+    () => import('./soundfonts.ts'),
+    'Importing didn’t load. Check the network, then try again.',
+  )
+}
+
 // What makes a link that holds a score, and reads one. Most visits do
 // neither.
 export function loadLinks(): Promise<typeof import('@gakufu/core/link')> {

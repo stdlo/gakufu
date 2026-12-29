@@ -9,6 +9,7 @@ import type {
   Duration,
   Event,
   GraceNotes,
+  ImportedSound,
   Ornament,
   KeySignature,
   Lyric,
@@ -70,6 +71,7 @@ const PART: Fields<Part> = {
   capo: true,
   recorder: true,
   sound: true,
+  importedSound: true,
   showTab: true,
   showFingerings: true,
   showNoteNames: true,
@@ -77,6 +79,13 @@ const PART: Fields<Part> = {
 const RECORDER: Fields<NonNullable<Part['recorder']>> = {
   size: true,
   system: true,
+}
+const IMPORTED_SOUND: Fields<ImportedSound> = {
+  font: true,
+  fontName: true,
+  bank: true,
+  program: true,
+  name: true,
 }
 const STAFF: Fields<Staff> = { measures: true, octaveLines: true }
 const OCTAVE_LINE: Fields<OctaveLine> = { kind: true, from: true, to: true }
@@ -152,6 +161,7 @@ export function dropUnknownFields(score: Score): void {
   for (const part of score.parts) {
     dropOthers(part, PART)
     if (part.recorder) dropOthers(part.recorder, RECORDER)
+    if (part.importedSound) dropOthers(part.importedSound, IMPORTED_SOUND)
     for (const staff of part.staves) {
       dropOthers(staff, STAFF)
       for (const line of staff.octaveLines ?? []) {
