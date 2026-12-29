@@ -11,7 +11,8 @@ import {
   type Jump,
   type MeasureMeta,
 } from '@gakufu/core'
-import { fewerLedgers, octaveLine, pedal, swell } from './changes.ts'
+import { pedal, swell } from './changes.ts'
+import { fewerLedgers, octaveLine } from './octaveLineChanges.ts'
 import type { Command } from './command.ts'
 import {
   apply,

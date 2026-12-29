@@ -13,8 +13,6 @@ import {
   midiNumber,
   nearestOctave,
   nextEvent,
-  octavesAboveWritten,
-  partAt,
   pitchAtStaffLine,
   pitchFromMidi,
   removeTies,
@@ -39,6 +37,7 @@ import {
   type Step,
   type Tuplet,
 } from '@gakufu/core'
+import { soundingAt } from './octaveLineChanges.ts'
 import { commit, refuse, sameEvent, single, type Editor } from './editor.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
@@ -135,14 +134,6 @@ function write(editor: Editor, event: Event): Editor {
 
 function clefAt(score: Score, ref: MeasureRef): Clef {
   return staffMeasureAt(score, ref).clef
-}
-
-// The pitch that sounds for a note written at a pitch where a cursor is:
-// under an octave line, that is an octave or two from where it is written.
-function soundingAt(score: Score, at: Cursor, written: Pitch): Pitch {
-  const staff = partAt(score, at.part).staves[at.staff]
-  const octaves = staff ? octavesAboveWritten(staff, at) : 0
-  return { ...written, octave: written.octave + octaves }
 }
 
 // Types a note by its letter, at the octave nearest the note before.
