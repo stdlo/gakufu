@@ -222,8 +222,9 @@ test('an imported file opens with a report of what the import left out', async (
 
 test('a measure that is too short is said on the status line', async () => {
   const { page, errors } = await openApp()
-  // The first measure of a score of whole ones, made short.
-  const short = odeToJoy()
+  // The first measure of a score of whole ones, made short, in a copy: the
+  // sample's opening measures are the same ones each time it is asked for.
+  const short = structuredClone(odeToJoy())
   const [first] = short.parts[0]?.staves[0]?.measures ?? []
   first?.voices[0]?.events.splice(1)
   await page.locator('input[type=file]').setInputFiles({
@@ -1133,7 +1134,7 @@ test('in every look what is said on the status line is a sentence in ordinary le
     )
     await openFrom(page, 'This score')
     assert.match(
-      await page.locator('#this-score .detail').innerText(),
+      await page.locator('#this-score p.detail').innerText(),
       /^Ode to Joy · Ludwig van Beethoven · 16 measures$/i,
     )
     assert.equal(
@@ -2506,9 +2507,10 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.route('**/later/sounds/**', (route) => route.abort())
   await openSample(page, 'Ode to Joy')
   await page.getByRole('button', { name: 'This score' }).click()
+  const menu = page.getByRole('dialog', { name: 'This score' })
   await page.getByRole('button', { name: 'Hear Flute' }).click()
-  await page
-    .getByRole('alert')
+  await menu
+    .getByRole('status')
     .getByText(
       '“Flute” couldn’t be fetched. Check the network, then press “Hear” ' +
         'again.',
@@ -2519,8 +2521,8 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
     made: 0,
   })
   await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
-  await page
-    .getByRole('alert')
+  await menu
+    .getByRole('status')
     .getByText(
       '“Flute” couldn’t be fetched, so this part plays in the app’s own ' +
         'sound for now. Check the network, then choose it again.',
@@ -2535,6 +2537,64 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
       'now. Check the network, then press Play again.',
   )
   assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a sound chosen from the command list says how much it fetches, is fetched at once, and says so where it cannot be', async () => {
+  const { page, errors } = await openApp()
+  let isRefused = true
+  const asked: string[] = []
+  await page.route('**/later/sounds/**', (route) => {
+    asked.push(route.request().url())
+    return isRefused ? route.abort() : route.continue()
+  })
+  await openSample(page, 'Ode to Joy')
+  const choose = async () => {
+    await page.keyboard.press('Control+k')
+    await page
+      .getByRole('combobox', { name: 'Search commands' })
+      .fill('played as flute')
+    await page
+      .getByRole('option', {
+        name: 'Sound: this part is played as flute 1.8 MB',
+      })
+      .click()
+  }
+  await choose()
+  const notice = page.locator('.status .notice')
+  await notice
+    .getByText('“Flute” couldn’t be fetched, so this part plays in the app’s')
+    .waitFor()
+  isRefused = false
+  asked.length = 0
+  await choose()
+  await notice.waitFor({ state: 'hidden' })
+  await page.waitForTimeout(700)
+  assert.equal(await notice.count(), 0)
+  assert.notEqual(asked.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a sound that fails to come after another was chosen says nothing over that one', async () => {
+  const { page, errors } = await openApp()
+  let fail = (): void => undefined
+  const isFailing = new Promise<void>((resolve) => {
+    fail = resolve
+  })
+  await page.route('**/later/sounds/**', async (route) => {
+    await isFailing
+    await route.abort()
+  })
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'This score' }).click()
+  const asked = page.waitForRequest('**/later/sounds/**')
+  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  await asked
+  await page.getByRole('button', { name: 'Piano, Made here' }).click()
+  fail()
+  await page.waitForTimeout(700)
+  assert.equal(await chosenSound(page), 'Piano, Made here')
+  assert.equal(await page.locator('.status .notice').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -4152,6 +4212,90 @@ function tonePlayingA5(): void {
   })
 }
 
+// Leaves the first asking for the microphone open until the page hears that
+// the owner refuses it, and every later one open for good.
+function microphoneAskedTwice(): void {
+  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+  let isFirst = true
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    value: () =>
+      new Promise((_, reject) => {
+        if (!isFirst) return
+        isFirst = false
+        window.addEventListener('owner-refuses', () =>
+          reject(new DOMException('Refused', 'NotAllowedError')),
+        )
+      }),
+  })
+}
+
+test('a microphone refused after another start asked for it leaves the page recording for that one', async () => {
+  const { page, errors } = await openApp(microphoneAskedTwice)
+  await newRecorderScore(page, 'Asked twice')
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('microphone')
+  const start = page.getByRole('button', { name: 'Start', exact: true })
+  const stop = page.getByRole('button', { name: 'Stop', exact: true })
+  const session = () => page.evaluate(() => navigator.audioSession?.type)
+  await start.click()
+  await page.waitForFunction(
+    () => navigator.audioSession?.type === 'play-and-record',
+  )
+  await stop.click()
+  await start.click()
+  await stop.waitFor()
+  await page.evaluate(() => window.dispatchEvent(new Event('owner-refuses')))
+  await page.waitForTimeout(100)
+  assert.equal(await session(), 'play-and-record')
+  assert.deepEqual(errors, [])
+})
+
+// Stands in for what reads music, which has read one measure once the page
+// is told that it is finished.
+function readerThatFinishes(): void {
+  window.Worker = class extends Worker {
+    constructor() {
+      super(URL.createObjectURL(new Blob([''])))
+    }
+
+    override postMessage() {
+      const tell = (data: unknown) =>
+        this.dispatchEvent(new MessageEvent('message', { data }))
+      tell({ kind: 'reading', page: 1, of: 1, staves: 0 })
+      const musicXml =
+        '<score-partwise><part-list><score-part id="P1">' +
+        '<part-name>Piano</part-name></score-part></part-list><part id="P1">' +
+        '<measure><attributes><divisions>1</divisions></attributes><note>' +
+        '<rest/><duration>4</duration></note></measure></part>' +
+        '</score-partwise>'
+      window.addEventListener('finished', () =>
+        tell({ kind: 'read', read: { musicXml, pages: [] } }),
+      )
+    }
+  }
+}
+
+test('a reading cancelled while its score is being saved leaves none in the library', async () => {
+  const { page, errors } = await openApp(readerThatFinishes)
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles({
+    name: 'Unwanted.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF'),
+  })
+  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  // The page is told, and Cancel pressed, before the browser has stored
+  // anything.
+  await cancel.evaluate(async (button) => {
+    window.dispatchEvent(new Event('finished'))
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+    if (button instanceof HTMLElement) button.click()
+  })
+  await assert.rejects(savedScore(page, 'Unwanted'))
+  assert.deepEqual(errors, [])
+})
+
 // Stands in for a microphone in a quiet room, beside the speakers: it hears
 // what the app plays. The browser asks the owner first, until the test
 // lets the page have it.
@@ -5410,7 +5554,7 @@ test('“This score” is there while viewing, and what changes the score there 
   await menu.getByRole('button', { name: 'Export MusicXML' }).click()
   assert.equal((await download).suggestedFilename(), 'Ode to Joy.musicxml')
 
-  await openFrom(page, 'This score')
+  // The menu is still open after an export, for what is done next.
   assert.equal(
     await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
     'Ode to Joy',

@@ -1383,15 +1383,23 @@ function moved(
   )
 }
 
-// Draws a finger from the middle of something, and lets the page settle.
+// Draws a finger from the middle of something, or of what the bars leave in
+// sight of something on the score's page, and lets the page settle.
 async function swipeOn(
   page: Page,
   selector: string,
   { across = 0, down = 0 }: { across?: number; down?: number },
 ): Promise<void> {
-  const box = await page.locator(selector).first().boundingBox()
-  assert.ok(box, selector)
-  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const from = await page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const { left, width, top, bottom } = element.getBoundingClientRect()
+      const sheet = element.closest('.sheet')?.getBoundingClientRect()
+      const highest = Math.max(top, sheet?.top ?? top)
+      const lowest = Math.min(bottom, sheet?.bottom ?? bottom)
+      return { x: left + width / 2, y: (highest + lowest) / 2 }
+    })
   await swipe(page, { from, to: { x: from.x + across, y: from.y + down } })
   // A finger that is lifted leaves what it threw going on for a while.
   let [before, now] = [{}, await places(page)]
