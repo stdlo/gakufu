@@ -147,6 +147,18 @@ function Choices() {
           )
         }
       />
+      {settings.look === 'riso' && (
+        <label className="check" data-setting="riso">
+          <input
+            type="checkbox"
+            checked={settings.riso === 'simple'}
+            onChange={(event) =>
+              chooseSetting('riso', event.target.checked ? 'simple' : 'full')
+            }
+          />
+          <span>Simpler print</span>
+        </label>
+      )}
       {LOOKS[settings.look].ground === 'either' && (
         <Pictures
           setting="theme"

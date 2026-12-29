@@ -15,16 +15,22 @@
     font-size: 2.4rem;
     line-height: 1;
     letter-spacing: -0.04em;
-    text-shadow: 3px 2px 0 var(--riso-first);
   }
 
   [data-look='riso'] .wordmark svg {
     height: 2.2rem;
+  }
+
+  [data-look='riso']:not([data-riso='simple']) .wordmark {
+    text-shadow: 3px 2px 0 var(--riso-first);
+  }
+
+  [data-look='riso']:not([data-riso='simple']) .wordmark svg {
     filter: drop-shadow(3px 2px 0 var(--riso-first));
   }
 
   @media (hover: hover) {
-    [data-look='riso'] .library .wordmark:hover {
+    [data-look='riso']:not([data-riso='simple']) .library .wordmark:hover {
       color: var(--ink);
       text-shadow: 3px 2px 0 var(--riso-second);
     }
@@ -37,11 +43,11 @@
 
   [data-look='riso'] .library .rows > li {
     border: none;
-    box-shadow: 5px 5px 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * 5px) 5px 0 var(--riso-second);
   }
 
   [data-look='riso'] .library .rows > li:nth-child(even) {
-    box-shadow: 5px 5px 0 var(--riso-first);
+    box-shadow: calc(var(--riso-askew) * 5px) 5px 0 var(--riso-first);
   }
 
   [data-look='riso'] .library .rows > li .title {
@@ -59,8 +65,8 @@
   /* Beside the scores, where a wide window leaves room, a disc of each ink
      rises from the foot. */
   @media (min-width: 1180px) {
-    [data-look='riso'] .library::before,
-    [data-look='riso'] .library::after {
+    [data-look='riso']:not([data-riso='simple']) .library::before,
+    [data-look='riso']:not([data-riso='simple']) .library::after {
       content: '';
       position: fixed;
       z-index: -1;
@@ -73,14 +79,15 @@
       mix-blend-mode: multiply;
     }
 
-    [data-look='riso'] .library::after {
+    [data-look='riso']:not([data-riso='simple']) .library::after {
       background: var(--riso-second);
       translate: 38% -30%;
     }
   }
 
   /* The round label is printed twice, and all of its print is on the disc of
-     the first ink, clear of where the second crosses it. */
+     the first ink, clear of where the second crosses it. The simpler print
+     has the first disc alone, with its print level in the middle. */
   [data-look='riso'] .sticker {
     --sticker-most: 164px;
     background: var(--riso-first);
@@ -88,7 +95,7 @@
     isolation: isolate;
   }
 
-  [data-look='riso'] .sticker::before {
+  [data-look='riso']:not([data-riso='simple']) .sticker::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -100,13 +107,16 @@
   }
 
   [data-look='riso'] .sticker button {
-    align-content: start;
     font-weight: 800;
     text-transform: uppercase;
+  }
+
+  [data-look='riso']:not([data-riso='simple']) .sticker button {
+    align-content: start;
     rotate: -9deg;
   }
 
-  [data-look='riso'] .sticker button::before {
+  [data-look='riso']:not([data-riso='simple']) .sticker button::before {
     content: '';
     height: calc(var(--sticker) * 0.13);
   }

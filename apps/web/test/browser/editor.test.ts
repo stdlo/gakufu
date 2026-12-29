@@ -994,7 +994,9 @@ function ringShown(page: Page, variable: string) {
     if (!ringed) throw new Error('The keyboard is on nothing')
     const { outlineStyle, outlineWidth, outlineColor } =
       getComputedStyle(ringed)
-    const probe = ringed.appendChild(document.createElement('i'))
+    // Beside what is ringed, since a box to tick holds nothing.
+    const probe = document.createElement('i')
+    ringed.after(probe)
     probe.style.color = `var(${name})`
     const { color } = getComputedStyle(probe)
     probe.remove()
@@ -1011,6 +1013,10 @@ async function openWithKeys(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('dialog', { name }).waitFor()
+  // Its button looks pressed a moment after it is open.
+  await page
+    .getByRole('button', { name, exact: true, expanded: true })
+    .waitFor()
 }
 
 test('in every look the keyboard has a ring on each setting of Options, and inside a pressed button', async () => {
@@ -1032,6 +1038,11 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       )
       assert.deepEqual(await ringShown(page, '--accent'), ring, group)
       await page.keyboard.press('Tab')
+      // Riso's switch stands under the looks.
+      if (look === 'riso' && group === 'Look') {
+        assert.deepEqual(await ringShown(page, '--accent'), ring, 'the switch')
+        await page.keyboard.press('Tab')
+      }
     }
     await page.keyboard.press('Escape')
     const pressed = page.getByRole('button', { name: 'View', exact: true })
@@ -1198,6 +1209,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
     {
       look: 'label',
       dark: '',
+      riso: 'full',
       accent: 'vermilion',
       paper: 'white',
       density: 'roomy',
@@ -1353,6 +1365,50 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
   await page.getByRole('radio', { name: 'Treatise' }).check()
   await theme.waitFor()
   await page.locator(':root[data-dark]').waitFor()
+})
+
+test('Riso has a switch for its simpler print, which is kept, and no other look has one', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Options' }).click()
+  const simpler = page.getByRole('checkbox', { name: 'Simpler print' })
+  assert.equal(await simpler.count(), 0)
+  await page.getByRole('radio', { name: 'Riso' }).check()
+  await page.locator(':root[data-look=riso]').waitFor()
+  // What the page wears, and whether the screen of dots is printed.
+  const printed = () =>
+    page.evaluate(() => ({
+      print: document.documentElement.dataset.riso,
+      screen: getComputedStyle(document.body, '::before').content !== 'none',
+    }))
+  assert.equal(await simpler.isChecked(), false)
+  assert.deepEqual(await printed(), { print: 'full', screen: true })
+  await simpler.check()
+  assert.deepEqual(await printed(), { print: 'simple', screen: false })
+  await page.reload()
+  await page.locator(':root[data-look=riso]').waitFor()
+  assert.deepEqual(await printed(), { print: 'simple', screen: false })
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(await simpler.isChecked(), true)
+  await page.getByRole('radio', { name: 'Label' }).check()
+  await page.locator(':root[data-look=label]').waitFor()
+  assert.equal(await simpler.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('settings kept before Riso had a simpler print load with the whole of it', async () => {
+  const { page, errors } = await openWith({ look: 'riso', accent: 'teal' })
+  await page.locator(':root[data-look=riso]').waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...document.documentElement.dataset })),
+    {
+      look: 'riso',
+      riso: 'full',
+      accent: 'teal',
+      paper: 'white',
+      density: 'roomy',
+    },
+  )
+  assert.deepEqual(errors, [])
 })
 
 test('a score is printed as ink on white paper in every look', async () => {

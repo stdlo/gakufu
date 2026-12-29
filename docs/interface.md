@@ -46,6 +46,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A look that can't be fetched leaves the page in the one it wears, or in Label where it wears none yet, and the app says so. A font is waited for no longer than a second and a half.
 - A look's font is a file the app serves, with its licence beside it and in `licences.txt`. It is fetched when the look is first worn, kept for use with no network, and never fetched for a look that is not worn.
 - The picture of a look in Options is drawn by the look's own stylesheet.
+- Riso has a simpler print, a switch under the looks in Options that is there only while Riso is worn: both inks in register, with no screen of dots, no discs, and one disc for a round label. Its inks, its type, and its paper are the same, and the picture of Riso shows which is on.
 
 ## Tools in the bars
 

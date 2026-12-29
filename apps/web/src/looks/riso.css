@@ -3,7 +3,9 @@
    colour wherever they cross. The colour chosen in Options picks the pair
    of inks. Nothing has an outline but a field; what is pressed or chosen
    is flooded with the first ink, and the second shows at an edge, out of
-   register. The paper owns the ground, so the look has no dark page. */
+   register. The paper owns the ground, so the look has no dark page. Its
+   simpler print is in register: no screen, no ink slipped to the side, and
+   one disc for a round label. */
 @import './riso/library.css';
 
 @font-face {
@@ -42,8 +44,12 @@
   --small-spacing: 0.01em;
   /* A flood of the first ink behind ink-coloured words. */
   --accent-soft: var(--riso-first);
-  /* How far the second ink is out of register. */
+  /* How far the second ink is out of register, and whether across as well
+     as down: 1 as a press slips it, which also sticks a label on askew, and
+     0 in the simpler print, where the ink is a line under what it is printed
+     with. */
   --riso-slip: 3px;
+  --riso-askew: 1;
   /* The second ink thinned on the paper, and what a button is printed on. */
   --riso-wash: color-mix(in srgb, var(--riso-second) 26%, var(--paper));
   --riso-slab: var(--paper);
@@ -59,6 +65,12 @@
   --riso-halftone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 900'%3E%3Cdefs%3E%3Cpattern id='p0' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='1.0'/%3E%3C/pattern%3E%3Cpattern id='p1' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='1.7'/%3E%3C/pattern%3E%3Cpattern id='p2' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='2.4'/%3E%3C/pattern%3E%3Cpattern id='p3' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='3.1'/%3E%3C/pattern%3E%3Cpattern id='p4' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='3.9'/%3E%3C/pattern%3E%3Cpattern id='p5' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='4.7'/%3E%3C/pattern%3E%3C/defs%3E%3Ccircle cx='900' r='900' fill='url(%23p0)'/%3E%3Ccircle cx='900' r='760' fill='url(%23p1)'/%3E%3Ccircle cx='900' r='620' fill='url(%23p2)'/%3E%3Ccircle cx='900' r='480' fill='url(%23p3)'/%3E%3Ccircle cx='900' r='340' fill='url(%23p4)'/%3E%3Ccircle cx='900' r='200' fill='url(%23p5)'/%3E%3C/svg%3E");
   font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-weight: 500;
+}
+
+[data-look='riso'][data-riso='simple'] {
+  --riso-askew: 0;
+  /* A button on paper is printed on the desk's own colour, with no wash. */
+  --riso-wash: var(--desk);
 }
 
 [data-look='riso'][data-paper='cream'] {
@@ -125,7 +137,7 @@
   /* The second ink as a screen, laid at an angle as a press lays one: its
      dots shrink as it goes out from the corner, and the first ink slips from
      under them. */
-  [data-look='riso'] body::before {
+  [data-look='riso']:not([data-riso='simple']) body::before {
     content: '';
     position: fixed;
     top: 0;
@@ -163,11 +175,12 @@
       :is(.actions, .choices) .tool
     ) {
     background: var(--riso-slab);
-    box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip) 0
+      var(--riso-second);
 
     &:active:not(:disabled, [aria-disabled='true']) {
       box-shadow: none;
-      translate: var(--riso-slip) var(--riso-slip);
+      translate: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip);
     }
   }
 
@@ -285,16 +298,17 @@
     margin: var(--space-2) 0 var(--space-2) var(--space-8);
     padding-block: var(--space-2);
     border-radius: 999px;
-    box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip) 0
+      var(--riso-second);
     font-weight: 800;
     letter-spacing: 0.03em;
-    rotate: -2deg;
+    rotate: calc(var(--riso-askew) * -2deg);
   }
 
   /* The paper lies on a flood of the first ink that it does not quite
      cover. */
   [data-look='riso'] .page {
-    box-shadow: 9px 9px 0 var(--riso-first);
+    box-shadow: calc(var(--riso-askew) * 9px) 9px 0 var(--riso-first);
   }
 
   [data-look='riso'] .heading :is(h2, p) {
@@ -316,11 +330,14 @@
      a band of the first, screened, behind its heading. */
   [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
     border: 2px solid var(--ink);
-    box-shadow: 8px 8px 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
   }
 
   [data-look='riso'] .popover-heading {
     border-bottom: 2px solid var(--ink);
+  }
+
+  [data-look='riso']:not([data-riso='simple']) .popover-heading {
     background: var(--riso-screen) 0 0 / 6px 6px;
   }
 
@@ -348,7 +365,7 @@
 
   [data-look='riso'] .tools-of i {
     border: none;
-    box-shadow: 2px 2px 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * 2px) 2px 0 var(--riso-second);
   }
 
   [data-look='riso'] .tools-of .pressed {
@@ -366,8 +383,16 @@
     border-radius: 999px;
   }
 
+  /* The screen in the corner and the flood beside the paper are what the
+     simpler print leaves out. */
+  .miniature[data-look='riso']:not([data-riso='simple']) .mini-desk {
+    background:
+      linear-gradient(to top right, var(--desk) 45%, transparent),
+      var(--riso-screen) 0 0 / 4px 4px;
+  }
+
   .miniature[data-look='riso'] .mini-paper {
-    box-shadow: 3px 3px 0 var(--riso-first);
+    box-shadow: calc(var(--riso-askew) * 3px) 3px 0 var(--riso-first);
   }
 
   .miniature[data-look='riso'] .mini-foot {
@@ -389,7 +414,7 @@
 
 /* What opens over the page drops into register. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  [data-look='riso'] .popover:popover-open {
+  [data-look='riso']:not([data-riso='simple']) .popover:popover-open {
     animation: riso-register 110ms ease-out;
   }
 }
