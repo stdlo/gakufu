@@ -3,7 +3,7 @@
 // popover holds is fetched when it is first opened.
 
 import { useEffect, useState, type ComponentType } from 'react'
-import { listEntries, onLibraryChange } from './db.ts'
+import { listEntries, loadEntry, onLibraryChange } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
 import { onSynced, standingWords, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -79,21 +79,27 @@ async function readAtPlace(): Promise<AtPlace> {
   }
 }
 
-// What the place has of the library, read again when a score is stored and
-// when the place has been told. With no place nothing is read.
+// Does `read` now, and again each time a score is stored or the place has
+// been told of one. It returns the function that ends that.
+function readAsKept(read: () => void): () => void {
+  read()
+  const stopLibrary = onLibraryChange(read)
+  const stopSynced = onSynced(read)
+  return () => {
+    stopLibrary()
+    stopSynced()
+  }
+}
+
+// What the place has of the library. With no place nothing is read.
 export function useAtPlace(): AtPlace {
   const { address } = usePlace()
   const [atPlace, setAtPlace] = useState(NOTHING)
   useEffect(() => {
     if (!address) return
-    const read = () => void readAtPlace().then(setAtPlace, () => undefined)
-    read()
-    const stopLibrary = onLibraryChange(read)
-    const stopSynced = onSynced(read)
-    return () => {
-      stopLibrary()
-      stopSynced()
-    }
+    return readAsKept(
+      () => void readAtPlace().then(setAtPlace, () => undefined),
+    )
   }, [address])
   return address ? atPlace : NOTHING
 }
@@ -107,7 +113,21 @@ export function KeptMark() {
   )
 }
 
-// The same mark for the open score.
+// The same mark for the open score, which alone is read for it: it is
+// stored after nearly every edit.
 export function OpenKeptMark(props: { id: string }) {
-  return useAtPlace().kept.has(props.id) && <KeptMark />
+  const { id } = props
+  const { address } = usePlace()
+  const [isKept, setIsKept] = useState(false)
+  useEffect(() => {
+    if (!address) return
+    return readAsKept(
+      () =>
+        void loadEntry(id).then(
+          (entry) => setIsKept(isInStep(entry)),
+          () => undefined,
+        ),
+    )
+  }, [address, id])
+  return address !== undefined && isKept && <KeptMark />
 }

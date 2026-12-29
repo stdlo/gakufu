@@ -236,6 +236,23 @@ export async function listEntries(): Promise<(Entry & { stored: Stored })[]> {
   })
 }
 
+// One score's record with what syncing has noted of it, read at one moment.
+export async function loadEntry(id: string): Promise<Entry> {
+  const database = await library()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(['scores', 'noted'], 'readonly')
+    const stored: IDBRequest<Stored | undefined> = transaction
+      .objectStore('scores')
+      .get(id)
+    const noted: IDBRequest<Noted | undefined> = transaction
+      .objectStore('noted')
+      .get(id)
+    transaction.oncomplete = () =>
+      resolve({ stored: stored.result, noted: noted.result })
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 // A score, unless it is deleted.
 export async function loadScore(id: string): Promise<Stored | undefined> {
   const stored = await run<Stored | undefined>('scores', 'readonly', (store) =>
