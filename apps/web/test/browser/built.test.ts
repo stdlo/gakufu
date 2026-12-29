@@ -327,8 +327,8 @@ async function cancelReading(page: Page): Promise<void> {
   await workersEnded(page)
 }
 
-// A page of music is read in minutes on a busy machine, where every
-// other test has two.
+// On a busy machine the reader takes minutes to start and to read a page,
+// where every other test has two for all it does.
 const TIME_TO_READ = { timeout: 600_000 }
 
 test(
@@ -454,28 +454,35 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
   await page.context().close()
 })
 
-test('a reader that can’t be fetched says so, and reads once it can', async () => {
-  const page = await openControlled()
-  await chooseMinuet(page)
-  refused = 'reader/homr-1.0.0/numbers_v1.zip'
-  await pressRead(page)
-  await page
-    .getByRole('alert')
-    .getByText('The reader didn’t load. Check the network, then “Read”.')
-    .waitFor({ timeout: 120_000 })
-  await workersEnded(page)
-  refused = undefined
-  await pressRead(page)
-  await readingBegun(page)
-  await cancelReading(page)
-  await page.context().close()
-})
+test(
+  'a reader that can’t be fetched says so, and reads once it can',
+  TIME_TO_READ,
+  async () => {
+    const page = await openControlled()
+    await chooseMinuet(page)
+    refused = 'reader/homr-1.0.0/numbers_v1.zip'
+    await pressRead(page)
+    await page
+      .getByRole('alert')
+      .getByText('The reader didn’t load. Check the network, then “Read”.')
+      .waitFor({ timeout: 120_000 })
+    await workersEnded(page)
+    refused = undefined
+    await pressRead(page)
+    await readingBegun(page)
+    await cancelReading(page)
+    await page.context().close()
+  },
+)
 
 test(
   'a reading begins in a browser with no room to keep what reads',
-  chromiumOnly(
-    'Only Chromium lets a test take away the room a site has to keep things',
-  ),
+  {
+    ...TIME_TO_READ,
+    ...chromiumOnly(
+      'Only Chromium lets a test take away the room a site has to keep things',
+    ),
+  },
   async () => {
     const page = await openControlled()
     const browserSide = await page.context().newCDPSession(page)
