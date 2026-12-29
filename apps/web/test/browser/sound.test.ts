@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Page, Request } from 'playwright'
+import type { Page } from 'playwright'
 import { savedScore } from './savedScore.ts'
 import {
   audioSession,
@@ -194,37 +194,38 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
 })
 
 test('a sound chosen from the command list says how much it fetches, is fetched at once, and says so where it cannot be', async () => {
-  const { page, errors } = await openApp()
+  const { page, errors } = await openApp(notesCounted)
   let isRefused = true
-  const asked: Request[] = []
-  await page.route('**/later/sounds/**', (route) => {
-    asked.push(route.request())
-    return isRefused ? route.abort() : route.continue()
-  })
+  await page.route('**/later/sounds/**', (route) =>
+    isRefused ? route.abort() : route.continue(),
+  )
   await openSample(page, 'Ode to Joy')
   const choose = async () => {
     await page.keyboard.press('Control+k')
     await page
       .getByRole('combobox', { name: 'Search commands' })
-      .fill('played as flute')
+      .fill('played as grand piano')
     await page
       .getByRole('option', {
-        name: 'Sound: flute Loads 1.8 MB',
+        name: 'Sound: grand piano Loads 2.0 MB',
       })
       .click()
   }
   await choose()
   const notice = page.locator('.status .notice')
-  await notice.getByText('“Flute” didn’t load. Check the network').waitFor()
+  await notice
+    .getByText('“Grand piano” didn’t load. Check the network')
+    .waitFor()
   isRefused = false
-  asked.length = 0
+  const asked = page.waitForRequest('**/later/sounds/**')
   await choose()
+  await asked
   await notice.waitFor({ state: 'hidden' })
-  // Every recording asked for has come whole, and nothing is said of it.
-  for (const request of asked) await (await request.response())?.finished()
-  await settled(page)
+  // A note is played from the recordings only once every one of them has
+  // come and been decoded, and nothing is said of it.
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
   assert.equal(await notice.count(), 0)
-  assert.notEqual(asked.length, 0)
   assert.deepEqual(errors, [])
 })
 
