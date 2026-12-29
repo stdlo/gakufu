@@ -1,0 +1,246 @@
+// What the tests of the app on a phone share: a narrow touch screen with
+// the app open on it, tapped and never clicked or typed on but for text.
+
+import assert from 'node:assert/strict'
+import type { Page } from 'playwright'
+import { address, newContext } from './app.ts'
+import { savedScore } from './savedScore.ts'
+
+export type Density = 'roomy' | 'compact'
+
+// The app on a phone, in pixels as wide as most iPhones unless said, with
+// the buttons as a phone has them unless others are chosen.
+export async function openApp(
+  width = 390,
+  height = 844,
+  density?: Density,
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await newContext({
+    viewport: { width, height },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await context.newPage()
+  if (density) {
+    await page.addInitScript(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify({ density }),
+    )
+  }
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return { page, errors }
+}
+
+// A narrow phone's View and Edit say too which of them is on.
+export const SWITCH: Record<string, RegExp> = {
+  View: /^View(, now editing)?$/,
+  Edit: /^Edit(, now viewing)?$/,
+}
+
+export async function press(page: Page, ...names: string[]): Promise<void> {
+  for (const name of names) {
+    await page
+      .getByRole('button', { name: SWITCH[name] ?? name, exact: true })
+      .tap()
+  }
+}
+
+export async function openSample(page: Page, title: string): Promise<void> {
+  await page.getByRole('link', { name: new RegExp(title) }).tap()
+  await page.locator('.systems svg').first().waitFor()
+}
+
+export async function newScore(page: Page, title: string): Promise<void> {
+  await press(page, 'New score')
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Measures').fill('2')
+  await press(page, 'Make a score')
+  await page.locator('.systems svg').first().waitFor()
+}
+
+// The first staff's notes in a measure, as the library has them saved:
+// 'G4 quarter', or 'rest half'.
+export async function stored(page: Page, title: string, measure = 0) {
+  const score = await savedScore(page, title)
+  const events =
+    score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events ?? []
+  return events.map(({ notes, duration }) => {
+    const names = notes.map(({ step, octave }) => `${step}${octave}`).join(' ')
+    return `${names || 'rest'} ${duration.base}`
+  })
+}
+
+// How many notes, rests, or chords are selected.
+export function selectedCount(page: Page): Promise<number> {
+  return page.locator('.overlay .selected').count()
+}
+
+// The middle of the nth notehead of the page.
+export async function notehead(page: Page, index: number) {
+  const box = await page
+    .locator('.systems .vf-notehead')
+    .nth(index)
+    .boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+export type Point = { x: number; y: number }
+
+// Draws a finger, or each of two, from one place to another, as a touch
+// screen reports it. The second comes down after the first.
+export async function swipe(
+  page: Page,
+  ...fingers: { from: Point; to: Point }[]
+): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: Point[]) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at.map((point, id) => ({ ...point, id })),
+    })
+  const starts = fingers.map(({ from }) => from)
+  for (const [index] of fingers.entries()) {
+    await send('touchStart', starts.slice(0, index + 1))
+  }
+  for (let step = 1; step <= 10; step += 1) {
+    await send(
+      'touchMove',
+      fingers.map(({ from, to }) => ({
+        x: from.x + ((to.x - from.x) * step) / 10,
+        y: from.y + ((to.y - from.y) * step) / 10,
+      })),
+    )
+  }
+  await send('touchEnd', [])
+}
+
+// Draws a finger as `swipe` does, and waits for what it set scrolling to
+// stop: a finger that is lifted leaves what it threw going on for a while,
+// and a tap then only stops it. The page says when each thing that scrolls
+// has come to rest.
+export async function swipeToRest(
+  page: Page,
+  ...fingers: { from: Point; to: Point }[]
+): Promise<void> {
+  const scrolling = await page.evaluateHandle(() => {
+    const going = new Set<EventTarget | null>()
+    const watching = new AbortController()
+    const heard = { capture: true, signal: watching.signal }
+    document.addEventListener(
+      'scroll',
+      ({ target }) => going.add(target),
+      heard,
+    )
+    document.addEventListener(
+      'scrollend',
+      ({ target }) => going.delete(target),
+      heard,
+    )
+    return { going, watching }
+  })
+  await swipe(page, ...fingers)
+  await scrolling.evaluate(
+    ({ going, watching }) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          if (going.size > 0) {
+            requestAnimationFrame(look)
+            return
+          }
+          watching.abort()
+          resolve()
+        }
+        // What the finger moved has said so by the frame after the next.
+        requestAnimationFrame(() => requestAnimationFrame(look))
+      }),
+  )
+}
+
+// What on the page a finger or a screen reader would have trouble with:
+// a control with no name, one smaller than a fingertip, and a text box that
+// Safari would zoom into.
+export function troubles(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = []
+    const controls = document.querySelectorAll<HTMLElement>(
+      'button, input, select, textarea, summary, a:not(.import-pdf a), ' +
+        '.fretboard .pick',
+    )
+    for (const control of controls) {
+      if (!control.checkVisibility()) continue
+      const label = control.closest('label')
+      const name =
+        control.getAttribute('aria-label') ??
+        (label ?? control).textContent?.trim() ??
+        ''
+      if (name === '') found.push(`no name: ${control.outerHTML}`)
+      const target = (label ?? control).getBoundingClientRect()
+      if (target.width < 44 || target.height < 44) {
+        found.push(`${name} is ${target.width} by ${target.height}`)
+      }
+      const isText = control.matches('input, select, textarea')
+      if (
+        isText &&
+        Number.parseFloat(getComputedStyle(control).fontSize) < 16
+      ) {
+        found.push(`${name} has letters under 16 pixels`)
+      }
+    }
+    return found
+  })
+}
+
+// What is wider than the screen, and so slides sideways.
+export function sliding(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    ['html', '.sheet', '.bar.top', '.bar.under'].filter((selector) => {
+      const box = document.querySelector(selector)
+      return box && box.scrollWidth > box.clientWidth
+    }),
+  )
+}
+
+export async function assertUsable(page: Page, shown: string): Promise<void> {
+  assert.deepEqual(await troubles(page), [], shown)
+  assert.deepEqual(await sliding(page), [], shown)
+}
+
+// What can be slid in what is open over the page: sideways never, and up
+// and down only when it is taller than the screen leaves it.
+export function slides(page: Page, id: string) {
+  return page.locator(`#${id} .popover-body`).evaluate((body) => ({
+    sideways: body.scrollWidth > body.clientWidth,
+    upAndDown: body.scrollHeight > body.clientHeight,
+  }))
+}
+
+// Where each thing that a finger could move has been scrolled to, across and
+// down, and where the bars stand.
+export function places(page: Page): Promise<Record<string, number>> {
+  return page.evaluate(() => {
+    const found: Record<string, number> = {}
+    for (const box of document.querySelectorAll('*')) {
+      const name = box === document.documentElement ? 'page' : box.className
+      if (box.scrollLeft !== 0) found[`${name} across`] = box.scrollLeft
+      if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
+    }
+    for (const bar of document.querySelectorAll('.bar, .status')) {
+      found[`the place of ${bar.className}`] = bar.getBoundingClientRect().top
+    }
+    return found
+  })
+}
+
+// What has moved between one time and another.
+export function moved(
+  before: Record<string, number>,
+  after: Record<string, number>,
+): string[] {
+  return Object.keys({ ...before, ...after }).filter(
+    (name) => before[name] !== after[name],
+  )
+}
