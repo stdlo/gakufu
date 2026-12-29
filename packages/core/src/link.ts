@@ -61,6 +61,7 @@ function forLink(score: Score): Score {
     parts: score.parts.map((part) => ({
       ...part,
       staves: part.staves.map((staff) => ({
+        ...staff,
         measures: staff.measures.map(({ unsureOf: _, ...measure }) => measure),
       })),
     })),

@@ -8,6 +8,8 @@ import {
   newScore,
   odeToJoy,
   scoreToFile,
+  setClef,
+  toggleOctaveLine,
   unsureOfTakes,
   writeTake,
   type Event,
@@ -146,6 +148,18 @@ test('a score comes out of its link as it went in, with every mark, for each ins
   for (const score of [PIANO, GUITAR, RECORDER, odeToJoy(), guitarStudy()]) {
     assert.deepEqual(scoreFromLink(fragmentOf(score)), score)
   }
+})
+
+test('a staff comes out of a link with its octave lines and its clef changes', () => {
+  const upper = { part: 0, staff: 0 }
+  const lined = toggleOctaveLine(
+    odeToJoy(),
+    upper,
+    { from: { measure: 0, tick: 0 }, to: { measure: 1, tick: 0 } },
+    '8va',
+  )
+  const score = setClef(lined, { ...upper, measure: 2 }, 'bass', 13440)
+  assert.deepEqual(scoreFromLink(fragmentOf(score)), score)
 })
 
 test('a second voice comes out of a link with the time it leaves unprinted', () => {
