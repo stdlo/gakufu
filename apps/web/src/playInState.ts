@@ -19,7 +19,7 @@ export type PlayInState = {
     | 'steps'
   // How much of a recorded take has been transcribed, from 0 to 1.
   progress: number
-  // What went wrong, or what the owner should know, in plain words.
+  // What went wrong, or what the user should know, in plain words.
   message: string | undefined
   instruments: MidiInstrument[]
   // When the microphone's delay was last measured.

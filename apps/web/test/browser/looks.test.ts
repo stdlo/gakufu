@@ -1,0 +1,1268 @@
+// The looks, the colours, print, and the bars' buttons as they are drawn.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { BrowserContextOptions, Locator, Page } from 'playwright'
+import { address, newContext } from './app.ts'
+import {
+  focusedName,
+  openApp,
+  openFrom,
+  openSample,
+  popoversOpen,
+} from './editorPage.ts'
+
+test('an appearance option is applied at once and kept after a reload', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Teal' }).check()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  await page.getByRole('radio', { name: 'Plain' }).check()
+  const applied = () =>
+    page.evaluate(() => ({
+      look: document.documentElement.dataset.look,
+      accent: document.documentElement.dataset.accent,
+      dark: document.documentElement.hasAttribute('data-dark'),
+      // The bars of a phone's browser go with the app's own.
+      bars: document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
+        ?.content,
+    }))
+  const chosen = {
+    look: 'plain',
+    accent: 'teal',
+    dark: true,
+    bars: '#202226',
+  }
+  // The look is put on once it is fetched.
+  await page.locator(':root[data-look=plain]').waitFor()
+  assert.deepEqual(await applied(), chosen)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  assert.deepEqual(await applied(), chosen)
+  assert.deepEqual(errors, [])
+})
+
+// Every look, ground, paper, and colour the app can wear, each with what
+// is under its line: a pair of colours that are too close to read, or two
+// modes whose colours are too close to tell apart. The colours are those
+// the stylesheets give, worked out by the browser. The score's sheet is
+// dressed for itself, so a mode's cursor is measured there, on a sheet
+// dressed as the app is and, in a dark app, on one left light.
+function tooClose(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    // Each pair: what it is, the foreground, the ground, with what a
+    // translucent ground lies over after a slash, the least ratio, and
+    // the looks it is in, when not all.
+    const pairs: [string, string, string, number, string[]?][] = [
+      ['ink on paper', '--ink', '--paper', 4.5],
+      ['ink on the bars', '--ink', '--chrome', 4.5],
+      ['ink on the desk', '--ink', '--desk', 4.5],
+      ['small print on paper', '--soft', '--paper', 4.5],
+      ['small print on the bars', '--soft', '--chrome', 4.5],
+      ['small print on the desk', '--soft', '--desk', 4.5],
+      ['the colour on paper', '--accent', '--paper', 4.5],
+      ['the colour on the bars', '--accent', '--chrome', 4.5],
+      ['a problem on paper', '--warn', '--paper', 4.5],
+      ['a problem on the bars', '--warn', '--chrome', 4.5],
+      ['a problem on the desk', '--warn', '--desk', 4.5],
+      ['a field’s edge on paper', '--field-edge', '--paper', 3],
+      ['a field’s edge on the bars', '--field-edge', '--chrome', 3],
+      ['a field’s edge on the desk', '--field-edge', '--desk', 3],
+      ['the focus ring on the desk', '--accent', '--desk', 3],
+      ['the focus ring on paper', '--accent', '--paper', 3],
+      ['the focus ring on the bars', '--accent', '--chrome', 3],
+      // What is pressed or chosen, and the primary button, as each look
+      // shows them. The words on them and the focus ring inside them have
+      // one colour.
+      [
+        'what is on the tint',
+        '--on-pressed',
+        '--accent-soft/--paper',
+        4.5,
+        ['plain'],
+      ],
+      [
+        'what is on the tint on a bar',
+        '--on-pressed',
+        '--accent-soft/--chrome',
+        4.5,
+        ['plain'],
+      ],
+      [
+        'what is printed solid in the colour',
+        '--on-pressed',
+        '--accent-soft',
+        4.5,
+        ['label'],
+      ],
+      ['what is on ink', '--on-pressed', '--ink', 4.5, ['treatise']],
+      [
+        'what is on the first ink',
+        '--on-pressed',
+        '--riso-first',
+        4.5,
+        ['riso'],
+      ],
+      ['ink on the second ink’s wash', '--ink', '--riso-wash', 4.5, ['riso']],
+      [
+        'words on the colour',
+        '--on-accent',
+        '--accent',
+        4.5,
+        ['label', 'plain'],
+      ],
+      ['the round label’s print', '--paper', '--label-ground', 4.5, ['label']],
+    ]
+    const grounds: Record<string, boolean[]> = {
+      label: [false, true],
+      plain: [false, true],
+      treatise: [false, true],
+      riso: [false],
+    }
+    const root = document.documentElement
+    const editor = document.querySelector<HTMLElement>('.editor')
+    if (!editor) throw new Error('No score is open')
+    const sheet = editor.querySelector<HTMLElement>('.page')
+    if (!sheet) throw new Error('The score has no sheet')
+    const probe = editor.appendChild(document.createElement('div'))
+    const onSheet = sheet.appendChild(document.createElement('div'))
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('The browser has no canvas')
+    type Colour = [number, number, number, number]
+    // A colour as the browser works it out: red, green, blue, and how
+    // much of it there is.
+    const colour = (variable: string, at = probe): Colour => {
+      at.style.color = `var(${variable})`
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = getComputedStyle(at).color
+      context.fillRect(0, 0, 1, 1)
+      const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(
+        0,
+        0,
+        1,
+        1,
+      ).data
+      return [red, green, blue, alpha / 255]
+    }
+    const laid = (name: string): Colour => {
+      const [top = '', under] = name.split('/')
+      const [red, green, blue, alpha] = colour(top)
+      if (!under) return [red, green, blue, 1]
+      const [r, g, b] = colour(under)
+      const mix = (over: number, below: number) =>
+        over * alpha + below * (1 - alpha)
+      return [mix(red, r), mix(green, g), mix(blue, b), 1]
+    }
+    const linear = (value: number) =>
+      value / 255 <= 0.04045
+        ? value / 255 / 12.92
+        : ((value / 255 + 0.055) / 1.055) ** 2.4
+    const light = ([red, green, blue]: Colour) =>
+      0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    const ratio = (one: Colour, other: Colour) => {
+      const [more = 0, less = 0] = [light(one), light(other)].toSorted(
+        (a, b) => b - a,
+      )
+      return (more + 0.05) / (less + 0.05)
+    }
+    // Where a colour is in Oklab, in which equal distances look equal.
+    const oklab = ([red, green, blue]: Colour) => {
+      const [r, g, b] = [linear(red), linear(green), linear(blue)]
+      const l = Math.cbrt(
+        0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+      )
+      const m = Math.cbrt(
+        0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+      )
+      const s = Math.cbrt(
+        0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
+      )
+      return [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+      ]
+    }
+    const apart = (one: Colour, other: Colour) => {
+      const [a, b] = [oklab(one), oklab(other)]
+      return Math.hypot(...a.map((value, axis) => value - (b[axis] ?? 0)))
+    }
+    const found: string[] = []
+    for (const [look, darks] of Object.entries(grounds)) {
+      for (const dark of darks) {
+        for (const paper of ['white', 'cream', 'grey']) {
+          for (const accent of [
+            ...['vermilion', 'amber', 'teal'],
+            ...['blue', 'violet', 'rose'],
+          ]) {
+            root.dataset.look = look
+            root.toggleAttribute('data-dark', dark)
+            root.dataset.paper = paper
+            root.dataset.accent = accent
+            sheet.dataset.look = look
+            sheet.dataset.paper = paper
+            sheet.dataset.accent = accent
+            const worn = `${look}, ${dark ? 'dark' : 'light'}, ${paper}, ${accent}`
+            for (const [name, over, under, least, looks] of pairs) {
+              if (looks && !looks.includes(look)) continue
+              const is = ratio(laid(over), laid(under))
+              if (is < least) found.push(`${worn}: ${name} is ${is.toFixed(2)}`)
+            }
+            // A problem and a notice stand in one place on the status line.
+            const fromNotice = apart(colour('--warn'), colour('--accent'))
+            if (['treatise', 'riso'].includes(look) && fromNotice < 0.1) {
+              found.push(
+                `${worn}: a problem and a notice are ${fromNotice.toFixed(3)} apart`,
+              )
+            }
+            const modes = [
+              ...['view', 'normal', 'notes', 'fingers'],
+              ...['lyrics', 'chords', 'measures'],
+            ].map((mode) => {
+              editor.dataset.mode = mode
+              const block = colour('--mode')
+              const word = ratio(colour('--on-accent'), block)
+              if (word < 4.5)
+                found.push(`${worn}: ${mode}’s word is ${word.toFixed(2)}`)
+              for (const darkSheet of dark ? [true, false] : [false]) {
+                sheet.toggleAttribute('data-dark', darkSheet)
+                const cursor = ratio(
+                  colour('--mode', onSheet),
+                  colour('--paper', onSheet),
+                )
+                if (cursor < 3) {
+                  const where = darkSheet === dark ? '' : ' on a light score'
+                  found.push(
+                    `${worn}: ${mode}’s cursor${where} is ${cursor.toFixed(2)}`,
+                  )
+                }
+              }
+              return { mode, block }
+            })
+            for (const [index, one] of modes.entries()) {
+              for (const other of modes.slice(index + 1)) {
+                const far = apart(one.block, other.block)
+                if (far < 0.06) {
+                  found.push(
+                    `${worn}: ${one.mode} and ${other.mode} are ${far.toFixed(3)} apart`,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return found
+  })
+}
+
+test('in every look, on every ground, paper, and colour, words read and the modes are told apart', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // Options has a picture of each look, and so every look's stylesheet.
+  await page.getByRole('button', { name: 'Options' }).click()
+  for (const look of ['label', 'plain', 'treatise', 'riso']) {
+    await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
+  }
+  assert.deepEqual(await tooClose(page), [])
+  assert.deepEqual(errors, [])
+})
+
+const LOOKS = ['label', 'plain', 'treatise', 'riso']
+
+// The app with some settings chosen before it opens.
+async function openWith(
+  settings: Record<string, string>,
+  options: BrowserContextOptions = {},
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await newContext(options)
+  const page = await context.newPage()
+  await page.addInitScript(
+    (chosen) => localStorage.setItem('gakufu.settings', chosen),
+    JSON.stringify(settings),
+  )
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return { page, errors }
+}
+
+// The ring round what the keyboard is on, or round the choice it is on,
+// and a colour of the look as the browser works it out.
+function ringShown(page: Page, variable: string) {
+  return page.evaluate((name) => {
+    const focused = document.activeElement
+    const ringed = focused?.closest('.pictures > label') ?? focused
+    if (!ringed) throw new Error('The keyboard is on nothing')
+    const { outlineStyle, outlineWidth, outlineColor } =
+      getComputedStyle(ringed)
+    // Beside what is ringed, since a box to tick holds nothing.
+    const probe = document.createElement('i')
+    ringed.after(probe)
+    probe.style.color = `var(${name})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return {
+      isDrawn: outlineStyle === 'solid' && outlineWidth === '2px',
+      isInColour: outlineColor === color,
+    }
+  }, variable)
+}
+
+// Opens a popover from its button with the keyboard, which is when what the
+// keyboard is on has a ring.
+async function openWithKeys(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog', { name }).waitFor()
+  // Its button looks pressed a moment after it is open.
+  await page
+    .getByRole('button', { name, exact: true, expanded: true })
+    .waitFor()
+}
+
+test('in every look the keyboard has a ring on each setting of Options, and inside a pressed button', async () => {
+  const ring = { isDrawn: true, isInColour: true }
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await openWithKeys(page, 'Options')
+    const groups = await page
+      .locator('#options fieldset[data-setting] legend')
+      .allTextContents()
+    assert.ok(groups.includes('Colour') && groups.includes('Music size'))
+    for (const group of groups) {
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement?.closest('fieldset')?.textContent,
+        ),
+        await page.getByRole('group', { name: group }).textContent(),
+      )
+      assert.deepEqual(await ringShown(page, '--accent'), ring, group)
+      await page.keyboard.press('Tab')
+      // Riso's switch stands under the looks.
+      if (look === 'riso' && group === 'Look') {
+        assert.deepEqual(await ringShown(page, '--accent'), ring, 'the switch')
+        await page.keyboard.press('Tab')
+      }
+    }
+    await page.keyboard.press('Escape')
+    const pressed = page.getByRole('button', { name: 'View', exact: true })
+    await pressed.focus()
+    assert.deepEqual(await ringShown(page, '--on-pressed'), ring, look)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('with forced colours, what is pressed, chosen, and focused differs from what is not', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith(
+      { look },
+      { forcedColors: 'active', viewport: { width: 1440, height: 900 } },
+    )
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    const ground = (name: string) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .evaluate((button) => getComputedStyle(button).backgroundColor)
+    for (const [on, off] of [
+      ['Edit', 'View'],
+      ['Normal', 'Notes'],
+      ['Voice 1', 'Voice 2'],
+    ] as const) {
+      assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
+    }
+    await openWithKeys(page, 'Options')
+    // The button is told that its popover opened a moment after it shows.
+    await page
+      .getByRole('button', { name: 'Options', exact: true, expanded: true })
+      .waitFor()
+    assert.equal(await ground('Options'), await ground('Edit'), look)
+    const outlineOf = (selector: string) =>
+      page
+        .locator(`#options ${selector}`)
+        .first()
+        .evaluate((one) => {
+          const { outlineStyle, outlineWidth } = getComputedStyle(one)
+          return outlineStyle === 'solid' ? outlineWidth : '0px'
+        })
+    for (const setting of ['look', 'accent', 'scoreSize', 'density']) {
+      const choice = `[data-setting=${setting}] input`
+      assert.equal(await outlineOf(`${choice}:checked + .name + *`), '3px')
+      assert.notEqual(
+        await outlineOf(`${choice}:not(:checked) + .name + *`),
+        '3px',
+      )
+    }
+    assert.equal(await outlineOf('label:has(input:focus-visible)'), '3px')
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('with forced colours and a theme chosen against the system’s, the score’s title is in the look’s ink and a fingering is drawn on the look’s ground', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith(
+      { look, theme: 'light' },
+      { forcedColors: 'active', colorScheme: 'dark' },
+    )
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await page.keyboard.press('p')
+    await page.locator('.side svg').first().waitFor()
+    const shown = await page.evaluate(() => {
+      const sheet = document.querySelector('.page')
+      const title = document.querySelector('.heading h2')
+      const drawing = document.querySelector('.side svg')
+      if (!sheet || !title || !drawing) throw new Error('No score is open')
+      // The sheet keeps the look's colours, so a colour of the look is
+      // worked out there as the look gives it.
+      const probe = sheet.appendChild(document.createElement('i'))
+      const ofTheLook = (name: string) => {
+        probe.style.color = `var(${name})`
+        return getComputedStyle(probe).color
+      }
+      const colours = {
+        titleIsInInk: getComputedStyle(title).color === ofTheLook('--ink'),
+        drawingIsOnChrome:
+          getComputedStyle(drawing).backgroundColor === ofTheLook('--chrome'),
+      }
+      probe.remove()
+      return colours
+    })
+    assert.deepEqual(
+      shown,
+      { titleIsInInk: true, drawingIsOnChrome: true },
+      look,
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in every look a lyric is typed on paper, in a box edged in the colour of the mode', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await page.keyboard.press('w')
+    await page.getByLabel('Lyric, verse 1').waitFor()
+    const { ground, paper, edge, mode } = await page.evaluate(() => {
+      const box = document.querySelector('.text-entry')
+      const sheet = document.querySelector('.page')
+      const word = document.querySelector('.status .mode')
+      if (!box || !sheet || !word) throw new Error('Nothing is typed in')
+      return {
+        ground: getComputedStyle(box).backgroundColor,
+        paper: getComputedStyle(sheet).backgroundColor,
+        edge: getComputedStyle(box).borderTopColor,
+        mode: getComputedStyle(word).backgroundColor,
+      }
+    })
+    assert.deepEqual([ground, edge], [paper, mode], look)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in every look what is said on the status line is a sentence in ordinary letters, and a title is as it was typed', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('ArrowUp')
+    const notice = page.locator('.status .notice')
+    // The text as it is drawn, with its capitals.
+    assert.equal(await notice.innerText(), 'Viewing. E to edit.')
+    assert.deepEqual(
+      await notice.evaluate((said) => {
+        const page = document.documentElement
+        const [own, all] = [getComputedStyle(said), getComputedStyle(page)]
+        return [own.fontSize, own.fontFamily, own.letterSpacing].map(
+          (value, index) =>
+            value === [all.fontSize, all.fontFamily, all.letterSpacing][index],
+        )
+      }),
+      [true, true, true],
+    )
+    await openFrom(page, 'This score')
+    assert.match(
+      await page.locator('#this-score p.detail').innerText(),
+      /^Ode to Joy · Ludwig van Beethoven · 16 measures$/i,
+    )
+    assert.equal(
+      await page.locator('#this-score .typed').innerText(),
+      'Ode to Joy · Ludwig van Beethoven',
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in Riso a press moves the buttons printed out of register, and no tool of a bar nor a dimmed one', async () => {
+  const { page, errors } = await openWith(
+    { look: 'riso' },
+    { viewport: { width: 1440, height: 900 } },
+  )
+  // How far a button has moved while it is held down.
+  const moved = async (button: Locator) => {
+    await button.hover({ force: true })
+    await page.mouse.down()
+    const translate = await button.evaluate(
+      (held) => getComputedStyle(held).translate,
+    )
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    return translate !== 'none'
+  }
+  const named = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  assert.equal(await moved(named('Open a file')), true)
+  await named('More for Ode to Joy').click()
+  assert.equal(await moved(page.getByRole('menuitem').first()), false)
+  await page.keyboard.press('Escape')
+  await openSample(page, 'Ode to Joy')
+  assert.equal(await moved(named('View')), false)
+  assert.equal(await moved(named('Commands')), false)
+  await openFrom(page, 'This score')
+  assert.equal(await moved(named('Export MIDI')), true)
+  // Dimmed while viewing.
+  assert.equal(await moved(named('Change to guitar')), false)
+  assert.deepEqual(errors, [])
+})
+
+test('a look that cannot be fetched is said, with the app in the first look, light or dark as chosen', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'gakufu.settings',
+      JSON.stringify({ look: 'treatise', theme: 'dark' }),
+    ),
+  )
+  await page.route('**/treatise-*.css', (route) => route.abort())
+  await page.goto(address)
+  await page
+    .getByRole('status')
+    .getByText('The Treatise look didn’t load.')
+    .waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...document.documentElement.dataset })),
+    {
+      look: 'label',
+      dark: '',
+      accent: 'vermilion',
+      paper: 'white',
+      density: 'roomy',
+    },
+  )
+})
+
+test('a font that never arrives does not keep the app from opening', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() =>
+    localStorage.setItem('gakufu.settings', '{"look":"treatise"}'),
+  )
+  // The font itself, and not the module that says where it is.
+  await page.route(/jost-latin-[^?]*\.woff2$/, () => undefined)
+  await page.goto(address, {
+    waitUntil: 'commit',
+  })
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.locator(':root[data-look=treatise]').waitFor()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('the round label covers nothing and makes no page wider, from a tablet up, in every look that has one', async () => {
+  for (const look of ['label', 'treatise', 'riso']) {
+    const { page, errors } = await openWith({ look })
+    for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const label = document.querySelector('.library > .sticker')
+          if (!label?.checkVisibility()) throw new Error('There is no label')
+          const box = label.getBoundingClientRect()
+          const others = document.querySelectorAll(
+            '.library > header > *, .library .rows > li, .at-risk',
+          )
+          return {
+            covers: [...others].filter((other) => {
+              const { left, right, top, bottom } = other.getBoundingClientRect()
+              return (
+                left < box.right &&
+                right > box.left &&
+                top < box.bottom &&
+                bottom > box.top
+              )
+            }).length,
+            isWhole:
+              box.left >= 0 &&
+              box.right <= document.documentElement.clientWidth,
+            slides:
+              document.documentElement.scrollWidth >
+              document.documentElement.clientWidth,
+          }
+        }),
+        { covers: 0, isWhole: true, slides: false },
+        `${look} at ${width}`,
+      )
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('the Treatise label’s line that names the build stands clear of its black foot, at every width', async () => {
+  const { page, errors } = await openWith({ look: 'treatise' })
+  for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.equal(
+      await page.evaluate(() => {
+        const label = document.querySelector('.library > .sticker')
+        const build = label?.querySelector('u')
+        if (!label || !build) throw new Error('There is no label')
+        const { top, height } = label.getBoundingClientRect()
+        // The black is the lowest 34% of the label.
+        const foot = top + height * 0.66
+        return foot - build.getBoundingClientRect().bottom >= 3
+      }),
+      true,
+      `at ${width}`,
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
+// The rows of the library's header: what stands in each, from the left, and
+// where, with whether any two things in a row touch or the page slides.
+function headerRows(page: Page) {
+  return page.evaluate(() => {
+    const rows = new Map<number, { name: string; box: DOMRect }[]>()
+    for (const child of document.querySelectorAll<HTMLElement>(
+      '.library > header > :not([hidden], .bring-in), ' +
+        '.library .bring-in > :not([hidden])',
+    )) {
+      const box = child.getBoundingClientRect()
+      const row = Math.round(box.top + box.height / 2)
+      const name =
+        child instanceof HTMLInputElement
+          ? child.placeholder
+          : child.textContent
+      rows.set(row, [...(rows.get(row) ?? []), { name, box }])
+    }
+    const inOrder = [...rows.entries()]
+      .toSorted(([one], [other]) => one - other)
+      .map(([, row]) => row.toSorted((one, other) => one.box.x - other.box.x))
+    return {
+      rows: inOrder.map((row) => row.map(({ name }) => name)),
+      places: inOrder.flat().map(({ box }) => [box.x, box.y, box.width]),
+      touching: inOrder.some((row) =>
+        row.some(
+          ({ box }, index) =>
+            (row[index + 1]?.box.left ?? Infinity) < box.right + 1,
+        ),
+      ),
+      slides:
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    }
+  })
+}
+
+test('the top of the library is one row on a wide window, two on a tablet, and three on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+  const wide = [
+    [
+      ...['Gakufu', 'Search', 'New score', 'Open a file', '?'],
+      ...['Import PDF', 'Paste a tab', 'Options', 'Help'],
+    ],
+  ]
+  const broughtIn = ['Open a file', '?', 'Import PDF', 'Paste a tab']
+  const tablet = [
+    ['Gakufu', 'Search', 'New score', 'Options', 'Help'],
+    broughtIn,
+  ]
+  const phone = [
+    ['Gakufu', 'New score', 'Options'],
+    ['Search', 'Help'],
+  ]
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [320, 390, 521, 768, 820, 821, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const worn = `${look} at ${width}`
+      const latin = await headerRows(page)
+      if (width > 820) assert.deepEqual(latin.rows, wide, worn)
+      else if (width > 520) assert.deepEqual(latin.rows, tablet, worn)
+      else {
+        assert.deepEqual(latin.rows.slice(0, 2), phone, worn)
+        assert.deepEqual(latin.rows.slice(2).flat(), broughtIn, worn)
+      }
+      assert.deepEqual(
+        { touching: latin.touching, slides: latin.slides },
+        { touching: false, slides: false },
+        worn,
+      )
+      await page.getByRole('button', { name: 'Gakufu' }).click()
+      const kanji = await headerRows(page)
+      assert.deepEqual(kanji.places, latin.places, worn)
+      await page.getByRole('button', { name: '楽譜' }).click()
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+// The words in sight that are set under 11 pixels, but for the round label's
+// first lines, which say again what the library shows, and drawings.
+function tooSmall(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('body *')].flatMap((element) => {
+      const words = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent?.trim())
+        .join('')
+      const size = Number.parseFloat(getComputedStyle(element).fontSize)
+      const isRead = !element.closest('svg, .sticker span')
+      return words && isRead && element.checkVisibility() && size < 11
+        ? [`${words} at ${size}`]
+        : []
+    }),
+  )
+}
+
+test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a phone', async () => {
+  for (const look of LOOKS) {
+    for (const density of ['roomy', 'compact']) {
+      const { page, errors } = await openWith({ look, density })
+      await page.locator(`:root[data-look=${look}]`).waitFor()
+      const isLargeEnough = async (where: string) => {
+        for (const width of [1440, 1280, 1180, 768, 390]) {
+          await page.setViewportSize({ width, height: 900 })
+          assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
+        }
+      }
+      await isLargeEnough('the library')
+      await openSample(page, 'Ode to Joy')
+      await page.keyboard.press('e')
+      await isLargeEnough('the editor')
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  }
+})
+
+test('a “?” in a panel opens Help over it, and the panel is there with what was typed when Help closes', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  const tab = page.getByLabel('Tab or chord sheet')
+  await tab.fill('Am  C  G')
+  await page.getByRole('button', { name: 'Help: Pasting a tab' }).click()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  await help.getByText('A tab is a line of dashes').waitFor()
+  await page.keyboard.press('Escape')
+  await help.waitFor({ state: 'hidden' })
+  assert.equal(await tab.isVisible(), true)
+  assert.equal(await tab.inputValue(), 'Am  C  G')
+  await page.keyboard.press('Escape')
+  await tab.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
+
+test('while Help is open, only the button that opened it looks pressed', async () => {
+  const { page, errors } = await openApp()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const lookPressed = () =>
+    page
+      .locator('button[popovertarget=help][aria-expanded=true]')
+      .evaluateAll((buttons) =>
+        buttons.map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        ),
+      )
+  const files = page.getByRole('button', { name: 'Help: Files that open' })
+  await files.click()
+  await files.and(page.locator('[aria-expanded=true]')).waitFor()
+  assert.deepEqual(await lookPressed(), ['Help: Files that open'])
+  await files.click()
+  await help.waitFor({ state: 'hidden' })
+  const own = page.getByRole('button', { name: 'Help', exact: true })
+  await own.click()
+  await own.and(page.locator('[aria-expanded=true]')).waitFor()
+  assert.deepEqual(await lookPressed(), ['Help'])
+  assert.deepEqual(errors, [])
+})
+
+test('Help opened by its own button opens at the top, whatever a “?” asked before', async () => {
+  const { page, errors } = await openApp()
+  const opener = page.getByRole('button', { name: 'Help', exact: true })
+  const files = page.getByRole('button', { name: 'Help: Files that open' })
+  const entry = page.locator('#help-files')
+  await files.click()
+  assert.equal(await entry.getAttribute('open'), '')
+  // The same button closes it, and asks for nothing.
+  await files.click()
+  await entry.waitFor({ state: 'hidden' })
+  await opener.click()
+  await entry.waitFor()
+  assert.equal(await entry.getAttribute('open'), null)
+  assert.deepEqual(errors, [])
+})
+
+test('the search in Help shows the entries of how things work that have its words, open', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByLabel('Search Help').fill('headphones')
+  await page.getByText('Wear headphones for the click').waitFor()
+  assert.equal(await page.getByText('Nothing here has those words.').count(), 0)
+  await page.getByLabel('Search Help').fill('hemi zither')
+  await page.getByText('Nothing here has those words.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the typed line has a “?” by what it takes, until what is typed can be run', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press(':')
+  const more = page.getByRole('button', { name: 'Help: The typed line' })
+  await more.waitFor()
+  await page.keyboard.type('key G')
+  await more.waitFor({ state: 'detached' })
+  for (let typed = 0; typed < 5; typed += 1) {
+    await page.keyboard.press('Backspace')
+  }
+  await more.click()
+  await page.getByText('Fingers for a chord: one for each note').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the typed line’s “?” opens Help over the line, which is there with what was typed when Help closes', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press(':')
+  const line = page.getByRole('textbox', { name: 'Typed line' })
+  await page.keyboard.type('ke')
+  await page.getByRole('button', { name: 'Help: The typed line' }).click()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  await help.getByText('Fingers for a chord: one for each note').waitFor()
+  assert.equal(await line.inputValue(), 'ke')
+  await page.keyboard.press('Escape')
+  await help.waitFor({ state: 'hidden' })
+  // The keyboard is in the line again.
+  await page.keyboard.type('y G')
+  assert.equal(await line.inputValue(), 'key G')
+  await page.keyboard.press('Escape')
+  await line.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('“This score” names the choice of a recorder once', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'This score' }).click()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  await panel
+    .getByRole('button', { name: 'Set Recorder', exact: true })
+    .waitFor()
+  // The words beside its field, and not the instrument's own button.
+  assert.equal(
+    await panel
+      .locator('legend, .field > span')
+      .getByText(/^Recorder$/)
+      .count(),
+    1,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a look with a ground of its own offers no choice of light or dark, and is light on a dark system', async () => {
+  const context = await newContext({ colorScheme: 'dark' })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('button', { name: 'Options' }).click()
+  const theme = page.getByRole('group', { name: 'Light or dark' })
+  await theme.waitFor()
+  await page.getByRole('radio', { name: 'Riso' }).check()
+  await theme.waitFor({ state: 'detached' })
+  await page.locator(':root[data-look=riso]').waitFor()
+  assert.equal(
+    await page.evaluate(() =>
+      document.documentElement.hasAttribute('data-dark'),
+    ),
+    false,
+  )
+  await page.getByRole('radio', { name: 'Treatise' }).check()
+  await theme.waitFor()
+  await page.locator(':root[data-dark]').waitFor()
+})
+
+test('Riso has a switch for its simpler print, which is kept, and no other look has one', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Options' }).click()
+  const simpler = page.getByRole('checkbox', { name: 'Simpler print' })
+  assert.equal(await simpler.count(), 0)
+  await page.getByRole('radio', { name: 'Riso' }).check()
+  await page.locator(':root[data-look=riso]').waitFor()
+  // What the page wears, and whether the screen of dots is printed.
+  const printed = () =>
+    page.evaluate(() => ({
+      print: document.documentElement.dataset.riso,
+      screen: getComputedStyle(document.body, '::before').content !== 'none',
+    }))
+  assert.equal(await simpler.isChecked(), false)
+  assert.deepEqual(await printed(), { print: 'full', screen: true })
+  await simpler.check()
+  assert.deepEqual(await printed(), { print: 'simple', screen: false })
+  await page.reload()
+  await page.locator(':root[data-look=riso]').waitFor()
+  assert.deepEqual(await printed(), { print: 'simple', screen: false })
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(await simpler.isChecked(), true)
+  await page.getByRole('radio', { name: 'Label' }).check()
+  await page.locator(':root[data-look=label]').waitFor()
+  assert.equal(await simpler.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('settings kept before Riso had a simpler print load with the whole of it', async () => {
+  const { page, errors } = await openWith({ look: 'riso', accent: 'teal' })
+  await page.locator(':root[data-look=riso]').waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...document.documentElement.dataset })),
+    {
+      look: 'riso',
+      riso: 'full',
+      accent: 'teal',
+      paper: 'white',
+      density: 'roomy',
+    },
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
+  const context = await newContext({ colorScheme: 'light' })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('button', { name: 'Options' }).click()
+  const picture = page.locator('.miniature[data-look=label]')
+  await picture.locator('.mini-bar').waitFor()
+  const dark = async () => ({
+    page: await page.locator(':root[data-dark]').count(),
+    picture: await picture.and(page.locator('[data-dark]')).count(),
+  })
+  assert.deepEqual(await dark(), { page: 0, picture: 0 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.locator(':root[data-dark]').waitFor()
+  assert.deepEqual(await dark(), { page: 1, picture: 1 })
+  await context.close()
+})
+
+test('a theme chosen against the system’s stays when the system’s scheme changes, and after a reload', async () => {
+  const context = await newContext({ colorScheme: 'dark' })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator(':root[data-dark]').waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Light', exact: true }).check()
+  const shown = () =>
+    page.evaluate(() => ({
+      dark: document.documentElement.hasAttribute('data-dark'),
+      scheme: document.documentElement.style.colorScheme,
+    }))
+  const light = { dark: false, scheme: 'light' }
+  assert.deepEqual(await shown(), light)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    assert.deepEqual(await shown(), light, colorScheme)
+  }
+  await page.reload()
+  await page.locator(':root[data-look]').waitFor()
+  assert.deepEqual(await shown(), light)
+  await context.close()
+})
+
+// The score's sheet and the desk it lies on, as the browser draws them: the
+// drawn music is turned over on a dark sheet, and the line that follows the
+// sound has the colour.
+function sheetShown(page: Page) {
+  return page.evaluate(() => {
+    const styleOf = (selector: string) => {
+      const element = document.querySelector(selector)
+      if (!element) throw new Error(`The page has no ${selector}`)
+      return getComputedStyle(element)
+    }
+    return {
+      desk: styleOf('body').backgroundColor,
+      paper: styleOf('.page').backgroundColor,
+      title: styleOf('.heading h2').color,
+      music: styleOf('.systems svg').filter,
+      playhead: styleOf('.playhead').borderLeftColor,
+    }
+  })
+}
+
+test('a dark theme leaves the score on its light paper where Options says so, with the app dark around it, and the choice is kept', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.deepEqual(await sheetShown(page), {
+    desk: 'rgb(9, 9, 9)',
+    paper: 'rgb(22, 21, 20)',
+    title: 'rgb(235, 232, 225)',
+    music: 'invert(1) hue-rotate(180deg)',
+    playhead: 'rgb(229, 98, 61)',
+  })
+  const choice = page.getByRole('group', { name: 'Score when dark' })
+  assert.equal(await choice.getByLabel('As the app').isChecked(), true)
+  await choice.getByLabel('On its paper').check()
+  const light = {
+    desk: 'rgb(9, 9, 9)',
+    paper: 'rgb(246, 244, 238)',
+    title: 'rgb(21, 21, 20)',
+    music: 'none',
+    playhead: 'rgb(168, 58, 34)',
+  }
+  assert.deepEqual(await sheetShown(page), light)
+  // The paper chosen is the score's, and its picture shows it.
+  await page.getByRole('radio', { name: 'Cream' }).check()
+  const cream = { ...light, paper: 'rgb(241, 230, 204)' }
+  assert.deepEqual(await sheetShown(page), cream)
+  assert.equal(
+    await page
+      .locator('[data-setting=paper] input:checked ~ .sheet-of')
+      .evaluate((sheet) => getComputedStyle(sheet).backgroundColor),
+    'rgb(241, 230, 204)',
+  )
+  // A light theme has nothing to leave light.
+  await page.getByRole('radio', { name: 'Light', exact: true }).check()
+  assert.equal(await choice.count(), 0)
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(await sheetShown(page), cream)
+  assert.deepEqual(errors, [])
+})
+
+test('a score left light is on the look’s own light paper in every look with a dark page, under a dark system, forced colours, and in print', async () => {
+  const sheets = {
+    label: {
+      desk: 'rgb(9, 9, 9)',
+      paper: 'rgb(241, 230, 204)',
+      title: 'rgb(21, 21, 20)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+    plain: {
+      desk: 'rgb(16, 17, 19)',
+      paper: 'rgb(251, 245, 230)',
+      title: 'rgb(27, 27, 26)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+    treatise: {
+      desk: 'rgb(20, 18, 13)',
+      paper: 'rgb(244, 237, 218)',
+      title: 'rgb(17, 17, 16)',
+      music: 'none',
+      playhead: 'rgb(168, 58, 34)',
+    },
+  }
+  for (const [look, sheet] of Object.entries(sheets)) {
+    for (const forcedColors of ['none', 'active'] as const) {
+      // The theme is the system's, which is dark.
+      const { page, errors } = await openWith(
+        { look, darkScore: 'light', paper: 'cream' },
+        { colorScheme: 'dark', forcedColors },
+      )
+      await openSample(page, 'Ode to Joy')
+      const shown = await sheetShown(page)
+      // With forced colours the ground around the sheet is the browser's.
+      assert.deepEqual(
+        forcedColors === 'active' ? { ...shown, desk: sheet.desk } : shown,
+        sheet,
+        `${look}, forced colours ${forcedColors}`,
+      )
+      await page.emulateMedia({ media: 'print' })
+      assert.equal((await sheetShown(page)).paper, 'rgb(255, 255, 255)', look)
+      assert.deepEqual(errors, [])
+      await page.context().close()
+    }
+  }
+})
+
+test('a score is printed as ink on white paper in every look', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('radio', { name: look }).check()
+    await page.getByRole('radio', { name: 'Cream' }).check()
+    await page.keyboard.press('Escape')
+    await page.emulateMedia({ media: 'print' })
+    assert.deepEqual(
+      await page.evaluate(() => {
+        const sheet = document.querySelector('.page')
+        if (!sheet) throw new Error('The page has no paper')
+        const paper = getComputedStyle(sheet)
+        const body = getComputedStyle(document.body)
+        return {
+          paper: paper.backgroundColor,
+          shadow: paper.boxShadow,
+          ground: `${body.backgroundColor} ${body.backgroundImage}`,
+          bars: [...document.querySelectorAll('.bar, .status')].filter((bar) =>
+            bar.checkVisibility(),
+          ).length,
+        }
+      }),
+      {
+        paper: 'rgb(255, 255, 255)',
+        shadow: 'none',
+        ground: 'rgb(255, 255, 255) none',
+        bars: 0,
+      },
+      look,
+    )
+    await page.emulateMedia({ media: 'screen' })
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the menu of an open score offers what its menu in the library does, but Delete, and Options is the app’s alone', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  const inLibrary = await page.getByRole('menuitem').allTextContents()
+  assert.deepEqual(inLibrary, [
+    'Change to recorder',
+    'Change to guitar',
+    'Share a link',
+    'Save a copy',
+    'Export MusicXML',
+    'Export MIDI',
+    'Export PDF',
+    'Delete',
+  ])
+  await page.keyboard.press('Escape')
+  await openSample(page, 'Ode to Joy')
+  await openFrom(page, 'This score')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  // Sharing, saving, and exporting come first here, and the instrument after.
+  assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
+    'Share a link',
+    'Save a copy',
+    'Export MusicXML',
+    'Export MIDI',
+    'Export PDF',
+    'Change to recorder',
+    'Change to guitar',
+  ])
+  await menu
+    .getByText('Ode to Joy · Ludwig van Beethoven · 16 measures')
+    .waitFor()
+  // While viewing, a change is refused, and the menu says so itself. A
+  // dimmed tool is still pressed, to be told why.
+  await menu
+    .getByRole('button', { name: 'Change to guitar' })
+    .click({ force: true })
+  await menu
+    .getByRole('status')
+    .getByText(/E to edit/)
+    .waitFor()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('e')
+  await openFrom(page, 'This score')
+  await menu.getByRole('button', { name: 'Change to recorder' }).click()
+  await menu.getByText(/The lower staff is in use/).waitFor()
+  // The app's own options open from the bar, where it has room for their
+  // button, and have nothing of the score in them.
+  assert.equal(await menu.getByRole('button', { name: 'Options' }).count(), 0)
+  await openFrom(page, 'Options')
+  assert.deepEqual(await popoversOpen(page), [
+    { name: 'Options', isUnder: true },
+  ])
+  const options = page.getByRole('dialog', { name: 'Options' })
+  assert.equal(await options.getByText('Guitar tablature').count(), 0)
+  assert.equal(await options.locator('.sounds').count(), 0)
+  assert.deepEqual(await options.locator('legend').allTextContents(), [
+    'Look',
+    'Light or dark',
+    'Score when dark',
+    'Colour',
+    'Paper',
+    'Music size',
+    'Buttons',
+    'Shown',
+    'Keys being tried',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a press on the build opens what changed, and Escape gives the keyboard back', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const pressing = page.getByRole('button', { name: 'Pressing dev' })
+  await pressing.focus()
+  await page.keyboard.press('Enter')
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes.getByText('This is build dev.').waitFor()
+  await changes.getByRole('heading', { name: 'On a phone' }).waitFor()
+  await page.keyboard.press('Escape')
+  await changes.waitFor({ state: 'hidden' })
+  assert.equal(
+    await pressing.evaluate((label) => label === document.activeElement),
+    true,
+  )
+  // From the foot of Options it opens in its place, and closed it gives the
+  // keyboard to the button of Options.
+  await page.getByRole('button', { name: 'Options' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'build dev' }).focus()
+  await page.keyboard.press('Enter')
+  await changes.getByRole('heading', { name: 'Unreleased' }).waitFor()
+  assert.deepEqual(
+    (await popoversOpen(page)).map(({ name }) => name),
+    ['What changed'],
+  )
+  const [stands, options] = await Promise.all([
+    changes.boundingBox(),
+    page.getByRole('button', { name: 'Options' }).boundingBox(),
+  ])
+  assert.ok(stands && options)
+  assert.ok(Math.abs(stands.x + stands.width - options.x - options.width) < 1)
+  await page.keyboard.press('Escape')
+  await changes.waitFor({ state: 'hidden' })
+  assert.equal(await focusedName(page), 'Options')
+  assert.deepEqual(errors, [])
+})
+
+test('a button turned on looks turned on with the pointer still over it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const ground = (name: string) =>
+    page
+      .getByRole('button', { name })
+      .evaluate((button) => getComputedStyle(button).backgroundColor)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  // It has the mode's colour, as the mode's block on the status line has.
+  const block = page.locator('.status .mode')
+  assert.equal(
+    await ground('Notes'),
+    await block.evaluate((word) => getComputedStyle(word).backgroundColor),
+  )
+  assert.deepEqual(errors, [])
+})

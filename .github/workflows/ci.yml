@@ -7,6 +7,9 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The whole check takes under a minute here. Past three it fails, so
+    # that tests which have grown slow are seen when they are written.
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v5

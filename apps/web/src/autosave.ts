@@ -1,7 +1,6 @@
 // Saves the open score shortly after each change, and says when a save
 // did not go through.
 
-import type { Score } from '@gakufu/core'
 import { useSyncExternalStore } from 'react'
 import { saveScore } from './db.ts'
 import { saveCopy } from './download.ts'
@@ -38,27 +37,38 @@ export function useUnsaved(): boolean {
   )
 }
 
-// Starts saving the open score as it changes, and at once when the page
-// is hidden. It is saved as it is shown, with the words of an open text on
-// it, so that a page that goes away before they are kept loses none. A save that fails is tried again with the next change.
-// Returns the function that stops it, after one last save. When the browser
-// refuses that too, the score is handed over as a file.
+// Starts saving the open score as it changes, and at once when the page is
+// hidden or goes away: a reload, a closed tab, or another app in front on a
+// phone, after which the page may never run again. It is saved as it is
+// shown, with the words of an open text on it, so that a page that goes away
+// before they are kept loses none. A save that fails is tried again with the
+// next change. Returns the function that stops it, after one last save. When
+// the browser refuses that too, the score is handed over as a file.
 export function autosave(): () => void {
-  let saved: Score = getEditor().score
+  // The score last handed to the library, and how storing it goes. A page
+  // that goes away says so more than once, and hands it over once.
+  let last = { score: getEditor().score, stored: Promise.resolve() }
   let timer: number | undefined
   // Once the score is left, how its last save went says nothing of the next.
   let isLeft = false
   const store = async () => {
     window.clearTimeout(timer)
     const score = shownScore(getEditor())
-    // Undoing back to what is stored leaves nothing unsaved.
-    if (score === saved) {
-      if (!isLeft) setUnsaved(false)
-      return
+    // Undoing back to what was handed over last leaves nothing more to hand
+    // over.
+    if (score !== last.score) {
+      const before = last
+      const handed = {
+        score,
+        stored: saveScore(score).catch((error: unknown) => {
+          if (last === handed) last = before
+          throw error
+        }),
+      }
+      last = handed
     }
     try {
-      await saveScore(score)
-      saved = score
+      await last.stored
       if (!isLeft) setUnsaved(false)
     } catch (error) {
       if (!isLeft) setUnsaved(true)
@@ -72,21 +82,26 @@ export function autosave(): () => void {
     window.clearTimeout(timer)
     timer = window.setTimeout(save, SAVE_DELAY)
   })
+  const saveHidden = () => {
+    if (document.visibilityState === 'hidden') save()
+  }
   // Closing the page would lose what is not stored, so the browser asks.
   const ask = (event: BeforeUnloadEvent) => {
     if (unsaved) event.preventDefault()
   }
   window.addEventListener('pagehide', save)
+  document.addEventListener('visibilitychange', saveHidden)
   window.addEventListener('beforeunload', ask)
   return () => {
     stop()
     window.removeEventListener('pagehide', save)
+    document.removeEventListener('visibilitychange', saveHidden)
     window.removeEventListener('beforeunload', ask)
     isLeft = true
     const score = shownScore(getEditor())
     // A phone saves a file only within the press that asked for it, so one
     // known to be needed is not left until the last save has failed.
-    if (unsaved && score !== saved) {
+    if (unsaved && score !== last.score) {
       saveCopy(score)
       save()
     } else {

@@ -189,8 +189,8 @@ export function setChordSymbol(
 }
 
 // Sets one verse's syllable under an event, as it is typed: "glo-" is a
-// syllable whose word goes on under the next note. Empty text removes
-// the syllable.
+// syllable whose word goes on under the next note. A syllable typed over
+// another is held as long as that one was. Empty text removes the syllable.
 export function setLyric(
   score: Score,
   ref: EventRef,
@@ -198,16 +198,23 @@ export function setLyric(
   typed: string,
 ): Score {
   return editEvents(score, [ref], (event) => {
-    const others = (event.lyrics ?? []).filter((lyric) => lyric.verse !== verse)
+    const lyrics = event.lyrics ?? []
+    const others = lyrics.filter((lyric) => lyric.verse !== verse)
+    const heldOver = lyrics.find((lyric) => lyric.verse === verse)?.heldOver
     const trimmed = typed.trim()
     const hyphenAfter = trimmed.endsWith('-') && trimmed.length > 1
     const text = hyphenAfter ? trimmed.slice(0, -1) : trimmed
     if (text) {
-      others.push(hyphenAfter ? { verse, text, hyphenAfter } : { verse, text })
+      others.push({
+        verse,
+        text,
+        ...(hyphenAfter && { hyphenAfter }),
+        ...(heldOver !== undefined && { heldOver }),
+      })
       others.sort((a, b) => a.verse - b.verse)
     }
-    const lyrics = lyricsWithin(others)
-    if (lyrics.length > 0) event.lyrics = lyrics
+    const kept = lyricsWithin(others)
+    if (kept.length > 0) event.lyrics = kept
     else delete event.lyrics
   })
 }

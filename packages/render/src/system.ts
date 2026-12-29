@@ -2,8 +2,10 @@
 // out, drawn, and measured so clicks and cursors can be placed on it.
 
 import {
+  heldSyllables,
   MAX_VOICES,
   voicesIn,
+  type HeldSyllable,
   type Score,
   type StaffMeasure,
 } from '@gakufu/core'
@@ -36,7 +38,6 @@ import {
   drawExtenders,
   drawHyphens,
   drawVerseNumbers,
-  versesHeldInto,
   type Sung,
   type SungOver,
 } from './lyrics.ts'
@@ -89,36 +90,37 @@ export type SystemPlan = {
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
   warningWidth: number
-  // For each staff and voice, the verses whose last syllable is held over
-  // from the system before.
-  heldVerses: number[][][]
+  // For each staff and voice, the held syllables whose lines are on the
+  // system, those that started on an earlier one included.
+  held: HeldSyllable[][][]
 }
 
-// For each voice of a staff, the verses still held over from the system
-// before.
-function versesHeld(
+// For each voice of a staff, the held syllables that sound on any of these
+// measures.
+function heldOn(
   score: Score,
   slot: StaffSlot,
   first: number,
   count: number,
-): number[][] {
-  const measures = measuresOf(score, slot).slice(first, first + count)
-  return Array.from({ length: MAX_VOICES }, (_, voice) => {
-    const events = measures.flatMap(({ voices }) => voices[voice]?.events ?? [])
-    return versesHeldInto(score, slot, voice, first, events)
-  })
+): HeldSyllable[][] {
+  const measures = measuresOf(score, slot)
+  return Array.from({ length: MAX_VOICES }, (_, voice) =>
+    heldSyllables(measures, voice).filter(
+      ({ from, to }) => from.measure < first + count && to.measure >= first,
+    ),
+  )
 }
 
-// For each staff of a system and each of its voices, the verses still held
-// over from the system before. The measures before the system decide them,
-// so they are worked out apart from the rest of its plan.
-export function heldVerses(
+// For each staff of a system and each of its voices, the held syllables
+// whose lines are on the system. The measures before it and after it decide
+// them too, so they are worked out apart from the rest of its plan.
+export function heldLines(
   score: Score,
   rows: StaffRows[],
   line: Line,
-): number[][][] {
+): HeldSyllable[][][] {
   return staffSlots(score).map((slot, index) =>
-    rows[index]?.verses ? versesHeld(score, slot, line.first, line.count) : [],
+    rows[index]?.verses ? heldOn(score, slot, line.first, line.count) : [],
   )
 }
 
@@ -180,7 +182,7 @@ export function planSystem(
     tabs,
     height: y + SYSTEM_GAP,
     warningWidth,
-    heldVerses: heldVerses(score, rows, line),
+    held: heldLines(score, rows, line),
   }
 }
 
@@ -405,7 +407,14 @@ export function drawSystem(
         voice.events.forEach((event, e) => {
           const syllables = engraved.syllables[v]?.[e] ?? []
           const note = engraved.notes[v]?.[e]
-          played[k]?.[v]?.push({ event, note, stave, syllables })
+          played[k]?.[v]?.push({
+            event,
+            note,
+            stave,
+            syllables,
+            measure: index,
+            index: e,
+          })
           // A measure drawn as one rest shows the fermata of its rests there,
           // once.
           const shown = note ?? (e === held ? engraved.measureRest : undefined)
@@ -435,7 +444,7 @@ export function drawSystem(
     const rows = plan.rows[k]
     if (!rows) return
     voices.forEach((events, v) => {
-      const held = plan.heldVerses[k]?.[v] ?? []
+      const held = plan.held[k]?.[v] ?? []
       drawExtenders(ctx, events, held, (verse) => lyricLine(rows.text, verse))
     })
   })

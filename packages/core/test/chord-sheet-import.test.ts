@@ -297,6 +297,15 @@ describe('chords written in brackets among the words', () => {
     ])
   })
 
+  test('a syllable with more letters than a score keeps is cut to those, and the report says so', () => {
+    const sheet = `G\n${'a'.repeat(1001)} my`
+    const [first] = eventsOf(read(sheet).score).flat()
+    assert.deepEqual(first?.lyrics, [{ verse: 1, text: 'a'.repeat(1000) }])
+    assert.deepEqual(reported(sheet).slice(4), [
+      'Letters of a syllable past 1000: dropped 1 in 1',
+    ])
+  })
+
   test('a note in brackets at the start of a line is no section', () => {
     assert.deepEqual(written('[*softly][G]Oh my'), ['4 [G] Oh | 4 my'])
     assert.deepEqual(reported('[*softly][G]Oh my').slice(4), [

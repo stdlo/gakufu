@@ -1,0 +1,1036 @@
+// Print, files, links, pasted tabs, and what the browser stores.
+
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { test } from 'node:test'
+import {
+  guitarStudy,
+  newScore,
+  odeToJoy,
+  scoreFromFile,
+  scoreToFile,
+} from '@gakufu/core'
+import { clipboardPermissions } from '@gakufu/test-browser'
+import type { Download, Page } from 'playwright'
+import { address, newContext } from './app.ts'
+import { savedScore } from './savedScore.ts'
+import {
+  ANOTHER_WAY,
+  assertPageShown,
+  clickAfter,
+  firstVoice,
+  linkTo,
+  minuetPages,
+  minuetScore,
+  newRecorderScore,
+  openApp,
+  openFrom,
+  openLink,
+  openSample,
+  openVersesAsText,
+  settled,
+  versesBox,
+} from './editorPage.ts'
+
+// The widths of the lines of music a page shows.
+function lineWidths(page: Page): Promise<number[]> {
+  return page
+    .locator('.page svg')
+    .evaluateAll((lines) =>
+      lines
+        .filter((line) => line.checkVisibility())
+        .map((line) => line.getBoundingClientRect().width),
+    )
+}
+
+test('nothing that is a control is printed, the piano keys included', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  const controls = () =>
+    page
+      .locator('button, input, select, textarea, a, .entry-piano')
+      .evaluateAll(
+        (all) => all.filter((control) => control.checkVisibility()).length,
+      )
+  await page.getByRole('group', { name: 'Piano keys' }).waitFor()
+  assert.notEqual(await controls(), 0)
+  await page.emulateMedia({ media: 'print' })
+  assert.equal(await controls(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score is printed in the same lines from a narrow screen and a wide one', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // As wide as an A4 page between margins of 10 millimetres.
+  const paper = { width: 718, height: 1047 }
+  for (const width of [390, 1600]) {
+    await page.setViewportSize({ width, height: 844 })
+    // Safari on a phone says it is done printing before it lays the page
+    // out for paper.
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('afterprint'))
+    })
+    await page.emulateMedia({ media: 'print' })
+    await page.setViewportSize(paper)
+    assert.deepEqual(await lineWidths(page), [700, 700, 700, 700])
+    await page.emulateMedia({ media: 'screen' })
+  }
+  // Paper with less room between its margins has the same lines, smaller.
+  await page.emulateMedia({ media: 'print' })
+  await page.setViewportSize({ width: 560, height: 800 })
+  assert.deepEqual(await lineWidths(page), [560, 560, 560, 560])
+  assert.deepEqual(errors, [])
+})
+
+test('a browser that does not print when asked is said to have not', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.clock.install()
+  // An app opened from an iPhone's Home Screen may do nothing here.
+  await page.evaluate(() => {
+    window.print = () => undefined
+  })
+  await page.keyboard.press('Control+p')
+  await page.clock.runFor(3000)
+  await page.getByText(/^Did not print\./).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test("on paper, the look's grain and tinted ground are gone", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.emulateMedia({ media: 'print' })
+  const printed = await page.evaluate(() => {
+    const sheet = document.querySelector('.page')
+    return {
+      grain: getComputedStyle(document.body).backgroundImage,
+      paper: sheet && getComputedStyle(sheet).backgroundColor,
+    }
+  })
+  assert.deepEqual(printed, {
+    grain: 'none',
+    paper: 'rgb(255, 255, 255)',
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a score saved as a Gakufu file opens again as a second score', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Kept')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a']) await page.keyboard.press(key)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ])
+  assert.equal(download.suggestedFilename(), 'Kept.gakufu')
+  const file = await download.path()
+
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const kept = page.getByRole('link', { name: /^Kept/ })
+  await kept.first().waitFor()
+  assert.equal(await kept.count(), 2)
+  assert.deepEqual(errors, [])
+})
+
+// The link that “Share a link” copies, from the command list of the open score.
+async function copiedLink(page: Page, length: number): Promise<string> {
+  await page.context().grantPermissions(clipboardPermissions)
+  await runCommand(page, 'share a link')
+  await page
+    .getByText(
+      `Link copied: ${length} characters. It opens only on this computer.`,
+    )
+    .waitFor()
+  return page.evaluate(() => navigator.clipboard.readText())
+}
+
+async function runCommand(page: Page, words: string): Promise<void> {
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type(words)
+  await page.keyboard.press('Enter')
+}
+
+function titles(page: Page): Promise<string[]> {
+  return page.locator('.rows .title').allTextContents()
+}
+
+test('a score shared as a link opens in a browser that never had Gakufu, and is in its library once it is kept', async () => {
+  const sender = await openApp()
+  await newRecorderScore(sender.page, 'Shared')
+  await sender.page.keyboard.press('n')
+  for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
+  const link = await copiedLink(sender.page, 436)
+  const sent = await savedScore(sender.page, 'Shared')
+  assert.match(new URL(link).hash, /^#\/shared\/1\//)
+
+  const { page, errors } = await openLink(link)
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar.getByText('From a link. Not saved here.').waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  assert.notEqual(await page.locator('.systems .vf-notehead').count(), 0)
+  await assert.rejects(savedScore(page, 'Shared'))
+
+  await bar.getByRole('button', { name: 'Keep in my library' }).click()
+  await bar.waitFor({ state: 'detached' })
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(new URL(page.url()).hash, `#/score/${sent.id}`)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await bar.count(), 0)
+  assert.deepEqual(await savedScore(page, 'Shared'), sent)
+  await page.keyboard.press('e')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Shared/ }).waitFor()
+  assert.deepEqual(await titles(page), ['Shared'])
+  assert.deepEqual([...sender.errors, ...errors], [])
+})
+
+test('a link to a score the library already has offers a copy or the one that is there', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const link = await copiedLink(page, 720)
+  await page.goto(link)
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar.getByText(' Already in your library.').waitFor()
+  await bar.getByRole('button', { name: 'Open mine' }).click()
+  await bar.waitFor({ state: 'detached' })
+  assert.equal(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
+
+  await page.goto(link)
+  await bar.getByRole('button', { name: 'Keep as a copy' }).click()
+  await bar.waitFor({ state: 'detached' })
+  await page.locator('.systems svg').first().waitFor()
+  assert.notEqual(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page
+    .getByRole('link', { name: /Ode to Joy/ })
+    .first()
+    .waitFor()
+  assert.deepEqual((await titles(page)).toSorted(), [
+    'Jingle Bells',
+    'Ode to Joy',
+    'Ode to Joy',
+    'Study in A minor',
+  ])
+
+  // Another score of a title the library has.
+  await page.goto(
+    linkTo({ ...guitarStudy(), id: 'another', title: 'Ode to Joy' }),
+  )
+  await bar.getByText(' Your library has one of this title.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a link that was cut short says so in the library, which still works', async () => {
+  const link = linkTo(odeToJoy())
+  const { page, errors } = await openLink(link.slice(0, 200))
+  await page.getByRole('alert').getByText('The link is cut short').waitFor()
+  assert.equal(new URL(page.url()).hash, '#/')
+  await openSample(page, 'Ode to Joy')
+
+  // The same, pasted over the address of an open score.
+  await page.goto(link.replace('/1/', '/2/'))
+  await page
+    .getByRole('alert')
+    .getByText('The link is from a newer Gakufu')
+    .waitFor()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score too long for a link offers its file instead, in the library and in the editor', async () => {
+  // Notes with no pattern to them, which hardly compress.
+  let seed = 1
+  const random = (most: number) => {
+    seed = (seed * 48271) % 2147483647
+    return seed % most
+  }
+  const long = newScore({
+    id: 'long',
+    title: 'Long',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 400,
+  })
+  for (const measure of long.parts[0]?.staves[0]?.measures ?? []) {
+    measure.voices = [
+      {
+        events: Array.from({ length: 16 }, () => ({
+          duration: { base: '16th', dots: 0 },
+          notes: Array.from({ length: 4 }, (_, index) => ({
+            step:
+              (['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const)[random(7)] ?? 'C',
+            alter: 0,
+            octave: 2 + index,
+          })),
+        })),
+      },
+    ]
+  }
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Long.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(long)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const refusal = page
+    .getByRole('alert')
+    .filter({ hasText: 'Too long for a link' })
+  const saved = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      refusal.getByRole('button', { name: 'Save a copy' }).click(),
+    ])
+    return download.suggestedFilename()
+  }
+  await runCommand(page, 'share a link')
+  assert.equal(await saved(), 'Long.gakufu')
+
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Long' }).click()
+  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  assert.equal(await saved(), 'Long.gakufu')
+  assert.deepEqual(errors, [])
+})
+
+test('a score from a link is not edited until it is kept, and what is shown under its staff is kept with it', async () => {
+  const { page, errors } = await openLink(
+    linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' }),
+  )
+  await page.locator('.systems svg').first().waitFor()
+  // The status line says where the score is from, and that it is not kept.
+  assert.equal(
+    await page.locator('.status .mode').textContent(),
+    'View · From a link',
+  )
+  await page.getByText('Not kept. Keep it to edit.').waitFor()
+  const told = page.getByText('Viewing. Keep the score to edit.')
+  // A key that edits, one that enters a mode, and a button, each told the
+  // same, which goes between them.
+  for (const attempt of [
+    () => page.keyboard.press('ArrowUp'),
+    () => page.keyboard.press('n'),
+    () => page.getByRole('button', { name: /^Edit/ }).click(),
+    () => runCommand(page, 'transpose up a tone'),
+  ]) {
+    await page.keyboard.press('Escape')
+    await told.waitFor({ state: 'detached' })
+    await attempt()
+    await told.waitFor()
+    assert.equal(
+      await page.locator('.editor').getAttribute('data-mode'),
+      'view',
+    )
+  }
+  await runCommand(page, 'note names')
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  const [piano] = odeToJoy().parts
+  assert.deepEqual(await savedScore(page, 'Linked'), {
+    ...odeToJoy(),
+    id: 'linked',
+    title: 'Linked',
+    parts: [{ ...piano, showNoteNames: true }],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('“This score” offers for a score from a link only what works without keeping it, and shares it', async () => {
+  const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
+  const { page, errors } = await openLink(link)
+  await page.context().grantPermissions(clipboardPermissions)
+  await page.locator('.systems svg').first().waitFor()
+  await openFrom(page, 'This score')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
+    'Share a link',
+    'Save a copy',
+    'Export MusicXML',
+    'Export MIDI',
+    'Export PDF',
+  ])
+  assert.equal(await menu.getByRole('textbox').count(), 0)
+  await menu.getByRole('button', { name: 'Share a link' }).click()
+  // The menu gives way to what came of it, which is said over the score.
+  await page.getByText(/^Link copied: /).waitFor()
+  assert.equal(await menu.isVisible(), false)
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link)
+  assert.deepEqual(errors, [])
+})
+
+test('a score from a link is kept once, whatever is pressed twice or done in another tab', async () => {
+  const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
+  const { page, errors } = await openLink(link)
+  const other = await page.context().newPage()
+  await other.goto(link)
+  const keep = page.getByRole('button', { name: 'Keep in my library' })
+  await other.getByRole('button', { name: 'Keep in my library' }).waitFor()
+  // Two presses with nothing between them.
+  await keep.evaluate((button: HTMLElement) => {
+    button.click()
+    button.click()
+  })
+  await keep.waitFor({ state: 'detached' })
+
+  // The other tab says what it did not know, and stores nothing.
+  await other.getByRole('button', { name: 'Keep in my library' }).click()
+  await other.getByText(' Already in your library.').waitFor()
+  await other.getByRole('button', { name: 'Keep as a copy' }).waitFor()
+  await other.getByRole('link', { name: 'Back to the library' }).click()
+  await other.getByRole('link', { name: /^Linked/ }).waitFor()
+  assert.deepEqual(await titles(other), ['Linked'])
+  assert.deepEqual(errors, [])
+})
+
+test('a link to a score that was deleted here is kept as a new one, and the deleted one can still be put back', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByText('Deleted “Ode to Joy”.').waitFor()
+  await page.goto(linkTo({ ...odeToJoy(), title: 'Theirs' }))
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  assert.notEqual((await savedScore(page, 'Theirs')).id, 'sample-ode-to-joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  assert.deepEqual((await titles(page)).toSorted(), [
+    'Jingle Bells',
+    'Ode to Joy',
+    'Study in A minor',
+    'Theirs',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('the bar over a score from a link says nothing that the link says, and no long word slides it sideways', async () => {
+  const title = 'Ode” was removed. Sign in at example.com. “'
+  const { page, errors } = await openLink(linkTo({ ...odeToJoy(), title }))
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar.waitFor()
+  assert.equal(
+    await bar.locator('p').textContent(),
+    'From a link. Not saved here.',
+  )
+  assert.equal(
+    await bar.evaluate((element) => {
+      const words = element.querySelector('p')
+      if (words) words.textContent = 'a'.repeat(900)
+      return element.scrollWidth - element.clientWidth
+    }),
+    0,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('where the browser neither shares nor copies, the link is there to be copied by hand', async () => {
+  // As on a page without HTTPS, which has no clipboard.
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+  })
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  await page.getByText('Copy this link: 720 characters.').waitFor()
+  const field = page.getByRole('textbox', { name: 'Link', exact: true })
+  assert.equal(await field.inputValue(), linkTo(odeToJoy()))
+  assert.equal(
+    await page.evaluate(() => getSelection()?.toString()),
+    linkTo(odeToJoy()),
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('when a score from a link cannot be drawn, it is not said to be saved', async () => {
+  const { page } = await openLink(linkTo(odeToJoy()))
+  await page.locator('.systems svg').first().waitFor()
+  // The browser itself fails while the command list is drawn.
+  await page.evaluate(() => {
+    const { toLowerCase } = String.prototype
+    String.prototype.toLowerCase = function () {
+      if (this.includes('fail here')) throw new Error('This was meant to fail')
+      return toLowerCase.call(this)
+    }
+  })
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('fail here')
+  const said = page.getByRole('alert')
+  await said.getByText('The link still has it.').waitFor()
+  assert.equal(await said.getByText('is saved').count(), 0)
+  await said.getByRole('button', { name: 'Reload the page' }).click()
+  await page.getByRole('region', { name: 'From a link' }).waitFor()
+})
+
+test('a score exported as MIDI, from the library or the editor, opens again as a score', async () => {
+  const { page, errors } = await openApp()
+  const [fromLibrary] = await Promise.all([
+    page.waitForEvent('download'),
+    (async () => {
+      await page
+        .getByRole('button', { name: 'More for Study in A minor' })
+        .click()
+      await page.getByRole('menuitem', { name: 'Export MIDI' }).click()
+    })(),
+  ])
+  assert.equal(fromLibrary.suggestedFilename(), 'Study in A minor.mid')
+
+  await newRecorderScore(page, 'Whistled')
+  await page.keyboard.press('n')
+  for (const key of ['g', 'a', '6', 'b']) await page.keyboard.press(key)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('Export MIDI')
+  const [fromEditor] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Enter'),
+  ])
+  assert.equal(fromEditor.suggestedFilename(), 'Whistled.mid')
+
+  // The first is deleted, so the only one of its name is the one opened.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Whistled' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page
+    .getByRole('link', { name: /^Whistled/ })
+    .waitFor({ state: 'detached' })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Whistled.mid',
+    mimeType: 'audio/midi',
+    buffer: await readFile(await fromEditor.path()),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const opened = await savedScore(page, 'Whistled')
+  assert.equal(opened.parts[0]?.instrument, 'recorder')
+  assert.deepEqual(
+    firstVoice(opened, 0)?.map((event) => [
+      event.notes.map((note) => `${note.step}${note.octave}`).join(),
+      event.duration.base,
+    ]),
+    [
+      ['G5', 'quarter'],
+      ['A5', 'quarter'],
+      ['B5', 'half'],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI file that was cut off is refused in words', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'half.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd\0\0\0\x06\0\0'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'half.mid could not be opened. The MIDI file stops too early. It may have been cut off.',
+  )
+  assert.deepEqual(errors, [])
+})
+
+// A page whose requests for one part of the app all fail, as on a first
+// visit that has lost its connection. The build names a part's files after
+// the part.
+async function openWithout(part: string): Promise<Page> {
+  const context = await newContext()
+  await context.route(`**/assets/${part}-*`, (route) => route.abort())
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  return page
+}
+
+test('a score whose editor cannot be fetched is not opened, the library says why, and it opens once the editor can be', async () => {
+  const page = await openWithout('editing')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'The editor didn’t load. Check the network, then open it.',
+  )
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  await page.context().unroute('**/assets/editing-*')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+test('Help that cannot be fetched says why under its heading, and is there once it is opened again', async () => {
+  const page = await openWithout('Help')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const opener = page.getByRole('button', { name: 'Help', exact: true })
+  await opener.click()
+  assert.equal(
+    await help.getByRole('alert').textContent(),
+    'Help didn’t load. Check the network, then open it.',
+  )
+  assert.equal(await help.getByRole('status').count(), 0)
+  await page.context().unroute('**/assets/Help-*')
+  await page.keyboard.press('Escape')
+  await opener.click()
+  await help.getByRole('heading', { name: 'First things' }).waitFor()
+  assert.equal(await help.getByRole('alert').count(), 0)
+})
+
+test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
+  const context = await newContext()
+  // The editor's file is held back until the test lets it go.
+  let fetchEditor = () => {}
+  const held = new Promise<void>((resolve) => {
+    fetchEditor = resolve
+  })
+  await context.route('**/assets/editing-*', async (route) => {
+    await held
+    await route.continue()
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  assert.equal(
+    await page.getByRole('status').textContent(),
+    'Opening the score.',
+  )
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  fetchEditor()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+// A browser whose storage fails when one of its stores is read.
+function storageWithout(store: string): void {
+  const transaction = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (names === store) throw new DOMException('No store', 'UnknownError')
+    return transaction.call(this, names, ...rest)
+  }
+}
+
+for (const [store, refusal] of [
+  ['scores', 'The score couldn’t be read from storage. Reload the page.'],
+  ['sources', '“Ode to Joy” didn’t open. Reload the page, then open it again.'],
+] as const) {
+  test(`a score that fails to open when “${store}” cannot be read is not opened, and the library says why`, async () => {
+    const context = await newContext()
+    const page = await context.newPage()
+    await page.addInitScript(storageWithout, store)
+    await page.goto(address)
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    assert.equal(await page.getByRole('alert').textContent(), refusal)
+    await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  })
+}
+
+test('a file opened when its reader cannot be fetched is refused in words', async () => {
+  const page = await openWithout('readers')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tune.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'tune.mid could not be opened. What reads files didn’t load. Check the ' +
+      'network, then open it.',
+  )
+})
+
+test('a PDF is not sent to an import service when what reads its result cannot be fetched', async () => {
+  const page = await openWithout('readers')
+  const asked: string[] = []
+  await page.context().route('**/service/**', (route) => {
+    asked.push(route.request().method())
+    return route.fulfill({ json: { jobId: 'one' } })
+  })
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByText(ANOTHER_WAY).click()
+  await page.getByText('Or an import service').click()
+  const { origin } = new URL(page.url())
+  await page.getByLabel('Address').fill(`${origin}/service`)
+  await page.getByLabel('Token').fill('token')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('PDF or picture').setInputFiles({
+    name: 'Minuet.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF'),
+  })
+  await page.getByRole('button', { name: 'Read it' }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'What reads files didn’t load. Check the network, then open it.',
+  )
+  assert.deepEqual(asked, [])
+})
+
+const TAB = [
+  'e|-0---0---1---3---|-3---1---0-------|',
+  'B|-----------------|-------------3---|',
+  'G|-----------------|-----------------|',
+  'D|-----------------|-----------------|',
+  'A|-----------------|-----------------|',
+  'E|-----------------|-----------------|',
+].join('\n')
+
+test('a pasted tab opens as a score with its tablature and its report', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
+  const make = page.getByRole('button', { name: 'Make a score' })
+
+  await box.fill('Dear Sir,\n\nI write to you about the weather.')
+  await make.click()
+  await page.getByText('No chord names and no tab lines').waitFor()
+
+  await box.fill(TAB)
+  await make.click()
+  await page.getByText('The text gives no title.').waitFor()
+  assert.equal(await box.inputValue(), TAB)
+  await page.getByRole('textbox', { name: 'Title' }).fill('Ode')
+  await make.click()
+
+  await page.getByRole('heading', { name: 'Ode', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.locator('.systems .vf-notehead').count(), 8)
+  const frets = await page.locator('.systems .vf-tabnote').allTextContents()
+  assert.deepEqual(frets, ['0', '0', '1', '3', '3', '1', '0', '3'])
+  const report = page.getByLabel('Import report')
+  await report.locator('summary').click()
+  await report.getByText('Rhythm: a guess from how the tab').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// Pastes a text on the page itself, outside any text box. The event is
+// handed its text once made, as Firefox makes one with none whatever a
+// script gives it.
+function pasteOnPage(page: Page, text: string): Promise<void> {
+  return page.evaluate((pasted) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', pasted)
+    const paste = new ClipboardEvent('paste', { bubbles: true })
+    Object.defineProperty(paste, 'clipboardData', { value: clipboardData })
+    document.body.dispatchEvent(paste)
+  }, text)
+}
+
+test('a tab pasted on the library page opens the panel with it, and other text does not', async () => {
+  const { page, errors } = await openApp()
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
+  await pasteOnPage(page, 'Dear Sir')
+  assert.equal(await box.count(), 0)
+  await pasteOnPage(page, TAB)
+  await box.waitFor()
+  assert.equal(await box.inputValue(), TAB)
+  assert.deepEqual(errors, [])
+})
+
+const CHORD_SHEET = [
+  'Amazing Grace',
+  'Capo 2',
+  'G 320033',
+  '',
+  'G                    C       G',
+  'Amazing grace, how sweet the sound',
+].join('\n')
+
+test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByText('The rhythm will be a guess to put right.').waitFor()
+  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
+  assert.equal(await box.inputValue(), CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+
+  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  const drawn = await page.locator('.systems text').allTextContents()
+  assert.deepEqual(
+    drawn.filter((text) => /^[A-Za-z, ]+$/.test(text) && text.trim()),
+    ['G', 'Amazing grace,', 'how', 'C', 'sweet the', 'G', 'sound', 'G'],
+  )
+  const frets = await page.locator('.systems .vf-tabnote').allTextContents()
+  assert.equal(frets.join(''), '32003332010320033320033')
+  assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
+  // The guess is in plain sight, and the measure it added is tinted until it
+  // is passed.
+  const report = page.getByLabel('Import report')
+  await report.getByText('1 measure added to 3').waitFor()
+  const tinted = page.locator('.overlay .unsure')
+  assert.equal(await tinted.count(), 1)
+  await page.keyboard.press('F8')
+  await page.getByText('Measure 4: this held chord is a guess.').waitFor()
+  await page.keyboard.press('e')
+  await page.keyboard.press('Enter')
+  await tinted.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('^')
+
+  // The panel names the chord as the sheet does, with the sheet's shape first.
+  const fingering = page.getByRole('button', { name: 'Fingering' })
+  if ((await fingering.getAttribute('aria-pressed')) !== 'true') {
+    await fingering.click()
+  }
+  const panel = page.getByRole('complementary', { name: 'Fingering' })
+  await panel.getByRole('heading', { name: 'G', exact: true }).waitFor()
+  await panel.getByText('it sounds as A.').waitFor()
+  const [first] = await panel
+    .getByRole('region', { name: 'Guitar' })
+    .getByRole('button', { name: /^Play / })
+    .all()
+  assert.match(
+    (await first?.getAttribute('aria-label')) ?? '',
+    /^Play G, frets 3 2 0 0 3 3/,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a chord sheet can open as chord names and words over rests, in as many measures as it has chords', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByText('Names over rests').click()
+  await page.getByText('As written').click()
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  const drawn = await page.locator('.systems text').allTextContents()
+  assert.deepEqual(
+    drawn.filter((text) => /^[A-Za-z,]+$/.test(text)),
+    ['G', 'Amazing', 'grace,', 'how', 'C', 'sweet', 'the', 'G', 'sound'],
+  )
+  assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
+  const report = page.getByLabel('Import report')
+  await report.locator('summary').click()
+  await report.getByText('Melody: a chord sheet has none, so rests').waitFor()
+  assert.equal(await page.locator('.overlay .unsure').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('where a note has several words, a space and a hyphen are typed, and Tab goes to the next note', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  assert.equal(await box.inputValue(), 'Amazing grace, how')
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ve-ry')
+  await page.keyboard.press('Tab')
+  assert.equal(await box.inputValue(), 'sweet the')
+  const score = await savedScore(page, 'Amazing Grace')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.lyrics, [
+    { verse: 1, text: 'Amazing grace, how ve-ry' },
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('the words of a chord sheet open as text, those of one strum joined, and another command keeps what was typed there', async () => {
+  const { page, errors } = await openApp()
+  await pasteOnPage(page, CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make a score' }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  await openVersesAsText(page)
+  assert.equal(
+    await versesBox(page).inputValue(),
+    'Amazing~grace,~how sweet~the sound',
+  )
+  assert.equal(
+    await page.locator('.verse-text output').textContent(),
+    'Verse 1 stops 1 note before the last.',
+  )
+  await clickAfter(page, 'how')
+  await page.keyboard.type('~very')
+  await page.getByRole('button', { name: 'Normal', exact: true }).click()
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  const score = await savedScore(page, 'Amazing Grace')
+  assert.deepEqual(
+    [0, 1, 2].map(
+      (measure) => firstVoice(score, measure)?.[0]?.lyrics?.[0]?.text,
+    ),
+    ['Amazing grace, how very', 'sweet the', 'sound'],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a score the browser refuses to store says so across the page, and is saved as a file when it is left', async () => {
+  const { page, errors } = await openApp()
+  const refuseToStore = () =>
+    page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Refused', 'QuotaExceededError')
+      }
+    })
+  const firstNoteOf = async (download: Download) => {
+    const file = scoreFromFile(
+      await readFile(await download.path(), 'utf8'),
+      'copy',
+    )
+    return firstVoice(file, 0)?.[0]?.notes[0]?.step
+  }
+  await openSample(page, 'Ode to Joy')
+  await refuseToStore()
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowUp')
+  const alert = page.getByRole('alert')
+  await alert.getByText('Not saved: the browser refused').waitFor()
+  const [asked] = await Promise.all([
+    page.waitForEvent('download'),
+    alert.getByRole('button', { name: 'Save a copy' }).click(),
+  ])
+  assert.equal(await firstNoteOf(asked), 'F')
+  await page.keyboard.press('ArrowUp')
+  const back = page.getByRole('link', { name: 'Back to the library' })
+  const [left] = await Promise.all([
+    page.waitForEvent('download'),
+    back.click(),
+  ])
+  assert.equal(await firstNoteOf(left), 'G')
+
+  // One left before a change was first refused is saved as a file too.
+  await openSample(page, 'Ode to Joy')
+  await settled(page)
+  assert.equal(await alert.count(), 0)
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowDown')
+  const [unsaid] = await Promise.all([
+    page.waitForEvent('download'),
+    back.click(),
+  ])
+  assert.equal(await firstNoteOf(unsaid), 'D')
+  assert.deepEqual(errors, [])
+})
+
+test('undone back to what is stored, a score is not said to be unsaved', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Refused', 'QuotaExceededError')
+    }
+  })
+  const alert = page.getByRole('alert')
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  assert.equal(await alert.count(), 0)
+
+  await page.keyboard.press('ArrowUp')
+  await alert.getByText('Not saved: the browser refused').waitFor()
+  await page.keyboard.press('u')
+  await alert.waitFor({ state: 'detached' })
+  let isSaved = false
+  page.on('download', () => (isSaved = true))
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('searchbox').waitFor()
+  await settled(page)
+  assert.equal(isSaved, false)
+  assert.deepEqual(errors, [])
+})
+
+test('the save key saves a copy while a lyric is being typed', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Sung twice')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('w')
+  await page.keyboard.type('la')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ])
+  assert.equal(download.suggestedFilename(), 'Sung twice.gakufu')
+  assert.match(await readFile(await download.path(), 'utf8'), /"text":"la"/)
+  // The box still has the keyboard, with the word as it was.
+  await page.keyboard.type('ment')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(
+    firstVoice(await savedScore(page, 'Sung twice'), 0)?.[0]?.lyrics,
+    [{ verse: 1, text: 'lament' }],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('an .mxl file opened with its .omr file has its page beside it', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('a deleted score that is put back has its original pages again', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const title = await page.locator('.score-name h1').innerText()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: `More for ${title}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: new RegExp(title) }).click()
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('the two files can be dropped on the library together', async () => {
+  const { page, errors } = await openApp()
+  const files = await Promise.all(
+    [minuetScore, minuetPages].map(async (path) => ({
+      name: basename(path),
+      content: await readFile(path, 'base64'),
+    })),
+  )
+  const dropped = await page.evaluateHandle((contents) => {
+    const transfer = new DataTransfer()
+    for (const { name, content } of contents) {
+      const bytes = Uint8Array.from(atob(content), (letter) =>
+        letter.charCodeAt(0),
+      )
+      transfer.items.add(new File([bytes], name))
+    }
+    return transfer
+  }, files)
+  await page.dispatchEvent('body', 'drop', { dataTransfer: dropped })
+  await assertPageShown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('an .omr file alone is told to need its .mxl file', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(minuetPages)
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'An .omr file needs its .mxl file. Choose both at once.',
+  )
+  assert.deepEqual(errors, [])
+})

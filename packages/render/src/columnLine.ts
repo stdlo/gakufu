@@ -3,15 +3,16 @@
 
 import { justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
+import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
 import {
-  heldVerses,
+  heldLines,
   planSystem,
   SYSTEM_INDENT,
   type SystemPlan,
 } from './system.ts'
 
-// How the score is drawn, as the owner has set it.
+// How the score is drawn, as the user has set it.
 export type Look = {
   // 1 is the plain size; 1.2 draws everything a fifth larger.
   scale: number
@@ -27,9 +28,9 @@ export type System = {
   height: number
   // The number printed at its start, if one is.
   number: number | undefined
-  // What decides the plan, but for the verses held into it: its measures
-  // and the hairpins and pedals that run into them. The plan is kept while
-  // this is the same.
+  // What decides the plan, but for the lines after held syllables: its
+  // measures and the hairpins and pedals that run into them. The plan is
+  // kept while this is the same.
   plannedFrom: unknown[]
   // What decides the drawing, and what the drawing on screen was made
   // from: the system is redrawn when the two differ.
@@ -105,8 +106,8 @@ export function fits(
   return sum <= lineWidth(shape) - margins
 }
 
-// What decides the plan of the system of a line, but for the verses held
-// into it.
+// What decides the plan of the system of a line, but for the lines after
+// held syllables.
 function plannedFrom(measures: Measures, line: Line, shape: Shape): unknown[] {
   const end = line.first + line.count
   const inputs: unknown[] = [
@@ -124,11 +125,11 @@ function plannedFrom(measures: Measures, line: Line, shape: Shape): unknown[] {
   return inputs
 }
 
-// The plan of the system that was on a line before, with the verses now
-// held into the line.
+// The plan of the system that was on a line before, with the syllables now
+// held on the line.
 function keptPlan(measures: Measures, line: Line, old: System): SystemPlan {
   const score = measures.drawnTo(line.first + line.count)
-  return { ...old.plan, heldVerses: heldVerses(score, old.plan.rows, line) }
+  return { ...old.plan, held: heldLines(score, old.plan.rows, line) }
 }
 
 // The plan of the system of a line, from its measures.
@@ -174,12 +175,7 @@ function withPlan(
     height: plan.height * look.scale,
     number,
     plannedFrom,
-    inputs: [
-      number,
-      plan.heldVerses.flat().join('|'),
-      look.octaveMarks,
-      ...plannedFrom,
-    ],
+    inputs: [number, heldLinesKey(plan.held), look.octaveMarks, ...plannedFrom],
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
     near: old?.near,

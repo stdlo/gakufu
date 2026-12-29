@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
-import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
@@ -58,10 +57,20 @@ async function play(page: Page): Promise<void> {
   await page.waitForFunction(() => window.playback.observe().contextTime > 0)
 }
 
+// Waits until the player has gone on by so many seconds of its own clock,
+// the audio clock, which is not the test's.
+async function audioGoesOn(page: Page, seconds: number): Promise<void> {
+  const { contextTime } = await observe(page)
+  await page.waitForFunction(
+    (reached) => window.playback.observe().contextTime >= reached,
+    contextTime + seconds,
+  )
+}
+
 test('two seconds of Ode to Joy reach the speakers', async (t) => {
   const { page, errors } = await openPage()
   await play(page)
-  await wait(2000)
+  await page.waitForFunction(() => window.playback.observe().position >= 2)
   const seen = await observe(page)
   t.diagnostic(JSON.stringify(seen))
   assert.equal(seen.isPlaying, true)
@@ -77,16 +86,16 @@ test('two seconds of Ode to Joy reach the speakers', async (t) => {
 test('pausing holds the position in silence and playing goes on', async () => {
   const { page } = await openPage()
   await page.getByRole('button', { name: 'Play' }).click()
-  await wait(1000)
+  await page.waitForFunction(() => window.playback.observe().position >= 1)
   await page.evaluate(() => window.playback.player.pause())
   const paused = await observe(page)
-  await wait(1200)
+  await audioGoesOn(page, 1.2)
   const later = await observe(page)
   assert.equal(later.isPlaying, false)
   assert.equal(later.position, paused.position)
   assert.ok(later.peak < 0.001)
   await page.getByRole('button', { name: 'Play' }).click()
-  await wait(500)
+  await audioGoesOn(page, 0.5)
   const resumed = await observe(page)
   assert.ok(resumed.position > paused.position)
   assert.ok(resumed.peak > 0.01)
@@ -95,13 +104,13 @@ test('pausing holds the position in silence and playing goes on', async () => {
 test('a new tempo scale changes the speed from where it is', async () => {
   const { page } = await openPage()
   await play(page)
-  await wait(500)
+  await page.waitForFunction(() => window.playback.observe().position >= 0.5)
   const atChange = await page.evaluate(() => {
     const { player, observe: look } = window.playback
     player.setTempoScale(0.25)
     return look()
   })
-  await wait(1500)
+  await audioGoesOn(page, 1.5)
   const later = await observe(page)
   const moved = later.position - atChange.position
   const elapsed = later.contextTime - atChange.contextTime
@@ -112,7 +121,8 @@ test('a new tempo scale changes the speed from where it is', async () => {
 test('playback stops by itself at the end and goes back to the start', async () => {
   const { page } = await openPage()
   await page.evaluate(() => window.playback.player.play(35.2))
-  await wait(1000)
+  await page.waitForFunction(() => window.playback.observe().isPlaying)
+  await page.waitForFunction(() => !window.playback.observe().isPlaying)
   const seen = await observe(page)
   assert.equal(seen.isPlaying, false)
   assert.equal(seen.position, 0)
@@ -122,7 +132,7 @@ test('a listener is told when playing starts and when it stops, by a pause or at
   const { page } = await openPage()
   assert.deepEqual((await observe(page)).told, [])
   await page.getByRole('button', { name: 'Play' }).click()
-  await wait(300)
+  await page.waitForFunction(() => window.playback.observe().isPlaying)
   assert.deepEqual((await observe(page)).told, [true])
   await page.evaluate(() => window.playback.player.pause())
   assert.deepEqual((await observe(page)).told, [true, false])
@@ -130,7 +140,7 @@ test('a listener is told when playing starts and when it stops, by a pause or at
   await page.evaluate(() => window.playback.player.pause())
   assert.deepEqual((await observe(page)).told, [true, false])
   await page.evaluate(() => window.playback.player.play(35.2))
-  await wait(1000)
+  await page.waitForFunction(() => window.playback.observe().told.length >= 4)
   assert.deepEqual((await observe(page)).told, [true, false, true, false])
 })
 

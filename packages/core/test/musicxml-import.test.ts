@@ -957,18 +957,38 @@ test('verses and letters past what a file can hold are left out and reported, an
   ])
 })
 
-test('a line after a syllable is missed only where nothing joins its notes', () => {
-  const sung = '<lyric><text>oh</text><extend/></lyric>'
-  const slur = '<notations><slur type="start"/></notations>'
-  const missed = (after: string) => {
-    const [, ...others] = ['C', 'D', 'E', 'F'].map((step) => quarter(step))
-    const measure = quarter('C', after) + others.join('')
-    const file = document('Recorder', PLAIN_ATTRIBUTES + measure)
-    return importMusicXml(file, 'id').report.items.map(({ what }) => what)
-  }
-  const line = 'Lines after a syllable held over notes'
-  assert.ok(missed(sung).includes(line))
-  assert.ok(!missed(slur + sung).includes(line))
+test('a syllable the file holds is held over the notes up to the end of its line, or up to the verse’s next syllable where the file gives no end, with no slur', () => {
+  const sung = (text: string, extend: string) =>
+    `<lyric number="1"><text>${text}</text>${extend}</lyric>`
+  const end = '<lyric number="1"><extend type="stop"/></lyric>'
+  const measures = [
+    quarter('C', sung('oh', '<extend type="start"/>')) +
+      quarter('D') +
+      quarter('E', end) +
+      quarter('F'),
+    quarter('C', sung('my', '<extend/>')) +
+      quarter('D') +
+      quarter('E', sung('love', '<extend/>')) +
+      quarter('F'),
+    quarter('C') +
+      '<note><rest/><duration>4</duration><voice>1</voice>' +
+      '<type>quarter</type></note>' +
+      quarter('E') +
+      quarter('F'),
+  ]
+  const [first, ...others] = measures
+  const { score, report } = importMusicXml(
+    document('Recorder', PLAIN_ATTRIBUTES + first, ...others),
+    'id',
+  )
+  const lyricsAt = (measure: number, event: number) =>
+    eventAt(score, { ...FIRST, measure, event }).lyrics
+  assert.deepEqual(lyricsAt(0, 0), [{ verse: 1, text: 'oh', heldOver: 2 }])
+  assert.deepEqual(lyricsAt(1, 0), [{ verse: 1, text: 'my', heldOver: 1 }])
+  // A rest ends a line whose end the file does not give.
+  assert.deepEqual(lyricsAt(1, 2), [{ verse: 1, text: 'love', heldOver: 2 }])
+  assert.deepEqual(report.items, [])
+  assert.equal(eventAt(score, FIRST).slurStart, undefined)
 })
 
 describe('a repeat with a number of times', () => {

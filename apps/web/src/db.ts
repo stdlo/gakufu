@@ -1,7 +1,14 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
 // them all, and for a score recognized from pages, those pages.
 
-import type { ImportReport, Instrument, Score } from '@gakufu/core'
+import {
+  fromOlderVersion,
+  SCHEMA_VERSION,
+  type ImportReport,
+  type Instrument,
+  type Score,
+  type VersionedScore,
+} from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
 import { withUnsureOfPages } from './pages.ts'
@@ -69,7 +76,7 @@ const STORES = ['scores', 'listed', 'sources', 'reports'] as const
 type StoreName = (typeof STORES)[number]
 
 // Where, before the measures to check were marked in the score itself, the
-// recognized measures were kept that the owner had passed as right.
+// recognized measures were kept that the user had passed as right.
 const CHECKED = 'checked'
 
 // Marks, in every stored score that was read from pages, the measures the
@@ -113,43 +120,46 @@ function markUnsureOfPages(
   }
 }
 
-// Puts every stored score on the library's list, the deleted ones too, one
-// at a time, so no more than one is in memory.
-function listStored(upgrade: IDBTransaction): void {
+// Rewrites every stored score that an older Gakufu made as this one holds
+// it, so that a score read from the library is always of this version, and
+// puts every score on the library's list as it is then, the deleted ones
+// too. It goes one at a time, so no more than one is in memory.
+function bringScoresUp(upgrade: IDBTransaction): void {
   const listed = upgrade.objectStore('listed')
-  const walk: IDBRequest<IDBCursorWithValue | null> = upgrade
-    .objectStore('scores')
-    .openCursor()
-  walk.onsuccess = () => {
-    if (!walk.result) return
-    listed.put(listingOf(walk.result.value))
-    walk.result.continue()
+  const scores = upgrade.objectStore('scores').openCursor()
+  scores.onsuccess = () => {
+    const cursor = scores.result
+    if (!cursor) return
+    const stored: Omit<Stored, 'score'> & { score: VersionedScore } =
+      cursor.value
+    const current = { ...stored, score: fromOlderVersion(stored.score) }
+    if (stored.score.schemaVersion < SCHEMA_VERSION) cursor.update(current)
+    listed.put(listingOf(current))
+    cursor.continue()
   }
 }
 
 // The version of the library's database. Version 2 kept the scores, their
-// pages, and the measures passed as right in a store of their own. Two
-// builds each had a version 3: one kept what an import left out and marked
-// the measures to check in the scores, the other kept the list of scores.
+// pages, and the measures passed as right in a store of their own. Version 3
+// kept what an import left out and marked the measures to check in the
+// scores, and version 4 the scores with their held syllables. Test builds
+// had a version 3 and a version 4 of their own with the list of scores.
 // This one keeps all of that.
-const VERSION = 4
+const VERSION = 5
 
 // Brings a library of any earlier version to this one and loses nothing of
-// it: the scores, the pages, and the reports stay as they are stored.
+// it: the pages and the reports stay as they are stored.
 function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
   const names = database.objectStoreNames
-  const isListMissing = names.contains('scores') && !names.contains('listed')
   for (const name of STORES) {
     if (!names.contains(name)) {
       database.createObjectStore(name, { keyPath: 'id' })
     }
   }
-  // The list is made last, from the scores as they are then stored.
-  const list = () => {
-    if (isListMissing) listStored(transaction)
-  }
-  if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, list)
-  else list()
+  // One after the other, since both rewrite the stored scores.
+  const bringUp = () => bringScoresUp(transaction)
+  if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, bringUp)
+  else bringUp()
 }
 
 let opened: Promise<IDBDatabase> | undefined
@@ -183,7 +193,10 @@ function open(): Promise<IDBDatabase> {
 
 // Runs one request and resolves with its result once its transaction has
 // completed, which is when a write is really stored. A request the browser
-// refuses aborts its transaction, which then has the reason.
+// refuses aborts its transaction, which then has the reason. The commit is
+// asked for at once: left to itself it waits for the page to be told of the
+// request's success, which a page that is going away never is, and the write
+// is then dropped.
 async function run<T>(
   name: StoreName,
   mode: IDBTransactionMode,
@@ -193,6 +206,7 @@ async function run<T>(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(name, mode)
     const request = action(transaction.objectStore(name))
+    transaction.commit()
     transaction.oncomplete = () => resolve(request.result)
     transaction.onabort = () => reject(transaction.error)
   })
@@ -218,7 +232,8 @@ function storedNow(score: Score): Stored {
 
 // Starts a change to the scores and to the library's list of them. The two
 // are written in one transaction, so the list never says other than what
-// is stored.
+// is stored. `put` is the last of the change, and commits it for the reason
+// that `run` does.
 function writing(database: IDBDatabase): {
   transaction: IDBTransaction
   scores: IDBObjectStore
@@ -235,6 +250,7 @@ function writing(database: IDBDatabase): {
     put: (stored) => {
       scores.put(stored)
       listed.put(listingOf(stored))
+      transaction.commit()
     },
   }
 }
@@ -327,6 +343,7 @@ export async function keepScore(
         // says.
         scores.add(stored)
         listed.put(listingOf(stored))
+        transaction.commit()
         result = { keptAs: id }
       }
       transaction.oncomplete = () => resolve(result)
@@ -415,6 +432,7 @@ export async function clearDeleted(): Promise<void> {
         if (deleted === undefined || deleted > latest) continue
         for (const name of STORES) transaction.objectStore(name).delete(id)
       }
+      transaction.commit()
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
