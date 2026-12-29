@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { saveNow } from './autosave.ts'
+import { keepFont } from './looks.ts'
+import { getSettings } from './settings.ts'
 
 let isReady = false
 // Whether the reload was asked for and the open score could not be stored
@@ -23,6 +25,8 @@ export function watchForUpdates(): void {
     if (hadWorker) {
       isReady = true
       changed()
+    } else {
+      keepFont(getSettings().look)
     }
     hadWorker = true
   })
