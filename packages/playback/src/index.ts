@@ -1,3 +1,11 @@
 export * from './click.ts'
-export { audioOutput, SoundOff } from './output.ts'
+export {
+  areFetched,
+  audioOutput,
+  expectSound,
+  fetchSounds,
+  SoundOff,
+} from './output.ts'
 export * from './player.ts'
+export { sampleFilesOf } from './sampleFiles.ts'
+export * from './sounds.ts'

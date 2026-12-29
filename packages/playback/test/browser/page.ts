@@ -2,8 +2,9 @@
 // with a tap on what it sends to the speakers, and each voice rendered
 // straight to samples.
 
-import { odeToJoy, performScore, type Instrument } from '@gakufu/core'
-import { Player } from '../../src/index.ts'
+import { odeToJoy, performScore, type Sound } from '@gakufu/core'
+import { isSampled, Player } from '../../src/index.ts'
+import { fetchSamples } from '../../src/samples.ts'
 import { createMaster, startVoice } from '../../src/voices.ts'
 
 const player = new Player()
@@ -47,15 +48,22 @@ function observe() {
   }
 }
 
-// Renders two seconds of one instrument's notes, all started together at a
-// tenth of a second and let go a second later.
-async function render(instrument: Instrument, midis: number[]) {
+// Fetches a sound's recordings, when it is played from recordings.
+async function fetched(sound: Sound, context: BaseAudioContext) {
+  if (isSampled(sound)) await fetchSamples(sound, context)
+}
+
+// Renders two seconds of one sound's notes, all started together at a
+// tenth of a second and let go a second later. A sampled sound is played
+// from its recordings, unless it is to be heard before they are fetched.
+async function render(sound: Sound, midis: number[], isFetched = true) {
   const context = new OfflineAudioContext(1, 2 * 44100, 44100)
+  if (isFetched) await fetched(sound, context)
   const master = createMaster(context)
   for (const midi of midis) {
     // The end is moved after the note is made, as a new speed moves it.
     startVoice(context, master, {
-      instrument,
+      sound,
       midi,
       start: 0.1,
       end: 0.4,
@@ -85,23 +93,20 @@ function loudnessOf(samples: Float32Array): number {
 // Renders two notes of one length, one straight after the other, slurred
 // together or not, and says how loud the first is while it holds and how
 // loud the last moments before the second are.
-async function renderRun(
-  instrument: Instrument,
-  seconds: number,
-  isSlurred: boolean,
-) {
+async function renderRun(sound: Sound, seconds: number, isSlurred: boolean) {
   const context = new OfflineAudioContext(1, 2 * 44100, 44100)
+  await fetched(sound, context)
   const master = createMaster(context)
   const join = 0.1 + seconds
   startVoice(context, master, {
-    instrument,
+    sound,
     midi: 72,
     start: 0.1,
     end: join,
     ...(isSlurred ? { slur: { fromBefore: false, toNext: true } } : {}),
   })
   startVoice(context, master, {
-    instrument,
+    sound,
     midi: 74,
     start: join,
     end: join + seconds,
@@ -116,7 +121,51 @@ async function renderRun(
   }
 }
 
-const page = { player, observe, render, renderRun }
+// How much of one pitch is in some samples.
+function amountOf(samples: Float32Array, midi: number): number {
+  const turn = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12)) / 44100
+  let real = 0
+  let imaginary = 0
+  samples.forEach((value, index) => {
+    real += value * Math.cos(turn * index)
+    imaginary += value * Math.sin(turn * index)
+  })
+  return Math.hypot(real, imaginary) / samples.length
+}
+
+// Renders one note of a sound by itself, held for some seconds from a
+// tenth of a second, and says how loud it is soon after it starts, a
+// second in, and just before it is let go; the largest step from one
+// sample to the next in its first second and a half and from then until
+// it is let go; and which of its pitch and the semitones either side of
+// it the sound has most of.
+async function renderHeld(sound: Sound, midi: number, seconds: number) {
+  const context = new OfflineAudioContext(1, (seconds + 1) * 44100, 44100)
+  await fetched(sound, context)
+  const end = 0.1 + seconds
+  startVoice(context, context.destination, { sound, midi, start: 0.1, end })
+  const samples = (await context.startRendering()).getChannelData(0)
+  const between = (from: number, to: number) =>
+    samples.subarray(Math.round(from * 44100), Math.round(to * 44100))
+  const jumps = samples.map((value, index) => value - (samples[index - 1] ?? 0))
+  const jumpBetween = (from: number, to: number) =>
+    peakOf(jumps.subarray(Math.round(from * 44100), Math.round(to * 44100)))
+  const pitches = [midi - 1, midi, midi + 1].map((pitch) => ({
+    pitch,
+    amount: amountOf(between(0.6, 1.1), pitch),
+  }))
+  return {
+    peak: peakOf(samples),
+    soon: loudnessOf(between(0.4, 0.7)),
+    later: loudnessOf(between(1.1, 1.4)),
+    last: loudnessOf(between(end - 0.5, end - 0.2)),
+    firstJump: jumpBetween(0.3, 1.6),
+    laterJump: jumpBetween(1.6, end - 0.2),
+    pitch: pitches.toSorted((a, b) => b.amount - a.amount)[0]?.pitch,
+  }
+}
+
+const page = { player, observe, render, renderRun, renderHeld }
 
 declare global {
   interface Window {

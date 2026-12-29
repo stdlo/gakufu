@@ -1,8 +1,9 @@
 // Keeps the built app in the browser so it opens with no network. The
 // build puts `VERSION`, `FILES`, and `LATER` above this code: a name that
 // changes whenever one of the app's files does, the list of the files
-// every visitor needs, and the list of those that only the transcriber
-// needs, which are large and so are fetched when it is first used.
+// every visitor needs, and the list of those that only the transcriber or
+// one sampled sound needs, which are large and so are fetched when that
+// is first used.
 
 // What was fetched later is kept here, from one version to the next.
 const KEPT = 'gakufu-kept'
@@ -12,14 +13,29 @@ function addressOf(file) {
   return new URL(file, self.location).href
 }
 
+// The files fetched later that are in one folder go together, since none
+// is of use without the others: the transcriber's, and each sound's.
+function folderOf(address) {
+  return address.slice(0, address.lastIndexOf('/') + 1)
+}
+
+function laterIn(folder) {
+  return LATER.filter((file) => folderOf(addressOf(file)) === folder)
+}
+
 // Brings what is kept up to this version, in a browser that has used the
-// transcriber: once fetched, it goes on working with no network.
+// transcriber or a sampled sound: once fetched, it goes on working with no
+// network. What has never been used is still not fetched.
 async function renewKept() {
   const kept = await caches.open(KEPT)
-  const had = await kept.keys()
-  if (had.length === 0) return
-  const have = new Set(had.map((request) => request.url))
-  await kept.addAll(LATER.filter((file) => !have.has(addressOf(file))))
+  const have = new Set((await kept.keys()).map((request) => request.url))
+  const used = new Set([...have].map(folderOf))
+  await kept.addAll(
+    LATER.filter((file) => {
+      const address = addressOf(file)
+      return used.has(folderOf(address)) && !have.has(address)
+    }),
+  )
 }
 
 self.addEventListener('install', (event) => {
@@ -68,24 +84,28 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-// The one fetch of the later files that is under way, if any.
-let fetchingLater
+// The fetch of each folder of later files that is under way.
+const fetchingLater = new Map()
 
 // A file fetched later, from what is kept. The first time one is asked
-// for, all of them are fetched and kept together, since none is of use
-// without the others. In a browser that won't keep them, as when its
-// storage is full, each is fetched when it is asked for.
+// for, all of its folder are fetched and kept together. In a browser that
+// won't keep them, as when its storage is full, each is fetched when it
+// is asked for.
 async function later(request) {
   const kept = await caches.open(KEPT)
   const cached = await kept.match(request)
   if (cached) return cached
-  fetchingLater ??= kept
-    .addAll(LATER)
-    .catch(() => undefined)
-    .finally(() => {
-      fetchingLater = undefined
-    })
-  await fetchingLater
+  const folder = folderOf(request.url)
+  if (!fetchingLater.has(folder)) {
+    fetchingLater.set(
+      folder,
+      kept
+        .addAll(laterIn(folder))
+        .catch(() => undefined)
+        .finally(() => fetchingLater.delete(folder)),
+    )
+  }
+  await fetchingLater.get(folder)
   return (await kept.match(request)) ?? fetch(request)
 }
 

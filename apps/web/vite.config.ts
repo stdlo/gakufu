@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
+import { sampledSounds } from '@gakufu/playback/build'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const WORKER = 'sw.js'
-// Where the build puts what only the transcriber needs: its worker, the
-// model, and the model's runtime, which are fetched when it is first used.
+// Where the build puts what is fetched when it is first used: in the
+// folder itself what only the transcriber needs, which is its worker, the
+// model, and the model's runtime, and in a folder for each sampled sound
+// its recordings.
 const LATER = 'later/'
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
@@ -63,7 +66,7 @@ export default defineConfig({
   define: {
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), sampledSounds(), serviceWorker()],
   worker: {
     rolldownOptions: {
       output: {
