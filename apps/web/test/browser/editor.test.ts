@@ -2684,6 +2684,25 @@ function lineWidths(page: Page): Promise<number[]> {
     )
 }
 
+test('nothing that is a control is printed, the piano keys included', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  const controls = () =>
+    page
+      .locator('button, input, select, textarea, a, .entry-piano')
+      .evaluateAll(
+        (all) => all.filter((control) => control.checkVisibility()).length,
+      )
+  await page.getByRole('group', { name: 'Piano keys' }).waitFor()
+  assert.notEqual(await controls(), 0)
+  await page.emulateMedia({ media: 'print' })
+  assert.equal(await controls(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a score is printed in the same lines from a narrow screen and a wide one', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
