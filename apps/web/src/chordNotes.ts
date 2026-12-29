@@ -5,6 +5,7 @@ import {
   cursorAt,
   editingRange,
   eventAt,
+  instrumentRange,
   keyAlter,
   measureMetaAt,
   mostAtOnce,
@@ -182,8 +183,14 @@ function isPitch(a: Pitch, b: Pitch): boolean {
 // Why notes are not moved or added there: the part's instrument has not all of
 // them.
 export function pastRange(part: Part, pitches: Pitch[]): string | undefined {
-  const { lowest, highest } = editingRange(part)
   const midi = pitches.map(midiNumber)
+  // The part's own notes are read only for a note its instrument has not
+  // got, so that moving a note takes no longer in a long score.
+  const has = instrumentRange(part)
+  if (midi.every((note) => note >= has.lowest && note <= has.highest)) {
+    return undefined
+  }
+  const { lowest, highest } = editingRange(part)
   if (midi.some((note) => note < lowest)) {
     return `A ${part.instrument} has no note that low.`
   }
