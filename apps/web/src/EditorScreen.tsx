@@ -1,6 +1,7 @@
 import { measureNumbers, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
+import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { Help } from './Help.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
@@ -29,6 +30,7 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
+import { isReading } from './modes.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import {
   fetchSound,
@@ -37,6 +39,7 @@ import {
   togglePlayback,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
+import { turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
@@ -157,6 +160,7 @@ export function EditorScreen(props: {
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode.name)
+  const reading = useEditor(isReading)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
@@ -199,6 +203,9 @@ export function EditorScreen(props: {
   useEffect(() => {
     document.title = `${title} · Gakufu`
   }, [title])
+
+  // The screen stays on while a score is read.
+  useEffect(() => (reading ? keepAwake() : undefined), [reading])
 
   // A score opened by the library's "Export PDF" is printed at once.
   useEffect(() => {
@@ -248,6 +255,7 @@ export function EditorScreen(props: {
     closeScore: () => {
       location.hash = '#/'
     },
+    turnPage,
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
@@ -349,7 +357,11 @@ export function EditorScreen(props: {
   })
 
   return (
-    <div className="editor" data-mode={mode}>
+    <div
+      className="editor"
+      data-mode={mode}
+      data-reading={reading || undefined}
+    >
       <TopBar
         run={run}
         playing={playing}
@@ -385,15 +397,16 @@ export function EditorScreen(props: {
         />
       )}
       <div className="work">
-        {source?.shown && <SourcePane source={source} />}
+        {source?.shown && !reading && <SourcePane source={source} />}
         <ScoreSurface
           onCheck={(check) => {
             setSidePanel('checks')
             goTo(check)
           }}
+          onTurn={shell.turnPage}
         />
-        {sidePanel === 'fingering' && <SidePanel />}
-        {sidePanel === 'checks' && (
+        {sidePanel === 'fingering' && !reading && <SidePanel />}
+        {sidePanel === 'checks' && !reading && (
           <ToCheckPanel
             report={props.keptReport}
             onGo={goTo}
@@ -403,7 +416,7 @@ export function EditorScreen(props: {
         )}
       </div>
       {isTextOpen && <VerseText />}
-      {(showsPiano || mode !== 'view') && !isTextOpen && (
+      {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
         <div className="under-score">
           {showsPiano && <EntryPiano />}
           {mode !== 'view' && <UnderBar run={run} />}
@@ -445,6 +458,7 @@ export function EditorScreen(props: {
             instrument,
             chordKeys: settings.chordKeys,
             arrows: settings.arrows,
+            isReading: reading,
           }}
           onRun={run}
           onClose={() => setPalette(undefined)}

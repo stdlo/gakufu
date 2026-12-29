@@ -3,6 +3,7 @@
 import { cursorAt, eventAt } from '@gakufu/core'
 import {
   NORMAL,
+  READING,
   selectedSpan,
   single,
   VIEW,
@@ -24,6 +25,19 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
   return editor.mode.name === 'view'
     ? { ...editor, mode: NORMAL, notice: undefined, offer: undefined }
     : editor
+}
+
+export function isReading({ mode }: Pick<Editor, 'mode'>): boolean {
+  return mode.name === 'view' && mode.reading === true
+}
+
+// Starts or stops reading, which is a way of viewing: while editing it
+// changes nothing.
+export function setReading(editor: Editor, reading: boolean): Editor {
+  if (editor.mode.name !== 'view' || isReading(editor) === reading) {
+    return editor
+  }
+  return { ...editor, mode: reading ? READING : VIEW }
 }
 
 // Leaves a mode for Normal. Viewing stays viewing.

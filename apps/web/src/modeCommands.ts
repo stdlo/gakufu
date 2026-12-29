@@ -6,7 +6,9 @@ import { FINGER_COMMANDS } from './fingerCommands.ts'
 import {
   enterChords,
   enterLyrics,
+  isReading,
   setEditing,
+  setReading,
   toggleNotes,
   toggleStacking,
 } from './modes.ts'
@@ -163,6 +165,27 @@ export const MODE_COMMANDS: Command[] = [
     words: 'nothing can change the score',
     key: 'Z',
     edit: (editor) => setEditing(editor, false),
+  },
+  {
+    kind: 'modes',
+    button: 'top',
+    id: 'read',
+    in: 'view',
+    title: 'Read',
+    words: 'stand page alone bars hide full screen turn pedal practice',
+    key: 'R',
+    hint: 'reads',
+    edit: (editor) => setReading(editor, !isReading(editor)),
+  },
+  {
+    kind: 'modes',
+    via: 'read',
+    in: 'view',
+    reading: true,
+    title: 'Stop reading',
+    words: 'bars back',
+    key: 'Escape',
+    edit: (editor) => setReading(editor, false),
   },
   {
     in: 'view',

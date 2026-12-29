@@ -39,6 +39,25 @@
     0 8px 24px var(--shadow-far);
 }
 
+/* While a score is read, the sheet has the screen's whole width and the
+   music is drawn as large as that allows: `ScoreSurface.tsx` has how wide a
+   full sheet's lines are from the width and the padding above. */
+.editor[data-reading] .sheet {
+  padding: 0;
+}
+
+.editor[data-reading] .page {
+  max-width: none;
+  padding-inline: var(--space-12);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Nothing is selected to be worked on while reading, so no note is marked. */
+.editor[data-reading] .overlay {
+  display: none;
+}
+
 /* What the browser draws on a light sheet, as the caret of a lyric, is for a
    light ground whatever the page around it is. */
 .page:not([data-dark]) {

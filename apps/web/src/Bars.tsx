@@ -52,6 +52,7 @@ const WORDED = [
   '.app-options',
   '.fingering',
   '.this-score',
+  '.read',
   '.segmented',
 ]
 
@@ -128,6 +129,11 @@ export function TopBar(props: {
             </span>
           </button>
         </div>
+        {viewing && (
+          <div className="read">
+            <Tool id="read" run={run} icon="stand" text="Read" />
+          </div>
+        )}
         <Tool
           id="play"
           run={run}

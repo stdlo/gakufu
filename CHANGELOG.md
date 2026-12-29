@@ -204,6 +204,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Read, on the top bar while viewing, or `R`: the bars go, the music takes the width of the screen, and the screen stays awake where the browser can keep it so. A tap at the right or the left of the page, `PgDn` and `PgUp`, or the arrow keys turn a screen on or back, with the last line that was in sight at the top; a tap in the middle or `Esc` brings the bars back.
+- `PgDn` and `PgUp` turn the page a screen on and back in every mode.
 - While Help is open, only the button that opened it looks pressed, where every “?” in sight did.
 - The typed line’s “?” opens Help over the line, which has what was typed and the keyboard again when Help closes, where the line closed and lost it.
 - The Treatise look’s round label keeps the line that names the build clear of its black foot in a narrower window.

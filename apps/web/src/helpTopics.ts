@@ -12,6 +12,7 @@ export const TOPIC_NAMES = [
   'line',
   'words',
   'checking',
+  'reading',
 ] as const
 
 export type Topic = (typeof TOPIC_NAMES)[number]
@@ -135,6 +136,21 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'While editing, Enter passes the one you are at as right and goes to the next. Undo takes that back.',
       'One you passed is asked again only if its measure changes.',
       'What an import left out or changed for good is in the bar over the score, and stays under the list.',
+    ],
+  },
+  reading: {
+    title: 'Reading',
+    lines: [
+      '“Read” shows the music alone, as large as the screen is wide.',
+      'On a screen too narrow for its button, “Read” is in the command list.',
+      'A tap on the right turns to the next screen, and one on the left turns back.',
+      'The last line of the screen before is at the top of the next.',
+      'A tap in the middle brings the bars back, with the top line’s first note selected: Play starts there.',
+      'Page Down and Page Up turn the page in every mode.',
+      'While reading the arrow keys turn it too, since a page-turning pedal sends those or the page keys.',
+      'Space plays, and the page turns with the music.',
+      'The screen stays on while you read, where the browser can keep it on: over HTTPS, in Safari 16.4 or later.',
+      'On an iPad’s Home Screen that needs iPadOS 18.4.',
     ],
   },
 }
