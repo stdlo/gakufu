@@ -13,13 +13,13 @@ import {
   type Score,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import {
-  chromium,
-  type Browser,
-  type BrowserContextOptions,
-  type Download,
-  type Locator,
-  type Page,
+import { clipboardPermissions, engine, launch } from '@gakufu/test-browser'
+import type {
+  Browser,
+  BrowserContextOptions,
+  Download,
+  Locator,
+  Page,
 } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
@@ -38,9 +38,7 @@ before(async () => {
     logLevel: 'warn',
   })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  })
+  browser = await launch()
 })
 
 after(async () => {
@@ -56,7 +54,9 @@ afterEach(async () => {
 
 // A fresh browser profile, so each test starts with an empty library.
 // `standIn` runs in the page before the app does, to put something in
-// the place of a device the test browser doesn't have.
+// the place of a device the test browser doesn't have. What stands in for
+// a part of `navigator` is put on its class: WebKit forgets within seconds
+// what a script puts on the object itself.
 async function openApp(
   standIn?: () => void,
 ): Promise<{ page: Page; errors: string[] }> {
@@ -1078,6 +1078,10 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
     await openWithKeys(page, 'Options')
+    // The button is told that its popover opened a moment after it shows.
+    await page
+      .getByRole('button', { name: 'Options', exact: true, expanded: true })
+      .waitFor()
     assert.equal(await ground('Options'), await ground('Edit'), look)
     const outlineOf = (selector: string) =>
       page
@@ -1096,6 +1100,46 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
       )
     }
     assert.equal(await outlineOf('label:has(input:focus-visible)'), '3px')
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('with forced colours and a theme chosen against the system’s, the score’s title is in the look’s ink and a fingering is drawn on the look’s ground', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith(
+      { look, theme: 'light' },
+      { forcedColors: 'active', colorScheme: 'dark' },
+    )
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await page.keyboard.press('p')
+    await page.locator('.side svg').first().waitFor()
+    const shown = await page.evaluate(() => {
+      const sheet = document.querySelector('.page')
+      const title = document.querySelector('.heading h2')
+      const drawing = document.querySelector('.side svg')
+      if (!sheet || !title || !drawing) throw new Error('No score is open')
+      // The sheet keeps the look's colours, so a colour of the look is
+      // worked out there as the look gives it.
+      const probe = sheet.appendChild(document.createElement('i'))
+      const ofTheLook = (name: string) => {
+        probe.style.color = `var(${name})`
+        return getComputedStyle(probe).color
+      }
+      const colours = {
+        titleIsInInk: getComputedStyle(title).color === ofTheLook('--ink'),
+        drawingIsOnChrome:
+          getComputedStyle(drawing).backgroundColor === ofTheLook('--chrome'),
+      }
+      probe.remove()
+      return colours
+    })
+    assert.deepEqual(
+      shown,
+      { titleIsInInk: true, drawingIsOnChrome: true },
+      look,
+    )
     assert.deepEqual(errors, [])
     await page.close()
   }
@@ -1540,6 +1584,48 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
   assert.deepEqual(errors, [])
 })
 
+test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
+  const context = await browser.newContext({ colorScheme: 'light' })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('button', { name: 'Options' }).click()
+  const picture = page.locator('.miniature[data-look=label]')
+  await picture.locator('.mini-bar').waitFor()
+  const dark = async () => ({
+    page: await page.locator(':root[data-dark]').count(),
+    picture: await picture.and(page.locator('[data-dark]')).count(),
+  })
+  assert.deepEqual(await dark(), { page: 0, picture: 0 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.locator(':root[data-dark]').waitFor()
+  assert.deepEqual(await dark(), { page: 1, picture: 1 })
+  await context.close()
+})
+
+test('a theme chosen against the system’s stays when the system’s scheme changes, and after a reload', async () => {
+  const context = await browser.newContext({ colorScheme: 'dark' })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.locator(':root[data-dark]').waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Light', exact: true }).check()
+  const shown = () =>
+    page.evaluate(() => ({
+      dark: document.documentElement.hasAttribute('data-dark'),
+      scheme: document.documentElement.style.colorScheme,
+    }))
+  const light = { dark: false, scheme: 'light' }
+  assert.deepEqual(await shown(), light)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    assert.deepEqual(await shown(), light, colorScheme)
+  }
+  await page.reload()
+  await page.locator(':root[data-look]').waitFor()
+  assert.deepEqual(await shown(), light)
+  await context.close()
+})
+
 test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -1847,14 +1933,18 @@ test('five notes are fingered with five keys, and the numbers are drawn over the
     const system = document.querySelector('.systems svg')
     const block = document.querySelector('.status .mode')
     if (!system || !block) throw new Error('The page has no score')
-    const numbers = [...system.querySelectorAll('.vf-finger text')]
-    const heads = [...system.querySelectorAll('.vf-notehead text')]
+    const numbers = [
+      ...system.querySelectorAll<SVGTextElement>('.vf-finger text'),
+    ]
+    const heads = [
+      ...system.querySelectorAll<SVGTextElement>('.vf-notehead text'),
+    ]
     const [line] = system.querySelectorAll('.vf-stave path')
     const top = Number(line?.getAttribute('d')?.split(/[ L]/)[1])
-    const middle = (text: Element) => {
-      const { left, width } = text.getBoundingClientRect()
-      return left + width / 2
-    }
+    // The middle of what a text takes of its line. The middle of its box
+    // is another place in Firefox, whose box is as wide as the ink.
+    const middle = (text: SVGTextElement) =>
+      Number(text.getAttribute('x')) + text.getComputedTextLength() / 2
     return {
       numbers: numbers.map((number) => number.textContent),
       // From the line's upper edge, in whole pixels.
@@ -2589,16 +2679,40 @@ test('a library that was emptied stays empty, and says how to start', async () =
   assert.deepEqual(errors, [])
 })
 
+// What each browser says of a record whose key is taken.
+const KEY_TAKEN = {
+  chromium: 'Key already exists in the object store.',
+  firefox:
+    'A mutation operation in the transaction failed because a constraint was not satisfied.',
+  webkit: 'Key already exists in the object store',
+}
+
+test('a library the browser refuses to store says the browser’s reason', async () => {
+  // Stands in for a browser that refuses a score after taking it, as one
+  // with no room left does: the refusal comes later, on the request.
+  const { page, errors } = await openApp(() => {
+    IDBObjectStore.prototype.put = function refused(value: unknown) {
+      this.add(value)
+      return this.add(value)
+    }
+  })
+  assert.equal(
+    await page.getByText(/^The library could not be opened\./).textContent(),
+    `The library could not be opened. ${KEY_TAKEN[engine]}`,
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('the browser is asked to keep the library once it has a score of its own', async () => {
   const context = await browser.newContext()
   // Stands in for a browser that agrees, and counts how often it is asked.
   await context.addInitScript(() => {
-    navigator.storage.persist = async () => {
+    StorageManager.prototype.persist = async () => {
       const asked = Number(localStorage.getItem('asked') ?? 0) + 1
       localStorage.setItem('asked', String(asked))
       return true
     }
-    navigator.storage.persisted = async () =>
+    StorageManager.prototype.persisted = async () =>
       localStorage.getItem('asked') !== null
   })
   const page = await context.newPage()
@@ -2695,10 +2809,15 @@ test('M twice selects the measure on both staves, and the fingering panel then s
 test('a double click on a note selects its whole measure', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
+  const note = page.locator('.systems .vf-notehead').nth(2)
+  const drawn = await note.getAttribute('id')
   await page.keyboard.press('p')
+  // The panel takes room from the music, which is drawn again narrower a
+  // moment later: the click waits for the note it is to land on.
+  await page.locator(`[id="${drawn}"]`).waitFor({ state: 'detached' })
   // The selection's overlay lies over the notes, so the click is made at
   // the note's place whatever is on top.
-  await page.locator('.systems .vf-notehead').nth(2).dblclick({ force: true })
+  await note.dblclick({ force: true })
   await page
     .getByRole('img', {
       name: 'Tablature: string 1 fret 0, string 1 fret 0, string 1 fret 1, string 1 fret 3',
@@ -3123,7 +3242,7 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
 
 // The link that “Share a link” copies, from the command list of the open score.
 async function copiedLink(page: Page, length: number): Promise<string> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.context().grantPermissions(clipboardPermissions)
   await runCommand(page, 'share a link')
   await page
     .getByText(
@@ -3351,7 +3470,7 @@ test('a score from a link is not edited until it is kept, and what is shown unde
 test('“This score” offers for a score from a link only what works without keeping it, and shares it', async () => {
   const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
   const { page, errors } = await openLink(link)
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.context().grantPermissions(clipboardPermissions)
   await page.locator('.systems svg').first().waitFor()
   await openFrom(page, 'This score')
   const menu = page.getByRole('dialog', { name: 'This score' })
@@ -3579,14 +3698,16 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   assert.deepEqual(errors, [])
 })
 
-// Pastes a text on the page itself, outside any text box.
+// Pastes a text on the page itself, outside any text box. The event is
+// handed its text once made, as Firefox makes one with none whatever a
+// script gives it.
 function pasteOnPage(page: Page, text: string): Promise<void> {
   return page.evaluate((pasted) => {
     const clipboardData = new DataTransfer()
     clipboardData.setData('text/plain', pasted)
-    document.body.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData, bubbles: true }),
-    )
+    const paste = new ClipboardEvent('paste', { bubbles: true })
+    Object.defineProperty(paste, 'clipboardData', { value: clipboardData })
+    document.body.dispatchEvent(paste)
   }, text)
 }
 
@@ -4004,13 +4125,13 @@ function midiKeyboard(): void {
     },
   })
   // The owner has not yet been asked about anything.
-  Object.defineProperty(navigator.permissions, 'query', {
+  Object.defineProperty(Permissions.prototype, 'query', {
     value: () => Promise.resolve({ state: 'prompt' }),
   })
   const getUserMedia = navigator.mediaDevices.getUserMedia.bind(
     navigator.mediaDevices,
   )
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: (constraints: MediaStreamConstraints) => {
       standIn.asked.push('microphone')
       return getUserMedia(constraints)
@@ -4511,6 +4632,37 @@ test('with no MIDI instrument connected, Start says so and can be pressed again'
   assert.deepEqual(errors, [])
 })
 
+test('a take whose sound never starts says so, and Start can be pressed again', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.evaluate(() => {
+    AudioContext.prototype.resume = () => new Promise(() => undefined)
+  })
+  await newRecorderScore(page, 'Silent')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('the browser couldn’t start it').waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'Start' }).isEnabled(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('sound the browser refuses is no fault of a take that has no instrument', async () => {
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      value: () => Promise.resolve({ inputs: new Map() }),
+    })
+    AudioContext.prototype.resume = () =>
+      Promise.reject(new DOMException('No device', 'InvalidStateError'))
+  })
+  await newRecorderScore(page, 'Refused')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('No MIDI instrument is connected.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('playing in is found, started, and stopped with the keys alone', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Keys')
@@ -4541,7 +4693,7 @@ test('playing in is found, started, and stopped with the keys alone', async () =
 // Stands a tone in for the microphone: an A, with the harmonics a real
 // instrument has, sounding from the moment the microphone is opened.
 function tonePlayingA5(): void {
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: async () => {
       const room = new AudioContext()
       await room.resume()
@@ -4563,7 +4715,7 @@ function tonePlayingA5(): void {
 function microphoneAskedTwice(): void {
   Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
   let isFirst = true
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: () =>
       new Promise((_, reject) => {
         if (!isFirst) return
@@ -4745,7 +4897,7 @@ function microphoneByTheSpeakers(): void {
     standIn.clicks.push({ rate: this.playbackRate.value, time: when })
     start.call(this, when)
   }
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: async () => {
       standIn.asked.push('microphone')
       await isAllowed
@@ -4755,11 +4907,18 @@ function microphoneByTheSpeakers(): void {
       if (!heard) throw new Error('The page has no sound to hear')
       const track = heard.clone()
       track.getSettings = () => ({ deviceId: 'desk-microphone' })
+      // Firefox hands an event a script makes on a track to no listener,
+      // so this one listens, and is told, through a target that does.
+      const told = new EventTarget()
+      Object.defineProperties(track, {
+        addEventListener: { value: told.addEventListener.bind(told) },
+        dispatchEvent: { value: told.dispatchEvent.bind(told) },
+      })
       standIn.tracks.push(track)
       return new MediaStream([track])
     },
   })
-  Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+  Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', {
     value: () =>
       Promise.resolve(
         [
@@ -4900,7 +5059,7 @@ for (const [name, message] of [
   test(`a microphone refused with ${name} is told in its own words`, async () => {
     const { page, errors } = await openApp()
     await page.evaluate((refusal) => {
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
         value: () => Promise.reject(new DOMException('', refusal)),
       })
     }, name)

@@ -16,7 +16,7 @@ import {
   octaveLinesKey,
   pickupAfter,
 } from '@gakufu/core'
-import { Renderer, VexFlow } from 'vexflow/bravura'
+import { Renderer } from 'vexflow/bravura'
 import { breakLines, justify } from './breakLines.ts'
 import type {
   EventGeometry,
@@ -72,10 +72,11 @@ type System = {
 
 const FONTS = ['Bravura', 'Academico']
 
-// Resolves once the music and text fonts are ready to measure with.
+// Resolves once the music and text fonts are ready to measure with. They
+// are part of VexFlow's build with Bravura, which adds them to the page as
+// it is loaded, so nothing is fetched for them: the app starts with no
+// network, and asks no other site for anything.
 export async function loadFonts(): Promise<void> {
-  await VexFlow.loadFonts(...FONTS)
-  VexFlow.setFonts(...FONTS)
   // These alone: another font of the page may be slow, or never come.
   await Promise.all(FONTS.map((font) => document.fonts.load(`16px ${font}`)))
 }

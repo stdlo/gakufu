@@ -120,6 +120,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
+- Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.
 - Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
 - Play in takes a tempo in the beat of the measure, as the tempo command does: a dotted quarter in 6/8.
 - Opening Options or Transpose no longer ends a take or step entry.
@@ -129,6 +131,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
+- A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.
 - "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of and a short first one tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.
@@ -188,6 +192,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, which a “?” beside a panel’s heading opens at the right entry. Its search finds them too, and it opens over the panel, which keeps what was typed.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.
 - No words are smaller than 11 pixels in any look, and the piano’s button on the top bar has its word.
+- The pictures of Options turn dark or light with the system when it changes while the app is open, where they stayed as they were until something was chosen.
+- Under a contrast theme of Windows, the score's title and composer in Firefox, and a fingering's drawing in every browser, are in the look's ink on the look's ground, where a theme chosen against the system's left them white on white or black on black.
+- A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
+- The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
 - Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.

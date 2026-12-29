@@ -25,11 +25,14 @@ test("the microphone's processor runs until the page ends it, then lets the brow
   const samples = Float32Array.of(0.1, 0.2)
 
   assert.equal(capture.process([[samples]]), true)
+  // Firefox hands over no channel while the microphone is silent, and the
+  // page is still told of that time, as silence.
   assert.equal(capture.process([[]]), true)
-  assert.deepEqual(postMessage.mock.calls[0]?.arguments, [
-    { samples, time: 1.5 },
-  ])
+  assert.deepEqual(
+    postMessage.mock.calls.map((call) => call.arguments),
+    [[{ samples, time: 1.5 }], [{ samples: new Float32Array(128), time: 1.5 }]],
+  )
   capture.port.onmessage?.({ data: 'end' })
   assert.equal(capture.process([[samples]]), false)
-  assert.equal(postMessage.mock.callCount(), 1)
+  assert.equal(postMessage.mock.callCount(), 2)
 })

@@ -1,6 +1,8 @@
 // Why playing in could not start, or has ended, and what is said during
 // a take, in plain words.
 
+import { SoundOff } from '@gakufu/playback'
+import { NOT_STARTED } from './playback.ts'
 import type { Told } from './pointer.ts'
 
 // What anything that would change the score is told during a take,
@@ -53,6 +55,7 @@ const OTHER_REASON = 'The browser couldn’t open it. Reload, then Start.'
 // is neither ours nor the browser's refusal is a fault, and is thrown on.
 export function reasonFor(error: unknown): string {
   if (error instanceof PlayInRefused) return error.message
+  if (error instanceof SoundOff) return NOT_STARTED
   if (error instanceof DOMException) return REASONS[error.name] ?? OTHER_REASON
   throw error
 }

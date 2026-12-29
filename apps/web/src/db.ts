@@ -22,6 +22,12 @@ const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 // The pages a score was recognized from, under the score's id.
 export type Source = { id: string; pages: Blob[]; layout: Layout }
 
+// A page as it is stored: its bytes, and what kind of picture they are.
+// Safari stores no Blob for a private window, and bytes it does.
+type StoredPage = { type: string; bytes: ArrayBuffer }
+// A library from before pages were stored as bytes has them as Blobs.
+type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
+
 // The recognized measures of a score the owner has looked at and passed.
 // They are kept apart from the pages, which are large and never change.
 type Checked = { id: string; measures: number[] }
@@ -64,7 +70,8 @@ function open(): Promise<IDBDatabase> {
 }
 
 // Runs one request and resolves with its result once its transaction has
-// completed, which is when a write is really stored.
+// completed, which is when a write is really stored. A request the browser
+// refuses aborts its transaction, which then has the reason.
 async function run<T>(
   name: StoreName,
   mode: IDBTransactionMode,
@@ -75,7 +82,6 @@ async function run<T>(
     const transaction = database.transaction(name, mode)
     const request = action(transaction.objectStore(name))
     transaction.oncomplete = () => resolve(request.result)
-    transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
 }
@@ -156,7 +162,6 @@ export async function keepScore(
         result = { keptAs: id }
       }
       transaction.oncomplete = () => resolve(result)
-      transaction.onerror = () => reject(transaction.error)
       transaction.onabort = () => reject(transaction.error)
     },
   )
@@ -192,7 +197,6 @@ async function changeStored(
       }
     }
     transaction.oncomplete = () => resolve(isChanged)
-    transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
 }
@@ -245,19 +249,37 @@ export async function clearDeleted(): Promise<void> {
       }
     }
     transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
 }
 
-export function loadSource(id: string): Promise<Source | undefined> {
-  return run<Source | undefined>('sources', 'readonly', (store) =>
-    store.get(id),
+export async function loadSource(id: string): Promise<Source | undefined> {
+  const stored = await run<StoredSource | undefined>(
+    'sources',
+    'readonly',
+    (store) => store.get(id),
+  )
+  return (
+    stored && {
+      ...stored,
+      pages: stored.pages.map((page) =>
+        page instanceof Blob
+          ? page
+          : new Blob([page.bytes], { type: page.type }),
+      ),
+    }
   )
 }
 
 export async function saveSource(source: Source): Promise<void> {
-  await run('sources', 'readwrite', (store) => store.put(source))
+  const pages = await Promise.all(
+    source.pages.map(async (page): Promise<StoredPage> => ({
+      type: page.type,
+      bytes: await page.arrayBuffer(),
+    })),
+  )
+  const stored: StoredSource = { ...source, pages }
+  await run('sources', 'readwrite', (store) => store.put(stored))
 }
 
 export async function deleteSource(id: string): Promise<void> {

@@ -12,7 +12,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 - `pnpm --filter @gakufu/web dev` runs the app; `pnpm --filter @gakufu/web build` builds it into `apps/web/dist`. The build is plain files with relative addresses, so it runs from any folder of any web server.
 - What reads a PDF is too large for git: its models, homr itself, and the Python packages it needs, 171 MB, are downloaded from where their makers publish them the first time the app is built, or the first time a PDF is read in the app run with `dev`. Each is checked against the SHA-256 in `packages/reader/src/files.ts` and kept in `node_modules/.cache/gakufu-reader`.
 - `pnpm test` runs the unit tests with Node's test runner.
-- `pnpm test:browser` runs the tests that drive the app in Chromium; set `CHROMIUM_PATH` to use your own Chromium.
+- `pnpm test:browser` runs the tests that drive the app in Chromium; set `CHROMIUM_PATH` to use your own Chromium. `pnpm test:browser:firefox` and `pnpm test:browser:webkit` run them in Playwright's own builds of Firefox and WebKit, which `pnpm --filter @gakufu/web exec playwright install firefox webkit` fetches; `TEST_BROWSER` is what chooses. A test of what only Chromium can be made to do is skipped there, and says why. Firefox and WebKit play to the computer's sound output, which may be a silent one: with none, the tests that play or play in fail.
 - `pnpm typecheck` type-checks every package.
 - `node tools/readme-keys.ts` writes the key tables below from the app's table of commands, after a key or a command's name changes; a test fails until it is run.
 - `pnpm lint` runs oxlint and checks formatting; `pnpm format` formats.

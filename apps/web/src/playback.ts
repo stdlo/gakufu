@@ -42,7 +42,8 @@ const NOT_TOUCHED: Told = {
   keys: 'No sound yet. Click the page, then Play.',
   touch: 'No sound yet. Tap the page, then Play.',
 }
-const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
+// Said of a take's click too, which is the same sound.
+export const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
 
 // Does what makes a sound, and says on the status line why when there is
 // none.

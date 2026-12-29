@@ -11,7 +11,13 @@ import { fileURLToPath } from 'node:url'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { strFromU8, unzipSync } from 'fflate'
-import { chromium, type Browser, type Page } from 'playwright'
+import {
+  chromiumOnly,
+  launch,
+  microphoneAllowed,
+  skippedIn,
+} from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { build, type Plugin } from 'vite'
 import { savedScore } from './savedScore.ts'
 
@@ -116,14 +122,7 @@ before(async () => {
   const bound = server.address()
   if (!bound || typeof bound === 'string') throw new Error('No port')
   address = `http://localhost:${bound.port}/gakufu/`
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-    // The browser's own microphone for tests, given without asking.
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-    ],
-  })
+  browser = await launch({ hasMicrophone: true })
 })
 
 after(async () => {
@@ -135,7 +134,10 @@ after(async () => {
 
 // A page of the built app that its service worker controls.
 async function openControlled(): Promise<Page> {
-  const context = await browser.newContext({ acceptDownloads: true })
+  const context = await browser.newContext({
+    acceptDownloads: true,
+    ...microphoneAllowed,
+  })
   const page = await context.newPage()
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
@@ -172,6 +174,23 @@ test('a link that holds a score opens with no network, and none of it is sent to
   await offline.getByText('From a link. Not saved here.').waitFor()
   await offline.locator('.systems svg').first().waitFor()
   await page.context().close()
+})
+
+test('the built app asks no other site for anything', async () => {
+  const context = await browser.newContext()
+  const elsewhere: string[] = []
+  context.on('request', (request) => {
+    const { protocol, origin } = new URL(request.url())
+    if (protocol.startsWith('http') && origin !== new URL(address).origin) {
+      elsewhere.push(request.url())
+    }
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(elsewhere, [])
+  await context.close()
 })
 
 // The files fetched when something first needs them, as a take, a sound, or a
@@ -219,39 +238,52 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   await page.context().close()
 })
 
-test('a recorded take first started with no network says so, and starts once there is one', async () => {
-  const page = await openControlled()
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await openRecordedTake(page)
-  await page.context().setOffline(true)
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Check the network, then Start.').waitFor()
-  await page.context().setOffline(false)
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
-  await page.context().close()
-})
+test(
+  'a recorded take first started with no network says so, and starts once there is one',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await openRecordedTake(page)
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Check the network, then Start.').waitFor()
+    await page.context().setOffline(false)
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Recording. Stop').waitFor()
+    await page.context().close()
+  },
+)
 
-test('a recorded take starts in a browser with no room to keep what hears it', async () => {
-  const page = await openControlled()
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await openRecordedTake(page)
-  const browserSide = await page.context().newCDPSession(page)
-  await browserSide.send('Storage.overrideQuotaForOrigin', {
-    origin: new URL(address).origin,
-    quotaSize: 1,
-  })
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
-  assert.deepEqual(
-    await page.evaluate(async () => {
-      const kept = await caches.open('gakufu-kept')
-      return (await kept.keys()).length
-    }),
-    0,
-  )
-  await page.context().close()
-})
+test(
+  'a recorded take starts in a browser with no room to keep what hears it',
+  chromiumOnly(
+    'Only Chromium lets a test take away the room a site has to keep things',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await openRecordedTake(page)
+    const browserSide = await page.context().newCDPSession(page)
+    await browserSide.send('Storage.overrideQuotaForOrigin', {
+      origin: new URL(address).origin,
+      quotaSize: 1,
+    })
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Recording. Stop').waitFor()
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const kept = await caches.open('gakufu-kept')
+        return (await kept.keys()).length
+      }),
+      0,
+    )
+    await page.context().close()
+  },
+)
 
 const MINUET = fileURLToPath(
   new URL(
@@ -280,10 +312,20 @@ function readingBegun(page: Page): Promise<void> {
   return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 120_000 })
 }
 
+// The reader's workers have ended, which a browser may tell a test a
+// moment after the page ended them.
+async function workersEnded(page: Page): Promise<void> {
+  const latest = Date.now() + 10_000
+  while (page.workers().length > 0 && Date.now() < latest) {
+    await page.waitForTimeout(50)
+  }
+  assert.equal(page.workers().length, 0)
+}
+
 // Cancels a reading, and waits until its workers have ended.
 async function cancelReading(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Cancel' }).click()
-  while (page.workers().length > 0) await page.waitForTimeout(50)
+  await workersEnded(page)
 }
 
 test('a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent', async () => {
@@ -328,12 +370,7 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
   // repeat sign divides, and the pickup, which may be a measure misread as
   // short. The last measure makes a whole one with it.
   assert.equal(await page.locator('.source-page > .unsure').count(), 3)
-  // The notation's fonts are still asked of another host when a score
-  // opens, and the score opens without them. The reader asks for nothing.
-  assert.deepEqual(
-    elsewhere.filter((url) => !url.includes('@vexflow-fonts')),
-    [],
-  )
+  assert.deepEqual(elsewhere, [])
   assert.deepEqual(sent, [])
 
   // What it fetched is kept: a second reading begins with no network.
@@ -422,7 +459,7 @@ test('a reader that can’t be fetched says so, and reads once it can', async ()
     .getByRole('alert')
     .getByText('The reader didn’t load. Check the network, then “Read”.')
     .waitFor({ timeout: 120_000 })
-  assert.equal(page.workers().length, 0)
+  await workersEnded(page)
   refused = undefined
   await pressRead(page)
   await readingBegun(page)
@@ -430,26 +467,32 @@ test('a reader that can’t be fetched says so, and reads once it can', async ()
   await page.context().close()
 })
 
-test('a reading begins in a browser with no room to keep what reads', async () => {
-  const page = await openControlled()
-  const browserSide = await page.context().newCDPSession(page)
-  await browserSide.send('Storage.overrideQuotaForOrigin', {
-    origin: new URL(address).origin,
-    quotaSize: 1,
-  })
-  await chooseMinuet(page)
-  await pressRead(page)
-  await readingBegun(page)
-  await cancelReading(page)
-  assert.deepEqual(
-    await page.evaluate(async () => {
-      const kept = await caches.open('gakufu-kept')
-      return (await kept.keys()).length
-    }),
-    0,
-  )
-  await page.context().close()
-})
+test(
+  'a reading begins in a browser with no room to keep what reads',
+  chromiumOnly(
+    'Only Chromium lets a test take away the room a site has to keep things',
+  ),
+  async () => {
+    const page = await openControlled()
+    const browserSide = await page.context().newCDPSession(page)
+    await browserSide.send('Storage.overrideQuotaForOrigin', {
+      origin: new URL(address).origin,
+      quotaSize: 1,
+    })
+    await chooseMinuet(page)
+    await pressRead(page)
+    await readingBegun(page)
+    await cancelReading(page)
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const kept = await caches.open('gakufu-kept')
+        return (await kept.keys()).length
+      }),
+      0,
+    )
+    await page.context().close()
+  },
+)
 
 test('a device that says it has 2 GB of memory is told to use the script, and nothing is fetched', async () => {
   const context = await browser.newContext()
@@ -508,23 +551,30 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
   await page.context().close()
 })
 
-test('a sound first chosen with no network says so, and is fetched once it is chosen with one', async () => {
-  const page = await openControlled()
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
-  await page.context().setOffline(true)
-  const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
-  await flute.click()
-  const refusal = page
-    .getByRole('dialog', { name: 'This score' })
-    .getByText('didn’t load. Check the network, then try again.')
-  await refusal.waitFor()
-  await page.context().setOffline(false)
-  await flute.click()
-  await refusal.waitFor({ state: 'hidden' })
-  await page.context().close()
-})
+test(
+  'a sound first chosen with no network says so, and is fetched once it is chosen with one',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await page.locator('.systems svg').first().waitFor()
+    await page.getByRole('button', { name: 'This score' }).click()
+    await page.context().setOffline(true)
+    const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
+    await flute.click()
+    const refusal = page
+      .getByRole('dialog', { name: 'This score' })
+      .getByText('didn’t load. Check the network, then try again.')
+    await refusal.waitFor()
+    await page.context().setOffline(false)
+    await flute.click()
+    await refusal.waitFor({ state: 'hidden' })
+    await page.context().close()
+  },
+)
 
 function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
@@ -539,9 +589,11 @@ test('the licences, opened from Options, name every package in the app with the 
     page.getByRole('link', { name: 'Licences' }).click(),
   ])
   await opened.waitForLoadState()
-  const licences = inOneLine(await opened.locator('body').innerText())
-  // They are not among the files every visitor gets.
+  // They are not among the files every visitor gets. This is read before
+  // the page's words are, which take a while: Firefox goes on to ask for
+  // the service worker's script again.
   assert.deepEqual(asked, ['licences.txt'])
+  const licences = inOneLine(await opened.locator('body').innerText())
 
   // Some of the app itself, some of what hears chords, some of what reads
   // a PDF.
@@ -641,20 +693,30 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
   await page.context().close()
 })
 
-test('what changed says so with no network, when it was never opened before', async () => {
-  const page = await openControlled()
-  await page.context().setOffline(true)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'build dev' }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes.getByRole('alert').getByText('The list didn’t load.').waitFor()
-  await page.keyboard.press('Escape')
-  await page.context().setOffline(false)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'build dev' }).click()
-  await changes.getByRole('listitem').first().waitFor()
-  await page.context().close()
-})
+test(
+  'what changed says so with no network, when it was never opened before',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('button', { name: 'build dev' }).click()
+    const changes = page.getByRole('dialog', { name: 'What changed' })
+    await changes
+      .getByRole('alert')
+      .getByText('The list didn’t load.')
+      .waitFor()
+    await page.keyboard.press('Escape')
+    await page.context().setOffline(false)
+    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('button', { name: 'build dev' }).click()
+    await changes.getByRole('listitem').first().waitFor()
+    await page.context().close()
+  },
+)
 
 test("a look's font is fetched when the look is first worn, not before, and is there with no network", async () => {
   asked.length = 0

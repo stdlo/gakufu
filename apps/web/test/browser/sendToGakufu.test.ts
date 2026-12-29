@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright'
+import { clipboardPermissions, launch } from '@gakufu/test-browser'
+import type { Browser, Page } from 'playwright'
 import { build } from 'vite'
 
 const PUBLISHED = 'https://stdlo.github.io/gakufu/'
@@ -85,7 +86,7 @@ before(async () => {
   site = await listen((_, response) => {
     response.writeHead(200, { 'content-type': 'text/html' }).end(tabPage)
   })
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  browser = await launch()
 })
 
 after(async () => {
@@ -279,7 +280,7 @@ test('a bookmark’s address is one line in every browser, with nothing in it th
 
 test('“Paste a tab” says how to bring a tab from its page, with the script and the bookmark’s code', async () => {
   const page = await openTabPage()
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {
+  await page.context().grantPermissions(clipboardPermissions, {
     origin: new URL(gakufu).origin,
   })
   await page.goto(gakufu)
