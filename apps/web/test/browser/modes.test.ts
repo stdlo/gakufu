@@ -173,6 +173,27 @@ test('while the score plays the shapes go on with the music', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('a piano’s hand is shown on its keys with its fingers, the right for the upper staff and the left for the lower', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  const panel = page.getByRole('complementary', { name: 'Fingering' })
+  await panel.getByRole('heading', { name: 'Right hand' }).waitFor()
+  await panel
+    .getByRole('img', {
+      name: 'C4 finger 1, D4 finger 2, E4 finger 3, F4 finger 4, G4 finger 5',
+      exact: true,
+    })
+    .waitFor()
+  assert.equal(await panel.locator('.hand-keys .mark.now').count(), 1)
+  await page.keyboard.press('j')
+  await panel.getByRole('heading', { name: 'Left hand' }).waitFor()
+  await panel
+    .locator('.hand-keys .mark.now >> nth=2')
+    .waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+})
+
 test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

@@ -1,16 +1,19 @@
 /* The chord panel. Its instruments stand side by side where they fit and
    stack where they don't, whatever holds the panel. */
 
-.chord-panel {
+.side {
   --key-white: var(--paper);
   --key-black: var(--ink);
+}
+
+.chord-panel {
   padding: var(--space-12);
   background: var(--chrome);
   overflow: auto;
 }
 
 /* Ink is light on a dark page, and a piano's black keys stay black. */
-:root[data-dark] .chord-panel {
+:root[data-dark] .side {
   --key-white: var(--ink);
   --key-black: var(--paper);
 }
@@ -336,6 +339,33 @@
 .small-shape text {
   fill: var(--ink);
   font-size: 9px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* A hand on a piano's keys. */
+.hand-keys {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--space-8);
+}
+
+.hand-keys rect {
+  stroke: var(--soft);
+}
+
+.hand-keys .white rect {
+  fill: var(--key-white);
+}
+
+.hand-keys .black rect {
+  fill: var(--key-black);
+}
+
+.hand-keys text {
+  fill: var(--soft);
+  font-size: 8px;
   text-anchor: middle;
   dominant-baseline: central;
 }

@@ -148,6 +148,7 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'A name in parentheses is worked out from the notes. While editing, “+” writes it over them.',
       'Notes picked in turn are one shape while one hand can hold them all, and a melody while it stays in four frets.',
       'The fingers are a suggestion, but for those the score gives.',
+      'On a piano the shape is the five keys under the hand.',
     ],
   },
 }

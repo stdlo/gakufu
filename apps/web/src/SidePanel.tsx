@@ -15,8 +15,9 @@ import type { Guitar, Recorder } from '@gakufu/theory'
 import { useDeferredValue, useMemo } from 'react'
 import { ChordPanel } from './chords/ChordPanel.tsx'
 import type { Shown, ShownEvent } from './chords/shown.ts'
-import { selected, type Editor } from './editor.ts'
+import { partAtSelection, selected, type Editor } from './editor.ts'
 import { insertNotes, pickOnNeck } from './entry.ts'
+import { HandOnKeys } from './HandOnKeys.tsx'
 import { HandOnNeck } from './HandOnNeck.tsx'
 import { HandSection } from './HandSection.tsx'
 import { timeOf, type Looking } from './hands.ts'
@@ -56,8 +57,8 @@ function noteAt(editor: Editor, guitar: Guitar, place: TabPosition): Note {
 }
 
 // The panel beside the score that shows how to play what is selected:
-// the hand there and where it goes next on a guitar's neck, and then the
-// chord or note on each of three instruments.
+// the hand there and where it goes next, on a guitar's neck or a
+// piano's keys, and then the chord or note on each of three instruments.
 // While the score plays it follows the notes that are sounding.
 export function SidePanel() {
   const score = useEditor((editor) => editor.score)
@@ -66,6 +67,10 @@ export function SidePanel() {
   const editing = useEditor((editor) => editor.mode.name !== 'view')
   const cursor = useEditor((editor) => editor.cursor)
   const sounding = useSounding()
+  // The part and the staff the cursor is on, whatever else sounds.
+  const watchedIndex = useEditor(partAtSelection)
+  const watched = score.parts[watchedIndex]
+  const staff = selection?.head.staff ?? cursor.staff
 
   // What is shown: each event sounding, or else each selected event.
   const groups = useMemo(
@@ -169,6 +174,16 @@ export function SidePanel() {
             onPick={editing ? pick : undefined}
           />
         </HandSection>
+      )}
+      {watched?.instrument === 'piano' && (
+        <HandOnKeys
+          looking={looking}
+          part={watchedIndex}
+          staff={staff}
+          notes={groups
+            .filter(({ at }) => at.part === watchedIndex && at.staff === staff)
+            .flatMap(({ notes }) => notes)}
+        />
       )}
       <ChordPanel
         shown={shown}
