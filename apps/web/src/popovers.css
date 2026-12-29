@@ -229,8 +229,6 @@ kbd {
   border-color: var(--accent);
 }
 
-/* A menu of the editing bar: its buttons side by side, on as many lines as
-   they need, each with an edge since no bar is round them. */
 /* One kind of command in a menu: its lists, fields, and buttons stand
    apart, so a field's name reads with its own field and not the one over
    it. */
@@ -238,6 +236,8 @@ kbd {
   margin-top: var(--space-8);
 }
 
+/* A menu's buttons stand side by side, on as many lines as they need, each
+   with an edge since no bar is round them. */
 .popover-body .choices {
   display: flex;
   flex-wrap: wrap;

@@ -164,6 +164,6 @@
 - A click or a tap on one note of a chord picks it, to move, sharpen, flatten, finger, cut, or delete it alone, over the chord’s other notes; `;` picks from the keyboard.
 - The bar under the score is there with a mouse too, and has Copy, Cut, Paste, select everything, and “Add note”, which adds a note to a chord or puts one on a rest.
 - Menus for what was only in the command list or on the typed line: Measure and Marks on the editing bar, Rests on the bar under the score, and Score on the top bar. Transpose has every distance.
-- Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search.
+- Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.
 - While editing, a finger lifted from a note it rested on selects on to it and says how much it took; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.

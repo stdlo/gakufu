@@ -4,7 +4,7 @@ import { COMMANDS } from './commands.ts'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { useEditor } from './store.ts'
+import { getEditor, useEditor } from './store.ts'
 import { CommandTool, keepFocus, type Run } from './Tool.tsx'
 
 // The commands whose button stands in a place, as the table has them.
@@ -50,57 +50,89 @@ export function MenuOpener(props: {
   )
 }
 
-// A command that asks, as a field for its answer and a button that sets it.
+// A command that asks, as a field that has the answer in force and a button
+// that sets another. Where an empty answer takes something away, that has a
+// button of its own.
 function Asked(props: { command: Command; onRun: Run }) {
-  const { command } = props
-  const [answer, setAnswer] = useState('')
+  const { command, onRun } = props
+  const { answered, ask, title, unanswered } = command
+  const inForce = useEditor((editor) => answered?.(editor) ?? '')
+  // What was typed and not yet taken, which stays when it is refused.
+  const [typed, setTyped] = useState<string>()
+  function answer(given: string) {
+    const { score } = getEditor()
+    onRun(command, given)
+    if (getEditor().score !== score) setTyped(undefined)
+  }
+  return (
+    <>
+      <form
+        className="asked"
+        onSubmit={(event) => {
+          event.preventDefault()
+          answer(typed ?? inForce)
+        }}
+      >
+        <label className="field">
+          <span>{nameOf(command)}</span>
+          <input
+            value={typed ?? inForce}
+            title={ask}
+            autoComplete="off"
+            required
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </label>
+        <button type="submit" title={title}>
+          Set
+        </button>
+      </form>
+      {unanswered && inForce !== '' && (
+        <button type="button" onClick={() => answer('')}>
+          {unanswered}
+        </button>
+      )}
+    </>
+  )
+}
+
+// The answers of one choice, as a list to choose from and a button that sets
+// the one chosen: the arrow keys may go through a closed list, and each it
+// passes is a choice to the browser.
+function Choice(props: { name: string; answers: Command[]; onRun: Run }) {
+  const { name, answers, onRun } = props
+  const [chosen, setChosen] = useState('')
   return (
     <form
       className="asked"
       onSubmit={(event) => {
         event.preventDefault()
-        props.onRun(command, answer)
-        setAnswer('')
+        const answer = answers[Number(chosen)]
+        setChosen('')
+        if (answer) onRun(answer)
       }}
     >
       <label className="field">
-        <span>{nameOf(command)}</span>
-        <input
-          value={answer}
-          title={command.ask}
-          autoComplete="off"
-          onChange={(event) => setAnswer(event.target.value)}
-        />
+        <span>{name}</span>
+        <select
+          value={chosen}
+          required
+          onChange={(event) => setChosen(event.target.value)}
+        >
+          <option value="" disabled hidden>
+            Choose
+          </option>
+          {answers.map((answer, index) => (
+            <option key={answer.title} value={index}>
+              {nameOf(answer)}
+            </option>
+          ))}
+        </select>
       </label>
-      <button type="submit" title={command.title}>
+      <button type="submit" title={name}>
         Set
       </button>
     </form>
-  )
-}
-
-// The answers of one choice, as a list to choose from.
-function Choice(props: { name: string; answers: Command[]; onRun: Run }) {
-  return (
-    <label className="field">
-      <span>{props.name}</span>
-      <select
-        value=""
-        onChange={(event) => {
-          const chosen = props.answers[Number(event.target.value)]
-          if (chosen) props.onRun(chosen)
-        }}
-      >
-        <option value="" disabled hidden>
-          Choose
-        </option>
-        {props.answers.map((answer, index) => (
-          <option key={answer.title} value={index}>
-            {nameOf(answer)}
-          </option>
-        ))}
-      </select>
-    </label>
   )
 }
 

@@ -103,6 +103,7 @@ import {
 import { fingersDetail } from '../src/fingers.ts'
 import { keyName } from '../src/keyNames.ts'
 import { hintsIn, keysIn, unboundNotice, unboundOffer } from '../src/keys.ts'
+import { LINES, linesFound, otherKeysTold } from '../src/helpLines.ts'
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
@@ -3829,4 +3830,61 @@ test('both staves are offered wherever the button for them works, and a mode it 
   assert.equal(viewing.offer, undefined)
   assert.equal(commandById('bothStaves').name, 'Measures: both staves')
   assert.equal(commandById('selectAll').name, 'Measures: all')
+})
+
+test('Help finds each thing by what a newcomer calls it', () => {
+  const firstFor: [string, string][] = [
+    ['louder', 'Crescendo: on or off'],
+    ['volume', 'Crescendo: on or off'],
+    ['dynamics', 'Crescendo: on or off'],
+    ['bigger', 'Options: how the app looks'],
+    ['size', 'Options: how the app looks'],
+    ['zoom', 'Options: how the app looks'],
+    ['speed', 'Tempo words here'],
+    ['slower', 'Tempo words here'],
+    ['natural', 'Sharpen'],
+    ['erase', 'Delete'],
+    ['time signature', 'Time from here'],
+    ['drag', 'Up a step'],
+    ['crotchet', 'Length: 64th note to Length: whole note'],
+    ['quarter note', 'Length: 64th note to Length: whole note'],
+  ]
+  assert.deepEqual(
+    firstFor.map(([text]) => [text, linesFound(text)?.[0]?.title]),
+    firstFor,
+  )
+  const titles = (text: string) =>
+    linesFound(text)?.map(({ title }) => title) ?? []
+  assert.ok(titles('speed').includes('Tempo here'))
+  assert.ok(titles('louder').some((title) => title.startsWith('Dynamic')))
+  // A whole word comes before one it only starts.
+  const bars = titles('bar')
+  assert.ok(bars.includes('Add a measure after this one'))
+  assert.equal(bars.at(-1), 'Recorder fingering')
+  assert.deepEqual(titles('xyzzy'), [])
+  assert.equal(linesFound(' '), undefined)
+})
+
+test('each line of Help is there once, with the keys other modes have for it', () => {
+  const titles = LINES.map(({ title }) => title)
+  assert.deepEqual(
+    titles.filter((title, index) => titles.indexOf(title) !== index),
+    [],
+  )
+  const back = LINES.find(
+    ({ title }) => title === 'Select back to the previous measure',
+  )
+  assert.ok(back)
+  assert.deepEqual(otherKeysTold(back), ['Shift+← or Shift+H, in Measures'])
+})
+
+test('a field that asks opens with the answer in force', () => {
+  const asked = (editor: Editor) =>
+    ['title', 'composer', 'tempo'].map((typed) =>
+      COMMANDS.find((command) => command.typed === typed)?.answered?.(editor),
+    )
+  const editor = editingOde()
+  assert.deepEqual(asked(editor), ['Ode to Joy', 'Ludwig van Beethoven', '108'])
+  const later = select(editor, eventOf(1, 0))
+  assert.equal(asked(later)[2], '')
 })

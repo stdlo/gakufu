@@ -1,13 +1,19 @@
 import { useState } from 'react'
-import type { Command, Kind } from './command.ts'
+import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, type ModeName } from './editor.ts'
-import { keyName } from './keyNames.ts'
+import {
+  keysTold,
+  LINES,
+  linesFound,
+  otherKeysTold,
+  type Line,
+} from './helpLines.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
-import { commandById, keysOf, offeredWhen } from './lookup.ts'
+import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
-import { hint, keepFocus } from './Tool.tsx'
+import { CommandTool, hint, keepFocus, type Run } from './Tool.tsx'
 
 // What each mode is for, in the order they are learned.
 const MODE_USE: [ModeName, string][] = [
@@ -28,7 +34,7 @@ const LENGTH_IDS = COMMANDS.flatMap(({ id }) =>
 const FIRST: [string, string[]][] = [
   ['Turn editing on', ['edit']],
   ['Select a note: click or tap it, or go to it', ['previous', 'next']],
-  ['Change its pitch: drag it up or down, or', ['up', 'down']],
+  ['Change its pitch', ['up', 'down']],
   ['Change its length', LENGTH_IDS],
   ['Delete it', ['delete']],
   ['Write notes', ['notes']],
@@ -39,49 +45,6 @@ const FIRST: [string, string[]][] = [
   ['Type a key, a time, or a tempo, as “key G”', ['line']],
   ['Hear it', ['play']],
 ]
-
-// Commands that follow one another in the table and are told in one line:
-// the answers of one choice, or those the key hints say in the same words.
-type Line = { commands: Command[] }
-
-function linesOf(commands: Command[]): Line[] {
-  const lines: Line[] = []
-  for (const command of commands) {
-    const last = lines.at(-1)?.commands
-    const before = last?.at(-1)
-    const together =
-      before !== undefined &&
-      ((command.oneOf !== undefined && command.oneOf === before.oneOf) ||
-        (command.hint !== undefined && command.hint === before.hint))
-    if (last && together) last.push(command)
-    else lines.push({ commands: [command] })
-  }
-  return lines
-}
-
-// What a line is called: its choice, its one command, or its first and last.
-function titleOf({ commands }: Line): string {
-  const [first] = commands
-  const last = commands.at(-1)
-  if (!first || !last) return ''
-  if (first.oneOf) return first.oneOf
-  if (commands.length === 1) return first.title
-  const join = commands.length === 2 ? ', ' : ' to '
-  return `${first.title}${join}${last.title}`
-}
-
-function keysTold(commands: Command[]): string | undefined {
-  const keys = commands.flatMap((command) => keysOf(command).slice(0, 1))
-  if (keys.length === 0) return undefined
-  const [only] = commands
-  if (commands.length === 1 && only) {
-    return keysOf(only)
-      .map((key) => keyName(key))
-      .join(' or ')
-  }
-  const names = keys.map((key) => keyName(key))
-  return names.length > 2 ? `${names[0]} to ${names.at(-1)}` : names.join(' ')
-}
 
 // Where a command's button stands, with the mode it needs when it has one.
 function buttonTold(command: Command): string | undefined {
@@ -109,13 +72,18 @@ function Row(props: { line: Line }) {
   const [first] = line.commands
   if (!first) return null
   const keys = keysTold(line.commands)
-  const button = buttonTold(first)
+  const button = [...line.commands, ...line.also]
+    .map(buttonTold)
+    .find((told) => told !== undefined)
   const typed = typedTold(line)
   return (
     <li>
-      <span>{titleOf(line)}</span>
+      <span>{line.title}</span>
       <small>
         {keys && <kbd>{keys}</kbd>}
+        {otherKeysTold(line).map((told) => (
+          <kbd key={told}>{told}</kbd>
+        ))}
         {button && <span className="where">{button}</span>}
         {typed && <code>{typed}</code>}
       </small>
@@ -140,43 +108,16 @@ function First(props: { commands: Command[] }) {
   )
 }
 
-// Whether a line's own words have every word searched for: its titles and
-// what is typed for it.
-function matches(line: Line, words: string[]): boolean {
-  const told = [
-    titleOf(line),
-    ...line.commands.flatMap(({ title, typed, said }) => [title, typed, said]),
-  ]
-    .join(' ')
-    .toLowerCase()
-  return words.every((word) => told.includes(word))
-}
-
-// Whether the heading a line stands under has every word searched for.
-function isUnder(kind: Kind, words: string[]): boolean {
-  const heading = KIND_WORD[kind].toLowerCase()
-  return words.every((word) => heading.includes(word))
-}
-
 // Where everything is: what each mode is for, and each kind of thing with
 // its key, its button, and its typed word side by side. All of it is read
 // from the table of commands, so it says what the keys and the bars do.
-export function Help() {
+// `run` is what runs a command where a score is open.
+export function Help(props: { run?: Run }) {
+  const { run } = props
   const [text, setText] = useState('')
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const sections = KINDS.map((kind) => ({
-    kind,
-    lines: linesOf(COMMANDS.filter((command) => command.kind === kind)),
-  }))
-  // What is called by the words comes before the rest of a kind that is.
-  const found = [
-    ...sections.flatMap(({ lines }) =>
-      lines.filter((line) => matches(line, words)),
-    ),
-    ...sections.flatMap(({ kind, lines }) =>
-      isUnder(kind, words) ? lines.filter((line) => !matches(line, words)) : [],
-    ),
-  ]
+  const found = linesFound(text)
+  // A finger that is drawn up or down a note scrolls the page.
+  const canDrag = window.matchMedia('(pointer: fine)').matches
   return (
     <Popover id="help" title="Help" isWide>
       <input
@@ -187,10 +128,10 @@ export function Help() {
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      {words.length > 0 ? (
+      {found ? (
         <ul className="help-rows" aria-label="Found">
           {found.map((line) => (
-            <Row key={titleOf(line)} line={line} />
+            <Row key={line.title} line={line} />
           ))}
           {found.length === 0 && <li>Nothing here has those words.</li>}
         </ul>
@@ -200,7 +141,10 @@ export function Help() {
           <ol className="help-rows">
             {FIRST.map(([what, ids]) => (
               <li key={what}>
-                <span>{what}</span>
+                <span>
+                  {what}
+                  {canDrag && ids.includes('up') && ', or drag it up or down'}
+                </span>
                 <First commands={ids.map(commandById)} />
               </li>
             ))}
@@ -231,8 +175,18 @@ export function Help() {
               </span>
             </li>
           </ul>
+          {run && (
+            <CommandTool
+              command={commandById('keys')}
+              run={(command) => {
+                document.getElementById('help')?.hidePopover()
+                run(command)
+              }}
+              text="Every key of this mode"
+            />
+          )}
           <h3>Where each thing is done</h3>
-          {sections.map(({ kind, lines }) => (
+          {KINDS.map((kind) => (
             <details key={kind}>
               <summary>{KIND_WORD[kind]}</summary>
               {kind === 'files' && (
@@ -242,8 +196,8 @@ export function Help() {
                 </p>
               )}
               <ul className="help-rows">
-                {lines.map((line) => (
-                  <Row key={titleOf(line)} line={line} />
+                {LINES.filter((line) => line.kind === kind).map((line) => (
+                  <Row key={line.title} line={line} />
                 ))}
               </ul>
             </details>

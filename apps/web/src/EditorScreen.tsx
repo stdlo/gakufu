@@ -362,7 +362,7 @@ export function EditorScreen(props: {
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}
-      <Help />
+      <Help run={run} />
       <PlayIn />
       <Options
         rows={[

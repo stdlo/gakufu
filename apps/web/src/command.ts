@@ -87,6 +87,9 @@ export type Command = {
   via?: string
   // A word or two for it on a button, where its title is too long for one.
   name?: string
+  // What a newcomer may call it that its title does not, for the search in
+  // Help.
+  words?: string
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.
   oneOf?: string
@@ -111,6 +114,9 @@ export type Command = {
   said?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
+  // The answer that is in force where the selection is, for the field that
+  // asks, or nothing where none is.
+  answered?: (editor: Editor) => string
   // What the command does when it is answered with nothing.
   unanswered?: string
   edit?: (editor: Editor, answer: string) => Editor

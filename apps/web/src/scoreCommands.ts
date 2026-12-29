@@ -126,6 +126,13 @@ function setTempo(editor: Editor, answer: string): Editor {
   return apply(editor, (score) => setMeasureMeta(score, first, { tempo }))
 }
 
+// The tempo set in the first selected measure, in its beat or in words.
+function tempoAt(editor: Editor): string {
+  const meta = measureMetaAt(editor.score, selectedSpan(editor).first)
+  if (meta.tempo === undefined) return meta.tempoWords ?? ''
+  return String(Number((meta.tempo / quartersIn(tempoBeatOf(meta))).toFixed(2)))
+}
+
 function rename(editor: Editor, answer: string): Editor {
   const title = answer.trim()
   return title === ''
@@ -162,6 +169,7 @@ export const SCORE_COMMANDS: Command[] = [
     id: 'play',
     in: 'any',
     title: 'Play or pause',
+    words: 'listen hear sound stop',
     key: ' ',
     hint: 'plays from the selected note',
     act: (shell) => shell.togglePlayback(),
@@ -197,6 +205,7 @@ export const SCORE_COMMANDS: Command[] = [
     id: 'options',
     in: 'any',
     title: 'Options: how the app looks',
+    words: 'bigger smaller size zoom theme dark light settings',
     key: 'Ctrl+,',
     act: (shell) => shell.openOptions(),
   },
@@ -240,6 +249,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure',
     id: 'addMeasure',
     title: 'Add a measure after this one',
+    words: 'insert new',
     key: 'Ctrl+B',
     edit: (e) => addMeasure(e, 'after'),
   },
@@ -255,6 +265,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure',
     id: 'deleteMeasures',
     title: 'Delete the selected measures',
+    words: 'erase remove',
     key: 'Ctrl+Backspace',
     once: true,
     edit: removeMeasures,
@@ -273,6 +284,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure' as const,
     oneOf: 'Key from here',
     title: `Key from here: ${name}`,
+    words: 'key signature sharps flats',
     // By its major key, with the letters a keyboard has for the signs.
     typed: `key ${name.split(' ')[0]?.replace('♭', 'b').replace('♯', '#')}`,
     edit: atMeasure((score, measure) =>
@@ -287,6 +299,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure' as const,
     oneOf: 'Time from here',
     title: `Time from here: ${time}`,
+    words: 'time signature meter metre beats',
     typed: `time ${time}`,
     edit: atMeasure((score, measure) => {
       const [beats, beatType] = time.split('/').map(Number)
@@ -317,6 +330,8 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Tempo here',
     typed: 'tempo',
     ask: 'Tempo, in beats a minute or in words such as Allegro (empty removes it)',
+    answered: tempoAt,
+    words: 'speed slower faster bpm metronome',
     unanswered: 'Remove the tempo here',
     edit: setTempo,
   },
@@ -325,6 +340,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'marks' as const,
     name: dynamic,
     title: `Dynamic: ${dynamic}`,
+    words: 'dynamics volume loud louder soft softer quiet quieter',
     said: dynamic,
     edit: (editor: Editor) => {
       const head = editor.selection?.head
@@ -364,6 +380,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure',
     name: 'Pickup measure',
     title: 'Pickup measure, as long as its notes: on or off',
+    words: 'upbeat anacrusis',
     edit: atMeasure((score, measure) =>
       setPickup(score, measure, !score.measures[measure]?.pickup),
     ),
@@ -375,6 +392,8 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Rename the score',
     typed: 'title',
     ask: 'Title',
+    answered: ({ score }) => score.title,
+    words: 'name',
     edit: rename,
   },
   {
@@ -384,6 +403,8 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Name the composer',
     typed: 'composer',
     ask: 'Composer (empty removes the name)',
+    answered: ({ score }) => score.composer ?? '',
+    words: 'author',
     unanswered: 'Remove the composer’s name',
     edit: nameComposer,
   },
