@@ -5,6 +5,7 @@
 // refuses in words.
 
 import type {
+  ClefChange,
   Duration,
   Event,
   KeySignature,
@@ -67,9 +68,11 @@ const RECORDER: Fields<NonNullable<Part['recorder']>> = {
 const STAFF: Fields<Staff> = { measures: true }
 const STAFF_MEASURE: Fields<StaffMeasure> = {
   clef: true,
+  clefChanges: true,
   voices: true,
   unsureOf: true,
 }
+const CLEF_CHANGE: Fields<ClefChange> = { at: true, clef: true }
 const VOICE: Fields<Voice> = { events: true }
 const EVENT: Fields<Event> = {
   duration: true,
@@ -139,6 +142,9 @@ export function dropUnknownFields(score: Score): void {
       dropOthers(staff, STAFF)
       for (const measure of staff.measures) {
         dropOthers(measure, STAFF_MEASURE)
+        for (const change of measure.clefChanges ?? []) {
+          dropOthers(change, CLEF_CHANGE)
+        }
         for (const voice of measure.voices) {
           dropOthers(voice, VOICE)
           voice.events.forEach(dropFromEvent)

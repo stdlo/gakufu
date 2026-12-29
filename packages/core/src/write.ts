@@ -4,6 +4,7 @@
 // barline carries on in the next measure, tied.
 
 import { produce, type Draft } from 'immer'
+import { endClef } from './clefs.ts'
 import {
   emptyStaffMeasure,
   endedVoice,
@@ -55,7 +56,8 @@ export function appendMeasure(draft: Draft<Score>): void {
   draft.measures.push({ time: { ...last.time }, key: { ...last.key } })
   for (const part of draft.parts) {
     for (const staff of part.staves) {
-      const clef = staff.measures[staff.measures.length - 1]?.clef ?? 'treble'
+      const before = staff.measures.at(-1)
+      const clef = before ? endClef(before) : 'treble'
       staff.measures.push(emptyStaffMeasure(clef, last.time))
     }
   }

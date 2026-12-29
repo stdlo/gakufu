@@ -1,7 +1,8 @@
 // The score as Gakufu keeps it: plain JSON, smaller than MusicXML, and
 // addressed by position. A pitch is always the sounding pitch, spelled.
 
-export const SCHEMA_VERSION = 1
+// Version 2 added the clef changes inside a measure.
+export const SCHEMA_VERSION = 2
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -129,8 +130,17 @@ export type Voice = { events: Event[] }
 // octave above it: its music is written an octave lower than it sounds.
 export type Clef = 'treble' | 'bass' | 'treble8vb' | 'treble8va'
 
+// A change of clef inside a measure: the staff is under `clef` from the
+// tick `at`, counted from the measure's start, to its next change.
+export type ClefChange = { at: number; clef: Clef }
+
 export type StaffMeasure = {
+  // The clef the measure starts under.
   clef: Clef
+  // The clefs it changes to after its start, earliest first, each another
+  // clef than the one before it. A clef is the staff's, so a change is held
+  // by its time and reaches every voice.
+  clefChanges?: ClefChange[]
   voices: Voice[]
   // For a measure a take was heard into with a note it was unsure of: a
   // number that stands for its pitches and lengths. While they still give

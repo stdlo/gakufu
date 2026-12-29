@@ -171,3 +171,4 @@
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
 - On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
 - Notes mode begun on a note picks that note's length, where a pitch typed over it had the length last chosen and could run over the notes after it.
+- A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.

@@ -3,10 +3,12 @@
 // sheet makes them.
 
 import { produce } from 'immer'
+import { endClef } from './clefs.ts'
 import { deleteMeasures, isEmpty } from './measures.ts'
 import { joinLyrics } from './lyricText.ts'
 import {
   measureMetaAt,
+  type Clef,
   type Event,
   type Lyric,
   type Note,
@@ -92,7 +94,7 @@ function plainNote(note: Note): Note {
 
 // The chord once more: its name and its strum, or the name over rests.
 function chordAgain(
-  { clef }: StaffMeasure,
+  clef: Clef,
   events: Event[],
   score: Score,
   measure: number,
@@ -127,8 +129,8 @@ export function holdMeasure(score: Score, measure: number): Score {
       const { time } = measureMetaAt(score, measure)
       const added =
         staff === chord.staff
-          ? chordAgain(here, chord.events, score, measure)
-          : emptyStaffMeasure(here.clef, time)
+          ? chordAgain(endClef(here), chord.events, score, measure)
+          : emptyStaffMeasure(endClef(here), time)
       measures.splice(measure + 1, 0, added)
     })
   })

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { produce } from 'immer'
 import {
+  clefAt,
   deleteMeasures,
   holdMeasure,
   insertMeasures,
@@ -12,6 +13,7 @@ import {
   setClef,
   setKey,
   setMeasureMeta,
+  setPickup,
   setTime,
   shortenHold,
   toggleHairpin,
@@ -93,6 +95,83 @@ test('a new clef reaches to the end of its staff and leaves the other', () => {
     score.parts[0]?.staves[0]?.measures.map((measure) => measure.clef),
     ['treble', 'treble', 'treble'],
   )
+})
+
+// The clefs of a piano's upper staff: each measure's at its start, then its
+// changes.
+function upperClefs(score: Score) {
+  return score.parts[0]?.staves[0]?.measures.map((measure) => [
+    measure.clef,
+    ...(measure.clefChanges ?? []).map(({ at, clef }) => `${clef} at ${at}`),
+  ])
+}
+
+const UPPER = { part: 0, staff: 0 }
+
+test('a clef set inside a measure reaches from there to the next change', () => {
+  const later = setClef(waltz(4), { ...UPPER, measure: 3 }, 'treble8va')
+  const score = setClef(later, { ...UPPER, measure: 1 }, 'bass', 6720)
+  assert.deepEqual(upperClefs(score), [
+    ['treble'],
+    ['treble', 'bass at 6720'],
+    ['bass'],
+    ['treble8va'],
+  ])
+})
+
+test('a clef set before a change in its measure reaches only to that change', () => {
+  const changed = setClef(waltz(2), { ...UPPER, measure: 0 }, 'bass', 13440)
+  const score = setClef(changed, { ...UPPER, measure: 0 }, 'treble8vb', 6720)
+  assert.deepEqual(upperClefs(score), [
+    ['treble', 'treble8vb at 6720', 'bass at 13440'],
+    ['bass'],
+  ])
+})
+
+test('setting the clef from before a change takes the change out', () => {
+  const changed = setClef(waltz(3), { ...UPPER, measure: 1 }, 'bass', 6720)
+  const score = setClef(changed, { ...UPPER, measure: 1 }, 'treble', 6720)
+  assert.deepEqual(score, waltz(3))
+})
+
+test('a clef is read at the time a note starts, whatever its voice', () => {
+  const score = setClef(waltz(1), { ...UPPER, measure: 0 }, 'bass', 6720)
+  const measure = score.parts[0]?.staves[0]?.measures[0]
+  assert.ok(measure)
+  assert.deepEqual(
+    [0, 6719, 6720, 13440].map((tick) => clefAt(measure, tick)),
+    ['treble', 'treble', 'bass', 'bass'],
+  )
+})
+
+test('measures added after a change of clef go on in the new clef', () => {
+  const changed = setClef(waltz(1), { ...UPPER, measure: 0 }, 'bass', 6720)
+  assert.deepEqual(upperClefs(insertMeasures(changed, 1, 1)), [
+    ['treble', 'bass at 6720'],
+    ['bass'],
+  ])
+})
+
+test('a pickup cut back to its notes loses the clef changes after them', () => {
+  const noted = writeEvents(
+    waltz(2),
+    { ...UPPER, measure: 0, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'C', alter: 0, octave: 5 }],
+      },
+    ],
+  ).score
+  const changed = setClef(
+    setClef(noted, { ...UPPER, measure: 0 }, 'bass', 6720),
+    { ...UPPER, measure: 1 },
+    'bass',
+  )
+  assert.deepEqual(upperClefs(setPickup(changed, 0, true)), [
+    ['treble'],
+    ['bass'],
+  ])
 })
 
 test('a new recorder score is for a soprano, on the clef an octave up', () => {

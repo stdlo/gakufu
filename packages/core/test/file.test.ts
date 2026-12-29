@@ -9,6 +9,7 @@ import {
   ScoreFileError,
   scoreToFile,
   staffMeasureAt,
+  setClef,
   setLyric,
   setMeasureMeta,
   toggleSlur,
@@ -111,7 +112,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 2 },
+    score: { ...odeToJoy(), schemaVersion: 3 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -213,20 +214,65 @@ test('a file with no version is damaged, not from a newer Gakufu', () => {
   })
 })
 
-// A small piano score as the Gakufu before fingers and fermatas saved it.
-const SAVED_BEFORE =
-  '{"format":"gakufu","score":{"id":"old","schemaVersion":1,' +
-  '"title":"Saved before","parts":[{"instrument":"piano","staves":[' +
-  '{"measures":[{"clef":"treble","voices":[{"events":[{"duration":' +
-  '{"base":"half","dots":0},"notes":[{"step":"C","alter":0,"octave":4},' +
-  '{"step":"E","alter":0,"octave":4}],"lyrics":[{"verse":1,"text":"la"}],' +
-  '"articulations":["staccato"]}]}]}]},{"measures":[{"clef":"bass",' +
-  '"voices":[{"events":[{"duration":{"base":"half","dots":0},"notes":[]}]}]' +
-  '}]}]}],"measures":[{"time":{"beats":2,"beatType":4},' +
-  '"key":{"fifths":0,"mode":"major"}}]}}'
+// A small piano score as a file of a version: the Gakufu before fingers and
+// fermatas saved it so in version 1.
+function savedIn(version: number): string {
+  return (
+    `{"format":"gakufu","score":{"id":"old","schemaVersion":${version},` +
+    '"title":"Saved before","parts":[{"instrument":"piano","staves":[' +
+    '{"measures":[{"clef":"treble","voices":[{"events":[{"duration":' +
+    '{"base":"half","dots":0},"notes":[{"step":"C","alter":0,"octave":4},' +
+    '{"step":"E","alter":0,"octave":4}],"lyrics":[{"verse":1,"text":"la"}],' +
+    '"articulations":["staccato"]}]}]}]},{"measures":[{"clef":"bass",' +
+    '"voices":[{"events":[{"duration":{"base":"half","dots":0},"notes":[]}]}]' +
+    '}]}]}],"measures":[{"time":{"beats":2,"beatType":4},' +
+    '"key":{"fifths":0,"mode":"major"}}]}}'
+  )
+}
 
-test('a file saved before fingers and fermatas opens and saves as it was', () => {
-  assert.equal(scoreToFile(scoreFromFile(SAVED_BEFORE, 'old')), SAVED_BEFORE)
+test('a file saved in the first version opens, and saves the same in this one', () => {
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(2))
+})
+
+test('a clef that changes inside a measure is kept in a file', () => {
+  const changed = setClef(
+    odeToJoy(),
+    { part: 0, staff: 0, measure: 2 },
+    'bass',
+    13440,
+  )
+  const opened = scoreFromFile(scoreToFile(changed), changed.id)
+  assert.deepEqual(opened.parts[0]?.staves[0]?.measures[2]?.clefChanges, [
+    { at: 13440, clef: 'bass' },
+  ])
+  assert.deepEqual(opened, changed)
+})
+
+test('a file whose clef changes are out of order or change nothing is damaged', () => {
+  const withChanges = (clefChanges: unknown) =>
+    JSON.stringify({
+      format: 'gakufu',
+      score: produce(odeToJoy(), (draft) => {
+        Object.assign(draft.parts[0]?.staves[0]?.measures[0] ?? {}, {
+          clefChanges,
+        })
+      }),
+    })
+  const refused = [
+    [],
+    [{ at: 0, clef: 'bass' }],
+    [{ at: 6720, clef: 'treble' }],
+    [{ at: 6720, clef: 'alto' }],
+    [
+      { at: 13440, clef: 'bass' },
+      { at: 6720, clef: 'treble' },
+    ],
+  ]
+  for (const clefChanges of refused) {
+    assert.throws(() => scoreFromFile(withChanges(clefChanges), 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
 })
 
 // One measure in two-four for an instrument, with this event at its start.
@@ -535,7 +581,9 @@ test('a score of more than 200,000 notes and rests is refused, though each of it
 
 test('a file with fields that Gakufu does not have opens without them, wherever they are', () => {
   const junk = { junk: { of: ['a', 'later', 'Gakufu'] } }
-  const score = structuredClone(odeToJoy())
+  const score = structuredClone(
+    setClef(odeToJoy(), { part: 0, staff: 0, measure: 2 }, 'bass', 13440),
+  )
   const spoil = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(spoil)
     if (typeof value !== 'object' || value === null) return value

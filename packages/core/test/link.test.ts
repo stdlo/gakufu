@@ -44,7 +44,7 @@ function marked(part: Omit<Part, 'staves'>, events: Event[]): Score {
   ]
   return {
     id: 'every-mark',
-    schemaVersion: 1,
+    schemaVersion: 2,
     title: '楽譜 “Études” 🎼',
     composer: 'Frédéric Chopin',
     measures,
@@ -273,7 +273,7 @@ test('a link from a newer Gakufu says so, by its own version or its score’s', 
   const link = fragmentOf(odeToJoy())
   assert.throws(() => scoreFromLink(link.replace('/1/', '/2/')), NEWER)
   assert.throws(() => scoreFromLink('#/shared/12/of-another-shape'), NEWER)
-  const score = { ...odeToJoy(), schemaVersion: 2 }
+  const score = { ...odeToJoy(), schemaVersion: 3 }
   assert.throws(
     () => scoreFromLink(linkWith(JSON.stringify({ format: 'gakufu', score }))),
     NEWER,
@@ -350,7 +350,7 @@ test('no link is made that would not open: of a score too long, or too large whe
   }
   assert.throws(() => scoreToLink(long, PAGE), {
     message:
-      'This score is too long for a link: it would be 81,851 characters, and 32,000 is the most that arrives whole. Save a copy and send the file instead.',
+      'This score is too long for a link: it would be 81,852 characters, and 32,000 is the most that arrives whole. Save a copy and send the file instead.',
   })
   // Measures that are all alike, whose link would be short.
   const alike = newScore({

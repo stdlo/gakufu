@@ -26,7 +26,11 @@ import {
 import { dropUnknownFields } from './knownFields.ts'
 import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
-import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
+import {
+  DURATION_BASES,
+  isSupportedTuplet,
+  TICKS_PER_QUARTER,
+} from './ticks.ts'
 
 // Thrown when a file is not a score Gakufu can open. Its message is for
 // the person who chose the file.
@@ -40,8 +44,19 @@ export const LARGEST_SCORE_FILE = 20 * 1024 * 1024
 
 const FORMAT = 'gakufu'
 
+// The oldest version of a file that is opened. Each version since has only
+// added to what a score can hold, so an older file is a score as it stands.
+// A version that changes what an older file means gets a function here
+// that rewrites the older score, run before the score is checked.
+const OLDEST_VERSION = 1
+
+// A file says the version it was written in, whatever version the score
+// was first made in, so that an older Gakufu refuses what it cannot read.
 export function scoreToFile(score: Score): string {
-  return JSON.stringify({ format: FORMAT, score })
+  return JSON.stringify({
+    format: FORMAT,
+    score: { ...score, schemaVersion: SCHEMA_VERSION },
+  })
 }
 
 type Json = Record<string, unknown>
@@ -95,6 +110,8 @@ const MOST = {
   ending: 99,
   beats: 64,
   tupletNotes: 64,
+  // The ticks of the longest measure, 64 whole notes.
+  measureTicks: 64 * 4 * TICKS_PER_QUARTER,
 }
 
 // The longest texts, in characters. A lyric can be a whole line of a chord
@@ -199,6 +216,24 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
   )
 }
 
+// The clefs a measure changes to: each at a later tick than the one before,
+// after the measure's start, and another clef than the one it follows.
+function areClefChanges(value: unknown, start: unknown): boolean {
+  if (value === undefined) return true
+  if (!Array.isArray(value) || value.length === 0) return false
+  let tick = 0
+  let clef = start
+  return value.every((change) => {
+    if (!isObject(change)) return false
+    const { at, clef: next } = change
+    if (!isWithin(at, tick + 1, MOST.measureTicks)) return false
+    if (!isOneOf(next, CLEFS) || next === clef) return false
+    tick = at
+    clef = next
+    return true
+  })
+}
+
 // A staff's measure with one or two voices, the first of which is never
 // empty: the editor always leaves rests there. Every rest of the first is
 // printed, and something of a second is.
@@ -210,6 +245,7 @@ function isStaffMeasure(
   const [first] = value.voices
   return (
     isOneOf(value.clef, CLEFS) &&
+    areClefChanges(value.clefChanges, value.clef) &&
     isOptional(value.unsureOf, 'number') &&
     isWithin(value.voices.length, 1, MOST.voices) &&
     value.voices.every(
@@ -353,7 +389,7 @@ export function scoreFromFile(text: string, id: string): Score {
       'This file was saved by a newer Gakufu than this one can open.',
     )
   }
-  if (version !== SCHEMA_VERSION || !isScore(score)) {
+  if (!isWithin(version, OLDEST_VERSION, SCHEMA_VERSION) || !isScore(score)) {
     throw new ScoreFileError('This Gakufu file is damaged.')
   }
   dropUnknownFields(score)
@@ -361,6 +397,7 @@ export function scoreFromFile(text: string, id: string): Score {
   return {
     ...score,
     id,
+    schemaVersion: SCHEMA_VERSION,
     title: plain(title),
     ...(composer !== undefined && { composer: plain(composer) }),
   }

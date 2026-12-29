@@ -158,6 +158,18 @@ test('a piano part with music on its lower staff alone is changed by that staff'
   assert.equal(guitar.parts[0]?.staves.length, 1)
 })
 
+test('a part that changes clef inside a measure keeps to the rules of one that changes at a barline', () => {
+  const first = { part: 0, staff: 0, measure: 0 }
+  const toBass = setClef(tune('piano', 4), first, 'bass', 6720)
+  assert.equal(setInstrument(toBass, 0, 'guitar'), 'bass clef')
+  const toOctave = setClef(tune('piano', 4), first, 'treble8vb', 6720)
+  assert.equal(setInstrument(toOctave, 0, 'guitar'), 'clef changes')
+  assert.equal(
+    setRecorderSize(setClef(recorderTune(), first, 'treble', 6720), 0, 'alto'),
+    undefined,
+  )
+})
+
 test('a part in the bass clef does not become a recorder or guitar part', () => {
   const low = setClef(
     tune('piano', 3),

@@ -2,6 +2,7 @@
 // recorder.
 
 import { produce } from 'immer'
+import { clefsIn, mapClefs } from './clefs.ts'
 import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
@@ -51,10 +52,10 @@ export function setInstrument(
   if (!music || !home) throw new RangeError(`Part ${partIndex} has no staff`)
   if (instrument !== 'piano') {
     if (inUse.length > 1) return 'lower staff is in use'
-    if (music.measures.some(({ clef }) => clef === 'bass')) return 'bass clef'
+    if (clefsOf(music).includes('bass')) return 'bass clef'
   }
   const moves = new Set(
-    music.measures.map(({ clef }) =>
+    clefsOf(music).map((clef) =>
       clef === 'bass' ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[clef],
     ),
   )
@@ -112,6 +113,11 @@ function eventsOf(staff: Staff): Event[] {
   )
 }
 
+// Every clef a staff is under, at a barline or inside a measure.
+function clefsOf(staff: Staff): Clef[] {
+  return staff.measures.flatMap(clefsIn)
+}
+
 function notesOf(staff: Staff): Note[] {
   return staff.measures.flatMap(notesIn)
 }
@@ -131,7 +137,7 @@ function moveOctaves(
   clefFor: (clef: Clef) => Clef,
 ): void {
   for (const measure of staff.measures) {
-    measure.clef = clefFor(measure.clef)
+    mapClefs(measure, clefFor)
     moveUnchecked(measure, () => {
       for (const note of notesIn(measure)) note.octave += octaves
     })
@@ -186,9 +192,7 @@ export function setRecorderSize(
   if (!part?.recorder) {
     throw new RangeError(`Part ${partIndex} is not a recorder part`)
   }
-  const clefs = new Set(
-    part.staves.flatMap((staff) => staff.measures.map(({ clef }) => clef)),
-  )
+  const clefs = new Set(part.staves.flatMap(clefsOf))
   const [from] = clefs
   if (clefs.size !== 1 || (from !== 'treble' && from !== 'treble8va')) {
     return undefined

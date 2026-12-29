@@ -10,13 +10,13 @@ import {
   type Instrument,
   type KeySignature,
   type MeasureMeta,
-  type MeasureRef,
   type Part,
   type Score,
   type StaffMeasure,
   type TimeSignature,
 } from './model.ts'
 import { repairAtMeasure } from './repair.ts'
+import { endClef, endClefChangesAt } from './clefs.ts'
 import { withMeasures, withoutMeasures } from './repeats.ts'
 import { cutAtMeasures } from './spans.ts'
 import { areTempoWords } from './tempoWords.ts'
@@ -87,7 +87,8 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
     draft.measures = withMeasures(score.measures, at, metas)
     for (const part of draft.parts) {
       for (const staff of part.staves) {
-        const clef = staff.measures[Math.max(0, at - 1)]?.clef ?? 'treble'
+        const before = staff.measures[Math.max(0, at - 1)]
+        const clef = before ? endClef(before) : 'treble'
         staff.measures.splice(
           at,
           0,
@@ -193,7 +194,8 @@ export function setTime(
           const measure = staff.measures[index]
           const isPickup = draft.measures[index]?.pickup
           if (measure && isEmpty(measure) && !isPickup) {
-            staff.measures[index] = emptyStaffMeasure(measure.clef, time)
+            measure.voices = emptyStaffMeasure(measure.clef, time).voices
+            endClefChangesAt(measure, measureTicks(time))
           }
         }
       }
@@ -212,22 +214,6 @@ export function setKey(score: Score, from: number, key: KeySignature): Score {
       isSameKey,
     )
     for (const meta of draft.measures.slice(from, end)) meta.key = { ...key }
-  })
-}
-
-// Sets a staff's clef from a measure on, up to the next change.
-export function setClef(score: Score, from: MeasureRef, clef: Clef): Score {
-  return produce(score, (draft) => {
-    const measures = draft.parts[from.part]?.staves[from.staff]?.measures
-    if (!measures) throw new RangeError(`No staff ${from.staff}`)
-    const end = reach(
-      measures.map((measure) => measure.clef),
-      from.measure,
-      (a, b) => a === b,
-    )
-    for (const measure of measures.slice(from.measure, end)) {
-      measure.clef = clef
-    }
   })
 }
 
@@ -255,8 +241,9 @@ export function setPickup(score: Score, measure: number, on: boolean): Score {
     else delete draftMeta.pickup
     for (const part of draft.parts) {
       for (const staff of part.staves) {
-        const voices = staff.measures[measure]?.voices ?? []
-        for (const [index, voice] of voices.entries()) {
+        const staffMeasure = staff.measures[measure]
+        if (staffMeasure && on) endClefChangesAt(staffMeasure, length)
+        for (const [index, voice] of (staffMeasure?.voices ?? []).entries()) {
           if (voice.events.length === 0) continue
           const starts = eventStarts(voice)
           const kept = voice.events.filter(
