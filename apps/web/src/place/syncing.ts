@@ -18,6 +18,7 @@ import {
   placeOf,
   sync,
   type LocalLibrary,
+  type NoteReached,
   type Place,
   type Synced,
 } from '@gakufu/place'
@@ -31,6 +32,7 @@ import {
 import {
   choosePlace,
   openLock,
+  REPLACING_LASTS,
   setStanding,
   standingNow,
   tellSynced,
@@ -67,10 +69,25 @@ let stopping = new AbortController()
 // Does `then`, told whether a score is open in no tab's editor. That is
 // asked by taking the lock an editor holds, and where it is taken it is
 // kept until `then` is done, so that no editor opens the score meanwhile.
+// An editor that has waited too long takes the lock from a tab the browser
+// has suspended. That tab hears of it when it wakes: where `then` has
+// begun, its result is given all the same, and where it has not, the
+// score is open.
 function withClosed<T>(id: string, then: (isClosed: boolean) => Promise<T>) {
-  return navigator.locks.request(openLock(id), { ifAvailable: true }, (lock) =>
-    then(lock !== null),
-  )
+  let done: Promise<T> | undefined
+  const begin = (lock: Lock | null) => {
+    done ??= then(lock !== null)
+    return done
+  }
+  return navigator.locks
+    .request(openLock(id), { ifAvailable: true }, begin)
+    .catch((error: unknown) => {
+      const isTaken =
+        error instanceof DOMException && error.name === 'AbortError'
+      if (!done && !isTaken) throw error
+      done ??= then(false)
+      return done
+    })
 }
 
 // What a sync asks before each step: it goes on only while the place is
@@ -85,7 +102,12 @@ function goingOn(kept: Kept, stop: AbortController): () => Promise<void> {
     // suspended, which is the tab that must not go on when it wakes.
     const isOver = Date.now() - began > TURN_LASTS
     if (isLeft || isOver) stop.abort()
-    if (isOver && !isLeft) void syncNow()
+    if (isOver && !isLeft) {
+      // There is more to do than one turn holds. Until it is done, nothing
+      // says that all is kept.
+      say('asking')
+      void syncNow()
+    }
     stop.signal.throwIfAborted()
   }
 }
@@ -107,12 +129,25 @@ function libraryWhile(
     list: async () =>
       (await listEntries()).map(({ stored, noted }) => localOf(stored, noted)),
     isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
-    take: (id, kept, rev, seen) =>
-      withClosed(
+    async take(id, kept, rev, seen) {
+      // Asked before the score is closed to editors, so that it is closed
+      // for one write and no longer.
+      await goOn()
+      const began = Date.now()
+      return withClosed(
         id,
         async (isClosed) =>
-          isClosed && write(id, (entry) => taken(entry, id, kept, rev, seen)),
-      ),
+          isClosed &&
+          writeEntry(id, (entry) => {
+            stopped.throwIfAborted()
+            // By the clock, as a turn is: a tab the browser suspended just
+            // here wakes after an editor has taken the score, and writes
+            // nothing over what that editor read.
+            if (Date.now() - began > REPLACING_LASTS) return undefined
+            return taken(entry, id, kept, rev, seen)
+          }),
+      )
+    },
     standOn: (seen, rev, isSent) =>
       write(seen.id, (entry) => stoodOn(entry, seen, rev, isSent)),
     noteSending: (seen, sending) =>
@@ -120,7 +155,13 @@ function libraryWhile(
     async add(id, kept) {
       await write(id, (entry) => added(entry, id, kept))
     },
-    forget: forgetNoted,
+    async forget() {
+      // No score is known to be kept any longer, so nothing says that all
+      // are, and none keeps its mark.
+      say('asking')
+      await forgetNoted()
+      tellSynced()
+    },
   }
 }
 
@@ -174,13 +215,12 @@ async function syncOnce(stop: AbortController): Promise<void> {
     const goOn = goingOn(kept, stop)
     const place = placeWhile(placeOf(kept.address, kept, stopped), goOn)
     const library = libraryWhile(goOn, stopped)
-    const { since, store } = kept
-    const synced = await sync(place, library, kept.sealing, { since, store })
-    await changeKept(kept.address, {
-      since: synced.since,
-      store: synced.store,
-    })
-    await sayHow(synced)
+    const { address, sealing, since, store } = kept
+    const note: NoteReached = async (reached) => {
+      await goOn()
+      await changeKept(address, reached)
+    }
+    await sayHow(await sync(place, library, sealing, { since, store }, note))
   } catch (error) {
     // Stopped by leaving the place, or at the end of its turn: there is
     // nothing to say of it.

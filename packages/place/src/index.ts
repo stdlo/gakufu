@@ -21,6 +21,7 @@ export {
   type KeptScore,
   type Local,
   type LocalLibrary,
+  type NoteReached,
   type Reached,
   type Refusal,
   type Sending,

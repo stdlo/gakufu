@@ -25,7 +25,7 @@ import {
   type Held,
   type Place,
 } from './client.ts'
-import { MOST_CHANGES, type Change } from './contract.ts'
+import { MOST_CHANGES, type Changes } from './contract.ts'
 import { seal, SealError, unseal } from './sealing.ts'
 
 // A write to the place whose answer has not come: the revision it makes,
@@ -94,12 +94,14 @@ export type Refusal = 'tooLarge' | 'full'
 // and the id of its store, once it has been asked.
 export type Reached = { since: number; store: string | undefined }
 
+// Keeps how far a sync has come, to tell the next one where to go on and
+// whether the place's store is still the same one. A sync notes it as it
+// goes, so that one that is cut short is gone on with and not begun again.
+export type NoteReached = (
+  reached: Reached & { store: string },
+) => Promise<void>
+
 export type Synced = {
-  // The change number to ask the place from the next time.
-  since: number
-  // The id of the place's store, to tell the next time whether it is the
-  // same one.
-  store: string
   // How many scores were found changed on two devices, and kept as two.
   copies: number
   // How many of the place's changes wait for a score to be closed.
@@ -156,6 +158,7 @@ export async function sync(
   library: LocalLibrary,
   sealing: CryptoKey,
   reached: Reached,
+  note: NoteReached,
 ): Promise<Synced> {
   let copies = 0
   let refused: Refusal | undefined
@@ -299,63 +302,70 @@ export async function sync(
     return library.standOn(local, rev, true)
   }
 
-  // The store that answered, which is one store for the whole of a sync,
-  // and the number of its last change.
+  // The store that answered, which is one store for the whole of a sync.
   let store: string | undefined
-  let latest = 0
 
-  // Every change the place lists after change number `from`.
-  async function changesAfter(from: number): Promise<Change[]> {
-    const changes: Change[] = []
+  // The changes the place lists after change number `from`, as many as one
+  // answer holds.
+  async function listedAfter(from: number): Promise<Changes> {
+    const listed = await place.changes(from)
+    store ??= listed.store
+    if (listed.store !== store) throw new PlaceLies('Not one store')
     let last = from
-    for (;;) {
-      const page = await place.changes(last)
-      store ??= page.store
-      if (page.store !== store) throw new PlaceLies('Not one store')
-      latest = page.seq
-      for (const change of page.changes) {
-        // A list that does not go on would be asked for without end.
-        if (change.seq <= last) throw new PlaceLies('Not a list in order')
-        last = change.seq
-      }
-      changes.push(...page.changes)
-      if (page.changes.length < MOST_CHANGES) return changes
+    for (const change of listed.changes) {
+      // A list that does not go on would be asked for without end.
+      if (change.seq <= last) throw new PlaceLies('Not a list in order')
+      last = change.seq
     }
+    return listed
   }
 
-  let from = reached.since
-  let changes = await changesAfter(from)
+  // The number of the last change before which every change is met.
+  let since = reached.since
+  let listed = await listedAfter(since)
   if (store === undefined) throw new PlaceLies('The place named no store')
   const isAnother = reached.store !== undefined && store !== reached.store
-  if (isAnother || latest < from) {
+  if (isAnother || listed.seq < since) {
     // The store is not the one this library was in step with: it is
     // another, whatever it has been given since, or it has fewer changes
-    // than it had. Every score is met anew, as at a place just chosen.
+    // than it had. Every score is met anew, as at a place just chosen. The
+    // store is noted once that is so, and before any score is met: a sync
+    // cut short after this goes on with what it met, and one cut short
+    // before it forgets again, which does no harm.
     await library.forget()
-    from = 0
-    changes = await changesAfter(from)
+    since = 0
+    await note({ since, store })
+    listed = await listedAfter(since)
   }
 
   const locals = new Map((await library.list()).map((one) => [one.id, one]))
-  // The changes that are still to be met, by their numbers.
-  const unmet: number[] = []
+  let isMetSoFar = true
   let waiting = 0
-  for (const change of changes) {
-    const local = locals.get(change.id)
-    if (local?.rev === change.rev) continue
-    if (local && (await library.isOpen(change.id))) {
-      waiting += 1
-      unmet.push(change.seq)
-      continue
-    }
-    const isMet = await unlessWrong(change.id, async () => {
-      if (local?.rev !== undefined && change.rev < local.rev) {
-        throw new PlaceLies('The place went back to an earlier revision')
+  for (;;) {
+    for (const change of listed.changes) {
+      const local = locals.get(change.id)
+      // What is here as the place has it, and a deletion of a score that
+      // is not here, are met without asking.
+      let isMet = local ? local.rev === change.rev : change.deleted
+      if (!isMet && local && (await library.isOpen(change.id))) waiting += 1
+      else if (!isMet) {
+        isMet = await unlessWrong(change.id, async () => {
+          if (local?.rev !== undefined && change.rev < local.rev) {
+            throw new PlaceLies('The place went back to an earlier revision')
+          }
+          return meet(change.id, local)
+        })
+        // Noted as it is met, so that a sync cut short goes on from here.
+        if (isMet && isMetSoFar) await note({ since: change.seq, store })
       }
-      return meet(change.id, local)
-    })
-    if (!isMet) unmet.push(change.seq)
+      isMetSoFar &&= isMet
+      if (isMetSoFar) since = change.seq
+    }
+    const last = listed.changes.at(-1)
+    if (!last || listed.changes.length < MOST_CHANGES) break
+    listed = await listedAfter(last.seq)
   }
+  await note({ since, store })
 
   // What met another device's change in the first round is sent in the
   // second, on the revision it met.
@@ -369,11 +379,7 @@ export async function sync(
     if (refused) break
   }
 
-  const [firstUnmet] = unmet
-  const last = changes.at(-1)?.seq ?? from
   return {
-    since: firstUnmet === undefined ? last : firstUnmet - 1,
-    store,
     copies,
     waiting,
     wrong: [...wrong],

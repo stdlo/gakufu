@@ -131,39 +131,73 @@ export function openLock(id: string): string {
   return `gakufu-open-${id}`
 }
 
+// The longest a sync keeps a score's lock while it replaces the score, in
+// milliseconds, counted from before it asked for the lock. One that has
+// had it longer writes nothing to the score.
+export const REPLACING_LASTS = 2000
+
+// How long an editor waits for its score's lock before it takes it: longer
+// than a sync that is running keeps it. A sync that has kept it that long
+// is in a tab the browser has suspended.
+const GONE_AFTER = 5000
+
+// Holds a lock as the editors of every tab share it, and resolves with
+// what lets it go. It rejects once `waited` says the wait is over.
+function share(name: string, waited?: AbortSignal): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    navigator.locks
+      .request(
+        name,
+        { mode: 'shared', signal: waited },
+        () => new Promise<void>((letGo) => resolve(letGo)),
+      )
+      .catch(reject)
+  })
+}
+
+// Holds a score's lock for an editor. One that a suspended tab's sync has
+// kept is taken from it, and let go at once for the editors to share: a
+// lock can be taken only as one tab's alone.
+async function heldForEditor(name: string): Promise<() => void> {
+  const waited = new AbortController()
+  const timer = window.setTimeout(() => waited.abort(), GONE_AFTER)
+  try {
+    return await share(name, waited.signal)
+  } catch (error) {
+    if (!waited.signal.aborted) throw error
+    await navigator.locks.request(name, { steal: true }, async () => undefined)
+    return await heldForEditor(name)
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+// How many scores this page holds open: one, but for the moment in which
+// the next is opened while the last is still being stored.
+let heldOpen = 0
+
 // Says to every tab of this browser that a score is open in an editor,
 // which saves over what is stored: until it is let go, no tab's syncing
 // puts another device's change in its place. It resolves once that holds,
 // with what lets the score go, which lets the place's change to it in.
-export function holdOpen(id: string): Promise<() => void> {
+export async function holdOpen(id: string): Promise<() => void> {
   // A page served over plain HTTP has no locks, and can use no place.
-  if (!('locks' in navigator)) return Promise.resolve(() => undefined)
-  return new Promise((resolve) => {
-    void navigator.locks.request(
-      openLock(id),
-      { mode: 'shared' },
-      () =>
-        new Promise<void>((letGo) => {
-          isHoldingOpen = true
-          resolve(() => {
-            isHoldingOpen = false
-            letGo()
-            syncSoon()
-          })
-        }),
-    )
-  })
+  if (!('locks' in navigator)) return () => undefined
+  const letGo = await heldForEditor(openLock(id))
+  heldOpen += 1
+  return () => {
+    heldOpen -= 1
+    letGo()
+    syncSoon()
+  }
 }
-
-// Whether this page holds a score open.
-let isHoldingOpen = false
 
 // A page the browser kept while it was left, and shows again as it was,
 // may no longer hold its open score, which a sync may have replaced
 // meanwhile. It is loaded again, so that the score is read afresh and held
 // anew before any edit.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted && isHoldingOpen) location.reload()
+  if (event.persisted && heldOpen > 0) location.reload()
 })
 
 // Starts syncing where a place is chosen. A place that can't be reached, or

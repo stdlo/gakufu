@@ -16,6 +16,7 @@ import {
   unseal,
   type Identity,
   type LocalLibrary,
+  type NoteReached,
   type Place,
   type Reached,
   type Synced,
@@ -103,13 +104,14 @@ function device(
       await library.forget()
       reached = { since: 0, store: undefined }
     },
-    // Syncs, and resolves with what the sync did, but for the id of the
-    // place's store, which no two places share.
-    async sync(): Promise<Omit<Synced, 'store'>> {
-      const synced = await sync(place, library, identity.sealing, reached)
-      const { store, ...did } = synced
-      reached = { since: synced.since, store }
-      return did
+    // Syncs, and resolves with what the sync did and the change number it
+    // came to.
+    async sync(): Promise<Synced & { since: number }> {
+      const note: NoteReached = async (now) => {
+        reached = now
+      }
+      const did = await sync(place, library, identity.sealing, reached, note)
+      return { since: reached.since, ...did }
     },
     // Each score's title and the revision it stands on, in order, with a
     // star on one the place is still to be told of.
@@ -511,6 +513,90 @@ test('a store that was lost, made again, and filled by another device is met ane
   const there = placeOf(address, identity)
   assert.equal(await held(identity, 'only', there), 'Only on the phone @1')
   assert.equal(await held(identity, 'a', there), 'Aria in A @4')
+})
+
+// A place that is whichever `address` gives, and is reached only as many
+// times as `turn.left` says, as by a sync whose turn then ends. `asked` is
+// what it was asked: the change number a list was asked from, or the id of
+// a score that was read or written.
+function placeInTurns(identity: Identity, address: () => string) {
+  const honest = placeAt(identity, address)
+  const turn = { left: 0 }
+  const asked: (number | string)[] = []
+  function inTurn<T>(what: number | string, ask: () => Promise<T>): Promise<T> {
+    if (turn.left === 0) throw new PlaceError('The turn is over')
+    turn.left -= 1
+    asked.push(what)
+    return ask()
+  }
+  const place: Place = {
+    changes: async (since) => inTurn(since, () => honest.changes(since)),
+    read: async (id) => inTurn(id, () => honest.read(id)),
+    write: async (id, ...sent) => inTurn(id, () => honest.write(id, ...sent)),
+  }
+  return { place, turn, asked }
+}
+
+test('a sync cut short at a store made again goes on from where it came to: each score is sent once, and the store is met anew once', async (t) => {
+  const identity = await identityOf(newSecret())
+  let address = running.address
+  const { place, turn, asked } = placeInTurns(identity, () => address)
+  const phone = device(identity, place)
+  for (const title of ['Aria', 'Bourrée', 'Courante', 'Double', 'Écossaise']) {
+    phone.save(score(title[0]?.toLowerCase() ?? '', title))
+  }
+  turn.left = 6
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+
+  address = await anotherPlace(t)
+  asked.length = 0
+  turn.left = 4
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(asked, [0, 0, 'a', 'b'])
+  assert.deepEqual(phone.scores(), [
+    'Aria @1',
+    'Bourrée @1',
+    'Courante @undefined',
+    'Double @undefined',
+    'Écossaise @undefined',
+  ])
+
+  // The score whose write the place never had is asked for and then sent,
+  // after the others.
+  asked.length = 0
+  turn.left = 5
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 2 })
+  assert.deepEqual(asked, [0, 'c', 'd', 'é', 'c'])
+  const there = placeOf(address, identity)
+  assert.equal(await held(identity, 'a', there), 'Aria @1')
+  assert.equal(await held(identity, 'é', there), 'Écossaise @1')
+})
+
+test('a new device passes over the deletions of scores it never had without asking, and a sync cut short while taking scores goes on after the last it took', async () => {
+  const identity = await identityOf(newSecret())
+  const desk = device(identity)
+  for (const id of ['x', 'y', 'z']) desk.save(score(id, `Deleted ${id}`))
+  await desk.sync()
+  for (const id of ['x', 'y', 'z']) desk.delete(id)
+  await desk.sync()
+  for (const title of ['Aria', 'Bourrée', 'Courante']) {
+    desk.save(score(title[0]?.toLowerCase() ?? '', title))
+  }
+  await desk.sync()
+
+  const { place, turn, asked } = placeInTurns(identity, () => running.address)
+  const phone = device(identity, place)
+  turn.left = 3
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(asked, [0, 'a', 'b'])
+  assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée @1'])
+
+  asked.length = 0
+  turn.left = 2
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 9 })
+  assert.deepEqual(asked, [8, 'c'])
+  assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée @1', 'Courante @1'])
+  assert.deepEqual(phone.deleted(), [])
 })
 
 test('a place that went back to an older state of the library takes no score back with it: what it has of one becomes a second score', async (t) => {

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Score } from '@gakufu/core'
+import { odeToJoy, type Score } from '@gakufu/core'
 import { chromiumOnly, launch } from '@gakufu/test-browser'
 import type { Browser, BrowserContext, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
@@ -774,6 +774,198 @@ test('a score left for another page and come back to is held open again, and a p
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await isAsKept(), false)
   assert.equal(await holdsOpen(), true)
+})
+
+// Stores as many scores as `count` in a device's library, each the same
+// music under a title and an id of its own.
+async function storeScores(page: Page, count: number): Promise<void> {
+  await page.evaluate(
+    ([music, count]) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const write = request.result.transaction('scores', 'readwrite')
+          const scores = write.objectStore('scores')
+          for (let number = 1; number <= count; number += 1) {
+            const id = `study-${number}`
+            const title = `Study ${number}`
+            const score = { ...music, id, title }
+            scores.put({ id, title, updated: Date.now(), score })
+          }
+          write.oncomplete = () => resolve()
+          write.onabort = () => reject(write.error)
+        }
+      }),
+    [odeToJoy(), count] as const,
+  )
+}
+
+test('a library that takes more than one turn to send is sent turn by turn to a store made again: each score once, and nothing says kept until every score is', async (t) => {
+  const desk = await device()
+  await storeScores(desk, 150)
+  await startKeeping(desk)
+  await notedCount(desk, 150, 1)
+
+  // The place's address now answers from a store made again, and each
+  // request costs the device's clock a second, so that a turn of two
+  // minutes ends before 150 scores are sent.
+  const madeAgain = await startOnNode({ PLACE_ADDRESS: place.address })
+  t.after(() => madeAgain.stop())
+  await desk.clock.install()
+  // What the foot of the library says of the place.
+  const said = (words: string) =>
+    desk.locator('p.at-risk[role="status"]').filter({ hasText: words })
+  const asked: string[] = []
+  const sent: string[] = []
+  let saidKeptWhileSending = 0
+  const isOfLibrary = ({ origin, pathname }: URL) =>
+    origin === place.address && pathname.startsWith('/v1/library')
+  await desk.route(isOfLibrary, async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const [, id] = /^\/v1\/library\/(.+)$/.exec(pathname) ?? []
+    const kind = id === undefined ? 'list' : 'scores'
+    if (asked.at(-1) !== kind) asked.push(kind)
+    if (request.method() === 'PUT' && id !== undefined) {
+      sent.push(id)
+      saidKeptWhileSending += await said('Kept at the place.').count()
+    }
+    await desk.clock.fastForward(1000)
+    await route.continue({
+      url: request.url().replace(place.address, madeAgain.address),
+    })
+  })
+  await desk.evaluate(() => window.dispatchEvent(new Event('online')))
+  await said('Asking the place.').waitFor()
+  await said('Kept at the place.').waitFor({ timeout: 120_000 })
+
+  // Two turns, each of which asked what changed and then sent scores.
+  assert.deepEqual(asked, ['list', 'scores', 'list', 'scores'])
+  assert.equal(sent.length, 150)
+  assert.equal(new Set(sent).size, 150)
+  assert.equal(saidKeptWhileSending, 0)
+  await notedCount(desk, 150, 1)
+})
+
+test('a score opened straight from another is still held once the first is let go, so the page shown again as the browser kept it is loaded anew', async () => {
+  const page = await device()
+  await makeScore(page, 'Aria')
+  const aria = await page.evaluate(() => location.hash)
+  await toLibrary(page)
+  await makeScore(page, 'Bourrée')
+  // The first score's last save is still being stored when the next is
+  // held.
+  await page.keyboard.press('n')
+  await page.keyboard.press('c')
+  await page.evaluate((hash) => {
+    location.hash = hash
+  }, aria)
+  await page.getByRole('heading', { name: 'Aria', level: 1 }).waitFor()
+  await page.waitForFunction(async () => {
+    const { held = [] } = await navigator.locks.query()
+    return (
+      held.filter(({ name }) => name?.startsWith('gakufu-open-')).length === 1
+    )
+  })
+
+  const loaded = page.waitForEvent('load')
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  )
+  await loaded
+  await page.getByRole('heading', { name: 'Aria', level: 1 }).waitFor()
+})
+
+// Suspends a tab, as the browser does, at the moment its sync has a
+// score's lock to replace the score: the second time it has that lock,
+// after the first, which only asks whether the score is open. The page's
+// root says when it is there. It hears nothing more until the window is
+// told to wake, and then of the lock it was given before it hears what
+// became of that lock.
+async function suspendWhileReplacing(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const request = navigator.locks.request.bind(navigator.locks)
+    const woken = new Promise<void>((wake) => {
+      window.addEventListener('wake', () => wake(), { once: true })
+    })
+    let times = 0
+    Object.defineProperty(navigator.locks, 'request', {
+      value(
+        name: string,
+        options: LockOptions,
+        callback: (lock: Lock | null) => unknown,
+      ) {
+        const isAScore = name.startsWith('gakufu-open-')
+        if (isAScore) times += 1
+        if (!isAScore || times !== 2) return request(name, options, callback)
+        const begun = Promise.withResolvers<void>()
+        const asked = request(name, options, async (lock) => {
+          document.documentElement.dataset.suspended = 'yes'
+          await woken
+          begun.resolve()
+          return callback(lock)
+        })
+        asked.catch(() => undefined)
+        return begun.promise.then(() => asked)
+      },
+    })
+  })
+}
+
+test('a score that a suspended tab’s sync has kept to replace opens all the same, and that sync replaces nothing when it wakes: the next edit and another device’s become two scores', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+  const second = await desk.context().newPage()
+  await second.goto(app)
+  await kept(second, 'Aria')
+
+  // The phone changes the score, and the desk's first tab is suspended as
+  // it takes the change.
+  await openScore(phone, 'Aria')
+  await writeFirstNote(phone, 'g')
+  await kept(phone, 'Aria')
+  await desk.clock.install()
+  await suspendWhileReplacing(desk)
+  await desk.evaluate(() => window.dispatchEvent(new Event('online')))
+  await desk.waitForFunction(
+    () => document.documentElement.dataset.suspended === 'yes',
+  )
+
+  // The second tab waits for the score, and then takes it.
+  await second.clock.install()
+  await second.getByRole('link', { name: /^Aria/ }).click()
+  await second.waitForFunction(async () => {
+    const { pending = [] } = await navigator.locks.query()
+    return pending.some(({ name }) => name?.startsWith('gakufu-open-'))
+  })
+  await second.clock.fastForward(5000)
+  await second.locator('.systems svg').first().waitFor()
+
+  // The first tab wakes later than a sync keeps a score, and its turn ends
+  // with the score as the second tab read it.
+  await desk.clock.fastForward(3000)
+  await desk.evaluate(() => window.dispatchEvent(new Event('wake')))
+  await desk.waitForFunction(async () => {
+    const { held = [] } = await navigator.locks.query()
+    return held.every(({ name }) => name !== 'gakufu-place')
+  })
+  assert.equal(await firstNote(second, 'Aria'), 'C6')
+
+  await writeFirstNote(second, 'a')
+  await kept(second, 'Aria')
+  await kept(second, 'Aria \\(from another device\\)')
+  assert.equal(await firstNote(second, 'Aria'), 'A5')
+  assert.equal(await firstNote(second, 'Aria (from another device)'), 'G5')
 })
 
 // Gives a page a passkey authenticator of Chromium's own, for a test.
