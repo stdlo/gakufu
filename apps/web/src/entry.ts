@@ -40,7 +40,6 @@ import {
 } from '@gakufu/core'
 import { commit, refuse, sameEvent, single, type Editor } from './editor.ts'
 import { isStacking } from './modes.ts'
-import { atCursor } from './selection.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 
@@ -194,6 +193,13 @@ export function typePitch(editor: Editor, midi: number): Editor {
     : addToEvent(editor, onto, pitch)
 }
 
+// The editor with the cursor at a place and what is there selected, so that
+// undoing what is written there leaves both together.
+function goneTo(editor: Editor, cursor: Cursor): Editor {
+  const there = eventAtCursor(editor.score, cursor)
+  return { ...editor, cursor, selection: single(there) }
+}
+
 // Places a note where a staff was clicked, or while stacking, puts it into
 // the note or chord there.
 export function placeNote(
@@ -203,10 +209,9 @@ export function placeNote(
 ): Editor {
   const key = measureMetaAt(editor.score, at.measure).key
   const pitch = pitchAtStaffLine(clefAt(editor.score, at), staffLine, key)
-  const there = eventAtCursor(editor.score, at)
-  const onto = there && stackedOn({ ...editor, selection: single(there) })
-  if (onto) return addToEvent(atCursor(editor, onto), onto, pitch)
-  return writePitch({ ...editor, cursor: at }, pitch)
+  const there = goneTo(editor, at)
+  const onto = stackedOn(there)
+  return onto ? addToEvent(there, onto, pitch) : writePitch(there, pitch)
 }
 
 // Writes notes as one event where the selection or the cursor is,
@@ -234,10 +239,10 @@ export function insertNotes(
     staffMeasureAt(score, there).voices[there.voice] ?? { events: [] },
   )
   const tick = starts.findLast((start) => start <= there.tick) ?? 0
-  return write(
-    { ...editor, cursor: { ...there, tick } },
-    { duration: editor.duration, notes: notes.map((note) => ({ ...note })) },
-  )
+  return write(goneTo(editor, { ...there, tick }), {
+    duration: editor.duration,
+    notes: notes.map((note) => ({ ...note })),
+  })
 }
 
 // Puts a note picked on a guitar's neck into the score. In Notes mode

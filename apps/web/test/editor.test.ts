@@ -170,6 +170,16 @@ test('a typed letter takes the sharp its key signature gives it', () => {
   ])
 })
 
+test('after a note placed by a click is undone, the next is written where it was, stacked or not', () => {
+  const start = keyed(blank(), 'n', 'g', 'a')
+  const place = { part: 0, staff: 0, measure: 1, voice: 0, tick: 0 }
+  const undone = undo(placeNote(start, place, 4))
+  assert.deepEqual(undone.selection?.head, eventOf(1, 0))
+  const editor = type(toggleStacking(undone), 'C')
+  assert.deepEqual(written(editor.score, 0), written(start.score, 0))
+  assert.equal(written(editor.score, 1)[0], 'C5:quarter')
+})
+
 test('Notes begun on a note keeps its length, so a pitch put right changes no other note', () => {
   const wrong = keyed(blank(), 'n', 'g', 'a', 'b', 'c', '7', 'g', 'Escape')
   const editor = keyed(select(wrong, eventOf(0, 1)), 'n', 'f')
