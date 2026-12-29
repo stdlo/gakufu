@@ -1,7 +1,18 @@
-import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
+import {
+  isScoreLink,
+  LinkError,
+  measureNumbers,
+  type ImportReport,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { autosave } from './autosave.ts'
-import { loadScore, type Named } from './db.ts'
+import {
+  loadReport,
+  loadScore,
+  saveReport,
+  type KeptReport,
+  type Named,
+} from './db.ts'
 import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
@@ -20,11 +31,20 @@ function scoreAddress(): string | undefined {
 }
 
 // The score that is open, and for one from a link what the library has that
-// is like it.
+// is like it. A score of the library that was imported has the import's report.
 type Opened = {
   address: string
   id: string
+  report?: KeptReport
   linked?: { alreadyThere: Named | undefined }
+}
+
+// Keeps what an import left out or changed with the score it made.
+async function keepReport(id: string, report: ImportReport): Promise<void> {
+  const stored = await loadScore(id)
+  if (!stored || report.items.length === 0) return
+  const numbers = measureNumbers(stored.score.measures)
+  await saveReport({ ...report, id, numbers })
 }
 
 export function App() {
@@ -32,7 +52,8 @@ export function App() {
   const [opened, setOpened] = useState<Opened>()
   // Why the last score was not opened, which the library says.
   const [refusal, setRefusal] = useState<string>()
-  // What the last import dropped or changed, shown once on its score.
+  // What the last import dropped or changed, shown in a bar over its score
+  // until that is closed.
   const [imported, setImported] = useState<{
     id: string
     report: ImportReport
@@ -56,11 +77,11 @@ export function App() {
         location.hash = '#/'
         return
       }
-      await openSource(id)
+      const [report] = await Promise.all([loadReport(id), openSource(id)])
       if (cancelled) return
       openEditor(openScore(stored.score))
       stopSaving = autosave()
-      show({ address: from, id })
+      show({ address: from, id, ...(report && { report }) })
     }
 
     // A score from a link has no pages, and nothing of it is saved.
@@ -95,14 +116,18 @@ export function App() {
     }
   }, [address])
 
+  // A score whose report can't be stored is opened all the same.
+  async function openImported(id: string, report: ImportReport) {
+    setImported({ id, report })
+    await keepReport(id, report).catch(() => undefined)
+    location.hash = `#/score/${encodeURIComponent(id)}`
+  }
+
   if (!address) {
     return (
       <Library
         refusal={refusal}
-        onImported={(scoreId, report) => {
-          setImported({ id: scoreId, report })
-          location.hash = `#/score/${encodeURIComponent(scoreId)}`
-        }}
+        onImported={(id, report) => void openImported(id, report)}
       />
     )
   }
@@ -111,6 +136,7 @@ export function App() {
     <EditorScreen
       linked={opened.linked}
       report={imported?.id === opened.id ? imported.report : undefined}
+      keptReport={opened.report}
       onReportClosed={() => setImported(undefined)}
     />
   )

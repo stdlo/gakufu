@@ -1,28 +1,8 @@
 import type { ImportReport } from '@gakufu/core'
 import { HelpAt } from './HelpAt.tsx'
-import { measureList } from './measures.ts'
+import { ImportedItems } from './ImportedItems.tsx'
 
 type Item = ImportReport['items'][number]
-
-const OUTCOMES: { outcome: Item['outcome']; heading: string }[] = [
-  { outcome: 'dropped', heading: 'Left out' },
-  { outcome: 'changed', heading: 'Changed' },
-  { outcome: 'tidied', heading: 'Tidied' },
-]
-
-// Where to look for it: every measure of what was tidied, nothing for one
-// other thing at the start, where the whole score's are, and how many there
-// are when there are more.
-function whereOf(item: Item, numbers: number[]): string {
-  const { count, firstMeasure, measures } = item
-  if (measures) return `, in ${measureList(measures, numbers)}`
-  if (count === 1 && firstMeasure === 0) return ''
-  const number = numbers[firstMeasure]
-  const measure = number === 0 ? 'the pickup measure' : `measure ${number}`
-  return count === 1
-    ? `, in ${measure}`
-    : `, ${count} times, first in ${measure}`
-}
 
 // What came of an import, in a bar over the score: the way in to what it
 // left to check, what it added as a guess, in plain sight, and under a line
@@ -52,23 +32,7 @@ export function ImportedChanges(props: {
               {items.length === 1 ? '1 thing' : `${items.length} things`} left
               out or changed.
             </summary>
-            {OUTCOMES.map(({ outcome, heading }) => {
-              const these = items.filter((item) => item.outcome === outcome)
-              if (these.length === 0) return null
-              return (
-                <section key={outcome}>
-                  <h2>{heading}</h2>
-                  <ul>
-                    {these.map((item) => (
-                      <li key={item.what}>
-                        {item.what}
-                        {whereOf(item, props.numbers)}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )
-            })}
+            <ImportedItems items={items} numbers={props.numbers} />
           </details>
         )}
       </div>

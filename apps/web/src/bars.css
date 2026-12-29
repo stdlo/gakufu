@@ -488,7 +488,7 @@
   margin: var(--space-6) 0;
 }
 
-.report summary {
+:is(.report, .imported) summary {
   min-height: var(--control);
   align-content: center;
 }
@@ -521,7 +521,7 @@
   gap: var(--space-8);
 }
 
-.report ul {
+:is(.report, .imported) ul {
   margin: var(--space-4) 0 var(--space-12);
   padding-left: var(--space-24);
 }

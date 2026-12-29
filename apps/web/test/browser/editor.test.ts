@@ -223,6 +223,36 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
+test('what an import left out is read again under the list of what to check, once its bar is closed and the page reloaded', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'turns.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(voicesTakingTurns(3)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const bar = page.getByLabel('Import report')
+  await bar.getByRole('button', { name: 'Close' }).click()
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await bar.count(), 0)
+  await page.keyboard.press('!')
+  const list = page.getByLabel('To check', { exact: true })
+  await list.getByText('Import report').click()
+  const tidied = list.getByText(
+    'Voices that take turns, now one voice, in measures 1 to 3',
+  )
+  assert.equal(await tidied.isVisible(), true)
+
+  // A score that no import made has no such line.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('!')
+  await list.waitFor()
+  assert.equal(await list.getByText('Import report').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a measure that is too short is said on the status line', async () => {
   const { page, errors } = await openApp()
   // The first measure of a score of whole ones, made short, in a copy: the
@@ -2579,9 +2609,17 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' Lord')
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')
+
+  await page.keyboard.press('e')
+  await openVersesAsText(page)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' God')
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('searchbox').waitFor()
-  assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')
+  assert.equal(await wordsSaved(page), 'Ho- ly Lord | God . . | . . . | .')
   assert.deepEqual(errors, [])
 })
 
@@ -6959,6 +6997,6 @@ test('a score read from pages before its measures to check were kept in it has t
         }
       }),
   )
-  assert.deepEqual(stores, ['scores', 'sources'])
+  assert.deepEqual(stores, ['reports', 'scores', 'sources'])
   assert.deepEqual(errors, [])
 })

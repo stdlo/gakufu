@@ -6,8 +6,10 @@ import {
   tagClass,
   TAGS,
 } from './checking.ts'
+import type { KeptReport } from './db.ts'
 import { VIEW_ONLY, type Editor } from './editor.ts'
 import { HelpAt } from './HelpAt.tsx'
+import { ImportedItems } from './ImportedItems.tsx'
 import { commandById } from './lookup.ts'
 import { inWords } from './pointer.ts'
 import { useEditor } from './store.ts'
@@ -38,8 +40,11 @@ export function ToCheckCount(props: { run: Run; pressed: boolean }) {
 
 // Everything in the score that may be wrong, beside the score, in the order
 // of the music. A press on a line goes to its measure, and the line being
-// checked has under it what can be done about it.
+// checked has under it what can be done about it. What an import left out or
+// changed is folded under the list, since nothing there is left to do.
 export function ToCheckPanel(props: {
+  // What came of the score's import, for one that was imported.
+  report: KeptReport | undefined
   onGo: (check: Check) => void
   // Changes the score by a button for what can be done.
   onFix: (fix: (editor: Editor) => Editor) => void
@@ -100,6 +105,15 @@ export function ToCheckPanel(props: {
             </li>
           ))}
         </ol>
+      )}
+      {props.report && (
+        <details className="imported">
+          <summary>Import report</summary>
+          <ImportedItems
+            items={props.report.items}
+            numbers={props.report.numbers}
+          />
+        </details>
       )}
     </aside>
   )

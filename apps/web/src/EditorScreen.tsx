@@ -4,7 +4,7 @@ import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { Help } from './Help.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
-import type { Named } from './db.ts'
+import type { KeptReport, Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -149,6 +149,8 @@ export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
   linked: { alreadyThere: Named | undefined } | undefined
   report: ImportReport | undefined
+  // What was kept of the import with the score.
+  keptReport: KeptReport | undefined
   onReportClosed: () => void
 }) {
   const id = useEditor((editor) => editor.score.id)
@@ -392,6 +394,7 @@ export function EditorScreen(props: {
         {sidePanel === 'fingering' && <SidePanel />}
         {sidePanel === 'checks' && (
           <ToCheckPanel
+            report={props.keptReport}
             onGo={goTo}
             onFix={keepingTyped}
             onClose={() => setSidePanel(undefined)}

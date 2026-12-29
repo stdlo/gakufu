@@ -303,6 +303,18 @@
   margin-right: auto;
 }
 
+/* What came of the import, which is only to know. */
+.check-list .imported {
+  margin-top: var(--space-12);
+  border-top: 1px solid var(--edge);
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.check-list .imported h2 {
+  font-size: inherit;
+}
+
 /* Why the buttons are dimmed. */
 .check-list .said {
   color: var(--soft);
@@ -314,7 +326,7 @@
   list-style: none;
 }
 
-.check-list li {
+.check-list ol > li {
   border-top: 1px solid var(--edge);
 }
 

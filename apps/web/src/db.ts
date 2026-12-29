@@ -1,7 +1,7 @@
 // The library: every score, kept in the browser's IndexedDB, and for a
 // score recognized from pages, those pages.
 
-import type { Score } from '@gakufu/core'
+import type { ImportReport, Score } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
 import { withUnsureOfPages } from './pages.ts'
@@ -23,13 +23,18 @@ const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 // The pages a score was recognized from, under the score's id.
 export type Source = { id: string; pages: Blob[]; layout: Layout }
 
+// What an import left out of a score or changed in it, under the score's id,
+// with the number each measure had then, since measures may be added to the
+// score or taken out of it later.
+export type KeptReport = ImportReport & { id: string; numbers: number[] }
+
 // A page as it is stored: its bytes, and what kind of picture they are.
 // Safari stores no Blob for a private window, and bytes it does.
 type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-const STORES = ['scores', 'sources'] as const
+const STORES = ['scores', 'sources', 'reports'] as const
 type StoreName = (typeof STORES)[number]
 
 // Where, before the measures to check were marked in the score itself, the
@@ -326,6 +331,16 @@ export async function saveSource(source: Source): Promise<void> {
 
 export async function deleteSource(id: string): Promise<void> {
   await run('sources', 'readwrite', (store) => store.delete(id))
+}
+
+export function loadReport(id: string): Promise<KeptReport | undefined> {
+  return run<KeptReport | undefined>('reports', 'readonly', (store) =>
+    store.get(id),
+  )
+}
+
+export async function saveReport(report: KeptReport): Promise<void> {
+  await run('reports', 'readwrite', (store) => store.put(report))
 }
 
 // An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is

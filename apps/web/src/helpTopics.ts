@@ -134,7 +134,7 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'F8 goes to the next, Shift+F8 to the one before, and ! shows or hides the list.',
       'While editing, Enter passes the one you are at as right and goes to the next. Undo takes that back.',
       'One you passed is asked again only if its measure changes.',
-      'What an import left out or changed for good is in the bar over the score, until you close it.',
+      'What an import left out or changed for good is in the bar over the score, and stays under the list.',
     ],
   },
 }

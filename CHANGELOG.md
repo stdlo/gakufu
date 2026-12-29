@@ -141,6 +141,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - Everything that may be wrong in a score is in one list, "To check", opened by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
 - Each mark on the page for something to check is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
+- What an import left out or changed is kept with the score, and is read again under the list of what to check.
 - Notes a recorder or a guitar cannot play, and a jump that cannot be followed, are listed to check with the rest.
 - `F8` and `Shift+F8` are "Next to check" and "Previous to check", `Enter` passes the one the selection is in as right, and `!` shows or hides the list.
 - A measure read from a PDF that the engine was unsure of is no longer unsure once its notes are changed, and passing it as right is a step for Undo.
