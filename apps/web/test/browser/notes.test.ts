@@ -1871,11 +1871,8 @@ test('the music made larger, and smaller again, leaves every line as the score o
 })
 
 // Marks past pitch and length, each put at a note of the first line and
-// taken off again by what is typed, with the lines it changes. The rows
-// over and under a line make room for its marks, and a line is drawn from
-// the last measure before it too: so a small note at the end of the first
-// line has a natural drawn on the second, and a glissando there comes in
-// on it.
+// taken off again by what is typed, with the lines it changes: its own, and
+// for a glissando at the end of the line the next, which it comes in on.
 const MARKS: {
   name: string
   on: string[]
@@ -1891,11 +1888,11 @@ const MARKS: {
     changes: [0],
   },
   {
-    name: 'a small note raised at the end of a line',
+    name: 'a small note with an accidental at the end of a line',
     on: ['grace c#'],
     off: 'grace',
     at: 'last',
-    changes: [0, 1],
+    changes: [0],
   },
   {
     name: 'a trill with its line and its accidental',
@@ -1971,7 +1968,7 @@ const MARKS: {
   },
   {
     name: 'words over the staff that run past their note',
-    on: ['text poco a poco'],
+    on: ['text dolce'],
     off: 'text',
     at: 'last',
     changes: [0],
@@ -1992,36 +1989,45 @@ const MARKS: {
   },
 ]
 
+// Opens a score of three lines of four measures of chords, wide enough that
+// the room a mark takes moves no measure to the next line.
+async function openThreeLines(page: Page, title: string): Promise<void> {
+  await openQuarters(page, quarters(title, 12, ['C', 'E']))
+  await page.setViewportSize({ width: 820, height: 1000 })
+  await laidOut(page)
+  assert.equal(await page.locator('.systems .system').count(), 3)
+}
+
+// Selects the first chord of the open score, to be edited, or the last one
+// on its first line, after which that line has the left hand's rest.
+async function selectOnFirstLine(
+  page: Page,
+  at: 'inside' | 'last',
+): Promise<void> {
+  await page.keyboard.press('e')
+  const heads = page.locator('.systems .system').first().locator('.vf-notehead')
+  const index = at === 'last' ? (await heads.count()) - 2 : 1
+  await heads.nth(index).click({ force: true })
+}
+
+// The lines that show something else than they did, by their numbers.
+function changedLines(before: string[], after: string[]): number[] {
+  return after.flatMap((line, index) => (line === before[index] ? [] : [index]))
+}
+
 for (const { name, on, off, at, changes } of MARKS) {
   test(`${name} put on a drawn score, and taken off, changes the lines it is drawn on and no other, and leaves every line as the score opened anew shows it`, async () => {
     const { page, errors } = await openApp()
-    await openQuarters(page, quarters('Marks', 12, ['C', 'E']))
-    // Wider than four measures need, so a mark's own room moves none to the
-    // next line.
-    await page.setViewportSize({ width: 860, height: 1000 })
-    await laidOut(page)
-    const lines = page.locator('.systems .system')
-    assert.equal(await lines.count(), 3)
+    await openThreeLines(page, 'Marks')
     const opened = await drawings(page)
-    // The right hand's last chord on the first line, whose measures of the
-    // left hand each have a rest after them, or the second one on it.
-    const select = async () => {
-      await page.keyboard.press('e')
-      const heads = lines.first().locator('.vf-notehead')
-      const index = at === 'last' ? (await heads.count()) - 2 : 1
-      await heads.nth(index).click({ force: true })
-    }
 
-    await select()
+    await selectOnFirstLine(page, at)
     for (const line of on) await typeLine(page, line)
     const marked = await drawings(page)
-    const changed = marked.flatMap((line, index) =>
-      line === opened[index] ? [] : [index],
-    )
-    assert.deepEqual(changed, changes)
+    assert.deepEqual(changedLines(opened, marked), changes)
     assert.deepEqual(await drawnAnew(page, 'Marks'), marked)
 
-    await select()
+    await selectOnFirstLine(page, at)
     await typeLine(page, off)
     assert.deepEqual(await drawings(page), opened)
     await page.keyboard.press('u')
@@ -2029,3 +2035,22 @@ for (const { name, on, off, at, changes } of MARKS) {
     assert.deepEqual(errors, [])
   })
 }
+
+test('a small note lowered at the end of a line has the same note natural on the next, and taken off has it plain again, and leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openThreeLines(page, 'Natural')
+  // The last chord of the line leaves E, which the next line starts with.
+  await selectOnFirstLine(page, 'last')
+  await page.keyboard.press('ArrowDown')
+  const plain = await drawings(page)
+
+  await typeLine(page, 'grace eb')
+  const lowered = await drawings(page)
+  assert.deepEqual(changedLines(plain, lowered), [0, 1])
+  assert.deepEqual(await drawnAnew(page, 'Natural'), lowered)
+
+  await selectOnFirstLine(page, 'last')
+  await typeLine(page, 'grace')
+  assert.deepEqual(await drawings(page), plain)
+  assert.deepEqual(errors, [])
+})
