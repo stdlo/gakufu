@@ -20,9 +20,7 @@ import { SharedNote } from './SharedNote.tsx'
 import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 
 const GONE = 'It is no longer in the library.'
-const UNREAD =
-  'The browser could not read it from its storage. Reload the page, then ' +
-  'try again.'
+const UNREAD = 'It couldn’t be read from storage. Reload the page.'
 
 function withInstrument(score: Score, instrument: Instrument): Score {
   const changed = setInstrument(score, 0, instrument)

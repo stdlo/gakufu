@@ -73,18 +73,14 @@ export function App() {
       const editing = await fetched
       if (!editing) {
         refuse(
-          `“${title}” was not opened: the editor could not be fetched. ` +
-            'Check the network, or reload the page, then open it again.',
+          `The editor didn’t load. Check the network, then open “${title}”.`,
         )
         return
       }
       try {
         await start(editing)
       } catch {
-        refuse(
-          `“${title}” was not opened: the page could not make it ready. ` +
-            'Reload the page, then open it again.',
-        )
+        refuse(`“${title}” didn’t open. Reload the page, then open it again.`)
         return
       }
       if (closing.signal.aborted) return
@@ -96,10 +92,7 @@ export function App() {
       const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
       const stored = await loadScore(id).catch(() => 'unread' as const)
       if (stored === 'unread') {
-        refuse(
-          'The score was not opened: the browser could not read it from ' +
-            'its storage. Reload the page, then open it again.',
-        )
+        refuse('The score couldn’t be read from storage. Reload the page.')
         return
       }
       if (!stored) {

@@ -26,8 +26,7 @@ export async function loadReaders(): Promise<typeof import('./readers.ts')> {
     return await import('./readers.ts')
   } catch {
     throw new Error(
-      'What reads files could not be fetched. Check the network, or reload ' +
-        'the page, then open it again.',
+      'What reads files didn’t load. Check the network, then open it.',
     )
   }
 }
@@ -42,8 +41,7 @@ export async function loadChordShapes(): Promise<
     return (await import('@gakufu/theory/strumShapes')).chordShapes
   } catch {
     throw new Error(
-      'The chord shapes could not be fetched. Check the network, or reload ' +
-        'the page, then try again.',
+      'The chord shapes didn’t load. Check the network, then try again.',
     )
   }
 }

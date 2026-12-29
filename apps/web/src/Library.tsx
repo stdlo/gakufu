@@ -50,7 +50,7 @@ const Help = lazy(() =>
     ({ Help }) => ({ default: Help }),
     () => ({
       default: () => (
-        <HelpWaiting words="Help could not be fetched. Check the network, then reload the page." />
+        <HelpWaiting words="Help didn’t load. Check the network, then reload the page." />
       ),
     }),
   ),
