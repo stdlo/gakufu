@@ -165,6 +165,9 @@
   .status {
     flex-wrap: wrap;
     gap: 0 var(--space-12);
+    /* Help's button and the thickest rule that a look has over the line, so
+       that the line is as high in every look. */
+    min-height: calc(var(--control) + 3px);
     white-space: normal;
   }
 

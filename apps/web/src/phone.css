@@ -127,7 +127,8 @@
     min-height: var(--control);
   }
 
-  .menu > button {
+  .menu > button,
+  .asked > button {
     min-width: var(--control);
   }
 

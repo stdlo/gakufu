@@ -11,8 +11,8 @@
 }
 
 /* A popover stands under the button that opens it, or over one at the foot of
-   the page, which `Popover` says the place of, and stays on the screen. Its heading and Close stay in sight
-   while what is under them scrolls. */
+   the page, which `Popover` says the place of, and stays on the screen. Its
+   heading and Close stay in sight while what is under them scrolls. */
 .popover {
   --popover-width: min(380px, 100% - 16px);
   position: fixed;
@@ -32,8 +32,8 @@
 
 .popover[data-over] {
   top: auto;
-  bottom: calc(100dvh - var(--opener-top) + 4px);
-  max-height: calc(var(--opener-top) - 12px);
+  bottom: calc(100dvh - var(--opener-top, 100dvh) + 4px);
+  max-height: calc(var(--opener-top, 100dvh) - 12px);
 }
 
 .popover:popover-open {
