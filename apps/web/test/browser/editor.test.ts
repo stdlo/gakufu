@@ -1261,6 +1261,79 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
   }
 })
 
+// The rows of the library's header: what stands in each, from the left, and
+// where, with whether any two things in a row touch or the page slides.
+function headerRows(page: Page) {
+  return page.evaluate(() => {
+    const rows = new Map<number, { name: string; box: DOMRect }[]>()
+    for (const child of document.querySelectorAll<HTMLElement>(
+      '.library > header > :not([hidden])',
+    )) {
+      const box = child.getBoundingClientRect()
+      const row = Math.round(box.top + box.height / 2)
+      const name =
+        child instanceof HTMLInputElement
+          ? child.placeholder
+          : child.textContent
+      rows.set(row, [...(rows.get(row) ?? []), { name, box }])
+    }
+    const inOrder = [...rows.entries()]
+      .toSorted(([one], [other]) => one - other)
+      .map(([, row]) => row.toSorted((one, other) => one.box.x - other.box.x))
+    return {
+      rows: inOrder.map((row) => row.map(({ name }) => name)),
+      places: inOrder.flat().map(({ box }) => [box.x, box.y, box.width]),
+      touching: inOrder.some((row) =>
+        row.some(
+          ({ box }, index) =>
+            (row[index + 1]?.box.left ?? Infinity) < box.right + 1,
+        ),
+      ),
+      slides:
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    }
+  })
+}
+
+test('the top of the library is one row on a wide window and three on a narrow one, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+  const wide = [
+    [
+      ...['Gakufu', 'Search', 'New score', 'Open a file'],
+      ...['Import PDF', 'Paste a tab', 'Options', 'Help'],
+    ],
+  ]
+  const narrow = [['Gakufu', 'New score', 'Options'], ['Search']]
+  const broughtIn = ['Open a file', 'Import PDF', 'Paste a tab', 'Help']
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const worn = `${look} at ${width}`
+      const latin = await headerRows(page)
+      if (width === 1440) {
+        assert.deepEqual(latin.rows, wide, worn)
+      } else {
+        assert.deepEqual(latin.rows.slice(0, 2), narrow, worn)
+        assert.deepEqual(latin.rows.slice(2).flat(), broughtIn, worn)
+      }
+      assert.deepEqual(
+        { touching: latin.touching, slides: latin.slides },
+        { touching: false, slides: false },
+        worn,
+      )
+      await page.getByRole('button', { name: 'Gakufu' }).click()
+      const kanji = await headerRows(page)
+      assert.deepEqual(kanji.places, latin.places, worn)
+      await page.getByRole('button', { name: '楽譜' }).click()
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
 test('a look with a ground of its own offers no choice of light or dark, and is light on a dark system', async () => {
   const context = await browser.newContext({ colorScheme: 'dark' })
   const page = await context.newPage()

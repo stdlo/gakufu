@@ -225,13 +225,17 @@ export function Library(props: {
               chooseSetting('wordmark', wordmark === '楽譜' ? 'Gakufu' : '楽譜')
             }
           >
-            {wordmark === '楽譜' ? (
-              <svg viewBox={KANJI_BOX} role="img" aria-label="楽譜">
-                <path d={KANJI_PATH} />
-              </svg>
-            ) : (
-              wordmark
-            )}
+            {/* Both forms take their room, so that the name is as wide in
+                one as in the other and nothing beside it moves. */}
+            <span aria-hidden={wordmark === '楽譜'}>Gakufu</span>
+            <svg
+              viewBox={KANJI_BOX}
+              role="img"
+              aria-label="楽譜"
+              aria-hidden={wordmark !== '楽譜'}
+            >
+              <path d={KANJI_PATH} />
+            </svg>
           </button>
         </h1>
         <input

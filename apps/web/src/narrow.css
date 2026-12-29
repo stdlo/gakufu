@@ -228,29 +228,6 @@
   .palette ul {
     max-height: 40dvh;
   }
-
-  /* The name, what makes a new score, and Options on the first row; the
-     search on the second; the ways to bring a score in on the third. */
-  .library > header > button {
-    order: 2;
-    flex: 1 0 auto;
-    padding: 0 var(--space-8);
-  }
-
-  .library > header > :is(.primary, [popovertarget='options']) {
-    order: 0;
-    flex: none;
-    padding: 0 var(--space-12);
-  }
-
-  .library h1 {
-    margin-right: auto;
-  }
-
-  .library input[type='search'] {
-    order: 1;
-    flex-basis: 100%;
-  }
 }
 
 /* The whole switch leaves no space between the tools here, so it shows the
@@ -277,10 +254,6 @@
 
 /* The narrowest phones. */
 @media screen and (pointer: coarse) and (max-width: 335px) {
-  .library > header > :is(.primary, [popovertarget='options']) {
-    padding: 0 var(--space-8);
-  }
-
   .bar.top {
     gap: var(--space-2);
     padding-inline: 0;

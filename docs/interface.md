@@ -26,6 +26,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
 - A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
+- The top of the library is one row where its column is as wide as it grows, from 821 pixels, and three rows on anything narrower: the name, what makes a score, and Options; the search; and the ways to bring a score in. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
 ## Colour
 
