@@ -144,6 +144,48 @@ async function swipe(
   await send('touchEnd', [])
 }
 
+// Draws a finger as `swipe` does, and waits for what it set scrolling to
+// stop: a finger that is lifted leaves what it threw going on for a while,
+// and a tap then only stops it. The page says when each thing that scrolls
+// has come to rest.
+async function swipeToRest(
+  page: Page,
+  ...fingers: { from: Point; to: Point }[]
+): Promise<void> {
+  const scrolling = await page.evaluateHandle(() => {
+    const going = new Set<EventTarget | null>()
+    const watching = new AbortController()
+    const heard = { capture: true, signal: watching.signal }
+    document.addEventListener(
+      'scroll',
+      ({ target }) => going.add(target),
+      heard,
+    )
+    document.addEventListener(
+      'scrollend',
+      ({ target }) => going.delete(target),
+      heard,
+    )
+    return { going, watching }
+  })
+  await swipe(page, ...fingers)
+  await scrolling.evaluate(
+    ({ going, watching }) =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          if (going.size > 0) {
+            requestAnimationFrame(look)
+            return
+          }
+          watching.abort()
+          resolve()
+        }
+        // What the finger moved has said so by the frame after the next.
+        requestAnimationFrame(() => requestAnimationFrame(look))
+      }),
+  )
+}
+
 test('a note is written and changed with taps alone', async () => {
   const { page, errors } = await openApp()
   await newScore(page, 'Tapped')
@@ -228,7 +270,7 @@ test(
     // From another note's line, so that writing where the finger comes down
     // would show.
     const from = { x: third.x, y: first.y }
-    await swipe(page, { from, to: { x: from.x, y: from.y - 150 } })
+    await swipeToRest(page, { from, to: { x: from.x, y: from.y - 150 } })
     assert.notEqual(
       await page.locator('.sheet').evaluate((sheet) => sheet.scrollTop),
       0,
@@ -1651,13 +1693,10 @@ async function swipeOn(
       const lowest = Math.min(bottom, sheet?.bottom ?? bottom)
       return { x: left + width / 2, y: (highest + lowest) / 2 }
     })
-  await swipe(page, { from, to: { x: from.x + across, y: from.y + down } })
-  // A finger that is lifted leaves what it threw going on for a while.
-  let [before, now] = [{}, await places(page)]
-  while (moved(before, now).length > 0) {
-    await page.waitForTimeout(100)
-    ;[before, now] = [now, await places(page)]
-  }
+  await swipeToRest(page, {
+    from,
+    to: { x: from.x + across, y: from.y + down },
+  })
 }
 
 const UP = { down: -100 }
@@ -2401,14 +2440,17 @@ test(
     await page.touchscreen.tap(first.x, first.y)
     assert.equal(await selectedCount(page), 1)
     const session = await page.context().newCDPSession(page)
+    // The finger rests for 0.7 seconds, by the times the touch screen gives.
+    const down = Date.now() / 1000
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [fourth],
+      timestamp: down,
     })
-    await page.waitForTimeout(700)
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
       touchPoints: [],
+      timestamp: down + 0.7,
     })
     assert.equal(await selectedCount(page), 4)
     assert.deepEqual(
@@ -2434,26 +2476,29 @@ test(
     await openSample(page, 'Ode to Joy')
     const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
     const session = await page.context().newCDPSession(page)
+    // A touch at a time the touch screen gives, in seconds after the finger
+    // came down.
+    const down = Date.now() / 1000
     const touch = (
       type: 'touchStart' | 'touchMove' | 'touchEnd',
+      after: number,
       by?: number,
     ) =>
       session.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: by === undefined ? [] : [{ ...fourth, y: fourth.y + by }],
+        timestamp: down + after,
       })
     await page.touchscreen.tap(first.x, first.y)
-    await touch('touchStart', 0)
-    await page.waitForTimeout(700)
-    await touch('touchEnd')
+    await touch('touchStart', 0, 0)
+    await touch('touchEnd', 0.7)
     assert.equal(await selectedCount(page), 1)
 
     await press(page, 'Edit')
     await page.touchscreen.tap(first.x, first.y)
-    await touch('touchStart', 0)
-    await page.waitForTimeout(700)
-    for (const by of [-20, -60, -100]) await touch('touchMove', by)
-    await touch('touchEnd')
+    await touch('touchStart', 1, 0)
+    for (const by of [-20, -60, -100]) await touch('touchMove', 1.7, by)
+    await touch('touchEnd', 1.7)
     assert.equal(await selectedCount(page), 1)
     assert.deepEqual(errors, [])
   },

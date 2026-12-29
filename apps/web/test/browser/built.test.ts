@@ -2,6 +2,7 @@
 // its service worker in control.
 
 import assert from 'node:assert/strict'
+import { EventEmitter, once } from 'node:events'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -50,7 +51,9 @@ let refused: string | undefined
 // A file the server begins to send and never ends, and each file whose
 // sending was left off by whoever asked for it.
 let unending: string | undefined
-const leftOff: string[] = []
+// Says when the browser asks for that file, and when it leaves off
+// fetching it.
+const unendingFetch = new EventEmitter<{ asked: []; leftOff: [] }>()
 let server: Server
 let browser: Browser
 let address: string
@@ -79,7 +82,8 @@ before(async () => {
       return
     }
     if (file === unending) {
-      response.on('close', () => leftOff.push(file))
+      unendingFetch.emit('asked')
+      response.on('close', () => unendingFetch.emit('leftOff'))
       response.writeHead(200).write(new Uint8Array(100_000))
       return
     }
@@ -117,6 +121,29 @@ async function openControlled(): Promise<Page> {
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   return page
+}
+
+// Waits until the worker has kept so many files with these words in their
+// address. A cache tells nobody that it changed, so it is asked again each
+// frame.
+async function keptFiles(
+  page: Page,
+  words: string,
+  count: number,
+): Promise<void> {
+  await page.evaluate(
+    async ({ words, count }) => {
+      const kept = await caches.open('gakufu-kept')
+      for (;;) {
+        const files = await kept.keys()
+        if (files.filter(({ url }) => url.includes(words)).length >= count) {
+          return
+        }
+        await new Promise(requestAnimationFrame)
+      }
+    },
+    { words, count },
+  )
 }
 
 test('the built app opens again with no network', async () => {
@@ -289,11 +316,9 @@ function readingBegun(page: Page): Promise<void> {
 // The reader's workers have ended, which a browser may tell a test a
 // moment after the page ended them.
 async function workersEnded(page: Page): Promise<void> {
-  const latest = Date.now() + 10_000
-  while (page.workers().length > 0 && Date.now() < latest) {
-    await page.waitForTimeout(50)
-  }
-  assert.equal(page.workers().length, 0)
+  await Promise.all(
+    page.workers().map((worker) => worker.waitForEvent('close')),
+  )
 }
 
 // Cancels a reading, and waits until its workers have ended.
@@ -374,25 +399,22 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
       .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
     'bach-minuet-bwv-anh-120.pdf',
   )
-  await page.waitForTimeout(700)
+  // Nothing is left that could still write a score.
   assert.equal(await page.getByRole('link', { name: /Minuet/ }).count(), 0)
   await page.context().close()
 })
 
 test('“Cancel” leaves off fetching what reads the music', async () => {
   const page = await openControlled()
-  asked.length = 0
-  leftOff.length = 0
   unending = 'reader/homr-1.0.0/numbers_v1.zip'
+  const within = { signal: AbortSignal.timeout(60_000) }
+  const asked = once(unendingFetch, 'asked', within)
+  const leftOff = once(unendingFetch, 'leftOff', within)
   await chooseMinuet(page)
   await pressRead(page)
-  while (!asked.includes(unending)) await page.waitForTimeout(50)
+  await asked
   await cancelReading(page)
-  const latest = Date.now() + 10_000
-  while (leftOff.length === 0 && Date.now() < latest) {
-    await page.waitForTimeout(50)
-  }
-  assert.deepEqual(leftOff, [unending])
+  await leftOff
   unending = undefined
   await page.context().close()
 })
@@ -502,7 +524,7 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
       const cache = await caches.open('gakufu-kept')
       return (await cache.keys()).map(({ url }) => new URL(url).pathname)
     })
-  while ((await kept()).length < 12) await page.waitForTimeout(50)
+  await keptFiles(page, '/sounds/baroque-recorder/', 12)
   // The twelve notes it is recorded at, from F4 to G6.
   assert.deepEqual(
     askedLater(),
@@ -726,14 +748,7 @@ test('a font fetched before the service worker took over is there with no networ
   await page.goto(address)
   await page.locator(':root[data-look=riso]').waitFor()
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-  await page.evaluate(async () => {
-    const kept = await caches.open('gakufu-kept')
-    for (;;) {
-      const files = (await kept.keys()).map(({ url }) => url)
-      if (files.some((url) => url.includes('bricolage-grotesque'))) return
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-  })
+  await keptFiles(page, 'bricolage-grotesque', 1)
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
@@ -844,16 +859,13 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.getByRole('button', { name: 'This score' }).click()
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   // One recording is no longer kept, as if the newer build had changed it.
+  await keptFiles(page, '/later/', 1)
   refused = await page.evaluate(async () => {
     const kept = await caches.open('gakufu-kept')
-    for (;;) {
-      const [first] = await kept.keys()
-      if (first) {
-        await kept.delete(first)
-        return new URL(first.url).pathname.replace('/gakufu/', '')
-      }
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    const [first] = await kept.keys()
+    if (!first) throw new Error('No recording is kept')
+    await kept.delete(first)
+    return new URL(first.url).pathname.replace('/gakufu/', '')
   })
   asked.length = 0
   served = newer
