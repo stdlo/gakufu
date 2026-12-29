@@ -277,6 +277,8 @@ export function placeWords(
     return { score, items: [item] }
   }
   const placing: Placing = { score, lyricsLeft: [], chordsLeft: [] }
+  // A cover, or another page with no music on it, may come before it.
+  const firstWithMusic = pages.find((page) => page.reading.systems.length > 0)
   let firstMeasure = 0
   pages.forEach((page, number) => {
     const words = page.words ?? []
@@ -286,7 +288,7 @@ export function placeWords(
       const [staff, below] = staves
       if (!staff) return
       const { unit } = staff
-      if (number === 0 && index === 0) {
+      if (page === firstWithMusic && index === 0) {
         placing.score = titled(placing.score, words, staff)
       }
 

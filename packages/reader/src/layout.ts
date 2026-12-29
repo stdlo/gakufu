@@ -78,7 +78,8 @@ function systemOf(staves: StaffPlace[]): System | undefined {
   const right = Math.max(...staves.map((place) => place.right))
   // Each staff of a system has the same bar lines, found a little apart.
   const barLines: number[] = []
-  for (const x of staves.flatMap((place) => place.bar_lines).toSorted()) {
+  const found = staves.flatMap((place) => place.bar_lines)
+  for (const x of found.toSorted((a, b) => a - b)) {
     const last = barLines.at(-1)
     const isNew = last === undefined || x - last > near
     const isAnEnd = x - left < near || right - x < near

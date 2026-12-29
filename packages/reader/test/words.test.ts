@@ -181,6 +181,25 @@ test('the words of a page go where they stand: title, composer, tempo, chord nam
   ])
 })
 
+test('the title and the composer are taken from the first page with music, after a cover', () => {
+  const cover: PageOfWords = {
+    width: 1200,
+    height: 1000,
+    reading: { systems: [], measures: [] },
+    words: [word('The Song Book', 400, 500, 60)],
+  }
+  const { score } = placeWords(
+    song(),
+    [
+      cover,
+      page([word('Morning Song', 480, 150, 40), word('A. Writer', 1005, 200)]),
+    ],
+    { pages: [{ width: 1200, height: 1000, measures: [] }, ...LAYOUT.pages] },
+  )
+  assert.equal(score.title, 'Morning Song')
+  assert.equal(score.composer, 'A. Writer')
+})
+
 test('pages with no words, as a photo’s or a scan’s, leave the score as it was read and say where lyrics can be had', () => {
   const read = song()
   const { score, items } = placeWords(read, [page(undefined)], LAYOUT)

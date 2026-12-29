@@ -77,6 +77,45 @@ test('a system with a bar line between every two measures gives each measure the
   })
 })
 
+test('bar lines on both sides of the thousandth pixel each end a measure', () => {
+  const page: PageRead = {
+    width: 2500,
+    height: 800,
+    reading: {
+      systems: [
+        [
+          {
+            left: 200,
+            top: 100,
+            right: 2300,
+            bottom: 140,
+            unit: 10,
+            bar_lines: [700, 1250, 1800],
+          },
+        ],
+      ],
+      measures: [
+        { new_system: false, notes: [{ ...FIRST, x: 300, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 750, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 1300, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 1850, y: 120 }] },
+      ],
+    },
+  }
+  assert.deepEqual(
+    layoutOf([page], NONE_UNEVEN).pages[0]?.measures.map(({ left, right }) => [
+      left,
+      right,
+    ]),
+    [
+      [200, 700],
+      [700, 1250],
+      [1250, 1800],
+      [1800, 2300],
+    ],
+  )
+})
+
 const TWO_SYSTEMS = [
   [{ left: 50, top: 50, right: 550, bottom: 90, unit: 10, bar_lines: [300] }],
   [{ left: 50, top: 250, right: 550, bottom: 290, unit: 10, bar_lines: [200] }],
