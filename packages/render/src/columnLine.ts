@@ -36,8 +36,10 @@ export type System = {
   inputs: unknown[]
   drawnFrom: unknown[] | undefined
   geometry: SystemGeometry | undefined
-  // On or near the screen, as the observer last said.
-  near: boolean
+  // On or near the screen, as the observer last said. It tells of a new
+  // system only once a frame has shown it, and until then this is
+  // undefined, or what the system's place down the column says.
+  near: boolean | undefined
   // The score's last line. It is stretched less than the others, and is
   // filled afresh once measures are added after it.
   isLast: boolean
@@ -167,7 +169,7 @@ export function systemFor(
     ],
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
-    near: old?.near ?? false,
+    near: old?.near,
     isLast,
     isChecked: true,
   }

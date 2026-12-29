@@ -123,11 +123,26 @@ export class Column {
     return systemFor(measures, line, this.shape, old, element)
   }
 
-  // How far down the systems the screen reaches, with the margin they are
-  // drawn in.
-  private reach(): number {
+  // How far down the systems the screen starts and ends, with the margin
+  // they are drawn in.
+  private screen(): { top: number; bottom: number } {
     const screen = this.scroller.getBoundingClientRect()
-    return screen.bottom - this.root.getBoundingClientRect().top + NEAR
+    const top = this.root.getBoundingClientRect().top
+    return { top: screen.top - top - NEAR, bottom: screen.bottom - top + NEAR }
+  }
+
+  // Says of each system the observer has not told of yet whether it is
+  // near the screen, from the heights of the systems over it. A line that
+  // was broken anew on the screen would else be blank in the frame the
+  // observer waits for.
+  private findNear(): void {
+    if (this.systems.every(({ near }) => near !== undefined)) return
+    const { top, bottom } = this.screen()
+    let y = 0
+    for (const system of this.systems) {
+      system.near ??= y + system.height > top && y < bottom
+      y += system.height
+    }
   }
 
   // Shows a score at a width in CSS pixels. The lines near the screen are
@@ -163,7 +178,7 @@ export class Column {
       const meets = keeps && before === undefined && at < old.length
       let mayMeasure = meets || (keeps && here?.near === true)
       if (!mayMeasure && before === undefined) {
-        reach ??= this.reach()
+        reach ??= this.screen().bottom
         mayMeasure = height < reach
       }
       const count = fillLine(
@@ -187,6 +202,7 @@ export class Column {
     }
     if (this.movesLines(made)) {
       this.keepPlace(() => this.replace(0, old.length, made))
+      this.findNear()
     } else {
       this.replace(0, old.length, made)
     }
@@ -260,6 +276,7 @@ export class Column {
     if (isAdding) this.replace(from, at, made)
     let changed =
       !isAdding && this.keepPlace(() => this.replace(from, at, made))
+    if (!isAdding) this.findNear()
     for (const system of made) {
       if (system.near && this.draw(system)) changed = true
     }
@@ -436,7 +453,9 @@ export class Column {
 
   // The system a measure is on, with its drawing up to date. It is laid
   // out and drawn now where it was not, unless `onlyIfDrawn` says to leave
-  // it, and then there is none.
+  // it, and then there is none. A system drawn so is told of as placed:
+  // what is laid over the score may have passed it by while it had no
+  // drawing.
   drawnWith(measure: number, onlyIfDrawn: boolean): System | undefined {
     const find = () => this.systems.find((system) => holds(system, measure))
     let system = find()
@@ -449,7 +468,7 @@ export class Column {
       this.check(this.systems.length, () => find() !== undefined)
       system = find()
     }
-    if (system) this.draw(system)
+    if (system && this.draw(system)) this.tellPlaced()
     return system
   }
 
@@ -467,7 +486,7 @@ export class Column {
       this.check(this.systems.indexOf(system), () => true)
       system = find()
     }
-    if (system) this.draw(system)
+    if (system && this.draw(system)) this.tellPlaced()
     return system
   }
 

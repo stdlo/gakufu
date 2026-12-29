@@ -368,6 +368,65 @@ test('transposing a long score from its middle leaves the lines on the screen wh
   assert.deepEqual(errors, [])
 })
 
+// A long piano score opened from its file, with every line laid out.
+async function openLongScore(page: Page): Promise<void> {
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+}
+
+test('lines broken anew on the screen as the window narrows are never shown with nothing drawn, nor selected notes on them without their marks', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1200, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  const third = page.locator('.systems .system').nth(2)
+  await third.locator('.vf-notehead').first().click({ force: true })
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  assert.equal(await page.locator('.overlay .selected').count(), 3)
+  // At every frame, how many lines on the screen have no drawing, and how
+  // many notes are marked as selected.
+  const frames = await page.evaluateHandle(() => {
+    const seen: { blank: number; marked: number }[] = []
+    requestAnimationFrame(function count() {
+      const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
+      const lines = [...document.querySelectorAll('.systems .system')]
+      const shown = lines.filter((line) => {
+        const { top, bottom } = line.getBoundingClientRect()
+        return sheet && bottom > sheet.top && top < sheet.bottom
+      })
+      seen.push({
+        blank: shown.filter((line) => !line.querySelector('svg')).length,
+        marked: document.querySelectorAll('.overlay .selected').length,
+      })
+      requestAnimationFrame(count)
+    })
+    return seen
+  })
+  for (const width of [1000, 800, 600]) {
+    await page.setViewportSize({ width, height: 720 })
+    // Long enough for the new width to be laid out and shown, however
+    // slowly the frames come.
+    await frames.evaluate(async (seen) => {
+      const { length } = seen
+      while (seen.length < length + 10) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+  }
+  const seen = await frames.jsonValue()
+  assert.equal(Math.max(...seen.map(({ blank }) => blank)), 0)
+  assert.equal(Math.min(...seen.map(({ marked }) => marked)), 3)
+  assert.deepEqual(errors, [])
+})
+
 test('a long score taken to its end keeps only the drawings near the screen, and every line its height', async () => {
   const { page, errors } = await openApp()
   const file = fileURLToPath(
