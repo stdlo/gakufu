@@ -248,14 +248,16 @@ for (const [width, height] of [
 ] as const) {
   test(`no box has room to scroll the wrong way on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
-    // What scrolls sideways, and is not a row of tools or keys, the neck, or
-    // lines that are typed or copied; and a row that scrolls up and down.
+    // What scrolls sideways, and is not a row of tools, keys, or shapes, the
+    // neck, or lines that are typed or copied; and a row that scrolls up and down.
     const wrong = () =>
       page.evaluate(() =>
         [...document.querySelectorAll('*')]
           .filter((box) => {
             const { overflowX, overflowY } = getComputedStyle(box)
-            const isRow = box.matches('.bar, .neck-slide, .entry-piano')
+            const isRow = box.matches(
+              '.bar, .neck-slide, .shapes, .entry-piano',
+            )
             const slides =
               overflowX === 'auto' && box.scrollWidth > box.clientWidth
             const climbs =

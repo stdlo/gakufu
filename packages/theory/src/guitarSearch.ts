@@ -3,7 +3,7 @@
 import { frettedFrets, isHoldable, type Shape } from './voicing.ts'
 
 // A hand covers four frets without moving.
-const FRETS_IN_REACH = 4
+export const FRETS_IN_REACH = 4
 const HIGHEST_POSITION = 9
 const MOST_SHAPES = 6
 
@@ -98,7 +98,7 @@ function assignFingers(
 
 // A finger for each place when three will do. For more, the index finger
 // lies across the lowest fret if it can.
-function withFingers(frets: Frets): Shape | undefined {
+export function withFingers(frets: Frets): Shape | undefined {
   const pressed = frets
     .flatMap((fret, string) => (fret ? [{ fret, string }] : []))
     .toSorted((a, b) => a.fret - b.fret || a.string - b.string)

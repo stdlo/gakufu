@@ -221,6 +221,39 @@
     flex-basis: 50%;
   }
 
+  /* So that more of its strings are in sight, the “?” stands at the end of
+     the shapes, and the name to write is beside its shape and not under it. */
+  .side:has(.for-fingers) .neck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-8);
+    padding-top: var(--space-4);
+  }
+
+  .side:has(.for-fingers) .neck > * {
+    grid-column: 1 / -1;
+  }
+
+  .side:has(.for-fingers) .neck > header {
+    grid-area: 1 / 2;
+  }
+
+  .side:has(.for-fingers) .neck h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .side:has(.for-fingers) .shapes {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .side:has(.for-fingers) .shapes li {
+    flex-direction: row;
+    align-items: center;
+  }
+
   /* The top bar is full of controls a finger wide, so the piano keys are
      asked for from the command list. */
   .bar.top > .piano-opener {

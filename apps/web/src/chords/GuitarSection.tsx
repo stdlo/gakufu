@@ -8,7 +8,7 @@ import {
   type Guitar,
   type Voicing,
 } from '@gakufu/theory'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { fretsText, GuitarDiagram } from './GuitarDiagram.tsx'
 import { Playable } from './Playable.tsx'
 import type { Reading } from './shown.ts'
@@ -17,6 +17,7 @@ import { TabStrip } from './TabStrip.tsx'
 type Props = {
   reading: Reading
   guitar: Guitar
+  neck: ReactNode
   onPlay: (notes: Note[], instrument: Instrument) => void
   onInsert?: (notes: Note[], instrument: Instrument) => void
 }
@@ -73,13 +74,15 @@ function omitsText(omits: Voicing['omits']): string {
   return `without ${omits.map(pitchClassName).join(', ')}`
 }
 
-export function GuitarSection({ reading, guitar, onPlay, onInsert }: Props) {
+export function GuitarSection(props: Props) {
+  const { reading, guitar, neck, onPlay, onInsert } = props
   // Working out the shapes for a tuning that isn't standard can take
   // 20 ms, too long to repeat each time the panel is drawn.
   const voicings = useMemo(() => voicingsOf(reading, guitar), [reading, guitar])
   return (
     <section aria-label="Guitar">
       <h3>Guitar{guitar.capo > 0 && `, capo ${guitar.capo}`}</h3>
+      {neck}
       {reading.isPassage && (
         <TabStrip events={reading.events} guitar={guitar} />
       )}

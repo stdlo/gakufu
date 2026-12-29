@@ -17,6 +17,7 @@ export const TOPIC_NAMES = [
   'checking',
   'lists',
   'reading',
+  'hands',
 ] as const
 
 export type Topic = (typeof TOPIC_NAMES)[number]
@@ -36,4 +37,5 @@ export const TOPICS: Record<Topic, { title: string }> = {
   checking: { title: 'Checking a score' },
   lists: { title: 'Lists' },
   reading: { title: 'Reading' },
+  hands: { title: 'The hand' },
 }

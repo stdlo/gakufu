@@ -86,7 +86,7 @@
       .speed-opener,
       .check-line,
       [role='menuitem'],
-      :is(.bar.under, .entry-piano, .sticker, .names, .actions) *,
+      :is(.bar.under, .entry-piano, .sticker, .names, .shapes, .actions) *,
       .popover-body .choices *
     ),
   [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),

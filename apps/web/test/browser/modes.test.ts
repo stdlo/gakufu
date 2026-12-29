@@ -72,6 +72,193 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   assert.deepEqual(errors, [])
 })
 
+// The shapes over the neck, each as its button is named, with the one the
+// hand holds and the one after it.
+function shapesOver(page: Page) {
+  return page
+    .getByRole('list', { name: 'Shapes' })
+    .getByRole('listitem')
+    .evaluateAll((items) => {
+      const names = items.map(
+        (item) => item.querySelector('.play')?.getAttribute('aria-label') ?? '',
+      )
+      return {
+        names,
+        present: names[items.findIndex((item) => item.ariaCurrent === 'true')],
+        next: names[items.findIndex((item) => item.matches('.next'))],
+      }
+    })
+}
+
+// How many marks of each kind are on the neck.
+async function marksOnNeck(page: Page) {
+  const count = (kind: string) =>
+    page.locator(`.fretboard .mark${kind}`).count()
+  return {
+    now: await count('.now'),
+    hand: await count('.hand'),
+    next: await count('.next'),
+    stays: await count('.stays'),
+  }
+}
+
+const AM = 'Go to Am, frets x 0 2 2 1 0'
+const C = 'Go to C, frets x 3 2 0 1 0'
+const G = 'Go to G, frets 3 x 0 0 0 3'
+const EM = 'Go to Em, frets 0 x 2 0 0 0'
+
+test('the neck shows the whole shape a picked note belongs to and the next one, and a press on a shape goes to it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  assert.deepEqual(await shapesOver(page), {
+    names: [AM, C, G, EM, AM, C, G, AM],
+    present: AM,
+    next: C,
+  })
+  // The open A at the cursor, the other four strings of the shape, and of C
+  // the two places that A minor has not. Three of the five stay.
+  assert.deepEqual(await marksOnNeck(page), {
+    now: 1,
+    hand: 4,
+    next: 2,
+    stays: 3,
+  })
+  await page.getByRole('button', { name: G }).first().click()
+  await page.getByRole('img', { name: 'string 6 fret 3' }).waitFor()
+  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
+  assert.equal((await shapesOver(page)).next, EM)
+  // The whole measure selected is still one shape, and two measures are not.
+  await page.keyboard.press('m')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.fretboard .mark.now').length === 5,
+  )
+  assert.equal((await marksOnNeck(page)).hand, 0)
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.locator('.fretboard .mark.next').first().waitFor({
+    state: 'detached',
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a chord’s name worked out from the notes is written over them with one press, only while editing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  const strip = page.getByRole('list', { name: 'Shapes' })
+  await strip.getByText('(Em)').waitFor()
+  assert.equal(await strip.getByRole('button', { name: /^Write/ }).count(), 0)
+  await page.keyboard.press('e')
+  await strip.getByRole('button', { name: 'Write Em' }).click()
+  await strip.getByText('Em', { exact: true }).waitFor()
+  assert.equal(await strip.getByRole('button', { name: 'Write Em' }).count(), 0)
+  const score = await savedScore(page, 'Study in A minor')
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(
+      (measure) => firstVoice(score, measure)?.[0]?.chordSymbol,
+    ),
+    [undefined, undefined, undefined, 'Em', undefined],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('while the score plays the shapes go on with the music', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  await page.keyboard.press('Space')
+  await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
+  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
+  assert.equal((await shapesOver(page)).next, EM)
+  // Stopped, the panel is at the selected note again.
+  await page.keyboard.press('Escape')
+  await page.locator('.shapes li:nth-child(1)[aria-current]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the last measure is deleted while it sounds, and the fingering panel goes on with what is left', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  await page.keyboard.press('e')
+  await page.keyboard.press('$')
+  // Slowed down, the measure is still heard when it is gone.
+  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.4')
+  await page.keyboard.press('Space')
+  const playing = page.getByText(/^Playing/)
+  await playing.waitFor()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('delete measure')
+  await page.keyboard.press('Enter')
+  await page.getByText('Measure 15 of 15').waitFor()
+  assert.ok(await playing.isVisible())
+  await page.getByRole('heading', { name: 'Now and next' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a piano’s hand is shown on its keys with its fingers, the right for the upper staff and the left for the lower', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  const panel = page.getByRole('complementary', { name: 'Fingering' })
+  await panel.getByRole('heading', { name: 'Right hand' }).waitFor()
+  await panel
+    .getByRole('img', {
+      name: 'C4 finger 1, D4 finger 2, E4 finger 3, F4 finger 4, G4 finger 5',
+      exact: true,
+    })
+    .waitFor()
+  assert.equal(await panel.locator('.hand-keys .mark.now').count(), 1)
+  await page.keyboard.press('j')
+  await panel.getByRole('heading', { name: 'Left hand' }).waitFor()
+  await panel
+    .locator('.hand-keys .mark.now >> nth=2')
+    .waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a recorder’s fingering is beside the next one, with the holes that change marked', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  const fingerings = page.locator('.now-and-next li')
+  await fingerings.last().waitFor()
+  assert.deepEqual(await fingerings.allInnerTexts(), ['B5', 'D6'])
+  // From B to D the thumb and the first finger lift, and the second goes down.
+  assert.equal(await fingerings.first().locator('.change').count(), 0)
+  assert.equal(await fingerings.last().locator('.change').count(), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('a piano staff is shown on a guitar’s neck as the shapes of its measures, and not while it is transposed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await page.getByRole('list', { name: 'Shapes' }).waitFor()
+  const { names, present } = await shapesOver(page)
+  assert.equal(present, 'Go to notes, frets x x x x x 0-1-3')
+  assert.deepEqual(names.slice(0, 4), [
+    'Go to notes, frets x x x x x 0-1-3',
+    'Go to notes, frets x x x x 3 0-1-3',
+    'Go to notes, frets x x x x 1-3 0',
+    'Go to notes, frets x x x x 3 0',
+  ])
+  // The cursor on the lower staff is over its chords.
+  await page.keyboard.press('j')
+  await page
+    .getByRole('button', { name: 'Go to C, frets x 3 2 0 x x' })
+    .first()
+    .waitFor()
+  assert.equal((await shapesOver(page)).next, 'Go to G/B, frets x 2 0 0 x x')
+  // While editing, a click on this neck writes nothing: its places are not
+  // the piano's.
+  await page.keyboard.press('e')
+  await page.getByRole('list', { name: 'Shapes' }).waitFor()
+  assert.equal(await page.locator('.fretboard .pick').count(), 0)
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  await page.getByRole('list', { name: 'Shapes' }).waitFor({
+    state: 'detached',
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

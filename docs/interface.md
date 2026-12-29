@@ -31,6 +31,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Colour
 
+- The marks of a hand on a neck or on keys are told apart by their outline: filled for the notes at the cursor, whole for the rest of the hand, and broken for where it goes next, with a second ring round what stays. The frame of the next shape in a row of them is broken too.
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
 - Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button while it is on, which has no other colour, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import or a take was unsure of. A mark on the page for something to check is a tag with a word for its kind, so that no two kinds, nor a mark and the line that follows the sound, are told apart by colour alone.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.

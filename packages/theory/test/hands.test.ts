@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  guitarStudy,
+  NO_SHARPS_OR_FLATS,
+  odeToJoy,
+  pitchFromMidi,
+  SCHEMA_VERSION,
+  STANDARD_GUITAR_TUNING,
+  type DurationBase,
+  type Event,
+  type Finger,
+  type Note,
+  type Score,
+  type Step,
+} from '@gakufu/core'
+import {
+  guitarHands,
+  pianoHands,
+  staffMoments,
+  type Guitar,
+  type HandPlace,
+} from '../src/index.ts'
+
+const STANDARD: Guitar = { tuning: STANDARD_GUITAR_TUNING, capo: 0 }
+
+function scoreOf(instrument: 'guitar' | 'piano', measures: Event[][][]): Score {
+  return {
+    id: 'passage',
+    schemaVersion: SCHEMA_VERSION,
+    title: 'A passage',
+    parts: [
+      {
+        instrument,
+        staves: [
+          {
+            measures: measures.map((voices) => ({
+              clef: instrument === 'guitar' ? 'treble8vb' : 'treble',
+              voices: voices.map((events) => ({ events })),
+            })),
+          },
+        ],
+      },
+    ],
+    measures: measures.map(() => ({
+      time: { beats: 4, beatType: 4 },
+      key: { fifths: 0, mode: 'major' },
+    })),
+  }
+}
+
+// Notes one after another, each written as its string and its fret: "5:0 4:2".
+// Those joined by "+" are struck together, "-" is a rest, and a finger the
+// score gives follows in parentheses.
+function picked(
+  text: string,
+  base: DurationBase = 'eighth',
+  { tuning, capo }: Guitar = STANDARD,
+): Event[] {
+  return text.split(' ').map((struck) => ({
+    duration: { base, dots: 0 },
+    notes: [...struck.matchAll(/(\d):(\d+)(?:\((\d)\))?/g)].map(
+      ([, string, fret, finger]): Note => ({
+        ...pitchFromMidi(
+          (tuning[tuning.length - Number(string)] ?? 0) + capo + Number(fret),
+          NO_SHARPS_OR_FLATS,
+        ),
+        string: Number(string),
+        fret: Number(fret),
+        ...(finger && { finger: Number(finger) as Finger }),
+      }),
+    ),
+  }))
+}
+
+function under(symbol: string, events: Event[]): Event[] {
+  return events.map((event, index) =>
+    index === 0 ? { ...event, chordSymbol: symbol } : event,
+  )
+}
+
+// Each string from the lowest: its frets, or x where the hand has none.
+function frets(places: HandPlace[]): string {
+  return [6, 5, 4, 3, 2, 1]
+    .map((string) =>
+      places
+        .filter((place) => place.string === string)
+        .map(({ fret }) => fret)
+        .join('-'),
+    )
+    .map((onString) => onString || 'x')
+    .join(' ')
+}
+
+function fingers(places: HandPlace[]): string {
+  return places
+    .toSorted((a, b) => b.string - a.string || a.fret - b.fret)
+    .map(({ finger }) => finger ?? 0)
+    .join(' ')
+}
+
+// Each shape's measure, counted from 1, its frets, and its name, which is in
+// parentheses where it is worked out.
+function shapes(score: Score, guitar = STANDARD): string[] {
+  return handsIn(score, guitar).map(({ measure, places, chord }) => {
+    const name = chord && (chord.isWritten ? chord.name : `(${chord.name})`)
+    return [`${measure + 1}:`, frets(places), name].filter(Boolean).join(' ')
+  })
+}
+
+function handsIn(score: Score, guitar = STANDARD) {
+  const staff = { part: 0, staff: 0 }
+  return guitarHands(
+    staffMoments(score, staff, 0, score.measures.length),
+    guitar,
+  )
+}
+
+test('the A minor study is one shape a measure, the first of them x02210', () => {
+  assert.deepEqual(shapes(guitarStudy()), [
+    '1: x 0 2 2 1 0 (Am)',
+    '2: x 3 2 0 1 0 (C)',
+    '3: 3 x 0 0 0 3 (G)',
+    '4: 0 x 2 0 0 0 (Em)',
+    '5: x 0 2 2 1 0 (Am)',
+    '6: x 3 2 0 1 0 (C)',
+    '7: 3 x 0 0 0 3 (G)',
+    '8: x 0 2 2 1 0 (Am)',
+  ])
+  assert.equal(fingers(handsIn(guitarStudy())[0]?.places ?? []), '0 2 3 1 0')
+})
+
+test('a melody along the strings is one shape while it stays in four frets, and another once it leaves them', () => {
+  const score = scoreOf('guitar', [
+    [picked('2:1 2:3 1:0 1:1 1:3 1:1 1:0 2:3')],
+    [picked('2:5 2:6 2:8 1:5 1:7 1:8 1:12 1:10')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x x x x 1-3 0-1-3',
+    '2: x x x x 5-6-8 5-7-8',
+    '2: x x x x x 10-12',
+  ])
+  assert.deepEqual(
+    handsIn(score).map(({ places }) => fingers(places)),
+    ['1 3 0 1 3', '1 2 4 1 3 4', '1 3'],
+  )
+})
+
+test('a bass that moves under an arpeggio starts a new shape at each of its notes', () => {
+  const score = scoreOf('guitar', [
+    [picked('5:3 3:0 2:1 3:0 5:2 3:0 2:1 3:0')],
+    [picked('5:0 4:2 3:2 2:1 1:0 2:1 3:2 4:2')],
+    [picked('6:3 4:2 3:2 2:1 1:0 2:1 3:2 4:2')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x 3 x 0 1 x',
+    '1: x 2 x 0 1 x',
+    '2: x 0 2 2 1 0 (Am)',
+    '3: 3 x 2 2 1 0 (Am7/G)',
+  ])
+  assert.equal(handsIn(score)[1]?.at.event, 4)
+})
+
+test('open strings ring among fretted ones without counting in the reach of the hand', () => {
+  const score = scoreOf('guitar', [[picked('5:0 4:7 3:5 2:5 1:0 2:5 3:5 4:7')]])
+  assert.deepEqual(shapes(score), ['1: x 0 7 5 5 0 (Am)'])
+})
+
+test('a hand that moves in the middle of a measure moves on the beat', () => {
+  // The first two notes of the second chord are in the first one too.
+  const score = scoreOf('guitar', [[picked('6:0 4:2 3:0 2:0 4:2 2:1 3:2 1:0')]])
+  const [first, second] = handsIn(score)
+  assert.equal(frets(first?.places ?? []), '0 x 2 0 0 x')
+  assert.equal(frets(second?.places ?? []), 'x x 2 2 1 0')
+  assert.equal(second?.at.event, 4)
+})
+
+test('a chord held over barlines is one shape, whatever part of it each measure has', () => {
+  const measures = [
+    [picked('5:0+4:2+3:2+2:1+1:0', 'whole')],
+    [picked('5:0 3:2 2:1 3:2', 'quarter')],
+  ]
+  assert.deepEqual(shapes(scoreOf('guitar', measures)), ['1: x 0 2 2 1 0 (Am)'])
+})
+
+test('under a chord symbol the hand holds the whole of the chord, over a barline too', () => {
+  const score = scoreOf('guitar', [
+    [under('Am', picked('5:0 4:2', 'half'))],
+    [picked('2:1 1:0', 'half')],
+    [under('G', picked('6:3 2:0', 'half'))],
+  ])
+  assert.deepEqual(shapes(score), ['1: x 0 2 2 1 0 Am', '3: 3 2 0 0 0 3 G'])
+})
+
+test('a chord symbol with no notes under it has its usual shape', () => {
+  const score = scoreOf('guitar', [
+    [under('F', picked('-', 'whole'))],
+    [under('C', picked('-', 'whole'))],
+  ])
+  assert.deepEqual(shapes(score), ['1: 1 3 3 2 1 1 F', '2: x 3 2 0 1 0 C'])
+})
+
+test('a melody under a chord symbol is held as it is written, and the symbol keeps its own shape', () => {
+  const score = scoreOf('guitar', [
+    [under('C', picked('2:3 1:0 1:1 1:3', 'quarter'))],
+  ])
+  const [hand] = handsIn(score)
+  assert.deepEqual(shapes(score), ['1: x x x x 3 0-1-3 C'])
+  assert.equal(frets(hand?.chord?.places ?? []), 'x 3 2 0 1 0')
+})
+
+test('a bass note left ringing is held in every shape over it', () => {
+  const score = scoreOf('guitar', [
+    [picked('1:3 1:1 1:0 2:3', 'quarter'), picked('5:3', 'whole')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x 3 x x x 3',
+    '1: x 3 x x x 1',
+    '1: x 3 x x 3 0',
+  ])
+})
+
+test('a finger the score gives is kept, and one worked out goes where that finger is taken', () => {
+  const score = scoreOf('guitar', [[picked('6:3(3) 4:0 3:0 2:0 1:3(4) 2:0')]])
+  assert.equal(fingers(handsIn(score)[0]?.places ?? []), '3 0 0 0 4')
+  const other = scoreOf('guitar', [[picked('5:3 4:2 3:0 2:1(2) 1:0 2:1')]])
+  assert.equal(fingers(handsIn(other)[0]?.places ?? []), '3 0 0 2 0')
+})
+
+test('with a capo a shape is named as it sounds, and a symbol names it as it is written', () => {
+  const capo: Guitar = { ...STANDARD, capo: 2 }
+  const am = '5:0 4:2 3:2 2:1 1:0 2:1 3:2 4:2'
+  assert.deepEqual(
+    shapes(scoreOf('guitar', [[picked(am, 'eighth', capo)]]), capo),
+    ['1: x 0 2 2 1 0 (Bm)'],
+  )
+  assert.deepEqual(
+    shapes(
+      scoreOf('guitar', [[under('Am', picked(am, 'eighth', capo))]]),
+      capo,
+    ),
+    ['1: x 0 2 2 1 0 Am'],
+  )
+})
+
+function keys(score: Score, staff: number): string[] {
+  const moments = staffMoments(
+    score,
+    { part: 0, staff },
+    0,
+    score.measures.length,
+  )
+  return pianoHands(moments, staff === 0 ? 'right' : 'left').map((hand) =>
+    [
+      `${hand.measure + 1}:`,
+      ...hand.keys.map(
+        ({ pitch, finger }) =>
+          `${pitch.step}${pitch.octave}(${finger ?? 'none'})`,
+      ),
+    ].join(' '),
+  )
+}
+
+// Quarter notes for the piano, "C4" or with its finger "C4(1)", and those
+// struck together joined by "+".
+function played(text: string): Event[] {
+  return text.split(' ').map((struck) => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [...struck.matchAll(/([A-G])(\d)(?:\((\d)\))?/g)].map(
+      ([, step, octave, finger]): Note => ({
+        step: step as Step,
+        alter: 0,
+        octave: Number(octave),
+        ...(finger && { finger: Number(finger) as Finger }),
+      }),
+    ),
+  }))
+}
+
+test('each hand of Ode to Joy stays in one position until the melody goes under it', () => {
+  assert.deepEqual(keys(odeToJoy(), 0), [
+    '1: C4(1) D4(2) E4(3) F4(4) G4(5)',
+    '12: G3(1) C4(4) D4(5)',
+    '13: C4(1) D4(2) E4(3) F4(4) G4(5)',
+  ])
+  assert.deepEqual(keys(odeToJoy(), 1), ['1: B2(5) C3(4) D3(3) E3(2) G3(1)'])
+})
+
+test('a piano chord played note by note is one position, fingered as the chord is', () => {
+  const score = scoreOf('piano', [
+    [played('C4 E4 G4 C5')],
+    [played('A4 C5 E5 A5')],
+  ])
+  assert.deepEqual(keys(score, 0), [
+    '1: C4(1) E4(2) G4(3) C5(5)',
+    '2: A4(1) C5(2) E5(3) A5(5)',
+  ])
+})
+
+test('a piano’s fingers are the score’s own where it gives them', () => {
+  const score = scoreOf('piano', [[played('E4(1) F4 G4 A4(4)')]])
+  assert.deepEqual(keys(score, 0), ['1: E4(1) F4(2) G4(3) A4(4)'])
+  const crossed = scoreOf('piano', [[played('E4 F4(1) G4 A4')]])
+  assert.deepEqual(keys(crossed, 0), ['1: E4(none) F4(1) G4(3) A4(4)'])
+})

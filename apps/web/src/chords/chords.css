@@ -1,16 +1,19 @@
 /* The chord panel. Its instruments stand side by side where they fit and
    stack where they don't, whatever holds the panel. */
 
-.chord-panel {
+.side {
   --key-white: var(--paper);
   --key-black: var(--ink);
+}
+
+.chord-panel {
   padding: var(--space-12);
   background: var(--chrome);
   overflow: auto;
 }
 
 /* Ink is light on a dark page, and a piano's black keys stay black. */
-:root[data-dark] .chord-panel {
+:root[data-dark] .side {
   --key-white: var(--ink);
   --key-black: var(--paper);
 }
@@ -125,7 +128,8 @@
   text-align: center;
 }
 
-.chord-panel svg text {
+/* The neck and the small shapes over it have rules of their own. */
+.chord-panel svg:where(:not(.fretboard, .small-shape)) text {
   fill: var(--ink);
   font-size: 11px;
   text-anchor: middle;
@@ -226,4 +230,171 @@
 .recorder-fingering .closed {
   fill: var(--ink);
   stroke: var(--ink);
+}
+
+/* The marks of a hand on a neck or on keys: the notes at the cursor filled,
+   the rest of the hand in outline, and in a broken outline where it goes
+   next. A ring is round what stays for that. A press goes through them to the
+   place they lie on. */
+.mark {
+  pointer-events: none;
+}
+
+.mark circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.mark text {
+  fill: var(--ink);
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.mark.now circle {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.mark.now text {
+  fill: var(--on-accent);
+}
+
+.mark.next circle {
+  stroke: var(--soft);
+  stroke-dasharray: 2.5 2;
+}
+
+.mark.next text {
+  fill: var(--soft);
+  font-weight: 400;
+}
+
+.mark circle.ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+/* The shapes of the measures around the cursor. Those that don't fit are slid
+   to. */
+.shapes {
+  display: flex;
+  gap: var(--space-4);
+  position: relative;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  list-style: none;
+}
+
+.shapes li {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.shapes button {
+  min-width: var(--control);
+  padding: 0 var(--space-4);
+}
+
+.shapes .play {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  padding: var(--space-4) 0;
+  border: 2px solid transparent;
+  background: none;
+}
+
+.shapes [aria-current] .play {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
+.shapes .next .play {
+  border-color: var(--soft);
+  border-style: dashed;
+}
+
+.small-shape :is(line, path, .open) {
+  fill: none;
+  stroke: var(--soft);
+}
+
+.small-shape .nut {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.small-shape circle {
+  fill: var(--ink);
+}
+
+.small-shape text {
+  fill: var(--ink);
+  font-size: 9px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* A hand on a piano's keys. */
+.hand-keys {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--space-8);
+}
+
+.hand-keys rect {
+  stroke: var(--soft);
+}
+
+.hand-keys .white rect {
+  fill: var(--key-white);
+}
+
+.hand-keys .black rect {
+  fill: var(--key-black);
+}
+
+.hand-keys text {
+  fill: var(--soft);
+  font-size: 8px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* A recorder's fingering beside the one after it. */
+.now-and-next {
+  display: flex;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.now-and-next li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-12);
+  border: 2px solid var(--accent);
+  border-radius: var(--round);
+}
+
+.now-and-next .next {
+  border: 1px dashed var(--soft);
+  color: var(--soft);
+}
+
+.recorder-fingering .change {
+  fill: var(--accent);
 }

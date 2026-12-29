@@ -151,4 +151,14 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The screen stays on while you read, where the browser can keep it on: over HTTPS, in Safari 16.4 or later.',
     'On an iPad’s Home Screen that needs iPadOS 18.4.',
   ],
+  hands: [
+    'The panel shows the whole shape the hand holds around the cursor, with a number for each finger.',
+    'Filled: the notes at the cursor. In outline: the rest of the hand. In a broken outline: where it goes next.',
+    'A ring is round a finger that stays where it is for the next shape.',
+    'The shapes over the neck are those of eight measures. A press on one goes to it.',
+    'A name in parentheses is worked out from the notes. While editing, “+” writes it over them.',
+    'Notes picked in turn are one shape while one hand can hold them all, and a melody while it stays in four frets.',
+    'The fingers are a suggestion, but for those the score gives.',
+    'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
+  ],
 }
