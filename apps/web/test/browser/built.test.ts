@@ -1525,11 +1525,12 @@ test(
 
 // Every measure of both scores changes, and the first lines of both fill
 // a screen with the same music. The lines of the long one that are away
-// from the screen wait for the page to be idle, so its undo is held to
-// twice the short one's: with every line planned again in the one task it
-// took over ten times as long.
+// from the screen wait for the page to be idle. Its undo was seen to take
+// from 1.5 to 2.5 times as long as the short one's, and from 5.5 to 11
+// times with every line planned again in the one task, so four times tells
+// the two apart.
 test(
-  'undoing a change to every measure of 1,000 holds the page no more than twice as long as undoing it in the first 40',
+  'undoing a change to every measure of 1,000 holds the page no more than four times as long as undoing it in the first 40',
   chromiumOnly('Only Chromium tells a test how long a page worked'),
   async (t) => {
     const short = await openToEdit(await pieceOf(40))
@@ -1561,7 +1562,7 @@ test(
       `${longest.long.map(Math.round).join(', ')} ms against ` +
       `${longest.short.map(Math.round).join(', ')} ms`
     t.diagnostic(`longest tasks: ${seen}`)
-    assert.ok(Math.min(...longest.long) <= 2 * Math.min(...longest.short), seen)
+    assert.ok(Math.min(...longest.long) <= 4 * Math.min(...longest.short), seen)
     await short.page.context().close()
     await long.page.context().close()
   },
