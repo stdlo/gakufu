@@ -1154,15 +1154,60 @@ async function laidOut(page: Page): Promise<void> {
   }
 }
 
+declare global {
+  interface Window {
+    // How many times the page has asked its storage to store something,
+    // and how many of those are stored.
+    stores: { begun: number; done: number }
+    holdWaits: (held: boolean) => void
+  }
+}
+
+// Has a page count what it stores, so that a test can tell when a change
+// has been saved, and keeps what the page would do after a wait from
+// `holdWaits(true)` until `holdWaits(false)`, when its wait begins: a
+// change is saved a moment after it is made. What the page does with no
+// wait, as after a frame, is not kept, so the frames go on as they do.
+function savesOnRequest(): void {
+  const put = IDBObjectStore.prototype.put
+  window.stores = { begun: 0, done: 0 }
+  IDBObjectStore.prototype.put = function (...stored) {
+    window.stores.begun += 1
+    this.transaction.addEventListener(
+      'complete',
+      () => (window.stores.done += 1),
+      { once: true },
+    )
+    return put.apply(this, stored)
+  }
+  const wait = window.setTimeout.bind(window)
+  const kept: (() => void)[] = []
+  let isHeld = false
+  Object.assign(window, {
+    setTimeout: (run: TimerHandler, delay?: number, ...given: unknown[]) => {
+      const isAtOnce = delay === undefined || delay === 0
+      if (!isHeld || isAtOnce) return wait(run, delay, ...given)
+      kept.push(() => wait(run, delay, ...given))
+      return 0
+    },
+  })
+  window.holdWaits = (held) => {
+    isHeld = held
+    if (!held) for (const begin of kept.splice(0)) begin()
+  }
+}
+
 // A score opened from a file and laid out, with its first note selected for
-// editing.
+// editing, in a page that saves on request, in a window this high.
 async function openToEdit(
   score: Score,
+  height = 800,
 ): Promise<{ page: Page; session: CDPSession }> {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1280, height },
   })
   const page = await context.newPage()
+  await page.addInitScript(savesOnRequest)
   await page.goto(address)
   await page.locator('input[type=file]').setInputFiles({
     name: 'score.gakufu',
@@ -1188,15 +1233,20 @@ async function settle(page: Page): Promise<void> {
 }
 
 // The milliseconds of a processor's time the page's main thread takes for
-// a key, from the press until the frame that shows it is done. It is the
-// thread's own time: on a busy machine a thread waits for a processor, and
-// the waiting is none of its work.
+// a key that changes the score, from the press until the frame that shows
+// it is done. It is the thread's own time: on a busy machine a thread waits
+// for a processor, and the waiting is none of its work.
 //
 // What earlier presses left for the garbage collector is collected first.
 // A change leaves megabytes, so a collection falls on every second or
 // third press, and where two keys are pressed in turn that is the same key
 // each time: its presses then pay for the other's too, and more in a long
 // score, whose collections take longer.
+//
+// A change is saved a moment after it, and a save copies the whole score,
+// which is none of what the key costs and is far more in a long score: on
+// a busy machine the frame can come after the save has begun. So the save
+// waits until the key's work is timed, and is stored before the next key.
 async function workOf(
   { page, session }: { page: Page; session: CDPSession },
   key: string,
@@ -1207,59 +1257,74 @@ async function workOf(
     return (seconds ?? NaN) * 1000
   }
   await session.send('HeapProfiler.collectGarbage')
+  const begun = await page.evaluate(() => {
+    window.holdWaits(true)
+    return window.stores.begun
+  })
   const before = await threadTime()
   await page.keyboard.press(key)
   await settle(page)
   await settle(page)
-  return (await threadTime()) - before
+  const took = (await threadTime()) - before
+  await page.evaluate(() => window.holdWaits(false))
+  await page.waitForFunction(
+    (begun) =>
+      window.stores.begun > begun && window.stores.done === window.stores.begun,
+    begun,
+  )
+  return took
 }
 
-// The work an edit takes when the machine has nothing else to do: of the
-// times taken, the one a quarter of the way up from the fastest. A busy
-// machine makes edits slower, some of them much slower, and none faster.
-function unhurried(values: number[]): number {
+// The middle one of some numbers: as many of them are over it as under.
+function middle(values: number[]): number {
   const sorted = values.toSorted((a, b) => a - b)
-  return sorted[Math.floor(sorted.length / 4)] ?? NaN
+  return sorted[Math.floor(sorted.length / 2)] ?? NaN
 }
 
-// One time is held against another taken in turn with it, so a slow or busy
-// machine slows both alike: no time is held to a number. Both scores are
-// the same music, so that a line of one costs what a line of the other
-// does: against a sparser score the denser one costs nearly twice as much
-// to draw, whatever its length.
+// How many times the work of a pitch change in one line of music the same
+// change may take in 1,000 measures. Some of the work is done for every
+// measure, as the keys the lines are kept by are, and the long score's
+// page has more on it: in ten runs on a busy machine it took between 1.44
+// and 1.74 times the work. With the drawings not kept, so that each line
+// near the screen is drawn again where the one line is, it took between
+// 3.21 and 4.10 times.
+const MOST_TIMES_THE_WORK = 2.5
+
+// A window two screens high, which has more lines near it: so much the
+// more is drawn again at each change when a drawing is not kept.
+const TWO_SCREENS = 1600
+
+// One time is held against another taken in turn with it, press by press,
+// so a slow or busy machine slows both alike: no time is held to a number.
+// Both scores are the same music, so that a line of one costs what a line
+// of the other does: against a sparser score the denser one costs nearly
+// twice as much to draw, whatever its length. The first 4 measures are one
+// line of it in a window this wide.
 test(
-  'changing a pitch in a score of 1,000 measures takes no more than half again the work it takes in its first 12',
+  'changing a pitch in a score of 1,000 measures takes no more than two and a half times the work it takes in its first line',
   chromiumOnly('Only Chromium tells a test how long a page worked'),
   async (t) => {
-    const short = await openToEdit(await pieceOf(12))
-    const long = await openToEdit(await pieceOf(1000))
-    const keys = ['ArrowUp', 'ArrowDown'] as const
-    const work = {
-      short: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
-      long: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
-    }
+    const short = await openToEdit(await pieceOf(4), TWO_SCREENS)
+    const long = await openToEdit(await pieceOf(1000), TWO_SCREENS)
+    assert.equal(await short.page.locator('.systems .system').count(), 1)
+    // How many times the short score's work the long one's was, for each
+    // press of a key in the one and then the other.
+    const times: number[] = []
     // The first changes run code the browser has not compiled yet.
-    for (let round = -2; round < 5; round += 1) {
-      for (const [name, opened] of [
-        ['short', short],
-        ['long', long],
-      ] as const) {
-        await opened.page.bringToFront()
-        for (const key of [...keys, ...keys]) {
-          const took = await workOf(opened, key)
-          if (round >= 0) work[name][key].push(took)
-        }
+    for (let round = -2; round < 8; round += 1) {
+      for (const key of ['ArrowUp', 'ArrowDown']) {
+        await short.page.bringToFront()
+        const shortWork = await workOf(short, key)
+        await long.page.bringToFront()
+        const longWork = await workOf(long, key)
+        if (round >= 0) times.push(longWork / shortWork)
       }
     }
-    // Each key is held against itself, so that one of them alone being slow
-    // in the long score is not lost among the other's times.
-    for (const key of keys) {
-      const shortWork = unhurried(work.short[key])
-      const longWork = unhurried(work.long[key])
-      const seen = `${key}: ${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`
-      t.diagnostic(seen)
-      assert.ok(longWork <= 1.5 * shortWork, seen)
-    }
+    const seen = `${times.map((ratio) => ratio.toFixed(2)).join(', ')} times`
+    t.diagnostic(seen)
+    // A press that the machine slowed in one score and not the other is
+    // far from the rest, on either side, and the middle one is not.
+    assert.ok(middle(times) <= MOST_TIMES_THE_WORK, seen)
     await short.page.context().close()
     await long.page.context().close()
   },
