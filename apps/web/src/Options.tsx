@@ -97,10 +97,12 @@ function Pictures<Choice extends string>(props: {
   chosen: Choice
   names: Record<Choice, string>
   picture: (choice: Choice) => ReactNode
+  // Not offered in the look and the theme that are worn. Its room is kept.
+  hidden?: boolean
 }) {
   const { setting, names } = props
   return (
-    <fieldset data-setting={setting}>
+    <fieldset data-setting={setting} hidden={props.hidden}>
       <legend>{props.label}</legend>
       <div className="pictures">
         {props.choices.map((choice) => (
@@ -150,6 +152,7 @@ function Miniature(props: { settings: Settings }) {
 // looks have every look's stylesheet fetched.
 function Choices() {
   const settings = useSettings()
+  const hasThemes = LOOKS[settings.look].ground === 'either'
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
     void loadEveryLook().then(
@@ -179,19 +182,7 @@ function Choices() {
           )
         }
       />
-      {settings.look === 'riso' && (
-        <label className="check" data-setting="riso">
-          <input
-            type="checkbox"
-            checked={settings.riso === 'simple'}
-            onChange={(event) =>
-              chooseSetting('riso', event.target.checked ? 'simple' : 'full')
-            }
-          />
-          <span>Simpler print</span>
-        </label>
-      )}
-      {LOOKS[settings.look].ground === 'either' && (
+      <div className="by-look">
         <div className="pair">
           <Pictures
             setting="theme"
@@ -199,6 +190,7 @@ function Choices() {
             chosen={settings.theme}
             label="Light or dark"
             names={THEME_NAMES}
+            hidden={!hasThemes}
             picture={(theme) =>
               theme === 'system' ? (
                 <span className="ground both">
@@ -212,32 +204,43 @@ function Choices() {
               )
             }
           />
-          {settings.theme !== 'light' && (
-            <Pictures
-              setting="darkScore"
-              choices={CHOICES.darkScore}
-              chosen={settings.darkScore}
-              label="Score when dark"
-              names={DARK_SCORE_NAMES}
-              picture={(darkScore) => (
+          <Pictures
+            setting="darkScore"
+            choices={CHOICES.darkScore}
+            chosen={settings.darkScore}
+            label="Score when dark"
+            names={DARK_SCORE_NAMES}
+            hidden={!hasThemes || settings.theme === 'light'}
+            picture={(darkScore) => (
+              <span
+                className="desk-of"
+                {...dressedAs({ ...settings, theme: 'dark' })}
+              >
                 <span
-                  className="desk-of"
-                  {...dressedAs({ ...settings, theme: 'dark' })}
+                  className="sheet-of"
+                  {...dressedAs(
+                    ofTheScore({ ...settings, theme: 'dark', darkScore }),
+                  )}
                 >
-                  <span
-                    className="sheet-of"
-                    {...dressedAs(
-                      ofTheScore({ ...settings, theme: 'dark', darkScore }),
-                    )}
-                  >
-                    <Measure />
-                  </span>
+                  <Measure />
                 </span>
-              )}
-            />
-          )}
+              </span>
+            )}
+          />
         </div>
-      )}
+        {settings.look === 'riso' && (
+          <label className="check" data-setting="riso">
+            <input
+              type="checkbox"
+              checked={settings.riso === 'simple'}
+              onChange={(event) =>
+                chooseSetting('riso', event.target.checked ? 'simple' : 'full')
+              }
+            />
+            <span>Simpler print</span>
+          </label>
+        )}
+      </div>
       <Pictures
         setting="accent"
         choices={CHOICES.accent}

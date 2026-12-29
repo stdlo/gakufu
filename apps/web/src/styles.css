@@ -17,16 +17,12 @@
 :root {
   color-scheme: light dark;
   /* Every gap, padding, and margin is one of these steps, in pixels as wide
-     as its name says where there is full room, and the wider ones less where
-     compact is chosen. */
+     as its name says where there is full room, and the wider ones, below,
+     less where compact is chosen. */
   --room: 1;
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
-  --space-8: calc(8px * var(--room));
-  --space-12: calc(12px * var(--room));
-  --space-16: calc(16px * var(--room));
-  --space-24: calc(24px * var(--room));
   /* What is read or typed is 1rem, and explains it is small. A label of a
      few words is set in the look's small print. Music is in its own font. */
   --text-small: 0.85rem;
@@ -51,6 +47,15 @@
   /* 15 pixels in a browser whose letters are as large as they come, and more
      where its user has asked for larger ones. Every other size follows. */
   font-size: 93.75%;
+}
+
+/* Worked out for the page, and again for Options, whose room is its own. */
+:root,
+#options {
+  --space-8: calc(8px * var(--room));
+  --space-12: calc(12px * var(--room));
+  --space-16: calc(16px * var(--room));
+  --space-24: calc(24px * var(--room));
 }
 
 :root[data-density='compact'] {
@@ -172,6 +177,7 @@ textarea {
 input[type='checkbox'] {
   width: 16px;
   height: 16px;
+  flex: none;
   min-height: 0;
   margin: 0;
   accent-color: var(--accent);
