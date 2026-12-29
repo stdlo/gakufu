@@ -138,6 +138,7 @@ export function Palette(props: {
             onClick={() => run(row.command)}
           >
             <span>{row.command.title}</span>
+            {row.command.detail && <small>{row.command.detail()}</small>}
             {!isOffered(row.command, props.where) && (
               <small>{offeredWhen(row.command)}</small>
             )}

@@ -30,7 +30,7 @@ import { unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { Palette, type Listed } from './Palette.tsx'
-import { isPlaying, togglePlayback } from './playback.ts'
+import { fetchSound, isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
@@ -180,6 +180,7 @@ export function EditorScreen(props: {
       setPlaying(isPlaying())
       if (isPlaying()) sayJumpNotice()
     },
+    fetchSound: (sound) => void fetchSound(sound),
     openPalette: () => {
       prepareToShare()
       setPalette('commands')

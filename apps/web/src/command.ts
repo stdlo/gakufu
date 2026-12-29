@@ -1,12 +1,14 @@
 // What a command is: one thing the editor can do, with its name, its keys,
 // and the modes it is offered in.
 
-import type { Instrument } from '@gakufu/core'
+import type { Instrument, Sound } from '@gakufu/core'
 import type { Editor, ModeName } from './editor.ts'
 
 // What a command can do besides change the editor.
 export type Shell = {
   togglePlayback: () => void
+  // Fetches what the sound that was just chosen is played from.
+  fetchSound: (sound: Sound) => void
   openPalette: () => void
   // Lists the keys of the mode the editor is in.
   openKeys: () => void
@@ -85,6 +87,9 @@ export type Command = {
   // The command whose button does the same for a pointer, when this one
   // has no button of its own.
   via?: string
+  // What is said beside its title in the command list: of a sound, how much
+  // choosing it fetches.
+  detail?: () => string
   // A word or two for it on a button, where its title is too long for one.
   name?: string
   // What a newcomer may call it that its title does not, for the search in

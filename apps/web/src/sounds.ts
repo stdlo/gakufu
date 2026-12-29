@@ -2,12 +2,7 @@
 // those played from recordings are, and the choosing of one.
 
 import { setSound, type Instrument, type Sound } from '@gakufu/core'
-import {
-  isSampled,
-  OWN_SOUND,
-  sampleFilesOf,
-  type SampledSound,
-} from '@gakufu/playback'
+import { isSampled, OWN_SOUND, sampleFilesOf } from '@gakufu/playback'
 import { display, partAtSelection, type Editor } from './editor.ts'
 
 // Each sound in the order it is listed: an instrument's own first, then
@@ -35,8 +30,10 @@ export const SOUND_NAMES: Record<Sound, string> = {
   flute: 'Flute',
 }
 
-// How much is fetched for a sampled sound, as it is shown beside its name.
-export function sizeOf(sound: SampledSound): string {
+// What is shown beside a sound's name: how much is fetched for one that is
+// played from recordings.
+export function detailOf(sound: Sound): string {
+  if (!isSampled(sound)) return 'Made here'
   return `${(sampleFilesOf(sound).bytes / 1_000_000).toFixed(1)} MB`
 }
 

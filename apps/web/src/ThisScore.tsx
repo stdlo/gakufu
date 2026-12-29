@@ -147,7 +147,7 @@ export function ThisScore(props: {
           </label>
         ))}
       </fieldset>
-      <Sounds />
+      <Sounds run={run} />
       <fieldset className="of-the-app">
         <legend>Gakufu, for every score</legend>
         <Opener

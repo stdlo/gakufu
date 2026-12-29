@@ -26,7 +26,12 @@ import {
   SoundOff,
 } from '@gakufu/playback'
 import { refuse, selected, type Selection } from './editor.ts'
-import { instrumentOf, notPlayedNotice } from './sounds.ts'
+import {
+  instrumentOf,
+  notFetchedNotice,
+  notHeardNotice,
+  notPlayedNotice,
+} from './sounds.ts'
 import { getEditor, update } from './store.ts'
 
 const player = new Player()
@@ -130,6 +135,7 @@ export function stopPlayback(): void {
 // speed.
 export function closePlayback(): void {
   stopPlayback()
+  asked = undefined
   auditions.stop()
   player.setTempoScale(1)
 }
@@ -269,30 +275,40 @@ const PHRASES: Record<Instrument, PhraseNote[]> = {
   ],
 }
 
-// Fetches a sound's recordings, when it is played from recordings, and
-// says whether they are here.
-export async function fetchSound(sound: Sound): Promise<boolean> {
-  let isHere = false
-  await sounding(async () => {
-    const unfetched = await fetchSounds([sound])
-    isHere = unfetched.length === 0
+// The last choosing or hearing of a sound in the open score. What came of
+// one before it is no longer of interest once its recordings come or fail.
+let asked: object | undefined
+
+// Fetches the recordings of a sound, when it is played from recordings, and
+// says whether they are here and still wanted. Where they can't be fetched,
+// the notice says so.
+async function broughtFor(sound: Sound, notice: string): Promise<boolean> {
+  const mine = {}
+  asked = mine
+  const unfetched = await fetchSounds([sound])
+  if (asked !== mine) return false
+  if (unfetched.length === 0) return true
+  update((editor) => refuse(editor, notice))
+  return false
+}
+
+// Fetches what the sound that was just chosen for a part is played from.
+export function fetchSound(sound: Sound): Promise<void> {
+  return sounding(async () => {
+    await broughtFor(sound, notFetchedNotice(sound))
   })
-  return isHere
 }
 
 // Plays a short phrase in a sound, to hear it before it is chosen, once its
-// recordings are here. Says whether they are; nothing is played when
-// they couldn't be fetched.
-export async function hearSound(sound: Sound): Promise<boolean> {
-  let isHere = false
-  await sounding(async () => {
+// recordings are here.
+export function hearSound(sound: Sound): Promise<void> {
+  // Why it was not heard the last time may no longer be so.
+  update((editor) => editor)
+  return sounding(async () => {
     expectSound()
-    const unfetched = await fetchSounds([sound])
-    isHere = unfetched.length === 0
-    if (!isHere) return
+    if (!(await broughtFor(sound, notHeardNotice(sound)))) return
     const instrument = instrumentOf(sound)
     const phrase = PHRASES[instrument]
     await playAlone(phrase.map((note) => ({ ...note, instrument, sound })))
   })
-  return isHere
 }

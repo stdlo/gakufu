@@ -17,7 +17,7 @@ import {
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
-import { chooseSound, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
+import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
 const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
 // The distances a score is transposed by, in semitones, and their names.
@@ -212,7 +212,9 @@ export const SCORE_COMMANDS: Command[] = [
     name: SOUND_NAMES[sound],
     words: 'timbre voice tone soundfont',
     title: `Sound: this part is played as ${SOUND_NAMES[sound].toLowerCase()}`,
+    detail: () => detailOf(sound),
     edit: (editor) => chooseSound(editor, sound),
+    act: (shell) => shell.fetchSound(sound),
   })),
   ...(['soprano', 'alto'] as const).map((size): Command => ({
     kind: 'score',
