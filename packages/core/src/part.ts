@@ -10,6 +10,7 @@ import {
   type Note,
   type Part,
   type Score,
+  type Sound,
   type Staff,
   type StaffMeasure,
 } from './model.ts'
@@ -91,6 +92,8 @@ export function setInstrument(
     delete changed.capo
     delete changed.showTab
     delete changed.recorder
+    // The sound chosen was one for the old instrument's part.
+    delete changed.sound
     Object.assign(changed, newPartSettings(instrument))
     changed.staves =
       instrument === 'piano'
@@ -198,5 +201,22 @@ export function setRecorderSize(
     changed.recorder.size = size
     if (octaves === 0) return
     for (const staff of changed.staves) moveOctaves(staff, octaves, () => to)
+  })
+}
+
+// The sound a part is played in: the one chosen for it, or else its
+// instrument's own.
+export function soundOf(part: Part): Sound {
+  return part.sound ?? part.instrument
+}
+
+// Chooses the sound a part is played in. Its instrument's own is kept as
+// no choice, so a part that goes back to it is as one that never chose.
+export function setSound(score: Score, partIndex: number, sound: Sound): Score {
+  return produce(score, (draft) => {
+    const part = draft.parts[partIndex]
+    if (!part) throw new RangeError(`No part ${partIndex}`)
+    if (sound === part.instrument) delete part.sound
+    else part.sound = sound
   })
 }

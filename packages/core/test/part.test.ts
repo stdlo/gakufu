@@ -4,12 +4,15 @@ import {
   guitarStudy,
   newScore,
   odeToJoy,
+  performScore,
   setClef,
   setDynamic,
   setInstrument,
   setPickup,
   setRecorderSize,
   setRecorderSystem,
+  setSound,
+  soundOf,
   STANDARD_GUITAR_TUNING,
   toggleFermata,
   writeEvents,
@@ -341,4 +344,45 @@ test('a fermata stays where it is when the instrument changes, and one on the lo
   )
   const lower = toggleFermata(piano, [{ ...first, staff: 1 }])
   assert.equal(setInstrument(lower, 0, 'recorder'), 'lower staff is in use')
+})
+
+test("a part is played in its instrument's own sound until another is chosen", () => {
+  const piano = tune('piano', 4)
+  const [part] = piano.parts
+  assert.ok(part)
+  assert.equal(soundOf(part), 'piano')
+  assert.equal(performScore(piano).notes[0]?.sound, undefined)
+  const [chosen] = setSound(piano, 0, 'grand-piano').parts
+  assert.ok(chosen)
+  assert.equal(chosen.sound, 'grand-piano')
+  assert.equal(soundOf(chosen), 'grand-piano')
+  const [recorder] = recorderTune().parts
+  assert.ok(recorder)
+  assert.equal(soundOf(recorder), 'recorder')
+})
+
+test("every note of a part is played in the sound chosen for it, and no other part's", () => {
+  const [recorder] = recorderTune().parts
+  const piano = tune('piano', 4)
+  assert.ok(recorder)
+  const duet: Score = { ...piano, parts: [...piano.parts, recorder] }
+  const played = performScore(setSound(duet, 1, 'flute')).notes
+  assert.deepEqual(
+    [...new Set(played.map((note) => `${note.source.part} ${note.sound}`))],
+    ['0 undefined', '1 flute'],
+  )
+})
+
+test("a part that goes back to its instrument's own sound is as one that never chose", () => {
+  const piano = tune('piano', 4)
+  const back = setSound(setSound(piano, 0, 'flute'), 0, 'piano')
+  assert.deepEqual(back, piano)
+})
+
+test("a part given another instrument is played in that instrument's own sound", () => {
+  const guitar = changed(setSound(tune('piano', 4), 0, 'grand-piano'), 'guitar')
+  const [part] = guitar.parts
+  assert.ok(part)
+  assert.equal(part.sound, undefined)
+  assert.equal(soundOf(part), 'guitar')
 })

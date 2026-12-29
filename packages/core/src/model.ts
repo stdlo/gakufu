@@ -142,6 +142,22 @@ export type Staff = { measures: StaffMeasure[] }
 
 export type Instrument = 'piano' | 'recorder' | 'guitar'
 
+// The sounds a part can be played in. The first three the app makes
+// itself, one for each instrument and under its name, so they need
+// nothing fetched. The others are played from recordings of the real
+// instrument, which are fetched when one is first chosen.
+export const SOUNDS = [
+  'piano',
+  'guitar',
+  'recorder',
+  'grand-piano',
+  'nylon-guitar',
+  'steel-guitar',
+  'baroque-recorder',
+  'flute',
+] as const
+export type Sound = (typeof SOUNDS)[number]
+
 // The MIDI notes of a guitar's open strings in standard tuning, lowest
 // first.
 export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
@@ -155,6 +171,8 @@ export type Part = {
   tuning?: number[]
   capo?: number
   recorder?: { size: 'soprano' | 'alto'; system: 'baroque' | 'german' }
+  // The sound it is played in, when that is not its instrument's own.
+  sound?: Sound
   // What is shown under the first staff, whatever the instrument: guitar
   // tablature, a recorder fingering for each note, and each note's name.
   showTab?: boolean

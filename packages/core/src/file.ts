@@ -13,6 +13,7 @@ import {
   SCHEMA_VERSION,
   SIDES,
   SLOWEST_TEMPO,
+  SOUNDS,
   type Duration,
   type Event,
   type Instrument,
@@ -230,6 +231,7 @@ function isPart(value: unknown, measures: number): value is Part {
     isOptional(value.showTab, 'boolean') &&
     isOptional(value.showFingerings, 'boolean') &&
     isOptional(value.showNoteNames, 'boolean') &&
+    (value.sound === undefined || isOneOf(value.sound, SOUNDS)) &&
     (recorder === undefined ||
       (isObject(recorder) &&
         isOneOf(recorder.size, ['soprano', 'alto']) &&
