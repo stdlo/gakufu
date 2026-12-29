@@ -1217,6 +1217,6 @@ test('a score read from pages before its measures to check were kept in it has t
         }
       }),
   )
-  assert.deepEqual(stores, ['reports', 'scores', 'sources'])
+  assert.deepEqual(stores, ['lists', 'reports', 'scores', 'sources'])
   assert.deepEqual(errors, [])
 })
