@@ -511,8 +511,19 @@ test('widening the window near the end of a long score, which shortens the page,
 })
 
 // Keeps what the page would do when idle waiting from `holdIdle(true)`
-// until `holdIdle(false)`.
+// until `holdIdle(false)`. A browser with no way to say that it is idle is
+// given one that runs what is asked a moment later, which is what the page
+// does there by itself, so that its idle work comes this way in every
+// browser.
 function idleWorkOnRequest(): void {
+  if (typeof window.requestIdleCallback !== 'function') {
+    window.requestIdleCallback = (run) =>
+      window.setTimeout(
+        () => run({ didTimeout: true, timeRemaining: () => 0 }),
+        1,
+      )
+    window.cancelIdleCallback = (request) => window.clearTimeout(request)
+  }
   const request = window.requestIdleCallback.bind(window)
   const waiting: (() => void)[] = []
   let isHeld = false
