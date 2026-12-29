@@ -352,7 +352,7 @@ test('the command list has every command with its key, whatever the mode', async
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Search commands' }).fill('stack')
-  const stack = page.getByRole('option', { name: /^Stacking/ })
+  const stack = page.getByRole('option', { name: /^Stack/ })
   assert.equal(
     await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
     'Stack in Notes O',
@@ -1351,7 +1351,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     .click({ force: true })
   await menu
     .getByRole('status')
-    .getByText(/press Edit/)
+    .getByText(/E to edit/)
     .waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
@@ -3856,7 +3856,7 @@ test('a take played to the click on a MIDI instrument is written into its measur
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Take')
   await openPlayIn(page)
-  await page.getByLabel('Tempo: beats a minute').fill('120')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
   await page.waitForFunction(() => window.standIn.clicks.length >= 4)
@@ -3913,7 +3913,7 @@ test('a MIDI instrument that is unplugged ends the take, with what was played ke
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Pulled')
   await openPlayIn(page)
-  await page.getByLabel('Tempo: beats a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
   // The first beat's key is still down when the cable is pulled.
@@ -3937,7 +3937,7 @@ test('of several MIDI instruments, only the one played or the last one ends the 
     window.standIn.plug('Spare One')
     window.standIn.plug('Spare Two')
   })
-  await page.getByLabel('Tempo: beats a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
   await page.evaluate(({ on, off, g5, a5 }) => {
@@ -4114,7 +4114,7 @@ test('the tempo box can be emptied and typed in, and left empty takes the scoreâ
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Tempo')
   await openPlayIn(page)
-  const box = page.getByLabel('Tempo: beats a minute')
+  const box = page.getByLabel('Tempo, in beats a minute')
   assert.equal(await box.inputValue(), '120')
   await box.focus()
   for (let key = 0; key < 3; key += 1) await page.keyboard.press('Delete')
@@ -4146,7 +4146,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
   await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
   await openPlayIn(page)
-  await page.getByLabel('Tempo: beats a minute').fill('240')
+  await page.getByLabel('Tempo, in beats a minute').fill('240')
   const oneStaff = page.getByLabel('This staff only')
   assert.equal(await oneStaff.isChecked(), true)
   // C3 and C5 together on the first beat, and what each staff then has.
@@ -4670,7 +4670,7 @@ test('a line played into the microphone is written at its pitches, a note tongue
   await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('microphone')
-  await page.getByLabel('Tempo: beats a minute').fill('120')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
   await page.getByRole('button', { name: 'Start' }).click()
   // Four clicks measure the delay, and the fifth starts the count.
   await page.waitForFunction(() => window.standIn.clicks.length >= 5)
@@ -4722,7 +4722,7 @@ async function recordTwoMeasures(page: Page): Promise<void> {
   await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
-  await page.getByLabel('Tempo: beats a minute').fill('120')
+  await page.getByLabel('Tempo, in beats a minute').fill('120')
   await page.getByText('Click after the count').click()
   await page.getByText('Both, split at middle C').click()
   await page.getByRole('button', { name: 'Start' }).click()
@@ -5346,7 +5346,7 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.keyboard.press('e')
   const paste = page.getByRole('button', { name: 'Paste', exact: true })
   assert.equal(await paste.getAttribute('aria-disabled'), 'true')
-  assert.match((await paste.getAttribute('title')) ?? '', /Nothing is copied/)
+  assert.match((await paste.getAttribute('title')) ?? '', /Nothing copied yet/)
   const { melody } = await firstLine(page)
   const [first, fourth] = [melody[0], melody[3]]
   assert.ok(first && fourth)
@@ -5371,7 +5371,7 @@ test('notes dragged across are all given the length a button names, and copied b
     ['eighth', 'eighth', 'eighth', 'eighth'],
   )
   await page.getByRole('button', { name: 'Copy', exact: true }).click()
-  await page.getByText(/^Copied 4 notes and 3 rests: /).waitFor()
+  await page.getByText(/^Copied 4 notes and 3 rests\. /).waitFor()
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, 'Study in A minor')

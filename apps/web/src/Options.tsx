@@ -250,9 +250,7 @@ function Choices() {
         </div>
       </fieldset>
       <fieldset className="for-keys">
-        <legend>
-          Keys being tried <HelpAt topic="keys" />
-        </legend>
+        <legend>Keys being tried</legend>
         <div className="checks">
           {TRIED.map(({ key, on, off, label }) => (
             <label key={key} className="check" data-setting={key}>
@@ -266,6 +264,7 @@ function Choices() {
               <span>{label}</span>
             </label>
           ))}
+          <HelpAt topic="keys" />
         </div>
       </fieldset>
       <div className="detail">

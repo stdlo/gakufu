@@ -102,6 +102,7 @@ export const MOVING_COMMANDS: Command[] = [
     button: 'under',
     id: 'selectAll',
     title: 'Select every measure',
+    words: 'go to measures all staff',
     name: 'Measures: all',
     key: 'Ctrl+A',
     edit: selectAll,

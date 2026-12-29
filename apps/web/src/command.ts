@@ -96,7 +96,7 @@ export type Command = {
   // A word or two for it on a button, where its title is too long for one.
   name?: string
   // What a newcomer may call it that its title does not, for the search in
-  // Help.
+  // Help and in the command list.
   words?: string
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.

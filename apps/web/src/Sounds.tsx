@@ -17,9 +17,7 @@ export function Sounds(props: { run: Run }) {
   })
   return (
     <fieldset className="sounds" data-setting="sound">
-      <legend>
-        Sound of this part <HelpAt topic="sounds" />
-      </legend>
+      <legend>Sound of this part</legend>
       {SOUND_CHOICES.map((sound) => {
         const name = SOUND_NAMES[sound]
         const detail = detailOf(sound)
@@ -46,6 +44,7 @@ export function Sounds(props: { run: Run }) {
           </div>
         )
       })}
+      <HelpAt topic="sounds" />
     </fieldset>
   )
 }
