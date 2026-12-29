@@ -5331,6 +5331,48 @@ test('each thing to check offers what can be done about it, and last that it is 
   ])
 })
 
+// What a score has to check, having been read before it was changed, and
+// what it has when nothing of an earlier reading is there to go by.
+function linesAndAnew(score: Score): string[][] {
+  return [lines(score), lines(structuredClone(score))]
+}
+
+test('what a measure has to check follows the time, the pickup, the instrument, and the signs around it, though the measure itself is as it was', () => {
+  const { score } = quarters(4)
+  const short = rewritten(score, upper(3), oneLess)
+  const lastShort = ['Measure 4: 3 beats where the time signature wants 4.']
+  assert.deepEqual(linesAndAnew(short), [lastShort, lastShort])
+
+  // In 3/4 from there on it is whole.
+  const inThree = setTime(short, 3, { beats: 3, beatType: 4 })
+  assert.deepEqual(linesAndAnew(inThree), [[], []])
+
+  // A pickup of the one beat it lacks makes a whole measure with it.
+  const cut = rewritten(short, upper(0), (events) => events.slice(0, 1))
+  const firstShort = 'Measure 1: 1 beat where the time signature wants 4.'
+  const bothShort = [firstShort, ...lastShort]
+  assert.deepEqual(linesAndAnew(cut), [bothShort, bothShort])
+  assert.deepEqual(linesAndAnew(setPickup(cut, 0, true)), [[], []])
+
+  // A soprano recorder cannot play the G, A, and B that an alto can.
+  const onSoprano = {
+    ...score,
+    parts: score.parts.map((part) => ({
+      ...part,
+      recorder: { size: 'soprano' as const, system: 'baroque' as const },
+    })),
+  }
+  const tooLow = ['Measures 1 to 4: 12 notes are too low for the recorder.']
+  assert.deepEqual(linesAndAnew(onSoprano), [tooLow, tooLow])
+
+  // A segno put before a D.S. gives it somewhere to go.
+  const jumped = setMeasureMeta(score, 3, { jump: 'ds' })
+  const nowhere = ['Measure 4: the D.S. has no segno before it.']
+  assert.deepEqual(linesAndAnew(jumped), [nowhere, nowhere])
+  const signed = setMeasureMeta(jumped, 1, { segno: true })
+  assert.deepEqual(linesAndAnew(signed), [[], []])
+})
+
 test('measures in a row that are as short as one another are one line, which offers the time they add up to', () => {
   const { score } = quarters(4)
   const short = [1, 2, 3].reduce(
