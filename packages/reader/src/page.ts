@@ -3,6 +3,7 @@
 
 import { startHomr } from './homr.ts'
 import { isPdf } from './isPdf.ts'
+import type { PageRead } from './layout.ts'
 import { pagesIn } from './pageRange.ts'
 import { contextOf, MOST_PIXELS, openPdf, type PagePicture } from './pdf.ts'
 
@@ -16,9 +17,9 @@ export type ReadProgress =
 
 export type ReadPages = {
   musicXml: string
-  // Each page that was read, in order, as the picture the music was read
-  // from.
-  pages: PagePicture[]
+  // Each page that was read, in order: the picture the music was read
+  // from, and what homr says of where its measures are on it.
+  pages: (PagePicture & PageRead)[]
 }
 
 // Why nothing was read, when the cause is the files or what was typed.
@@ -106,7 +107,7 @@ export async function readFiles(
     throw new ReadRefused({ kind: 'no such pages', count: source.count })
   const homr = await starting
 
-  const pages: PagePicture[] = []
+  const pages: ReadPages['pages'] = []
   let withMusic = 0
   for (const [index, number] of numbers.entries()) {
     reading = { page: index + 1, of: numbers.length, staves: 0 }
@@ -114,8 +115,9 @@ export async function readFiles(
     const page = await source.draw(number)
     const picture = new Uint8Array(await page.picture.arrayBuffer())
     const kind = page.picture.type === 'image/png' ? 'png' : 'jpg'
-    if (await homr.readPage(picture, kind)) withMusic += 1
-    pages.push(page)
+    const found = await homr.readPage(picture, kind)
+    if (found) withMusic += 1
+    pages.push({ ...page, reading: found ?? { systems: [], measures: [] } })
   }
   if (withMusic === 0) throw new ReadRefused({ kind: 'no music' })
   return { musicXml: homr.score(), pages }

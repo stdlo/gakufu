@@ -1124,12 +1124,22 @@ homr, which reads the music of a PDF or a photo
 
 Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0
 
-Gakufu serves homr 1.0.0 as its makers published it, unchanged: the
-file reader/homr-1.0.0/homr-1.0.0-py3-none-any.whl of this site, which
-is a zip file of its source, the same as the tag v1.0.0 at the address
-above. Gakufu calls it and holds no part of it, under the permission
-homr gives in addition to its licence. That permission is first here,
-and the GNU Affero General Public License, version 3, after it.
+Gakufu serves homr 1.0.0 as its makers published it but for six files.
+The rest is the file reader/homr-1.0.0/homr-1.0.0-py3-none-any.whl of
+this site, which is a zip file of its source, the same as the tag v1.0.0
+at the address above. The six files Gakufu changed, so that homr also
+says how sure it was of each note and where each staff and bar line is
+on the page, are served from this site's reader folder as source, each
+under its own name with letters added: main.py, music_xml_generator.py,
+builder.py, model.py, decoder_inference.py, and vocabulary.py. They are
+kept, with a list of what was changed in each and a diff from homr 1.0.0,
+at https://github.com/stdlo/gakufu/tree/main/packages/reader/homr, under
+homr's licence.
+
+The rest of Gakufu calls homr and holds no part of it, under the
+permission homr gives in addition to its licence. That permission is
+first here, and the GNU Affero General Public License, version 3, after
+it.
 
 -----------------------------------------------------------
 homr’s permission for apps

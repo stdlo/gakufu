@@ -22,6 +22,11 @@ const LATER = 'later/'
 const READER = 'reader/'
 // The reader's worker, and the one pdf.js starts from inside it.
 const READER_WORKERS = ['readPages.worker', 'pdf.worker']
+
+function isOfReader(asset: string): boolean {
+  return asset.startsWith('ort-') || asset.endsWith('.py')
+}
+
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
 
@@ -139,10 +144,10 @@ export default defineConfig({
       output: {
         entryFileNames: ({ name }) =>
           `${READER_WORKERS.includes(name) ? READER : LATER}[name]-[hash].js`,
-        // The one file a worker's packages bring that is the reader's is
-        // ONNX Runtime's WebAssembly.
+        // What a worker's packages bring that is the reader's: ONNX
+        // Runtime's WebAssembly, and the files of homr that are changed.
         assetFileNames: ({ names }) =>
-          `${names.some((name) => name.startsWith('ort-')) ? READER : LATER}[name]-[hash][extname]`,
+          `${names.some(isOfReader) ? READER : LATER}[name]-[hash][extname]`,
       },
     },
   },

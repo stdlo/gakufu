@@ -2,7 +2,7 @@
 
 The page writes a picture of each page of music into this file system, asks
 for it to be read, and in the end takes the score of all of them as MusicXML.
-homr is used as it is: its own steps for one picture, and for joining pages.
+homr's own steps are used for one picture, and for joining pages.
 """
 
 import os
@@ -65,21 +65,29 @@ CONFIG = ProcessingConfig(
 scores: list[str] = []
 
 
-def read_page(image_path: str) -> bool:
-    """Reads one page. False when the page has no music."""
+def read_page(image_path: str) -> str | None:
+    """
+    Reads one page. Gives what homr says of it beside its score, as JSON: where
+    its staves and bar lines are, and for each measure its notes with how sure
+    the model was of each. None when the page has no music.
+    """
     # A page goes on in the time signature the page before it ended in.
     times = last_time_signatures(ET.parse(scores[-1]).getroot()) if scores else None
     try:
         scores.append(process_image(image_path, CONFIG, XmlGeneratorArguments(), times))
     except NoStaffDetectedError:
-        return False
+        return None
     finally:
         os.remove(image_path)
         # homr draws what it found over the page, which nothing here shows.
         teaser = os.path.splitext(image_path)[0] + "_teaser.png"
         if os.path.exists(teaser):
             os.remove(teaser)
-    return True
+    reading_path = os.path.splitext(image_path)[0] + "_reading.json"
+    with open(reading_path, encoding="utf-8") as file:
+        reading = file.read()
+    os.remove(reading_path)
+    return reading
 
 
 def score() -> str:

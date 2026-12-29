@@ -1,0 +1,238 @@
+diff --git a/homr/main.py b/homr/main.py
+index 88190af..1efbfb1 100644
+--- a/homr/main.py
++++ b/homr/main.py
+@@ -1,5 +1,6 @@
+ import argparse
+ import glob
++import json
+ import os
+ import sys
+ import xml.etree.ElementTree as ET
+@@ -25,8 +26,9 @@ from homr.bounding_boxes import (
+     create_rotated_bounding_boxes,
+ )
+ from homr.debug import Debug
+-from homr.model import InputPredictions, MultiStaff, Note, Staff
++from homr.model import BarLine, InputPredictions, MultiStaff, Note, Staff
+ from homr.music_xml_generator import (
++    MeasureReading,
+     TimeSignature,
+     XmlGeneratorArguments,
+     generate_xml,
+@@ -245,8 +247,17 @@ def process_image(
+         eprint("Found title:", title)
+ 
+         eprint("Writing XML", result_staffs)
+-        xml = generate_xml(xml_generator_args, result_staffs, title, inherited_times)
++        measure_readings: list[MeasureReading] = []
++        xml = generate_xml(
++            xml_generator_args, result_staffs, title, inherited_times, measure_readings
++        )
+         ET.ElementTree(xml).write(xml_file, encoding="unicode", xml_declaration=True)
++        with open(replace_extension(image_path, "_reading.json"), "w") as reading_file:
++            reading = {
++                "systems": _system_positions(multi_staffs, to_input_image),
++                "measures": measure_readings,
++            }
++            json.dump(reading, reading_file)
+ 
+         eprint("Finished parsing " + str(len(result_staffs)) + " staves")
+         teaser_file = replace_extension(image_path, "_teaser.png")
+@@ -267,6 +278,40 @@ def process_image(
+     return xml_file
+ 
+ 
++def _system_positions(
++    multi_staffs: list[MultiStaff], to_input_image: PointMapping
++) -> list[list[dict[str, float | list[float]]]]:
++    """
++    For every system its staffs, each with the box around its lines, the distance between
++    two of its lines and the x of its bar lines, in the pixels of the input image.
++    """
++    systems = []
++    for multi_staff in multi_staffs:
++        staffs: list[dict[str, float | list[float]]] = []
++        for staff in multi_staff.staffs:
++            corners = [to_input_image((point.x, y)) for point in staff.grid for y in point.y]
++            start = (staff.grid[0].x, staff.grid[0].y[0])
++            one_unit_below = (start[0], start[1] + staff.average_unit_size)
++            unit = to_input_image(one_unit_below)[1] - to_input_image(start)[1]
++            bar_lines = [
++                to_input_image(symbol.center)[0]
++                for symbol in staff.symbols
++                if isinstance(symbol, BarLine)
++            ]
++            staffs.append(
++                {
++                    "left": round(min(x for x, _ in corners)),
++                    "top": round(min(y for _, y in corners)),
++                    "right": round(max(x for x, _ in corners)),
++                    "bottom": round(max(y for _, y in corners)),
++                    "unit": round(unit, 1),
++                    "bar_lines": sorted(round(x) for x in bar_lines),
++                }
++            )
++        systems.append(staffs)
++    return systems
++
++
+ @dataclass
+ class SingleStaffs:
+     """The staffs of a page before they are grouped into systems."""
+diff --git a/homr/music_xml/builder.py b/homr/music_xml/builder.py
+index 11bd99c..a4a3757 100644
+--- a/homr/music_xml/builder.py
++++ b/homr/music_xml/builder.py
+@@ -358,6 +358,7 @@ class PartBuilder:
+         if symbol.image_coordinates is not None:
+             x, y = symbol.image_coordinates
+             note.image_position = (round(x), round(y))
++        note.probability = symbol.probability
+         return note
+ 
+     def add_articulations(self, note: m.Note, articulations: str) -> None:
+diff --git a/homr/music_xml/model.py b/homr/music_xml/model.py
+index 162cddc..01293a8 100644
+--- a/homr/music_xml/model.py
++++ b/homr/music_xml/model.py
+@@ -56,6 +56,7 @@ class Note:
+     ornaments: list[tuple[str, dict[str, str], str | None]] = field(default_factory=list)
+     slurs: list[Slur] = field(default_factory=list)
+     image_position: tuple[int, int] | None = None
++    probability: float | None = None  # which the model gave what it read as this note
+     start: int = 0  # in divisions from the start of the measure
+ 
+     @property
+diff --git a/homr/music_xml_generator.py b/homr/music_xml_generator.py
+index 0ba62ac..e2e9ee1 100644
+--- a/homr/music_xml_generator.py
++++ b/homr/music_xml_generator.py
+@@ -5,6 +5,7 @@ accidentals, stems, beams), and homr/music_xml/writer.py writes the XML.
+ """
+ 
+ import xml.etree.ElementTree as ET
++from typing import TypedDict
+ 
+ from homr.music_xml import model as m
+ from homr.music_xml.builder import PartBuilder
+@@ -13,7 +14,24 @@ from homr.music_xml.tokens import TimeSignature
+ from homr.music_xml.writer import write_part
+ from homr.transformer.vocabulary import EncodedSymbol, is_lower_position
+ 
+-__all__ = ["TimeSignature", "XmlGeneratorArguments", "generate_xml", "last_time_signatures"]
++__all__ = [
++    "MeasureReading",
++    "TimeSignature",
++    "XmlGeneratorArguments",
++    "generate_xml",
++    "last_time_signatures",
++]
++
++
++class NoteReading(TypedDict, total=False):
++    x: int
++    y: int
++    probability: float
++
++
++class MeasureReading(TypedDict):
++    new_system: bool
++    notes: list[NoteReading]
+ 
+ 
+ class XmlGeneratorArguments:
+@@ -30,11 +48,14 @@ def generate_xml(
+     staffs: list[list[EncodedSymbol]],
+     title: str,
+     inherited_times: list[TimeSignature | None] | None = None,
++    measure_readings: list[MeasureReading] | None = None,
+ ) -> ET.Element:
+     """
+     inherited_times: the time signature in force at the end of the previous page, per
+     part, for a page that continues a score. A part that doesn't start with a time
+     signature continues in it, instead of one inferred from its measure lengths.
++
++    measure_readings: a list which gets an entry for every measure written, in order.
+     """
+     root = ET.Element("score-partwise", version="4.0")
+     root.append(build_work(title))
+@@ -56,10 +77,34 @@ def generate_xml(
+         for complete in PASSES:
+             complete(part)
+     shorten_measure_rests_in_pickup(parts)
++    if measure_readings is not None:
++        measure_readings.extend(read_measures(parts))
+     root.extend(write_part(part) for part in parts)
+     return root
+ 
+ 
++def read_measures(parts: list[m.Part]) -> list[MeasureReading]:
++    """
++    For every measure, over all parts: if a system starts with it, and for each of its
++    notes and rests where it is on the input image and the probability the model gave it.
++    """
++    readings: list[MeasureReading] = []
++    for index in range(max(len(part.measures) for part in parts)):
++        measures = [part.measures[index] for part in parts if index < len(part.measures)]
++        notes: list[NoteReading] = []
++        for note in (note for measure in measures for note in measure.notes()):
++            reading: NoteReading = {}
++            if note.image_position is not None:
++                reading["x"], reading["y"] = note.image_position
++            if note.probability is not None:
++                reading["probability"] = round(note.probability, 4)
++            if reading:
++                notes.append(reading)
++        new_system = any(isinstance(item, m.NewSystem) for measure in measures for item in measure.items)
++        readings.append({"new_system": new_system, "notes": notes})
++    return readings
++
++
+ def last_time_signatures(root: ET.Element) -> list[TimeSignature | None]:
+     """The last time signature of each part, e.g. to continue a score on the next page."""
+     result: list[TimeSignature | None] = []
+diff --git a/homr/transformer/decoder_inference.py b/homr/transformer/decoder_inference.py
+index 69a015a..647852e 100644
+--- a/homr/transformer/decoder_inference.py
++++ b/homr/transformer/decoder_inference.py
+@@ -142,6 +142,11 @@ class ScoreDecoder:
+                 position=position_token[0],
+                 coordinates=attention,
+             )
++            symbol.probability = min(
++                _probability_of_choice(rhythmsp),
++                _probability_of_choice(pitchsp),
++                _probability_of_choice(liftsp),
++            )
+             symbols.append(symbol)
+ 
+             out_lift = np.concatenate((out_lift, lift_sample), axis=-1)
+@@ -180,6 +185,13 @@ class ScoreDecoder:
+         return cache, input_names, output_names
+ 
+ 
++def _probability_of_choice(logits: NDArray) -> float:
++    """The probability which the last step gives its highest logit, the one greedy decoding picks."""
++    row = logits[0, -1, :].astype(np.float64)
++    row = np.exp(row - row.max())
++    return float(row.max() / row.sum())
++
++
+ def detokenize(tokens: NDArray, vocab: dict[int, str]) -> list[str]:
+     toks = [vocab[tok.item()] for tok in tokens]
+     toks = [t for t in toks if t not in ("[BOS]", "[EOS]", "[PAD]")]
+diff --git a/homr/transformer/vocabulary.py b/homr/transformer/vocabulary.py
+index 1b853c5..fe2dbe2 100644
+--- a/homr/transformer/vocabulary.py
++++ b/homr/transformer/vocabulary.py
+@@ -462,6 +462,9 @@ class EncodedSymbol:
+         self.coordinates = coordinates
+         # The coordinates mapped back to the image which was given to homr as input
+         self.image_coordinates: tuple[float, float] | None = None
++        # The probability the model gave what it read here: the lowest of those of the
++        # rhythm, the pitch and the lift. None for a symbol the model didn't read.
++        self.probability: float | None = None
+         self._duration: SymbolDuration | None = None
+ 
+     def is_tuplet(self) -> bool:

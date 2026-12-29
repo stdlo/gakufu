@@ -1,15 +1,33 @@
 // homr, the program that reads printed music from a picture of a page,
-// running in the page: its own Python under Pyodide, as published, with
-// its models under ONNX Runtime Web.
+// running in the page: its own Python under Pyodide, as published but for
+// the files in `../homr`, with its models under ONNX Runtime Web.
 
 import { unzipSync } from 'fflate'
 import { env } from 'onnxruntime-web/wasm'
 import { loadPyodide } from 'pyodide'
 import onnxruntime from '../python/onnxruntime/__init__.py?raw'
 import readPages from '../python/read_pages.py?raw'
+import builder from '../homr/homr/music_xml/builder.py?url&no-inline'
+import model from '../homr/homr/music_xml/model.py?url&no-inline'
+import generator from '../homr/homr/music_xml_generator.py?url&no-inline'
+import main from '../homr/homr/main.py?url&no-inline'
+import decoder from '../homr/homr/transformer/decoder_inference.py?url&no-inline'
+import vocabulary from '../homr/homr/transformer/vocabulary.py?url&no-inline'
 import { fetched } from './fetched.ts'
 import { HOMR_WHEEL, MODELS, PYODIDE, PYTHON_PACKAGES } from './files.ts'
+import type { PageReading } from './layout.ts'
 import { pageModels } from './models.ts'
+
+// The files of homr that are changed, by their place in homr's package, and
+// where the app serves each.
+const CHANGED = {
+  'main.py': main,
+  'music_xml_generator.py': generator,
+  'music_xml/builder.py': builder,
+  'music_xml/model.py': model,
+  'transformer/decoder_inference.py': decoder,
+  'transformer/vocabulary.py': vocabulary,
+}
 
 // Where this code's own modules are, in Python's file system.
 const MODULES = '/reader'
@@ -17,8 +35,12 @@ const PAGES = '/pages'
 
 export type Homr = {
   // Reads the next page of a score from its picture, a PNG or JPEG file.
-  // False when the page has no music.
-  readPage: (picture: Uint8Array, kind: 'png' | 'jpg') => Promise<boolean>
+  // Gives what homr says of the page beside its score, or undefined when
+  // the page has no music.
+  readPage: (
+    picture: Uint8Array,
+    kind: 'png' | 'jpg',
+  ) => Promise<PageReading | undefined>
   // The pages read, as one score in MusicXML.
   score: () => string
 }
@@ -54,8 +76,12 @@ export async function startHomr(
     ]),
   )
   const wheel = counting(HOMR_WHEEL.name)
+  const changed = Object.entries(CHANGED).map(
+    async ([file, address]) =>
+      [file, await fetched(address, () => undefined)] as const,
+  )
   // A fetch that fails is reported where it is awaited, not here.
-  for (const fetching of [wheel, ...models.values()]) {
+  for (const fetching of [wheel, ...models.values(), ...changed]) {
     fetching.catch(() => undefined)
   }
 
@@ -82,6 +108,13 @@ export async function startHomr(
     stderr: () => undefined,
   })
   pyodide.unpackArchive(await wheel, 'wheel')
+  const homr: string = pyodide.runPython(
+    'from importlib.util import find_spec\n' +
+      'find_spec("homr").submodule_search_locations[0]',
+  )
+  for (const [file, source] of await Promise.all(changed)) {
+    pyodide.FS.writeFile(`${homr}/${file}`, source)
+  }
   // Every model is started before anything is read, so one that can't be
   // fetched is known of while fetching is what the page shows.
   await Promise.all([...models.keys()].map(page.open))
@@ -102,7 +135,9 @@ export async function startHomr(
       pyodide.FS.writeFile(path, picture)
       // The models answer later, so Python is called in the way that lets
       // it wait for them.
-      return python.read_page.callPromising(path)
+      const reading: string | undefined =
+        await python.read_page.callPromising(path)
+      return reading === undefined ? undefined : JSON.parse(reading)
     },
     score: () => python.score(),
   }
