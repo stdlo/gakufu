@@ -30,7 +30,7 @@ import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
 import { FOUR_LINES, FOUR_TO_CHECK } from './fourToCheck.ts'
-import { savedScore } from './savedScore.ts'
+import { savedScore, storedScore } from './savedScore.ts'
 
 let server: ViteDevServer
 let browser: Browser
@@ -107,6 +107,36 @@ test('a melody typed on the keyboard is drawn and saved', async () => {
       ['B5', 'half'],
     ],
   )
+  assert.deepEqual(errors, [])
+})
+
+function firstNotes(score: Score): string[] | undefined {
+  return firstVoice(score, 0)?.[0]?.notes.map(
+    (note) => `${note.step}${note.octave}`,
+  )
+}
+
+test('a note typed is kept by a reload right after it', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Reloaded')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(firstNotes(await storedScore(page, 'Reloaded')), ['G5'])
+  assert.deepEqual(errors, [])
+})
+
+test('a note typed is stored at once when the page is hidden, as when another app comes in front of it', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Hidden')
+  await page.keyboard.press('n')
+  await page.keyboard.press('g')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  assert.deepEqual(firstNotes(await storedScore(page, 'Hidden')), ['G5'])
   assert.deepEqual(errors, [])
 })
 
@@ -2756,8 +2786,6 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' Lord')
-  // A moment after the last letter it is stored, with the text still open.
-  await wordsSaved(page)
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')

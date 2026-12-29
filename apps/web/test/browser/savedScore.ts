@@ -1,11 +1,10 @@
 import type { Score } from '@gakufu/core'
 import type { Page } from 'playwright'
 
-// The score as the library has it saved, read from the browser's own
-// storage once the editor's autosave has run. A deleted one is kept there for a
-// while, and is not in the library.
-export async function savedScore(page: Page, title: string): Promise<Score> {
-  await page.waitForTimeout(700)
+// The score as the library has it stored now, read from the browser's own
+// storage. A deleted one is kept there for a while, and is not in the
+// library.
+export function storedScore(page: Page, title: string): Promise<Score> {
   return page.evaluate(
     (wanted) =>
       new Promise<Score>((resolve, reject) => {
@@ -26,4 +25,10 @@ export async function savedScore(page: Page, title: string): Promise<Score> {
       }),
     title,
   )
+}
+
+// The score as the library has it saved once the editor's autosave has run.
+export async function savedScore(page: Page, title: string): Promise<Score> {
+  await page.waitForTimeout(700)
+  return storedScore(page, title)
 }
