@@ -168,6 +168,23 @@ test('a link that holds a score opens with no network, and none of it is sent to
   await page.context().close()
 })
 
+test('the built app asks no other site for anything', async () => {
+  const context = await browser.newContext()
+  const elsewhere: string[] = []
+  context.on('request', (request) => {
+    const { protocol, origin } = new URL(request.url())
+    if (protocol.startsWith('http') && origin !== new URL(address).origin) {
+      elsewhere.push(request.url())
+    }
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(elsewhere, [])
+  await context.close()
+})
+
 // The files fetched when something first needs them, as a take, a sound, or a
 // look does, that the server was asked for, without the part of each name
 // that changes with its contents.
@@ -328,12 +345,7 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
   // repeat sign divides, and the pickup, which may be a measure misread as
   // short. The last measure makes a whole one with it.
   assert.equal(await page.locator('.source-page > .unsure').count(), 3)
-  // The notation's fonts are still asked of another host when a score
-  // opens, and the score opens without them. The reader asks for nothing.
-  assert.deepEqual(
-    elsewhere.filter((url) => !url.includes('@vexflow-fonts')),
-    [],
-  )
+  assert.deepEqual(elsewhere, [])
   assert.deepEqual(sent, [])
 
   // What it fetched is kept: a second reading begins with no network.
