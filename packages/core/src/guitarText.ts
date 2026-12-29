@@ -1,6 +1,7 @@
 // A guitarist's text into a score: a tab, words with chords over them or in
 // brackets among them, or both one after the other, as a sheet with a tab of
-// its intro is.
+// its intro is. The app fetches this when a score is made of a text; what tells
+// such a text from any other is in `chordsheet/holds.ts`.
 
 import { produce } from 'immer'
 import { setAside } from './chordsheet/aside.ts'
@@ -8,6 +9,7 @@ import { readFacts, reportUnsung, type KnownFacts } from './chordsheet/facts.ts'
 import { hasChord, readLine, type SheetLine } from './chordsheet/lines.ts'
 import { eventsOf, strummed } from './chordsheet/measures.ts'
 import { reportGuesses, reportHeld } from './chordsheet/guesses.ts'
+import type { ChordTones } from './chordsheet/holds.ts'
 import { fittingKey, soundingKey } from './chordsheet/key.ts'
 import { chordsOf, readSheet, type Sheet } from './chordsheet/music.ts'
 import { shapesIn, type GivenShape } from './chordsheet/shapes.ts'
@@ -37,14 +39,10 @@ import {
   type TabRow,
 } from './tab/music.ts'
 import { markUnsure } from './take/unsure.ts'
-import { findSystems, plainLines, TabError } from './tab/systems.ts'
+import { findSystems, TabError } from './tab/systems.ts'
 import { timeByAllLetters } from './tab/timing.ts'
 import { chooseTuning, semitonesAboveNames } from './tab/tuning.ts'
 import type { IsChordName } from './tab/words.ts'
-
-// The notes of the chord with this name, as semitones above C, or undefined
-// for a name that is no chord's.
-export type ChordTones = (name: string) => number[] | undefined
 
 const COMMON_TIME: TimeSignature = { beats: 4, beatType: 4 }
 
@@ -178,19 +176,6 @@ function writeMusic(
     }
   })
   return writeTabs(withSheets, tabs, guitar, key, time)
-}
-
-// Whether a text has chord names over or among its words.
-export function holdsChordSheet(text: string, chordTones: ChordTones): boolean {
-  const isChordName = (name: string) => chordTones(name) !== undefined
-  try {
-    return plainLines(text).some((line) =>
-      hasChord(readLine(line, isChordName)),
-    )
-  } catch (error) {
-    if (error instanceof TabError) return false
-    throw error
-  }
 }
 
 // How the chords of a chord sheet are written.
