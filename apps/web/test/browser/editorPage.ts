@@ -210,7 +210,7 @@ declare global {
       // opened.
       plug: (name: string, isInUse?: boolean) => void
       // The microphone: lets the page have it, when the browser is still
-      // asking the owner; plays a tone in the room between two times on the
+      // asking the user; plays a tone in the room between two times on the
       // page's audio clock, blown or struck; the sound opened for the page;
       // and the name of the speakers the system plays through.
       allow: () => void
@@ -238,12 +238,12 @@ export async function openPlayIn(page: Page): Promise<void> {
 }
 
 // Stands in for a microphone in a quiet room, beside the speakers: it hears
-// what the app plays. The browser asks the owner first, until the test
+// what the app plays. The browser asks the user first, until the test
 // lets the page have it.
 export function microphoneByTheSpeakers(): void {
-  let ownerAllows = (): void => undefined
+  let userAllows = (): void => undefined
   const isAllowed = new Promise<void>((resolve) => {
-    ownerAllows = resolve
+    userAllows = resolve
   })
   const rooms = new Map<BaseAudioContext, MediaStreamAudioDestinationNode>()
   const standIn: Window['standIn'] = {
@@ -254,7 +254,7 @@ export function microphoneByTheSpeakers(): void {
     sendLater: () => undefined,
     unplug: () => undefined,
     plug: () => undefined,
-    allow: () => ownerAllows(),
+    allow: () => userAllows(),
     play(hertz, from, to) {
       const { audio } = standIn
       const room = audio && rooms.get(audio)

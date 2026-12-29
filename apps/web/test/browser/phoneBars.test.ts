@@ -677,7 +677,7 @@ test('the verses are typed as text with a button for each mark, which leaves the
     ),
     [
       [{ verse: 1, text: 'Joy', hyphenAfter: true }],
-      [{ verse: 1, text: 'ful' }],
+      [{ verse: 1, text: 'ful', heldOver: 1 }],
       undefined,
       [{ verse: 1, text: 'sing' }],
     ],

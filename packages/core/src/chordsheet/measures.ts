@@ -324,8 +324,13 @@ function strumOrRests(
 
 // The events of a measure. Where nothing is strummed they are rests, for a
 // melody to be written over, the first of each slot carrying its chord and
-// its syllable.
-export function eventsOf(measure: SheetMeasure, time: TimeSignature): Event[] {
+// its syllable. `onCut` is called for a syllable with more letters than a
+// score keeps, which is cut to those.
+export function eventsOf(
+  measure: SheetMeasure,
+  time: TimeSignature,
+  onCut: () => void,
+): Event[] {
   const whole = measureTicks(time)
   const steps =
     stepCounts(time, SIXTY_FOURTH).find((count) => count >= measure.length) ??
@@ -354,6 +359,7 @@ export function eventsOf(measure: SheetMeasure, time: TimeSignature): Event[] {
     if (slot.chord) first.chordSymbol = slot.chord
     if (slot.syllable) {
       first.lyrics = lyricsWithin([{ verse: 1, ...slot.syllable }])
+      if (first.lyrics[0]?.text !== slot.syllable.text) onCut()
     }
     events.push(first, ...others)
   })

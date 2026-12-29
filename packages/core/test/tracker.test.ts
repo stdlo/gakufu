@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 import {
   attackOf,
   clickDelay,
+  withoutGaps,
   hearingRange,
   LineTracker,
   type HeardNote,
@@ -368,6 +369,41 @@ describe('the delay between the speakers and the microphone', () => {
     const delay = clickDelay(oneOff, 48000, PLAYED)
     assert.ok(delay !== undefined)
     assert.equal(Math.round(delay * 1000), 85)
+  })
+
+  test('is the same when a busy device hands over no samples for a while, since those count as silence', () => {
+    const whole = recording([0.585, 1.085, 1.585, 2.085])
+    const heard: Float32Array[] = []
+    const hear = withoutGaps((samples) => heard.push(samples), 48000)
+    for (let at = 0; at < whole.length; at += 128) {
+      // A tenth of a second before the first click is never handed over.
+      if (at >= 0.2 * 48000 && at < 0.3 * 48000) continue
+      hear(whole.subarray(at, at + 128), at / 48000)
+    }
+    const counted = new Float32Array(whole.length)
+    let filled = 0
+    for (const samples of heard) {
+      counted.set(samples, filled)
+      filled += samples.length
+    }
+    assert.equal(filled, whole.length)
+    const delay = clickDelay(counted, 48000, PLAYED)
+    assert.ok(delay !== undefined)
+    assert.equal(Math.round(delay * 1000), 85)
+  })
+
+  test('has no silence added between lots that follow each other, when whoever listens hands each on to a worker', () => {
+    const lengths: number[] = []
+    const hear = withoutGaps(({ length, buffer }) => {
+      lengths.push(length)
+      // Handing a lot to a worker leaves an empty one behind.
+      assert.ok(buffer instanceof ArrayBuffer)
+      buffer.transfer()
+    }, 48000)
+    hear(new Float32Array(128), 0)
+    hear(new Float32Array(128), 128 / 48000)
+    hear(new Float32Array(128), 256 / 48000)
+    assert.deepEqual(lengths, [128, 128, 128])
   })
 
   test('is not known when the clicks are not heard, as with headphones on', () => {

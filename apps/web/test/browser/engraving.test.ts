@@ -636,16 +636,15 @@ function sung(
   )
 }
 
-test('a syllable held over slurred or tied notes has a line to the last of them', async () => {
-  const notes = written([['(C5/q D5/q E5/q) F5/q', 'G5/h~ G5/q r/q', HALVES]])
+test('a held syllable has a line to the last note it is held over, under no slur, and one on tied notes to the last of them', async () => {
+  const notes = written([['C5/q D5/q E5/q F5/q', 'G5/h~ G5/q r/q', HALVES]])
+  const voice = { part: 0, staff: 0, measure: 0, voice: 0 }
   const [system = []] = await draw(
-    sung(notes, 1, [
-      [0, 0, 'oh'],
-      [0, 3, 'my'],
-      [1, 0, 'love'],
-      [2, 0, 'sing-'],
-      [2, 1, 'ing'],
-    ]),
+    layVerses(
+      notes,
+      sungPlaces(notes, voice),
+      readVerses('oh__ my love sing-ing'),
+    ),
   )
   const heads = marksIn(system, 'notehead')
   const words = system.filter(({ text }) => /^[a-z]+$/.test(text) && text)

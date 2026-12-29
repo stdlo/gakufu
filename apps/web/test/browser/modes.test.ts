@@ -596,6 +596,19 @@ test('two verses pasted as text are split and held along the slurs by a button e
   assert.deepEqual(errors, [])
 })
 
+test('a syllable held in the verses’ text under no slur has its line drawn, and is held when the text is opened again', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('Oh my love_ is')
+  await page.keyboard.press('Control+Enter')
+  assert.equal(await page.locator('.systems .vf-extender').count(), 1)
+  assert.equal(await page.locator('.systems .vf-slur').count(), 1)
+  await page.keyboard.press('Shift+Enter')
+  assert.equal(await versesBox(page).inputValue(), 'Oh my love_ is')
+  assert.deepEqual(errors, [])
+})
+
 test('a mistake in the middle of a verse is mended in its text, where the caret’s note is the selected one, and Escape leaves the words as they were', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
@@ -786,8 +799,6 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await page.keyboard.press('Shift+Enter')
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' Lord')
-  // A moment after the last letter it is stored, with the text still open.
-  await wordsSaved(page)
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await wordsSaved(page), 'Ho- ly Lord | . . . | . . . | .')
@@ -799,6 +810,49 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('searchbox').waitFor()
   assert.equal(await wordsSaved(page), 'Ho- ly Lord | God . . | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
+test('a library stored before syllables said how long they are held has each held along its slur when it is next opened', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const tune = tuneToSing()
+  const [part] = tune.parts
+  const [staff] = part?.staves ?? []
+  const [first, ...others] = staff?.measures ?? []
+  const [start, slurred, last] = first?.voices[0]?.events ?? []
+  assert.ok(part && first && start && slurred && last)
+  const sung = { ...slurred, lyrics: [{ verse: 1, text: 'oh' }] }
+  const measures = [{ ...first, voices: [{ events: [start, sung, last] }] }]
+  const stored = {
+    ...tune,
+    schemaVersion: 2,
+    parts: [{ ...part, staves: [{ measures: [...measures, ...others] }] }],
+  }
+  await page.addInitScript((score) => {
+    const request = indexedDB.open('gakufu', 3)
+    request.onupgradeneeded = () => {
+      for (const name of ['scores', 'sources', 'reports']) {
+        request.result.createObjectStore(name, { keyPath: 'id' })
+      }
+      const { id, title } = score
+      request.transaction
+        ?.objectStore('scores')
+        .put({ id, title, updated: 1, score })
+    }
+    request.onsuccess = () => request.result.close()
+  }, stored)
+  await page.goto(address)
+  await page.getByRole('link', { name: /Sung/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.locator('.systems .vf-extender').count(), 1)
+  const kept = await savedScore(page, 'Sung')
+  assert.equal(kept.schemaVersion, 3)
+  assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
+    { verse: 1, text: 'oh', heldOver: 1 },
+  ])
   assert.deepEqual(errors, [])
 })
 
@@ -1381,7 +1435,7 @@ test('“New score” has each sample score the library lacks, and leaves the sc
   assert.equal(await samples.count(), 0)
   await page.keyboard.press('Escape')
 
-  // A library from before the recorder's sample, whose owner has changed
+  // A library from before the recorder's sample, whose user has changed
   // the piano's.
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'ArrowUp']) await page.keyboard.press(key)

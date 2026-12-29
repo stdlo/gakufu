@@ -8,6 +8,7 @@ export {
   type TakeClick,
 } from './bars.ts'
 export { clickDelay, LONGEST_DELAY_SECONDS } from './delay.ts'
+export { withoutGaps, type SampleListener } from './samples.ts'
 export {
   attackOf,
   editingRange,

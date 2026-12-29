@@ -9,7 +9,7 @@ import type {
   Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
-import { LONGEST_TEXT, lyricsWithin, MOST_VERSES } from '../file.ts'
+import { lyricsWithin, MOST_VERSES } from '../file.ts'
 import { isSameNote, midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
@@ -34,7 +34,7 @@ import {
   valueLasting,
   wholeAlter,
 } from './readValues.ts'
-import { elementName } from './report.ts'
+import { elementName, LETTERS_PAST_LONGEST } from './report.ts'
 import {
   child,
   childNumber,
@@ -68,7 +68,7 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
   trackSlurs(reader, note, raw)
   if (!raw) return
   readNotations(reader, note, raw)
-  readLyrics(reader, note, raw.event)
+  readLyrics(reader, note, raw)
 }
 
 // How long a note takes in the file, and the note values that write it.
@@ -399,27 +399,32 @@ function addArticulations(event: Event, added: Articulation[]): void {
   event.articulations = [...new Set([...(event.articulations ?? []), ...added])]
 }
 
+// The line after a held syllable starts at an `extend` on the syllable and
+// ends at one that says `stop`, on a note with no syllable of that verse.
 function readLyrics(
   reader: MeasureReader,
   note: XmlElement,
-  event: Event,
+  raw: RawEvent,
 ): void {
-  const { reporter } = reader.part
+  const { reporter, holds, openHolds } = reader.part
+  const { event } = raw
   childrenNamed(note, 'lyric').forEach((lyric, index) => {
-    // The line is drawn along the notes that a tie or slur joins.
-    const isJoined =
-      reader.part.openSlurs.size > 0 ||
-      event.notes.some(({ tieToNext }) => tieToNext)
-    if (hasChild(lyric, 'extend') && !isJoined) {
-      reporter.dropped('Lines after a syllable held over notes', reader.index)
-    }
+    const line = `${raw.voice} ${lyric.attributes['number'] ?? index + 1}`
+    const extend = child(lyric, 'extend')?.attributes['type']
     // Two syllables sung on one note are joined by what an elision holds.
     const text = lyric.children
       .filter((part) => part.name === 'text' || part.name === 'elision')
       .map((part) => (part.name === 'elision' ? part.text || ' ' : part.text))
       .join('')
       .trim()
-    if (!text) return
+    if (!text) {
+      const held = openHolds.get(line)
+      if (held && extend === 'stop') {
+        held.to = raw
+        openHolds.delete(line)
+      }
+      return
+    }
     const number = toNumber(lyric.attributes['number'])
     const verse =
       number !== undefined && Number.isInteger(number) && number > 0
@@ -439,9 +444,14 @@ function readLyrics(
       return
     }
     if (kept.text !== text) {
-      const longest = LONGEST_TEXT.lyric
-      reporter.dropped(`Letters of a syllable past ${longest}`, reader.index)
+      reporter.dropped(LETTERS_PAST_LONGEST, reader.index)
     }
     event.lyrics = [...lyrics, kept].toSorted((a, b) => a.verse - b.verse)
+    openHolds.delete(line)
+    if (hasChild(lyric, 'extend') && extend !== 'stop') {
+      const hold = { from: raw, verse, to: undefined }
+      holds.push(hold)
+      openHolds.set(line, hold)
+    }
   })
 }

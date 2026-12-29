@@ -1,4 +1,4 @@
-// Where the import service is, as the owner entered it: kept in the
+// Where the import service is, as the user entered it: kept in the
 // browser, since it differs from one device to the next.
 
 import { OmrClient } from '@gakufu/omr-client'

@@ -106,13 +106,22 @@
       top: 132px;
     }
 
+    /* All of its print stands in the middle of the white, so that the line
+       that names the build is clear of the black however small the window
+       makes the label: the room the black takes is kept under the print. */
     [data-look='treatise'] .library > .sticker button {
+      align-content: center;
       font-size: 0.68rem;
       line-height: 1.6;
     }
 
     [data-look='treatise'] .library > .sticker button::before {
-      height: calc(var(--sticker) * 0.15);
+      content: none;
+    }
+
+    [data-look='treatise'] .library > .sticker button::after {
+      content: '';
+      height: calc(var(--sticker) * 0.34);
     }
   }
 

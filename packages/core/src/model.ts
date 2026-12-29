@@ -2,8 +2,9 @@
 // addressed by position. A pitch is always the sounding pitch, spelled.
 
 // Version 2 added the clef changes inside a measure and the octave lines of a
-// staff.
-export const SCHEMA_VERSION = 2
+// staff. Version 3 added how long a syllable is held: before it, one was held
+// along the notes a slur or tie joined to its own.
+export const SCHEMA_VERSION = 3
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -75,6 +76,9 @@ export type Lyric = {
   text: string
   // The word goes on in the next syllable, so a hyphen follows this one.
   hyphenAfter?: boolean
+  // How many of the notes after its own the syllable is held over, each one
+  // where a syllable could be sung. The line after it runs to the last.
+  heldOver?: number
 }
 
 export type Event = {

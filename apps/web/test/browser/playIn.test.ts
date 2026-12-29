@@ -119,7 +119,7 @@ function midiKeyboard(): void {
       return Promise.resolve(access)
     },
   })
-  // The owner has not yet been asked about anything.
+  // The user has not yet been asked about anything.
   Object.defineProperty(Permissions.prototype, 'query', {
     value: () => Promise.resolve({ state: 'prompt' }),
   })
@@ -729,7 +729,7 @@ function microphoneAskedTwice(): void {
       new Promise((_, reject) => {
         if (!isFirst) return
         isFirst = false
-        window.addEventListener('owner-refuses', () =>
+        window.addEventListener('user-refuses', () =>
           reject(new DOMException('Refused', 'NotAllowedError')),
         )
       }),
@@ -751,7 +751,7 @@ test('a microphone refused after another start asked for it leaves the page reco
   await stop.click()
   await start.click()
   await stop.waitFor()
-  await page.evaluate(() => window.dispatchEvent(new Event('owner-refuses')))
+  await page.evaluate(() => window.dispatchEvent(new Event('user-refuses')))
   await settled(page)
   assert.equal(await session(), 'play-and-record')
   assert.deepEqual(errors, [])

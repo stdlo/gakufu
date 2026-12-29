@@ -14,7 +14,7 @@ export const TAKING: Told = {
 export const WRITING_DOWN =
   'Writing the take down. Cancel in “Play in” drops it.'
 
-// Playing in that can't go on, with a message for the owner.
+// Playing in that can't go on, with a message for the user.
 export class PlayInRefused extends Error {}
 
 export const NO_MIDI =
