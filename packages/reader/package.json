@@ -1,0 +1,26 @@
+{
+  "name": "@gakufu/reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./files": "./src/files.ts",
+    "./fetch": "./src/fetchFiles.ts",
+    "./page": "./src/page.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*",
+    "@gakufu/omr-client": "workspace:*",
+    "fflate": "^0.8.4",
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "6.5.438",
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
