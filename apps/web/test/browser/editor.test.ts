@@ -796,14 +796,21 @@ function tooClose(page: Page): Promise<string[]> {
         '--on-pressed',
         '--accent-soft/--paper',
         4.5,
-        ['label', 'plain'],
+        ['plain'],
       ],
       [
         'what is on the tint on a bar',
         '--on-pressed',
         '--accent-soft/--chrome',
         4.5,
-        ['label', 'plain'],
+        ['plain'],
+      ],
+      [
+        'what is printed solid in the colour',
+        '--on-pressed',
+        '--accent-soft',
+        4.5,
+        ['label'],
       ],
       ['what is on ink', '--on-pressed', '--ink', 4.5, ['treatise']],
       [

@@ -2,12 +2,6 @@
    one ink or the other, and discs of ink that make a third colour where they
    cross. */
 @media screen {
-  /* A button of the library that has opened something is flooded like any
-     other. */
-  [data-look='riso'] .library > header button[aria-expanded='true'] {
-    background: var(--riso-first);
-  }
-
   /* The name is printed in both inks, the first one out of register. */
   [data-look='riso'] .wordmark {
     font-family: 'Bricolage Grotesque', system-ui, sans-serif;

@@ -369,8 +369,3 @@
 .how-to .aside {
   margin: var(--space-8) 0;
 }
-
-/* On the desk's grey the tint alone would be muddy. */
-.library > header button[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
-}

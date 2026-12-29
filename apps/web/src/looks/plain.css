@@ -48,6 +48,11 @@
     --paper: #232427;
   }
 
+  /* On the desk's grey the tint alone would be muddy. */
+  [data-look='plain'] .library > header button[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  }
+
   /* Its round label is a quiet ring, and the library goes without. */
   [data-look='plain'] .sticker {
     border: 1px solid var(--field-edge);
