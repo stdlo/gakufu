@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import { isOffered, keysOf, offeredWhen, type Where } from './lookup.ts'
+import { isOffered, keysNow, offeredWhen, type Where } from './lookup.ts'
 import { MODE_WORD } from './editor.ts'
 import { keyName } from './keyNames.ts'
 import { keysIn } from './keys.ts'
@@ -52,7 +52,10 @@ export function Palette(props: {
   const rows =
     props.listed === 'keys'
       ? keysIn(props.where)
-      : COMMANDS.map((command) => ({ command, keys: keysOf(command) }))
+      : COMMANDS.map((command) => ({
+          command,
+          keys: keysNow(command, props.where.arrows),
+        }))
   const found = asking
     ? []
     : rows

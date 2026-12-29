@@ -13,6 +13,7 @@ import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
+import { useSettings } from './settings.ts'
 import { CommandTool, hint, keepFocus, type Run } from './Tool.tsx'
 
 // What each mode is for, in the order they are learned.
@@ -101,9 +102,10 @@ function typedTold({ commands }: Line): string | undefined {
 
 function Row(props: { line: Line }) {
   const { line } = props
+  const { arrows } = useSettings()
   const [first] = line.commands
   if (!first) return null
-  const keys = keysTold(line.commands)
+  const keys = keysTold(line.commands, arrows)
   const button = [...line.commands, ...line.also]
     .map(buttonTold)
     .find((told) => told !== undefined)
@@ -113,7 +115,7 @@ function Row(props: { line: Line }) {
       <span>{line.title}</span>
       <small>
         {keys && <kbd>{keys}</kbd>}
-        {otherKeysTold(line).map((told) => (
+        {otherKeysTold(line, arrows).map((told) => (
           <kbd key={told}>{told}</kbd>
         ))}
         {button && <span className="where">{button}</span>}
@@ -126,10 +128,11 @@ function Row(props: { line: Line }) {
 // The keys of what is done first, and where its button stands, with the
 // button's name when it is one command's.
 function First(props: { commands: Command[] }) {
+  const { arrows } = useSettings()
   const [first] = props.commands
   if (!first) return null
   const isOne = props.commands.length === 1
-  const keys = keysTold(props.commands)
+  const keys = keysTold(props.commands, arrows)
   return (
     <small>
       {keys && <kbd>{keys}</kbd>}
@@ -147,7 +150,8 @@ function First(props: { commands: Command[] }) {
 // the home row, and a finger, with their keys read from the table of
 // commands.
 function WaysToSelect() {
-  const arrows = keysTold([commandById('selectBack'), commandById('selectOn')])
+  const { arrows } = useSettings()
+  const run = [commandById('selectBack'), commandById('selectOn')]
   const select = commandById('select')
   const letters = ['previous', 'next']
     .map((id) => commandById(id).alsoKey)
@@ -158,10 +162,11 @@ function WaysToSelect() {
         Mouse: drag across them, or click the last one with Shift held
       </span>
       <span className="where">
-        Arrows: <kbd>{arrows}</kbd>
+        Arrows: <kbd>{keysTold(run, arrows)}</kbd>
       </span>
       <span className="where">
-        Home row: <kbd>{keysTold([select])}</kbd>, then <kbd>{letters}</kbd>
+        Home row: <kbd>{keysTold([select], arrows)}</kbd>, then{' '}
+        <kbd>{letters}</kbd>
       </span>
       <span className="where">
         Touch: “{select.name}”, {PLACE_WORD.under}, then tap the last one
@@ -176,6 +181,7 @@ function WaysToSelect() {
 // `run` is what runs a command where a score is open.
 export function Help(props: { run?: Run }) {
   const { run } = props
+  const { arrows } = useSettings()
   const [text, setText] = useState('')
   const found = linesFound(text)
   // A finger that is drawn up or down a note scrolls the page.
@@ -235,7 +241,7 @@ export function Help(props: { run?: Run }) {
                     <strong>{MODE_WORD[mode]}</strong> {use}
                   </span>
                   <small>
-                    <kbd>{keysTold([key])}</kbd>
+                    <kbd>{keysTold([key], arrows)}</kbd>
                     <span className="where">
                       “{MODE_WORD[mode]}”, {PLACE_WORD[way.button ?? 'edit']}
                     </span>

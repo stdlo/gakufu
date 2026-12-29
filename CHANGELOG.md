@@ -9,7 +9,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
 - `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
 - One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar under the score; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
-- A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
+- A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do, and every list of keys and tooltip then says so. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
 - Guitar tablature is shown and hidden by `tab` on the typed line and from “This score”; `Shift+T` no longer does it, so that Shift with a letter always changes the music.
 - The status line says while a score is playing, and `Esc` stops it; a score opened from a link is named as one there until it is kept.
 - A longer length for one note is refused, with the reason, where it would take the place of a note after it, in its measure or past the barline, as it is for several notes; it still goes over rests.

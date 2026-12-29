@@ -5622,6 +5622,22 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   assert.equal(await firstChord(page), 'C3 E3 G3')
   await page.keyboard.press('Shift+ArrowDown')
   assert.equal(await firstChord(page), 'B2 D3 F3')
+  // A button's tooltip and Help name the arrows by what they do now.
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Up a step', exact: true })
+      .getAttribute('title'),
+    'Up a step (Shift+↑ or Shift+K)',
+  )
+  await openFrom(page, 'Help')
+  assert.equal(
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Change its pitch' })
+      .locator('kbd')
+      .textContent(),
+    'Shift+↑ Shift+↓',
+  )
   assert.deepEqual(errors, [])
 })
 

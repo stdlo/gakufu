@@ -5,7 +5,7 @@ import type { Command, Kind } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { keyName } from './keyNames.ts'
 import { KIND_WORD, KINDS } from './kinds.ts'
-import { isOwn, keysOf, offeredWhen } from './lookup.ts'
+import { isOwn, keysNow, offeredWhen, type Where } from './lookup.ts'
 
 // Commands told in one line: the answers of one choice, or those that the
 // key hints say in the same words. `also` are those of the same title that
@@ -69,12 +69,19 @@ function allLines(): Line[] {
 
 export const LINES = allLines()
 
-export function keysTold(commands: Command[]): string | undefined {
-  const keys = commands.flatMap((command) => keysOf(command).slice(0, 1))
+// The keys of a line, as Options has the arrows read: of one command all of
+// them, and of several the first of each, or of the first and the last.
+export function keysTold(
+  commands: Command[],
+  arrows: Where['arrows'],
+): string | undefined {
+  const keys = commands.flatMap((command) =>
+    keysNow(command, arrows).slice(0, 1),
+  )
   if (keys.length === 0) return undefined
   const [only] = commands
   if (commands.length === 1 && only) {
-    return keysOf(only)
+    return keysNow(only, arrows)
       .map((key) => keyName(key))
       .join(' or ')
   }
@@ -84,9 +91,14 @@ export function keysTold(commands: Command[]): string | undefined {
 
 // The keys of a line in the modes that have others for it: '⇧← or ⇧H, in
 // Measures'.
-export function otherKeysTold({ also }: Line): string[] {
+export function otherKeysTold(
+  { also }: Line,
+  arrows: Where['arrows'],
+): string[] {
   return also.map((command) =>
-    [keysTold([command]), offeredWhen(command)].filter(Boolean).join(', '),
+    [keysTold([command], arrows), offeredWhen(command)]
+      .filter(Boolean)
+      .join(', '),
   )
 }
 

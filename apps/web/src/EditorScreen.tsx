@@ -26,7 +26,7 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
-import { unboundNotice, unboundOffer } from './keys.ts'
+import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { Palette, type Listed } from './Palette.tsx'
@@ -319,6 +319,7 @@ export function EditorScreen(props: {
         // while viewing, still clears what was said before it.
         const notice = unboundNotice(event, where)
         const offer = unboundOffer(event, where)
+        if (isShortcutElsewhere(event, where)) event.preventDefault()
         if (notice) update((editor) => refuse(editor, notice, offer))
         else if (event.key === 'Escape') update((editor) => editor)
         return
@@ -407,7 +408,12 @@ export function EditorScreen(props: {
       {palette && (
         <Palette
           listed={palette}
-          where={{ mode, instrument, chordKeys: settings.chordKeys }}
+          where={{
+            mode,
+            instrument,
+            chordKeys: settings.chordKeys,
+            arrows: settings.arrows,
+          }}
           onRun={run}
           onClose={() => setPalette(undefined)}
         />

@@ -111,13 +111,20 @@ import {
   isOwn,
   keyOf,
   keysOf,
+  keysText,
   type KeyPress,
   type Where,
 } from '../src/lookup.ts'
 import { fingersDetail } from '../src/fingers.ts'
 import { keyName } from '../src/keyNames.ts'
-import { hintsIn, keysIn, unboundNotice, unboundOffer } from '../src/keys.ts'
-import { LINES, linesFound, otherKeysTold } from '../src/helpLines.ts'
+import {
+  hintsIn,
+  isShortcutElsewhere,
+  keysIn,
+  unboundNotice,
+  unboundOffer,
+} from '../src/keys.ts'
+import { keysTold, LINES, linesFound, otherKeysTold } from '../src/helpLines.ts'
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { tiedToPages, unsureMeasures } from '../src/source.ts'
@@ -4244,6 +4251,27 @@ test('with the arrows as the letters, an arrow does what its letter does, and Sh
   )
 })
 
+test('what names a command’s keys follows how the arrows are read, and a text box keeps its own', () => {
+  const up = commandById('up')
+  const down = commandById('down')
+  assert.equal(keysText(up, 'notation'), '↑ or Shift+K')
+  assert.equal(keysText(up, 'letters'), 'Shift+↑ or Shift+K')
+  assert.equal(keysTold([up, down], 'notation'), '↑ ↓')
+  assert.equal(keysTold([up, down], 'letters'), 'Shift+↑ Shift+↓')
+  assert.equal(keysText(commandById('previous'), 'letters'), '← or H')
+  const keysAt = (where: Where, title: string) =>
+    keysIn(where).find(({ command }) => command.title === title)?.keys
+  const normal = { ...at('normal', 'piano'), arrows: 'letters' } as const
+  assert.deepEqual(keysAt(normal, 'Up a step'), ['Shift+ArrowUp', 'Shift+K'])
+  assert.deepEqual(keysAt(normal, 'Staff above'), [
+    'ArrowUp',
+    'Alt+ArrowUp',
+    'K',
+  ])
+  const lyrics = at('lyrics', 'piano')
+  assert.deepEqual(keysIn({ ...lyrics, arrows: 'letters' }), keysIn(lyrics))
+})
+
 test('a note goes up and down an octave from the letters, with no arrow key', () => {
   const start = select(editingOde(), eventOf(0, 0))
   assert.equal(written(keyed(start, 'Ctrl+Shift+k').score, 0)[0], 'E5:quarter')
@@ -4977,7 +5005,7 @@ test('each line of Help is there once, with the keys other modes have for it', (
     ({ title }) => title === 'Select back to the previous measure',
   )
   assert.ok(back)
-  assert.deepEqual(otherKeysTold(back), ['Shift+←, in Measures'])
+  assert.deepEqual(otherKeysTold(back, 'notation'), ['Shift+←, in Measures'])
 })
 
 test('a field that asks opens with the answer in force', () => {

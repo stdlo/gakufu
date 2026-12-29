@@ -7,6 +7,7 @@ import {
   offeredWhen,
   whereOf,
 } from './lookup.ts'
+import { getSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 
 // The music font's quarter rest.
@@ -16,9 +17,10 @@ export const REST = '\uE4E5'
 export type Run = (command: Command, answer?: string) => void
 
 // A tool's tooltip: what it does, its key, and where it works when that is
-// not here.
+// not here. It is read as a bar is drawn, which is anew when a setting is
+// changed.
 export function hint(command: Command, isHere = true): string {
-  const keys = keysText(command)
+  const keys = keysText(command, getSettings().arrows)
   const named = keys ? `${command.title} (${keys})` : command.title
   return isHere ? named : `${named}, ${offeredWhen(command)}`
 }

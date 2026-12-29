@@ -9,9 +9,12 @@ import { FINGERS_OF } from './fingers.ts'
 import { keyInWords, keyName } from './keyNames.ts'
 import {
   commandOn,
+  countedAs,
   isOffered,
   isOwn,
   keyAt,
+  keyOf,
+  keysNow,
   keysOf,
   offeredWhen,
   wayTo,
@@ -30,7 +33,9 @@ export function keysIn(where: Where): LiveKeys[] {
   const live = COMMANDS.filter((command) => isOffered(command, where))
     .map((command) => ({
       command,
-      keys: keysOf(command).filter((key) => commandOn(key, where) === command),
+      keys: keysNow(command, where.arrows).filter(
+        (key) => commandOn(countedAs(key, where), where) === command,
+      ),
     }))
     .filter(({ keys }) => keys.length > 0)
   const lines = new Map<string, LiveKeys>()
@@ -118,6 +123,13 @@ export function unboundOffer(
     : wayTo(elsewhere, where)
 }
 
+// Whether a press is with Ctrl and a command's somewhere else, so that what
+// the browser does at it is not done beside what is said of it here.
+export function isShortcutElsewhere(event: KeyPress, where: Where): boolean {
+  const key = keyAt(event, where)
+  return key.startsWith('Ctrl+') && meaningElsewhere(key, where) !== undefined
+}
+
 // What a key press that runs no command is told: where its key does work,
 // or that it does nothing in this mode. Nothing for Escape, which is
 // pressed to be sure of the mode, for Tab, which goes from button to button
@@ -128,6 +140,8 @@ export function unboundNotice(
   where: Where,
 ): string | undefined {
   const key = keyAt(event, where)
+  // It is named as it was pressed, whatever it counts as.
+  const pressed = keyInWords(keyOf(event))
   if (key === 'Escape' || event.key === 'Tab') return undefined
   const elsewhere = meaningElsewhere(key, where)
   if (where.mode === 'view' && elsewhere) return VIEW_ONLY
@@ -135,22 +149,21 @@ export function unboundNotice(
   // A key that is a finger elsewhere is told which fingers this staff has.
   if (where.mode === 'fingers' && isFingerKey(key)) {
     return (
-      `${keyInWords(key)} does nothing in Fingers here. ` +
-      FINGERS_OF[where.instrument]
+      `${pressed} does nothing in Fingers here. ` + FINGERS_OF[where.instrument]
     )
   }
   const when = elsewhere && offeredWhen(elsewhere)
   if (when) {
-    return `Not in ${mode}: ${keyInWords(key)} is “${elsewhere.title}” ${when}.`
+    return `Not in ${mode}: ${pressed} is “${elsewhere.title}” ${when}.`
   }
   if (key === 'Shift+ArrowUp' || key === 'Shift+ArrowDown') {
     return (
-      `${keyInWords(key)} selects nothing, since a selection stays on one ` +
+      `${pressed} selects nothing, since a selection stays on one ` +
       'staff. Without Shift it changes the pitch.'
     )
   }
   const isCharacter = /^(Shift\+)?.$/.test(key)
-  return isCharacter ? `${keyInWords(key)} does nothing in ${mode}.` : undefined
+  return isCharacter ? `${pressed} does nothing in ${mode}.` : undefined
 }
 
 // Whether a key is a finger on some instrument's staff: a digit, or a

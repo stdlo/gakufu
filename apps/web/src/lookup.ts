@@ -19,9 +19,28 @@ export function keysOf(command: Command): string[] {
   return [command.key, command.alsoKey].filter((key) => key !== undefined)
 }
 
+// A command's keys as the arrows are read, which is what the app shows: those
+// of `keysOf`, or with the arrows doing what the letters do, no arrow that
+// counts as a letter, but each arrow that counts as one of the command's. A
+// text box keeps its own arrows.
+export function keysNow(command: Command, arrows: Where['arrows']): string[] {
+  const keys = keysOf(command)
+  if (arrows !== 'letters' || command.box) return keys
+  const asLetters = Object.entries(ARROWS_AS_LETTERS)
+  return [
+    ...asLetters
+      .filter(([, letter]) => keys.includes(letter))
+      .map(([arrow]) => arrow),
+    ...keys.filter((key) => !(key in ARROWS_AS_LETTERS)),
+  ]
+}
+
 // A command's keys as a hint shows them: '← or H', or nothing.
-export function keysText(command: Command): string | undefined {
-  const keys = keysOf(command).map((key) => keyName(key))
+export function keysText(
+  command: Command,
+  arrows: Where['arrows'],
+): string | undefined {
+  const keys = keysNow(command, arrows).map((key) => keyName(key))
   return keys.length > 0 ? keys.join(' or ') : undefined
 }
 
@@ -87,10 +106,16 @@ const ARROWS_AS_LETTERS: Record<string, string> = {
   'Shift+ArrowUp': 'Shift+K',
 }
 
+// What a key counts as where the editor is.
+export function countedAs(key: string, where: Where): string {
+  const isLetter =
+    where.arrows === 'letters' && !TEXT_BOXES.includes(where.mode)
+  return isLetter ? (ARROWS_AS_LETTERS[key] ?? key) : key
+}
+
 // The key a press counts as where the editor is.
 export function keyAt(event: KeyPress, where: Where): string {
-  const key = keyOf(event)
-  return where.arrows === 'letters' ? (ARROWS_AS_LETTERS[key] ?? key) : key
+  return countedAs(keyOf(event), where)
 }
 
 export function whereOf(editor: Editor): Where {
