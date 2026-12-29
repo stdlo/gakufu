@@ -2,10 +2,12 @@ import {
   importMusicXml,
   unevenMeasures,
   type ImportReport,
+  type ImportReportItem,
   type Score,
 } from '@gakufu/core'
 import { layoutOf, measuresIn } from '@gakufu/reader/layout'
 import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
+import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
 import { newId, saveScore, saveSource } from './db.ts'
 import { ReadFailed, readInPage } from './pageReader.ts'
@@ -21,30 +23,42 @@ function statusOf(progress: ReadProgress): string {
   return `Reading the music: page ${page} of ${of}…${read}`
 }
 
-// Saves a score that was read, with the pages it was read from beside it
-// when each of its measures has its place on them. Gives why the pages
-// aren't beside it, when they aren't.
+const NOT_MATCHED =
+  'The pages beside the score, and the words on them: the score’s measures ' +
+  'couldn’t be matched to theirs'
+const NO_ROOM =
+  'The pages beside the score: the browser had no room to keep them'
+
+function left(what: string): ImportReportItem {
+  return { what, outcome: 'dropped', count: 1, firstMeasure: 0 }
+}
+
+// Saves a score that was read, with the words its pages hold and with the
+// pages beside it, when each of its measures has its place on them. Gives
+// what to add to the import report.
 async function saveRead(
   score: Score,
   pages: ReadPages['pages'],
-): Promise<string | undefined> {
+): Promise<ImportReportItem[]> {
   if (measuresIn(pages) !== score.measures.length) {
     await saveScore(score)
-    return 'The pages beside the score: its measures couldn’t be matched to theirs'
+    return [left(NOT_MATCHED)]
   }
+  const layout = layoutOf(pages, new Set(unevenMeasures(score)))
+  const worded = placeWords(score, pages, layout)
   try {
     // The pages first: they are what may not fit in the browser's storage.
     await saveSource({
       id: score.id,
       pages: pages.map((page) => page.picture),
-      layout: layoutOf(pages, new Set(unevenMeasures(score))),
+      layout,
     })
   } catch {
-    await saveScore(score)
-    return 'The pages beside the score: the browser had no room to keep them'
+    await saveScore(worded.score)
+    return [...worded.items, left(NO_ROOM)]
   }
-  await saveScore(tiedToPages(score))
-  return undefined
+  await saveScore(tiedToPages(worded.score))
+  return worded.items
 }
 
 // Reads the music of a PDF, or of photos of its pages, in the page itself,
@@ -69,20 +83,10 @@ export function ReadInPage(props: {
     try {
       const read = await readInPage(files, pages, stopped.signal, setProgress)
       const { score, report } = importMusicXml(read.musicXml, newId())
-      // homr reads no title, so the score has its file's name.
+      // The score has its file's name where its pages give no title.
       const title = first.name.replace(/\.[^.]+$/, '')
-      const withoutPages = await saveRead({ ...score, title }, read.pages)
-      const items: ImportReport['items'] = withoutPages
-        ? [
-            ...report.items,
-            {
-              what: withoutPages,
-              outcome: 'dropped',
-              count: 1,
-              firstMeasure: 0,
-            },
-          ]
-        : report.items
+      const more = await saveRead({ ...score, title }, read.pages)
+      const items = [...report.items, ...more]
       if (!stopped.signal.aborted) props.onImported(score.id, { items })
     } catch (error) {
       if (stopped.signal.aborted) return
@@ -142,7 +146,8 @@ export function ReadInPage(props: {
       <p>
         The first time, about 200 MB is fetched for this, and kept for use with
         no network. A page takes about a minute and about 2 GB of memory. Lyrics
-        and chord names aren’t read.
+        and chord names are taken from a PDF that holds them as words, and
+        aren’t read from a scan or a photo.
       </p>
       {problem && (
         <p className="problem" role="alert">

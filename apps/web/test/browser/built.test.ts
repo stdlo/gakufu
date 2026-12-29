@@ -300,7 +300,9 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
 
   await pressRead(page)
   await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
-  const score = await savedScore(page, 'bach-minuet-bwv-anh-120')
+  // Its title and its composer are the words the PDF holds over the music.
+  const score = await savedScore(page, 'Minuet in A minor')
+  assert.equal(score.composer, 'Johann Sebastian Bach')
   assert.deepEqual(
     score.parts.map((part) => part.instrument),
     ['piano'],
@@ -355,7 +357,7 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
     'bach-minuet-bwv-anh-120.pdf',
   )
   await page.waitForTimeout(700)
-  assert.equal(await page.getByRole('link', { name: /bach-minuet/ }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: /Minuet/ }).count(), 0)
   await page.context().close()
 })
 

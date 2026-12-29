@@ -4,14 +4,28 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker'
 import { PDFJS } from './files.ts'
+import type { Word } from './words.ts'
 
 // What homr itself draws a PDF at, in dots an inch. A PDF's own unit is
 // 1/72 inch.
 const DOTS_PER_INCH = 300
+// The fonts notation programs draw the signs of music with. Type3 is a
+// font of drawings, which abcm2ps makes its signs as.
+const MUSIC_FONTS =
+  /emmentaler|feta|aybabtu|bravura|leland|maestro|opus|petrucci|sonata|gonville|petaluma|musejazz|mscore|finale|november|inkpen|^type3$/i
+// Text with a control character or one of no script, or with no letter or
+// number that is not the hyphen between two syllables: a sign, not a word.
+const SIGN = /[\p{Cc}\p{Co}]|^(?![-‐‑–—]+$)[^\p{L}\p{N}]+$/u
 // A phone's browser gives no canvas of more pixels than this.
 export const MOST_PIXELS = 16_000_000
 
-export type PagePicture = { picture: Blob; width: number; height: number }
+export type PagePicture = {
+  picture: Blob
+  width: number
+  height: number
+  // The words the page holds as text, which a photo and a scan don't.
+  words?: Word[]
+}
 
 export type Pdf = {
   pages: number
@@ -69,6 +83,8 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
     // Letters are drawn from their outlines: a worker has no document to
     // load a PDF's fonts into.
     disableFontFace: true,
+    // The names of the fonts, by which the fonts of music are told.
+    fontExtraProperties: true,
   }).promise
   return {
     pages: pdf.numPages,
@@ -92,11 +108,40 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
           CanvasRenderingContext2D,
         viewport,
       }).promise
+      const text = await page.getTextContent()
+      const words = text.items.flatMap((item): Word[] => {
+        // Words that stand upright, which marked content and turned text
+        // are not.
+        if (!('str' in item) || item.str.trim() === '') return []
+        const [across, up, , , x, y] = item.transform
+        if (up !== 0 || across <= 0) return []
+        // A notation program draws notes and clefs as the letters of a
+        // font of its own, which are no words.
+        const font: { name?: string } | undefined = page.commonObjs.has(
+          item.fontName,
+        )
+          ? page.commonObjs.get(item.fontName)
+          : undefined
+        if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
+          return []
+        }
+        const [left, baseline] = viewport.convertToViewportPoint(x, y)
+        return [
+          {
+            text: item.str,
+            left,
+            right: left + item.width * viewport.scale,
+            baseline,
+            size: item.height * viewport.scale,
+          },
+        ]
+      })
       page.cleanup()
       return {
         picture: await canvas.convertToBlob({ type: 'image/png' }),
         width: canvas.width,
         height: canvas.height,
+        words,
       }
     },
   }

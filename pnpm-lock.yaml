@@ -281,6 +281,9 @@ importers:
       '@gakufu/omr-client':
         specifier: workspace:*
         version: link:../omr-client
+      '@gakufu/theory':
+        specifier: workspace:*
+        version: link:../theory
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
