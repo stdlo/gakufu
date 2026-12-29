@@ -2205,6 +2205,24 @@ test('ten words under one note stand in rows inside the page of a phone, over th
   }
 })
 
+test('the words of a measure before a change of key on a phone end before the warning of it', async () => {
+  const words = 'Met her on the mountain and there I took her'
+  let score = written([['C4/w', 'C4/w']], { fifths: 4 })
+  score = setLyric(score, at(0, 0, 0), 1, words)
+  score = setKey(score, 1, { fifths: -5, mode: 'major' })
+  const [first = []] = await draw(score, 390)
+  const sung = first.filter(({ text }) => /[a-z]{2}/.test(text))
+  const warning = marksIn(first, 'warning')
+  // Rows of 12 letters: those of 15 would fit the line without the warning.
+  assert.deepEqual(
+    sung.map(({ text }) => text),
+    ['Met her on', 'the mountain', 'and there I', 'took her'],
+  )
+  assert.equal(warning.filter(({ text }) => text === FLAT).length, 5)
+  const end = Math.max(...sung.map(({ box }) => box.right))
+  assert.ok(end < Math.min(...warning.map(({ box }) => box.left)))
+})
+
 const QUARTER_TICKS = 6720
 const OTTAVA = 'e510'
 

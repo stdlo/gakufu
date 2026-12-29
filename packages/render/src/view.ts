@@ -244,7 +244,10 @@ export class ScoreView {
   private fitted(score: Score, lineWidth: number): Score {
     const narrowed = new Map<number, StaffMeasure[]>()
     score.measures.forEach((_, index) => {
-      const room = lineWidth - this.startWidth(score, index)
+      const room =
+        lineWidth -
+        this.startWidth(score, index) -
+        this.warningWidth(score, index + 1)
       const isSung = staffSlots(score).some((slot) => {
         const measure = measuresOf(score, slot)[index]
         return measure !== undefined && hasWords(measure)
