@@ -4,7 +4,7 @@ import {
   odeToJoy,
   type ImportReport,
 } from '@gakufu/core'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   clearDeleted,
   listingOf,
@@ -14,7 +14,6 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { Help } from './Help.tsx'
 import { HelpAt } from './HelpAt.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -34,6 +33,28 @@ import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
+
+// Help is read from the table of every command, which is most of the
+// editor, so it is fetched after the library is shown. Until it is there,
+// and where it can't be fetched, its popover says so.
+function HelpWaiting({ words }: { words: string }) {
+  return (
+    <Popover id="help" title="Help">
+      <p role="status">{words}</p>
+    </Popover>
+  )
+}
+
+const Help = lazy(() =>
+  import('./Help.tsx').then(
+    ({ Help }) => ({ default: Help }),
+    () => ({
+      default: () => (
+        <HelpWaiting words="Help could not be fetched. Check the network, then reload the page." />
+      ),
+    }),
+  ),
+)
 
 function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
@@ -313,7 +334,9 @@ export function Library(props: {
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
-      <Help />
+      <Suspense fallback={<HelpWaiting words="Fetching Help." />}>
+        <Help />
+      </Suspense>
       {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((listed) =>
