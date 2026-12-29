@@ -47,11 +47,13 @@ import {
   lastEventOf,
   pickedNote,
   refuse,
+  sameEvent,
   selected,
   selectedSpan,
   single,
   type Editor,
 } from './editor.ts'
+import { stackedOn } from './entry.ts'
 import { FINGERS_OF } from './fingers.ts'
 import { removeRests } from './restChanges.ts'
 import {
@@ -360,17 +362,20 @@ const REST_GONE =
 // Turns the selected notes into rests, or deletes the rests when rests are
 // all that is selected. With one note of a chord picked, only it goes. Where
 // that left the selection on a note, the note is kept until it is selected.
-// In Notes mode it takes back the event before the
-// cursor instead, and the cursor returns to it.
+// In Notes mode it takes back the event before the cursor instead, and the
+// cursor returns to it, or while stacking on the event the cursor is on, that
+// one.
 export function remove(editor: Editor): Editor {
   if (editor.mode.name === 'notes') {
     const at = eventAtCursor(editor.score, editor.cursor)
+    const onto = stackedOn(editor)
     const before = at
       ? previousEvent(editor.score, at)
       : lastEventOf(editor.score, editor.cursor)
-    if (!before) return editor
-    const { cursor, selection } = atCursor(editor, before)
-    return commit(editor, deleteEvents(editor.score, [before]), {
+    const taken = at && onto && sameEvent(at, onto) ? at : before
+    if (!taken) return editor
+    const { cursor, selection } = atCursor(editor, taken)
+    return commit(editor, deleteEvents(editor.score, [taken]), {
       cursor,
       selection,
     })

@@ -288,6 +288,26 @@ test('while stacking, going back to a chord stacks onto it again', () => {
   ])
 })
 
+test('while stacking, Delete takes the chord that was gone back to or tapped, and not the note before it', () => {
+  const three = type(toggleNotes(blank()), 'D', 'E', 'F')
+  const left = ['D5:quarter', 'r:quarter', 'F#5:quarter', 'r:quarter']
+  const back = toggleStacking(move(move(three, 'left'), 'left'))
+  assert.deepEqual(written(remove(type(back, 'G')).score, 0), left)
+  const second = { ...three.cursor, measure: 0, tick: 6720 }
+  const tapped = placeNote(toggleStacking(three), second, 8)
+  assert.equal(written(tapped.score, 0)[1]?.includes('+'), true)
+  assert.deepEqual(written(remove(tapped).score, 0), left)
+})
+
+test('while stacking, Delete right after a chord is written takes that chord', () => {
+  const editor = remove(stacked(2, 'C', 'E'))
+  assert.deepEqual(written(editor.score, 0), [
+    'r:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
 test('while stacking, a chord moved by a step or an octave takes the next letter', () => {
   const step = type(pitchSteps(stacked(2, 'C', 'E'), 1), 'A')
   assert.equal(written(step.score, 0)[0], 'D5+F#5+A5:quarter')
