@@ -297,7 +297,7 @@
 }
 
 .pair > fieldset {
-  flex: 1 1 150px;
+  flex: 1 1 10rem;
 }
 
 /* The switches stand in a row, and so do the build and the licences. */
@@ -310,7 +310,7 @@
 }
 
 /* The build is set like the words before it. */
-#options .detail button {
+#options .build button {
   letter-spacing: inherit;
   text-transform: inherit;
 }

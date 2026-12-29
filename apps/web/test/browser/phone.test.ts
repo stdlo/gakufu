@@ -1239,3 +1239,22 @@ test("no look's status line is higher than another's on a phone, nor its control
     await page.close()
   }
 })
+
+test('on the narrowest phone Options stands beside New score in every look, roomy and compact', async () => {
+  for (const density of ['roomy', 'compact'] as const) {
+    const { page, errors } = await openApp(320, density)
+    for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+      await press(page, 'Options')
+      await page.getByRole('radio', { name: look }).check()
+      await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
+      await press(page, 'Close')
+      const [first, options] = await Promise.all(
+        ['New score', 'Options'].map((name) =>
+          page.getByRole('button', { name, exact: true }).boundingBox(),
+        ),
+      )
+      assert.equal(options?.y, first?.y, `${look}, ${density}`)
+    }
+    assert.deepEqual(errors, [])
+  }
+})

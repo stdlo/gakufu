@@ -75,7 +75,8 @@ const FONTS = ['Bravura', 'Academico']
 export async function loadFonts(): Promise<void> {
   await VexFlow.loadFonts(...FONTS)
   VexFlow.setFonts(...FONTS)
-  await document.fonts.ready
+  // These alone: another font of the page may be slow, or never come.
+  await Promise.all(FONTS.map((font) => document.fonts.load(`16px ${font}`)))
 }
 
 function sameInputs(a: unknown[] | undefined, b: unknown[]): boolean {

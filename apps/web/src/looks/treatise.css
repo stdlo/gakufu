@@ -123,7 +123,7 @@
   [data-look='treatise']
     :is(
       button.primary,
-      button:is([aria-pressed='true'], [aria-expanded='true']),
+      button:is([aria-pressed='true'], [aria-expanded='true']):not(.sticker *),
       .segmented > button[aria-pressed='true'],
       .segmented > label > input:checked + span,
       .palette li[aria-selected='true']
@@ -135,7 +135,7 @@
 
   /* In the fingering panel, which stands beside the music, it is the heavy
      line alone, so that the notes stay the blackest thing on the page. */
-  [data-look='treatise'] .side button[aria-pressed='true'] {
+  [data-look='treatise'] .editor .side button[aria-pressed='true'] {
     background: none;
     border-bottom-width: var(--treatise-line);
     color: var(--ink);

@@ -99,7 +99,7 @@
     border-radius: 50%;
     background: var(--riso-second);
     mix-blend-mode: multiply;
-    translate: -6% 62%;
+    translate: -26% 58%;
   }
 
   [data-look='riso'] .sticker button {
