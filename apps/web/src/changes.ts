@@ -415,10 +415,12 @@ export function fewerLedgers(editor: Editor): Editor {
     isWhole && head ? [{ ref: { part: head.part, staff: head.staff } }] : chosen
   let { score } = editor
   const put: string[] = []
+  const unsuited = new Set<string>()
   for (const { ref, stretch } of staves) {
     const fewer = fewerLedgerLines(score, ref, stretch)
     score = fewer.score
     put.push(...fewer.lines.map((line) => saidOf(score, line)))
+    for (const kind of fewer.unsuited) unsuited.add(UNSUITED[kind])
   }
   if (put.length === 0) {
     return refuse(

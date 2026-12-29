@@ -2,6 +2,7 @@
 // far outside it.
 
 import type {
+  Clef,
   OctaveLine,
   OctaveLineKind,
   Score,
@@ -11,6 +12,7 @@ import type {
 import {
   addOctaveLines,
   isEarlier,
+  settledTime,
   withoutOctaveLine,
   type StaffRef,
   type StaffStretch,
@@ -43,6 +45,7 @@ type Moment = {
   // Where each note is written with no octave line, in half spaces below
   // the top line.
   lines: number[]
+  clef: Clef
   // How long a whole measure is here.
   measure: number
 }
@@ -65,6 +68,7 @@ function momentsOf(score: Score, staff: Staff, over: StaffStretch): Moment[] {
           start,
           end: start,
           lines: [],
+          clef: measure.clef,
           measure: meta ? measureTicks(meta.time) : 0,
         }
         moment.end = Math.max(moment.end, measureStart + (starts[at + 1] ?? 0))
@@ -79,12 +83,16 @@ function momentsOf(score: Score, staff: Staff, over: StaffStretch): Moment[] {
   return [...moments.values()].toSorted((a, b) => a.start - b.start)
 }
 
+// The most ledger lines any note of a moment has when it is written so
+// many octaves below where it sounds.
+function ledgersOf({ lines }: Moment, octaves: number): number {
+  return Math.max(...lines.map((line) => ledgerLines(line + octaves * OCTAVE)))
+}
+
 // Whether every note of a moment reads within the ledger lines allowed
 // when it is written so many octaves below where it sounds.
-function reads({ lines }: Moment, octaves: number): boolean {
-  return lines.every(
-    (line) => ledgerLines(line + octaves * OCTAVE) <= MOST_LEDGER_LINES,
-  )
+function reads(moment: Moment, octaves: number): boolean {
+  return ledgersOf(moment, octaves) <= MOST_LEDGER_LINES
 }
 
 // How many octaves below where they sound a moment's notes are written to
@@ -104,6 +112,13 @@ const KINDS: Record<number, OctaveLineKind> = {
   [-2]: '15mb',
 }
 
+// A line over the staff is for a treble clef, and one under it for the bass
+// clef. Low notes on a treble staff and high ones on a bass staff are
+// written with a change of clef, or on the other staff of a piano.
+function suits(clef: Clef, octaves: number): boolean {
+  return (clef === 'bass') === octaves < 0
+}
+
 // The moment a time in ticks from the start of the staff is at.
 function timeAt(staff: Staff, ticks: number): StaffTime {
   let start = 0
@@ -115,103 +130,156 @@ function timeAt(staff: Staff, ticks: number): StaffTime {
   return { measure: staff.measures.length - 1, tick: ticks - start }
 }
 
-// Whether a moment that reads without a line belongs under its neighbour's
-// all the same: it is written outside the staff on the line's side, reads
-// under the line, and no whole measure lies between the two.
-function joins(moment: Moment, neighbour: Moment, octaves: number): boolean {
+// Whether a moment can be written under the same line as the one before
+// it: it reads there, its clef takes such a line, and less than a whole
+// measure of silence lies between the two.
+function goesOn(before: Moment, moment: Moment, octaves: number): boolean {
+  return (
+    reads(moment, octaves) &&
+    suits(moment.clef, octaves) &&
+    moment.start - before.end < moment.measure
+  )
+}
+
+// Whether a moment that reads without a line is written on the line's side
+// of the staff, outside it, so that it would read as a leap beside notes
+// moved an octave.
+function hangs(moment: Moment, octaves: number): boolean {
   const outside =
     octaves > 0
       ? ledgerLines(Math.min(...moment.lines, 0))
       : ledgerLines(Math.max(...moment.lines, 8))
-  const [earlier, later] =
-    moment.start < neighbour.start ? [moment, neighbour] : [neighbour, moment]
-  return (
-    outside > 0 &&
-    reads(moment, octaves) &&
-    later.start - earlier.end < moment.measure
-  )
+  return outside > 0
 }
 
-// The octave lines an engraver would give a stretch of a staff. A line
-// starts on a note that needs more than three ledger lines and ends with
-// the last such note, running on over the notes and short rests between
-// them. It stops where a whole measure goes by without a note that needs
-// it, or at a note that would be badly written under it, so that no line
-// starts and stops with every measure. It takes in the notes before and
-// after it that are written outside the staff on its side, which would
-// read as a leap beside notes moved an octave. One for fewer than three
-// notes, or one that most of its notes do not need, is not drawn: those
-// notes keep their ledger lines.
+// What a line of so many octaves does for a moment: 1 for one that cannot
+// be read without it, -1 for one that reads without it and has more ledger
+// lines under it, and 0 for one it leaves as easy to read.
+function gain(moment: Moment, octaves: number): number {
+  if (octavesFor(moment) !== 0) return 1
+  return ledgersOf(moment, octaves) > ledgersOf(moment, 0) ? -1 : 0
+}
+
+// A run of moments from `first` on that a line of so many octaves is worth
+// drawing over: where it ends, and how many of its moments need the line.
+// The line ends on a moment that needs it, has at least three moments, and
+// more that need it than do not. Of such ends it has the one where it has
+// helped the most moments over those it has made harder to read, and the
+// later of two that are as good.
+function runFrom(
+  moments: Moment[],
+  first: number,
+  octaves: number,
+): { last: number; needing: number } | undefined {
+  let run: { last: number; needing: number } | undefined
+  let best = -Infinity
+  let worth = 0
+  let needing = 0
+  for (let next = first; next < moments.length; next += 1) {
+    const moment = moments[next]
+    const before = moments[next - 1]
+    if (!moment) break
+    if (next > first && before && !goesOn(before, moment, octaves)) break
+    const helped = gain(moment, octaves)
+    worth += helped
+    if (helped < 1) continue
+    needing += 1
+    const count = next - first + 1
+    if (count >= FEWEST_NOTES && needing * 2 > count && worth >= best) {
+      best = worth
+      run = { last: next, needing }
+    }
+  }
+  return run
+}
+
+// The octave lines an engraver would give a stretch of a staff, and the
+// kinds its notes need that its clef does not take. A line starts on a note
+// that needs more than three ledger lines and runs on over the notes and
+// short rests after it for as long as it helps more notes than it makes
+// harder to read, so that it neither stops and starts with every measure
+// nor runs on over a passage that reads better without it. It stops at a
+// whole measure of silence, and at a note that would be badly written under
+// it. It takes in the notes before and after it that are written outside
+// the staff on its side, which would read as a leap beside notes moved an
+// octave. One for fewer than three notes, or one that most of its notes do
+// not need, is not drawn: those notes keep their ledger lines.
 function linesFor(score: Score, staff: Staff, over: StaffStretch) {
   const moments = momentsOf(score, staff, over)
   const lines: OctaveLine[] = []
+  const unsuited = new Set<OctaveLineKind>()
   // The first moment that is under no line yet.
   let free = 0
   let first = 0
   while (first < moments.length) {
     const start = moments[first]
     const octaves = start ? octavesFor(start) : 0
-    if (!start || octaves === 0) {
+    const kind = KINDS[octaves]
+    if (!start || !kind) {
       first += 1
       continue
     }
-    let last = first
-    let needing = 1
-    for (let next = first + 1; next < moments.length; next += 1) {
-      const moment = moments[next]
-      const lastNeeding = moments[last]
-      if (!moment || !lastNeeding || !reads(moment, octaves)) break
-      if (moment.start - lastNeeding.end >= moment.measure) break
-      if (octavesFor(moment) !== 0) {
-        last = next
-        needing += 1
-      }
+    const run = suits(start.clef, octaves)
+      ? runFrom(moments, first, octaves)
+      : undefined
+    if (!run) {
+      if (!suits(start.clef, octaves)) unsuited.add(kind)
+      first += 1
+      continue
     }
     let head = first
-    let tail = last
-    const isMostly = () => needing * 2 > tail - head + 2
-    const joinsAt = (index: number, neighbour: number) => {
+    let tail = run.last
+    // Whether the moment at `index` joins the line from its end at
+    // `neighbour`, which still leaves most of the line's notes needing it.
+    const joins = (index: number, neighbour: number) => {
       const moment = moments[index]
       const beside = moments[neighbour]
-      return moment && beside && isMostly() && joins(moment, beside, octaves)
+      if (!moment || !beside || run.needing * 2 <= tail - head + 2) return false
+      const [earlier, later] =
+        index < neighbour ? [moment, beside] : [beside, moment]
+      return (
+        hangs(moment, octaves) &&
+        reads(moment, octaves) &&
+        suits(moment.clef, octaves) &&
+        later.start - earlier.end < moment.measure
+      )
     }
-    while (head > free && joinsAt(head - 1, head)) head -= 1
-    while (joinsAt(tail + 1, tail)) tail += 1
+    while (head > free && joins(head - 1, head)) head -= 1
+    while (joins(tail + 1, tail)) tail += 1
     const from = moments[head]
     const end = moments[tail]
-    const after = moments[tail + 1]
-    const kind = KINDS[octaves]
-    const count = tail - head + 1
-    if (from && end && kind && count >= FEWEST_NOTES && needing * 2 > count) {
-      const until = Math.min(end.end, after?.start ?? Infinity)
-      lines.push({ kind, from: from.at, to: timeAt(staff, until) })
-      first = tail + 1
-      free = first
-    } else {
-      first += 1
+    if (from && end) {
+      const until = Math.min(end.end, moments[tail + 1]?.start ?? Infinity)
+      const to = settledTime(staff, timeAt(staff, until))
+      lines.push({ kind, from: from.at, to })
     }
+    first = tail + 1
+    free = first
   }
-  return lines
+  return { lines, unsuited: [...unsuited] }
 }
 
 // Puts under octave lines the notes of a stretch of a staff, or with none
 // of all of it, that are written more than three ledger lines from it. A
 // line that is there already is one somebody chose, so it stays as it is
 // and only the notes under no line are looked at. Returns the lines it put
-// there with the score.
+// there with the score, and the kinds of line that notes need and get none
+// of, because such a line does not go with their clef.
 export function fewerLedgerLines(
   score: Score,
   ref: StaffRef,
   stretch?: StaffStretch,
-): { score: Score; lines: OctaveLine[] } {
+): { score: Score; lines: OctaveLine[]; unsuited: OctaveLineKind[] } {
   const staff = score.parts[ref.part]?.staves[ref.staff]
   if (!staff) throw new RangeError(`No staff ${ref.staff} in part ${ref.part}`)
   const whole = {
     from: { measure: 0, tick: 0 },
-    to: { measure: staff.measures.length - 1, tick: Infinity },
+    to: { measure: staff.measures.length, tick: 0 },
   }
-  const lines = withoutOctaveLine(staff, stretch ?? whole).flatMap((free) =>
+  const found = withoutOctaveLine(staff, stretch ?? whole).map((free) =>
     linesFor(score, staff, free),
   )
-  return { score: addOctaveLines(score, ref, lines), lines }
+  const lines = found.flatMap((each) => each.lines)
+  const unsuited = [...new Set(found.flatMap((each) => each.unsuited))]
+  return { score: addOctaveLines(score, ref, lines), lines, unsuited }
 }
