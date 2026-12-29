@@ -1,4 +1,11 @@
--- Whoever has signed a write: a public key and nothing else.
+-- The store itself: the id it makes for itself here, once. A device that
+-- meets another id knows this is not the store it synced with, whatever
+-- the store has been given since.
+CREATE TABLE store (id TEXT NOT NULL);
+INSERT INTO store (id) VALUES (lower(hex(randomblob(16))));
+
+-- Whoever has been made known, or has signed a write: a public key and
+-- nothing else.
 CREATE TABLE owners (
   key TEXT PRIMARY KEY,               -- Ed25519 public key
   first_seen INTEGER NOT NULL,

@@ -9,6 +9,7 @@ export type Standing =
   | 'asking'
   | 'kept'
   | 'waiting'
+  | 'down'
   | 'copied'
   | 'full'
   | 'tooLarge'
@@ -24,6 +25,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   asking: 'Asking the place.',
   kept: 'Kept at the place.',
   waiting: 'Waiting for the network.',
+  down: 'The place is down. Trying again.',
   copied: 'A second copy made.',
   full: 'The place is full.',
   tooLarge: 'A score is too large for the place.',
@@ -142,7 +144,9 @@ export function holdOpen(id: string): Promise<() => void> {
       { mode: 'shared' },
       () =>
         new Promise<void>((letGo) => {
+          isHoldingOpen = true
           resolve(() => {
+            isHoldingOpen = false
             letGo()
             syncSoon()
           })
@@ -150,6 +154,17 @@ export function holdOpen(id: string): Promise<() => void> {
     )
   })
 }
+
+// Whether this page holds a score open.
+let isHoldingOpen = false
+
+// A page the browser kept while it was left, and shows again as it was,
+// may no longer hold its open score, which a sync may have replaced
+// meanwhile. It is loaded again, so that the score is read afresh and held
+// anew before any edit.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && isHoldingOpen) location.reload()
+})
 
 // Starts syncing where a place is chosen. A place that can't be reached, or
 // code for it that can't be fetched, leaves the library as it is.

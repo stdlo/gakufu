@@ -7,6 +7,9 @@ services:
     image: gakufu-place
     environment:
       PLACE_NAME: My Gakufu place
+      # The address people reach the place at, needed behind the proxy
+      # that takes HTTPS: every request is signed for it.
+      # PLACE_ADDRESS: https://place.example.org
     ports:
       - '8718:8718'
     volumes:

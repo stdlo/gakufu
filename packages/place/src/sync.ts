@@ -89,9 +89,16 @@ export type LocalLibrary = {
 // the score is too large for it, or the person's room there is full.
 export type Refusal = 'tooLarge' | 'full'
 
+// How far syncing with a place has come: the change number to ask it from,
+// and the id of its store, once it has been asked.
+export type Reached = { since: number; store: string | undefined }
+
 export type Synced = {
   // The change number to ask the place from the next time.
   since: number
+  // The id of the place's store, to tell the next time whether it is the
+  // same one.
+  store: string
   // How many scores were found changed on two devices, and kept as two.
   copies: number
   // How many of the place's changes wait for a score to be closed.
@@ -147,7 +154,7 @@ export async function sync(
   place: Place,
   library: LocalLibrary,
   sealing: CryptoKey,
-  since: number,
+  reached: Reached,
 ): Promise<Synced> {
   let copies = 0
   let refused: Refusal | undefined
@@ -169,35 +176,56 @@ export async function sync(
     }
   }
 
-  // Whether what the place holds of a score is this device's own write,
-  // the one whose answer never came.
-  async function isOwn(held: Held, { sending }: Local): Promise<boolean> {
-    return (
-      sending !== undefined &&
-      held.rev === sending.rev &&
-      (await hashOf(held.body)) === sending.hash
-    )
-  }
-
-  // Notes that a score stands on the write of its own that arrived: in
-  // step with it, unless it was written here after that was sealed.
-  function standOnOwn(local: Local, sending: Sending): Promise<boolean> {
-    return library.standOn(
+  // A score as it stands once its write whose answer never came is
+  // accounted for. Where the place has that write, as its latest or as a
+  // revision before, the score stands on it: in step with it, unless it
+  // was written here after that was sealed.
+  async function afterOwn(
+    local: Local,
+    sending: Sending,
+    held: Held,
+  ): Promise<Local> {
+    const isLatest = held.rev === sending.rev
+    const then =
+      isLatest || held.rev < sending.rev
+        ? held
+        : await place.read(local.id, sending.rev)
+    const isOwn =
+      then?.rev === sending.rev && (await hashOf(then.body)) === sending.hash
+    if (!isOwn) return local
+    await library.standOn(
       { ...local, writes: sending.writes },
       sending.rev,
       true,
     )
+    return {
+      ...local,
+      rev: sending.rev,
+      isChanged: local.writes !== sending.writes,
+      sending: undefined,
+    }
   }
 
   // Brings one score into step with what the place has of it, and resolves
   // with whether that was done. What is still to be sent stays so.
-  async function meet(id: string, local: Local | undefined): Promise<boolean> {
+  async function meet(id: string, listed: Local | undefined): Promise<boolean> {
     const held = await place.read(id)
-    if (held && local?.sending && (await isOwn(held, local))) {
-      return standOnOwn(local, local.sending)
+    const sending = listed?.sending
+    if (!held && listed && sending && listed.rev === undefined) {
+      // A new score's first write never arrived: it is sent as if it had
+      // never been tried.
+      return library.noteSending(listed, undefined)
     }
-    if (!held || (local?.rev !== undefined && held.rev < local.rev)) {
+    if (!held) throw new PlaceLies('The place no longer has what it had')
+    const local =
+      listed && sending ? await afterOwn(listed, sending, held) : listed
+    if (local?.rev !== undefined && held.rev < local.rev) {
       throw new PlaceLies('The place no longer has what it had')
+    }
+    if (local && held.rev === local.rev) {
+      // The place has nothing newer. A write that never arrived is sent
+      // as if it had never been tried.
+      return local.sending ? library.noteSending(local, undefined) : true
     }
     const theirs = await opened(id, held)
     if (!local) {
@@ -242,16 +270,9 @@ export async function sync(
   }
 
   async function send(local: Local): Promise<boolean> {
-    if (local.sending) {
-      // The last write's answer never came. Where the write arrived, the
-      // score stands on it; where it did not, it is sent in the next
-      // round as if it had never been tried.
-      const held = await place.read(local.id)
-      if (held && (await isOwn(held, local))) {
-        return standOnOwn(local, local.sending)
-      }
-      return library.noteSending(local, undefined)
-    }
+    // The last write's answer never came: what became of it is found out
+    // first, and the score is sent in the next round.
+    if (local.sending) return meet(local.id, local)
     const rev = (local.rev ?? 0) + 1
     const body = local.isDeleted
       ? await seal(sealing, { id: local.id, rev, kind: 'deleted' }, '')
@@ -277,33 +298,41 @@ export async function sync(
     return library.standOn(local, rev, true)
   }
 
-  // Every change the place lists after change number `from`, or nothing
-  // for a place that has fewer changes than that: it no longer has what
-  // it had.
-  async function changesAfter(from: number): Promise<Change[] | undefined> {
+  // The store that answered, which is one store for the whole of a sync,
+  // and the number of its last change.
+  let store: string | undefined
+  let latest = 0
+
+  // Every change the place lists after change number `from`.
+  async function changesAfter(from: number): Promise<Change[]> {
     const changes: Change[] = []
-    let reached = from
+    let last = from
     for (;;) {
-      const page = await place.changes(reached)
-      if (page.seq < from) return undefined
+      const page = await place.changes(last)
+      store ??= page.store
+      if (page.store !== store) throw new PlaceLies('Not one store')
+      latest = page.seq
       for (const change of page.changes) {
         // A list that does not go on would be asked for without end.
-        if (change.seq <= reached) throw new PlaceLies('Not a list in order')
-        reached = change.seq
+        if (change.seq <= last) throw new PlaceLies('Not a list in order')
+        last = change.seq
       }
       changes.push(...page.changes)
       if (page.changes.length < MOST_CHANGES) return changes
     }
   }
 
-  let from = since
+  let from = reached.since
   let changes = await changesAfter(from)
-  if (!changes) {
-    // Nothing here is in step with a place that lost what it had: every
-    // score is met anew, as at a place just chosen.
+  if (store === undefined) throw new PlaceLies('The place named no store')
+  const isAnother = reached.store !== undefined && store !== reached.store
+  if (isAnother || latest < from) {
+    // The store is not the one this library was in step with: it is
+    // another, whatever it has been given since, or it has fewer changes
+    // than it had. Every score is met anew, as at a place just chosen.
     await library.forget()
     from = 0
-    changes = (await changesAfter(from)) ?? []
+    changes = await changesAfter(from)
   }
 
   const locals = new Map((await library.list()).map((one) => [one.id, one]))
@@ -343,6 +372,7 @@ export async function sync(
   const last = changes.at(-1)?.seq ?? from
   return {
     since: firstUnmet === undefined ? last : firstUnmet - 1,
+    store,
     copies,
     waiting,
     wrong: [...wrong],

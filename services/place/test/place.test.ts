@@ -6,6 +6,7 @@ import { after, before, describe, test } from 'node:test'
 import {
   authorization,
   conditionOf,
+  describePlace,
   identityOf,
   MovedOn,
   newSecret,
@@ -36,8 +37,11 @@ for (const [runtime, start] of [
 ] as const) {
   describe(`a place on ${runtime}`, () => {
     let place: TestPlace
+    // The id the place's store made for itself.
+    let store: string
     before(async () => {
       place = await start(SETTINGS)
+      store = (await describePlace(place.address)).store
     })
     after(() => place.stop())
 
@@ -78,9 +82,11 @@ for (const [runtime, start] of [
 
     test('says what it is and what it takes to a page of any site', async () => {
       const asked = await fetch(`${place.address}/v1/place`)
+      assert.match(store, /^[0-9a-f]{32}$/)
       assert.deepEqual(await asked.json(), {
         protocol: 1,
         address: place.address,
+        store,
         name: 'A test place',
         publishing: 'off',
         limits: { scores: 4, scoreBytes: 2000, bytes: 5000 },
@@ -109,13 +115,20 @@ for (const [runtime, start] of [
       assert.deepEqual(await hers.changes(0), {
         changes: [{ id: 'a score', rev: 1, seq: 1, deleted: false }],
         seq: 1,
+        store,
+        known: true,
       })
 
       const stranger = placeOf(place.address, await someone())
       assert.equal(await stranger.read('a score'), undefined)
-      assert.deepEqual(await stranger.changes(0), { changes: [], seq: 0 })
+      assert.deepEqual(await stranger.changes(0), {
+        changes: [],
+        seq: 0,
+        store,
+        known: false,
+      })
       // The number of her last change, whatever number is asked from.
-      assert.deepEqual(await hers.changes(7), { changes: [], seq: 1 })
+      assert.equal((await hers.changes(7)).seq, 1)
       const unsigned = await fetch(`${place.address}/v1/library/a%20score`)
       assert.equal(unsigned.status, 401)
     })
@@ -145,6 +158,8 @@ for (const [runtime, start] of [
       assert.deepEqual(await hers.changes(1), {
         changes: [{ id: 'a', rev: 2, seq: 2, deleted: true }],
         seq: 2,
+        store,
+        known: true,
       })
       await hers.write('a', bytes(5), 2, false)
       assert.deepEqual(await hers.read('a'), {
@@ -155,18 +170,17 @@ for (const [runtime, start] of [
     })
 
     test('keeps what a score held before each of its last ten writes, and nothing older', async () => {
-      const identity = await someone()
-      const hers = placeOf(place.address, identity)
+      const hers = placeOf(place.address, await someone())
       await hers.write('a', bytes(1), undefined, false)
       for (let rev = 1; rev <= 11; rev += 1) {
         await hers.write('a', bytes(rev + 1), rev, false)
       }
-      const second = await signed(identity, 'GET', '/v1/library/a?rev=2')
-      assert.equal(second.status, 200)
-      assert.equal(second.headers.get('ETag'), '"2"')
-      assert.deepEqual(new Uint8Array(await second.arrayBuffer()), bytes(2))
-      const first = await signed(identity, 'GET', '/v1/library/a?rev=1')
-      assert.equal(first.status, 404)
+      assert.deepEqual(await hers.read('a', 2), {
+        rev: 2,
+        isDeleted: false,
+        body: bytes(2),
+      })
+      assert.equal(await hers.read('a', 1), undefined)
     })
 
     test('refuses a request signed for another path, another place, another condition, or another body, and stores nothing', async () => {
@@ -314,24 +328,28 @@ for (const [runtime, start] of [
     })
 
     // Last, since it leaves the place with no room for another key.
-    test('takes no more keys than it is set to, and still serves those it has', async () => {
+    test('knows a key once it is made known or has written, takes no more keys than it is set to, and still serves those it has', async () => {
       const last = placeOf(place.address, await someone())
       await last.write('a', bytes(1), undefined, false)
-      await placeOf(place.address, await someone()).write(
-        'a',
-        bytes(1),
-        undefined,
-        false,
-      )
+      const known = placeOf(place.address, await someone())
+      assert.equal((await known.changes(0)).known, false)
+      await known.makeKnown()
+      await known.makeKnown()
+      assert.equal((await known.changes(0)).known, true)
+
+      const isNoNewKeys = (error: unknown) =>
+        error instanceof PlaceError &&
+        error.status === 403 &&
+        error.reason === 'noNewKeys'
       const oneMore = placeOf(place.address, await someone())
+      await assert.rejects(oneMore.makeKnown(), isNoNewKeys)
       await assert.rejects(
         oneMore.write('a', bytes(1), undefined, false),
-        (error) =>
-          error instanceof PlaceError &&
-          error.status === 403 &&
-          error.reason === 'noNewKeys',
+        isNoNewKeys,
       )
+      assert.equal((await oneMore.changes(0)).known, false)
       await last.write('a', bytes(2), 1, false)
+      await known.write('a', bytes(1), undefined, false)
     })
   })
 }

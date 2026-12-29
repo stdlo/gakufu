@@ -508,8 +508,10 @@ async function holdAsking(page: Page) {
     ({ origin, pathname }) =>
       origin === place.address && pathname === '/v1/library',
     async (route) => {
-      first.resolve()
-      await gate.promise
+      if (route.request().method() === 'GET') {
+        first.resolve()
+        await gate.promise
+      }
       await route.continue()
     },
   )
@@ -592,29 +594,185 @@ test('words the place has nothing for bring no scores back and choose no place, 
   assert.equal(await page.locator('.words-to-save li').count(), 0)
 })
 
-test('a place that takes no one new says so, and the scores are still said to be only in this browser', async () => {
+test('a place that takes no one new says so before it is taken, and is not chosen', async () => {
   const full = await startOnNode({ PLACE_MOST_KEYS: '1' })
   try {
     const first = await device()
     await startKeeping(first, full.address)
-    await makeScore(first, 'Aria')
-    await first.keyboard.press('n')
-    await first.keyboard.press('c')
-    await toLibrary(first)
-    await kept(first, 'Aria')
 
     const friend = await device()
-    await startKeeping(friend, full.address)
-    await makeScore(friend, 'Bourrée')
-    await friend.keyboard.press('n')
-    await friend.keyboard.press('c')
-    await toLibrary(friend)
-    await friend.getByText('The place takes no one new.').waitFor()
-    await friend.getByText(/^Only in this browser/).waitFor()
+    await findPlace(friend, full.address)
+    await friend.getByRole('button', { name: 'Keep my scores here' }).click()
+    const words = await friend.locator('.words-to-save li').allInnerTexts()
+    await friend.getByLabel('The words, typed back').fill(words.join(' '))
+    await friend.getByRole('button', { name: 'Start keeping' }).click()
+    await friend
+      .getByRole('alert')
+      .getByText('The place takes no one new.')
+      .waitFor()
+    assert.equal(
+      await friend.evaluate(() => localStorage.getItem('gakufu.place')),
+      null,
+    )
   } finally {
     await Promise.all(browser.contexts().map((context) => context.close()))
     await full.stop()
   }
+})
+
+test('the words bring a person back on another device before any score has been sent', async () => {
+  const desk = await device()
+  const sent = requestsOf(desk.context())
+  const words = await startKeeping(desk)
+  const phone = await device()
+  await getBack(phone, words)
+  assert.deepEqual(
+    sent
+      .filter(
+        ({ origin, path }) => origin === place.address && path !== '/v1/place',
+      )
+      .map(({ method, path }) => `${method} ${path}`),
+    ['PUT /v1/library', 'GET /v1/library'],
+  )
+})
+
+test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await desk.clock.install()
+  const isOfLibrary = ({ origin, pathname }: URL) =>
+    origin === place.address && pathname.startsWith('/v1/library')
+  await desk.route(isOfLibrary, (route) =>
+    route.fulfill({
+      status: 500,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { error: 'The place failed', protocol: 1 },
+    }),
+  )
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await desk.clock.fastForward(4000)
+  await desk.getByText('The place is down. Trying again.').waitFor()
+
+  await desk.unroute(isOfLibrary)
+  await desk.clock.fastForward(30_000)
+  await kept(desk, 'Aria')
+  await desk.getByText('Kept at the place.').waitFor()
+})
+
+test('leaving does not wait for a tab that never ends its sync, and a place can be chosen again', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  // A second tab holds the turn to sync as one the browser suspended does.
+  const second = await desk.context().newPage()
+  await second.goto(app)
+  await second.getByText('Kept at the place.').waitFor()
+  await second.evaluate(() => {
+    // Its turn is taken from it, which the browser tells it by a
+    // rejection.
+    navigator.locks
+      .request('gakufu-place', () => new Promise(() => {}))
+      .catch(() => undefined)
+  })
+
+  await openPanel(desk)
+  await desk.getByRole('button', { name: 'Leave the place' }).click()
+  await desk.getByLabel('Address').waitFor()
+  await desk.waitForFunction(
+    () => localStorage.getItem('gakufu.place') === null,
+  )
+  await desk.waitForFunction(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () =>
+            resolve(all.result.every(({ rev }) => rev === undefined))
+        }
+      }),
+  )
+  await closePanel(desk)
+  await startKeeping(desk)
+  await kept(desk, 'Aria')
+})
+
+test('a sync that has kept its turn too long ends there, and goes on in a turn of its own', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  const sends = await holdSends(desk.context())
+  const made = requestsOf(desk.context())
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(desk, title)
+    await desk.keyboard.press('n')
+    await desk.keyboard.press('c')
+    await toLibrary(desk)
+  }
+  // The first of two scores is on its way for three minutes.
+  await sends.held
+  await desk.clock.install()
+  await desk.clock.fastForward(3 * 60_000)
+  sends.release()
+  await kept(desk, 'Aria')
+  await kept(desk, 'Bourrée')
+
+  // What the place was asked: what changed, and each score sent.
+  const asked = made
+    .filter(({ origin }) => origin === place.address)
+    .filter(({ method, path }) => method === 'PUT' || path === '/v1/library')
+    .map(({ method, path }) => (method === 'PUT' ? 'a score' : path))
+  assert.deepEqual(asked.slice(0, 4), [
+    '/v1/library',
+    'a score',
+    '/v1/library',
+    'a score',
+  ])
+})
+
+test('a score left for another page and come back to is held open again, and a page shown again as the browser kept it is loaded anew', async () => {
+  const page = await device()
+  const holdsOpen = () =>
+    page.evaluate(async () => {
+      const { held = [] } = await navigator.locks.query()
+      return held.some(({ name }) => name?.startsWith('gakufu-open-'))
+    })
+  const isAsKept = () =>
+    page.evaluate(() => document.documentElement.dataset.kept === 'yes')
+  const showAsKept = () =>
+    page.evaluate(() => {
+      document.documentElement.dataset.kept = 'yes'
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      )
+    })
+
+  // At the library nothing is held, and the page stays as it is.
+  await showAsKept()
+  assert.equal(await isAsKept(), true)
+
+  await makeScore(page, 'Aria')
+  assert.equal(await holdsOpen(), true)
+  await page.goto(`${app}licences.txt`)
+  await page.goBack()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await holdsOpen(), true)
+
+  const loaded = page.waitForEvent('load')
+  await showAsKept()
+  await loaded
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await isAsKept(), false)
+  assert.equal(await holdsOpen(), true)
 })
 
 // Gives a page a passkey authenticator of Chromium's own, for a test.

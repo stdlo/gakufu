@@ -167,13 +167,24 @@ export function createPlace(
     return key
   }
 
-  // Makes a key known by its first write, while there is room for another.
-  async function admit(key: string): Promise<void> {
-    const isKnown = await count(
+  // The id the store made for itself when it was made.
+  async function store(): Promise<string> {
+    const [row] = await database.all('SELECT id FROM store')
+    return String(row?.id)
+  }
+
+  async function isKnown(key: string): Promise<boolean> {
+    const known = await count(
       'SELECT COUNT(*) AS count FROM owners WHERE key = ?',
       key,
     )
-    if (isKnown) return
+    return known > 0
+  }
+
+  // Makes a key known, as its first write does too, while there is room
+  // for another.
+  async function admit(key: string): Promise<void> {
+    if (await isKnown(key)) return
     const keys = await count('SELECT COUNT(*) AS count FROM owners')
     if (keys >= settings.mostKeys) {
       throw new Refusal(403, 'This place takes no more keys', {
@@ -209,6 +220,8 @@ export function createPlace(
         'SELECT COALESCE(MAX(seq), 0) AS count FROM library WHERE owner = ?',
         key,
       ),
+      store: await store(),
+      known: await isKnown(key),
     }
     return json(listed)
   }
@@ -400,6 +413,7 @@ export function createPlace(
       const description: Description = {
         protocol: PROTOCOL,
         address: settings.address ?? url.origin,
+        store: await store(),
         name: settings.name,
         publishing: 'off',
         limits,
@@ -412,6 +426,10 @@ export function createPlace(
     const body = await bodyOf(request)
     if (kind === 'keys' && name && method === 'PUT') {
       return keepWrapped(await signer(request, url, body), name, body)
+    }
+    if (kind === 'library' && !name && method === 'PUT') {
+      await admit(await signer(request, url, body))
+      return bytes(new Uint8Array())
     }
     if (kind === 'library' && method === 'GET') {
       const key = await signer(request, url, body)

@@ -57,7 +57,9 @@ export type Held = {
 export type Place = {
   // What changed after change number `since`, oldest first.
   changes(since: number): Promise<Changes>
-  read(id: string): Promise<Held | undefined>
+  // What the place holds of a score: the latest, or revision `rev` where
+  // the place still has what the score held then.
+  read(id: string, rev?: number): Promise<Held | undefined>
   // Stores a score, or the word that it was deleted, in the place of
   // revision `replaces`, or as a new score where there is none.
   write(
@@ -165,9 +167,10 @@ function descriptionOf(value: unknown, status: number): Description {
     throw new PlaceError('Not a place', status)
   }
   if (value.protocol !== PROTOCOL) throw new OtherProtocol(value.protocol)
-  const { address, name, publishing, limits, contact } = value
+  const { address, store, name, publishing, limits, contact } = value
   if (
     typeof address !== 'string' ||
+    typeof store !== 'string' ||
     typeof name !== 'string' ||
     !isRecord(limits) ||
     typeof limits.scores !== 'number' ||
@@ -179,6 +182,7 @@ function descriptionOf(value: unknown, status: number): Description {
   return {
     protocol: value.protocol,
     address,
+    store,
     name,
     publishing:
       publishing === 'open' || publishing === 'invited' ? publishing : 'off',
@@ -251,11 +255,14 @@ function changesOf(value: unknown): Changes {
   if (
     !isRecord(value) ||
     typeof value.seq !== 'number' ||
+    typeof value.store !== 'string' ||
+    typeof value.known !== 'boolean' ||
     !Array.isArray(value.changes)
   ) {
     throw new PlaceLies('Not a list of changes')
   }
-  return { seq: value.seq, changes: value.changes.map(changeOf) }
+  const { seq, store, known } = value
+  return { seq, store, known, changes: value.changes.map(changeOf) }
 }
 
 // A person's own part of a place, every request signed as them for the
@@ -266,6 +273,8 @@ export function placeOf(
   identity: Identity,
   stopped?: AbortSignal,
 ): Place & {
+  // Makes the person known to the place, which their first write does too.
+  makeKnown(): Promise<void>
   keepWrapped(name: string, wrapped: Uint8Array<ArrayBuffer>): Promise<void>
 } {
   async function signed<T>(
@@ -313,19 +322,31 @@ export function placeOf(
         ),
       ),
 
-    read: (id) =>
-      signed({ method: 'GET', path: scoreAt(id) }, async (response) => {
-        if (response.status === 404) return undefined
-        // A deleted score is gone, and its answer holds the word that it was.
-        if (!response.ok && response.status !== 410) {
-          throw await refusal(response)
-        }
-        return {
-          rev: revOf(response),
-          isDeleted: response.status === 410,
-          body: await bytesOf(response),
-        }
-      }),
+    read: (id, rev) =>
+      signed(
+        {
+          method: 'GET',
+          path: rev === undefined ? scoreAt(id) : `${scoreAt(id)}?rev=${rev}`,
+        },
+        async (response) => {
+          if (response.status === 404) return undefined
+          // A deleted score is gone, and its answer holds the word that it was.
+          if (!response.ok && response.status !== 410) {
+            throw await refusal(response)
+          }
+          return {
+            rev: revOf(response),
+            isDeleted: response.status === 410,
+            body: await bytesOf(response),
+          }
+        },
+      ),
+
+    makeKnown: () =>
+      signed(
+        { method: 'PUT', path: '/v1/library' },
+        unlessRefused(async () => undefined),
+      ),
 
     write: (id, body, replaces, isDeleted) =>
       signed(

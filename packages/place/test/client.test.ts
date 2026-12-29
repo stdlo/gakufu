@@ -131,6 +131,7 @@ test('a place that takes itself to be at another address than the one asked is n
     json(response, 200, {
       protocol: 1,
       address: 'https://another.example',
+      store: 'a store',
       name: 'Elsewhere',
       limits,
     }),

@@ -4,9 +4,11 @@
 // refuses changes nothing in the library.
 //
 // Every tab of a browser shares one library, so they agree through the
-// browser: one lock lets one tab at a time sync, join, or leave; what is
-// kept of the place is read from storage under that lock, and again before
-// each request; and what one tab's syncing did is told to the others.
+// browser: one tab at a time syncs or joins, each in its turn; what is
+// kept of the place is read from storage in that turn, and again before
+// each request and each write; and what one tab's syncing did is told to
+// the others. Leaving waits for no tab: what is kept of the place goes
+// first, and without it no tab asks the place or writes anything more.
 
 import {
   identityOf,
@@ -35,6 +37,7 @@ import {
   saveKept,
   type Kept,
 } from './identity.ts'
+import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
 import {
   added,
   forgotten,
@@ -47,11 +50,8 @@ import {
 // A place is written to a few seconds after the last change, not at every
 // one: a free place takes only so many writes a day.
 const AFTER_A_CHANGE = 3000
-// How long until a place that was not reached is tried again.
+// How long until a place that was not reached, or is down, is tried again.
 const TRY_AGAIN = 30_000
-
-// The lock held by whichever tab syncs, joins a place, or leaves it.
-const ONE_AT_A_TIME = 'gakufu-place'
 
 // What the tabs of this browser tell each other: to stop syncing, since
 // the place is being left, or where one's syncing came to.
@@ -74,14 +74,36 @@ function withClosed<T>(id: string, then: (isClosed: boolean) => Promise<T>) {
   )
 }
 
-// The library as syncing reads and writes it, until `stopped`: after that
-// nothing more is written.
-function libraryUntil(stopped: AbortSignal): LocalLibrary {
-  const write: typeof writeStored = (id, change) =>
-    writeStored(id, (stored) => {
+// What a sync asks before each step: it goes on only while the place is
+// still this browser's, and its turn is not over. Left in any tab, or out
+// of time, the sync ends there; one out of time goes on in another turn.
+function goingOn(kept: Kept, stop: AbortController): () => Promise<void> {
+  const began = Date.now()
+  return async () => {
+    const now = await loadKept()
+    const isLeft = now?.address !== kept.address || now.key !== kept.key
+    // By the clock, since a timer stands still in a tab the browser has
+    // suspended, which is the tab that must not go on when it wakes.
+    const isOver = Date.now() - began > TURN_LASTS
+    if (isLeft || isOver) stop.abort()
+    if (isOver && !isLeft) void syncNow()
+    stop.signal.throwIfAborted()
+  }
+}
+
+// The library as syncing reads and writes it, each write only where the
+// sync may still go on.
+function libraryWhile(
+  goOn: () => Promise<void>,
+  stopped: AbortSignal,
+): LocalLibrary {
+  const write: typeof writeStored = async (id, change) => {
+    await goOn()
+    return writeStored(id, (stored) => {
       stopped.throwIfAborted()
       return change(stored)
     })
+  }
   return {
     list: async () => (await listScores()).map(localOf),
     isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
@@ -102,19 +124,16 @@ function libraryUntil(stopped: AbortSignal): LocalLibrary {
   }
 }
 
-// A place that is asked only while it is still this browser's: left in
-// any tab, it is asked nothing more, and this tab's sync ends.
-function whileKept(place: Place, kept: Kept, stop: AbortController): Place {
-  async function still<T>(ask: () => Promise<T>): Promise<T> {
-    const now = await loadKept()
-    if (now?.address !== kept.address || now.key !== kept.key) stop.abort()
-    stop.signal.throwIfAborted()
+// A place that is asked only where the sync may still go on.
+function placeWhile(place: Place, goOn: () => Promise<void>): Place {
+  async function asked<T>(ask: () => Promise<T>): Promise<T> {
+    await goOn()
     return ask()
   }
   return {
-    changes: (since) => still(() => place.changes(since)),
-    read: (id) => still(() => place.read(id)),
-    write: (...written) => still(() => place.write(...written)),
+    changes: (since) => asked(() => place.changes(since)),
+    read: (...read) => asked(() => place.read(...read)),
+    write: (...written) => asked(() => place.write(...written)),
   }
 }
 
@@ -123,6 +142,8 @@ function standingOf(error: unknown): Standing {
   if (error instanceof PlaceLies) return 'wrong'
   if (!(error instanceof PlaceError)) throw error
   if (error.status === undefined) return 'waiting'
+  // A fault of the place's own is not its refusal.
+  if (error.status >= 500) return 'down'
   return error.reason ?? 'refused'
 }
 
@@ -150,17 +171,23 @@ async function syncOnce(stop: AbortController): Promise<void> {
   if (!kept || stopped.aborted) return
   if (standingNow() === undefined) setStanding('asking')
   try {
-    const place = whileKept(placeOf(kept.address, kept, stopped), kept, stop)
-    const library = libraryUntil(stopped)
-    const synced = await sync(place, library, kept.sealing, kept.since)
-    await changeKept(kept.address, { since: synced.since })
+    const goOn = goingOn(kept, stop)
+    const place = placeWhile(placeOf(kept.address, kept, stopped), goOn)
+    const library = libraryWhile(goOn, stopped)
+    const { since, store } = kept
+    const synced = await sync(place, library, kept.sealing, { since, store })
+    await changeKept(kept.address, {
+      since: synced.since,
+      store: synced.store,
+    })
     await sayHow(synced)
   } catch (error) {
-    // Stopped by leaving the place: there is nothing to say of it.
+    // Stopped by leaving the place, or at the end of its turn: there is
+    // nothing to say of it.
     if (stopped.aborted) return
     const standing = standingOf(error)
     say(standing)
-    if (standing === 'waiting') syncSoon(TRY_AGAIN)
+    if (standing === 'waiting' || standing === 'down') syncSoon(TRY_AGAIN)
   } finally {
     tellSynced()
   }
@@ -175,15 +202,17 @@ export function syncNow(): Promise<void> {
   }
   const stop = new AbortController()
   stopping = stop
-  running = navigator.locks
-    .request(ONE_AT_A_TIME, () => syncOnce(stop))
-    .finally(() => {
-      running = undefined
-      if (isAskedAgain) {
-        isAskedAgain = false
-        void syncNow()
-      }
-    })
+  running = inTurn((taken) => {
+    // Another tab took this one for gone: it syncs in this one's place.
+    taken.addEventListener('abort', () => stop.abort())
+    return syncOnce(stop)
+  }).finally(() => {
+    running = undefined
+    if (isAskedAgain) {
+      isAskedAgain = false
+      void syncNow()
+    }
+  })
   return running
 }
 
@@ -223,27 +252,31 @@ async function forgetRevisions(): Promise<void> {
   }
 }
 
-// Whether a place has anything of the person the secret is.
-export async function hasAnythingOf(
+// Whether a place knows the person the secret is.
+export async function isKnownAt(
   address: string,
   secret: Uint8Array<ArrayBuffer>,
 ): Promise<boolean> {
   const listed = await placeOf(address, await identityOf(secret)).changes(0)
-  return listed.seq > 0
+  return listed.known
 }
 
 // Takes a place as this browser's, as the person the secret is, and starts
-// syncing with it. What an earlier place left on the scores is dropped
-// first, so each is met anew.
+// syncing with it. The person is made known there first, so that a place
+// with no room says so before it is taken, and so that the words bring
+// the person back on another device before any score is sent. What an
+// earlier place left on the scores is dropped, so each is met anew.
 export async function joinPlace(
   place: { address: string; name: string },
   secret: Uint8Array<ArrayBuffer>,
   hasPasskey: boolean,
 ): Promise<void> {
   const identity = await identityOf(secret)
-  await navigator.locks.request(ONE_AT_A_TIME, async () => {
+  await placeOf(place.address, identity).makeKnown()
+  await inTurn(async () => {
     await forgetRevisions()
-    await saveKept({ ...place, ...identity, since: 0, hasPasskey })
+    const reached = { since: 0, store: undefined }
+    await saveKept({ ...place, ...identity, ...reached, hasPasskey })
     choosePlace(place.address)
   })
   void startSyncing()
@@ -254,19 +287,18 @@ export function notePasskey(address: string): Promise<void> {
   return changeKept(address, { hasPasskey: true })
 }
 
-// Stops syncing, in every tab, and resolves once nothing more is sent:
-// what is kept of the place goes first, so that no tab asks it anything
-// more, and the scores are untied from it once the sync that was under way
-// has ended. Every score stays in the library, and at the place.
+// Leaves the place, at once and in every tab. What is kept of the place
+// goes first: without it no tab asks the place or writes anything more,
+// one that the browser suspended and wakes later included. The turn is
+// then taken from whichever tab has it, to untie the scores from the
+// place. Every score stays in the library, and at the place.
 export async function leavePlace(): Promise<void> {
   window.clearTimeout(timer)
   await clearKept()
   stopping.abort()
   const told: Told = { stop: true }
   tabs.postMessage(told)
-  await navigator.locks.request(ONE_AT_A_TIME, async () => {
-    await forgetRevisions()
-    choosePlace(undefined)
-  })
+  choosePlace(undefined)
+  await takeTurn(forgetRevisions)
   tellSynced()
 }

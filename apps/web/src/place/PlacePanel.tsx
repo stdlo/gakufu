@@ -21,7 +21,7 @@ import {
   secretByPasskey,
 } from './passkey.ts'
 import { loadKept, type Kept } from './identity.ts'
-import { hasAnythingOf, joinPlace, leavePlace, notePasskey } from './syncing.ts'
+import { isKnownAt, joinPlace, leavePlace, notePasskey } from './syncing.ts'
 
 type Found = { address: string; name: string }
 
@@ -57,9 +57,9 @@ function whyNot(error: unknown): string {
   }
   if (error instanceof PlaceLies) return wordsOf('wrong')
   if (error instanceof PlaceError) {
-    return error.status === undefined
-      ? 'The place was not reached.'
-      : wordsOf(error.reason ?? 'refused')
+    if (error.status === undefined) return 'The place was not reached.'
+    if (error.status >= 500) return 'The place is down. Try again later.'
+    return wordsOf(error.reason ?? 'refused')
   }
   throw error
 }
@@ -288,7 +288,7 @@ function Choosing() {
             const secret = await secretOf(typed)
             // Words that are not this person's, or another place's, would
             // start an empty library here, which reads as the scores gone.
-            if (!(await hasAnythingOf(place.address, secret))) {
+            if (!(await isKnownAt(place.address, secret))) {
               throw new PhraseError('This place has nothing for those words.')
             }
             await join(place, secret, false)

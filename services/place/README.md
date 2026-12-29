@@ -12,8 +12,9 @@ The same code runs two ways: as a Cloudflare Worker over a D1 database, which ne
 
 | Request | Signed | What it does |
 |---|---|---|
-| `GET /v1/place` | no | The version of the protocol it speaks, the address it takes itself to be at, its name, its limits, and its contact. |
-| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most, and the number of the key's last change. |
+| `GET /v1/place` | no | The version of the protocol it speaks, the address it takes itself to be at, the id of its store, its name, its limits, and its contact. |
+| `PUT /v1/library` | yes | Makes the key known to the place, as its first write does too. `403` where the place takes no more keys. |
+| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; and whether the place knows the key. |
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes. |
 | `PUT /v1/library/<id>` | yes | Stores a sealed score: `If-None-Match: *` for a new one, `If-Match: "<rev>"` in the place of that revision. `412` when the score is at another. |
 | `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted, of 128 bytes at most. What it held before is then dropped. |
@@ -34,7 +35,7 @@ A place checks them against the request as it arrived and against its own addres
 
 The protocol's version is `protocol` in the description and in every refusal, and the app uses no place that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`); and `rev`, the revision a score is at when a write named another.
 
-A key is known from its first write. One key may have twice as many scores as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
+A key is known once it is made known, or from its first write. One key may have twice as many scores as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
 
 ## Settings
 
@@ -85,6 +86,7 @@ The tables are in `migrations`. A key is a row of `owners`, and its scores are r
 
 - Who uses it, and how much: `SELECT owner, COUNT(*), SUM(LENGTH(body)) FROM library GROUP BY owner`.
 - To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted.
+- A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. So a database made again needs nothing done. One put back from a backup is given a new id, since it is no longer what the devices synced with: `UPDATE store SET id = lower(hex(randomblob(16)))`.
 - On Cloudflare a statement is run with `pnpm exec wrangler d1 execute gakufu-place --remote --command "<statement>"`. At home it is run on the SQLite file, which is also all there is to back up.
 
 Nobody can give a person their scores back without their passkey or their 24 words: the place has no key to them.

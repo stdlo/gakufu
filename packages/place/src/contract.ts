@@ -23,6 +23,9 @@ export type Description = {
   // The address the place takes itself to be at. Every signed request is
   // signed for it, so the app uses a place only at the address it states.
   address: string
+  // The id its store made for itself when it was made, as `Changes` gives
+  // it.
+  store: string
   name: string
   // Whether it takes published scores. No place does yet.
   publishing: 'open' | 'invited' | 'off'
@@ -40,6 +43,13 @@ export type Changes = {
   // The number of the owner's last change, listed or not. One below the
   // number asked from says the place no longer has what it had.
   seq: number
+  // The id the place's store made for itself when it was made. Another id
+  // than the one last seen says the store is not the one that was synced
+  // with: it was lost and made again, whatever it has been given since.
+  store: string
+  // Whether the place knows the key that asks: it has been made known
+  // there, or has written there.
+  known: boolean
 }
 
 // The most changes one answer lists. An answer of this many has more after it.

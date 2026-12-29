@@ -10,8 +10,10 @@ export type Kept = {
   key: string
   signing: CryptoKey
   sealing: CryptoKey
-  // The place's change number that the library is in step with.
+  // The place's change number that the library is in step with, and the
+  // id of the store that number is of, once the place has been asked.
   since: number
+  store: string | undefined
   // Whether a passkey made on this device holds the secret.
   hasPasskey: boolean
 }
