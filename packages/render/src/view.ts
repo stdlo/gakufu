@@ -32,7 +32,10 @@ const FONTS = ['16px Bravura', '16px Academico', 'bold 16px Academico']
 // are inside the script: VexFlow's Bravura entry chooses them and starts
 // loading them from there as it is imported, so nothing is fetched. These
 // alone are waited for: another font of the page may be slow, or never
-// come.
+// come. VexFlow's code still holds the address of the site its other
+// entries fetch fonts from, cdn.jsdelivr.net, in a function nothing here
+// calls. The test that the built app draws with every other host refused,
+// and asks none for anything, is what keeps it so.
 export async function loadFonts(): Promise<void> {
   await Promise.all(FONTS.map((font) => document.fonts.load(font)))
 }

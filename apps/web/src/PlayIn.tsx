@@ -87,11 +87,6 @@ function Segments<Choice extends string | number>(props: {
   )
 }
 
-// Playing music in, from a MIDI instrument or a microphone. It opens
-// from the editing bar as a popover that stays while a take is played,
-// showing only its Stop then, and for a recorded take its Cancel and how
-// far the writing down is. The browser is asked for the instrument or
-// the microphone when Start is pressed, never before.
 // The tempo a measure of the open score starts at. Working it out takes
 // every measure of the score, and it is asked for several times at every
 // change to the editor, a move of the selection included, so the last
@@ -105,6 +100,11 @@ function scoreTempoAt(score: Score, measure: number): number {
   return lastTempo.tempo
 }
 
+// Playing music in, from a MIDI instrument or a microphone. It opens
+// from the editing bar as a popover that stays while a take is played,
+// showing only its Stop then, and for a recorded take its Cancel and how
+// far the writing down is. The browser is asked for the instrument or
+// the microphone when Start is pressed, never before.
 export function PlayIn() {
   const { phase, progress, message, instruments, delayMeasured } = usePlayIn()
   const scoreTempo = useEditor((editor) =>
