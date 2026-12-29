@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { after, afterEach, before, test } from 'node:test'
+import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   guitarStudy,
@@ -15,45 +15,16 @@ import {
   type Step,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import { clipboardPermissions, engine, launch } from '@gakufu/test-browser'
-import type {
-  Browser,
-  BrowserContextOptions,
-  Download,
-  Locator,
-  Page,
-} from 'playwright'
-import { createServer, type ViteDevServer } from 'vite'
+import { clipboardPermissions, engine } from '@gakufu/test-browser'
+import type { BrowserContextOptions, Download, Locator, Page } from 'playwright'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
 import type { Command, Place } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
+import { address, newContext } from './app.ts'
 import { FOUR_LINES, FOUR_TO_CHECK } from './fourToCheck.ts'
 import { savedScore } from './savedScore.ts'
-
-let server: ViteDevServer
-let browser: Browser
-
-before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'warn',
-  })
-  await server.listen()
-  browser = await launch()
-})
-
-after(async () => {
-  await browser?.close()
-  await server?.close()
-})
-
-// A test's pages are closed when it ends, so the next has the browser to
-// itself: every page left open keeps running the app.
-afterEach(async () => {
-  await Promise.all(browser.contexts().map((context) => context.close()))
-})
 
 // A fresh browser profile, so each test starts with an empty library.
 // `standIn` runs in the page before the app does, to put something in
@@ -63,12 +34,12 @@ afterEach(async () => {
 async function openApp(
   standIn?: () => void,
 ): Promise<{ page: Page; errors: string[] }> {
-  const context = await browser.newContext()
+  const context = await newContext()
   const page = await context.newPage()
   if (standIn) await page.addInitScript(standIn)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   return { page, errors }
 }
@@ -1032,7 +1003,7 @@ async function openWith(
   settings: Record<string, string>,
   options: BrowserContextOptions = {},
 ): Promise<{ page: Page; errors: string[] }> {
-  const context = await browser.newContext(options)
+  const context = await newContext(options)
   const page = await context.newPage()
   await page.addInitScript(
     (chosen) => localStorage.setItem('gakufu.settings', chosen),
@@ -1040,7 +1011,7 @@ async function openWith(
   )
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   return { page, errors }
 }
@@ -1291,7 +1262,7 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
 })
 
 test('a look that cannot be fetched is said, with the app in the first look, light or dark as chosen', async () => {
-  const context = await browser.newContext()
+  const context = await newContext()
   const page = await context.newPage()
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -1299,8 +1270,8 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
       JSON.stringify({ look: 'treatise', theme: 'dark' }),
     ),
   )
-  await page.route('**/looks/treatise.css*', (route) => route.abort())
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.route('**/treatise-*.css', (route) => route.abort())
+  await page.goto(address)
   await page
     .getByRole('status')
     .getByText('The Treatise look didn’t load.')
@@ -1318,14 +1289,14 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
 })
 
 test('a font that never arrives does not keep the app from opening', async () => {
-  const context = await browser.newContext()
+  const context = await newContext()
   const page = await context.newPage()
   await page.addInitScript(() =>
     localStorage.setItem('gakufu.settings', '{"look":"treatise"}'),
   )
   // The font itself, and not the module that says where it is.
   await page.route(/jost-latin-[^?]*\.woff2$/, () => undefined)
-  await page.goto(server.resolvedUrls?.local[0] ?? '', {
+  await page.goto(address, {
     waitUntil: 'commit',
   })
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
@@ -1575,9 +1546,9 @@ test('“This score” names the choice of a recorder once', async () => {
 })
 
 test('a look with a ground of its own offers no choice of light or dark, and is light on a dark system', async () => {
-  const context = await browser.newContext({ colorScheme: 'dark' })
+  const context = await newContext({ colorScheme: 'dark' })
   const page = await context.newPage()
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('button', { name: 'Options' }).click()
   const theme = page.getByRole('group', { name: 'Light or dark' })
   await theme.waitFor()
@@ -1640,9 +1611,9 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
 })
 
 test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
-  const context = await browser.newContext({ colorScheme: 'light' })
+  const context = await newContext({ colorScheme: 'light' })
   const page = await context.newPage()
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('button', { name: 'Options' }).click()
   const picture = page.locator('.miniature[data-look=label]')
   await picture.locator('.mini-bar').waitFor()
@@ -1658,9 +1629,9 @@ test('when the system goes dark while the page is open, the page and the picture
 })
 
 test('a theme chosen against the system’s stays when the system’s scheme changes, and after a reload', async () => {
-  const context = await browser.newContext({ colorScheme: 'dark' })
+  const context = await newContext({ colorScheme: 'dark' })
   const page = await context.newPage()
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.locator(':root[data-dark]').waitFor()
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('radio', { name: 'Light', exact: true }).check()
@@ -3443,7 +3414,7 @@ test('a library the browser refuses to store says the browser’s reason', async
 })
 
 test('the browser is asked to keep the library once it has a score of its own', async () => {
-  const context = await browser.newContext()
+  const context = await newContext()
   // Stands in for a browser that agrees, and counts how often it is asked.
   await context.addInitScript(() => {
     StorageManager.prototype.persist = async () => {
@@ -3456,7 +3427,7 @@ test('the browser is asked to keep the library once it has a score of its own', 
   })
   const page = await context.newPage()
   const asked = () => page.evaluate(() => localStorage.getItem('asked'))
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   const warning = page.getByText(/^Only in this browser/)
   await warning.waitFor()
   assert.equal(await asked(), null)
@@ -4032,7 +4003,7 @@ async function runCommand(page: Page, words: string): Promise<void> {
 async function openLink(
   link: string,
 ): Promise<{ page: Page; errors: string[] }> {
-  const page = await (await browser.newContext()).newPage()
+  const page = await (await newContext()).newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(link)
@@ -4041,7 +4012,7 @@ async function openLink(
 
 // A link to a score on the page the tests are served.
 function linkTo(score: Score): string {
-  return scoreToLink(score, server.resolvedUrls?.local[0] ?? '')
+  return scoreToLink(score, address)
 }
 
 function titles(page: Page): Promise<string[]> {
@@ -4053,7 +4024,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
   await newRecorderScore(sender.page, 'Shared')
   await sender.page.keyboard.press('n')
   for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
-  const link = await copiedLink(sender.page, 435)
+  const link = await copiedLink(sender.page, 436)
   const sent = await savedScore(sender.page, 'Shared')
   assert.match(new URL(link).hash, /^#\/shared\/1\//)
 
@@ -4083,7 +4054,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
 test('a link to a score the library already has offers a copy or the one that is there', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  const link = await copiedLink(page, 719)
+  const link = await copiedLink(page, 720)
   await page.goto(link)
   const bar = page.getByRole('region', { name: 'From a link' })
   await bar.getByText(' Already in your library.').waitFor()
@@ -4334,7 +4305,7 @@ test('where the browser neither shares nor copies, the link is there to be copie
   })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.getByRole('menuitem', { name: 'Share a link' }).click()
-  await page.getByText('Copy this link: 719 characters.').waitFor()
+  await page.getByText('Copy this link: 720 characters.').waitFor()
   const field = page.getByRole('textbox', { name: 'Link', exact: true })
   assert.equal(await field.inputValue(), linkTo(odeToJoy()))
   assert.equal(
@@ -7485,7 +7456,7 @@ test('while the words are typed as text the list stands clear of them, Enter the
 })
 
 test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
-  const context = await browser.newContext()
+  const context = await newContext()
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -7529,7 +7500,7 @@ test('a score read from pages before its measures to check were kept in it has t
     },
     { read, layout },
   )
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('link', { name: new RegExp(score.title) }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('!')

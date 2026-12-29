@@ -8,7 +8,7 @@
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "format": "oxfmt",
     "test": "node --test \"{packages,apps,services}/*/test/*.test.ts\"",
-    "test:browser": "node --test --test-concurrency=2 \"{packages,apps}/*/test/browser/*.test.ts\"",
+    "test:browser": "node --test --test-global-setup=apps/web/test/browser/builtApp.ts --test-concurrency=2 \"{packages,apps}/*/test/browser/*.test.ts\"",
     "test:browser:firefox": "TEST_BROWSER=firefox pnpm test:browser",
     "test:browser:webkit": "TEST_BROWSER=webkit pnpm test:browser"
   },

@@ -2,8 +2,7 @@
 // was drawn. What is expected is written out from the rule.
 
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
 import {
   eventAt,
   importGuitarText,
@@ -40,36 +39,19 @@ import {
   type Step,
 } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
-import { engine, launch } from '@gakufu/test-browser'
-import type { Browser, Page } from 'playwright'
-import { createServer, type ViteDevServer } from 'vite'
+import { engine } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
+import { address, newContext } from './app.ts'
 import { isHead, readMarks, type Mark } from './drawn.ts'
-
-let server: ViteDevServer
-let browser: Browser
-
-before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'warn',
-  })
-  await server.listen()
-  browser = await launch()
-})
-
-after(async () => {
-  await browser?.close()
-  await server?.close()
-})
 
 // Opens a score in the app, in a window this wide and tall enough to have
 // every system drawn.
 async function openDrawn(score: Score, width: number): Promise<Page> {
-  const context = await browser.newContext({
+  const context = await newContext({
     viewport: { width, height: 10_000 },
   })
   const page = await context.newPage()
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.locator('input[type=file]').setInputFiles({
     name: 'score.gakufu',
     mimeType: 'application/json',

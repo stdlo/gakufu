@@ -18,7 +18,8 @@ import {
   skippedIn,
 } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
-import { build, type Plugin } from 'vite'
+import { build } from 'vite'
+import { builtApp, builtPackages } from './builtApp.ts'
 import { savedScore } from './savedScore.ts'
 
 const TYPES: Record<string, string> = {
@@ -37,12 +38,11 @@ const TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
 }
 
-// Two builds of the app, and the one the server hands out now.
-let dist: string
+// The run's build of the app, a later one, and the one the server hands
+// out now.
+const dist = builtApp()
 let newer: string
 let served: string
-// The folder of each package with code in the first build.
-const packages = new Set<string>()
 // Each file the server was asked for, in order.
 const asked: string[] = []
 // A file the server refuses for now, as a network that fails would.
@@ -55,37 +55,12 @@ let server: Server
 let browser: Browser
 let address: string
 
-// Notes the packages whose code a build puts in the app.
-function notePackages(): Plugin {
-  return {
-    name: 'note-packages',
-    generateBundle(_, bundle) {
-      for (const file of Object.values(bundle)) {
-        if (file.type !== 'chunk') continue
-        for (const id of Object.keys(file.modules)) {
-          const [folder] = /^.*node_modules\/(@[^/]+\/)?[^/]+/.exec(id) ?? []
-          if (folder) packages.add(folder)
-        }
-      }
-    },
-  }
-}
-
 before(async () => {
-  dist = await mkdtemp(join(tmpdir(), 'gakufu-built-'))
   newer = await mkdtemp(join(tmpdir(), 'gakufu-newer-'))
-  const root = fileURLToPath(new URL('../..', import.meta.url))
-  await build({
-    root,
-    logLevel: 'silent',
-    plugins: [notePackages()],
-    worker: { plugins: () => [notePackages()] },
-    build: { outDir: dist, emptyOutDir: true },
-  })
   // The build names itself after the commit GitHub gives it.
   process.env.GITHUB_SHA = 'newer00'
   await build({
-    root,
+    root: fileURLToPath(new URL('../..', import.meta.url)),
     logLevel: 'silent',
     build: { outDir: newer, emptyOutDir: true },
   })
@@ -128,7 +103,6 @@ before(async () => {
 after(async () => {
   await browser.close()
   server.close()
-  await rm(dist, { recursive: true })
   await rm(newer, { recursive: true })
 })
 
@@ -597,9 +571,8 @@ test('the licences, opened from Options, name every package in the app with the 
 
   // Some of the app itself, some of what hears chords, some of what reads
   // a PDF.
-  const names = [...packages].map((folder) =>
-    folder.split('node_modules/').at(-1),
-  )
+  const packages = await builtPackages()
+  const names = packages.map((folder) => folder.split('node_modules/').at(-1))
   assert.ok(names.includes('react'))
   assert.ok(names.includes('@tensorflow/tfjs-core'))
   assert.ok(names.includes('pyodide'))

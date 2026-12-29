@@ -2,35 +2,13 @@
 // typed on but for text.
 
 import assert from 'node:assert/strict'
-import { after, afterEach, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
 import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
-import { chromiumOnly, launch } from '@gakufu/test-browser'
-import type { Browser, Page } from 'playwright'
-import { createServer, type ViteDevServer } from 'vite'
+import { chromiumOnly } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
+import { address, newContext } from './app.ts'
 import { FOUR_TO_CHECK } from './fourToCheck.ts'
 import { savedScore } from './savedScore.ts'
-
-let server: ViteDevServer
-let browser: Browser
-
-before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'warn',
-  })
-  await server.listen()
-  browser = await launch()
-})
-
-after(async () => {
-  await browser?.close()
-  await server?.close()
-})
-
-afterEach(async () => {
-  await Promise.all(browser.contexts().map((context) => context.close()))
-})
 
 type Density = 'roomy' | 'compact'
 
@@ -41,7 +19,7 @@ async function openApp(
   height = 844,
   density?: Density,
 ): Promise<{ page: Page; errors: string[] }> {
-  const context = await browser.newContext({
+  const context = await newContext({
     viewport: { width, height },
     hasTouch: true,
     isMobile: true,
@@ -55,7 +33,7 @@ async function openApp(
   }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   return { page, errors }
 }
@@ -462,14 +440,14 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
     await press(page, 'More for Ode to Joy')
     await page.getByRole('menuitem', { name: 'Share a link' }).tap()
   }
-  await page.getByText('Link shared: 719 characters.').waitFor()
+  await page.getByText('Link shared: 720 characters.').waitFor()
   const { during, title, url } = JSON.parse(
     (await page.locator('body').getAttribute('data-shared')) ?? '',
   )
   assert.equal(during, 'click')
   assert.equal(title, 'Ode to Joy')
 
-  const context = await browser.newContext({
+  const context = await newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
@@ -1200,13 +1178,13 @@ for (const [width, gap] of [
 
 test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
   for (const isTouch of [true, false]) {
-    const context = await browser.newContext({
+    const context = await newContext({
       viewport: { width: 1280, height: 800 },
       hasTouch: isTouch,
       isMobile: isTouch,
     })
     const page = await context.newPage()
-    await page.goto(server.resolvedUrls?.local[0] ?? '')
+    await page.goto(address)
     await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
     await page.locator('.bar.top .to-check').waitFor()
     await page.locator('.overlay .check-mark').first().waitFor()
@@ -2136,7 +2114,7 @@ for (const [width, height] of [
 for (const width of [390, 320]) {
   test(`at twice the browser’s text size nothing slides sideways on a phone ${width} wide, in any look or mode, and every button is still a finger wide`, async () => {
     for (const look of ['label', 'plain', 'treatise', 'riso']) {
-      const context = await browser.newContext({
+      const context = await newContext({
         viewport: { width, height: 844 },
         hasTouch: true,
         isMobile: true,
@@ -2148,7 +2126,7 @@ for (const width of [390, 320]) {
       )
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
-      await page.goto(server.resolvedUrls?.local[0] ?? '')
+      await page.goto(address)
       await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
       // The setting is the browser's own, and what it gives the page is
       // letters of twice the size at its root, which a phone has at 87.5%.

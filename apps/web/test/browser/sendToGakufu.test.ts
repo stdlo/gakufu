@@ -2,15 +2,13 @@
 // tab site's, and what the built app makes of what it sends.
 
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createServer, type RequestListener, type Server } from 'node:http'
-import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { clipboardPermissions, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
-import { build } from 'vite'
+import { builtApp } from './builtApp.ts'
 
 const PUBLISHED = 'https://stdlo.github.io/gakufu/'
 const TAB_PAGE = '/tab/the-tea-towels/kettle-cups-chords-1000001'
@@ -37,7 +35,7 @@ const TEXT = [
   '',
 ].join('\n')
 
-let dist: string
+const dist = builtApp()
 let browser: Browser
 const servers: Server[] = []
 // The addresses of the built app and of the site with the made-up page.
@@ -56,12 +54,6 @@ async function listen(answer: RequestListener): Promise<string> {
 }
 
 before(async () => {
-  dist = await mkdtemp(join(tmpdir(), 'gakufu-send-'))
-  await build({
-    root: fileURLToPath(new URL('../..', import.meta.url)),
-    logLevel: 'silent',
-    build: { outDir: dist, emptyOutDir: true },
-  })
   const app = await listen((request, response) => {
     const path = request.url
     asked.push({ path, referer: request.headers.referer })
@@ -92,7 +84,6 @@ before(async () => {
 after(async () => {
   await browser?.close()
   for (const server of servers) server.close()
-  await rm(dist, { recursive: true })
 })
 
 afterEach(async () => {
