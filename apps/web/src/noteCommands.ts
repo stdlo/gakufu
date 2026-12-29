@@ -17,6 +17,7 @@ import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   goToMeasure,
   move,
+  BOTH_STAVES,
   moveMeasure,
   moveStaff,
   selectBothStaves,
@@ -302,7 +303,8 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'moving',
     button: 'under',
     id: 'selectAll',
-    title: 'Select every measure, on every staff of this part',
+    title: 'Go to Measures with every measure selected, on every staff',
+    name: 'Measures: all',
     key: 'Ctrl+A',
     edit: selectAll,
   },
@@ -391,9 +393,8 @@ export const NOTE_COMMANDS: Command[] = [
   {
     kind: 'moving',
     id: 'bothStaves',
-    in: 'normal',
-    title: 'The selected measures, on both staves',
-    name: 'Both staves',
+    title: 'Go to Measures with the selected measures on both staves',
+    name: BOTH_STAVES,
     edit: selectBothStaves,
   },
   {

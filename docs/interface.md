@@ -43,6 +43,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The bar under the score does to the selection what the keys do, for a mouse or a finger, and holds the mode's own keys. It changes with the mode, as the keys do.
 - A drag that changes music starts on what it changes, goes further than a click wobbles, is taken back by Escape, and ends when anything else changes the score. A finger that may be about to scroll changes nothing until it is lifted.
 - What a change is made to alone, as one note of a chord is, is marked on the page for as long as that holds. What Delete leaves is not deleted by a second Delete until it is selected.
+- No click changes the mode but on a button that names the mode it goes to, as “Measures: all” does in Normal.
 - Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. A command names where its button stands, and Help reads that.
 
 ## What opens over the page
@@ -59,7 +60,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - What happened, then what to do, in one or two sentences, each with a full stop. After a colon comes a small letter.
 - The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
-- A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice.
+- A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice, and only where a press on it does what the notice says, in the mode and on the instrument at hand; a test presses each.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.

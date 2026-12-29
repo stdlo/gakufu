@@ -67,7 +67,12 @@ export function UnderBar(props: { run: Run }) {
       )}
       {(mode === 'normal' || mode === 'measures') && (
         <div className="keys">
-          <Tool id="selectAll" run={run} text="All" />
+          {/* From Normal it changes the mode, so there it says so. */}
+          <Tool
+            id="selectAll"
+            run={run}
+            text={mode === 'measures' ? 'All' : 'Measures: all'}
+          />
           <Tool id="copy" run={run} text="Copy" />
           <Tool id="cut" run={run} text="Cut" />
           <Tool id="paste" run={run} text="Paste" />

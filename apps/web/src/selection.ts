@@ -12,6 +12,7 @@ import {
   voiceAt,
   type EventRef,
 } from '@gakufu/core'
+import { TEXT_BOXES } from './command.ts'
 import {
   eventAtTick,
   firstEvent,
@@ -101,11 +102,19 @@ function extended(editor: Editor, ref: EventRef): Selection | undefined {
 }
 
 // What selecting on to another staff says. In Measures mode one more M takes
-// both.
-function oneStaff(mode: Mode): string {
-  const presses = mode.name === 'measures' ? 'M' : 'M twice'
+// both. A text box has the keyboard for its text, and while viewing nothing
+// selects both.
+function oneStaff({ name }: Mode): string {
+  if (name === 'view') return 'A selection stays on one staff while viewing.'
+  if (TEXT_BOXES.includes(name)) {
+    return `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
+  }
+  const presses = name === 'measures' ? 'M' : 'M twice'
   return `A selection stays on one staff: press ${presses} for both.`
 }
+
+// What the button is called that goes to Measures with both staves selected.
+export const BOTH_STAVES = 'Measures: both staves'
 
 // Selects an event, as a click does; with `extend`, selects from the
 // current selection's anchor to it when both are in one voice, and says when
@@ -157,7 +166,11 @@ export function selectTowards(editor: Editor, ref: EventRef): Editor {
     tick,
   })
   const run = to?.voice === voice ? select(editor, to, true) : editor
-  return refuse(run, oneStaff(mode), 'bothStaves')
+  return refuse(
+    run,
+    oneStaff(mode),
+    mode.name === 'view' ? undefined : 'bothStaves',
+  )
 }
 
 // Selects on to the note a finger rested on, and says how much that took,

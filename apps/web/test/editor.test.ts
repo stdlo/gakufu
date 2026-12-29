@@ -3772,3 +3772,61 @@ test('every command has a button, or another command’s that does the same, unl
     if (via) assert.ok(commandById(via).button, title)
   }
 })
+
+test('a button offered beside what is said goes where that says, in every mode and on every instrument, and works there', () => {
+  for (const instrument of INSTRUMENTS) {
+    const normal = setEditing(
+      select(toNormal(keyed(scoreOf(instrument, 2), 'n', 'g')), eventOf(0, 0)),
+      true,
+    )
+    for (const mode of MODES) {
+      const there = keyed(
+        normal,
+        { ...WAY_IN, normal: 'Escape', view: 'v' }[mode],
+      )
+      for (const command of COMMANDS) {
+        const where = `${command.title}, in ${mode} on a ${instrument}`
+        const isHere = isOffered(command, whereOf(there))
+        const told = isHere
+          ? command.edit?.(there, '')
+          : refuseUnoffered(command, there)
+        if (!told?.offer) continue
+        const offered = commandById(told.offer)
+        assert.ok(isOffered(offered, whereOf(told)), where)
+        const gone = offered.edit?.(told, '')
+        assert.ok(gone, where)
+        assert.notEqual(gone.mode.name, mode, where)
+        if (!isHere && mode !== 'view') {
+          assert.ok(isOffered(command, whereOf(gone)), where)
+        }
+      }
+    }
+  }
+})
+
+test('a key of another instrument’s fingers offers no mode where it would still do nothing', () => {
+  assert.equal(unboundOffer(press('~'), at('normal', 'guitar')), undefined)
+  assert.equal(unboundOffer(press('x'), at('normal', 'guitar')), undefined)
+  assert.equal(unboundOffer(press('~'), at('normal', 'piano')), 'fingers')
+})
+
+test('both staves are offered wherever the button for them works, and a mode it goes to is on the button', () => {
+  const left = { ...LEFT_HAND, measure: 2 }
+  for (const [key, notice, offer] of [
+    ['Escape', 'press M twice for both.', 'bothStaves'],
+    ['#', 'press M twice for both.', 'bothStaves'],
+    ['w', '“Measures: both staves” takes both.', 'bothStaves'],
+    ['m', 'press M for both.', 'bothStaves'],
+  ] as const) {
+    const told = selectTowards(keyed(editingOde(), key), left)
+    assert.equal(told.notice, `A selection stays on one staff: ${notice}`)
+    assert.equal(told.offer, offer)
+    const both = commandById(offer).edit?.(told, '')
+    assert.deepEqual(both?.mode, { name: 'measures', staves: 'part' })
+  }
+  const viewing = selectTowards(openScore(odeToJoy()), left)
+  assert.equal(viewing.notice, 'A selection stays on one staff while viewing.')
+  assert.equal(viewing.offer, undefined)
+  assert.equal(commandById('bothStaves').name, 'Measures: both staves')
+  assert.equal(commandById('selectAll').name, 'Measures: all')
+})

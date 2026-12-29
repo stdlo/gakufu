@@ -91,11 +91,12 @@ export function hintsIn(where: Where): Hint[] {
 }
 
 // The command a key runs somewhere else. Of several meanings, the one in
-// Normal is the one to be told.
+// Normal is the one to be told, or else one that this staff has.
 function meaningElsewhere(key: string, where: Where): Command | undefined {
   const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
   return (
     meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??
+    meanings.find((one) => wayTo(one, where)) ??
     meanings[0]
   )
 }
@@ -111,7 +112,7 @@ export function unboundOffer(
   if (where.mode === 'view') return 'edit'
   return where.mode === 'fingers' && isFingerKey(keyOf(event))
     ? undefined
-    : wayTo(elsewhere)
+    : wayTo(elsewhere, where)
 }
 
 // What a key press that runs no command is told: where its key does work,
