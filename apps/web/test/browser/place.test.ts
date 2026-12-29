@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { odeToJoy, type Score } from '@gakufu/core'
+import { identityOf, placeOf, seal, secretOf } from '@gakufu/place'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContext, Page } from 'playwright'
 import {
@@ -181,6 +182,13 @@ function stored(
   )
 }
 
+// Asks `isSo` again and again until it answers yes. It is for what a page
+// answers in its own time, as its storage and its locks do: Playwright's
+// `waitForFunction` takes a promise for a yes.
+async function until(isSo: () => Promise<boolean>): Promise<void> {
+  while (!(await isSo())) continue
+}
+
 // Waits until syncing has noted as many scores as `count`, at the place's
 // revision `rev` where one is given.
 async function notedCount(
@@ -188,26 +196,47 @@ async function notedCount(
   count: number,
   rev?: number,
 ): Promise<void> {
-  await page.waitForFunction(
-    ([count, rev]) =>
-      new Promise((resolve) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => {
-          const notes = request.result
-            .transaction('noted')
-            .objectStore('noted')
-            .getAll()
-          notes.onsuccess = () => {
-            const counted = notes.result.filter(
-              (noted) => rev === undefined || noted.rev === rev,
-            )
-            resolve(counted.length === count)
+  const revs = () =>
+    page.evaluate(
+      () =>
+        new Promise<(number | undefined)[]>((resolve) => {
+          const request = indexedDB.open('gakufu')
+          request.onsuccess = () => {
+            const notes = request.result
+              .transaction('noted')
+              .objectStore('noted')
+              .getAll()
+            notes.onsuccess = () => {
+              request.result.close()
+              resolve(notes.result.map((noted) => noted.rev))
+            }
           }
-        }
-      }),
-    [count, rev],
-  )
+        }),
+    )
+  await until(async () => {
+    const noted = await revs()
+    return (
+      noted.filter((one) => rev === undefined || one === rev).length === count
+    )
+  })
 }
+
+// The names of the locks the tabs of a page's browser hold, and of those
+// they wait for.
+function locks(page: Page): Promise<{ held: string[]; pending: string[] }> {
+  return page.evaluate(async () => {
+    const { held = [], pending = [] } = await navigator.locks.query()
+    return {
+      held: held.map(({ name }) => name ?? ''),
+      pending: pending.map(({ name }) => name ?? ''),
+    }
+  })
+}
+
+// The lock that gives a tab its turn to sync, and the start of the name of
+// one that an open score has.
+const TURN = 'gakufu-place'
+const OPEN = 'gakufu-open-'
 
 // Brings on the sync that is due a few seconds after a change, by the
 // page's own clock, which the test has installed.
@@ -218,9 +247,9 @@ async function syncDue(page: Page): Promise<void> {
 // Waits until no tab of the page's browser has the turn to sync, or waits
 // for it.
 async function turnsOver(page: Page): Promise<void> {
-  await page.waitForFunction(async () => {
-    const { held = [], pending = [] } = await navigator.locks.query()
-    return [...held, ...pending].every(({ name }) => name !== 'gakufu-place')
+  await until(async () => {
+    const { held, pending } = await locks(page)
+    return ![...held, ...pending].includes(TURN)
   })
 }
 
@@ -417,6 +446,56 @@ test('with a place chosen, a note typed is kept by a reload right after it, and 
   assert.equal(firstNoteOf(await storedScore(phone, 'Aria')), 'G5')
 })
 
+test('with a place chosen, a note typed is kept when its tab is closed right after it, and the place is told of it when the app is next open', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await openScore(desk, 'Aria')
+  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.close()
+
+  const again = await desk.context().newPage()
+  await again.goto(address)
+  assert.equal(firstNoteOf(await storedScore(again, 'Aria')), 'G5')
+  await kept(again, 'Aria')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+  assert.equal(firstNoteOf(await storedScore(phone, 'Aria')), 'G5')
+})
+
+test('a score a newer Gakufu sealed is said to need one: an edit made here stays here and the place keeps the other, while other scores are synced', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const { id } = await storedScore(desk, 'Aria')
+
+  // Another device, with a newer Gakufu, changes the score.
+  const identity = await identityOf(await secretOf(words))
+  const there = placeOf(place.address, identity)
+  const newer = { format: 'gakufu', score: { schemaVersion: 1000 } }
+  const body = await seal(
+    identity.sealing,
+    { id, rev: 2, kind: 'score' },
+    `1\n${JSON.stringify(newer)}`,
+  )
+  await there.write(id, body, 1, false)
+
+  await openScore(desk, 'Aria')
+  await writeFirstNote(desk, 'g')
+  await makeScore(desk, 'Bourrée')
+  await toLibrary(desk)
+  await kept(desk, 'Bourrée')
+  await desk.getByText('Reload for a newer Gakufu.').waitFor()
+  assert.equal(await firstNote(desk, 'Aria'), 'G5')
+  assert.equal((await stored(desk, 'Aria')).rev, 1)
+  assert.deepEqual((await there.read(id))?.body, body)
+})
+
 test('a sync in another tab leaves a score that is open as it is, and its next edit and another device’s become two scores', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
@@ -580,10 +659,7 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   await writeFirstNote(second, 'g')
   // The second tab's own sync is due, and waits for its turn.
   await syncDue(second)
-  await second.waitForFunction(async () => {
-    const { pending = [] } = await navigator.locks.query()
-    return pending.some(({ name }) => name === 'gakufu-place')
-  })
+  await until(async () => (await locks(second)).pending.includes(TURN))
   assert.equal((await stored(second, 'Aria')).rev, 1)
   asking.release()
 
@@ -771,11 +847,8 @@ test('a sync that has kept its turn too long ends there, and goes on in a turn o
 
 test('a score left for another page and come back to is held open again, and a page shown again as the browser kept it is loaded anew', async () => {
   const page = await device()
-  const holdsOpen = () =>
-    page.evaluate(async () => {
-      const { held = [] } = await navigator.locks.query()
-      return held.some(({ name }) => name?.startsWith('gakufu-open-'))
-    })
+  const holdsOpen = async () =>
+    (await locks(page)).held.some((name) => name.startsWith(OPEN))
   const isAsKept = () =>
     page.evaluate(() => document.documentElement.dataset.kept === 'yes')
   const showAsKept = () =>
@@ -890,11 +963,9 @@ test('a score opened straight from another is still held once the first is let g
     location.hash = hash
   }, aria)
   await page.getByRole('heading', { name: 'Aria', level: 1 }).waitFor()
-  await page.waitForFunction(async () => {
-    const { held = [] } = await navigator.locks.query()
-    return (
-      held.filter(({ name }) => name?.startsWith('gakufu-open-')).length === 1
-    )
+  await until(async () => {
+    const { held } = await locks(page)
+    return held.filter((name) => name.startsWith(OPEN)).length === 1
   })
 
   const loaded = page.waitForEvent('load')
@@ -973,10 +1044,9 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   // The second tab waits for the score, and then takes it.
   await second.clock.install()
   await second.getByRole('link', { name: /^Aria/ }).click()
-  await second.waitForFunction(async () => {
-    const { pending = [] } = await navigator.locks.query()
-    return pending.some(({ name }) => name?.startsWith('gakufu-open-'))
-  })
+  await until(async () =>
+    (await locks(second)).pending.some((name) => name.startsWith(OPEN)),
+  )
   await second.clock.fastForward(5000)
   await second.locator('.systems svg').first().waitFor()
 
