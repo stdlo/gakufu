@@ -904,7 +904,7 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
 })
 
 test(
-  'a finger that rests on a note selects from the selected note on to it',
+  'a finger that rests on a note selects from the selected note on to it, and the browser’s long press opens no menu',
   chromiumOnly('Only Chromium lets a test rest a finger on the screen'),
   async () => {
     const { page, errors } = await openApp()
@@ -914,18 +914,43 @@ test(
     await page.touchscreen.tap(first.x, first.y)
     assert.equal(await selectedCount(page), 1)
     const session = await page.context().newCDPSession(page)
-    // The finger rests for 0.7 seconds, by the times the touch screen gives.
-    const down = Date.now() / 1000
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [fourth],
-      timestamp: down,
+    // The page notes when the browser asks for its menu, once the app has
+    // had the event.
+    const longPress = await page.evaluateHandle(() => {
+      const seen: { menuKept?: boolean } = {}
+      window.addEventListener('contextmenu', (event) => {
+        seen.menuKept = event.defaultPrevented
+      })
+      return seen
     })
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-      timestamp: down + 0.7,
+    // Chromium finds no long press in a touch that a test sends, only in one
+    // it makes of the mouse, as its developer tools do on a phone's screen.
+    await session.send('Emulation.setEmitTouchEventsForMouse', {
+      enabled: true,
+      configuration: 'mobile',
     })
+    // It takes whole pixels alone.
+    const finger = {
+      x: Math.round(fourth.x),
+      y: Math.round(fourth.y),
+      button: 'left',
+      clickCount: 1,
+    } as const
+    const down = session.send('Input.emulateTouchFromMouseEvent', {
+      ...finger,
+      type: 'mousePressed',
+    })
+    // The finger stays down for as long as the browser takes to call it a
+    // long press, by its own timer.
+    await page.waitForFunction((seen) => seen.menuKept !== undefined, longPress)
+    await session.send('Input.emulateTouchFromMouseEvent', {
+      ...finger,
+      type: 'mouseReleased',
+    })
+    await down
+    assert.equal(await longPress.evaluate((seen) => seen.menuKept), true)
+    // The lift is on its way to the page still, and selects once it is there.
+    await page.locator('.overlay .selected').nth(3).waitFor()
     assert.equal(await selectedCount(page), 4)
     assert.deepEqual(
       await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
