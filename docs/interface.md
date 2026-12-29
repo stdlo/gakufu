@@ -13,7 +13,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Sizes follow the browser's own text size: the page is 15 pixels where that is 16, or 14 where compact is chosen, and a size in pixels is only a least one.
 - What is read or typed is 1rem, the headings of popovers and panels too, which are bold unless the look sets them otherwise.
 - What explains is `--text-small`.
-- A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
+- A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. In Label the words on a button are small print too, but for a menu's commands, which are read as a list. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
 - The serif is for the app's name and a score's title and composer. The print of the round label, and the letters inside a drawing, belong to the drawing.
 - Anything that is music, such as a length, a rest, or an accidental, is in the music font at `--text-music`, and larger only when the sign is small beside a note. It is never a letter that looks like it.
 
@@ -22,10 +22,11 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Every button, field, and tool is `--control` high, which is 44 under a finger, roomy or compact, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
 - The primary button finishes a form or begins a score. A form has one. It is filled as the look fills it: with the colour in Label and Plain.
-- What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Label and Plain with the tint, its words in ink. Words and a focus ring that stand on it have `--on-pressed`.
+- What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Plain with the tint, its words in ink, and in Label printed solid in the colour. Words and a focus ring that stand on it have `--on-pressed`.
 - With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
 - A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
+- The top of the library is one row where its column is as wide as it grows, from 821 pixels, and three rows on anything narrower: the name, what makes a score, and Options; the search; and the ways to bring a score in. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
 ## Colour
 
@@ -45,6 +46,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A look that can't be fetched leaves the page in the one it wears, or in Label where it wears none yet, and the app says so. A font is waited for no longer than a second and a half.
 - A look's font is a file the app serves, with its licence beside it and in `licences.txt`. It is fetched when the look is first worn, kept for use with no network, and never fetched for a look that is not worn.
 - The picture of a look in Options is drawn by the look's own stylesheet.
+- Riso has a simpler print, a switch under the looks in Options that is there only while Riso is worn: both inks in register, with no screen of dots, no discs, and one disc for a round label. Its inks, its type, and its paper are the same, and the picture of Riso shows which is on.
 
 ## Tools in the bars
 

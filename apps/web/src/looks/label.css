@@ -1,6 +1,11 @@
-/* The label look, after a record's printed label: a black or a pale
-   ground with one colour on it, square corners, and small print set in
-   capitals of one width, like the numbers on a pressing. */
+/* The label look, after a record's sleeve and the printed label at its
+   centre: a black or a pale ground with one colour on it and square
+   corners. The serif is kept for the name and the titles, and the words on
+   a button are small print in capitals of one width, like the numbers on a
+   pressing. A heavy rule in ink closes the desk off from the bars, what is
+   pressed or chosen is printed solid in the colour, each score in the
+   library is a sleeve with its spine showing, and a printer's crosses stand
+   off the corners of the paper. */
 [data-look='label'] {
   --paper: #f6f4ee;
   --desk: #dddbd0;
@@ -12,7 +17,8 @@
   /* Far from the look's own vermilion, so a warning is never taken for
      the selection. */
   --warn: #9c1458;
-  --on-pressed: var(--ink);
+  --accent-soft: var(--accent);
+  --on-pressed: var(--on-accent);
   --round-small: 1px;
   --round: 2px;
   --round-large: 2px;
@@ -21,12 +27,21 @@
     monospace;
   /* Capitals of one width run wider and look larger than the same words in
      the plain face. */
-  --text-label: 0.72rem;
+  --text-label: max(11px, 0.74rem);
   --small-case: uppercase;
-  --small-spacing: 0.06em;
+  --small-spacing: 0.08em;
+  /* The words on a tool of the editing bar, on a window short of room. */
+  --label-close: max(10px, 0.68rem);
+  /* The heavy rule. */
+  --label-rule: 2px solid var(--ink);
   /* The round label: any of the colours, darkened on a pale ground until the
      small print on it reads. */
   --label-ground: color-mix(in srgb, var(--accent) 78%, black);
+  /* The spine of the sleeve, and what is printed on it. */
+  --label-spine: var(--ink);
+  --label-on-spine: var(--paper);
+  /* The cross a printer lines the colours up by. */
+  --label-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M6 0h1v13H6zM0 6h13v1H0z'/%3E%3C/svg%3E");
 }
 
 [data-look='label'][data-paper='cream'] {
@@ -48,6 +63,8 @@
     --soft: #9d998f;
     --warn: #ff7ab0;
     --label-ground: var(--accent);
+    --label-spine: var(--chrome);
+    --label-on-spine: var(--soft);
   }
 
   [data-look='label'][data-dark][data-paper='cream'] {
@@ -63,18 +80,219 @@
   [data-look='label'] body {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
   }
-}
 
-/* The round label, as a record has. */
-@media screen {
+  /* The words on a button are small print. A menu's commands are read as a
+     list and the speed as a number, and a note's letter, a chord's name, and
+     a finger's are music: those keep their own letters. */
+  [data-look='label']
+    :is(button, .button, .tool):not(
+      .glyph,
+      .wordmark,
+      .play,
+      .speed-opener,
+      [role='menuitem'],
+      :is(.bar.under, .entry-piano, .sticker, .names, .actions) *,
+      .popover-body .choices *
+    ),
+  [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),
+  [data-look='label'] .segmented > label > span {
+    font-family: var(--small-font);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: var(--small-spacing);
+    text-transform: uppercase;
+  }
+
+  /* On the editing bar the tools stand close, so their words are not spaced
+     out, and are smaller on a window that would not hold every tool. */
+  [data-look='label'] .bar.edit .tool:not(.glyph) {
+    letter-spacing: normal;
+  }
+
+  @media (max-width: 1280px) and (pointer: fine) {
+    [data-look='label'] .bar.edit .tool:not(.glyph) {
+      font-size: var(--label-close);
+    }
+  }
+
+  /* The rule over the desk and under it is the edge of what stands next to
+     it there. */
+  [data-look='label'] .editor > :has(+ .work) {
+    border-bottom: var(--label-rule);
+  }
+
+  [data-look='label'] .work + :is(.typed-line, .status),
+  [data-look='label'] .work + .under-score > :first-child {
+    border-top: var(--label-rule);
+  }
+
+  /* The title in the top bar is set as on the page. */
+  [data-look='label'] .score-name h1 {
+    font-family: Academico, Georgia, serif;
+    font-size: 1.2rem;
+    font-weight: 400;
+  }
+
+  /* Off each corner of the paper, where a window has room beside it. */
+  @media (min-width: 1100px) {
+    [data-look='label'] .page {
+      position: relative;
+    }
+
+    [data-look='label'] .page::before {
+      content: '';
+      position: absolute;
+      inset: -18px;
+      background: var(--field-edge);
+      mask:
+        var(--label-cross) left top / 13px 13px no-repeat,
+        var(--label-cross) right top / 13px 13px no-repeat,
+        var(--label-cross) left bottom / 13px 13px no-repeat,
+        var(--label-cross) right bottom / 13px 13px no-repeat;
+      pointer-events: none;
+    }
+  }
+
+  /* What opens over the page has an edge in ink, and its heading stands
+     over the rule. */
+  [data-look='label'] :is(.popover, .palette, .menu [role='menu'], .update) {
+    border-color: var(--ink);
+  }
+
+  [data-look='label'] .popover-heading {
+    border-bottom: var(--label-rule);
+  }
+
+  [data-look='label'] .popover-heading h2 {
+    font-family: var(--small-font);
+    font-size: 0.85rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  [data-look='label'] .popover-body {
+    padding-top: var(--space-12);
+  }
+
+  /* In the library the name is a sleeve's title, and each score a sleeve
+     with its spine showing. */
+  [data-look='label'] .wordmark {
+    font-size: 2.1rem;
+    line-height: 1;
+  }
+
+  [data-look='label'] .wordmark svg {
+    height: 1.8rem;
+  }
+
+  /* On a narrow phone the name leaves room for the buttons beside it. */
+  @media (max-width: 400px) {
+    [data-look='label'] .wordmark {
+      font-size: 1.8rem;
+    }
+  }
+
+  [data-look='label'] .library .rows > li {
+    border-left: 6px solid var(--ink);
+  }
+
+  /* Under the pointer the spine has the colour. */
+  @media (hover: hover) {
+    [data-look='label'] .library .rows > li:hover {
+      border-color: var(--edge);
+      border-left-color: var(--accent);
+    }
+  }
+
+  [data-look='label'] .library .rows > li .title {
+    font-family: Academico, Georgia, serif;
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+
+  /* Down the left of a wide window runs the sleeve's spine, with three of
+     the crosses on it. */
+  @media (min-width: 1180px) {
+    [data-look='label'] .library::before,
+    [data-look='label'] .library::after {
+      content: '';
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 44px;
+      background: var(--label-spine);
+    }
+
+    [data-look='label'] .library::after {
+      background: var(--label-on-spine);
+      mask:
+        var(--label-cross) center top 35px / 13px 13px no-repeat,
+        var(--label-cross) center / 13px 13px no-repeat,
+        var(--label-cross) center bottom 35px / 13px 13px no-repeat;
+    }
+  }
+
+  /* The round label, as a record has: a disc of the colour with the hole
+     for the spindle through it, the name over the hole and the pressing
+     under it, and a groove of the record round it. */
   [data-look='label'] .sticker {
     color: var(--paper);
+    outline: 1px solid var(--edge);
+    outline-offset: 5px;
+    /* The disc stands behind the print and in front of the page. */
+    isolation: isolate;
+  }
+
+  [data-look='label'] .sticker::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 50%;
     background: var(--label-ground);
+    mask: radial-gradient(closest-side, transparent 6%, var(--ink) 7%);
   }
 
   [data-look='label'] .sticker button {
-    color: inherit;
+    grid-template-rows: 1fr auto calc(var(--sticker) * 0.16) auto 1fr;
     letter-spacing: 0.07em;
     text-transform: uppercase;
+  }
+
+  [data-look='label'] .sticker svg {
+    align-self: end;
+  }
+
+  [data-look='label'] .sticker span + span {
+    grid-row: 4;
+  }
+
+  [data-look='label'] .sticker u {
+    grid-row: 5;
+    align-self: start;
+  }
+
+  /* Where all of its print shows, the print is as large as the disc has
+     room for. */
+  @media (min-width: 1180px) {
+    [data-look='label'] .library > .sticker {
+      --sticker-most: 172px;
+    }
+
+    [data-look='label'] .library > .sticker button {
+      font-size: calc(var(--sticker) * 0.0525);
+    }
+
+    [data-look='label'] .library > .sticker svg {
+      width: calc(var(--sticker) * 0.3);
+    }
+  }
+
+  /* Its picture in Options. */
+  .miniature[data-look='label'] .mini-bar {
+    border-bottom: var(--label-rule);
+  }
+
+  .miniature[data-look='label'] .mini-foot {
+    border-top: var(--label-rule);
   }
 }

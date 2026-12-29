@@ -12,6 +12,9 @@ import {
 
 export const CHOICES = {
   look: LOOK_NAMES,
+  // How Riso is printed: with all of a press's slips and screens, or in
+  // register, with less on the page.
+  riso: ['full', 'simple'],
   theme: ['system', 'light', 'dark'],
   // In the order of the colour wheel.
   accent: ['vermilion', 'amber', 'teal', 'blue', 'violet', 'rose'],
@@ -49,6 +52,7 @@ const phone = window.matchMedia(
 
 const DEFAULTS: Settings = {
   look: FALLBACK,
+  riso: 'full',
   theme: 'system',
   accent: 'vermilion',
   paper: 'white',
@@ -90,6 +94,7 @@ function pick<Choice extends string>(
 function validated(stored: Record<string, unknown>): Settings {
   return {
     look: pick(CHOICES.look, stored.look, DEFAULTS.look),
+    riso: pick(CHOICES.riso, stored.riso, DEFAULTS.riso),
     theme: pick(CHOICES.theme, stored.theme, DEFAULTS.theme),
     accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
     paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
@@ -166,6 +171,7 @@ function dress(look: LookName): void {
 // the first look, and `useUnfetchedLook` says it.
 async function apply(): Promise<void> {
   const root = document.documentElement
+  root.dataset.riso = current.riso
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
   root.dataset.density = current.density
@@ -232,13 +238,14 @@ export function getSettings(): Settings {
 // The attributes that dress an element as the page is dressed, with some
 // of the settings changed: a picture of a choice in Options has them.
 export function dressedAs(settings: Settings): Record<
-  `data-${'look' | 'accent' | 'paper'}`,
+  `data-${'look' | 'riso' | 'accent' | 'paper'}`,
   string
 > & {
   'data-dark': true | undefined
 } {
   return {
     'data-look': settings.look,
+    'data-riso': settings.riso,
     'data-accent': settings.accent,
     'data-paper': settings.paper,
     'data-dark': isDark(settings) || undefined,
