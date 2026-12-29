@@ -62,7 +62,7 @@ function repitchEvents(
 // so it goes, and the finger that fretted it there goes with it. The
 // finger that plucks it stays, and so does a piano's: a hand keeps its
 // shape where the music moves, and the few fingers that change with the
-// new keys are for whoever moved it to mend. How a guitar's note is slid to
+// new keys are for whoever moved it to mend. How a guitar's note is bent, slid to,
 // and leads to the next on its string stays too.
 function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   const moved: Note = { ...pitch }
@@ -70,6 +70,7 @@ function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   if (note.pluck) moved.pluck = note.pluck
   if (note.pluckSide) moved.pluckSide = note.pluckSide
   if (note.legato) moved.legato = note.legato
+  if (note.bend) moved.bend = note.bend
   if (note.slideIn) moved.slideIn = note.slideIn
   if (note.slideOut) moved.slideOut = note.slideOut
   if (instrument === 'guitar' || note.finger === undefined) return moved

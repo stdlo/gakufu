@@ -22,6 +22,7 @@ import {
 import {
   ARPEGGIOS,
   ARTICULATIONS,
+  BENT_BY,
   BREAKS,
   DYNAMICS,
   fingersOf,
@@ -253,6 +254,17 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   legato: {
     fits: (value) => isOneOf(value, LEGATOS),
     piece: 'last',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  // A string is bent from where its note is struck.
+  bend: {
+    fits: (value) =>
+      isObject(value) &&
+      isOneOf(value.by, BENT_BY) &&
+      isOptional(value.before, 'boolean') &&
+      isOptional(value.released, 'boolean'),
+    piece: 'first',
     only: 'guitar',
     ofItsInstrument: true,
   },

@@ -6,7 +6,7 @@
 // along the notes a slur or tie joined to its own. Version 4 added grace
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
 // caesuras, the dynamics past pp and ff, words at a note, rehearsal marks,
-// and a guitar's hammer-ons, pull-offs, and slides.
+// and a guitar's hammer-ons, pull-offs, slides, and bends.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -50,6 +50,20 @@ export type Legato = (typeof LEGATOS)[number]
 export const SLIDE_WAYS = ['up', 'down'] as const
 export type SlideWay = (typeof SLIDE_WAYS)[number]
 
+// How far a bend raises its note, in half steps: a quarter tone, a half tone,
+// a whole tone, one and a half, or two.
+export const BENT_BY = [0.5, 1, 2, 3, 4] as const
+export type BentBy = (typeof BENT_BY)[number]
+
+export type Bend = {
+  by: BentBy
+  // The string is bent before it is plucked, so the note starts at the pitch
+  // it is bent to.
+  before?: boolean
+  // It is let back to the written pitch while the note sounds.
+  released?: boolean
+}
+
 // Over or under the staff.
 export type Side = 'above' | 'below'
 export const SIDES: readonly Side[] = ['above', 'below']
@@ -76,6 +90,9 @@ export type Note = Pitch & {
   // the way the pitch goes. A note that leads to the next slides off to none.
   slideIn?: SlideWay
   slideOut?: SlideWay
+  // Guitar only: the finger pushes the string aside, which raises its pitch
+  // from the one that is written.
+  bend?: Bend
 }
 
 export type Articulation =

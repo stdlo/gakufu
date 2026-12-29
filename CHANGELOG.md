@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A guitar’s bends: `bend full`, `bend 1/2`, or `bend 1/4`, with `release` for one let back and `pre` for one made before the note is plucked, drawn as an arrow with how far it goes on the staff and the tablature, played, and kept by MusicXML and MuseScore files.
 - A guitar’s hammer-ons, pull-offs, and slides from one note to the next: `hammer`, `pull`, and `slide` put them on the selected notes, both notes on one string, with a slur on the staff and an arc, a letter, or a line on the tablature, they are played with no new stroke, and MusicXML and MuseScore files keep theirs.
 - A guitar’s slides into a note from no other and off it to none: `slide in up`, `slide in down`, `slide out up`, and `slide out down`, by the way the pitch goes, drawn as a short line by the head and the fret, played, and kept by MusicXML and MuseScore files.
 - A glissando is drawn on a guitar’s tablature too.

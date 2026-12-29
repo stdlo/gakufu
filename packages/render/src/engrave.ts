@@ -32,6 +32,7 @@ import {
 import { accidentalsOf } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
+import { addBend } from './bends.ts'
 import { addClefChanges } from './clefs.ts'
 import { addArpeggio, tremolosBetween, type Struck } from './figures.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
@@ -198,7 +199,10 @@ function tabNotes(
       addGraceFrets(note, event.grace, top.str, tuning, capo)
     }
     addArpeggio(note, event)
-    placed.forEach(({ written }, place) => addShortSlides(note, written, place))
+    placed.forEach(({ written }, place) => {
+      addShortSlides(note, written, place)
+      addBend(note, written.bend, place)
+    })
     return note
   })
 }
@@ -379,6 +383,7 @@ export function engraveStaff(
         const heads = headIndexes(event)
         event.notes.forEach((written, index) => {
           addShortSlides(note, written, heads[index] ?? 0)
+          addBend(note, written.bend, heads[index] ?? 0)
         })
       }
       addArpeggio(note, event)

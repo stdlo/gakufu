@@ -25,6 +25,7 @@ import {
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
+import { BEND_HEIGHT } from './bends.ts'
 import { beamGoesUp, beamOver, beamRuns } from './beams.ts'
 import { bracketSide, tupletRuns } from './tuplets.ts'
 
@@ -78,10 +79,18 @@ export type MarkPlace = {
 
 export type WrittenMark =
   | { kind: 'finger' | 'pluck'; text: string }
+  | { kind: 'bend' }
   | { kind: 'ornament'; ornament: OrnamentKind }
   | { kind: 'ornamentSign'; alter: Alter }
   | { kind: 'fermata' }
 export type MarkKind = WrittenMark['kind']
+
+// A guitar's bend goes up beside its note, over the stem and the staff.
+function bendOn({ notes }: Event, side: Side): WrittenMark[] {
+  return side === 'above' && notes.some(({ bend }) => bend)
+    ? [{ kind: 'bend' }]
+    : []
+}
 
 // An ornament is over its note whichever way the stem points, with its
 // accidental over it.
@@ -97,7 +106,7 @@ function ornamentOn({ ornament }: Event, side: Side): WrittenMark[] {
 
 // The marks on one side of a note or rest, from the nearest to it outward.
 // The numbers of a chord read as its notes do, the lowest note's at the
-// bottom, an ornament is outside the fingers, and a fermata is outside
+// bottom, a bend is nearest its note, an ornament is outside the fingers, and a fermata is outside
 // everything.
 export function marksOn(
   event: Event,
@@ -113,6 +122,7 @@ export function marksOn(
   const plucks = outward.filter((note) => pluckSide(note, place.voice) === side)
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
+    ...bendOn(event, side),
     ...fingers.flatMap(({ finger }) =>
       finger === undefined
         ? []
@@ -132,6 +142,8 @@ function heightOf(mark: WrittenMark): number {
       return FINGER_HEIGHT
     case 'pluck':
       return PLUCK_HEIGHT
+    case 'bend':
+      return BEND_HEIGHT
     case 'ornament':
       return ORNAMENT_HEIGHT[mark.ornament]
     case 'ornamentSign':

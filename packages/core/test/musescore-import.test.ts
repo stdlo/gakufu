@@ -474,3 +474,52 @@ test('a guitar’s hammer-on and pull-off over a group of notes, its slide under
   )
   assert.deepEqual(lines(report), [])
 })
+
+test('a guitar’s bends are read from the points of a curve and from a line to a higher note, and one down to a note is left out', () => {
+  const curve = (...points: [number, number][]) =>
+    `<Bend>${points.map(([time, pitch]) => `<point time="${time}" pitch="${pitch}" vibrato="0"/>`).join('')}</Bend>`
+  const line = (kind: number) =>
+    `<Spanner type="GuitarBend">
+      <GuitarBend><guitarBendType>${kind}</guitarBendType></GuitarBend>
+      <next><location><fractions>1/4</fractions></location></next></Spanner>`
+  const note = (pitch: number, tpc: number, marks = '') =>
+    `<Chord><durationType>quarter</durationType>
+      <Note><pitch>${pitch}</pitch><tpc>${tpc}</tpc>${marks}</Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Guitar</trackName>
+          <Instrument id="guitar-steel"><instrumentId>pluck.guitar.acoustic</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>
+          ${note(62, 16, curve([0, 0], [15, 100], [60, 100]))}
+          ${note(62, 16, curve([0, 0], [10, 50], [20, 50], [30, 0], [60, 0]))}
+          ${note(62, 16, curve([0, 100], [60, 100]))}
+          ${note(62, 16, line(3))}
+        </voice></Measure><Measure><voice>
+          ${note(62, 16)}${note(62, 16)}${note(62, 16)}${note(62, 16, line(0))}
+        </voice></Measure><Measure><voice>
+          ${note(64, 18, line(0))}${note(62, 16)}${note(62, 16)}${note(62, 16)}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  assert.deepEqual(
+    score.parts[0]?.staves[0]?.measures.map(({ voices }) =>
+      voices[0]?.events.map(({ notes }) => notes[0]?.bend),
+    ),
+    [
+      [
+        { by: 2 },
+        { by: 1, released: true },
+        { by: 2, before: true },
+        { by: 0.5 },
+      ],
+      [undefined, undefined, undefined, { by: 2 }],
+      [undefined, undefined, undefined, undefined],
+    ],
+  )
+  assert.deepEqual(lines(report), [
+    'changed 1 from measure 1: Notes that a bend goes up to, now plucked again',
+    'dropped 1 from measure 2: Bends from a small note, down to a note, and by a bar',
+  ])
+})

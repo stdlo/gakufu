@@ -2124,6 +2124,22 @@ const MARKS: {
     guitar: ['D', 'C', 'D', 'C'],
   },
   {
+    name: 'a bend',
+    on: ['bend full'],
+    off: 'bend',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a bend before its note, at the end of a line',
+    on: ['bend pre 1/2'],
+    off: 'bend',
+    at: 'last',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
     name: 'a slide into a note from none',
     on: ['slide in up'],
     off: 'slide in up',

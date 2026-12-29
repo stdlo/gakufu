@@ -3,7 +3,7 @@
 // before it that goes on sounding at another pitch.
 
 import { legatoPairs, type Neck } from './legato.ts'
-import type { EventRef, SlideWay } from './model.ts'
+import type { Bend, EventRef, SlideWay } from './model.ts'
 import type { PerformedNote, Played } from './performance.ts'
 import { HELD_BEFORE_GLISSANDO } from './playedFigures.ts'
 
@@ -53,6 +53,31 @@ function slidInto(
   ]
 }
 
+// The shares of its note that a bend takes to go up, and to go back where it
+// is released. In between the string is held at the pitch it is bent to.
+const BEND = { up: 1 / 4, back: { from: 1 / 2, to: 3 / 4 } }
+
+// A note's string pushed aside once it is pressed, so many seconds from its
+// start, or before it is plucked.
+function bent(
+  { start, length, midi }: PerformedNote,
+  { by, before, released }: Bend,
+  pressed: number,
+): PitchMove[] {
+  const at = (share: number) => start + share * length
+  const from = start + pressed
+  const up = before ? start : Math.max(from, at(BEND.up))
+  const back = {
+    from: at(BEND.back.from),
+    to: at(BEND.back.to),
+    midi,
+  }
+  return [
+    { from: before ? start : from, to: up, midi: midi + by },
+    ...(released ? [back] : []),
+  ]
+}
+
 // A note slid off its pitch as it ends.
 function slidOff(
   note: PerformedNote,
@@ -95,9 +120,12 @@ export function onStrings(
   }
   for (const { note, first, firstPlace, last, lastPlace } of strung) {
     const isLedTo = soundedBy.has(note)
-    const { slideIn } = first.event.notes[firstPlace] ?? {}
-    if (slideIn && !isLedTo && ringsPlainly(first)) {
-      addTo(note, slidInto(note, slideIn, tempoScale))
+    const { slideIn, bend } = first.event.notes[firstPlace] ?? {}
+    const isSlidTo = slideIn && !isLedTo && ringsPlainly(first)
+    if (isSlidTo) addTo(note, slidInto(note, slideIn, tempoScale))
+    if (bend && ringsPlainly(first)) {
+      const pressed = isSlidTo ? slideSeconds(note, tempoScale) : 0
+      addTo(soundedBy.get(note) ?? note, bent(note, bend, pressed))
     }
     const { slideOut } = last.event.notes[lastPlace] ?? {}
     if (slideOut && ringsPlainly(last)) {

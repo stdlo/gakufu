@@ -24,6 +24,7 @@ import {
   type WaitingGrace,
 } from './readGrace.ts'
 import {
+  readBend,
   readFermata,
   readFingers,
   readNeckPosition,
@@ -372,6 +373,7 @@ function readPitchedNote(
     reporter.dropped('String and fret numbers', reader.index)
   }
   readFingers(reader, element, note)
+  readBend(reader, element, note)
   return note
 }
 

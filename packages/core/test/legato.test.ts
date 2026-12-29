@@ -15,6 +15,7 @@ import {
   scoreFromFile,
   ScoreFileError,
   scoreToFile,
+  setBend,
   setGraceNotes,
   setInstrument,
   setLegato,
@@ -29,6 +30,7 @@ import {
   transposeScoreBy,
   voiceAt,
   writeEvents,
+  type Bend,
   type DurationBase,
   type Event,
   type EventRef,
@@ -387,4 +389,76 @@ test('slides into notes and off them survive a file, and export and import, on e
     '"legato":"hammerOn","slideOut":"up"',
   )
   assert.throws(() => scoreFromFile(both, 'test'), ScoreFileError)
+})
+
+const D_THEN_G = guitar(...events('half', [D4], [G4]))
+
+// The moves of the pitch of the first note, bent so.
+function bentMoves(bend: Bend, score = D_THEN_G) {
+  return sounded(setBend(score, at(0), 0, bend))[0]?.[3]
+}
+
+test('a bend goes up through the first quarter of its note, one before the note is there as it is plucked, and a release goes back from the half to three quarters', () => {
+  assert.deepEqual(bentMoves({ by: 2 }), [[64, 0, 0.25]])
+  assert.deepEqual(bentMoves({ by: 0.5, released: true }), [
+    [62.5, 0, 0.25],
+    [62, 0.5, 0.75],
+  ])
+  assert.deepEqual(bentMoves({ by: 1, before: true, released: true }), [
+    [63, 0, 0],
+    [62, 0.5, 0.75],
+  ])
+})
+
+test('a note slid into is bent once it is there, and one that is hammered on is bent from where it is reached', () => {
+  const slid = setSlideIn(D_THEN_G, at(0), 0, 'up')
+  assert.deepEqual(bentMoves({ by: 2 }, slid), [
+    [59, 0, 0],
+    [62, 0, 0.15],
+    [64, 0.15, 0.25],
+  ])
+  const hammered = setBend(HAMMERED, at(1), 0, { by: 1 })
+  assert.deepEqual(sounded(hammered)[0]?.[3], [
+    [62, 0.5, 0.5],
+    [63, 0.5, 0.625],
+    [60, 1, 1],
+  ])
+})
+
+test('a bend is on the first piece of a note cut by a barline, and kept as the note is transposed, but on another instrument’s part', () => {
+  const bend: Bend = { by: 2, released: true }
+  const { score } = writeEvents(guitar(), { ...START, tick: 20160 }, [
+    ...events('half', [{ ...D4, bend }]),
+  ])
+  const bends = [0, 1].map(
+    (measure) =>
+      voiceAt(score, at(0, measure)).events.find(({ notes }) => notes.length)
+        ?.notes[0]?.bend,
+  )
+  assert.deepEqual(bends, [bend, undefined])
+  const bent = setBend(D_THEN_G, at(0), 0, bend)
+  const higher = transposeScoreBy(bent, 2)
+  assert.deepEqual(eventAt(higher, at(0)).notes[0]?.bend, bend)
+  const onPiano = setInstrument(bent, 0, 'piano')
+  assert.ok(typeof onPiano !== 'string')
+  assert.equal(eventAt(onPiano, at(0)).notes[0]?.bend, undefined)
+})
+
+test('every bend survives a file, and export and import, and a file’s bend by an amount there is none of is refused', () => {
+  const bends: Bend[] = [
+    { by: 0.5 },
+    { by: 1, released: true },
+    { by: 2, before: true },
+    { by: 3, before: true, released: true },
+  ]
+  const score = bends.reduce(
+    (bent, bend, index) => setBend(bent, at(index), 0, bend),
+    guitar(...events('quarter', [D4], [D4], [D4], [D4])),
+  )
+  assert.deepEqual(scoreFromFile(scoreToFile(score), 'test'), score)
+  const again = importMusicXml(exportMusicXml(shown(score)), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts[0]?.staves, score.parts[0]?.staves)
+  const other = scoreToFile(score).replace('"by":0.5', '"by":0.7')
+  assert.throws(() => scoreFromFile(other, 'test'), ScoreFileError)
 })

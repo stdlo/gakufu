@@ -6,8 +6,8 @@
 
 import type { Note, SlideWay } from '@gakufu/core'
 import {
-  BoundingBox,
   Modifier,
+  type BoundingBox,
   Stroke,
   StringNumber,
   type StaveNote,
@@ -15,6 +15,7 @@ import {
 } from 'vexflow/bravura'
 import { drawLine } from './figures.ts'
 import { SPACE } from './rows.ts'
+import { boxOnHead } from './signBox.ts'
 
 // How long a line is, and how far it rises or falls: about as MuseScore draws
 // one.
@@ -38,13 +39,6 @@ function drawBeside(sign: Stroke | StringNumber, way: SlideWay): void {
   sign.setRendered()
 }
 
-// A note's box is stretched to its signs'. A line leaves it as it is.
-function boxOnNote(sign: Modifier): BoundingBox {
-  const note = sign.checkAttachedNote()
-  const y = note.getYs()[sign.checkIndex()]
-  return new BoundingBox(note.getAbsoluteX(), y ?? 0, 0, 0)
-}
-
 // It stands outside the accidentals before the note.
 class SlideBefore extends Stroke {
   private readonly way: SlideWay
@@ -60,7 +54,7 @@ class SlideBefore extends Stroke {
   }
 
   override getBoundingBox(): BoundingBox {
-    return boxOnNote(this)
+    return boxOnHead(this)
   }
 }
 
@@ -80,7 +74,7 @@ class SlideAfter extends StringNumber {
   }
 
   override getBoundingBox(): BoundingBox {
-    return boxOnNote(this)
+    return boxOnHead(this)
   }
 }
 

@@ -19,6 +19,7 @@ import {
   setOrnament,
   setArpeggio,
   setBreak,
+  setBend,
   setGlissando,
   setLegato,
   setSlideIn,
@@ -3086,6 +3087,32 @@ test('a guitar’s slide into a note from none ends at its head and at its fret,
     false,
     false,
   ])
+})
+
+test('a guitar’s bend is an arrow with how far it goes over the staff and over the tablature, clear of what else is over its note', async () => {
+  const score = showing(written([['D4/h D4/h']], { instrument: 'guitar' }), {
+    showTab: true,
+  })
+  const bent = setBend(
+    setBend(setPluck(score, at(0, 0, 0), 0, 'i'), at(0, 0, 0), 0, { by: 2 }),
+    at(0, 0, 1),
+    0,
+    { by: 1, before: true },
+  )
+  const [system = []] = await draw(bent)
+  const [top = 0] = staffLines(system)[0] ?? []
+  const amounts = system.filter(({ text }) => ['full', '½'].includes(text))
+  assert.deepEqual(
+    amounts.map(({ text }) => text),
+    ['full', '½', 'full', '½'],
+  )
+  const [onStaff, , onTab] = amounts
+  const [fret] = fretsOf(system)
+  const [letter] = stacked(system, 'pluck')
+  assert.ok(onStaff && onTab && fret && letter)
+  assert.ok(onStaff.box.bottom < top && onStaff.box.top > letter.box.bottom - 4)
+  assert.ok(onTab.box.bottom < fret.box.top)
+  assert.ok(onTab.box.top > (staffLines(system)[0]?.at(-1) ?? 0))
 })
 
 const BROKEN = [['C5/q E5/q G5/q A4/q', 'C5/w']]

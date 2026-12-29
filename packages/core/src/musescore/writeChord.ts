@@ -34,6 +34,8 @@ export type ChordPlace = {
   arpeggioFromAbove?: XmlElement | undefined
   // The `Breath` that stands after the chord: a breath mark or a caesura.
   breath?: XmlElement | undefined
+  // The chord or rest after it in its voice.
+  next?: XmlElement | undefined
 }
 
 // The words an articulation's name is made of, such as those of
@@ -91,6 +93,7 @@ const ARPEGGIO_DIRECTIONS: Record<string, string | undefined> = {
 // What says how a chord is drawn, or is read elsewhere.
 const READ_ELSEWHERE = [
   'Arpeggio',
+  'Bend',
   'ChordLine',
   'Tremolo',
   'TremoloSingleChord',
@@ -254,6 +257,10 @@ function writeNoteMarks(place: ChordPlace, note: XmlElement): XmlElement[] {
     ...childrenNamed(note, 'Fingering').flatMap((mark) =>
       writeFingering(place, mark),
     ),
+    ...childrenNamed(note, 'Bend').flatMap(writeBend),
+    ...childrenNamed(note, 'Spanner').flatMap((spanner) =>
+      writeBendTo(place, note, spanner),
+    ),
   ]
   return [
     ...(isTied ? [element('tie', { type: 'start' })] : []),
@@ -262,6 +269,61 @@ function writeNoteMarks(place: ChordPlace, note: XmlElement): XmlElement[] {
       ...droppedMarks(place, note),
     ]),
   ]
+}
+
+function bendElement(halfSteps: number, kind?: string): XmlElement {
+  return element('bend', {}, [
+    element('bend-alter', {}, halfSteps),
+    ...(kind ? [element(kind)] : []),
+  ])
+}
+
+// A `Bend` is a curve of points through its note, each with a pitch in
+// hundredths of a whole tone: up to its highest from the first of them, or
+// there already, and back where its last is lower.
+function writeBend(bend: XmlElement): XmlElement[] {
+  const pitches = childrenNamed(bend, 'point').map(
+    ({ attributes }) => Number(attributes['pitch']) / 50,
+  )
+  const highest = Math.max(0, ...pitches)
+  if (!highest) return []
+  const isBefore = pitches[0] === highest
+  const isReleased = (pitches.at(-1) ?? highest) < highest
+  return [
+    bendElement(highest, isBefore ? 'pre-bend' : undefined),
+    ...(isReleased ? [bendElement(-highest, 'release')] : []),
+  ]
+}
+
+// The kinds of MuseScore's `GuitarBend`, which goes from one note to another:
+// up to the next, whose pitch says how far, and by a quarter tone to none.
+const BEND_TO_NEXT = '0'
+const SLIGHT_BEND = '3'
+
+// A bend that starts on a note. The note it goes up to stays a note of its
+// own, and so is plucked again.
+function writeBendTo(
+  { reporter, measure, next }: ChordPlace,
+  note: XmlElement,
+  spanner: XmlElement,
+): XmlElement[] {
+  if (spanner.attributes['type'] !== 'GuitarBend') return []
+  const bend = child(spanner, 'GuitarBend')
+  if (!bend) return []
+  const kind = childText(bend, 'guitarBendType')
+  if (kind === SLIGHT_BEND) return [bendElement(0.5)]
+  const pitchOf = (of: XmlElement | undefined) => childNumber(of, 'pitch') ?? 0
+  const reached = next && childrenNamed(next, 'Note').map(pitchOf)
+  const rise = Math.max(...(reached ?? [])) - pitchOf(note)
+  if (kind !== BEND_TO_NEXT || !(rise > 0) || !Number.isFinite(rise)) {
+    reporter.dropped(
+      'Bends from a small note, down to a note, and by a bar',
+      measure,
+    )
+    return []
+  }
+  reporter.changed('Notes that a bend goes up to, now plucked again', measure)
+  return [bendElement(rise)]
 }
 
 // A finger is written as MuseScore exports it: a plucking finger by its
@@ -463,7 +525,8 @@ function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
   return parent.children.flatMap((mark) => {
     if (mark.name === 'Spanner') {
       const type = mark.attributes['type'] ?? ''
-      const isElsewhere = Object.hasOwn(SLURS, type) || type === 'Tie'
+      const isElsewhere =
+        Object.hasOwn(SLURS, type) || ['Tie', 'GuitarBend'].includes(type)
       if (isElsewhere || !child(mark, 'next')) return []
       if (type === 'Glissando') return [writeGlissando(mark)]
       return droppedMark(place, type)

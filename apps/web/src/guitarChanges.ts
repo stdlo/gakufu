@@ -1,6 +1,6 @@
 // The marks for how a guitarist's fretting hand sounds a note: hammer-ons,
 // pull-offs, and slides from the selected notes to the next, and slides into
-// them and off them.
+// them and off them, and bends.
 
 import {
   eventAt,
@@ -8,11 +8,14 @@ import {
   legatoTarget,
   midiNumber,
   partAt,
+  setBend,
   setLegato,
   setSlideIn,
   setSlideOut,
   tiedChain,
   touchingEvent,
+  type Bend,
+  type BentBy,
   type EventRef,
   type Legato,
   type SlideWay,
@@ -129,6 +132,77 @@ export function slideAlone(
       (edited, { ref, note }) =>
         set(edited, ref, note, allHave ? undefined : way),
       before,
+    ),
+  )
+}
+
+// How far a bend goes, by what is typed for it.
+const AMOUNTS: Record<string, BentBy> = {
+  '1/4': 0.5,
+  '¼': 0.5,
+  quarter: 0.5,
+  '1/2': 1,
+  '½': 1,
+  half: 1,
+  full: 2,
+  '1': 2,
+  '1 1/2': 3,
+  '1½': 3,
+  '2': 4,
+}
+
+// Reads “full”, “1/2 release”, or “pre full release”. With no amount it is a
+// whole tone.
+function readBend(answer: string): Bend | undefined {
+  const words = answer
+    .trim()
+    .toLowerCase()
+    .split(/[\s-]+/)
+  const amount = words.filter((word) => !['pre', 'release'].includes(word))
+  const by = amount.length > 0 ? AMOUNTS[amount.join(' ')] : 2
+  return by === undefined
+    ? undefined
+    : {
+        by,
+        ...(words.includes('pre') && { before: true }),
+        ...(words.includes('release') && { released: true }),
+      }
+}
+
+// The selected note's bend as it is typed.
+export function bendTyped(editor: Editor): string {
+  const [first] = selectedNotes(editor, 'first')
+  const written =
+    first && eventAt(editor.score, first.ref).notes[first.note]?.bend
+  if (!written) return ''
+  const amount = Object.entries(AMOUNTS).find(([, by]) => by === written.by)
+  return [
+    ...(written.before ? ['pre'] : []),
+    amount?.[0] ?? '',
+    ...(written.released ? ['release'] : []),
+  ].join(' ')
+}
+
+// Bends the strings of the selected notes as it is typed, where they are
+// pressed. With nothing typed their bends go.
+export function bend(editor: Editor, answer: string): Editor {
+  const refused = refuseWithout(editor, 'A bend')
+  if (refused) return refused
+  const notes = selectedNotes(editor, 'first')
+  const bent = answer.trim() === '' ? undefined : readBend(answer)
+  if (answer.trim() !== '' && !bent) {
+    return refuse(editor, 'A bend is “full”, “1/2”, or “1/4”.')
+  }
+  const pressed = notes.filter(({ ref, note }) =>
+    fretAt(editor.score, ref, note),
+  )
+  if (bent && pressed.length === 0) {
+    return refuse(editor, 'An open string is not bent.')
+  }
+  return apply(editor, (score) =>
+    (bent ? pressed : notes).reduce(
+      (edited, { ref, note }) => setBend(edited, ref, note, bent),
+      score,
     ),
   )
 }

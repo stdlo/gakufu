@@ -88,6 +88,7 @@ import {
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
+import { bendTyped } from '../src/guitarChanges.ts'
 import {
   addAbove,
   pick,
@@ -5872,6 +5873,45 @@ test('a slide into a note or off it is typed with the way the pitch goes, goes w
   )
 })
 
+test('a bend is typed by how far it goes, with a release or before its note, shows how it was typed, and goes with nothing after the word', () => {
+  const note = picking('D', 'E')
+  const bendOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes[0]?.bend
+  const typed = [
+    'full',
+    '1/2 release',
+    'pre quarter',
+    'Pre 1 1/2 Release',
+    'pre',
+  ]
+  assert.deepEqual(
+    typed.map((answer) => bendOf(typedLine(note, `bend ${answer}`))),
+    [
+      { by: 2 },
+      { by: 1, released: true },
+      { by: 0.5, before: true },
+      { by: 3, before: true, released: true },
+      { by: 2, before: true },
+    ],
+  )
+  const bent = typedLine(note, 'bend pre half release')
+  assert.equal(bendTyped(bent), 'pre 1/2 release')
+  assert.equal(bendOf(typedLine(bent, 'bend')), undefined)
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(said(note, 'bend up'), 'A bend is “full”, “1/2”, or “1/4”.')
+  assert.equal(
+    said(select(note, eventOf(0, 1)), 'bend full'),
+    'An open string is not bent.',
+  )
+  // It is copied with its note, and moved with it.
+  const pasted = keyed(paste(select(copy(bent), eventOf(0, 2))), 'Shift+K')
+  assert.deepEqual(eventAt(pasted.score, eventOf(0, 2)).notes[0]?.bend, {
+    by: 1,
+    before: true,
+    released: true,
+  })
+})
+
 test('a hammer-on is copied with both its notes and moved with them, and goes, with a word, when its next note is put on another string or deleted', () => {
   const up = typedLine(picking('C', 'D'), 'hammer')
   const both = {
@@ -5905,8 +5945,13 @@ test('a hammer-on is copied with both its notes and moved with them, and goes, w
   assert.equal(deleted.notice, gone)
 })
 
-test('a guitar’s note pressed at its pitch on another string too is plucked there as it was, with no finger', () => {
-  const picked = { ...D4_ON_SECOND, finger: 3, pluck: 'i' } as const
+test('a guitar’s note pressed at its pitch on another string too is plucked and bent there as it was, with no finger', () => {
+  const picked = {
+    ...D4_ON_SECOND,
+    finger: 3,
+    pluck: 'i',
+    bend: { by: 2 },
+  } as const
   const editor = insertNotes(guitar(), [picked], 'guitar')
   const onThird = { ...D4_ON_SECOND, string: 3, fret: 7 }
   const both = pickOnNeck(
@@ -5916,7 +5961,7 @@ test('a guitar’s note pressed at its pitch on another string too is plucked th
   )
   assert.deepEqual(eventAt(both.score, eventOf(0, 0)).notes, [
     picked,
-    { ...onThird, pluck: 'i' },
+    { ...onThird, pluck: 'i', bend: { by: 2 } },
   ])
 })
 

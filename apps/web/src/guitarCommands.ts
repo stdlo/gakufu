@@ -2,7 +2,7 @@
 
 import type { Legato, SlideWay } from '@gakufu/core'
 import type { Command } from './command.ts'
-import { legato, slideAlone } from './guitarChanges.ts'
+import { bend, bendTyped, legato, slideAlone } from './guitarChanges.ts'
 
 const LEGATOS: [Legato, string, string, string][] = [
   ['hammerOn', 'Hammer-on', 'hammer', 'h ligado slur up fret'],
@@ -35,4 +35,14 @@ export const GUITAR_COMMANDS: Command[] = [
     said,
     edit: (editor) => slideAlone(editor, end, way),
   })),
+  {
+    ...ON_A_GUITAR,
+    title: 'Bend',
+    words: 'push string full half quarter tone release pre-bend',
+    typed: 'bend',
+    ask: 'How far: “full”, “1/2”, “1/4”. Add “release” or “pre”.',
+    answered: bendTyped,
+    unanswered: 'Remove the bend',
+    edit: bend,
+  },
 ]

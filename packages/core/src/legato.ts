@@ -8,6 +8,7 @@ import {
   eventAt,
   partAt,
   STANDARD_GUITAR_TUNING,
+  type Bend,
   type Event,
   type EventRef,
   type Legato,
@@ -187,6 +188,22 @@ export function fretAt(
 ): number | undefined {
   const neck = neckOf(partAt(score, ref.part))
   return neck && placesOf(eventAt(score, ref), neck)[note]?.fret
+}
+
+// Bends the string of a note of an event, in place of a bend it has, or with
+// none leaves it as it is pressed.
+export function setBend(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  bend: Bend | undefined,
+): Score {
+  return produce(score, (draft) => {
+    const bent = eventAt(draft, ref).notes[note]
+    if (!bent) return
+    if (bend) bent.bend = bend
+    else delete bent.bend
+  })
 }
 
 // Slides into a note of an event from no fret in particular, or with no way

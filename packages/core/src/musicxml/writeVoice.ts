@@ -424,6 +424,27 @@ function slides(note: Note, ledTo: Map<number, Legato>): XmlElement[] {
   ]
 }
 
+// A bend, and its release after it. MusicXML has the half steps of a release
+// and of a bend before the note as less than none.
+function bends({ bend }: Note): XmlElement[] {
+  if (!bend) return []
+  const { by, before, released } = bend
+  return [
+    element('bend', {}, [
+      element('bend-alter', {}, before ? -by : by),
+      ...(before ? [element('pre-bend')] : []),
+    ]),
+    ...(released
+      ? [
+          element('bend', {}, [
+            element('bend-alter', {}, -by),
+            element('release'),
+          ]),
+        ]
+      : []),
+  ]
+}
+
 const SLIDE_IN: Record<SlideWay, string> = { up: 'scoop', down: 'plop' }
 const SLIDE_OUT: Record<SlideWay, string> = { up: 'doit', down: 'falloff' }
 
@@ -566,7 +587,7 @@ function technical(
     const placement = pluckSide(note, place.voice)
     marks.push(element('pluck', { placement }, note.pluck))
   }
-  marks.push(...hammersAndPulls(note, ledTo))
+  marks.push(...hammersAndPulls(note, ledTo), ...bends(note))
   return marks.length > 0 ? [element('technical', {}, marks)] : []
 }
 

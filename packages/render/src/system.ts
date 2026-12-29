@@ -21,6 +21,7 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
+import { bendsRoom } from './bends.ts'
 import { drawBreaks } from './breaks.ts'
 import { drawLegatoSlurs, drawSlurs, drawTies } from './curves.ts'
 import { drawGlissandos, drawSlides, drawTremolo } from './figures.ts'
@@ -177,6 +178,8 @@ export function planSystem(
     y += STAFF_HEIGHT + row.below
     const tuning = tabTuning(score, slot)
     if (tuning) {
+      const measures = soundingOf(score, slot)
+      y += bendsRoom(measures.slice(first, first + widths.length))
       tabs.push({ top: y + TAB_GAP, strings: tuning.length })
       y += TAB_GAP + (tuning.length - 1) * TAB_LINE_GAP + 2 * SPACE
     } else {

@@ -2843,6 +2843,35 @@ test('a hammer-on over a group of notes, as MuseScore exports one, is on each of
   assert.deepEqual(report.items, [])
 })
 
+test('a bend by an amount there is none of is read as the nearest, and a release to another note, a second bend, and one with a bar are left out', () => {
+  const bend = (alter: number, others = '') =>
+    `<bend><bend-alter>${alter}</bend-alter>${others}</bend>`
+  const { score, report } = importMusicXml(
+    document(
+      'Guitar',
+      PLAIN_ATTRIBUTES +
+        fretted('D', [2, 3], bend(2.5)) +
+        fretted('D', [2, 3], bend(-2)) +
+        fretted('D', [2, 3], bend(1) + bend(2)) +
+        fretted('D', [2, 3], bend(-2, '<with-bar>dip</with-bar>')),
+    ),
+    'id',
+  )
+  const { voices } = staffMeasureAt(score, FIRST)
+  assert.deepEqual(
+    voices[0]?.events.map(({ notes }) => notes[0]?.bend),
+    [{ by: 2 }, undefined, { by: 1 }, undefined],
+  )
+  assert.deepEqual(
+    report.items.map(({ what, outcome, count }) => [what, outcome, count]),
+    [
+      ['Bends by other amounts, now the nearest', 'changed', 1],
+      ['Bends', 'dropped', 2],
+      ['Bends after a note’s first, and those of a bar', 'dropped', 1],
+    ],
+  )
+})
+
 test('a hammer-on to a note on another string, and one on a part that is no guitar’s, are left out and reported', () => {
   const start = '<hammer-on type="start">H</hammer-on>'
   const notes =
