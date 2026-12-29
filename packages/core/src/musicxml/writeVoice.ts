@@ -5,11 +5,14 @@ import {
   fermataSide,
   fingerSide,
   pluckSide,
+  type Alter,
   type Articulation,
   type Event,
   type Hairpin,
   type Instrument,
   type Note,
+  type Ornament,
+  type OrnamentKind,
   type Pitch,
   type Tuplet,
   type Voice,
@@ -58,6 +61,22 @@ export type VoicePlace = {
   voices: number
   // The voice goes on in the next measure with the pedal going down.
   isPedalledNext: boolean
+}
+
+const ORNAMENT_ELEMENTS: Record<OrnamentKind, string> = {
+  trill: 'trill-mark',
+  mordent: 'mordent',
+  invertedMordent: 'inverted-mordent',
+  turn: 'turn',
+  invertedTurn: 'inverted-turn',
+}
+
+const ACCIDENTAL_MARKS: Record<Alter, string> = {
+  '-2': 'flat-flat',
+  '-1': 'flat',
+  '0': 'natural',
+  '1': 'sharp',
+  '2': 'double-sharp',
 }
 
 const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
@@ -276,8 +295,27 @@ function eventNotations(
     ...(articulations.length > 0
       ? [element('articulations', {}, articulations)]
       : []),
+    ...(event.ornament ? [ornaments(event.ornament)] : []),
     ...(event.fermata ? [fermata(event, place)] : []),
   ]
+}
+
+// An ornament with the accidental over it, or under a mordent, whose note
+// it is for, and a trill's wavy line, which ends with its note.
+function ornaments({ kind, alter, line }: Ornament): XmlElement {
+  const placement = kind === 'mordent' ? 'below' : 'above'
+  return element('ornaments', {}, [
+    element(ORNAMENT_ELEMENTS[kind]),
+    ...(alter === undefined
+      ? []
+      : [element('accidental-mark', { placement }, ACCIDENTAL_MARKS[alter])]),
+    ...(line
+      ? [
+          element('wavy-line', { type: 'start' }),
+          element('wavy-line', { type: 'stop' }),
+        ]
+      : []),
+  ])
 }
 
 // A fermata under the staff is the sign turned over.

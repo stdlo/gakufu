@@ -964,6 +964,41 @@ describe('octave lines survive export and import', () => {
   })
 })
 
+test('every ornament survives export and import, with its accidental and its wavy line', () => {
+  const ornaments = [
+    { kind: 'trill', alter: -1, line: true },
+    { kind: 'mordent', alter: 1 },
+    { kind: 'invertedMordent' },
+    { kind: 'turn', alter: 0 },
+    { kind: 'invertedTurn' },
+  ] as const
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const { score } = writeEvents(
+    empty,
+    START,
+    ornaments.map((ornament) => ({
+      duration: { base: 'quarter', dots: 0 },
+      notes: [{ step: 'D', alter: 0, octave: 4 }],
+      ornament,
+    })),
+  )
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.report.items, [])
+  const read = [0, 1].flatMap((measure) =>
+    (
+      staffMeasureAt(again.score, { ...FIRST, measure }).voices[0]?.events ?? []
+    ).flatMap(({ ornament }) => ornament ?? []),
+  )
+  assert.deepEqual(read, ornaments)
+})
+
 test('the small notes before a note survive export and import, on a guitar with tablature too', () => {
   const grace = {
     pitches: [

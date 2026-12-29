@@ -104,6 +104,8 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
     // A fermata stands before its note or rest, ahead of any grace notes,
     // and one with neither after it is on the barline.
     let fermata: XmlElement | undefined
+    // A trill written as a line starts before the note it is on.
+    let trill: XmlElement | undefined
     const onBarline = () => {
       if (fermata)
         writer.reporter.dropped('Fermatas on a barline', writer.measure)
@@ -120,10 +122,16 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
             { ...writer, voice: index, isAmongVoices },
             placed,
             isHeld ? fermata : undefined,
+            isHeld ? trill : undefined,
           ),
         )
         writer.tick += placed.ticks
-        if (isHeld) fermata = undefined
+        if (isHeld) {
+          fermata = undefined
+          trill = undefined
+        }
+      } else if (startsTrillLine(placed.element)) {
+        trill = child(placed.element, 'Trill')
       } else if (placed.element.name === 'Fermata') {
         onBarline()
         fermata = placed.element
@@ -135,6 +143,24 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
     onBarline()
   })
   writer.written.push(...measure.element.children.flatMap(writeJump))
+}
+
+// Whether an element is the start of a line that is a trill with its wavy
+// line: the line's ornament is a trill, or with none named the line's own
+// kind is. The lines of other ornaments are not.
+function startsTrillLine(mark: XmlElement): boolean {
+  const line = child(mark, 'Trill')
+  if (
+    mark.name !== 'Spanner' ||
+    mark.attributes['type'] !== 'Trill' ||
+    !child(mark, 'next') ||
+    !line
+  ) {
+    return false
+  }
+  const ornament = child(line, 'Ornament')
+  const sign = ornament && childText(ornament, 'subtype')
+  return sign === 'ornamentTrill' || childText(line, 'subtype') === 'trill'
 }
 
 function moveTo(writer: Writer, tick: number): void {

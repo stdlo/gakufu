@@ -81,12 +81,16 @@ export function isText(value: unknown, longest: number): value is string {
   return typeof value === 'string' && value.length <= longest
 }
 
+export function isAlter(value: unknown): boolean {
+  return isOneOf(value, [-2, -1, 0, 1, 2])
+}
+
 // A pitch in an octave a note can be written in.
 export function isPitch(value: unknown): value is Json {
   return (
     isObject(value) &&
     isOneOf(value.step, STEPS) &&
-    isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
+    isAlter(value.alter) &&
     isWithin(value.octave, LOWEST_OCTAVE, HIGHEST_OCTAVE)
   )
 }

@@ -20,8 +20,15 @@ import {
 } from '@gakufu/core'
 import { apply, refuse, type Editor } from './editor.ts'
 
-const SIGNS: Record<string, Alter> = { bb: -2, b: -1, n: 0, '#': 1, '##': 2 }
-const SIGN_OF: Record<Alter, string> = {
+// The accidentals as they are typed.
+export const SIGNS: Record<string, Alter> = {
+  bb: -2,
+  b: -1,
+  n: 0,
+  '#': 1,
+  '##': 2,
+}
+export const SIGN_OF: Record<Alter, string> = {
   '-2': 'bb',
   '-1': 'b',
   '0': 'n',

@@ -79,6 +79,15 @@ const KNOWN: Record<string, Difference[]> = {
   // leading to the next note.
   'version-3/puget-adieu-cousine': TRILL_ENDING,
   'version-4/puget-adieu-cousine': TRILL_ENDING,
+  // A trilled note has a natural in brackets before it. MuseScore 4 writes
+  // the same sign over the trill in the MusicXML of a version 3 file, which
+  // has none there.
+  'version-3/kralik-einleitung': [
+    change('parts.0.staves.1.measures.113.voices.0.events.0.ornament.alter', {
+      file: undefined,
+      musicXml: 0,
+    }),
+  ],
   // The name of an Italian sixth chord is left out of the MusicXML.
   '71b-Chordnames-Kinds': [
     change('parts.0.staves.0.measures.2.voices.0.events.3.chordSymbol', {

@@ -7,6 +7,7 @@
 // here, with its own reading, writing, drawing, playing, and command.
 
 import {
+  isAlter,
   isObject,
   isOneOf,
   isOptional,
@@ -23,6 +24,7 @@ import {
   fingersOf,
   HAIRPINS,
   MOST_GRACE_NOTES,
+  ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
   type Event,
@@ -64,6 +66,10 @@ type Mark = {
 type EventMark = Mark & {
   // A rest that has it is something written, so its measure is not empty.
   written?: true
+}
+
+function hasNotes(event: Json): boolean {
+  return Array.isArray(event.notes) && event.notes.length > 0
 }
 
 const isFlag: Mark['fits'] = (value) => isOptional(value, 'boolean')
@@ -115,14 +121,25 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
   // Small notes are played before the note is struck, and a rest has none.
   grace: {
     fits: (value, event) =>
-      Array.isArray(event.notes) &&
-      event.notes.length > 0 &&
+      hasNotes(event) &&
       isObject(value) &&
       Array.isArray(value.pitches) &&
       isWithin(value.pitches.length, 1, MOST_GRACE_NOTES) &&
       value.pitches.every(isPitch) &&
       isOptional(value.slashed, 'boolean') &&
       isOptional(value.slurred, 'boolean'),
+    piece: 'first',
+  },
+  // An ornament is played from where the note is struck, and a rest has
+  // none. Only a trill has a wavy line.
+  ornament: {
+    fits: (value, event) =>
+      hasNotes(event) &&
+      isObject(value) &&
+      isOneOf(value.kind, ORNAMENTS) &&
+      (value.alter === undefined || isAlter(value.alter)) &&
+      isOptional(value.line, 'boolean') &&
+      (value.line !== true || value.kind === 'trill'),
     piece: 'first',
   },
   // A note is held where it ends.

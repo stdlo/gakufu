@@ -60,8 +60,8 @@ function read({ name, url }: File) {
 
 // The same file without the marks that `tools/verify/plain.py` takes out of
 // what MuseScore plays, and that Gakufu does play: tempo words, dynamics,
-// hairpins, the pedal, jumps, and grace notes. The answers know nothing of them, so what is
-// played is compared without them on both sides.
+// hairpins, the pedal, jumps, grace notes, and ornaments. The answers know
+// nothing of them, so what is played is compared without them on both sides.
 function readPlain({ name, url }: File) {
   const plain = xmlOf(url)
     .replaceAll(/<(words|dynamics|wedge|pedal|segno|coda)\b[^>]*\/>/g, '')
@@ -73,6 +73,7 @@ function readPlain({ name, url }: File) {
       /(?<=<sound\b[^>]*) (dacapo|dalsegno|tocoda|fine|segno|coda)="[^"]*"/g,
       '',
     )
+    .replaceAll(/<ornaments\b[^>]*>[^]*?<\/ornaments>/g, '')
     .replaceAll(/<note\b[^>]*>[^]*?<\/note>/g, (note) =>
       note.includes('<grace') ? '' : note,
     )

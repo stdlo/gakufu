@@ -1,6 +1,11 @@
 // Changing the notes that are written.
 
-import { STEPS, type Articulation, type DurationBase } from '@gakufu/core'
+import {
+  STEPS,
+  type Articulation,
+  type DurationBase,
+  type OrnamentKind,
+} from '@gakufu/core'
 import {
   articulate,
   finger,
@@ -13,6 +18,12 @@ import {
 } from './changes.ts'
 import { copy, cut, paste } from './clipboard.ts'
 import { grace, graceTyped } from './graceChanges.ts'
+import {
+  ornament,
+  ornamentSign,
+  ornamentSignTyped,
+  trillLine,
+} from './ornamentChanges.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
@@ -38,6 +49,15 @@ const ARTICULATIONS: [Articulation, string][] = [
   ['accent', 'Shift+V'],
   ['tenuto', 'Shift+N'],
   ['marcato', 'Shift+O'],
+]
+
+// Each ornament with its title and what else it is called.
+const ORNAMENTS: [OrnamentKind, string, string][] = [
+  ['trill', 'Trill', 'tr shake ornament'],
+  ['mordent', 'Mordent', 'lower ornament stroke'],
+  ['invertedMordent', 'Inverted mordent', 'upper short trill ornament'],
+  ['turn', 'Turn', 'gruppetto ornament'],
+  ['invertedTurn', 'Inverted turn', 'gruppetto ornament'],
 ]
 
 // What is done to every selected note, a run of them in Normal or whole
@@ -230,6 +250,33 @@ export const NOTE_COMMANDS: Command[] = [
     answered: (editor) => graceTyped(editor, 'plain'),
     unanswered: 'Remove the appoggiatura',
     edit: (editor, answer) => grace(editor, answer, 'plain'),
+  },
+  ...ORNAMENTS.map(([kind, title, words]): Command => ({
+    kind: 'marks',
+    button: 'marks',
+    title,
+    words,
+    said: title.toLowerCase(),
+    edit: (editor: Editor) => ornament(editor, kind),
+  })),
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Wavy line after a trill',
+    words: 'trill extension held',
+    said: 'wavy',
+    edit: trillLine,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Accidental over an ornament',
+    words: 'sharp flat natural sign trill mordent turn',
+    typed: 'ornament',
+    ask: 'The sign over the ornament: “#”, “b”, or “n”.',
+    answered: ornamentSignTyped,
+    unanswered: 'Remove the ornament’s accidental',
+    edit: ornamentSign,
   },
   {
     kind: 'fingers',

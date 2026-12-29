@@ -4,17 +4,20 @@
 import { DYNAMIC_VELOCITIES, loudness } from './loudness.ts'
 import {
   measureMetaAt,
+  partAt,
   voiceAt,
   type Event,
   type EventRef,
   type Instrument,
+  type KeySignature,
   type Part,
+  type Pitch,
   type Score,
   type Sound,
   type Voice,
 } from './model.ts'
 import { DEFAULT_TEMPO, measureTempos, type TempoStep } from './pace.ts'
-import { midiNumber } from './pitch.ts'
+import { midiNumber, stepInKey } from './pitch.ts'
 import {
   holdByPedal,
   pedalsOf,
@@ -22,6 +25,7 @@ import {
   type PedalSpan,
 } from './playedSpans.ts'
 import { graceOffsets } from './playedGrace.ts'
+import { ornamentNotes } from './playedOrnament.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -345,10 +349,88 @@ function graceNotes(
   })
 }
 
+// What an ornament's notes are worked out from besides the note: the key of
+// each measure, how many times the written tempo the score is played at,
+// and the part's events, which have the accidentals of each measure.
+type Figuring = {
+  keyAt: (measure: number) => KeySignature
+  tempoScale: number
+  events: Played[]
+}
+
+// The note a number of steps from a note of an event, as it is read there:
+// with the sharp, flat, or natural that a note on its line or space has
+// earlier in the measure on the same staff, or in the event itself, and
+// else as the key has it. The events are in the order they start.
+function readBeside(
+  written: Pitch,
+  steps: number,
+  played: Played,
+  { keyAt, events }: Figuring,
+): Pitch {
+  const inKey = stepInKey(written, steps, keyAt(played.measure.measure))
+  let { alter } = inKey
+  for (const other of events) {
+    const isBefore =
+      other.measure === played.measure &&
+      other.source.staff === played.source.staff &&
+      other.tick <= played.tick
+    if (!isBefore) continue
+    for (const note of other.event.notes) {
+      if (note.step === inKey.step && note.octave === inKey.octave) {
+        alter = note.alter
+      }
+    }
+  }
+  return { ...inKey, alter }
+}
+
+// The notes an ornament makes of the note it is over, once the note is as
+// long as its ties make it. They are played in one breath, as one slur
+// would have them, and are the notes the tempo written for the note's
+// measure gives, so that a score played slower to practise has the same
+// notes, slower.
+function ornamented(
+  note: PerformedNote,
+  played: Played,
+  figuring: Figuring,
+): PerformedNote[] {
+  const { event, measure } = played
+  const { tempoScale } = figuring
+  const written = event.notes.find((one) => midiNumber(one) === note.midi)
+  const figure =
+    event.ornament &&
+    written &&
+    ornamentNotes(
+      event.ornament,
+      written,
+      (steps) => readBeside(written, steps, played, figuring),
+      note.length * tempoScale,
+      measure.tempo / tempoScale,
+    )
+  if (!figure) return [note]
+  return figure.map(({ start, length, midi }, index) => ({
+    ...note,
+    start: note.start + start / tempoScale,
+    length: length / tempoScale,
+    midi,
+    slur: {
+      fromBefore: index > 0 || (note.slur?.fromBefore ?? false),
+      toNext: index < figure.length - 1 || (note.slur?.toNext ?? false),
+    },
+  }))
+}
+
 // A part's notes in the order they are written, each with those tied to it
-// joined into it, and the small notes before a note ahead of it.
-function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
+// joined into it, the small notes before a note ahead of it, and the notes
+// of an ornament in place of the top note it is over.
+function joinTied(
+  events: Played[],
+  instrument: Instrument,
+  figuring: Omit<Figuring, 'events'>,
+): PerformedNote[] {
   const performed: PerformedNote[] = []
+  const withOrnament = new Map<PerformedNote, Played>()
   const slurs = slursOver(events)
   let tied: Tie[] = []
   for (const played of events) {
@@ -390,22 +472,34 @@ function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
         performed.push(note)
+        // A chord's notes are kept from the lowest to the highest.
+        if (event.ornament && written === event.notes.at(-1)) {
+          withOrnament.set(note, played)
+        }
       }
       if (written.tieToNext) tied.push({ note, from: played })
     }
     tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
-  return performed
+  return performed.flatMap((note) => {
+    const played = withOrnament.get(note)
+    return played ? ornamented(note, played, { ...figuring, events }) : [note]
+  })
 }
 
 function performPart(
-  part: Part,
+  score: Score,
   index: number,
   measures: PerformedMeasure[],
+  tempoScale: number,
 ): { notes: PerformedNote[]; pedals: PedalSpan[] } {
+  const part = partAt(score, index)
   const events = playedEvents(part, index, measures)
   const turns = turnsOf(measures)
-  const notes = joinTied(events, part.instrument)
+  const notes = joinTied(events, part.instrument, {
+    keyAt: (measure) => measureMetaAt(score, measure).key,
+    tempoScale,
+  })
   if (part.sound) for (const note of notes) note.sound = part.sound
   const pedals = pedalsOf(events, turns)
   holdByPedal(notes, pedals)
@@ -431,8 +525,8 @@ export function tempoAt(score: Score, measure: number): number {
 // `tempoScale` multiplies every tempo: 0.5 is half speed.
 export function performScore(score: Score, tempoScale = 1): Performance {
   const measures = performMeasures(score, tempoScale)
-  const parts = score.parts.map((part, index) =>
-    performPart(part, index, measures),
+  const parts = score.parts.map((_, index) =>
+    performPart(score, index, measures, tempoScale),
   )
   const notes = parts
     .flatMap((part) => part.notes)

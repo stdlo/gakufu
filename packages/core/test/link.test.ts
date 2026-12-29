@@ -85,6 +85,7 @@ const EVERY_MARK: Omit<Event, 'duration' | 'notes'> = {
     slashed: true,
     slurred: true,
   },
+  ornament: { kind: 'trill', alter: -1, line: true },
   fermata: true,
   fermataSide: 'below',
   hairpinStart: 'crescendo',

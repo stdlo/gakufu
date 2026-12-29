@@ -1,5 +1,5 @@
 // Marks put on events that are already in the score, and taken off: ties,
-// articulations, fingers, grace notes, fermatas, dynamics, chord symbols,
+// articulations, fingers, grace notes, ornaments, fermatas, dynamics, chord symbols,
 // and lyrics.
 
 import type { Draft } from 'immer'
@@ -15,6 +15,7 @@ import {
   type EventRef,
   type Finger,
   type GraceNotes,
+  type Ornament,
   type Note,
   type PluckingFinger,
   type Score,
@@ -165,6 +166,19 @@ export function setGraceNotes(
   return editEvents(score, [ref], (event) => {
     if (grace) event.grace = grace
     else delete event.grace
+  })
+}
+
+// Puts an ornament on every one of these events that has a note, in place
+// of the one it has, or with none takes theirs off.
+export function setOrnament(
+  score: Score,
+  refs: EventRef[],
+  ornament: Ornament | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (ornament && event.notes.length > 0) event.ornament = ornament
+    else delete event.ornament
   })
 }
 

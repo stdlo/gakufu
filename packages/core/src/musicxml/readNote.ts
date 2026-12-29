@@ -28,6 +28,7 @@ import {
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
+import { readOrnaments } from './readOrnaments.ts'
 import {
   moveTo,
   staffIndex,
@@ -454,7 +455,9 @@ function readNotations(
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)
     } else if (notation.name === 'ornaments') {
-      notation.children.forEach(drop)
+      // Only a note has an ornament.
+      if (child(note, 'rest')) notation.children.forEach(drop)
+      else readOrnaments(reader, notation, raw.event)
     } else {
       drop(notation)
     }

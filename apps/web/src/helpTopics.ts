@@ -115,6 +115,13 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'An appoggiatura, with no stroke: on the beat, for half of its note, or two thirds of a dotted one.',
       'Several small notes with no stroke: on the beat, a 32nd each.',
       'Typed: “grace d” or “appoggiatura c# d slur”, and with nothing after the word they go.',
+      'A trill: its note and the note above in turn, from its note and back to it, for as long as the note lasts.',
+      'A mordent: its note, the note below, its note. An inverted mordent goes to the note above.',
+      'A turn: the note above, its note, the note below, its note. An inverted turn starts below.',
+      'An ornament’s notes: sixteenths over 90 quarter notes a minute, thirty-seconds from 46, sixty-fourths under that.',
+      'The note beside is as the key and the measure’s accidentals have it, or as the sign over the ornament says.',
+      'Typed: “trill”, “mordent”, “inverted mordent”, “turn”, “inverted turn”, and “wavy” after a trill.',
+      'Typed “ornament b”, “ornament #”, or “ornament n”: the accidental over the sign.',
     ],
   },
   words: {

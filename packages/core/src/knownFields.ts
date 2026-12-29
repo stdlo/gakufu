@@ -9,6 +9,7 @@ import type {
   Duration,
   Event,
   GraceNotes,
+  Ornament,
   KeySignature,
   Lyric,
   MeasureMeta,
@@ -111,6 +112,7 @@ const GRACE: Fields<GraceNotes> = {
   slashed: true,
   slurred: true,
 }
+const ORNAMENT: Fields<Ornament> = { kind: true, alter: true, line: true }
 
 function dropOthers(value: object, ...known: object[]): void {
   for (const name of Object.keys(value)) {
@@ -133,6 +135,7 @@ function dropFromEvent(event: Event): void {
     dropOthers(event.grace, GRACE)
     for (const pitch of event.grace.pitches) dropOthers(pitch, PITCH)
   }
+  if (event.ornament) dropOthers(event.ornament, ORNAMENT)
 }
 
 // Takes every field that the model does not have out of a score that was just

@@ -2449,3 +2449,89 @@ test('small notes with no note after them, or before a rest, are reported', () =
     ],
   )
 })
+
+function ornaments(inside: string): string {
+  return `<notations><ornaments>${inside}</ornaments></notations>`
+}
+
+test('ornaments are read with the accidental over them and a trill’s wavy line', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        quarter(
+          'E',
+          ornaments(
+            '<trill-mark/><accidental-mark>flat</accidental-mark>' +
+              '<wavy-line type="start"/><wavy-line type="stop"/>',
+          ),
+        ) +
+        quarter('E', ornaments('<mordent/>')) +
+        quarter('E', ornaments('<inverted-mordent/>')) +
+        quarter(
+          'E',
+          ornaments('<turn/><accidental-mark>sharp</accidental-mark>'),
+        ),
+      PLAIN_ATTRIBUTES +
+        quarter('E', ornaments('<inverted-turn/>')) +
+        quarter('E') +
+        quarter('E') +
+        quarter('E'),
+    ),
+    'id',
+  )
+  const read = [0, 1].flatMap((measure) =>
+    (
+      staffMeasureAt(score, { ...FIRST, measure }).voices[0]?.events ?? []
+    ).flatMap(({ ornament }) => ornament ?? []),
+  )
+  assert.deepEqual(read, [
+    { kind: 'trill', alter: -1, line: true },
+    { kind: 'mordent' },
+    { kind: 'invertedMordent' },
+    { kind: 'turn', alter: 1 },
+    { kind: 'invertedTurn' },
+  ])
+  assert.deepEqual(report.items, [])
+})
+
+test('what an ornament cannot hold is reported: a line past its note, an accidental under a turn, a second ornament, and a line with no trill', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        quarter('E', ornaments('<trill-mark/><wavy-line type="start"/>')) +
+        quarter(
+          'E',
+          ornaments(
+            '<turn/><accidental-mark placement="below">flat</accidental-mark>',
+          ),
+        ) +
+        quarter('E', ornaments('<turn/><mordent/>')) +
+        quarter('E', ornaments('<wavy-line type="start"/>')),
+    ),
+    'id',
+  )
+  const events = staffMeasureAt(score, FIRST).voices[0]?.events ?? []
+  assert.deepEqual(
+    events.map(({ ornament }) => ornament),
+    [
+      { kind: 'trill', line: true },
+      { kind: 'turn' },
+      { kind: 'turn' },
+      undefined,
+    ],
+  )
+  assert.deepEqual(
+    report.items.map(({ outcome, what }) => [outcome, what]),
+    [
+      ['changed', 'Wavy lines over several notes, now over the trill’s note'],
+      [
+        'dropped',
+        'Accidentals under a turn, and others an ornament cannot hold',
+      ],
+      ['dropped', 'Second ornaments on one note'],
+      ['dropped', 'Wavy lines with no trill'],
+    ],
+  )
+})

@@ -16,6 +16,7 @@ import {
   setDynamic,
   setFinger,
   setGraceNotes,
+  setOrnament,
   setKey,
   setLyric,
   setPluck,
@@ -2773,4 +2774,67 @@ test('small notes typed before a note of a drawn score are drawn as a fresh draw
   const kept = await drawnAfterTyping(score, 1, 'grace d# slur')
   assert.equal(smallNotes(kept[0] ?? []).length, 4)
   assert.deepEqual(kept, await draw(graced))
+})
+
+// One mark of a kind the staff's own stack draws, with what it is made of.
+function stacked(system: Mark[], kind: string): Mark[] {
+  return system.filter(({ in: kinds }) => kinds.at(-1) === kind)
+}
+
+test('an ornament is over its note and the staff, its accidental over it, and a trill’s wavy line runs to the next note', async () => {
+  const marked = setOrnament(
+    setOrnament(written([['C5/h E5/q G5/q']]), [at(0, 0, 0)], {
+      kind: 'trill',
+      alter: -1,
+      line: true,
+    }),
+    [at(0, 0, 2)],
+    { kind: 'mordent' },
+  )
+  const [system = []] = await draw(marked)
+  const [top = 0] = staffLines(system)[0] ?? []
+  const heads = headsOn(system, 'e0a4', staffLines(system)[0] ?? [])
+  const [half] = headsOn(system, 'e0a3', staffLines(system)[0] ?? [])
+  const [quarter, last] = heads
+  const [trill, waves, mordent] = stacked(system, 'ornament')
+  const [flat] = stacked(system, 'ornamentSign')
+  assert.ok(half && quarter && last && trill && waves && mordent && flat)
+  assert.deepEqual(
+    [trill.text, mordent.text, flat.text],
+    ['e566', 'e56d', 'e260'],
+  )
+  // Each is over the middle of its note's head, to within the pixel or two
+  // that its ink is off the middle of its width, and clear of the staff.
+  const middle = ({ box }: Mark) => (box.left + box.right) / 2
+  const isOver = (mark: Mark, head: Mark) =>
+    Math.abs(middle(mark) - middle(head)) <= 2
+  assert.ok(isOver(trill, half) && isOver(flat, half) && isOver(mordent, last))
+  // The staff's top line is drawn from 72 to 73. The trill is written half
+  // a space over it, its flat over its letters, and the mordent half a
+  // space over its note's head, a quarter space higher for its stroke.
+  assert.equal(top, 72.5)
+  assert.deepEqual([trill.y, mordent.y], [67, 54.5])
+  assert.ok(flat.y < trill.y - 15 && flat.y > trill.y - 30)
+  // The line is waves of one sign, from the letters to before the next note.
+  assert.match(waves.text, /^(eaa4)+$/)
+  assert.ok(waves.box.left > trill.box.right)
+  assert.ok(waves.box.right < quarter.box.left)
+  assert.ok(waves.box.right > quarter.box.left - 30)
+  assert.equal(waves.y, 64)
+})
+
+test('an ornament typed on a note of a drawn score is drawn as a fresh drawing has it', async () => {
+  const score = written([['C5/h E5/q G5/q', 'C5/w']])
+  const trilled = setOrnament(score, [at(0, 0, 0)], { kind: 'trill' })
+  const kept = await drawnAfterTyping(score, 0, 'trill')
+  assert.equal(stacked(kept[0] ?? [], 'ornament').length, 1)
+  assert.deepEqual(kept, await draw(trilled))
+  const lined = await drawnAfterTyping(trilled, 0, 'wavy')
+  assert.equal(stacked(lined[0] ?? [], 'ornament').length, 2)
+  assert.deepEqual(
+    lined,
+    await draw(
+      setOrnament(score, [at(0, 0, 0)], { kind: 'trill', line: true }),
+    ),
+  )
 })

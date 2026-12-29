@@ -25,6 +25,7 @@ import {
   setFinger,
   setFingerSide,
   setGraceNotes,
+  setOrnament,
   setInstrument,
   setLyric,
   setPickup,
@@ -523,6 +524,21 @@ test('the small notes before a note are transposed with it, and stay when it mov
   assert.deepEqual(eventAt(shiftSteps(graced, [FIRST], 1), FIRST).grace, {
     pitches: [{ step: 'B', alter: 0, octave: 3 }],
     slashed: true,
+  })
+})
+
+test('the accidental over an ornament is transposed as the note it is for', () => {
+  const trilled = setOrnament(
+    chord('piano', [{ step: 'A', alter: 0, octave: 4 }]),
+    [FIRST],
+    { kind: 'trill', alter: -1, line: true },
+  )
+  // The B flat over the A is a C natural over the B.
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeEvents(trilled, [FIRST], tone), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'B', alter: 0, octave: 4 }],
+    ornament: { kind: 'trill', alter: 0, line: true },
   })
 })
 

@@ -254,3 +254,44 @@ test('a fermata goes on the note after it, and one with no note after it is repo
     'dropped 1 from measure 0: Fermatas on a barline',
   ])
 })
+
+test('a trill, a mordent, and a turn are kept, and a trill written as a line is a trill with its line and its accidental', () => {
+  const chord = (marks: string) =>
+    `<Chord><durationType>quarter</durationType>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const ornament = (subtype: string) =>
+    `<Ornament><subtype>${subtype}</subtype></Ornament>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          ${chord(ornament('ornamentTrill'))}
+          ${chord('<Articulation><subtype>ornamentMordent</subtype></Articulation>')}
+          ${chord(ornament('ornamentTurnInverted'))}
+          <Spanner type="Trill"><Trill><subtype>trill</subtype>
+            <Ornament><Accidental><subtype>accidentalFlat</subtype>
+              <placement>above</placement></Accidental>
+              <subtype>ornamentTrill</subtype></Ornament></Trill>
+            <next><location><fractions>1/4</fractions></location></next>
+          </Spanner>
+          ${chord('')}
+          <Spanner type="Trill">
+            <prev><location><fractions>-1/4</fractions></location></prev>
+          </Spanner>
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ ornament: read }) => read),
+    [
+      { kind: 'trill' },
+      { kind: 'mordent' },
+      { kind: 'invertedTurn' },
+      { kind: 'trill', alter: -1, line: true },
+    ],
+  )
+  assert.deepEqual(lines(report), [])
+})

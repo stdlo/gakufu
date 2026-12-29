@@ -1121,3 +1121,131 @@ test('several small notes with no stroke are played quickly on the beat', () => 
     [67, 0.125, 0.375],
   ])
 })
+
+// A note of the first octave with an ornament over it.
+function ornamented(
+  step: Step,
+  base: DurationBase,
+  ornament: Event['ornament'],
+): Event {
+  return { ...note(step, base), ornament }
+}
+
+test('a trill goes between its note and the note above for as long as the note lasts, and ends on its note', () => {
+  const score = melody(1, [ornamented('E', 'half', { kind: 'trill' })])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.125],
+    [65, 0.125, 0.125],
+    [64, 0.25, 0.125],
+    [65, 0.375, 0.125],
+    [64, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [64, 0.75, 0.25],
+  ])
+})
+
+test('a mordent goes to the note below, an inverted mordent to the note above, and the turns through both', () => {
+  const score = melody(1, [
+    ornamented('E', 'quarter', { kind: 'mordent' }),
+    ornamented('E', 'quarter', { kind: 'invertedMordent' }),
+    ornamented('E', 'quarter', { kind: 'turn' }),
+    ornamented('E', 'quarter', { kind: 'invertedTurn' }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.125],
+    [62, 0.125, 0.125],
+    [64, 0.25, 0.25],
+    [64, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [64, 0.75, 0.25],
+    [65, 1, 0.125],
+    [64, 1.125, 0.125],
+    [62, 1.25, 0.125],
+    [64, 1.375, 0.125],
+    [62, 1.5, 0.125],
+    [64, 1.625, 0.125],
+    [65, 1.75, 0.125],
+    [64, 1.875, 0.125],
+  ])
+})
+
+test('the notes of an ornament are sixteenths at 120, thirty-seconds at 60, and sixty-fourths at 40', () => {
+  const lengths = (tempo: number) => {
+    const score = setMeasureMeta(
+      melody(1, [ornamented('E', 'half', { kind: 'mordent' })]),
+      0,
+      { tempo },
+    )
+    return heardRounded(performScore(score)).map(([, , length]) => length)
+  }
+  assert.deepEqual(lengths(120), [0.125, 0.125, 0.75])
+  assert.deepEqual(lengths(60), [0.125, 0.125, 1.75])
+  assert.deepEqual(lengths(40), [0.094, 0.094, 2.813])
+})
+
+test('a score played at half speed has the same ornament notes, twice as long', () => {
+  const score = melody(1, [ornamented('E', 'quarter', { kind: 'mordent' })])
+  assert.deepEqual(heard(performScore(score, 0.5)), [
+    [64, 0, 0.25],
+    [62, 0.25, 0.25],
+    [64, 0.5, 0.5],
+  ])
+})
+
+test('the note an ornament goes to is as the key has it, or as the accidental over the sign says', () => {
+  const figures = (score: Score) =>
+    heard(performScore(score)).map(([midi]) => midi)
+  const inG = setKey(
+    melody(1, [ornamented('E', 'quarter', { kind: 'invertedMordent' })]),
+    0,
+    { fifths: 1, mode: 'major' },
+  )
+  assert.deepEqual(figures(inG), [64, 66, 64])
+  const signed = melody(1, [
+    ornamented('E', 'quarter', { kind: 'turn', alter: 1 }),
+    ornamented('E', 'quarter', { kind: 'mordent', alter: 1 }),
+  ])
+  assert.deepEqual(figures(signed), [66, 64, 62, 64, 64, 63, 64])
+})
+
+test('a sharp earlier in the measure is the sharp of the note an ornament goes to, and in the next measure it is not', () => {
+  const sharp: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'F', alter: 1, octave: 4 }],
+  }
+  const score = melody(2, [
+    sharp,
+    ornamented('E', 'half', { kind: 'invertedMordent' }),
+    ornamented('E', 'whole', { kind: 'invertedMordent' }),
+  ])
+  assert.deepEqual(
+    heard(performScore(score)).map(([midi]) => midi),
+    [66, 64, 66, 64, 64, 65, 64],
+  )
+})
+
+test('an ornament is on the top note of a chord, lasts through a tie, and a note too short for it is played plain', () => {
+  const chord: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [
+      { step: 'C', alter: 0, octave: 4 },
+      { step: 'E', alter: 0, octave: 4 },
+    ],
+    ornament: { kind: 'mordent' },
+  }
+  assert.deepEqual(heard(performScore(melody(1, [chord]))), [
+    [60, 0, 0.5],
+    [64, 0, 0.125],
+    [62, 0.125, 0.125],
+    [64, 0.25, 0.25],
+  ])
+  const tied = melody(1, [
+    { ...note('E', 'half', true), ornament: { kind: 'trill' } },
+    note('E', 'half'),
+  ])
+  const trilled = heard(performScore(tied))
+  assert.equal(trilled.length, 15)
+  assert.deepEqual(trilled.at(-1), [64, 1.75, 0.25])
+  const short = melody(1, [ornamented('E', '64th', { kind: 'turn' })])
+  assert.deepEqual(heard(performScore(short)), [[64, 0, 0.03125]])
+})

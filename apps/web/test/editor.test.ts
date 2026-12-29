@@ -2624,6 +2624,20 @@ test('a guitar’s note pasted on a piano’s staff leaves its string and fret b
   ])
 })
 
+test('a copied note is pasted with the small notes before it and its ornament', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marked = typedLine(typedLine(first, 'grace f slur'), 'trill')
+  const pasted = paste(select(copy(marked), eventOf(0, 1)))
+  const { grace, ornament } = eventAt(pasted.score, eventOf(0, 1))
+  assert.deepEqual(grace, {
+    pitches: [{ step: 'F', alter: 1, octave: 4 }],
+    slashed: true,
+    slurred: true,
+  })
+  assert.deepEqual(ornament, { kind: 'trill' })
+})
+
 test('a note played on a MIDI instrument is written as its letter key writes it', () => {
   const half = setBase(toggleNotes(blank()), 'half')
   const typed = type(half, 'G', 'A')
@@ -3469,6 +3483,45 @@ test('grace notes are typed by letter, each nearest the next, in the key unless 
   assert.equal(undo(several).score, note.score)
   const gone = typedLine(several, 'appoggiatura')
   assert.equal(eventAt(gone.score, eventOf(0, 0)).grace, undefined)
+})
+
+test('an ornament is typed by its name, takes a wavy line and an accidental, and goes when it is typed again', () => {
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const ornamentOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).ornament
+  const trilled = typedLine(note, 'trill')
+  assert.deepEqual(ornamentOf(trilled), { kind: 'trill' })
+  const lined = typedLine(typedLine(trilled, 'wavy'), 'ornament b')
+  assert.deepEqual(ornamentOf(lined), { kind: 'trill', alter: -1, line: true })
+  assert.deepEqual(
+    ornamentOf(typedLine(typedLine(lined, 'wavy'), 'ornament')),
+    {
+      kind: 'trill',
+    },
+  )
+  assert.deepEqual(ornamentOf(typedLine(lined, 'Inverted Mordent')), {
+    kind: 'invertedMordent',
+  })
+  assert.equal(ornamentOf(typedLine(lined, 'trill')), undefined)
+  assert.equal(undo(trilled).score, note.score)
+})
+
+test('an ornament that cannot be written says why, and changes nothing', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G'), '0')
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const rest = select(keyed(written, 'Escape'), eventOf(0, 1))
+  assert.equal(said(rest, 'turn'), 'An ornament goes on a note.')
+  const note = select(rest, eventOf(0, 0))
+  assert.equal(said(note, 'wavy'), 'A wavy line goes after a trill.')
+  assert.equal(
+    said(note, 'ornament #'),
+    'The selected notes have no ornament for a sign.',
+  )
+  assert.equal(
+    said(typedLine(note, 'turn'), 'ornament x'),
+    'A sign is “#”, “b”, or “n”.',
+  )
 })
 
 test('grace notes that cannot be written say why, and change nothing', () => {

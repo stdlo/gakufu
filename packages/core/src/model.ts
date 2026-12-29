@@ -4,7 +4,7 @@
 // Version 2 added the clef changes inside a measure and the octave lines of a
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
-// notes.
+// notes and ornaments.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -87,6 +87,30 @@ export type GraceNotes = {
 // How many small notes one note can have before it.
 export const MOST_GRACE_NOTES = 8
 
+// A sign over a note for a figure played around it. A mordent goes to the
+// note below and back, and has the stroke through its sign; an inverted
+// mordent goes to the note above. A turn starts on the note above and an
+// inverted turn on the note below.
+export const ORNAMENTS = [
+  'trill',
+  'mordent',
+  'invertedMordent',
+  'turn',
+  'invertedTurn',
+] as const
+export type OrnamentKind = (typeof ORNAMENTS)[number]
+
+export type Ornament = {
+  kind: OrnamentKind
+  // The accidental printed over the sign. It is for the note the figure
+  // goes to that is not the written one: the note below for a mordent, and
+  // the note above for every other. Without it that note is as the key has
+  // it.
+  alter?: Alter
+  // A trill's wavy line, drawn for as long as its note lasts.
+  line?: boolean
+}
+
 export type Lyric = {
   verse: number
   text: string
@@ -114,6 +138,8 @@ export type Event = {
   slurEnd?: boolean
   // Only a note or a chord has small notes before it.
   grace?: GraceNotes
+  // Only a note or a chord has an ornament, played on its top note.
+  ornament?: Ornament
   // A hold: the note or rest lasts as long as the player likes.
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.

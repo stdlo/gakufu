@@ -207,6 +207,21 @@ test('a note cut by the barline keeps the small notes before it on its first pie
   ])
 })
 
+test('a note cut by the barline keeps its ornament on its first piece', () => {
+  const at = { ...START, tick: 20160 }
+  const ornament = { kind: 'trill', line: true } as const
+  const { score } = writeEvents(emptyScore(2), at, [
+    { ...note('half'), ornament },
+  ])
+  const pieces = [0, 1].map((measure) =>
+    voiceAt(score, { ...START, measure }).events.map((event) => event.ornament),
+  )
+  assert.deepEqual(pieces, [
+    [undefined, undefined, ornament],
+    [undefined, undefined, undefined],
+  ])
+})
+
 test('writing past the last measure adds a measure with the same time', () => {
   const at = { ...START, tick: 13440 }
   const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])

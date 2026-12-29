@@ -54,6 +54,15 @@ const ORNAMENTS: Record<string, string> = {
   ornamentShortTrill: 'inverted-mordent',
 }
 
+// The accidentals over or under an ornament, by MusicXML's name for each.
+const ACCIDENTAL_MARKS: Record<string, string> = {
+  accidentalDoubleFlat: 'flat-flat',
+  accidentalFlat: 'flat',
+  accidentalNatural: 'natural',
+  accidentalSharp: 'sharp',
+  accidentalDoubleSharp: 'double-sharp',
+}
+
 // Marks on a chord or a note that the model has no place for, by the
 // MusicXML name the report knows them under.
 const DROPPED: Record<string, string> = {
@@ -81,11 +90,13 @@ const READ_ELSEWHERE = [
   'Events',
 ]
 
-// `fermata` is the `Fermata` that stands before the chord in its voice.
+// `fermata` is the `Fermata` that stands before the chord in its voice, and
+// `trill` the `Trill` of a trill's line that starts there.
 export function writeChord(
   place: ChordPlace,
   placed: Placed,
   fermata?: XmlElement,
+  trill?: XmlElement,
 ): XmlElement[] {
   const { element: chord, tick } = placed
   const { part, staff } = place
@@ -104,7 +115,7 @@ export function writeChord(
       ? []
       : [element('grace', isSlashed ? { slash: 'yes' } : {})]
   const written = writeLength(place, placed)
-  const marks = writeMarks(place, placed, fermata)
+  const marks = writeMarks(place, placed, fermata, trill)
   if (chord.name !== 'Chord') {
     const fillsMeasure = placed.value === undefined
     const rest = element('rest', fillsMeasure ? { measure: 'yes' } : {})
@@ -263,16 +274,18 @@ function writeMarks(
   place: ChordPlace,
   placed: Placed,
   fermata: XmlElement | undefined,
+  trill: XmlElement | undefined,
 ): XmlElement[] {
   const chord = placed.element
   return [
     element('notations', {}, [
       ...(fermata ? [writeFermata(place, fermata)] : []),
+      ...(trill ? [writeTrillLine(trill)] : []),
       ...childrenNamed(chord, 'Spanner')
         .filter((spanner) => spanner.attributes['type'] === 'Slur')
         .map((spanner) => writeSlur(place, placed, spanner)),
       ...childrenNamed(chord, 'Articulation').flatMap((mark) =>
-        writeArticulation(place, childText(mark, 'subtype') ?? ''),
+        writeArticulation(place, mark),
       ),
       ...droppedMarks(place, chord),
     ]),
@@ -280,12 +293,45 @@ function writeMarks(
   ]
 }
 
+// The accidentals a file has with an ornament, each over it or under it.
+function ornamentAccidentals(ornament: XmlElement): XmlElement[] {
+  return childrenNamed(ornament, 'Accidental').map((accidental) =>
+    element(
+      'accidental-mark',
+      { placement: childText(accidental, 'placement') ?? 'above' },
+      ACCIDENTAL_MARKS[childText(accidental, 'subtype') ?? ''] ?? 'other',
+    ),
+  )
+}
+
+// A trill that a file has as a line over its note, with the accidental
+// the line's own ornament has.
+function writeTrillLine(trill: XmlElement): XmlElement {
+  const ornament = child(trill, 'Ornament')
+  return element('ornaments', {}, [
+    element('trill-mark'),
+    ...(ornament ? ornamentAccidentals(ornament) : []),
+    element('wavy-line', { type: 'start' }),
+    element('wavy-line', { type: 'stop' }),
+  ])
+}
+
+// `mark` is an `Articulation`, or an `Ornament`, which MuseScore 3 wrote as
+// an `Articulation` too.
 function writeArticulation(
   { reporter, measure }: ChordPlace,
-  name: string,
+  mark: XmlElement,
 ): XmlElement[] {
+  const name = childText(mark, 'subtype') ?? ''
   const ornament = ORNAMENTS[name]
-  if (ornament) return [element(ornament)]
+  if (ornament) {
+    return [
+      element('ornaments', {}, [
+        element(ornament),
+        ...ornamentAccidentals(mark),
+      ]),
+    ]
+  }
   const words: string[] = name.match(/(?:Soft)?[A-Z][a-z]+/g) ?? []
   const marks = Object.keys(ARTICULATIONS).filter((word) =>
     words.includes(word),
@@ -310,9 +356,7 @@ function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
       if (type === 'Slur' || type === 'Tie' || !child(mark, 'next')) return []
       return droppedMark(place, type)
     }
-    if (mark.name === 'Ornament') {
-      return writeArticulation(place, childText(mark, 'subtype') ?? '')
-    }
+    if (mark.name === 'Ornament') return writeArticulation(place, mark)
     // The elements of a MuseScore file have a capital, and the settings of
     // each a small letter.
     const isElement = /^[A-Z]/.test(mark.name)
