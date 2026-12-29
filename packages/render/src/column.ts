@@ -29,7 +29,8 @@ export type { Look, System }
 // How long one turn of laying out in the page's idle time goes on starting
 // lines, in milliseconds: short enough to fit between two frames. It ends
 // with the line it is on, and only where the new lines meet those from
-// before, which in a score of 1,000 measures took a turn to 14 ms at most.
+// before, so a turn can take longer: in a score of 1,000 measures the
+// longest took twice as long.
 const TURN_MS = 8
 // How many systems before the first one near the screen, and after the
 // last, keep their drawing: enough that scrolling a little way back and
