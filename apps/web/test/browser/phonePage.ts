@@ -90,6 +90,9 @@ export async function notehead(page: Page, index: number) {
 
 export type Point = { x: number; y: number }
 
+// The seconds between two frames of a screen that draws sixty a second.
+const FRAME = 1 / 60
+
 // Draws a finger, or each of two, from one place to another, as a touch
 // screen reports it. The second comes down after the first.
 export async function swipe(
@@ -97,10 +100,16 @@ export async function swipe(
   ...fingers: { from: Point; to: Point }[]
 ): Promise<void> {
   const session = await page.context().newCDPSession(page)
+  // Each report is stamped a frame after the one before. How far a lifted
+  // finger throws what it moved follows from how fast it went, and without
+  // a stamp that is how fast the machine happened to send the reports.
+  const down = Date.now() / 1000
+  let reports = 0
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: Point[]) =>
     session.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: at.map((point, id) => ({ ...point, id })),
+      timestamp: down + FRAME * reports++,
     })
   const starts = fingers.map(({ from }) => from)
   for (const [index] of fingers.entries()) {
