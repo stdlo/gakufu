@@ -98,6 +98,13 @@
     text-transform: uppercase;
   }
 
+  /* A word on a key under the score grows with the browser's letters only
+     as far as a row of such keys still fits a phone, as in every look. */
+  [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),
+  [data-look='label'] .bar.under .tool:has(> span) > span {
+    font-size: min(var(--text-label), 3.75vw);
+  }
+
   /* On the bars and in the library's top row the words stand close, so they
      are not spaced out. */
   [data-look='label']

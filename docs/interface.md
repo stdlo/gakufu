@@ -75,6 +75,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Scrolling
 
 - A box scrolls one way, and only when it holds more than fits: a row of tools sideways, and the score, a panel, and what opens over the page up and down. The page itself never scrolls sideways, and in the editor not at all.
+- Letters set larger in the browser make a control higher, and wider only where its row has the room. On a phone the top bar's buttons share its width, none narrower than a finger, and a word on a key under the score or on the speed's button grows no further than its row still fits, by a size capped in `vw`: at twice the size nothing slides sideways that does not at the usual one.
 - At its end a box keeps the swipe (`overscroll-behavior`), so nothing behind it moves, and the page behind what is open over it stays put.
 - On a phone what is all in sight, as the row of modes is, does not slide what is beside it.
 

@@ -125,8 +125,9 @@
 /* What names this copy of the app, as a record's round label does. Each
    look draws it its own way, or not at all. It is small, with the name and
    the build on it, but where a wide window has room for all of its print. */
+/* It is as wide as its print needs, where the browser sets letters larger. */
 .sticker {
-  --sticker: 92px;
+  --sticker: max(92px, 6rem);
   --sticker-most: 148px;
   position: relative;
   flex: none;

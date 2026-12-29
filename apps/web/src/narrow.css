@@ -22,7 +22,7 @@
 
   .bar.top > .speed-opener {
     display: inline-flex;
-    width: var(--control);
+    flex-basis: var(--control);
     padding: 0;
   }
 
@@ -321,10 +321,41 @@
   }
 }
 
+/* Letters set larger in the browser make a phone's button higher, and wider
+   only as far as the bar has room: its buttons share the width, none
+   narrower than a finger, and the bar never slides. */
+@media screen and (pointer: coarse) and (max-width: 520px) {
+  .bar.top > * {
+    flex-shrink: 1;
+  }
+
+  /* A button that stands in a box of its own gives way with the box. */
+  .bar.top > :is(.fingering, .commands) {
+    display: flex;
+    min-width: 44px;
+  }
+
+  /* The switch gives way as its two halves do, each to a finger's width. */
+  .bar.top > .segmented {
+    min-width: 88px;
+  }
+
+  .bar.top :is(.tool, .segmented > button) {
+    min-width: 44px;
+  }
+
+  /* The speed's figures grow with the letters no further than its share of
+     the bar has room for. */
+  .bar.top > .speed-opener {
+    font-size: min(1em, 4.4vw);
+  }
+}
+
 /* The whole switch leaves no space between the tools here, so it shows the
    half that is not on, whose name for a screen reader says which is. */
 @media screen and (pointer: coarse) and (max-width: 381px) {
   .bar.top > .segmented {
+    min-width: 44px;
     border: none;
   }
 

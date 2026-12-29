@@ -2050,6 +2050,55 @@ for (const [width, height] of [
   })
 }
 
+for (const width of [390, 320]) {
+  test(`at twice the browser’s text size nothing slides sideways on a phone ${width} wide, in any look or mode, and every button is still a finger wide`, async () => {
+    for (const look of ['label', 'plain', 'treatise', 'riso']) {
+      const context = await browser.newContext({
+        viewport: { width, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const page = await context.newPage()
+      await page.addInitScript(
+        (chosen) => localStorage.setItem('gakufu.settings', chosen),
+        JSON.stringify({ look }),
+      )
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.goto(server.resolvedUrls?.local[0] ?? '')
+      await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+      // The setting is the browser's own, and what it gives the page is
+      // letters of twice the size at its root, which a phone has at 87.5%.
+      await page.addStyleTag({
+        content: ':root:root { font-size: 175% !important }',
+      })
+      const isWhole = (popover: string) =>
+        page
+          .locator(`${popover} .popover-body`)
+          .evaluate((body) => body.scrollWidth <= body.clientWidth)
+      await press(page, 'Options')
+      assert.equal(await isWhole('#options'), true, `Options in ${look}`)
+      await assertUsable(page, `Options in ${look}`)
+      await press(page, 'Close')
+      await openSample(page, 'Ode to Joy')
+      await assertUsable(page, `View in ${look}`)
+      await press(page, 'This score')
+      assert.equal(await isWhole('#this-score'), true, `This score in ${look}`)
+      await assertUsable(page, `This score in ${look}`)
+      await press(page, 'Close', 'Edit')
+      for (const mode of [
+        ...['Normal', 'Notes', 'Fingers'],
+        ...['Lyrics', 'Chords', 'Measures'],
+      ]) {
+        await toMode(page, mode)
+        await assertUsable(page, `${mode} in ${look}`)
+      }
+      assert.deepEqual(errors, [], look)
+      await context.close()
+    }
+  })
+}
+
 // How high the score's room is, and the piano's black and white keys.
 function roomInNotes(page: Page) {
   return page.evaluate(() => {

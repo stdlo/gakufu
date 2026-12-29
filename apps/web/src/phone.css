@@ -92,8 +92,11 @@
     font-size: 16px;
   }
 
+  /* A row of keys is as wide as the screen and no wider, whatever the size
+     of the letters. */
   .bar.under {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     padding: var(--space-2);
     border-top: 1px solid var(--edge);
@@ -132,15 +135,22 @@
     background: var(--paper);
   }
 
-  /* A word on one, such as Shorter, is wider than a sign. */
+  /* A word on one, such as Shorter, is wider than a sign. Where the browser
+     sets letters larger it grows with them as far as a row of such keys
+     still fits a narrow screen, and no further. */
   .bar.under .tool > span {
-    font-size: var(--text-small);
+    font-size: min(var(--text-small), 3.75vw);
+  }
+
+  /* So does the word on a key that opens a menu, which is set larger. */
+  .bar.under .tool[popovertarget] {
+    font-size: min(1rem, 4.4vw);
   }
 
   /* A key with words has them on one line, and is no narrower than they
-     are, nor than a finger. */
+     are while its row has the room, nor ever than a finger. */
   .bar.under .tool:has(> span) {
-    flex: 1 0 max-content;
+    flex: 1 1 max-content;
     min-width: 44px;
     max-width: none;
     white-space: nowrap;
