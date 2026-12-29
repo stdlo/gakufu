@@ -2144,6 +2144,26 @@ test('where the browser neither shares nor copies, the link is there to be copie
   assert.deepEqual(errors, [])
 })
 
+test('when a score from a link cannot be drawn, it is not said to be saved', async () => {
+  const { page } = await openLink(linkTo(odeToJoy()))
+  await page.locator('.systems svg').first().waitFor()
+  // The browser itself fails while the command list is drawn.
+  await page.evaluate(() => {
+    const { toLowerCase } = String.prototype
+    String.prototype.toLowerCase = function () {
+      if (this.includes('fail here')) throw new Error('This was meant to fail')
+      return toLowerCase.call(this)
+    }
+  })
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('fail here')
+  const said = page.getByRole('alert')
+  await said.getByText('The link still has it.').waitFor()
+  assert.equal(await said.getByText('is saved').count(), 0)
+  await said.getByRole('button', { name: 'Reload the page' }).click()
+  await page.getByRole('region', { name: 'From a link' }).waitFor()
+})
+
 test('a score exported as MIDI, from the library or the editor, opens again as a score', async () => {
   const { page, errors } = await openApp()
   const [fromLibrary] = await Promise.all([
