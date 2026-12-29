@@ -20,13 +20,12 @@ import {
   type Shape,
   type System,
 } from './columnLine.ts'
+import { NEAR, PagePlace, topIn, type Place } from './columnPlace.ts'
 import { Measures, sameInputs } from './measures.ts'
 import { drawSystem } from './system.ts'
 
 export type { Look, System }
 
-// How far past the screen systems are laid out and drawn, in CSS pixels.
-const NEAR = 600
 // How long one turn of laying out in the page's idle time goes on starting
 // lines, in milliseconds: short enough to fit between two frames. It ends
 // with the line it is on, and only where the new lines meet those from
@@ -51,30 +50,11 @@ function whenIdle(run: (milliseconds: number) => void): () => void {
   return () => clearTimeout(timer)
 }
 
-// A line of the column as the page is held by it: its first measure, and
-// how far down the column it starts, in CSS pixels.
-type Held = { measure: number; top: number }
-
-// Where the page is over the column: how far down it the screen starts
-// and, with the margin systems are drawn in, ends, and the line the page
-// is held by.
-type Place = { edge: number; reach: number; held: Held | undefined }
-
-// How far down some systems the one with a measure starts, in CSS pixels,
-// or undefined where none has it.
-function topIn(systems: System[], measure: number): number | undefined {
-  let top = 0
-  for (const system of systems) {
-    if (holds(system, measure)) return top
-    top += system.height
-  }
-  return undefined
-}
-
 export class Column {
   private readonly root: HTMLElement
   private readonly scroller: HTMLElement
   private readonly onPlaced: () => void
+  private readonly page: PagePlace
   private measures: Measures | undefined
   // The lines laid out so far, from the first measure on. Those of a long
   // score may not reach its end yet.
@@ -86,8 +66,6 @@ export class Column {
   private readonly observer: IntersectionObserver
   // Calls off the turn of laying out that waits for the page to be idle.
   private cancelTurn: (() => void) | undefined
-  // The part of a pixel the page has still to be scrolled by.
-  private owed = 0
   private isTelling = false
 
   // `scroller` is the element the score scrolls in. `onPlaced` is called
@@ -98,6 +76,7 @@ export class Column {
     this.root = root
     this.scroller = scroller
     this.onPlaced = onPlaced
+    this.page = new PagePlace(root, scroller, () => this.systems)
     // The column keeps the page in its place when lines over the screen
     // change. A browser that does so too would move it twice.
     scroller.style.overflowAnchor = 'none'
@@ -146,27 +125,6 @@ export class Column {
     return systemFor(measures, line, this.shape, old, element)
   }
 
-  // How far down the systems the screen starts and ends.
-  private screen(): { top: number; bottom: number } {
-    const screen = this.scroller.getBoundingClientRect()
-    const top = this.root.getBoundingClientRect().top
-    return { top: screen.top - top, bottom: screen.bottom - top }
-  }
-
-  // Says of each system the observer has not told of yet whether it is
-  // near the screen, from the heights of the systems over it. A line that
-  // was broken anew on the screen would else be blank in the frame the
-  // observer waits for.
-  private findNear(): void {
-    if (this.systems.every(({ near }) => near !== undefined)) return
-    const { top, bottom } = this.screen()
-    let y = 0
-    for (const system of this.systems) {
-      system.near ??= y + system.height > top - NEAR && y < bottom + NEAR
-      y += system.height
-    }
-  }
-
   // Shows a score at a width in CSS pixels. The lines near the screen are
   // laid out at once. Of the others, those whose measures an edit left
   // alone are kept, which after an edit to a few notes is every line. A
@@ -200,7 +158,7 @@ export class Column {
     // made they do, however far down they reach: narrower lines put it
     // further down the page than it was.
     const endsShort = (): boolean => {
-      place ??= this.place()
+      place ??= this.page.read()
       const { held, reach } = place
       if (!held) return height < reach
       heldTop ??= topIn(made, held.measure)
@@ -243,8 +201,8 @@ export class Column {
       first += count
     }
     if (this.movesLines(made)) {
-      this.keepPlace(() => this.replace(0, old.length, made))
-      this.findNear()
+      this.page.keep(() => this.replace(0, old.length, made))
+      this.page.findNear()
     } else {
       this.replace(0, old.length, made)
     }
@@ -320,8 +278,8 @@ export class Column {
     const isAdding = from === old.length
     if (isAdding) this.replace(from, at, made)
     let changed =
-      !isAdding && this.keepPlace(() => this.replace(from, at, made))
-    if (!isAdding) this.findNear()
+      !isAdding && this.page.keep(() => this.replace(from, at, made))
+    if (!isAdding) this.page.findNear()
     for (const system of made) {
       if (system.near && this.draw(system)) changed = true
     }
@@ -363,62 +321,6 @@ export class Column {
       if (element === next) next = element.nextSibling
       else this.root.insertBefore(element, next)
     }
-  }
-
-  // The first line that starts at or under a height down the page, or
-  // where there is none the last line, as its first measure and how far
-  // down the page it starts, in CSS pixels.
-  private lineFrom(y: number): Held | undefined {
-    let top = 0
-    let last: Held | undefined
-    for (const system of this.systems) {
-      last = { measure: startOf(system), top }
-      if (top >= y) break
-      top += system.height
-    }
-    return last
-  }
-
-  // How far down the page the line with a measure starts, in CSS pixels.
-  private topOf(measure: number): number {
-    let top = 0
-    for (const system of this.systems) {
-      if (endOf(system) > measure) break
-      top += system.height
-    }
-    return top
-  }
-
-  // Where the page is: how far down the systems the screen ends, with the
-  // margin they are drawn in, and the line it is held by, which is the
-  // first that is whole on the screen.
-  private place(): Place {
-    const { top, bottom } = this.screen()
-    return { edge: top, reach: bottom + NEAR, held: this.lineFrom(top) }
-  }
-
-  // Makes a change to the lines that may be over the screen, and scrolls
-  // by as much as it moved the first line that is whole on the screen, so
-  // the page stays where it is under the reader. A line cut off by the top
-  // of the screen may change its height, and then it is its top that
-  // moves. Says whether the page was moved.
-  private keepPlace(change: () => void): boolean {
-    const { edge, held } = this.place()
-    // Where a change leaves the page shorter than it is scrolled, the
-    // browser pulls it back at once, so the place to scroll from is the
-    // one before the change.
-    const from = this.scroller.scrollTop
-    change()
-    // With the first system's top on the screen, nothing is over it.
-    if (!held || edge <= 0) return false
-    const moved = this.topOf(held.measure) - held.top
-    // A scroll position may be kept in whole pixels only, and setting one
-    // can end a scroll that is still gliding, so none is set for nothing.
-    this.owed += moved
-    const whole = Math.round(this.owed)
-    if (whole !== 0) this.scroller.scrollTop = from + whole
-    this.owed -= whole
-    return moved !== 0
   }
 
   // The first system that is still to be checked, as its place among the
