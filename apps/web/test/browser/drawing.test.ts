@@ -93,8 +93,20 @@ function expectedStaves(name: string): ExpectedMeasure[][] {
   return staves
 }
 
+// Each file's drawing, kept for every test of that file: a file is drawn
+// once, however many things are looked for in its drawing.
+const drawings = new Map<string, Promise<DrawnSystem[]>>()
+
+function drawingOf(path: string): Promise<DrawnSystem[]> {
+  const known = drawings.get(path)
+  if (known) return known
+  const drawing = draw(path)
+  drawings.set(path, drawing)
+  return drawing
+}
+
 // Opens a file in the app and reads every system of it off the page.
-async function drawingOf(path: string): Promise<DrawnSystem[]> {
+async function draw(path: string): Promise<DrawnSystem[]> {
   const context = await newContext()
   const page = await context.newPage()
   await page.goto(address)
