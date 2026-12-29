@@ -546,6 +546,75 @@ test('with a place chosen, a note typed is kept by a reload though another tab i
   await assertListed(desk)
 })
 
+test('a list keeps its scores when another device deletes one: it is out of the list until it is put back there, and what a score is read in the list as stays until it is closed', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(desk, title)
+    await desk.keyboard.press('n')
+    await desk.keyboard.press('c')
+    await toLibrary(desk)
+    await kept(desk, title)
+  }
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+  await kept(phone, 'Bourrée')
+
+  await desk.getByLabel('Name of a new list').fill('Evening')
+  await desk.getByRole('button', { name: 'Make', exact: true }).click()
+  for (const title of ['Aria', 'Bourrée']) {
+    await desk.getByRole('button', { name: `Add ${title}` }).click()
+  }
+  const inList = (title: string) =>
+    desk.getByRole('button', { name: `Move ${title}`, exact: true })
+  const syncDesk = () =>
+    desk.evaluate(() => window.dispatchEvent(new Event('online')))
+  // Deletes Aria on the phone, and waits until the place has been told.
+  const deleteAria = async () => {
+    const { rev = 0 } = await stored(phone, 'Aria')
+    await deleteScore(phone, 'Aria')
+    await until(async () => (await stored(phone, 'Aria')).rev === rev + 1)
+  }
+
+  // Its page shows what comes and goes while it is open.
+  await inList('Bourrée').waitFor()
+  await deleteAria()
+  await syncDesk()
+  await inList('Aria').waitFor({ state: 'detached' })
+  await inList('Bourrée').waitFor()
+  await phone.getByRole('button', { name: 'Undo' }).click()
+  await kept(phone, 'Aria')
+  await syncDesk()
+  await inList('Aria').waitFor()
+  assert.deepEqual(await desk.locator('ol.rows .title').allTextContents(), [
+    'Aria',
+    'Bourrée',
+  ])
+
+  // Read in the list, a score is held open as one opened by itself is.
+  await desk.getByRole('button', { name: 'Read', exact: true }).click()
+  await desk.locator('.list-bar').getByText('1 of 2').waitFor()
+  await desk.locator('.systems svg').first().waitFor()
+  await deleteAria()
+  const second = await desk.context().newPage()
+  await second.goto(address)
+  await second.getByText('Kept at the place.').waitFor()
+  await second.getByRole('link', { name: /^Aria/ }).waitFor()
+  await second.close()
+
+  await toLibrary(desk)
+  await desk
+    .getByRole('region', { name: 'Deleted' })
+    .getByText('Deleted “Aria”.')
+    .waitFor()
+  await desk
+    .getByRole('link', { name: /^Evening/ })
+    .getByText('1 score')
+    .waitFor()
+  await assertListed(desk)
+})
+
 test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
   const desk = await device()
   await startKeeping(desk)

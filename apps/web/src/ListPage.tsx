@@ -9,6 +9,7 @@ import {
   withScoreAt,
   type ScoreList,
 } from './lists.ts'
+import { onSynced } from './place.ts'
 
 // A list's own page: its name, its scores in their order, each opened in the
 // list from here, moved by its handle, or taken out, and under them the rest
@@ -35,6 +36,10 @@ export function ListPage(props: { id: string }) {
       })
       .catch(refuse)
   }, [id])
+
+  // What syncing with a place brought or took away is shown as it comes.
+  // The list itself is this browser's alone.
+  useEffect(() => onSynced(() => void listScores().then(setLibrary)), [])
 
   useEffect(() => {
     if (!moved.current) return
