@@ -1,7 +1,13 @@
 // The library: every score, kept in the browser's IndexedDB, and for a
 // score recognized from pages, those pages.
 
-import type { ImportReport, Score } from '@gakufu/core'
+import {
+  fromOlderVersion,
+  SCHEMA_VERSION,
+  type ImportReport,
+  type Score,
+  type VersionedScore,
+} from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
 import { withUnsureOfPages } from './pages.ts'
@@ -47,6 +53,7 @@ const CHECKED = 'checked'
 function markUnsureOfPages(
   database: IDBDatabase,
   upgrade: IDBTransaction,
+  then: () => void,
 ): void {
   const scores = upgrade.objectStore('scores')
   const checked = upgrade.objectStore(CHECKED)
@@ -56,6 +63,7 @@ function markUnsureOfPages(
     const cursor = sources.result
     if (!cursor) {
       database.deleteObjectStore(CHECKED)
+      then()
       return
     }
     const { id, layout }: Source = cursor.value
@@ -79,11 +87,27 @@ function markUnsureOfPages(
   }
 }
 
+// Rewrites every stored score that an older Gakufu made as this one holds
+// it, so that a score read from the library is always of this version.
+function bringScoresUp(upgrade: IDBTransaction): void {
+  const scores = upgrade.objectStore('scores').openCursor()
+  scores.onsuccess = () => {
+    const cursor = scores.result
+    if (!cursor) return
+    const stored: Omit<Stored, 'score'> & { score: VersionedScore } =
+      cursor.value
+    if (stored.score.schemaVersion < SCHEMA_VERSION) {
+      cursor.update({ ...stored, score: fromOlderVersion(stored.score) })
+    }
+    cursor.continue()
+  }
+}
+
 let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('gakufu', 3)
+    const request = indexedDB.open('gakufu', 4)
     request.onupgradeneeded = () => {
       const names = request.result.objectStoreNames
       for (const name of STORES) {
@@ -91,9 +115,12 @@ function open(): Promise<IDBDatabase> {
           request.result.createObjectStore(name, { keyPath: 'id' })
         }
       }
-      if (names.contains(CHECKED) && request.transaction) {
-        markUnsureOfPages(request.result, request.transaction)
-      }
+      const upgrade = request.transaction
+      if (!upgrade) return
+      // One after the other, since both rewrite the stored scores.
+      if (names.contains(CHECKED)) {
+        markUnsureOfPages(request.result, upgrade, () => bringScoresUp(upgrade))
+      } else bringScoresUp(upgrade)
     }
     request.onsuccess = () => {
       // Another tab with a newer Gakufu may need to upgrade the

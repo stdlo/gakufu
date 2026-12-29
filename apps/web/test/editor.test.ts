@@ -20,7 +20,9 @@ import {
   setTime,
   staffLine,
   staffMeasureAt,
+  sungPlaces,
   unsureOfTakes,
+  versesText,
   voiceAt,
   writeEvents,
   type Event,
@@ -1585,6 +1587,16 @@ test('the verses typed as text are shown on the notes before they are kept, and 
   assert.equal(wordsIn(kept.score, 2), 'Sing to God')
   assert.equal(wordsIn(undo(kept).score), '. . .')
   assert.equal(wordsIn(undo(kept).score, 2), '. . .')
+})
+
+test('a held syllable is held as long once it is copied and pasted, and once it is transposed', () => {
+  const textOf = ({ score }: Editor) =>
+    versesText(score, sungPlaces(score, eventOf(0, 0)))
+  const held = toNormal(keepVerseText(versesTyped('oh__')))
+  const copied = copy(select(select(held, eventOf(0, 0)), eventOf(0, 2), true))
+  const pasted = paste(select(copied, eventOf(1, 0)))
+  assert.equal(textOf(pasted), 'oh__ oh__')
+  assert.equal(textOf(transpose(pasted, 2)), 'oh__ oh__')
 })
 
 test('the verses’ text left by Escape, or kept as it was opened, changes nothing', () => {

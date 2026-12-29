@@ -2553,6 +2553,19 @@ test('two verses pasted as text are split and held along the slurs by a button e
   assert.deepEqual(errors, [])
 })
 
+test('a syllable held in the verses’ text under no slur has its line drawn, and is held when the text is opened again', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('Oh my love_ is')
+  await page.keyboard.press('Control+Enter')
+  assert.equal(await page.locator('.systems .vf-extender').count(), 1)
+  assert.equal(await page.locator('.systems .vf-slur').count(), 1)
+  await page.keyboard.press('Shift+Enter')
+  assert.equal(await versesBox(page).inputValue(), 'Oh my love_ is')
+  assert.deepEqual(errors, [])
+})
+
 test('a mistake in the middle of a verse is mended in its text, where the caret’s note is the selected one, and Escape leaves the words as they were', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
@@ -7481,6 +7494,49 @@ test('while the words are typed as text the list stands clear of them, Enter the
       .allTextContents(),
     ['one', 'two'],
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a library stored before syllables said how long they are held has each held along its slur when it is next opened', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const tune = tuneToSing()
+  const [part] = tune.parts
+  const [staff] = part?.staves ?? []
+  const [first, ...others] = staff?.measures ?? []
+  const [start, slurred, last] = first?.voices[0]?.events ?? []
+  assert.ok(part && first && start && slurred && last)
+  const sung = { ...slurred, lyrics: [{ verse: 1, text: 'oh' }] }
+  const measures = [{ ...first, voices: [{ events: [start, sung, last] }] }]
+  const stored = {
+    ...tune,
+    schemaVersion: 2,
+    parts: [{ ...part, staves: [{ measures: [...measures, ...others] }] }],
+  }
+  await page.addInitScript((score) => {
+    const request = indexedDB.open('gakufu', 3)
+    request.onupgradeneeded = () => {
+      for (const name of ['scores', 'sources', 'reports']) {
+        request.result.createObjectStore(name, { keyPath: 'id' })
+      }
+      const { id, title } = score
+      request.transaction
+        ?.objectStore('scores')
+        .put({ id, title, updated: 1, score })
+    }
+    request.onsuccess = () => request.result.close()
+  }, stored)
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: /Sung/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.locator('.systems .vf-extender').count(), 1)
+  const kept = await savedScore(page, 'Sung')
+  assert.equal(kept.schemaVersion, 3)
+  assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
+    { verse: 1, text: 'oh', heldOver: 1 },
+  ])
   assert.deepEqual(errors, [])
 })
 

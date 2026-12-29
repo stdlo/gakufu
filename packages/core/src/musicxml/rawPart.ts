@@ -89,9 +89,18 @@ export type RawSlur = {
   measure: number
 }
 
+// A syllable the file says is held, from the note it is sung on. `to` is the
+// note the file ends its line on, and undefined where it names none.
+export type RawHold = {
+  from: RawEvent
+  verse: number
+  to: RawEvent | undefined
+}
+
 export type RawPart = {
   measures: RawMeasure[]
   slurs: RawSlur[]
+  holds: RawHold[]
   // Whether the file is from a program that stops an octave line before the
   // last note under it and not after it.
   octaveLinesStopEarly: boolean
@@ -110,6 +119,9 @@ export type PartReader = RawPart & {
   transposition: Interval
   ticksPerDivision: number
   openSlurs: Map<string, RawSlur>
+  // The held syllable of each voice and verse that no line's end or later
+  // syllable has followed yet.
+  openHolds: Map<string, RawHold>
   ending: number[] | undefined
 }
 

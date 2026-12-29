@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  eventAt,
   holdAlongSlurs,
   layVerses,
   newScore,
@@ -163,15 +164,31 @@ test('words past the last note are left out', () => {
   assert.equal(wordsOn(laid(short, 'one two three four five')), 'one two three')
 })
 
-test('a verse is read back as it was typed: held along a slur, passed where no slur joins the notes', () => {
-  const text = 'A-ma-zing_ grace how * sweet\n\n’Twas grace that_ taught my'
+test('a verse is read back as it was typed, a syllable held under a slur or under none', () => {
+  const text = 'A-ma-zing_ grace_ * sweet\n\n’Twas grace that_ taught my'
   const score = laid(GRACE, text)
   assert.equal(versesText(score, sungPlaces(score, VOICE)), text)
-  // Measure 2 has no slur, so nothing is held along it.
-  assert.equal(
-    versesText(laid(GRACE, 'A-ma-zing_ grace_ how'), sungPlaces(GRACE, VOICE)),
-    'A-ma-zing_ grace * how',
-  )
+})
+
+test('a held syllable says how many notes it is held over, and the notes are left as they were', () => {
+  const score = laid(GRACE, 'A-ma-zing_ grace_ * sweet')
+  assert.deepEqual(eventAt(score, at(1, 1)).lyrics, [
+    { verse: 1, text: 'zing', heldOver: 1 },
+  ])
+  assert.deepEqual(eventAt(score, at(2, 0)).lyrics, [
+    { verse: 1, text: 'grace', heldOver: 1 },
+  ])
+  assert.deepEqual(laid(score, ''), GRACE)
+})
+
+test('a syllable typed over a held one is held as long', () => {
+  const score = setLyric(laid(GRACE, 'A-ma-zing_ grace'), at(1, 1), 1, 'zang')
+  assert.equal(versesText(score, sungPlaces(score, VOICE)), 'A-ma-zang_ grace')
+})
+
+test('a held syllable is cut short by a word typed on a note it was held over', () => {
+  const score = setLyric(laid(GRACE, 'Oh___ my'), at(1, 1), 1, 'dear')
+  assert.equal(versesText(score, sungPlaces(score, VOICE)), 'Oh_ dear * my')
 })
 
 test('a verse with no words before one that has some is read as a star', () => {
@@ -211,6 +228,21 @@ test('a text for some of the notes changes only those', () => {
   )
 })
 
+test('a text for some of the notes holds on the syllable before them, or ends its hold', () => {
+  const whole = laid(GRACE, 'A-ma-zing_ grace how')
+  const some = sungPlaces(whole, VOICE, { from: at(1, 2), to: at(2, 1) })
+  const textOf = (score: Score) => versesText(score, sungPlaces(score, VOICE))
+  assert.equal(versesText(whole, some), '_ grace how')
+  assert.equal(
+    textOf(layVerses(whole, some, readVerses('_ _ so'))),
+    'A-ma-zing__ so',
+  )
+  assert.equal(
+    textOf(layVerses(whole, some, readVerses('love is so'))),
+    'A-ma-zing love is so',
+  )
+})
+
 test('the rests of a lead sheet that have words are places, and the others are not', () => {
   const sheet = setLyric(
     setLyric(tune('r/q r/q r/q | r/h r/q'), at(0, 0), 1, 'Amazing'),
@@ -235,6 +267,24 @@ test('a verse moves one note later from a note on, and back', () => {
   const back = shiftVerse(later, at(2, 0), 1, -1)
   assert.ok(back)
   assert.equal(wordsOn(back), wordsOn(score))
+})
+
+test('a held syllable is held as long after its verse moves a note later or earlier, and a note longer or shorter when the move starts on a note it is held over', () => {
+  const textOf = (score: Score | undefined) =>
+    score && versesText(score, sungPlaces(score, VOICE))
+  const score = laid(GRACE, 'A-ma-zing_ grace')
+  const later = shiftVerse(score, at(1, 1), 1, 1)
+  assert.equal(textOf(later), 'A-ma- * zing_ grace')
+  assert.equal(
+    textOf(later && shiftVerse(later, at(1, 2), 1, -1)),
+    textOf(score),
+  )
+  const longer = shiftVerse(score, at(1, 2), 1, 1)
+  assert.equal(textOf(longer), 'A-ma-zing__ grace')
+  assert.equal(
+    textOf(longer && shiftVerse(longer, at(2, 0), 1, -1)),
+    textOf(score),
+  )
 })
 
 test('a verse is not moved off the last note, nor onto a word', () => {

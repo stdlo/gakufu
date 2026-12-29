@@ -31,6 +31,7 @@ import {
 } from './model.ts'
 import { dropUnknownFields } from './knownFields.ts'
 import { areOctaveLines } from './octaveLines.ts'
+import { fromOlderVersion } from './olderScores.ts'
 import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
 import {
@@ -52,9 +53,9 @@ export const LARGEST_SCORE_FILE = 20 * 1024 * 1024
 const FORMAT = 'gakufu'
 
 // The oldest version of a file that is opened. Each version since has only
-// added to what a score can hold, so an older file is a score as it stands.
-// A version that changes what an older file means gets a function here
-// that rewrites the older score, run before the score is checked.
+// added to what a score can hold, so an older file passes the same check.
+// Where a version changed what an older score means, `fromOlderVersion`
+// rewrites the score once it is checked.
 const OLDEST_VERSION = 1
 
 // A file says the version it was written in, whatever version the score
@@ -230,7 +231,9 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
             isObject(lyric) &&
             isWithin(lyric.verse, 1, MOST.verse) &&
             isText(lyric.text, LONGEST_TEXT.lyric) &&
-            isOptional(lyric.hyphenAfter, 'boolean'),
+            isOptional(lyric.hyphenAfter, 'boolean') &&
+            (lyric.heldOver === undefined ||
+              isWithin(lyric.heldOver, 1, MOST.eventsInScore)),
         ))) &&
     isOptional(value.slurStart, 'boolean') &&
     isOptional(value.slurEnd, 'boolean') &&
@@ -464,11 +467,11 @@ export function scoreFromFile(text: string, id: string): Score {
     throw new ScoreFileError('This Gakufu file is damaged.')
   }
   dropUnknownFields(score)
-  const { title, composer } = score
+  const current = fromOlderVersion(score)
+  const { title, composer } = current
   return {
-    ...score,
+    ...current,
     id,
-    schemaVersion: SCHEMA_VERSION,
     title: plain(title),
     ...(composer !== undefined && { composer: plain(composer) }),
   }

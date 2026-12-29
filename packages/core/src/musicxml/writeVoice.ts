@@ -14,6 +14,7 @@ import {
   type Voice,
 } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
+import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
 import { element, type XmlElement } from './xml.ts'
@@ -25,13 +26,24 @@ export type VoiceLine = {
   tied: number[]
   // The verses whose last syllable has a hyphen after it.
   hyphenated: Set<number>
+  // The verses whose last syllable is held, each with how many more notes
+  // it is held over.
+  held: Map<number, number>
+  // The last event written, which says whether the next starts a sound.
+  before: Event | undefined
   // The pedal lifts where the last event written ends. What comes next
   // says how: a retake where the next event takes it again, or a stop.
   pedalLifts: boolean
 }
 
 export function newVoiceLine(): VoiceLine {
-  return { tied: [], hyphenated: new Set(), pedalLifts: false }
+  return {
+    tied: [],
+    hyphenated: new Set(),
+    held: new Map(),
+    before: undefined,
+    pedalLifts: false,
+  }
 }
 
 // The numbers the file knows a voice and its staff by, and what decides
@@ -258,21 +270,50 @@ function technical(note: Note, place: VoicePlace): XmlElement[] {
   return marks.length > 0 ? [element('technical', {}, marks)] : []
 }
 
+// The ends of the lines after held syllables that end at an event: each on
+// the last note its syllable is held over. A line that the verse's next
+// syllable cuts short has no end written, and is read as ending there.
+function heldEnds(event: Event, line: VoiceLine): XmlElement[] {
+  const isSung = isSungAt(line.before, event)
+  line.before = event
+  if (!isSung) return []
+  const ends: XmlElement[] = []
+  for (const [verse, left] of line.held) {
+    if (event.lyrics?.some((lyric) => lyric.verse === verse)) continue
+    line.held.set(verse, left - 1)
+    if (left > 1) continue
+    line.held.delete(verse)
+    ends.push(
+      element('lyric', { number: String(verse) }, [
+        element('extend', { type: 'stop' }),
+      ]),
+    )
+  }
+  return ends
+}
+
 function writeLyrics(event: Event, line: VoiceLine): XmlElement[] {
-  return (event.lyrics ?? []).map(({ verse, text, hyphenAfter }) => {
-    const goesOnFromBefore = line.hyphenated.has(verse)
-    let syllabic = goesOnFromBefore ? 'end' : 'single'
-    if (hyphenAfter) {
-      syllabic = goesOnFromBefore ? 'middle' : 'begin'
-      line.hyphenated.add(verse)
-    } else {
-      line.hyphenated.delete(verse)
-    }
-    return element('lyric', { number: String(verse) }, [
-      element('syllabic', {}, syllabic),
-      element('text', {}, text),
-    ])
-  })
+  const ends = heldEnds(event, line)
+  const sung = (event.lyrics ?? []).map(
+    ({ verse, text, hyphenAfter, heldOver }) => {
+      const goesOnFromBefore = line.hyphenated.has(verse)
+      let syllabic = goesOnFromBefore ? 'end' : 'single'
+      if (hyphenAfter) {
+        syllabic = goesOnFromBefore ? 'middle' : 'begin'
+        line.hyphenated.add(verse)
+      } else {
+        line.hyphenated.delete(verse)
+      }
+      if (heldOver) line.held.set(verse, heldOver)
+      else line.held.delete(verse)
+      return element('lyric', { number: String(verse) }, [
+        element('syllabic', {}, syllabic),
+        element('text', {}, text),
+        ...(heldOver ? [element('extend', { type: 'start' })] : []),
+      ])
+    },
+  )
+  return [...ends, ...sung]
 }
 
 type TupletMark = 'start' | 'stop'

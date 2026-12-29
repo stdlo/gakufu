@@ -34,6 +34,7 @@ import {
 } from './system.ts'
 import { measuresOf, staffSlots } from './staff.ts'
 import { hasWords, ROW_LENGTHS, withWordsInRows } from './fitWords.ts'
+import { heldLinesKey } from './lyrics.ts'
 
 // How the score is drawn, as the owner has set it.
 export type Look = {
@@ -327,7 +328,7 @@ export class ScoreView {
         width,
         scale,
         number,
-        plan.heldVerses.flat().join('|'),
+        heldLinesKey(plan.held.flat(2)),
         look.octaveMarks,
         line.first,
         line.count,

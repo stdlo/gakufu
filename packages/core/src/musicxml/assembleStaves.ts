@@ -15,6 +15,7 @@ import {
   type StaffMeasure,
   type TimeSignature,
 } from '../model.ts'
+import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { endClef, setClefChanges } from '../clefs.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
@@ -50,6 +51,7 @@ export function assembleStaves(
     )
   })
   attachSlurs(part, staffVoices, reporter)
+  staffVoices.forEach((measures) => holdSyllables(part, measures))
   staffVoices.forEach((measures, staff) => {
     attachHairpins(part, measures, staff, reporter)
   })
@@ -214,6 +216,33 @@ function attachSlurs(
     slur.from.event.slurStart = true
     slur.to.event.slurEnd = true
     lastEnd.set(from.line, to.index)
+  }
+}
+
+// Says on each syllable the file holds how many of the notes after its own it
+// is held over: up to the note the file ends its line on, or the verse's next
+// syllable. Where the file names no end, a rest ends it too.
+function holdSyllables(part: RawPart, measures: RawEvent[][][]): void {
+  for (let voice = 0; voice < MAX_VOICES; voice += 1) {
+    const line = measures.flatMap((voices) => voices[voice] ?? [])
+    const indexes = new Map(line.map((raw, index) => [raw, index]))
+    for (const { from, verse, to } of part.holds) {
+      const start = indexes.get(from)
+      const lyric = from.event.lyrics?.find((sung) => sung.verse === verse)
+      if (start === undefined || !lyric) continue
+      let heldOver = 0
+      for (let index = start + 1; index < line.length; index += 1) {
+        const raw = line[index]
+        if (!raw) break
+        const { event } = raw
+        if (isSungAt(line[index - 1]?.event, event)) {
+          if (event.lyrics?.some((sung) => sung.verse === verse)) break
+          heldOver += 1
+        } else if (event.notes.length === 0 && !to) break
+        if (raw === to) break
+      }
+      if (heldOver > 0) lyric.heldOver = heldOver
+    }
   }
 }
 

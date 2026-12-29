@@ -100,7 +100,12 @@ const EVENT: Fields<Event> = {
 }
 const DURATION: Fields<Duration> = { base: true, dots: true, tuplet: true }
 const TUPLET: Fields<Tuplet> = { actual: true, normal: true }
-const LYRIC: Fields<Lyric> = { verse: true, text: true, hyphenAfter: true }
+const LYRIC: Fields<Lyric> = {
+  verse: true,
+  text: true,
+  hyphenAfter: true,
+  heldOver: true,
+}
 const NOTE: Fields<Note> = {
   step: true,
   alter: true,
