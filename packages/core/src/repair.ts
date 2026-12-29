@@ -14,6 +14,7 @@ import {
   type EventRef,
   type Score,
   type SpanFields,
+  type Voice,
   type VoiceRef,
 } from './model.ts'
 import { touchingEvent } from './navigate.ts'
@@ -27,18 +28,38 @@ type Loose =
 // An event of a voice with where it lies in its measure.
 export type Placed = { ref: EventRef; event: Event; start: number; end: number }
 
+// The events of one measure's voice as they were last placed, and where
+// the voice was then. An edit leaves nearly every measure's voice the
+// object it was, where it was, so a long score is not gone through event
+// by event for each changed note.
+const lastPlaced = new WeakMap<Voice, { at: VoiceRef; placed: Placed[] }>()
+
+function placedIn(inVoice: Voice, voice: VoiceRef, measure: number): Placed[] {
+  const last = lastPlaced.get(inVoice)
+  const isWhereItWas =
+    last !== undefined &&
+    last.at.part === voice.part &&
+    last.at.staff === voice.staff &&
+    last.at.voice === voice.voice &&
+    last.at.measure === measure
+  if (isWhereItWas) return last.placed
+  const at = { ...voice, measure }
+  const starts = eventStarts(inVoice)
+  const placed = inVoice.events.map((event, index) => ({
+    ref: { ...at, event: index },
+    event,
+    start: starts[index] ?? 0,
+    end: starts[index + 1] ?? 0,
+  }))
+  lastPlaced.set(inVoice, { at, placed })
+  return placed
+}
+
 export function eventsOf(score: Score, voice: VoiceRef): Placed[] {
   const measures = score.parts[voice.part]?.staves[voice.staff]?.measures ?? []
   return measures.flatMap((measure, measureIndex) => {
     const inVoice = measure.voices[voice.voice]
-    if (!inVoice) return []
-    const starts = eventStarts(inVoice)
-    return inVoice.events.map((event, index) => ({
-      ref: { ...voice, measure: measureIndex, event: index },
-      event,
-      start: starts[index] ?? 0,
-      end: starts[index + 1] ?? 0,
-    }))
+    return inVoice ? placedIn(inVoice, voice, measureIndex) : []
   })
 }
 
@@ -118,17 +139,27 @@ export function repairVoice(
 
 // The same after an edit to these events, whichever voices they are in.
 export function repairEvents(score: Score, refs: EventRef[]): Score {
-  const voices = new Map<string, { voice: VoiceRef; edited: Set<string> }>()
+  // The edited events of each voice, by measure. Every event of a voice is
+  // asked whether it was edited, so the answer takes no more than looking
+  // up two numbers.
+  const voices = new Map<
+    string,
+    { voice: VoiceRef; edited: Map<number, Set<number>> }
+  >()
   for (const ref of refs) {
     const key = `${ref.part}:${ref.staff}:${ref.voice}`
-    const entry = voices.get(key) ?? { voice: ref, edited: new Set<string>() }
-    entry.edited.add(`${ref.measure}:${ref.event}`)
+    const entry = voices.get(key) ?? { voice: ref, edited: new Map() }
+    const inMeasure = entry.edited.get(ref.measure) ?? new Set()
+    inMeasure.add(ref.event)
+    entry.edited.set(ref.measure, inMeasure)
     voices.set(key, entry)
   }
   let repaired = score
   for (const { voice, edited } of voices.values()) {
-    repaired = repairVoice(repaired, voice, ({ ref }) =>
-      edited.has(`${ref.measure}:${ref.event}`),
+    repaired = repairVoice(
+      repaired,
+      voice,
+      ({ ref }) => edited.get(ref.measure)?.has(ref.event) ?? false,
     )
   }
   return repaired

@@ -13,7 +13,12 @@ import {
   type Sound,
   type Voice,
 } from './model.ts'
-import { DEFAULT_TEMPO, measureTempos, type TempoStep } from './pace.ts'
+import {
+  DEFAULT_TEMPO,
+  measureTempos,
+  tempoAtStart,
+  type TempoStep,
+} from './pace.ts'
 import { midiNumber } from './pitch.ts'
 import {
   holdByPedal,
@@ -194,7 +199,7 @@ export function ticksPlayed(
 
 function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
-  const tempos = measureTempos(score.measures, ticks)
+  const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
   let start = 0
   return playedOrder(score.measures).map((measure) => {
     const end = ticks[measure] ?? 0
@@ -371,9 +376,9 @@ function performPart(
 // The tempo a measure starts at, in quarter notes a minute: what the last
 // number or words at or before it make it.
 export function tempoAt(score: Score, measure: number): number {
-  const ticks = score.measures.map((_, index) => playedTicks(score, index))
-  const [first] = measureTempos(score.measures, ticks)[measure] ?? []
-  return first?.tempo ?? DEFAULT_TEMPO
+  return tempoAtStart(score.measures, measure, (index) =>
+    playedTicks(score, index),
+  )
 }
 
 // `tempoScale` multiplies every tempo: 0.5 is half speed.

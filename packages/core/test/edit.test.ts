@@ -351,6 +351,26 @@ test('the pieces of a note cut by a barline are found from any of them', () => {
   assert.deepEqual(tiedChain(score, FIRST), [FIRST])
 })
 
+test('a tie into a note moved off its pitch goes, after a measure is put in before both', () => {
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 20160 }
+  const half = {
+    duration: { base: 'half' as const, dots: 0 as const },
+    notes: [{ step: 'G' as const, alter: 0 as const, octave: 4 }],
+  }
+  const tied = writeEvents(melody(), start, [half]).score
+  const from = { ...FIRST, event: 3 }
+  const to = { ...FIRST, measure: 1, event: 0 }
+  // An edit that leaves the tie has read where its notes are.
+  const edited = shiftSteps(tied, [FIRST], 1)
+  assert.equal(eventAt(edited, from).notes[0]?.tieToNext, true)
+  const later = insertMeasures(edited, 0, 1)
+  const moved = shiftSteps(later, [{ ...to, measure: 2 }], 1)
+  assert.equal(
+    eventAt(moved, { ...from, measure: 1 }).notes[0]?.tieToNext,
+    undefined,
+  )
+})
+
 test('a slur across a place where a measure is deleted goes with it', () => {
   const from = { ...FIRST, event: 3 }
   const to = { ...FIRST, measure: 1, event: 0 }
