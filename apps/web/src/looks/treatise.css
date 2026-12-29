@@ -43,6 +43,11 @@
   --shadow-over: transparent;
   /* The heavy line, and the bar that says pressed. */
   --treatise-line: 5px;
+}
+
+/* The page's words alone. A picture of the look in Options has none, and
+   Firefox and Safari fetch the font of a box that names one, words or not. */
+:root[data-look='treatise'] {
   font-family: Jost, system-ui, sans-serif;
 }
 
