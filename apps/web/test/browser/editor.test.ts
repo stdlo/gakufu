@@ -5610,7 +5610,7 @@ test('Help opens from the library and from a score, starts with the first things
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await help.getByRole('heading', { name: 'First things' }).waitFor()
-  assert.equal(await help.locator('ol.help-rows > li').count(), 21)
+  assert.equal(await help.locator('ol.help-rows > li').count(), 22)
   await help.getByText('Change its pitch, or drag it up or down').waitFor()
   await help
     .getByText('Select many notes: drag across them, click the last one with')
