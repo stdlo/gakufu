@@ -20,6 +20,7 @@ import { Options } from './Options.tsx'
 import { PasteTab, usePastedTab } from './PasteTab.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
+import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
@@ -251,16 +252,7 @@ export function Library(props: {
         <Opener popover="paste-tab">Paste a tab</Opener>
         <Opener popover="options">Options</Opener>
       </header>
-      <aside className="sticker" aria-label="This copy of Gakufu">
-        <svg viewBox={KANJI_BOX} aria-hidden="true">
-          <path d={KANJI_PATH} />
-        </svg>
-        <span>Gakufu sheet music</span>
-        <span>Piano, recorder, guitar</span>
-        <Opener popover="changelog" title="What changed">
-          Pressing {__BUILD__}
-        </Opener>
-      </aside>
+      <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore onMade={open} />
       </Popover>

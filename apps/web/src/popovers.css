@@ -189,7 +189,6 @@
 
 #transpose .segmented > button {
   flex: 1;
-  height: auto;
 }
 
 /* Every command, searched by typing. */
@@ -231,6 +230,7 @@
 
 .palette li[aria-selected='true'] {
   background: var(--accent-soft);
+  color: var(--on-pressed);
 }
 
 kbd {
@@ -238,6 +238,11 @@ kbd {
   font-size: var(--text-small);
   color: var(--soft);
   white-space: nowrap;
+}
+
+/* Small words are too faint in their own grey on what is chosen. */
+.palette li[aria-selected='true'] :is(small, kbd) {
+  color: inherit;
 }
 
 /* A newer build is ready: said over whatever is open, at the bottom. */

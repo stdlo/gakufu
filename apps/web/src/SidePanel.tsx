@@ -163,7 +163,7 @@ export function SidePanel() {
             positions={positions}
             onPick={editing ? pick : undefined}
           />
-          <p className="detail">
+          <p>
             {editing
               ? 'The selected guitar notes. Press a string at a fret to put that note there.'
               : 'The selected guitar notes, or the ones sounding as the score plays.'}

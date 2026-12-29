@@ -1,0 +1,128 @@
+/* The riso look in the library: the name in both inks, each score a card on
+   one ink or the other, and discs of ink that make a third colour where they
+   cross. */
+@media screen {
+  /* The library's buttons stand closer, to keep to one row, and one that
+     has opened something is flooded like any other. */
+  [data-look='riso'] .library > header > button {
+    padding: 0 var(--space-8);
+  }
+
+  [data-look='riso'] .library > header button[aria-expanded='true'] {
+    background: var(--riso-first);
+  }
+
+  /* The name is printed in both inks, the first one out of register. */
+  [data-look='riso'] .wordmark {
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-weight: 800;
+    font-size: 2.4rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-shadow: 3px 2px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .wordmark svg {
+    height: 2.2rem;
+    filter: drop-shadow(3px 2px 0 var(--riso-first));
+  }
+
+  @media (hover: hover) {
+    [data-look='riso'] .library .wordmark:hover {
+      color: var(--ink);
+      text-shadow: 3px 2px 0 var(--riso-second);
+    }
+  }
+
+  /* Each score is a card, with one ink or the other showing behind it. */
+  [data-look='riso'] .library .rows {
+    gap: var(--space-16);
+  }
+
+  [data-look='riso'] .library .rows > li {
+    border: none;
+    box-shadow: 5px 5px 0 var(--riso-second);
+  }
+
+  [data-look='riso'] .library .rows > li:nth-child(even) {
+    box-shadow: 5px 5px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .library .rows > li .title {
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+
+  [data-look='riso'] .library .empty {
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+
+  /* Beside the scores, where a wide window leaves room, a disc of each ink
+     rises from the foot. */
+  @media (min-width: 1180px) {
+    [data-look='riso'] .library::before,
+    [data-look='riso'] .library::after {
+      content: '';
+      position: fixed;
+      z-index: -1;
+      left: calc(50% + 440px);
+      bottom: -22vmin;
+      width: 52vmin;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--riso-first);
+      mix-blend-mode: multiply;
+    }
+
+    [data-look='riso'] .library::after {
+      background: var(--riso-second);
+      translate: 38% -30%;
+    }
+  }
+
+  /* The round label is printed twice, and all of its print is on the disc of
+     the first ink, clear of where the second crosses it. */
+  [data-look='riso'] .sticker {
+    --sticker-most: 164px;
+    background: var(--riso-first);
+    rotate: -9deg;
+  }
+
+  [data-look='riso'] .sticker::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 50%;
+    background: var(--riso-second);
+    mix-blend-mode: multiply;
+    translate: -6% 62%;
+  }
+
+  [data-look='riso'] .sticker button {
+    align-content: start;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  [data-look='riso'] .sticker button::before {
+    content: '';
+    height: calc(var(--sticker) * 0.13);
+  }
+
+  /* At the foot of Options the second disc runs off the edge. */
+  [data-look='riso'] #options .detail {
+    overflow: clip;
+    overflow-clip-margin: 6px;
+  }
+
+  /* On a narrow phone the name leaves room for the buttons beside it. */
+  @media (max-width: 400px) {
+    [data-look='riso'] .wordmark {
+      font-size: 2rem;
+    }
+  }
+}

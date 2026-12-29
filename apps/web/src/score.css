@@ -240,8 +240,10 @@
   padding: var(--space-12) var(--space-12) var(--space-4);
 }
 
-.side .neck .detail {
+.side .neck p {
   margin: var(--space-6) 0 0;
+  color: var(--soft);
+  font-size: var(--text-small);
 }
 
 .neck-slide {

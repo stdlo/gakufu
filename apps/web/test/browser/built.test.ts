@@ -338,6 +338,37 @@ test("a look's font is fetched when the look is first worn, not before, and is t
   await page.context().close()
 })
 
+test('a font fetched before the service worker took over is there with no network', async () => {
+  asked.length = 0
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() =>
+    localStorage.setItem('gakufu.settings', '{"look":"riso"}'),
+  )
+  await page.goto(address)
+  await page.locator(':root[data-look=riso]').waitFor()
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await page.evaluate(async () => {
+    const kept = await caches.open('gakufu-kept')
+    for (;;) {
+      const files = (await kept.keys()).map(({ url }) => url)
+      if (files.some((url) => url.includes('bricolage-grotesque'))) return
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return document.fonts.check("1rem 'Bricolage Grotesque'")
+    }),
+    true,
+  )
+  await context.close()
+})
+
 // The build rewrites the stylesheet, so a colour that follows the choice
 // on the development server may not follow it here.
 test('the built page and its music are light or dark as chosen, or as the system is', async () => {

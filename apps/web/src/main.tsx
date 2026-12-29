@@ -15,6 +15,8 @@ import './options.css'
 import './library.css'
 import './print.css'
 import './phone.css'
+import './narrow.css'
+import './forced.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('The page has no root element')

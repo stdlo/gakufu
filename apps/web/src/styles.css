@@ -1,6 +1,6 @@
 /* Every colour and size comes from variables: those of every look are
    here, and each look gives its own in a stylesheet of its own in `looks`,
-   which is fetched when the look is chosen. `settings.ts` puts the owner's
+   which is fetched when the look is chosen. `settings.ts` puts the user's
    choices on the page as attributes, and `data-dark` when the page is
    dark, whether by choice or by the system. The colours follow that
    attribute and not `light-dark()`, which the build rewrites into rules
@@ -10,19 +10,23 @@
    same attributes, so the rules that set variables name no element. */
 :root {
   color-scheme: light dark;
-  /* Every gap, padding, and margin is one of these steps. */
+  /* Every gap, padding, and margin is one of these steps, in pixels as wide
+     as its name says where there is full room, and the wider ones less where
+     compact is chosen. */
+  --room: 1;
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --space-24: 24px;
+  --space-8: calc(8px * var(--room));
+  --space-12: calc(12px * var(--room));
+  --space-16: calc(16px * var(--room));
+  --space-24: calc(24px * var(--room));
   /* What is read or typed is 1rem, and explains it is small. A label of a
      few words is set in the look's small print. Music is in its own font. */
   --text-small: 0.85rem;
   --text-title: 1.9rem;
-  --text-music: 22px;
+  --text-music: max(22px, 1.4rem);
+  --text-music-small: max(36px, 2.3rem);
   /* The shadows of the page on its desk, near and far, and of what opens over
      the page. */
   --shadow-near: rgb(0 0 0 / 0.12);
@@ -32,9 +36,17 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
-  --control: 34px;
+  --control: max(34px, 2.25rem);
   font-family: system-ui, sans-serif;
-  font-size: 15px;
+  /* 15 pixels in a browser whose letters are as large as they come, and more
+     where its user has asked for larger ones. Every other size follows. */
+  font-size: 93.75%;
+}
+
+:root[data-density='compact'] {
+  --room: 0.75;
+  --control: max(28px, 2rem);
+  font-size: 87.5%;
 }
 
 /* The one colour, and what is written on it. A look with inks of its own
@@ -97,14 +109,6 @@
 
   [data-dark][data-accent='rose'] {
     --accent: #ff8fb3;
-  }
-}
-
-/* Small buttons are for a mouse. */
-@media not (pointer: coarse) {
-  :root[data-density='compact'] {
-    --control: 28px;
-    font-size: 14px;
   }
 }
 
@@ -196,11 +200,12 @@ button.primary {
 }
 
 /* What is pressed, or has what it opens open. The colour on its own tint is
-   too faint to read, so it is said by the tint and the edge. */
+   too faint to read, so it is said by the tint and the edge. What stands on
+   a pressed shape, words or a focus ring, has `--on-pressed`. */
 button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--ink);
+  color: var(--on-pressed);
 }
 
 :focus-visible {
@@ -210,6 +215,8 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 
 .icon {
   flex: none;
+  width: max(18px, 1.2rem);
+  height: max(18px, 1.2rem);
 }
 
 .gap {
@@ -221,7 +228,6 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 }
 
 .detail,
-.status,
 .popover-body legend,
 .field > span,
 .speed span,
@@ -230,6 +236,12 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   text-transform: var(--small-case);
   letter-spacing: var(--small-spacing);
   font-size: var(--text-label);
+}
+
+/* What the user typed, as a score's title, is shown as it was typed, in
+   small print too. */
+.typed {
+  text-transform: none;
 }
 
 .problem {
@@ -287,7 +299,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .segmented > button[aria-pressed='true'],
 .segmented > label > input:checked + span {
   background: var(--accent-soft);
-  color: var(--ink);
+  color: var(--on-pressed);
 }
 
 /* Drawn inside the choice, where the control's clipped edge can't cut it. */
@@ -295,6 +307,11 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .segmented > label > input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.segmented > button[aria-pressed='true']:focus-visible,
+.segmented > label > input:checked:focus-visible + span {
+  outline-color: var(--on-pressed);
 }
 
 /* What is shown in place of the app when drawing it has failed. */

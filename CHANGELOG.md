@@ -55,6 +55,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- The button of the mode that is on is in that mode's own colour alone, the same as the mode's block on the status line.
+- What is said on the status line is a sentence in ordinary letters.
 - Chord symbols stand clear of the beams and stems under them.
 - The number of a triplet beamed under its notes, and a bracket, stand clear of the lyrics, the note names, and the chord symbols, which move out for them.
 - The bracket of a tuplet in a second voice stands under the staff, where it was drawn over the first voice's notes.
@@ -143,6 +145,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Options has the choice of roomy or compact buttons again. On a phone compact now has smaller letters and less room between things, with every button as large as a finger, and a phone starts with it.
+- The round label shows in the library from a tablet up, small where there is little room, and at the foot of Options on a phone, in each look's own form.
+- With high contrast on Windows, what is pressed, chosen, or focused is shown in the system's own colours.
+- Letters and buttons grow with the text size set in the browser.
+- A look that could not be fetched is said, with the app in the Label look until then, and a look's font chosen in the first seconds of a first visit is kept for use with no network.
 - A new library also has a tune for the recorder, “Amazing Grace”, with its fingerings.
 - Two more looks in Options. Treatise, after a graphic score of the 1960s: black on one white page, a heavy line under the top, two empty staves at the foot, and the colour kept for the cursor, the mode, and a notice. Riso, after a two-colour print: the colour picks a pair of inks, and the page is always light. Each fetches its font when it is first chosen.
 - Options is the app's alone, and shows each choice as a picture of what it gives: the four looks, light or dark, the colours in one row, three papers with a new dimmer grey, and the music at each size. The choice between roomy and compact buttons is gone from it; a device that chose compact buttons keeps them.

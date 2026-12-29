@@ -31,14 +31,26 @@ afterEach(async () => {
   await Promise.all(browser.contexts().map((context) => context.close()))
 })
 
-// The app on a phone, in pixels as wide as most iPhones unless said.
-async function openApp(width = 390): Promise<{ page: Page; errors: string[] }> {
+type Density = 'roomy' | 'compact'
+
+// The app on a phone, in pixels as wide as most iPhones unless said, with
+// the buttons as a phone has them unless others are chosen.
+async function openApp(
+  width = 390,
+  density?: Density,
+): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
     isMobile: true,
   })
   const page = await context.newPage()
+  if (density) {
+    await page.addInitScript(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify({ density }),
+    )
+  }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(server.resolvedUrls?.local[0] ?? '')
@@ -405,11 +417,10 @@ test('a button turned on looks turned on right after the tap', async () => {
   await press(page, 'Edit')
   const write = page.getByRole('button', { name: 'Notes', exact: true })
   await write.tap()
-  const quarter = page.getByRole('button', { name: 'Length: quarter note' })
   const ground = (button: typeof write) =>
     button.evaluate((element) => getComputedStyle(element).backgroundColor)
-  // The quarter is on too, and was not the button tapped last.
-  assert.equal(await ground(write), await ground(quarter))
+  // It has the mode's colour, as the mode's block on the status line has.
+  assert.equal(await ground(write), await ground(page.locator('.status .mode')))
   assert.deepEqual(errors, [])
 })
 
@@ -486,9 +497,14 @@ async function assertUsable(page: Page, shown: string): Promise<void> {
   assert.deepEqual(await sliding(page), [], shown)
 }
 
-for (const width of [390, 360]) {
-  test(`on the library every control is named, large enough, and on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+// Each width that is tried, with the buttons of each kind.
+const PHONES = [390, 360].flatMap((width) =>
+  (['roomy', 'compact'] as const).map((density) => ({ width, density })),
+)
+
+for (const { width, density } of PHONES) {
+  test(`on the library every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, density)
     await assertUsable(page, 'The library')
     for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
       await press(page, panel)
@@ -500,8 +516,8 @@ for (const width of [390, 360]) {
     assert.deepEqual(errors, [])
   })
 
-  test(`in the editor every control is named, large enough, and on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+  test(`in the editor every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, density)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
     await press(page, 'Speed, 100%')
@@ -518,7 +534,7 @@ for (const width of [390, 360]) {
     await assertUsable(page, 'This score')
     await press(page, 'Options')
     await assertUsable(page, 'Options')
-    await press(page, 'build dev')
+    await press(page, 'Pressing dev')
     await page.getByRole('heading', { name: 'On a phone' }).waitFor()
     await assertUsable(page, 'What changed')
     assert.deepEqual(errors, [])
@@ -540,9 +556,9 @@ async function modeOn(page: Page, button: string) {
   }
 }
 
-for (const width of [390, 360]) {
-  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+for (const { width, density } of PHONES) {
+  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, density)
     await openSample(page, 'Ode to Joy')
     assert.equal(await page.locator('.status .mode').textContent(), 'View')
     await press(page, 'Edit')
@@ -867,20 +883,22 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(errors, [])
 })
 
-test('on the narrowest phones nothing slides sideways, and the keys are as wide as a finger', async () => {
-  const { page, errors } = await openApp(320)
-  assert.deepEqual(await sliding(page), [])
-  await openSample(page, 'Study in A minor')
-  assert.deepEqual(await sliding(page), [])
-  await press(page, 'Edit')
-  for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
-    await press(page, mode)
-    await assertUsable(page, mode)
-  }
-  await press(page, 'Notes')
-  assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
-  assert.deepEqual(errors, [])
-})
+for (const density of ['roomy', 'compact'] as const) {
+  test(`on the narrowest phones nothing slides sideways, and the keys are as wide as a finger, ${density}`, async () => {
+    const { page, errors } = await openApp(320, density)
+    assert.deepEqual(await sliding(page), [])
+    await openSample(page, 'Study in A minor')
+    assert.deepEqual(await sliding(page), [])
+    await press(page, 'Edit')
+    for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
+      await press(page, mode)
+      await assertUsable(page, mode)
+    }
+    await press(page, 'Notes')
+    assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
+    assert.deepEqual(errors, [])
+  })
+}
 
 // Where the controls of the top bar start and end, View and Edit as one.
 function topBar(page: Page): Promise<{ left: number; right: number }[]> {
@@ -1126,27 +1144,98 @@ test('an open score is saved and exported from its own menu, each file within th
   assert.deepEqual(errors, [])
 })
 
-test('small buttons, chosen on a computer, change nothing under a finger', async () => {
-  const { page, errors } = await openApp()
-  const sizes = () =>
-    page.evaluate(() => {
-      const { fontSize } = getComputedStyle(document.documentElement)
-      const search = document.querySelector('input[type=search]')
-      return { fontSize, height: search?.getBoundingClientRect().height }
-    })
-  const roomy = await sizes()
-  await page.evaluate(() =>
-    localStorage.setItem('gakufu.settings', '{"density":"compact"}'),
+// How large the letters and the search box are, and how high the bar of a
+// score with its two rows of keys leaves the music.
+function sizes(page: Page) {
+  return page.evaluate(() => {
+    const search = document.querySelector('input[type=search]')
+    const row = document.querySelector('.library .rows > li')
+    return {
+      density: document.documentElement.dataset.density,
+      letters: Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      ),
+      control: search?.getBoundingClientRect().height,
+      row: row?.getBoundingClientRect().height ?? 0,
+    }
+  })
+}
+
+test('a phone starts compact, with smaller letters and closer rows than roomy and controls as high for a finger', async () => {
+  const { page: phone, errors } = await openApp()
+  const { page: roomyPhone } = await openApp(390, 'roomy')
+  const compact = await sizes(phone)
+  const roomy = await sizes(roomyPhone)
+  assert.deepEqual(
+    [compact.density, compact.letters, compact.control],
+    ['compact', 14, 44],
   )
-  await page.reload()
-  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  assert.deepEqual(await sizes(), roomy)
+  assert.deepEqual(
+    [roomy.density, roomy.letters, roomy.control],
+    ['roomy', 15, 44],
+  )
+  assert.ok(compact.row < roomy.row - 4)
   assert.deepEqual(errors, [])
 })
 
-test('Options says which build is running', async () => {
+test('what is chosen besides leaves the buttons as the device has them, and roomy is kept once chosen', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')
-  await page.getByText('Gakufu, build dev').waitFor()
+  await page.getByRole('radio', { name: 'Teal' }).check()
+  assert.deepEqual(
+    await page.evaluate(() => localStorage.getItem('gakufu.settings')),
+    JSON.stringify({ samples: 'given', accent: 'teal' }),
+  )
+  await page.getByRole('radio', { name: 'Roomy' }).check()
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal((await sizes(page)).density, 'roomy')
   assert.deepEqual(errors, [])
+})
+
+test('Options on a phone has the round label, in the form each look gives it, which opens what changed', async () => {
+  const { page, errors } = await openApp()
+  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+    await press(page, 'Options')
+    await page.getByRole('radio', { name: look }).check()
+    await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
+    const label = page.locator('#options .sticker')
+    // Its own size, since a look may turn it a little.
+    const size = await label.evaluate((disc) =>
+      disc instanceof HTMLElement ? [disc.offsetWidth, disc.offsetHeight] : [],
+    )
+    assert.deepEqual(size, [92, 92], look)
+    await label.getByRole('button', { name: 'Pressing dev' }).tap()
+    const changes = page.getByRole('dialog', { name: 'What changed' })
+    await changes.getByText('This is build dev.').waitFor()
+    await press(page, 'Close')
+  }
+  assert.deepEqual(errors, [])
+})
+
+test("no look's status line is higher than another's on a phone, nor its controls smaller than a finger", async () => {
+  for (const width of [390, 320]) {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Measures')
+    const heights: (number | undefined)[] = []
+    for (const look of ['label', 'plain', 'treatise', 'riso']) {
+      await page.evaluate((chosen) => {
+        localStorage.setItem(
+          'gakufu.settings',
+          JSON.stringify({ look: chosen }),
+        )
+        // As a choice made in another tab is heard.
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: 'gakufu.settings' }),
+        )
+      }, look)
+      await page.locator(`:root[data-look=${look}]`).waitFor()
+      await assertUsable(page, `${look} at ${width}`)
+      heights.push((await page.locator('.status').boundingBox())?.height)
+    }
+    assert.equal(new Set(heights).size, 1, heights.join())
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
 })

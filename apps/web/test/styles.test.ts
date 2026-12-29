@@ -60,6 +60,7 @@ const EVERY_LOOK_SETS = [
   '--edge',
   '--field-edge',
   '--ink',
+  '--on-pressed',
   '--paper',
   '--round',
   '--round-large',
@@ -72,16 +73,23 @@ const EVERY_LOOK_SETS = [
   '--warn',
 ]
 
-// The name of every look, and every stylesheet shared by them all.
-async function stylesheets(): Promise<{ looks: string[]; shared: string[] }> {
-  const looks: string[] = []
-  const shared: string[] = []
-  for await (const name of glob('**/*.css', { cwd: SOURCE })) {
-    const [, look] = /^looks\/(\w+)\.css$/.exec(name) ?? []
-    if (look) looks.push(look)
-    else shared.push(name)
+// What each look's own stylesheets hold together, the one named for it and
+// those in its folder, and what the stylesheets shared by every look hold.
+async function stylesheets(): Promise<{
+  looks: Map<string, string>
+  shared: string
+}> {
+  const looks = new Map<string, string>()
+  let shared = ''
+  const names: string[] = []
+  for await (const name of glob('**/*.css', { cwd: SOURCE })) names.push(name)
+  for (const name of names.toSorted()) {
+    const css = await readFile(SOURCE + name, 'utf8')
+    const [, look] = /^looks\/(\w+)[./]/.exec(name) ?? []
+    if (look) looks.set(look, (looks.get(look) ?? '') + css)
+    else shared += css
   }
-  return { looks: looks.toSorted(), shared }
+  return { looks, shared }
 }
 
 // The variables a stylesheet gives a value, anywhere in it.
@@ -98,9 +106,8 @@ function variablesRead(css: string): string[] {
 
 test('every look gives a value to each variable the shared stylesheets leave to a look', async () => {
   const { looks } = await stylesheets()
-  assert.deepEqual(looks, ['label', 'plain', 'riso', 'treatise'])
-  for (const look of looks) {
-    const css = await readFile(`${SOURCE}looks/${look}.css`, 'utf8')
+  assert.deepEqual([...looks.keys()], ['label', 'plain', 'riso', 'treatise'])
+  for (const [look, css] of looks) {
     const [, own = ''] =
       new RegExp(`\\n\\[data-look='${look}'\\] \\{([^}]*)\\}`).exec(css) ?? []
     const set = variablesSet(`{${own}}`)
@@ -114,17 +121,14 @@ test('every look gives a value to each variable the shared stylesheets leave to 
 
 test('no stylesheet reads a variable that nothing it is shown with sets', async () => {
   const { looks, shared } = await stylesheets()
-  let sharedCss = ''
-  for (const name of shared) sharedCss += await readFile(SOURCE + name, 'utf8')
-  const setByAll = [...variablesSet(sharedCss), ...EVERY_LOOK_SETS]
+  const setByAll = [...variablesSet(shared), ...EVERY_LOOK_SETS]
   assert.deepEqual(
-    variablesRead(sharedCss).filter((name) => !setByAll.includes(name)),
+    variablesRead(shared).filter((name) => !setByAll.includes(name)),
     [],
   )
   // A look reads what all share and what it sets itself, never what
   // another look sets.
-  for (const look of looks) {
-    const css = await readFile(`${SOURCE}looks/${look}.css`, 'utf8')
+  for (const [look, css] of looks) {
     const known = [...setByAll, ...variablesSet(css)]
     assert.deepEqual(
       variablesRead(css).filter((name) => !known.includes(name)),

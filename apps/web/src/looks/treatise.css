@@ -3,6 +3,8 @@
    of every page, what is pressed or chosen is a black shape on it, the
    foot of the editor is two empty staves, and the one colour is kept for
    what a pencil would mark: the cursor, the mode, and a notice. */
+@import './treatise/library.css';
+
 @font-face {
   font-family: Jost;
   font-style: normal;
@@ -24,7 +26,10 @@
   --edge: var(--ink);
   --field-edge: var(--ink);
   --soft: #55554f;
-  --warn: #b3261e;
+  /* Far from every colour a notice can have, so that neither is taken for
+     the other. */
+  --warn: #7d0f5c;
+  --on-pressed: var(--paper);
   --round-small: 0;
   --round: 0;
   --round-large: 0;
@@ -55,7 +60,7 @@
     --paper: #0d0d0c;
     --ink: #f3f2ec;
     --soft: #a9a8a1;
-    --warn: #ff8a75;
+    --warn: #ff5fd0;
   }
 
   [data-look='treatise'][data-dark][data-paper='cream'] {
@@ -82,7 +87,12 @@
     text-transform: none;
   }
 
-  [data-look='treatise'] :is(input, select, textarea) {
+  /* The keys under the score that have a word on them. */
+  [data-look='treatise'] .bar.touch .tool > span {
+    text-transform: lowercase;
+  }
+
+  [data-look='treatise'] :is(input, select, textarea):not(.text-entry) {
     border: none;
     border-bottom: 2px solid var(--ink);
     background: none;
@@ -108,12 +118,6 @@
     border-bottom-color: var(--ink);
   }
 
-  /* The build on the ring is underlined once, by its line. */
-  [data-look='treatise'] .sticker button {
-    border-bottom-width: 1px;
-    text-decoration: none;
-  }
-
   /* The primary button, and what is pressed or chosen, is a black shape
      with its word cut out of it. */
   [data-look='treatise']
@@ -126,7 +130,16 @@
     ) {
     background: var(--ink);
     border-color: var(--ink);
-    color: var(--paper);
+    color: var(--on-pressed);
+  }
+
+  /* In the fingering panel, which stands beside the music, it is the heavy
+     line alone, so that the notes stay the blackest thing on the page. */
+  [data-look='treatise'] .side button[aria-pressed='true'] {
+    background: none;
+    border-bottom-width: var(--treatise-line);
+    color: var(--ink);
+    font-weight: 500;
   }
 
   [data-look='treatise'] kbd {
@@ -175,18 +188,8 @@
     border-bottom: 1px solid var(--ink);
   }
 
-  [data-look='treatise'] .bar.top,
-  [data-look='treatise'] .library > header {
+  [data-look='treatise'] .bar.top {
     border-bottom: var(--treatise-line) solid var(--ink);
-  }
-
-  [data-look='treatise'] .library > header {
-    padding-bottom: var(--space-12);
-  }
-
-  /* The mode that is on has a bar of its colour under its shape. */
-  [data-look='treatise'] .bar.edit .modes .tool[aria-pressed='true'] {
-    box-shadow: 0 var(--treatise-line) 0 var(--mode);
   }
 
   [data-look='treatise'] .bar.touch .tool {
@@ -195,123 +198,6 @@
 
   [data-look='treatise'] .bar.touch .tool + .tool {
     border-left: none;
-  }
-
-  /* The name is drawn light and large. */
-  [data-look='treatise'] .wordmark {
-    font-family: Jost, system-ui, sans-serif;
-    font-weight: 200;
-    font-size: 3.2rem;
-    line-height: 1;
-  }
-
-  [data-look='treatise'] .wordmark svg {
-    height: 2.4rem;
-  }
-
-  /* The scores are numbered like the pages of one, with a hairline between
-     them. */
-  [data-look='treatise'] .library {
-    counter-reset: score;
-  }
-
-  [data-look='treatise'] .library .rows {
-    gap: 0;
-  }
-
-  [data-look='treatise'] .library .rows > li {
-    background: none;
-    border: none;
-    border-bottom: 1px solid var(--ink);
-  }
-
-  [data-look='treatise'] .library .rows > li:has(> a) {
-    counter-increment: score;
-  }
-
-  [data-look='treatise'] .library .rows > li > a {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    align-items: baseline;
-    padding-left: 0;
-  }
-
-  [data-look='treatise'] .library .rows > li > a::before {
-    content: counter(score);
-    grid-row: span 2;
-    font-weight: 200;
-    font-size: 3rem;
-    line-height: 1;
-  }
-
-  [data-look='treatise'] .library .rows > li .title {
-    font-weight: 400;
-    font-size: 1.5rem;
-  }
-
-  /* An empty library is an empty staff, with what to do written under
-     it. */
-  [data-look='treatise'] .library .empty::before {
-    content: '';
-    display: block;
-    height: 57px;
-    margin: var(--space-24) 0;
-    background: repeating-linear-gradient(
-      to bottom,
-      var(--ink) 0 1px,
-      transparent 1px 14px
-    );
-  }
-
-  /* In place of the round label: a ring with a black dot in it. */
-  @media (min-width: 1180px) {
-    [data-look='treatise'] .sticker {
-      position: absolute;
-      top: 132px;
-      right: -256px;
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: var(--space-2);
-      width: 216px;
-      aspect-ratio: 1;
-      border: 1px solid var(--ink);
-      border-radius: 50%;
-      background: radial-gradient(
-        circle at 24% 80%,
-        var(--ink) 0 18px,
-        transparent 19px
-      );
-      font: 400 0.66rem/1.6 var(--small-font);
-      letter-spacing: 0.16em;
-      text-align: center;
-      text-transform: lowercase;
-      white-space: nowrap;
-    }
-
-    [data-look='treatise'] .sticker svg {
-      width: 40px;
-      fill: currentColor;
-    }
-  }
-
-  /* The paper has no edge: beside it, where a wide window leaves room and
-     no panel stands, arcs of a great circle rise from the corner. */
-  [data-look='treatise'] .page {
-    box-shadow: none;
-  }
-
-  @media (min-width: 1400px) {
-    [data-look='treatise'] .work:not(:has(.side, .source)) .sheet {
-      background: radial-gradient(
-          circle at 100% 100%,
-          transparent 219px,
-          var(--ink) 220px 221px,
-          transparent 222px 299px,
-          var(--ink) 300px 304px,
-          transparent 305px
-        )
-        no-repeat;
-    }
   }
 
   [data-look='treatise'] .heading :is(h2, p) {
@@ -328,26 +214,59 @@
     letter-spacing: 0.08em;
   }
 
-  /* The foot of the editor is two empty staves, with the mode's block
-     standing on them and what is said written over them. */
+  /* The paper has no edge. Beside it, where a wide window leaves room and
+     no panel stands, two arcs of great circles rise, whose centre is far off
+     the window, so that they stay in the margin and clear of the page. */
+  [data-look='treatise'] .page {
+    box-shadow: none;
+  }
+
+  @media (min-width: 1400px) {
+    [data-look='treatise'] .work:not(:has(.side, .source)) .sheet {
+      --treatise-reach: calc(50vw - 550px + 300px);
+      background: radial-gradient(
+          circle at calc(100% + 300px) 100%,
+          transparent calc(var(--treatise-reach) - 81px),
+          var(--ink) calc(var(--treatise-reach) - 80px)
+            calc(var(--treatise-reach) - 79px),
+          transparent calc(var(--treatise-reach) - 78px)
+            calc(var(--treatise-reach) - 6px),
+          var(--ink) calc(var(--treatise-reach) - 5px)
+            calc(var(--treatise-reach) - 1px),
+          transparent var(--treatise-reach)
+        )
+        no-repeat;
+    }
+  }
+
+  /* The foot of the editor is empty staves, two where the window is large
+     and one where it is not, with the mode's block standing on them and what
+     is said written over them. */
   [data-look='treatise'] .status {
-    min-height: 58px;
+    --treatise-staff: repeating-linear-gradient(
+      to bottom,
+      var(--ink) 0 1px,
+      transparent 1px 5px
+    );
     border-top: none;
     color: var(--ink);
     background:
-      repeating-linear-gradient(
-          to bottom,
-          var(--ink) 0 1px,
-          transparent 1px 5px
-        )
-        0 6px / 100% 21px no-repeat,
-      repeating-linear-gradient(
-          to bottom,
-          var(--ink) 0 1px,
-          transparent 1px 5px
-        )
-        0 33px / 100% 21px no-repeat,
+      var(--treatise-staff) 0 4px / 100% 21px no-repeat,
       var(--paper);
+  }
+
+  @media (min-width: 801px) and (min-height: 700px) {
+    [data-look='treatise'] .status {
+      min-height: 58px;
+      background:
+        var(--treatise-staff) 0 6px / 100% 21px no-repeat,
+        var(--treatise-staff) 0 33px / 100% 21px no-repeat,
+        var(--paper);
+    }
+
+    [data-look='treatise'] .status .mode {
+      min-width: 104px;
+    }
   }
 
   [data-look='treatise'] .status > :not(.mode, .gap) {
@@ -356,10 +275,8 @@
   }
 
   [data-look='treatise'] .status .mode {
-    align-self: stretch;
     display: grid;
     place-items: center;
-    min-width: 104px;
     font-weight: 500;
     letter-spacing: 0.2em;
     text-transform: lowercase;
@@ -398,6 +315,19 @@
   .miniature[data-look='treatise'] .mini-bar .pressed {
     background: var(--ink);
     border: none;
+  }
+
+  [data-look='treatise'] .tools-of {
+    height: 32px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  [data-look='treatise'] .tools-of i {
+    border: none;
+  }
+
+  [data-look='treatise'] .tools-of .pressed {
+    background: var(--ink);
   }
 
   .miniature[data-look='treatise'] .mini-paper {

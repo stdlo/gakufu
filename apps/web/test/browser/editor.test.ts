@@ -12,7 +12,14 @@ import {
   writeTake,
   type Score,
 } from '@gakufu/core'
-import { chromium, type Browser, type Download, type Page } from 'playwright'
+import {
+  chromium,
+  type Browser,
+  type BrowserContextOptions,
+  type Download,
+  type Locator,
+  type Page,
+} from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
 import { savedScore } from './savedScore.ts'
@@ -190,21 +197,42 @@ test('an imported file opens with a report of what the import left out', async (
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByText('2 things left out or changed on import.').click()
+  await report.getByText('3 things left out or changed on import.').click()
   assert.deepEqual(await report.locator('h2, li').allTextContents(), [
     'Left out',
     'Credits other than the composer',
     'Changed',
     'The part without a name, now a recorder part',
+    'A short first measure, read as a pickup',
   ])
   await page
     .getByRole('heading', { name: 'Auld Lang Syne', level: 1 })
     .waitFor()
-  // Its first measure is marked, and the status line says why.
   const place = page.locator('.status .place')
-  assert.equal(await place.textContent(), 'Measure 1 has 1 beat of 4')
+  assert.equal(await place.textContent(), 'Pickup measure')
   await page.keyboard.press(']')
-  assert.equal(await place.textContent(), 'Measure 2 of 33')
+  assert.equal(await place.textContent(), 'Measure 1 of 32')
+  assert.deepEqual(errors, [])
+})
+
+test('a measure that is too short is said on the status line, and none the pickup makes whole', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Amazing Grace')
+  const place = page.locator('.status .place')
+  await page.keyboard.press('$')
+  assert.equal(await place.textContent(), 'Measure 16 of 16')
+  // The first measure of a score of whole ones, made short.
+  const short = odeToJoy()
+  const [first] = short.parts[0]?.staves[0]?.measures ?? []
+  first?.voices[0]?.events.splice(1)
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Short.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile({ ...short, title: 'Short' })),
+  })
+  await page.getByRole('heading', { name: 'Short', level: 1 }).waitFor()
+  assert.equal(await place.textContent(), 'Measure 1 has 1 beat of 4')
   assert.deepEqual(errors, [])
 })
 
@@ -495,7 +523,7 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   await page.getByRole('menu').waitFor()
   await page.keyboard.press('Tab')
   await page.getByRole('menu').waitFor({ state: 'detached' })
-  assert.match((await focusedName(page)) ?? '', /^Ode to Joy/)
+  assert.match((await focusedName(page)) ?? '', /^Amazing Grace/)
   assert.deepEqual(errors, [])
 })
 
@@ -705,8 +733,16 @@ test('an appearance option is applied at once and kept after a reload', async ()
       look: document.documentElement.dataset.look,
       accent: document.documentElement.dataset.accent,
       dark: document.documentElement.hasAttribute('data-dark'),
+      // The bars of a phone's browser go with the app's own.
+      bars: document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
+        ?.content,
     }))
-  const chosen = { look: 'plain', accent: 'teal', dark: true }
+  const chosen = {
+    look: 'plain',
+    accent: 'teal',
+    dark: true,
+    bars: '#202226',
+  }
   assert.deepEqual(await applied(), chosen)
   await page.reload()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
@@ -739,22 +775,34 @@ function tooClose(page: Page): Promise<string[]> {
       ['a field’s edge on the bars', '--field-edge', '--chrome', 3],
       ['a field’s edge on the desk', '--field-edge', '--desk', 3],
       ['the focus ring on the desk', '--accent', '--desk', 3],
+      ['the focus ring on paper', '--accent', '--paper', 3],
+      ['the focus ring on the bars', '--accent', '--chrome', 3],
       // What is pressed or chosen, and the primary button, as each look
-      // shows them.
+      // shows them. The words on them and the focus ring inside them have
+      // one colour.
       [
-        'ink on the tint',
-        '--ink',
+        'what is on the tint',
+        '--on-pressed',
         '--accent-soft/--paper',
         4.5,
-        ['label', 'plain', 'riso'],
+        ['label', 'plain'],
       ],
       [
-        'ink on the tint on a bar',
-        '--ink',
+        'what is on the tint on a bar',
+        '--on-pressed',
         '--accent-soft/--chrome',
         4.5,
-        ['label', 'plain', 'riso'],
+        ['label', 'plain'],
       ],
+      ['what is on ink', '--on-pressed', '--ink', 4.5, ['treatise']],
+      [
+        'what is on the first ink',
+        '--on-pressed',
+        '--riso-first',
+        4.5,
+        ['riso'],
+      ],
+      ['ink on the second ink’s wash', '--ink', '--riso-wash', 4.5, ['riso']],
       [
         'words on the colour',
         '--on-accent',
@@ -762,8 +810,6 @@ function tooClose(page: Page): Promise<string[]> {
         4.5,
         ['label', 'plain'],
       ],
-      ['words cut out of ink', '--paper', '--ink', 4.5, ['treatise']],
-      ['ink on the first ink', '--ink', '--riso-first', 4.5, ['riso']],
       ['the round label’s print', '--paper', '--label-ground', 4.5, ['label']],
     ]
     const grounds: Record<string, boolean[]> = {
@@ -835,6 +881,10 @@ function tooClose(page: Page): Promise<string[]> {
         0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
       ]
     }
+    const apart = (one: Colour, other: Colour) => {
+      const [a, b] = [oklab(one), oklab(other)]
+      return Math.hypot(...a.map((value, axis) => value - (b[axis] ?? 0)))
+    }
     const found: string[] = []
     for (const [look, darks] of Object.entries(grounds)) {
       for (const dark of darks) {
@@ -853,6 +903,13 @@ function tooClose(page: Page): Promise<string[]> {
               const is = ratio(laid(over), laid(under))
               if (is < least) found.push(`${worn}: ${name} is ${is.toFixed(2)}`)
             }
+            // A problem and a notice stand in one place on the status line.
+            const fromNotice = apart(colour('--warn'), colour('--accent'))
+            if (['treatise', 'riso'].includes(look) && fromNotice < 0.1) {
+              found.push(
+                `${worn}: a problem and a notice are ${fromNotice.toFixed(3)} apart`,
+              )
+            }
             const modes = [
               ...['view', 'normal', 'notes', 'fingers'],
               ...['lyrics', 'chords', 'measures'],
@@ -865,16 +922,14 @@ function tooClose(page: Page): Promise<string[]> {
                 found.push(`${worn}: ${mode}’s word is ${word.toFixed(2)}`)
               if (cursor < 3)
                 found.push(`${worn}: ${mode}’s cursor is ${cursor.toFixed(2)}`)
-              return { mode, at: oklab(block) }
+              return { mode, block }
             })
             for (const [index, one] of modes.entries()) {
               for (const other of modes.slice(index + 1)) {
-                const apart = Math.hypot(
-                  ...one.at.map((value, axis) => value - (other.at[axis] ?? 0)),
-                )
-                if (apart < 0.06) {
+                const far = apart(one.block, other.block)
+                if (far < 0.06) {
                   found.push(
-                    `${worn}: ${one.mode} and ${other.mode} are ${apart.toFixed(3)} apart`,
+                    `${worn}: ${one.mode} and ${other.mode} are ${far.toFixed(3)} apart`,
                   )
                 }
               }
@@ -899,6 +954,302 @@ test('in every look, on every ground, paper, and colour, words read and the mode
   assert.deepEqual(errors, [])
 })
 
+const LOOKS = ['label', 'plain', 'treatise', 'riso']
+
+// The app with some settings chosen before it opens.
+async function openWith(
+  settings: Record<string, string>,
+  options: BrowserContextOptions = {},
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await browser.newContext(options)
+  const page = await context.newPage()
+  await page.addInitScript(
+    (chosen) => localStorage.setItem('gakufu.settings', chosen),
+    JSON.stringify(settings),
+  )
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return { page, errors }
+}
+
+// The ring round what the keyboard is on, or round the choice it is on,
+// and a colour of the look as the browser works it out.
+function ringShown(page: Page, variable: string) {
+  return page.evaluate((name) => {
+    const focused = document.activeElement
+    const ringed = focused?.closest('.pictures > label') ?? focused
+    if (!ringed) throw new Error('The keyboard is on nothing')
+    const { outlineStyle, outlineWidth, outlineColor } =
+      getComputedStyle(ringed)
+    const probe = ringed.appendChild(document.createElement('i'))
+    probe.style.color = `var(${name})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return {
+      isDrawn: outlineStyle === 'solid' && outlineWidth === '2px',
+      isInColour: outlineColor === color,
+    }
+  }, variable)
+}
+
+// Opens a popover from its button with the keyboard, which is when what the
+// keyboard is on has a ring.
+async function openWithKeys(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog', { name }).waitFor()
+}
+
+test('in every look the keyboard has a ring on each setting of Options, and inside a pressed button', async () => {
+  const ring = { isDrawn: true, isInColour: true }
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await openWithKeys(page, 'Options')
+    const groups = await page
+      .locator('#options fieldset[data-setting] legend')
+      .allTextContents()
+    assert.ok(groups.includes('Colour') && groups.includes('Music size'))
+    for (const group of groups) {
+      assert.equal(
+        await page.evaluate(
+          () => document.activeElement?.closest('fieldset')?.textContent,
+        ),
+        await page.getByRole('group', { name: group }).textContent(),
+      )
+      assert.deepEqual(await ringShown(page, '--accent'), ring, group)
+      await page.keyboard.press('Tab')
+    }
+    await page.keyboard.press('Escape')
+    const pressed = page.getByRole('button', { name: 'View', exact: true })
+    await pressed.focus()
+    assert.deepEqual(await ringShown(page, '--on-pressed'), ring, look)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('with forced colours, what is pressed, chosen, and focused differs from what is not', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith(
+      { look },
+      { forcedColors: 'active', viewport: { width: 1440, height: 900 } },
+    )
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    const ground = (name: string) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .evaluate((button) => getComputedStyle(button).backgroundColor)
+    for (const [on, off] of [
+      ['Edit', 'View'],
+      ['Normal', 'Notes'],
+      ['Voice 1', 'Voice 2'],
+    ] as const) {
+      assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
+    }
+    await openWithKeys(page, 'Options')
+    assert.equal(await ground('Options'), await ground('Edit'), look)
+    const outlineOf = (selector: string) =>
+      page
+        .locator(`#options ${selector}`)
+        .first()
+        .evaluate((one) => {
+          const { outlineStyle, outlineWidth } = getComputedStyle(one)
+          return outlineStyle === 'solid' ? outlineWidth : '0px'
+        })
+    for (const setting of ['look', 'accent', 'scoreSize', 'density']) {
+      const choice = `[data-setting=${setting}] input`
+      assert.equal(await outlineOf(`${choice}:checked + .name + *`), '3px')
+      assert.notEqual(
+        await outlineOf(`${choice}:not(:checked) + .name + *`),
+        '3px',
+      )
+    }
+    assert.equal(await outlineOf('label:has(input:focus-visible)'), '3px')
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in every look a lyric is typed on paper, in a box edged in the colour of the mode', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await page.keyboard.press('w')
+    await page.getByLabel('Lyric, verse 1').waitFor()
+    const { ground, paper, edge, mode } = await page.evaluate(() => {
+      const box = document.querySelector('.text-entry')
+      const sheet = document.querySelector('.page')
+      const word = document.querySelector('.status .mode')
+      if (!box || !sheet || !word) throw new Error('Nothing is typed in')
+      return {
+        ground: getComputedStyle(box).backgroundColor,
+        paper: getComputedStyle(sheet).backgroundColor,
+        edge: getComputedStyle(box).borderTopColor,
+        mode: getComputedStyle(word).backgroundColor,
+      }
+    })
+    assert.deepEqual([ground, edge], [paper, mode], look)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in every look what is said on the status line is a sentence in ordinary letters, and a title is as it was typed', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith({ look })
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('ArrowUp')
+    const notice = page.locator('.status .notice')
+    // The text as it is drawn, with its capitals.
+    assert.equal(
+      await notice.innerText(),
+      'Viewing only: press Edit, or E, to change it.',
+    )
+    assert.deepEqual(
+      await notice.evaluate((said) => {
+        const page = document.documentElement
+        const [own, all] = [getComputedStyle(said), getComputedStyle(page)]
+        return [own.fontSize, own.fontFamily, own.letterSpacing].map(
+          (value, index) =>
+            value === [all.fontSize, all.fontFamily, all.letterSpacing][index],
+        )
+      }),
+      [true, true, true],
+    )
+    await openFrom(page, 'This score')
+    assert.match(
+      await page.locator('#this-score .detail').innerText(),
+      /^Ode to Joy · Ludwig van Beethoven · 16 measures$/i,
+    )
+    assert.equal(
+      await page.locator('#this-score .typed').innerText(),
+      'Ode to Joy · Ludwig van Beethoven',
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
+test('in Riso a press moves the buttons printed out of register, and no tool of a bar nor a dimmed one', async () => {
+  const { page, errors } = await openWith(
+    { look: 'riso' },
+    { viewport: { width: 1440, height: 900 } },
+  )
+  // How far a button has moved while it is held down.
+  const moved = async (button: Locator) => {
+    await button.hover({ force: true })
+    await page.mouse.down()
+    const translate = await button.evaluate(
+      (held) => getComputedStyle(held).translate,
+    )
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    return translate !== 'none'
+  }
+  const named = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  assert.equal(await moved(named('Open a file')), true)
+  await named('More for Ode to Joy').click()
+  assert.equal(await moved(page.getByRole('menuitem').first()), false)
+  await page.keyboard.press('Escape')
+  await openSample(page, 'Ode to Joy')
+  assert.equal(await moved(named('View')), false)
+  assert.equal(await moved(named('Commands')), false)
+  await openFrom(page, 'This score')
+  assert.equal(await moved(named('Export MIDI')), true)
+  // Dimmed while viewing.
+  assert.equal(await moved(named('Change to guitar')), false)
+  assert.deepEqual(errors, [])
+})
+
+test('a look that cannot be fetched is said, with the app in the first look, light or dark as chosen', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'gakufu.settings',
+      JSON.stringify({ look: 'treatise', theme: 'dark' }),
+    ),
+  )
+  await page.route('**/looks/treatise.css*', (route) => route.abort())
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page
+    .getByRole('status')
+    .getByText('The Treatise look could not be fetched.')
+    .waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => ({ ...document.documentElement.dataset })),
+    {
+      look: 'label',
+      dark: '',
+      accent: 'vermilion',
+      paper: 'white',
+      density: 'roomy',
+    },
+  )
+})
+
+test('a font that never arrives does not keep the app from opening', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() =>
+    localStorage.setItem('gakufu.settings', '{"look":"treatise"}'),
+  )
+  // The font itself, and not the module that says where it is.
+  await page.route(/jost-latin-[^?]*\.woff2$/, () => undefined)
+  await page.goto(server.resolvedUrls?.local[0] ?? '', {
+    waitUntil: 'commit',
+  })
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.locator(':root[data-look=treatise]').waitFor()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('the round label covers nothing and makes no page wider, from a tablet up, in every look that has one', async () => {
+  for (const look of ['label', 'treatise', 'riso']) {
+    const { page, errors } = await openWith({ look })
+    for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const label = document.querySelector('.library > .sticker')
+          if (!label?.checkVisibility()) throw new Error('There is no label')
+          const box = label.getBoundingClientRect()
+          const others = document.querySelectorAll(
+            '.library > header > *, .library .rows > li, .at-risk',
+          )
+          return {
+            covers: [...others].filter((other) => {
+              const { left, right, top, bottom } = other.getBoundingClientRect()
+              return (
+                left < box.right &&
+                right > box.left &&
+                top < box.bottom &&
+                bottom > box.top
+              )
+            }).length,
+            isWhole:
+              box.left >= 0 &&
+              box.right <= document.documentElement.clientWidth,
+            slides:
+              document.documentElement.scrollWidth >
+              document.documentElement.clientWidth,
+          }
+        }),
+        { covers: 0, isWhole: true, slides: false },
+        `${look} at ${width}`,
+      )
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
 test('a look with a ground of its own offers no choice of light or dark, and is light on a dark system', async () => {
   const context = await browser.newContext({ colorScheme: 'dark' })
   const page = await context.newPage()
@@ -908,6 +1259,7 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
   await theme.waitFor()
   await page.getByRole('radio', { name: 'Riso' }).check()
   await theme.waitFor({ state: 'detached' })
+  await page.locator(':root[data-look=riso]').waitFor()
   assert.equal(
     await page.evaluate(() =>
       document.documentElement.hasAttribute('data-dark'),
@@ -1000,9 +1352,10 @@ test('the menu of an open score offers what its menu in the library does, but De
   await openFrom(page, 'This score')
   await menu.getByRole('button', { name: 'Change to recorder' }).click()
   await menu.getByText(/The lower staff has notes/).waitFor()
-  // The app's own options open from the bar or from the foot of the menu,
-  // and have nothing of the score in them.
-  await menu.getByRole('button', { name: 'Options' }).click()
+  // The app's own options open from the bar, where it has room for their
+  // button, and have nothing of the score in them.
+  assert.equal(await menu.getByRole('button', { name: 'Options' }).count(), 0)
+  await openFrom(page, 'Options')
   assert.deepEqual(await popoversOpen(page), [
     { name: 'Options', isUnder: true },
   ])
@@ -1014,6 +1367,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Colour',
     'Paper',
     'Music size',
+    'Buttons',
     'Shown',
   ])
   assert.deepEqual(errors, [])
@@ -1030,15 +1384,30 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   await changes.getByRole('heading', { name: 'On a phone' }).waitFor()
   await page.keyboard.press('Escape')
   await changes.waitFor({ state: 'hidden' })
-  assert.equal(await focusedName(page), 'Pressing dev')
-  // From the foot of Options it opens in its place.
-  await openFrom(page, 'Options')
-  await page.getByRole('button', { name: 'build dev' }).click()
+  assert.equal(
+    await pressing.evaluate((label) => label === document.activeElement),
+    true,
+  )
+  // From the foot of Options it opens in its place, and closed it gives the
+  // keyboard to the button of Options.
+  await page.getByRole('button', { name: 'Options' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'build dev' }).focus()
+  await page.keyboard.press('Enter')
   await changes.getByRole('heading', { name: 'Unreleased' }).waitFor()
   assert.deepEqual(
     (await popoversOpen(page)).map(({ name }) => name),
     ['What changed'],
   )
+  const [stands, options] = await Promise.all([
+    changes.boundingBox(),
+    page.getByRole('button', { name: 'Options' }).boundingBox(),
+  ])
+  assert.ok(stands && options)
+  assert.ok(Math.abs(stands.x + stands.width - options.x - options.width) < 1)
+  await page.keyboard.press('Escape')
+  await changes.waitFor({ state: 'hidden' })
+  assert.equal(await focusedName(page), 'Options')
   assert.deepEqual(errors, [])
 })
 
@@ -1051,8 +1420,12 @@ test('a button turned on looks turned on with the pointer still over it', async 
       .evaluate((button) => getComputedStyle(button).backgroundColor)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Notes', exact: true }).click()
-  // The quarter is on too, and the pointer is not over it.
-  assert.equal(await ground('Notes'), await ground('Length: quarter note'))
+  // It has the mode's colour, as the mode's block on the status line has.
+  const block = page.locator('.status .mode')
+  assert.equal(
+    await ground('Notes'),
+    await block.evaluate((word) => getComputedStyle(word).backgroundColor),
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -1682,7 +2055,7 @@ test('the command list while viewing finds an editing command and says what it n
   assert.deepEqual(errors, [])
 })
 
-test('stored settings that are not choices fall back to the defaults, and one Options no longer offers is kept', async () => {
+test('stored settings that are not choices fall back to the defaults, and one that is a choice is kept', async () => {
   const { page, errors } = await openApp()
   await page.evaluate(() =>
     localStorage.setItem(
@@ -1754,7 +2127,7 @@ test('a score deleted from its menu can be put back where it was, a double click
   await page.getByRole('menuitem', { name: 'Delete' }).dblclick()
   await rows.first().getByText('Deleted “Five”.').waitFor()
   await assert.rejects(savedScore(page, 'Five'))
-  assert.equal(await rows.count(), 7)
+  assert.equal(await rows.count(), 8)
   await rows.first().getByRole('button', { name: 'Undo' }).click()
   await rows.first().getByRole('link', { name: /^Five/ }).waitFor()
   assert.deepEqual(await savedScore(page, 'Five'), before)
@@ -1844,7 +2217,7 @@ test('a library that was emptied stays empty, and says how to start', async () =
   await page.getByRole('searchbox').fill('no such score')
   await page.getByText('No score matches.').waitFor()
   await page.getByRole('searchbox').fill('')
-  for (const title of ['Study in A minor', 'Ode to Joy']) {
+  for (const title of ['Study in A minor', 'Amazing Grace', 'Ode to Joy']) {
     await page.getByRole('button', { name: `More for ${title}` }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByText(`Deleted “${title}”.`).waitFor()

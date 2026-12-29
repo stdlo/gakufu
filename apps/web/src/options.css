@@ -42,20 +42,22 @@
   font-weight: 600;
 }
 
-/* The chosen picture has a ring of ink round it, and the one the keyboard
-   is on a ring of the colour. */
+/* The chosen picture has a ring of ink round it. The choice the keyboard is
+   on, name and picture together, has a ring of the colour round all of it,
+   so that both show on the one that is chosen. */
 .pictures .name + * {
   outline: 1px solid var(--edge);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 .pictures input:checked + .name + * {
   outline: 2px solid var(--ink);
 }
 
-.pictures input:focus-visible + .name + * {
+.pictures > label:has(> input:focus-visible) {
+  z-index: 1;
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 
 /* A look, as the app in small: a bar with a pressed tool, the paper with
@@ -236,6 +238,57 @@
   height: auto;
 }
 
+/* How close the controls stand: the same small bar with room and without,
+   of three tools with a word on each, the middle one pressed. */
+.tools-of {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--space-4);
+  background: var(--chrome);
+  border-radius: var(--round-small);
+}
+
+.tools-of i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 20px;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.tools-of .pressed {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--on-pressed);
+}
+
+.tools-of i::before {
+  content: '';
+  width: 16px;
+  height: 3px;
+  background: currentColor;
+}
+
+.tools-of.compact {
+  gap: var(--space-2);
+}
+
+.tools-of.compact i {
+  width: 22px;
+  height: 14px;
+}
+
+.tools-of.compact i::before {
+  width: 14px;
+  height: 2px;
+}
+
 /* Two settings side by side where there is room for both. */
 .pair {
   display: flex;
@@ -245,10 +298,6 @@
 
 .pair > fieldset {
   flex: 1 1 150px;
-}
-
-.pair .pictures {
-  gap: var(--space-4);
 }
 
 /* The switches stand in a row, and so do the build and the licences. */
@@ -284,10 +333,18 @@
   border-color: var(--edge);
 }
 
-/* The way to the app's own options is ruled off from the score's. */
+/* The way to the app's own options is ruled off from the score's. It is
+   there on a phone alone, whose top bar has no button for it. */
 .popover-body .of-the-app {
+  display: none;
   padding-top: var(--space-12);
   border-top: 1px solid var(--edge);
+}
+
+/* The round label is in Options on a phone alone, whose library has no room
+   for it: there it says which build it is. */
+#options .sticker {
+  display: none;
 }
 
 .of-the-app .aside {

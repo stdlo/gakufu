@@ -12,6 +12,7 @@
   /* Far from the look's own vermilion, so a warning is never taken for
      the selection. */
   --warn: #9c1458;
+  --on-pressed: var(--ink);
   --round-small: 1px;
   --round: 2px;
   --round-large: 2px;
@@ -64,32 +65,16 @@
   }
 }
 
-/* A round label on the library, as a record's sleeve has: what this is
-   and which build of it, only where there is room beside the list. */
-@media screen and (min-width: 1180px) {
+/* The round label, as a record has. */
+@media screen {
   [data-look='label'] .sticker {
-    position: absolute;
-    top: 16px;
-    right: -168px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: var(--space-4);
-    width: 148px;
-    aspect-ratio: 1;
-    padding: var(--space-12);
     color: var(--paper);
     background: var(--label-ground);
-    border-radius: 50%;
-    font: 600 0.56rem/1.5 var(--small-font);
-    letter-spacing: 0.07em;
-    text-align: center;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
-  [data-look='label'] .sticker svg {
-    width: 44px;
-    fill: currentColor;
+  [data-look='label'] .sticker button {
+    color: inherit;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
   }
 }

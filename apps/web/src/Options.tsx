@@ -4,6 +4,7 @@ import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
 import { Opener, Popover } from './Popover.tsx'
+import { RoundLabel } from './RoundLabel.tsx'
 import {
   CHOICES,
   chooseSetting,
@@ -40,6 +41,11 @@ const SIZE_NAMES: Record<Settings['scoreSize'], string> = {
   large: 'Large',
 }
 
+const DENSITY_NAMES: Record<Settings['density'], string> = {
+  roomy: 'Roomy',
+  compact: 'Compact',
+}
+
 // What is drawn or not, each a switch.
 const SHOWN = [
   { key: 'measureNumbers', label: 'Measure numbers' },
@@ -47,7 +53,7 @@ const SHOWN = [
   { key: 'hints', label: 'Key hints at the bottom' },
 ] as const
 
-type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize'
+type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize' | 'density'
 
 // One setting: its name, and a picture of each of its choices to pick
 // from. A choice's name comes before its picture, for a screen reader,
@@ -194,6 +200,20 @@ function Choices() {
           picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
         />
       </div>
+      <Pictures
+        setting="density"
+        choices={CHOICES.density}
+        chosen={settings.density}
+        label="Buttons"
+        names={DENSITY_NAMES}
+        picture={(density) => (
+          <span className={`tools-of ${density}`}>
+            <i />
+            <i className="pressed" />
+            <i />
+          </span>
+        )}
+      />
       <fieldset>
         <legend>Shown</legend>
         <div className="checks">
@@ -211,15 +231,18 @@ function Choices() {
           ))}
         </div>
       </fieldset>
-      <p className="detail">
-        Gakufu,{' '}
-        <Opener popover="changelog" title="What changed">
-          build {__BUILD__}
-        </Opener>
+      <div className="detail">
+        <span className="build">
+          Gakufu,{' '}
+          <Opener popover="changelog" title="What changed">
+            build {__BUILD__}
+          </Opener>
+        </span>
         <a href="licences.txt" target="_blank">
           Licences of what it is made with
         </a>
-      </p>
+        <RoundLabel />
+      </div>
     </>
   )
 }
