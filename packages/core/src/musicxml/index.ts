@@ -1,7 +1,12 @@
 export { exportMusicXml } from './export.ts'
 export { importMusicXml } from './import.ts'
 export { readMxl, writeMxl } from './mxl.ts'
-export type { ImportReport, ImportReportItem } from './report.ts'
+export {
+  createReporter,
+  type ImportReport,
+  type ImportReportItem,
+  type Reporter,
+} from './report.ts'
 export {
   child,
   childrenNamed,

@@ -6,12 +6,14 @@
 import {
   areAboutSpeed,
   areTempoWords,
+  createReporter,
   eventStarts,
-  nameThatFits,
+  namesThatFit,
   setChordSymbol,
   setLyric,
   TICKS_PER_QUARTER,
   type ImportReportItem,
+  type Reporter,
   type Score,
   type Voice,
 } from '@gakufu/core'
@@ -211,7 +213,12 @@ function placeChord(
 
 // The title is the largest words over the first system, and the composer
 // the first line under it that ends at the system's right end.
-function titled(score: Score, words: Word[], staff: StaffPlace): Score {
+function titled(
+  score: Score,
+  words: Word[],
+  staff: StaffPlace,
+  reporter: Reporter,
+): Score {
   const over = words.filter(
     (word) =>
       word.baseline < staff.top &&
@@ -230,10 +237,13 @@ function titled(score: Score, words: Word[], staff: StaffPlace): Score {
     .toSorted((a, b) => a.baseline - b.baseline)[0]
   return {
     ...score,
-    title: nameThatFits('title', title.text.trim()),
-    ...(composer && {
-      composer: nameThatFits('composer', composer.text.trim()),
-    }),
+    ...namesThatFit(
+      {
+        title: title.text.trim(),
+        ...(composer && { composer: composer.text.trim() }),
+      },
+      reporter,
+    ),
   }
 }
 
@@ -278,6 +288,7 @@ export function placeWords(
     }
     return { score, items: [item] }
   }
+  const reporter = createReporter()
   const placing: Placing = { score, lyricsLeft: [], chordsLeft: [] }
   // A cover, or another page with no music on it, may come before it.
   const firstWithMusic = pages.find((page) => page.reading.systems.length > 0)
@@ -291,7 +302,7 @@ export function placeWords(
       if (!staff) return
       const { unit } = staff
       if (page === firstWithMusic && index === 0) {
-        placing.score = titled(placing.score, words, staff)
+        placing.score = titled(placing.score, words, staff, reporter)
       }
 
       const over = words.filter(
@@ -334,6 +345,7 @@ export function placeWords(
   return {
     score: placing.score,
     items: [
+      ...reporter.report.items,
       ...count(LYRICS_NOT_PLACED, placing.lyricsLeft),
       ...count(CHORDS_NOT_PLACED, placing.chordsLeft),
     ],

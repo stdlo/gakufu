@@ -200,6 +200,32 @@ test('the title and the composer are taken from the first page with music, after
   assert.equal(score.composer, 'A. Writer')
 })
 
+test('a title and a composer longer than a file holds are cut, and the report says so', () => {
+  // Drawn narrow, so that the composer ends at the staff's right end.
+  const long = (letter: string, baseline: number, size: number): Word => ({
+    text: letter.repeat(1001),
+    left: 300,
+    right: 1095,
+    baseline,
+    size,
+  })
+  const { score, items } = placeWords(
+    song(),
+    [page([long('t', 150, 40), long('c', 200, 20)])],
+    LAYOUT,
+  )
+  assert.equal(score.title, 't'.repeat(1000))
+  assert.equal(score.composer, 'c'.repeat(1000))
+  assert.deepEqual(items, [
+    {
+      what: 'A title or a composer’s name, cut: it was too long',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+})
+
 test('pages with no words, as a photo’s or a scan’s, leave the score as it was read and say where lyrics can be had', () => {
   const read = song()
   const { score, items } = placeWords(read, [page(undefined)], LAYOUT)
