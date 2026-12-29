@@ -4371,9 +4371,16 @@ test('Delete on a picked note says at a second press that the note is gone, and 
 
 test('a note stays picked through a length, a tie, a staccato, and a measure added before it, so Delete still takes it alone', () => {
   const picked = pick(editingOde(), LEFT_HAND, 1)
-  for (const key of ['5', '.', 't', 'Shift+S']) {
-    const changed = keyed(picked, key)
-    assert.notEqual(changed.score, picked.score, key)
+  // The chord lasts its whole measure, so a dot has room once it is shorter.
+  const short = keyed(picked, '5')
+  for (const [before, key] of [
+    [picked, '5'],
+    [short, '.'],
+    [picked, 't'],
+    [picked, 'Shift+S'],
+  ] as const) {
+    const changed = keyed(before, key)
+    assert.notEqual(changed.score, before.score, key)
     assert.equal(changed.selection?.picked, 1, key)
     assert.equal(leftHand(remove(changed)), 'C3+G3', key)
   }
@@ -4587,6 +4594,8 @@ test('a length a note has already, a dot on several notes, and Shift with Up say
     'A dot goes on one note at a time, since the selected notes may differ ' +
       'in length: select one, or give them all a length.',
   )
+  // Nor is the next typed note dotted.
+  assert.equal(dotted.duration.dots, 0)
   assert.equal(
     keyed(first, 'Shift+ArrowUp').notice,
     'Shift+Up arrow selects nothing, since a selection stays on one staff. ' +

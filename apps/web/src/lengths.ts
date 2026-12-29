@@ -1,13 +1,15 @@
 // The length of the selected notes and of the next one typed.
 
 import {
+  barTicks,
+  cursorAt,
   durationTicks,
   eventAt,
   eventStarts,
   measureNumbers,
   setDuration,
   setDurations,
-  voiceAt,
+  staffMeasureAt,
   type Duration,
   type DurationBase,
   type EventRef,
@@ -61,19 +63,31 @@ function runsOn(editor: Editor, measure: number): string {
 }
 
 // Whether an event given a length would last into a note after it in its
-// measure, which the length would then take the place of.
+// voice, past the barline too, which the length would then take the place of.
 function wouldTakeNote(
-  editor: Editor,
+  { score }: Editor,
   ref: EventRef,
   duration: Duration,
 ): boolean {
-  const voice = voiceAt(editor.score, ref)
-  const starts = eventStarts(voice)
-  const end = (starts[ref.event] ?? 0) + durationTicks(duration)
-  return voice.events.some(
-    ({ notes }, index) =>
-      index > ref.event && notes.length > 0 && (starts[index] ?? 0) < end,
-  )
+  // Where the length ends, counted from the start of each measure it reaches.
+  let end = cursorAt(score, ref).tick + durationTicks(duration)
+  for (let { measure } = ref; measure < score.measures.length; measure += 1) {
+    const at = { ...ref, measure }
+    const { events } = staffMeasureAt(score, at).voices[ref.voice] ?? {
+      events: [],
+    }
+    const starts = eventStarts({ events })
+    const isAfter = (event: number) =>
+      measure > ref.measure || event > ref.event
+    const takesNote = events.some(
+      ({ notes }, event) =>
+        isAfter(event) && notes.length > 0 && (starts[event] ?? 0) < end,
+    )
+    if (takesNote) return true
+    end -= barTicks(score, at)
+    if (end <= 0) return false
+  }
+  return false
 }
 
 function isSameLength(a: Duration, b: Duration): boolean {
@@ -121,19 +135,16 @@ export function setBase(editor: Editor, base: DurationBase): Editor {
 // Dots the selected event when one is selected outside Notes mode, and
 // the next typed note otherwise.
 export function toggleDot(editor: Editor): Editor {
+  const isNormal = editor.mode.name === 'normal'
   const refs = selected(editor)
-  const only = refs.length === 1 ? refs[0] : undefined
+  // The lengths of several notes differ, so one dot does not suit them all.
+  if (isNormal && refs.length > 1) return refuse(editor, DOT_IS_FOR_ONE)
+  const [only] = refs
   const { base, dots, tuplet } =
-    editor.mode.name === 'normal' && only
-      ? eventAt(editor.score, only).duration
-      : editor.duration
+    isNormal && only ? eventAt(editor.score, only).duration : editor.duration
   const next: Duration = { base, dots: dots === 0 ? 1 : 0 }
   const dotted = tuplet ? { ...next, tuplet } : next
-  // A dot is for one note: with several selected it is the next typed
-  // note's, since their lengths differ.
-  return refs.length > 1
-    ? { ...refuse(editor, DOT_IS_FOR_ONE), duration: dotted }
-    : withDuration(editor, dotted)
+  return withDuration(editor, dotted)
 }
 
 export function toggleTriplet(editor: Editor): Editor {
