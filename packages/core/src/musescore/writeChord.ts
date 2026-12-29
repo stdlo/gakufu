@@ -32,6 +32,8 @@ export type ChordPlace = {
   // The arpeggio sign of a chord in a voice over this one that is drawn
   // down past a chord here.
   arpeggioFromAbove?: XmlElement | undefined
+  // The `Breath` that stands after the chord: a breath mark or a caesura.
+  breath?: XmlElement | undefined
 }
 
 // The words an articulation's name is made of, such as those of
@@ -318,6 +320,7 @@ function writeMarks(
       ),
       ...writeTremolos(chord),
       ...writeArpeggio(place, chord),
+      ...(place.breath ? [writeBreath(place.breath)] : []),
       ...droppedMarks(place, chord),
     ]),
     ...childrenNamed(chord, 'Lyrics').map(writeLyric),
@@ -341,6 +344,15 @@ function writeTremolos(chord: XmlElement): XmlElement[] {
     written.push(element('tremolo', { type: 'stop' }))
   }
   return written.length > 0 ? [element('ornaments', {}, written)] : []
+}
+
+// Every shape of caesura is the model's caesura, and every other breath
+// sign its comma.
+function writeBreath(breath: XmlElement): XmlElement {
+  const isCaesura = (childText(breath, 'symbol') ?? '').startsWith('caesura')
+  return element('articulations', {}, [
+    element(isCaesura ? 'caesura' : 'breath-mark'),
+  ])
 }
 
 // The sign before a spread chord. Only the plain sign and the two with an

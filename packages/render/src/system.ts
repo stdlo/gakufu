@@ -20,6 +20,7 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
+import { drawBreaks } from './breaks.ts'
 import { drawSlurs, drawTies } from './curves.ts'
 import { drawGlissandos, drawTremolo } from './figures.ts'
 import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
@@ -478,6 +479,7 @@ export function drawSystem(
   slots.forEach(({ part }, k) => {
     const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
     drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
+    drawBreaks(ctx, marked[k] ?? [])
   })
   return geometry
 }

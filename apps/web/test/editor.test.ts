@@ -3350,7 +3350,9 @@ test('the line takes a dynamic by its letters, and removes it when typed again',
   const start = select(piano(), eventOf(0, 0))
   const dynamicOf = ({ score }: Editor) =>
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.dynamic
-  for (const dynamic of ['pp', 'p', 'mp', 'mf', 'f', 'ff']) {
+  const dynamics = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff']
+  const struck = ['fp', 'sf', 'sfz', 'fz', 'rfz']
+  for (const dynamic of [...dynamics, ...struck]) {
     assert.equal(dynamicOf(typedLine(start, dynamic)), dynamic)
   }
   const loud = typedLine(start, 'FF')
@@ -5706,4 +5708,29 @@ test('a copied note is pasted with its arpeggio sign and its tremolo, and keeps 
     eventAt(pasted.score, eventOf(0, 1)).notes,
   )
   assert.deepEqual(figuresOf(moved, 1), ['down', 2, undefined, undefined])
+})
+
+test('a staccatissimo, a breath mark, and a caesura are typed by name, go when typed again, and a breath mark goes after no rest', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G'), '0')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marksOf = (editor: Editor) => {
+    const { articulations, breakAfter } = eventAt(editor.score, eventOf(0, 0))
+    return [articulations, breakAfter]
+  }
+  const wedged = typedLine(note, 'staccatissimo')
+  assert.deepEqual(marksOf(wedged), [['staccatissimo'], undefined])
+  assert.deepEqual(marksOf(typedLine(wedged, 'staccatissimo')), [
+    undefined,
+    undefined,
+  ])
+  const breathed = typedLine(note, 'breath')
+  assert.deepEqual(marksOf(breathed), [undefined, 'breath'])
+  const cut = typedLine(breathed, 'caesura')
+  assert.deepEqual(marksOf(cut), [undefined, 'caesura'])
+  assert.deepEqual(marksOf(typedLine(cut, 'caesura')), [undefined, undefined])
+  const rest = select(note, eventOf(0, 1))
+  assert.equal(
+    readLine('breath', rest).says,
+    'A breath mark or a caesura goes after a note.',
+  )
 })

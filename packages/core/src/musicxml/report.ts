@@ -102,7 +102,6 @@ const ELEMENT_NAMES: Record<string, string> = {
   rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',
   spiccato: 'Spiccato marks',
-  staccatissimo: 'Staccatissimo marks',
   symbol: 'Symbols of other kinds',
   'wavy-line': 'Wavy lines',
   words: 'Text directions',

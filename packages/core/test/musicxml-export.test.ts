@@ -1085,3 +1085,32 @@ test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando survi
   assert.equal(xml.match(/<type>half<\/type>/g)?.length, 4)
   assert.equal(xml.match(/<tremolo type="stop">2<\/tremolo>/g)?.length, 1)
 })
+
+test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ dynamic: 'ppp', articulations: ['staccatissimo'] }),
+    quarter({ dynamic: 'fff', breakAfter: 'breath' }),
+    quarter({ dynamic: 'fp', breakAfter: 'caesura' }),
+    quarter({ dynamic: 'sf' }),
+    quarter({ dynamic: 'sfz' }),
+    quarter({ dynamic: 'fz' }),
+    quarter({ dynamic: 'rfz' }),
+    quarter({}),
+  ])
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, score.parts)
+})

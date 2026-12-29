@@ -1,17 +1,20 @@
-// The marks that say how the selected notes are struck or joined: the sign
-// of a spread chord, a tremolo's strokes, and a glissando's line.
+// The marks that say how the selected notes are struck, joined, or
+// stopped: the sign of a spread chord, a tremolo's strokes, a glissando's
+// line, and a breath mark or a caesura.
 
 import {
   eventAt,
   glissandoEnd,
   isTremoloPair,
   setArpeggio,
+  setBreak,
   setGlissando,
   setTremolo,
   setTremoloToNext,
   TREMOLO_STROKES,
   voiceAt,
   type Arpeggio,
+  type Break,
   type EventRef,
   type Glissando,
   type TremoloStrokes,
@@ -123,5 +126,20 @@ export function glissando(editor: Editor, kind: Glissando): Editor {
       (edited, ref) => setGlissando(edited, ref, allHave ? undefined : kind),
       score,
     ),
+  )
+}
+
+// Puts a breath mark or a caesura after the selected notes, in place of the
+// other, or takes it off when all of them have it.
+export function breakAfter(editor: Editor, kind: Break): Editor {
+  const refs = selectedNotes(editor)
+  if (refs.length === 0) {
+    return refuse(editor, 'A breath mark or a caesura goes after a note.')
+  }
+  const allHave = refs.every(
+    (ref) => eventAt(editor.score, ref).breakAfter === kind,
+  )
+  return apply(editor, (score) =>
+    setBreak(score, refs, allHave ? undefined : kind),
   )
 }

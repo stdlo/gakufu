@@ -18,6 +18,7 @@ import {
   setGraceNotes,
   setOrnament,
   setArpeggio,
+  setBreak,
   setGlissando,
   setTremolo,
   setTremoloToNext,
@@ -2943,4 +2944,62 @@ test('an arpeggio, a tremolo, and a glissando typed on a drawn score are drawn a
   const over = await drawnAfterTyping(score, 3, 'wavy glissando')
   assert.equal(stacked(over[0] ?? [], 'glissando').length, 1)
   assert.deepEqual(over, await draw(setGlissando(score, first(3), 'wavy')))
+})
+
+const BROKEN = [['C5/q E5/q G5/q A4/q', 'C5/w']]
+
+test('a breath mark is over the staff and a caesura through its top line, each before the next note or the barline, and sfz is drawn in the letters of a dynamic', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setDynamic(
+    toggleArticulation(
+      setBreak(
+        setBreak(written(BROKEN), [first(0)], 'breath'),
+        [first(3)],
+        'caesura',
+      ),
+      [first(1)],
+      'staccatissimo',
+    ),
+    first(2),
+    'sfz',
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, e, , a] = headsOn(system, 'e0a4', lines)
+  const [whole] = headsOn(system, 'e0a2', lines)
+  const [breath, caesura] = stacked(system, 'break')
+  assert.ok(c && e && a && whole && breath && caesura)
+  assert.deepEqual([breath.text, caesura.text], ['e4ce', 'e4d1'])
+  // The staff's top line is drawn from 30 to 31. The comma is written a
+  // space over it, and the caesura on the second line, from where its
+  // strokes rise through the top one.
+  assert.equal(lines[0], 30.5)
+  assert.deepEqual([breath.y, caesura.y], [20, 40])
+  assert.ok(breath.x > c.box.right && breath.textEnd < e.box.left)
+  assert.ok(breath.textEnd > e.box.left - 15)
+  assert.ok(caesura.x > a.box.right && caesura.textEnd < whole.box.left)
+  // The wedge is over the second note, whose stem goes down.
+  const wedge = system.find(({ text }) => text === 'e4a6')
+  assert.ok(wedge)
+  assert.ok(wedge.y < e.y && Math.abs(wedge.x - e.x) < 8)
+  // The letters s, f, and z of the music font.
+  assert.ok(system.some(({ text }) => text === 'e524e522e525'))
+})
+
+test('a breath mark, a caesura, a staccatissimo, and an sfz typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(BROKEN)
+  const first = (event: number) => at(0, 0, event)
+  const breathed = await drawnAfterTyping(score, 0, 'breath')
+  assert.equal(stacked(breathed[0] ?? [], 'break').length, 1)
+  assert.deepEqual(breathed, await draw(setBreak(score, [first(0)], 'breath')))
+  const cut = await drawnAfterTyping(score, 3, 'caesura')
+  assert.equal(stacked(cut[0] ?? [], 'break').length, 1)
+  assert.deepEqual(cut, await draw(setBreak(score, [first(3)], 'caesura')))
+  const wedged = await drawnAfterTyping(score, 1, 'staccatissimo')
+  assert.deepEqual(
+    wedged,
+    await draw(toggleArticulation(score, [first(1)], 'staccatissimo')),
+  )
+  const struck = await drawnAfterTyping(score, 2, 'sfz')
+  assert.deepEqual(struck, await draw(setDynamic(score, first(2), 'sfz')))
 })

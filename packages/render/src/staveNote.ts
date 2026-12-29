@@ -39,6 +39,7 @@ const ARTICULATION = {
   accent: 'a>',
   tenuto: 'a-',
   marcato: 'a^',
+  staccatissimo: 'av',
 } as const
 
 // Where a rest sits: on the middle of the staff, a whole rest hanging from

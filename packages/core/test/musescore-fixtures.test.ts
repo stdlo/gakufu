@@ -88,6 +88,15 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: 0,
     }),
   ],
+  // An fp stands a little after the start of a whole note, where no note
+  // starts and the report says it has none. The MusicXML gives it an
+  // offset far past the measure's start, which lands it on that note.
+  'version-4/21d-Chords-SchubertStabatMater': [
+    change('parts.0.staves.0.measures.0.voices.0.events.0.dynamic', {
+      file: undefined,
+      musicXml: 'fp',
+    }),
+  ],
   // The name of an Italian sixth chord is left out of the MusicXML.
   '71b-Chordnames-Kinds': [
     change('parts.0.staves.0.measures.2.voices.0.events.3.chordSymbol', {

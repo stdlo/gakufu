@@ -2656,3 +2656,56 @@ test('what these marks cannot hold is reported: an arrow up, more than three str
     ],
   )
 })
+
+function articulations(inside: string): string {
+  return notations(`<articulations>${inside}</articulations>`)
+}
+
+function dynamics(name: string): string {
+  return (
+    '<direction placement="below"><direction-type>' +
+    `<dynamics><${name}/></dynamics></direction-type></direction>`
+  )
+}
+
+test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura are read, and a breath mark after a rest is reported', () => {
+  const rest =
+    '<note><rest/><duration>4</duration><voice>1</voice>' +
+    `<type>quarter</type>${articulations('<breath-mark/>')}</note>`
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        dynamics('ppp') +
+        quarter('C', articulations('<staccatissimo/>')) +
+        dynamics('fff') +
+        quarter('D', articulations('<breath-mark/>')) +
+        dynamics('fp') +
+        quarter('E', articulations('<caesura/>')) +
+        dynamics('sf') +
+        quarter('F'),
+      dynamics('sfz') +
+        quarter('C') +
+        dynamics('fz') +
+        quarter('D') +
+        dynamics('rfz') +
+        quarter('E') +
+        rest,
+    ),
+    'id',
+  )
+  const read = [0, 1].map((measure) =>
+    (staffMeasureAt(score, { ...FIRST, measure }).voices[0]?.events ?? []).map(
+      ({ dynamic, articulations: marks, breakAfter }) =>
+        [dynamic, ...(marks ?? []), breakAfter].filter(Boolean).join(' '),
+    ),
+  )
+  assert.deepEqual(read, [
+    ['ppp staccatissimo', 'fff breath', 'fp caesura', 'sf'],
+    ['sfz', 'fz', 'rfz', ''],
+  ])
+  assert.deepEqual(
+    report.items.map(({ outcome, what }) => `${outcome}: ${what}`),
+    ['dropped: Breath marks'],
+  )
+})

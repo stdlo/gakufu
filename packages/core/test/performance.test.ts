@@ -1374,3 +1374,68 @@ test('a glissando is from the top note of a chord, and to a rest it plays nothin
     [60, 1, 0.5],
   ])
 })
+
+test('ppp and fff are as soft and as loud as MuseScore plays them', () => {
+  const score = melody(1, [
+    { ...note('C', 'half'), dynamic: 'ppp' },
+    { ...note('D', 'half'), dynamic: 'fff' },
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 16],
+    [62, 126],
+  ])
+})
+
+test('fp strikes its note forte and leaves the music piano', () => {
+  const score = melody(1, [
+    { ...note('C', 'quarter'), dynamic: 'ff' },
+    { ...note('D', 'quarter'), dynamic: 'fp' },
+    note('E', 'quarter'),
+    note('F', 'quarter'),
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 112],
+    [62, 96],
+    [64, 49],
+    [65, 49],
+  ])
+})
+
+test('sf, sfz, fz, and rfz strike their note as hard as fortissimo, or a step harder where the music is that loud, and leave it as loud as it was', () => {
+  const soft = melody(2, [
+    { ...note('C', 'quarter'), dynamic: 'p' },
+    { ...note('D', 'quarter'), dynamic: 'sf' },
+    note('E', 'quarter'),
+    { ...note('F', 'quarter'), dynamic: 'sfz' },
+    { ...note('G', 'quarter'), dynamic: 'fz' },
+    { ...note('A', 'quarter'), dynamic: 'rfz' },
+    note('B', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(soft)), [
+    [60, 49],
+    [62, 112],
+    [64, 49],
+    [65, 112],
+    [67, 112],
+    [69, 112],
+    [71, 49],
+  ])
+  const loud = melody(1, [
+    { ...note('C', 'quarter'), dynamic: 'ff' },
+    { ...note('D', 'quarter'), dynamic: 'sf' },
+    note('E', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(loud)), [
+    [60, 112],
+    [62, 127],
+    [64, 112],
+  ])
+  const unmarked = melody(1, [
+    { ...note('C', 'half'), dynamic: 'sfz' },
+    note('D', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(unmarked)), [
+    [60, 112],
+    [62, undefined],
+  ])
+})

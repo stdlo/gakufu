@@ -4,7 +4,8 @@
 // Version 2 added the clef changes inside a measure and the octave lines of a
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
-// notes, ornaments, arpeggios, tremolos, and glissandos.
+// notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
+// caesuras, and the dynamics past pp and ff.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -58,15 +59,44 @@ export type Note = Pitch & {
   pluckSide?: Side
 }
 
-export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
+export type Articulation =
+  | 'staccato'
+  | 'accent'
+  | 'tenuto'
+  | 'marcato'
+  | 'staccatissimo'
 export const ARTICULATIONS: readonly Articulation[] = [
   'staccato',
   'accent',
   'tenuto',
   'marcato',
+  'staccatissimo',
 ]
-export type Dynamic = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'
-export const DYNAMICS: readonly Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+// From `ppp` to `fff` a dynamic sets how loud the music is from its note
+// on. `fp` strikes its note forte and is piano after it, and `sf`, `sfz`,
+// `fz`, and `rfz` strike their note hard and leave the music as loud as it
+// was.
+export const DYNAMICS = [
+  'ppp',
+  'pp',
+  'p',
+  'mp',
+  'mf',
+  'f',
+  'ff',
+  'fff',
+  'fp',
+  'sf',
+  'sfz',
+  'fz',
+  'rfz',
+] as const
+export type Dynamic = (typeof DYNAMICS)[number]
+
+// What stops the sound after a note: a breath mark, the comma over the
+// staff, or a caesura, the two strokes through its top line.
+export const BREAKS = ['breath', 'caesura'] as const
+export type Break = (typeof BREAKS)[number]
 
 // A hairpin opens for a crescendo and closes for a diminuendo.
 export type Hairpin = 'crescendo' | 'diminuendo'
@@ -165,6 +195,8 @@ export type Event = {
   // A line from the top note to the top note of the event that follows in
   // its voice, played through the half steps between them.
   glissando?: Glissando
+  // Only a note or a chord has a breath mark or a caesura after it.
+  breakAfter?: Break
   // A hold: the note or rest lasts as long as the player likes.
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.

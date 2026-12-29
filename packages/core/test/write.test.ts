@@ -251,6 +251,19 @@ test('a note cut by the barline is spread where it is struck, shaken in every pi
   ])
 })
 
+test('a note cut by the barline has its breath mark after its last piece', () => {
+  const at = { ...START, tick: 20160 }
+  const { score } = writeEvents(emptyScore(2), at, [
+    { ...note('half'), breakAfter: 'breath' },
+  ])
+  const pieces = [0, 1].map((measure) =>
+    voiceAt(score, { ...START, measure })
+      .events.filter(({ notes }) => notes.length > 0)
+      .map(({ breakAfter }) => breakAfter),
+  )
+  assert.deepEqual(pieces, [[undefined], ['breath']])
+})
+
 test('writing past the last measure adds a measure with the same time', () => {
   const at = { ...START, tick: 13440 }
   const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])

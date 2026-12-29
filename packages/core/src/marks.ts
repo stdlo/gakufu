@@ -1,6 +1,6 @@
 // Marks put on events that are already in the score, and taken off: ties,
 // articulations, fingers, grace notes, ornaments, arpeggios, tremolos,
-// glissandos, fermatas, dynamics, chord symbols, and lyrics.
+// glissandos, breath marks, fermatas, dynamics, chord symbols, and lyrics.
 
 import type { Draft } from 'immer'
 import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
@@ -13,6 +13,7 @@ import {
   partAt,
   type Arpeggio,
   type Articulation,
+  type Break,
   type Dynamic,
   type Event,
   type EventRef,
@@ -262,6 +263,19 @@ export function toggleFermata(score: Score, refs: EventRef[]): Score {
     } else {
       event.fermata = true
     }
+  })
+}
+
+// Puts a breath mark or a caesura after every one of these events that has
+// a note, or with none takes theirs off.
+export function setBreak(
+  score: Score,
+  refs: EventRef[],
+  breakAfter: Break | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (breakAfter && event.notes.length > 0) event.breakAfter = breakAfter
+    else delete event.breakAfter
   })
 }
 

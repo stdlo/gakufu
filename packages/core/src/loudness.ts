@@ -4,13 +4,15 @@
 import type { Dynamic, Hairpin } from './model.ts'
 
 // How hard a note under each dynamic is struck, of 127: MuseScore's.
-export const DYNAMIC_VELOCITIES: Record<Dynamic, number> = {
+export const DYNAMIC_VELOCITIES = {
+  ppp: 16,
   pp: 33,
   p: 49,
   mp: 64,
   mf: 80,
   f: 96,
   ff: 112,
+  fff: 126,
 }
 
 // Music with no dynamic yet is played mezzo forte.
@@ -20,6 +22,43 @@ export const DEFAULT_VELOCITY = DYNAMIC_VELOCITIES.mf
 // of dynamic, as from mezzo forte to forte.
 const HAIRPIN_STEP = 16
 const LOUDEST = 127
+
+// The dynamics that strike their note hard and leave the music as loud as
+// it was.
+const ACCENTS: readonly Dynamic[] = ['sf', 'sfz', 'fz', 'rfz']
+
+export function isAccent(dynamic: Dynamic): boolean {
+  return ACCENTS.includes(dynamic)
+}
+
+// How hard a note under one of them is struck where the music is so loud:
+// as hard as under fortissimo, which is what MuseScore plays, and where
+// the music is that loud already, a step harder.
+export function accented(velocity: number): number {
+  const harder = Math.max(DYNAMIC_VELOCITIES.ff, velocity + HAIRPIN_STEP)
+  return Math.min(LOUDEST, harder)
+}
+
+// The loudness each dynamic that sets one sets.
+const LEVELS: Partial<Record<Dynamic, number>> = DYNAMIC_VELOCITIES
+
+// How loud a dynamic makes the music, and from when: from the start of its
+// event on, and for `fp` forte at the start and piano once the event is
+// over. An accent changes nothing after its note.
+export function dynamicMarks(
+  dynamic: Dynamic,
+  start: number,
+  end: number,
+): DynamicMark[] {
+  if (dynamic === 'fp') {
+    return [
+      { time: start, velocity: DYNAMIC_VELOCITIES.f },
+      { time: end, velocity: DYNAMIC_VELOCITIES.p },
+    ]
+  }
+  const velocity = LEVELS[dynamic]
+  return velocity === undefined ? [] : [{ time: start, velocity }]
+}
 
 // Far shorter than any note: it only forgives rounding.
 const SAME_TIME = 1e-6

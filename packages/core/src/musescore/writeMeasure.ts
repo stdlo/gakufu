@@ -42,7 +42,6 @@ import {
 // What stands between the notes and the model has no place for, by the
 // MusicXML name the report knows it under.
 const DROPPED: Record<string, string> = {
-  Breath: 'breath-mark',
   Capo: 'capo',
   Expression: 'words',
   FiguredBass: 'figured-bass',
@@ -146,7 +145,7 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
         writer.reporter.dropped('Fermatas on a barline', writer.measure)
       fermata = undefined
     }
-    for (const placed of voice) {
+    for (const [at, placed] of voice.entries()) {
       if (isMeasureRepeat(placed.element)) {
         writer.written.push(measureRepeat())
       } else if (childText(placed.element, 'durationType')) {
@@ -164,6 +163,7 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
               voice: index,
               isAmongVoices,
               arpeggioFromAbove: reaching?.sign,
+              breath: breathAfter(voice, at),
             },
             placed,
             isHeld ? fermata : undefined,
@@ -174,6 +174,12 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
         if (isHeld) {
           fermata = undefined
           trill = undefined
+        }
+      } else if (placed.element.name === 'Breath') {
+        // It is written with the chord it comes after, and after a rest it
+        // has no note to stop.
+        if (!breathAfter(voice, at - 1)) {
+          writer.reporter.dropped('Breath marks', writer.measure)
         }
       } else if (startsTrillLine(placed.element)) {
         trill = child(placed.element, 'Trill')
@@ -188,6 +194,13 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
     onBarline()
   })
   writer.written.push(...measure.element.children.flatMap(writeJump))
+}
+
+// The breath mark or caesura that comes straight after a chord of a voice.
+function breathAfter(voice: Placed[], at: number): XmlElement | undefined {
+  const next = voice[at + 1]?.element
+  const isAfterChord = voice[at]?.element.name === 'Chord'
+  return isAfterChord && next?.name === 'Breath' ? next : undefined
 }
 
 // Whether an element is the start of a line that is a trill with its wavy

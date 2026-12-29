@@ -91,6 +91,7 @@ const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
   accent: 'accent',
   tenuto: 'tenuto',
   marcato: 'strong-accent',
+  staccatissimo: 'staccatissimo',
 }
 
 // The tremolo between two notes that an event starts or ends.
@@ -377,9 +378,16 @@ function eventNotations(
   // A voice has one slur at a time, so its own number tells its slurs
   // from those of the other voices.
   const number = String(place.number)
-  const articulations = (event.articulations ?? []).map((articulation) =>
-    element(ARTICULATION_ELEMENTS[articulation]),
-  )
+  // A breath mark and a caesura are written among the articulations of
+  // the note they come after.
+  const articulations = [
+    ...(event.articulations ?? []).map((articulation) =>
+      element(ARTICULATION_ELEMENTS[articulation]),
+    ),
+    ...(event.breakAfter
+      ? [element(event.breakAfter === 'breath' ? 'breath-mark' : 'caesura')]
+      : []),
+  ]
   return [
     ...(event.grace?.slurred
       ? [element('slur', { number: graceSlurNumber(place), type: 'stop' })]

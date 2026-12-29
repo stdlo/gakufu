@@ -21,6 +21,7 @@ import {
 import {
   ARPEGGIOS,
   ARTICULATIONS,
+  BREAKS,
   DYNAMICS,
   fingersOf,
   GLISSANDOS,
@@ -165,6 +166,11 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
   },
   glissando: {
     fits: (value, event) => hasNotes(event) && isOneOf(value, GLISSANDOS),
+    piece: 'last',
+  },
+  // The sound stops where the note ends.
+  breakAfter: {
+    fits: (value, event) => hasNotes(event) && isOneOf(value, BREAKS),
     piece: 'last',
   },
   // A note is held where it ends.

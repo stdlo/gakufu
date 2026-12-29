@@ -20,6 +20,7 @@ import { copy, cut, paste } from './clipboard.ts'
 import { grace, graceTyped } from './graceChanges.ts'
 import {
   arpeggio,
+  breakAfter,
   glissando,
   tremolo,
   tremoloBetween,
@@ -228,6 +229,30 @@ export const NOTE_COMMANDS: Command[] = [
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Staccatissimo',
+    words: 'wedge very short detached',
+    said: 'staccatissimo',
+    edit: (editor: Editor) => articulate(editor, 'staccatissimo'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Breath mark',
+    words: 'comma breathe phrase lift',
+    said: 'breath',
+    edit: (editor: Editor) => breakAfter(editor, 'breath'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Caesura',
+    words: 'railroad tracks break pause cut',
+    said: 'caesura',
+    edit: (editor: Editor) => breakAfter(editor, 'caesura'),
+  },
   {
     kind: 'marks',
     button: 'marks',

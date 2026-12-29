@@ -1,7 +1,13 @@
 // A score as it sounds: repeats unrolled, ties joined, and every note
 // given its time in seconds.
 
-import { DYNAMIC_VELOCITIES, loudness } from './loudness.ts'
+import {
+  accented,
+  DEFAULT_VELOCITY,
+  dynamicMarks,
+  isAccent,
+  loudness,
+} from './loudness.ts'
 import {
   measureMetaAt,
   partAt,
@@ -437,13 +443,23 @@ function performPart(
   if (part.sound) for (const note of notes) note.sound = part.sound
   const pedals = pedalsOf(events, turns)
   holdByPedal(notes, pedals)
-  const dynamics = events.flatMap(({ event: { dynamic }, start }) =>
-    dynamic ? [{ time: start, velocity: DYNAMIC_VELOCITIES[dynamic] }] : [],
+  const marked = events.flatMap(({ event: { dynamic }, start, end }) =>
+    dynamic ? [{ dynamic, start, end }] : [],
   )
+  const dynamics = marked
+    .flatMap(({ dynamic, start, end }) => dynamicMarks(dynamic, start, end))
+    .toSorted((a, b) => a.time - b.time)
+  const accents = marked
+    .filter(({ dynamic }) => isAccent(dynamic))
+    .map(({ start }) => start)
   const loudnessAt = loudness(dynamics, swellsOf(events, turns))
   for (const note of notes) {
     const velocity = loudnessAt(note.start)
-    if (velocity !== undefined) note.velocity = velocity
+    const isStruckHard = accents.some(
+      (time) => Math.abs(time - note.start) < SAME_TIME,
+    )
+    if (isStruckHard) note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
+    else if (velocity !== undefined) note.velocity = velocity
   }
   return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
 }

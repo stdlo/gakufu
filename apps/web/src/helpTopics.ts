@@ -127,6 +127,9 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'A tremolo between two notes: the two in turn, each drawn with the length of both. One stroke: eighths.',
       'A glissando: the top note held for two thirds, then every half step on the way to the next note.',
       'Typed: “arpeggio”, “arpeggio down”, “tremolo 3”, “between 3”, “glissando”, and “wavy glissando”.',
+      'A dynamic from ppp to fff: how hard every note from its note on is struck. fp: its note forte, then piano.',
+      'sf, sfz, fz, and rfz: their note as hard as ff, or a step harder where the music is that loud; then as before.',
+      'Typed “staccatissimo”, “breath”, or “caesura”: drawn, and not played, as no articulation is.',
     ],
   },
   words: {

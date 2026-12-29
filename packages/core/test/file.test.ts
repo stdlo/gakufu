@@ -21,6 +21,9 @@ import {
   setTremolo,
   setGlissando,
   setArpeggio,
+  toggleArticulation,
+  setDynamic,
+  setBreak,
   setLyric,
   setMeasureMeta,
   setSound,
@@ -406,6 +409,39 @@ test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando are k
   assert.throws(() => scoreFromFile(fourStrokes, 'id'), ScoreFileError)
 })
 
+test('a breath mark, a caesura, a staccatissimo, and an sfz are kept in a file, and a rest has no breath mark after it', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setDynamic(
+    toggleArticulation(
+      setBreak(setBreak(odeToJoy(), [at(0)], 'breath'), [at(1)], 'caesura'),
+      [at(2)],
+      'staccatissimo',
+    ),
+    at(3),
+    'sfz',
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1, 2, 3].map((event) => {
+      const { breakAfter, articulations, dynamic } = eventAt(opened, at(event))
+      return [breakAfter, articulations, dynamic]
+    }),
+    [
+      ['breath', undefined, undefined],
+      ['caesura', undefined, undefined],
+      [undefined, ['staccatissimo'], undefined],
+      [undefined, undefined, 'sfz'],
+    ],
+  )
+  const afterRest = scoreToFile(marked).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}],"breakAfter":"breath"',
+    '"notes":[],"breakAfter":"breath"',
+  )
+  assert.notEqual(afterRest, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(afterRest, 'id'), ScoreFileError)
+})
+
 test('a clef that changes inside a measure is kept in a file', () => {
   const changed = setClef(
     odeToJoy(),
@@ -726,8 +762,8 @@ test('a text or a list longer than any real score has is refused', () => {
       { event: { lyrics: Array.from({ length: 21 }, () => lyric(1)) } },
     ],
     [
-      { event: { articulations: Array.from({ length: 4 }, () => 'accent') } },
       { event: { articulations: Array.from({ length: 5 }, () => 'accent') } },
+      { event: { articulations: Array.from({ length: 6 }, () => 'accent') } },
     ],
     [
       { meta: { ending: Array.from({ length: 99 }, () => 1) } },

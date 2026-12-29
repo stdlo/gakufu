@@ -124,7 +124,6 @@ test('the report lists every kind of mark that was left out', () => {
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
       'an empty lower staff',
     'dropped 1 from measure 0: Rehearsal marks',
-    'dropped 1 from measure 0: Breath marks',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
@@ -348,5 +347,44 @@ test('an arpeggio, a tremolo, a tremolo between two chords, and a glissando are 
     ['up', '', '', ''],
     ['', '', '', ''],
   ])
+  assert.deepEqual(lines(report), [])
+})
+
+test('a breath mark and a caesura are the note’s they stand after, and sfz and a staccatissimo are kept', () => {
+  const chord = (marks = '') =>
+    `<Chord><durationType>quarter</durationType>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const breath = (symbol: string) =>
+    `<Breath><symbol>${symbol}</symbol></Breath>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          <Dynamic><subtype>sfz</subtype><velocity>112</velocity></Dynamic>
+          ${chord()}
+          ${breath('breathMarkComma')}
+          ${chord('<Articulation><subtype>articStaccatissimoAbove</subtype></Articulation>')}
+          ${chord()}
+          ${chord()}
+          ${breath('caesura')}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ dynamic, articulations, breakAfter }) => [
+      dynamic,
+      articulations,
+      breakAfter,
+    ]),
+    [
+      ['sfz', undefined, 'breath'],
+      [undefined, ['staccatissimo'], undefined],
+      [undefined, undefined, undefined],
+      [undefined, undefined, 'caesura'],
+    ],
+  )
   assert.deepEqual(lines(report), [])
 })

@@ -146,7 +146,7 @@ const LINE_END = 0.75 * SPACE
 
 // Where the time of a note ends on the page: at the next note or rest of
 // its voice in its measure, or with none at the measure's end.
-function endOf(marked: Marked, notes: Marked[]): number {
+export function endOf(marked: Marked, notes: Marked[]): number {
   const from = marked.note.getAbsoluteX()
   const later = notes
     .filter(

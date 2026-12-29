@@ -1,6 +1,7 @@
 // Reads one `note` element into the measure being read.
 
 import type {
+  Break,
   Articulation,
   Duration,
   Event,
@@ -59,6 +60,7 @@ const ARTICULATIONS: Record<string, Articulation[]> = {
   accent: ['accent'],
   tenuto: ['tenuto'],
   'strong-accent': ['marcato'],
+  staccatissimo: ['staccatissimo'],
   'detached-legato': ['tenuto', 'staccato'],
 }
 
@@ -438,6 +440,12 @@ function trackSlurs(
   return isSlurredFromGrace
 }
 
+// What stops the sound after a note, by its MusicXML name.
+const BREAKS: Record<string, Break> = {
+  'breath-mark': 'breath',
+  caesura: 'caesura',
+}
+
 const READ_ELSEWHERE = ['tied', 'slur', 'tuplet']
 
 function readNotations(
@@ -457,8 +465,12 @@ function readNotations(
     if (notation.name === 'articulations') {
       for (const mark of notation.children) {
         const articulations = ARTICULATIONS[mark.name]
+        const breakAfter = BREAKS[mark.name]
         if (articulations) addArticulations(raw.event, articulations)
-        else drop(mark)
+        // Only a note has a breath mark or a caesura after it.
+        else if (breakAfter && !child(note, 'rest')) {
+          raw.event.breakAfter = breakAfter
+        } else drop(mark)
       }
     } else if (notation.name === 'dynamics') {
       const staff = reader.raw.staves.findIndex((events) =>
