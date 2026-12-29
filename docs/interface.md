@@ -63,7 +63,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What is said of a selection is on the status line for as long as it holds, and takes no more room than what it stands in for, so that the page stays still under a drag.
 - What a change is made to alone, as one note of a chord is, is marked on the page for as long as that holds. What Delete leaves is not deleted by a second Delete until it is selected.
 - No click changes the mode but on a button that names the mode it goes to, as “Measures: all” does in Normal.
-- Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. A command names where its button stands, and Help reads that.
+- Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. One that would change nothing, such as the instrument a part already has, is not offered. A command names where its button stands, and Help reads that.
 
 ## Scrolling
 
