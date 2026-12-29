@@ -157,6 +157,9 @@ function dress(look: LookName): void {
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.toggleAttribute('data-dark', dark)
   root.dataset.look = look
+  // How it is printed is Riso's alone.
+  if (look === 'riso') root.dataset.riso = current.riso
+  else delete root.dataset.riso
   document
     .querySelector('meta[name=theme-color]')
     ?.setAttribute(
@@ -165,13 +168,13 @@ function dress(look: LookName): void {
     )
 }
 
-// Puts the settings on the page. The look is put on once its stylesheet
-// and its font are there, and the page wears the one before it until then.
+// Puts the settings on the page, at once in the look it wears. Another look
+// is put on once its stylesheet and its font are there, and the page wears
+// the one before it until then.
 // One that can't be fetched leaves it so, or a page that wears none yet in
 // the first look, and `useUnfetchedLook` says it.
 async function apply(): Promise<void> {
   const root = document.documentElement
-  root.dataset.riso = current.riso
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
   root.dataset.density = current.density
@@ -182,7 +185,7 @@ async function apply(): Promise<void> {
   }
   let worn: LookName | undefined = look
   try {
-    await wearLook(look)
+    if (root.dataset.look !== look) await wearLook(look)
   } catch {
     worn = root.dataset.look
       ? LOOK_NAMES.find((name) => name === root.dataset.look)
@@ -238,14 +241,15 @@ export function getSettings(): Settings {
 // The attributes that dress an element as the page is dressed, with some
 // of the settings changed: a picture of a choice in Options has them.
 export function dressedAs(settings: Settings): Record<
-  `data-${'look' | 'riso' | 'accent' | 'paper'}`,
+  `data-${'look' | 'accent' | 'paper'}`,
   string
 > & {
+  'data-riso': Settings['riso'] | undefined
   'data-dark': true | undefined
 } {
   return {
     'data-look': settings.look,
-    'data-riso': settings.riso,
+    'data-riso': settings.look === 'riso' ? settings.riso : undefined,
     'data-accent': settings.accent,
     'data-paper': settings.paper,
     'data-dark': isDark(settings) || undefined,

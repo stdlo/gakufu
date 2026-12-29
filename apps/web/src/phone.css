@@ -79,7 +79,7 @@
   /* The keys of a row share its width and touch, one edge between two, so
      seven of them are as wide as a finger on a small phone. */
   .bar.under .tool {
-    flex: 1;
+    flex: 1 1 44px;
     min-width: 0;
     max-width: 72px;
     gap: 0;
@@ -96,10 +96,13 @@
     font-size: var(--text-small);
   }
 
-  /* A key with words is no narrower than its longest. */
+  /* A key with words has them on one line, and is no narrower than they
+     are, nor than a finger. */
   .bar.under .tool:has(> span) {
-    min-width: min-content;
+    flex: 1 0 max-content;
+    min-width: 44px;
     max-width: none;
+    white-space: nowrap;
   }
 
   /* The first of a row, which has the longest word, keeps it off its edges. */

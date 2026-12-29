@@ -111,9 +111,13 @@
   text-overflow: ellipsis;
 }
 
+.score-name h1 {
+  flex: none;
+  max-width: 100%;
+}
+
 /* The composer gives way first, and is on the page too. */
 .score-name span {
-  flex-shrink: 1000;
   color: var(--soft);
   font-size: var(--text-small);
 }
@@ -232,7 +236,7 @@
    closer. */
 @media (max-width: 1660px) and (pointer: fine) {
   .bar.edit {
-    padding-inline: var(--space-6);
+    padding-inline: var(--space-2);
   }
 
   .bar.edit .group {

@@ -151,7 +151,14 @@ export function TopBar(props: {
           opened={props.listing}
         />
         <div className="for-mouse">
-          <Tool id="piano" run={run} icon="piano" pressed={props.piano} />
+          <Tool
+            id="piano"
+            run={run}
+            icon="piano"
+            text="Piano"
+            label="Piano keys"
+            pressed={props.piano}
+          />
         </div>
         <HelpOpener />
       </header>

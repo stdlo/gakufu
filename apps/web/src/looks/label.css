@@ -4,8 +4,8 @@
    a button are small print in capitals of one width, like the numbers on a
    pressing. A heavy rule in ink closes the desk off from the bars, what is
    pressed or chosen is printed solid in the colour, each score in the
-   library is a sleeve with its spine showing, and a printer's crosses stand
-   off the corners of the paper. */
+   library is a sleeve with its spine showing, and a printer's register marks
+   stand beside the paper. */
 [data-look='label'] {
   --paper: #f6f4ee;
   --desk: #dddbd0;
@@ -30,18 +30,13 @@
   --text-label: max(11px, 0.74rem);
   --small-case: uppercase;
   --small-spacing: 0.08em;
-  /* The words on a tool of the editing bar, on a window short of room. */
-  --label-close: max(10px, 0.68rem);
   /* The heavy rule. */
   --label-rule: 2px solid var(--ink);
   /* The round label: any of the colours, darkened on a pale ground until the
      small print on it reads. */
   --label-ground: color-mix(in srgb, var(--accent) 78%, black);
-  /* The spine of the sleeve, and what is printed on it. */
-  --label-spine: var(--ink);
-  --label-on-spine: var(--paper);
-  /* The cross a printer lines the colours up by. */
-  --label-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M6 0h1v13H6zM0 6h13v1H0z'/%3E%3C/svg%3E");
+  /* The mark a printer lines the colours up by: a cross through a circle. */
+  --label-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Cpath fill='none' stroke='%23000' stroke-width='.8' d='M10.5 0v21M0 10.5h21M16 10.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E");
 }
 
 [data-look='label'][data-paper='cream'] {
@@ -63,8 +58,6 @@
     --soft: #9d998f;
     --warn: #ff7ab0;
     --label-ground: var(--accent);
-    --label-spine: var(--chrome);
-    --label-on-spine: var(--soft);
   }
 
   [data-look='label'][data-dark][data-paper='cream'] {
@@ -103,16 +96,19 @@
     text-transform: uppercase;
   }
 
-  /* On the editing bar the tools stand close, so their words are not spaced
-     out, and are smaller on a window that would not hold every tool. */
-  [data-look='label'] .bar.edit .tool:not(.glyph) {
+  /* On the bars and in the library's top row the words stand close, so they
+     are not spaced out. */
+  [data-look='label']
+    :is(
+      .bar .tool:not(.glyph),
+      .bar.under .tool:is([popovertarget], :has(> span)),
+      .library > header button:not(.wordmark)
+    ) {
     letter-spacing: normal;
   }
 
-  @media (max-width: 1280px) and (pointer: fine) {
-    [data-look='label'] .bar.edit .tool:not(.glyph) {
-      font-size: var(--label-close);
-    }
+  [data-look='label'] .bar.under .tool > span {
+    font-size: inherit;
   }
 
   /* The rule over the desk and under it is the edge of what stands next to
@@ -133,7 +129,8 @@
     font-weight: 400;
   }
 
-  /* Off each corner of the paper, where a window has room beside it. */
+  /* Beside the paper at either side, where a window has room there: fainter
+     than any control, and level with the title, clear of the bars. */
   @media (min-width: 1100px) {
     [data-look='label'] .page {
       position: relative;
@@ -142,13 +139,12 @@
     [data-look='label'] .page::before {
       content: '';
       position: absolute;
-      inset: -18px;
-      background: var(--field-edge);
+      inset: 60px -31px auto;
+      height: 21px;
+      background: var(--edge);
       mask:
-        var(--label-cross) left top / 13px 13px no-repeat,
-        var(--label-cross) right top / 13px 13px no-repeat,
-        var(--label-cross) left bottom / 13px 13px no-repeat,
-        var(--label-cross) right bottom / 13px 13px no-repeat;
+        var(--label-mark) left / 21px 21px no-repeat,
+        var(--label-mark) right / 21px 21px no-repeat;
       pointer-events: none;
     }
   }
@@ -210,27 +206,6 @@
     font-weight: 400;
   }
 
-  /* Down the left of a wide window runs the sleeve's spine, with three of
-     the crosses on it. */
-  @media (min-width: 1180px) {
-    [data-look='label'] .library::before,
-    [data-look='label'] .library::after {
-      content: '';
-      position: fixed;
-      inset: 0 auto 0 0;
-      width: 44px;
-      background: var(--label-spine);
-    }
-
-    [data-look='label'] .library::after {
-      background: var(--label-on-spine);
-      mask:
-        var(--label-cross) center top 35px / 13px 13px no-repeat,
-        var(--label-cross) center / 13px 13px no-repeat,
-        var(--label-cross) center bottom 35px / 13px 13px no-repeat;
-    }
-  }
-
   /* The round label, as a record has: a disc of the colour with the hole
      for the spindle through it, the name over the hole and the pressing
      under it, and a groove of the record round it. */
@@ -279,7 +254,7 @@
     }
 
     [data-look='label'] .library > .sticker button {
-      font-size: calc(var(--sticker) * 0.0525);
+      font-size: max(0.6rem, var(--sticker) * 0.0525);
     }
 
     [data-look='label'] .library > .sticker svg {
