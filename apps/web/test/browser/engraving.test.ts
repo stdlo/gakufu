@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url'
 import {
   eventAt,
   importGuitarText,
+  layVerses,
   newScore,
   odeToJoy,
+  readVerses,
   scoreToFile,
   setChordSymbol,
   setClef,
@@ -18,6 +20,7 @@ import {
   setLyric,
   setPluck,
   setTime,
+  sungPlaces,
   toggleArticulation,
   toggleFermata,
   setMeasureMeta,
@@ -706,6 +709,61 @@ test('a syllable held into the next line goes on there', async () => {
   assert.ok((arriving?.x ?? 0) > (clef?.x ?? Infinity))
   const end = (arriving?.x ?? 0) + (arriving?.width ?? 0)
   assert.ok(end > (head?.x ?? Infinity) && end < (head?.x ?? 0) + 20)
+})
+
+// The rules for what joins the syllables of sung words, as two programs'
+// handbooks give them. Sibelius Reference, "Some engraving rules for
+// lyrics": "Syllables sung to different notes are separated by one or more
+// hyphens." and "If the last syllable of a word continues over several
+// notes, a “lyric line” is drawn after the final syllable along the notes
+// sung to that syllable. Any punctuation after the final syllable comes
+// before the lyric line." Dorico's manual: "Lyric extender lines end at the
+// right edge of the last notehead to which they apply." LilyPond's
+// notation reference: "When a melisma occurs on a syllable other than the
+// last one in a word, that syllable is usually joined to the following one
+// with a hyphenated line."
+test('a verse laid from its text has a hyphen midway between the syllables of a word, and a line after a word held along a slur to the right edge of its last note', async () => {
+  const tune = written([
+    ['C5/q (D5/q E5/q) F5/q', 'G5/q A5/q (G5/q F5/q)', 'E5/h D5/h'],
+  ])
+  const voice = { part: 0, staff: 0, measure: 0, voice: 0 }
+  const [system = []] = await draw(
+    layVerses(
+      tune,
+      sungPlaces(tune, voice),
+      readVerses('Oh love,_ glo-ri-a a--men'),
+    ),
+  )
+  const word = (text: string, nth = 0): Box => {
+    const found = system.filter((mark) => mark.text === text)[nth]
+    assert.ok(found, `${text} is drawn`)
+    return found.box
+  }
+  const hyphens = system.filter(({ text }) => text === '-')
+  const midway = (before: Box, after: Box) =>
+    Math.round((before.right + after.left) / 2)
+  const middleOf = (mark?: Mark) =>
+    mark ? Math.round((mark.box.left + mark.box.right) / 2) : undefined
+
+  assert.equal(hyphens.length, 3)
+  assert.equal(middleOf(hyphens[0]), midway(word('glo'), word('ri')))
+  assert.equal(middleOf(hyphens[1]), midway(word('ri'), word('a')))
+  // The second syllable of "amen" is two notes on, and the word still has
+  // its hyphen, not a line, though a slur holds its first syllable.
+  assert.equal(middleOf(hyphens[2]), midway(word('a', 1), word('men')))
+
+  const heads = marksIn(system, 'notehead').filter(({ text }) => isHead(text))
+  const lines = marksIn(system, 'extender')
+  assert.equal(lines.length, 1)
+  const [line] = lines
+  assert.ok(line)
+  const comma = word('love,')
+  assert.ok(line.x > comma.right && line.x < comma.right + 4)
+  assert.ok(line.y > comma.top && line.y <= comma.bottom)
+  assert.equal(
+    Math.round(line.x + line.width),
+    Math.round(heads[2]?.box.right ?? 0),
+  )
 })
 
 test('verses are numbered where there are several', async () => {
