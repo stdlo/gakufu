@@ -43,8 +43,7 @@ export function chooseStrums(
     const own = shape && shapes.given(name, shape.frets, guitar)
     if (shape && !own) {
       reporter.dropped(
-        `Chord shape “${name} ${shape.written}”: it is not that chord in ` +
-          'this tuning, so it is not used',
+        `Chord shape “${name} ${shape.written}”: not that chord in this tuning`,
         0,
       )
     }
@@ -59,16 +58,14 @@ export function chooseStrums(
   }
   if (usual.length > 0) {
     reporter.changed(
-      `Chord shapes: the text gives none for ${usual.join(', ')}, so the ` +
-        'usual ones',
+      `Chord shapes: none given for ${usual.join(', ')}, so the usual ones`,
       0,
       usual.length,
     )
   }
   if (unknown.length > 0) {
     reporter.dropped(
-      `Chords with no known shape: ${unknown.join(', ')}. Their names stand ` +
-        'over rests',
+      `Chords with no known shape, their names over rests: ${unknown.join(', ')}`,
       0,
       unknown.length,
     )

@@ -54,10 +54,7 @@ export async function send(): Promise<void> {
   if (!sheet) return
   const compressor = newCompressor()
   if (!compressor) {
-    say(
-      'This browser is too old to send a tab. Update it, or copy the tab’s ' +
-        'text and paste it in Gakufu.',
-    )
+    say('This browser is too old to send a tab. Paste its text in Gakufu.')
     return
   }
   // A browser lets a new tab open only right at the press, so it is opened
@@ -68,10 +65,7 @@ export async function send(): Promise<void> {
     address = await addressFor(sheet, compressor)
   } catch {
     tab?.close()
-    say(
-      'The tab couldn’t be made ready to send. Copy its text and paste it in ' +
-        'Gakufu.',
-    )
+    say('The tab couldn’t be sent. Copy its text and paste it in Gakufu.')
     return
   }
   if (!tab) {

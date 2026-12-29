@@ -215,7 +215,7 @@ test('a page the script can take nothing from says why, and opens nothing', asyn
   await page.evaluate(await script(USERSCRIPT))
   await page.getByRole('button', { name: 'Open in Gakufu' }).click()
   const message = page.getByRole('alert')
-  await message.getByText('The page has changed since it was loaded.').waitFor()
+  await message.getByText('The page has changed.').waitFor()
   assert.equal(asked.length, 0)
   assert.equal(page.context().pages().length, 1)
   await message.getByRole('button', { name: 'Close' }).click()
@@ -253,10 +253,7 @@ test('a tab that can’t be made ready to send says so, and leaves no empty tab 
   })
   await page.evaluate(await script(USERSCRIPT))
   await page.getByRole('button', { name: 'Open in Gakufu' }).click()
-  await page
-    .getByRole('alert')
-    .getByText('The tab couldn’t be made ready to send.')
-    .waitFor()
+  await page.getByRole('alert').getByText('The tab couldn’t be sent.').waitFor()
   assert.equal(page.context().pages().length, 1)
 })
 
@@ -287,7 +284,7 @@ test('“Paste a tab” says how to bring a tab from its page, with the script a
   })
   await page.goto(gakufu)
   await page.getByRole('button', { name: 'Paste a tab' }).click()
-  await page.getByText('Bring a tab straight from its page').click()
+  await page.getByText('Bring a tab from its page').click()
   const address = await published(BOOKMARKLET)
   assert.equal(
     await page

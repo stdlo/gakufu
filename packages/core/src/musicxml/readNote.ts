@@ -140,8 +140,7 @@ function fillLength(
   const typeName = childText(note, 'type')
   if (typeName && !fillsMeasure) {
     reporter.changed(
-      'Note values longer than a whole, shorter than a 64th, or with ' +
-        'three dots, now written another way',
+      'Values past a whole or a 64th, or with three dots, rewritten',
       reader.index,
     )
   }

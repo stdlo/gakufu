@@ -76,8 +76,7 @@ export function readSheet(
     } = heldChords(line, linesAfter(line), isChordName)
     if (reason) {
       reporter.changed(
-        `“${chords.join(' ')}”: no chord of this line is held for a second ` +
-          `measure, since ${reason}`,
+        `“${chords.join(' ')}”: no chord held for a second measure, since ${reason}`,
         first + measures.length,
       )
     }

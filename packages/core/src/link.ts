@@ -34,18 +34,11 @@ const VERSION = 1
 // expand to forty times that, and be slow to read on a phone.
 const LARGEST_IN_LINK = 2_000_000
 
-const CUT_SHORT =
-  'The link is cut short, so part of the score is missing. Ask for the whole ' +
-  'link, or for the score as a file.'
-const CHANGED =
-  'The link was changed on its way, so its score can’t be read. Ask for it ' +
-  'again, or for the score as a file.'
-const NEWER =
-  'The link was made by a newer Gakufu than this one. Reload the page to get ' +
-  'the newest, then open the link again.'
+const CUT_SHORT = 'The link is cut short. Ask for the whole link, or a file.'
+const CHANGED = 'The link was changed on its way. Ask for it again, or a file.'
+const NEWER = 'The link is from a newer Gakufu. Reload, then open it again.'
 const TOO_LARGE =
-  'The link holds more than a score sent as a link does, so it was not ' +
-  'opened. Ask for the score as a file.'
+  'The link holds more than a score. Ask for the score as a file.'
 
 // The score as whoever opens the link is to have it. Which rows are shown
 // under a staff goes along: a guitarist's tablature is how the score is meant
@@ -75,8 +68,7 @@ function idForLink(id: string): string {
 
 function tooLong(size: string): LinkError {
   return new LinkError(
-    `This score is too long for a link${size}. Save a copy and send the file ` +
-      'instead.',
+    `Too long for a link${size}. Save a copy and send the file.`,
   )
 }
 
@@ -91,10 +83,7 @@ export function scoreToLink(score: Score, page: string): string {
     const [length, longest] = [link.length, LONGEST_LINK].map((count) =>
       count.toLocaleString('en-US'),
     )
-    throw tooLong(
-      `: it would be ${length} characters, and ${longest} is the most that ` +
-        'arrives whole',
-    )
+    throw tooLong(`: ${length} characters, and ${longest} is the most`)
   }
   return link
 }

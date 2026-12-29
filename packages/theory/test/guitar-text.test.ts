@@ -380,11 +380,11 @@ describe('whole sheets', () => {
       '2 [E] more | 2 to | 4 roam',
     ])
     assert.deepEqual(reported(...sheet), [
-      'Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess: a measure for each chord, with its words spread evenly over it: changed 1 in 3',
-      'Melody: a chord sheet has none, so rests stand where it would be: changed 1 in 3',
-      'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 16 in 1',
+      'Measures and rhythm, a guess: a measure for each chord, its words spread evenly: changed 1 in 3',
+      'Melody: a chord sheet has none, so rests: changed 1 in 3',
+      'Rhythm: a guess from how the tab is spaced: changed 16 in 1',
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
-      'Key signature: the text gives none, so the one that fits the notes and the chords best: changed 1 in 1',
+      'Key signature: the text gives none, so the best fit for the notes and the chords: changed 1 in 1',
       'Section name “Intro”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
       'Section name “Verse 1”: dropped 1 in 3',
@@ -535,12 +535,12 @@ describe('chords strummed', () => {
 
   test('are told of with where their shapes are from, and not as a melody', () => {
     assert.deepEqual(told(...MORNING), [
-      'Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess: a measure for each chord, strummed once, with its words under it: changed 1 in 1',
+      'Measures and rhythm, a guess: a measure for each chord, strummed once: changed 1 in 1',
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
-      'Key signature: the text gives none, so the one that fits the chords best: changed 1 in 1',
+      'Key signature: the text gives none, so the best fit for the chords: changed 1 in 1',
       'Section name “Intro”: dropped 1 in 1',
       'Section name “Verse”: dropped 1 in 4',
-      'Chord shapes: the text gives none for E, B, A, C#m, so the usual ones: changed 4 in 1',
+      'Chord shapes: none given for E, B, A, C#m, so the usual ones: changed 4 in 1',
     ])
   })
 
@@ -615,8 +615,8 @@ describe('chords strummed', () => {
       `8 [C] ${C} love`,
     ])
     assert.deepEqual(told(...sheet).slice(3), [
-      'Chord shapes: the text gives none for G, C, so the usual ones: changed 2 in 1',
-      'Chords with no known shape: Dadd4. Their names stand over rests: dropped 1 in 1',
+      'Chord shapes: none given for G, C, so the usual ones: changed 2 in 1',
+      'Chords with no known shape, their names over rests: Dadd4: dropped 1 in 1',
     ])
   })
 
@@ -638,7 +638,7 @@ describe('chords strummed', () => {
     assert.deepEqual(keyOf('Key: G'), { fifths: 3, mode: 'major' })
     assert.ok(
       told('Capo 2', 'Key: G', '', 'G  C  D').includes(
-        'Key signature: the text gives the key its chords are named in, so it is written as they sound: changed 1 in 1',
+        'Key signature: given as the chords are named, written as they sound: changed 1 in 1',
       ),
     )
   })
@@ -672,7 +672,7 @@ describe('chords strummed', () => {
       measures,
     )
     assert.deepEqual(told(...verse, '', ...shapes).slice(3), [
-      'Chord shapes: the text gives none for D, so the usual ones: changed 1 in 1',
+      'Chord shapes: none given for D, so the usual ones: changed 1 in 1',
     ])
   })
 
@@ -686,7 +686,7 @@ describe('chords strummed', () => {
     const wrong = ['G 320002', '', 'G']
     assert.deepEqual(strums(...wrong), [`8 [G] ${G}`])
     assert.deepEqual(told(...wrong).slice(3), [
-      'Chord shape “G 320002”: it is not that chord in this tuning, so it is not used: dropped 1 in 1',
+      'Chord shape “G 320002”: not that chord in this tuning: dropped 1 in 1',
     ])
     // The 99th fret would be a G, on a longer neck.
     assert.deepEqual(strums('G x-x-12-12-12-99', '', 'G'), [`8 [G] ${G}`])
@@ -745,15 +745,10 @@ describe('what is known of a song besides its text', () => {
 
   test('is refused where it can’t be read, with how to write it', () => {
     assert.throws(() => readWith({ known: { tuning: 'G C E A' } }, 'G'), {
-      message:
-        'The tuning can’t be read. Write the names of the 6 ' +
-        'strings, the lowest first, such as “D A D G B E” for six, or leave ' +
-        'it empty.',
+      message: 'The tuning can’t be read. Name its 6 strings, lowest first.',
     })
     assert.throws(() => readWith({ known: { key: 'H' } }, 'G'), {
-      message:
-        'The key can’t be read. Write it as “G” or “F#m”, or leave it ' +
-        'empty.',
+      message: 'The key can’t be read. Write it as “G” or “F#m”.',
     })
   })
 

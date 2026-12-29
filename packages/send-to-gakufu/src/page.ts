@@ -80,8 +80,7 @@ export function sheetIn(data: string | undefined, path: string): SheetOnPage {
   const tab = at(page, 'tab')
   if (isKeptBack(tab)) {
     throw new NoSheetError(
-      'The site keeps this tab for those who pay or sign in, so Gakufu takes ' +
-        'nothing from it. Open one of the song’s free tabs instead.',
+      'For those who pay or sign in, so nothing is taken. Open a free tab.',
     )
   }
   // The site may show another tab without loading the page anew, and the data
@@ -89,9 +88,7 @@ export function sheetIn(data: string | undefined, path: string): SheetOnPage {
   const [, shown] = /(\d+)\/?$/.exec(path) ?? []
   const id = at(tab, 'id')
   if (shown && id !== undefined && String(id) !== shown) {
-    throw new NoSheetError(
-      'The page has changed since it was loaded. Reload it, then try again.',
-    )
+    throw new NoSheetError('The page has changed. Reload it, then try again.')
   }
   const view = at(page, 'tab_view')
   const content = at(view, 'wiki_tab', 'content')
@@ -101,15 +98,13 @@ export function sheetIn(data: string | undefined, path: string): SheetOnPage {
       : ''
   if (!text.trim()) {
     throw new NoSheetError(
-      'There is no tab in text on this page. Open the page of a tab or of a ' +
-        'song’s chords, then try again.',
+      'No tab in text here. Open a tab’s page, then try again.',
     )
   }
   // A tab that is not said to be free may be one that is kept back.
   if (accessTo(tab) !== PUBLIC) {
     throw new NoSheetError(
-      'This page doesn’t say whether its tab is free, so Gakufu takes nothing ' +
-        'from it. If it is, copy the tab’s text and paste it in Gakufu.',
+      'Not known to be free, so nothing is taken. Paste its text.',
     )
   }
   const meta = at(view, 'meta')

@@ -59,14 +59,12 @@ function checkVersion(root: XmlElement): void {
   }
   if (version < OLDEST_VERSION) {
     throw new Error(
-      `It was saved by MuseScore ${version}, which is too old to read here. ` +
-        'Open it in MuseScore 3 or 4, save it there, and open the saved file.',
+      `Saved by MuseScore ${version}: too old. Save it in MuseScore 3 or 4.`,
     )
   }
   if (version > NEWEST_VERSION) {
     throw new Error(
-      `It was saved by MuseScore ${version}, which is too new to read here. ` +
-        'Export it from MuseScore as MusicXML, and open that.',
+      `Saved by MuseScore ${version}: too new. Export MusicXML from it.`,
     )
   }
 }

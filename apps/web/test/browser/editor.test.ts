@@ -474,7 +474,7 @@ async function openFrom(page: Page, name: string): Promise<void> {
 }
 
 // What unfolds the script in Import PDF.
-const ANOTHER_WAY = 'Another way: a script on your own computer'
+const ANOTHER_WAY = 'A script, for lyrics too'
 
 function focusedName(page: Page): Promise<string | null> {
   return page.evaluate(() => {
@@ -2973,7 +2973,7 @@ test('a link that was cut short says so in the library, which still works', asyn
   await page.goto(link.replace('/1/', '/2/'))
   await page
     .getByRole('alert')
-    .getByText('The link was made by a newer Gakufu')
+    .getByText('The link is from a newer Gakufu')
     .waitFor()
   await openSample(page, 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
@@ -3021,7 +3021,7 @@ test('a score too long for a link offers its file instead, in the library and in
   await page.locator('.systems svg').first().waitFor()
   const refusal = page
     .getByRole('alert')
-    .filter({ hasText: 'This score is too long for a link' })
+    .filter({ hasText: 'Too long for a link' })
   const saved = async () => {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -3294,7 +3294,7 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
 
   await box.fill('Dear Sir,\n\nI write to you about the weather.')
   await make.click()
-  await page.getByText('There are no chords in this text').waitFor()
+  await page.getByText('No chord names and no tab lines').waitFor()
 
   await box.fill(TAB)
   await make.click()
@@ -3310,7 +3310,7 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   assert.deepEqual(frets, ['0', '0', '1', '3', '3', '1', '0', '3'])
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
-  await report.getByText('Rhythm: a text tab does not say').waitFor()
+  await report.getByText('Rhythm: a guess from how the tab').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -3348,7 +3348,7 @@ const CHORD_SHEET = [
 test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
   const { page, errors } = await openApp()
   await pasteOnPage(page, CHORD_SHEET)
-  await page.getByText('Paste a tab, or words with chords over them.').waitFor()
+  await page.getByText('The rhythm will be a guess to put right.').waitFor()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   assert.equal(await box.inputValue(), CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()
@@ -3366,9 +3366,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   // The guess is in plain sight, and the measure it added is tinted until it
   // is passed.
   const report = page.getByLabel('Import report')
-  await report
-    .getByText('1 measure is added to the 3 as written, which makes 4')
-    .waitFor()
+  await report.getByText('1 measure added to 3').waitFor()
   const tinted = page.locator('.overlay .unsure')
   assert.equal(await tinted.count(), 1)
   await page.keyboard.press('F8')
@@ -3414,7 +3412,7 @@ test('a chord sheet can open as chord names and words over rests, in as many mea
   assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
-  await report.getByText('rests stand where it would be').waitFor()
+  await report.getByText('Melody: a chord sheet has none, so rests').waitFor()
   assert.equal(await page.locator('.overlay .unsure').count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -3640,7 +3638,7 @@ test('importing a PDF offers the scripts as another way, and asks for a service 
   }
   const address = page.getByLabel('Address')
   assert.equal(await address.isVisible(), false)
-  await page.getByText('Use an import service instead').click()
+  await page.getByText('Or an import service').click()
   assert.equal(await address.isVisible(), true)
   assert.deepEqual(errors, [])
 })
@@ -4258,7 +4256,7 @@ test('playing in is found, started, and stopped with the keys alone', async () =
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
   const focused = () =>
     page.evaluate(() => document.activeElement?.textContent ?? '')
-  assert.match(await focused(), /Every MIDI instrument connected/)
+  assert.match(await focused(), /Every MIDI instrument/)
   // Tab goes through the panel's choices to its Start.
   for (let tabs = 0; tabs < 10 && (await focused()) !== 'Start'; tabs += 1) {
     await page.keyboard.press('Tab')
@@ -4558,7 +4556,7 @@ for (const [way, leave] of WAYS_OUT) {
     await newRecorderScore(page, 'Measured')
     await startFromMicrophone(page)
     await page.evaluate(() => window.standIn.allow())
-    await page.getByText('Measuring how late the microphone').waitFor()
+    await page.getByText('Measuring the microphone’s delay').waitFor()
     await leave(page)
     const clicks = () => page.evaluate(() => window.standIn.clicks.length)
     const before = await clicks()
@@ -4579,11 +4577,11 @@ test('the delay is measured once for the speakers in use, and again for others',
   await newRecorderScore(page, 'Delay')
   await page.evaluate(() => window.standIn.allow())
   await startFromMicrophone(page)
-  const measuring = page.getByText('Measuring how late the microphone')
+  const measuring = page.getByText('Measuring the microphone’s delay')
   await measuring.waitFor()
   await page.getByText('Counting in').waitFor()
   await page.getByRole('button', { name: 'Stop' }).click()
-  await page.getByText('was last measured on').waitFor()
+  await page.getByText('Delay measured').waitFor()
 
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').or(measuring).waitFor()
@@ -4607,7 +4605,7 @@ test('a browser with an audio session is told the page records as well as plays 
   await page.evaluate(() => window.standIn.allow())
   const session = () => page.evaluate(() => navigator.audioSession?.type)
   await startFromMicrophone(page)
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   assert.equal(await session(), 'play-and-record')
   await page.getByRole('button', { name: 'Stop' }).click()
   await page.getByRole('button', { name: 'Start' }).waitFor()
@@ -4725,7 +4723,7 @@ async function recordTwoMeasures(page: Page): Promise<void> {
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
   await page.getByLabel('Tempo: beats a minute').fill('120')
-  await page.getByText('Click while playing, after the count').click()
+  await page.getByText('Click after the count').click()
   await page.getByText('Both, split at middle C').click()
   await page.getByRole('button', { name: 'Start' }).click()
   // Four clicks measure the delay, and the fifth starts the count.
@@ -4746,7 +4744,7 @@ async function recordTwoMeasures(page: Page): Promise<void> {
       strike(hertz, downbeat + from, downbeat + to - 0.04)
     }
   })
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
 }
 
 const EMPTY_MEASURE = [['', 'whole']]
@@ -4815,10 +4813,7 @@ test('opening Options and Transpose while a take is recorded leaves it going, an
   await recordTwoMeasures(page)
   for (const name of ['Transpose', 'Options']) {
     await openFrom(page, name)
-    assert.equal(
-      await page.getByText('Recording. Press Stop').isVisible(),
-      true,
-    )
+    assert.equal(await page.getByText('Recording. Stop').isVisible(), true)
   }
   await page.waitForTimeout(4500)
   await page.keyboard.press('Escape')
@@ -4859,7 +4854,7 @@ test('while a recorded take is written down, only Cancel is there to drop it: Es
   await page.waitForTimeout(4500)
   // The first Escape ends the recording.
   await page.keyboard.press('Escape')
-  const writing = page.getByText('Writing down what was recorded. Press Cancel')
+  const writing = page.getByText('Writing it down. Cancel drops it.')
   await writing.waitFor()
   await page.getByRole('progressbar').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
@@ -4898,9 +4893,9 @@ test('a recording in which nothing is heard is told of on the status line when t
   await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
-  await page.getByText('Click while playing, after the count').click()
+  await page.getByText('Click after the count').click()
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.locator('.status').getByText('No notes heard').waitFor()
   assert.deepEqual(errors, [])
@@ -4913,7 +4908,7 @@ test('a microphone unplugged while its delay is measured for a recorded take is 
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   await page.evaluate(() =>
     window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
   )
@@ -4960,7 +4955,7 @@ for (const [way, leave] of WAYS_TO_DROP) {
     })
     await page.waitForTimeout(1500)
     await page.getByRole('button', { name: 'Stop' }).click()
-    await page.getByText('Writing down what was recorded').waitFor()
+    await page.getByText('Writing it down').waitFor()
     assert.equal(
       await page.evaluate(() => window.standIn.tracks[0]?.readyState),
       'ended',
@@ -4984,15 +4979,22 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
     label: 'Microphone, chords (slower)',
   })
   for (const words of [
-    'For chords and two hands, on a piano or a guitar.',
-    'about one note in ten is missing, and about one in thirteen was never played',
+    'Play to the click, with headphones on. Expect mistakes.',
+    'Nothing recorded leaves this page.',
+  ]) {
+    await page.locator('#play-in').getByText(words).waitFor()
+  }
+  await page.getByRole('button', { name: 'Help: Playing in' }).click()
+  for (const words of [
+    'Chords: for chords and two hands, on a piano or a guitar.',
+    'about one note in ten is missing, and one in thirteen was never played',
     'A measure with a note it was unsure of is tinted until you change it or pass it with Enter.',
     'Slow, steady playing to the click reads best.',
     'Wear headphones for the click, or turn it off after the count',
-    'The first time, about 1 MB is fetched for this, and kept for use with no network.',
-    'Nothing recorded leaves this page, and the recording is dropped as soon as its notes are written.',
+    'The first time, about 1 MB is fetched for chords, then kept for use with no network.',
+    'Nothing recorded leaves this page, and the recording is dropped once its notes are written.',
   ]) {
-    await page.locator('#play-in').getByText(words).waitFor()
+    await page.locator('#help').getByText(words).waitFor()
   }
   // Choosing it asks the browser for nothing, and starts no transcriber.
   assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
@@ -5048,7 +5050,7 @@ test("with a sound that drowns the delay's clicks, the take says so and goes on"
   const { page, errors } = await openApp(tonePlayingA5)
   await newRecorderScore(page, 'Drowned')
   await startFromMicrophone(page)
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   // A steady tone drowns the test's clicks, as headphones would.
   await page.getByText('Clicks not heard').waitFor()
   await page.locator('.playhead').waitFor()

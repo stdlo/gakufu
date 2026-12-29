@@ -206,7 +206,7 @@ test('pages with no words, as a photo’s or a scan’s, leave the score as it w
   assert.deepEqual(score, read)
   assert.deepEqual(items, [
     {
-      what: 'Lyrics, chord names, and the title: a scan or a photo holds no words, only their picture. The script reads lyrics from a scan',
+      what: 'Lyrics, chord names, and the title: a scan has no words to read',
       outcome: 'dropped',
       count: 1,
       firstMeasure: 0,

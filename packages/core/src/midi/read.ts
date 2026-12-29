@@ -127,16 +127,10 @@ function readHeader(bytes: Uint8Array): Header {
   const tracks = toNumber(reader.bytes(2))
   const division = toNumber(reader.bytes(2))
   if (format === 2) {
-    throw new MidiError(
-      'This MIDI file holds separate patterns (format 2) and not one piece. ' +
-        'Save it as format 0 or 1 in the program it comes from.',
-    )
+    throw new MidiError('A format 2 MIDI file. Save it as format 0 or 1 first.')
   }
   if (division >= 0x8000) {
-    throw new MidiError(
-      'This MIDI file counts time in film frames (SMPTE) and not in beats, ' +
-        'so its notes have no place in a measure.',
-    )
+    throw new MidiError('This MIDI file counts time in film frames, not beats.')
   }
   if (format > 2 || division === 0) throw new MidiError(DAMAGED)
   return { format, tracks, ticksPerQuarter: division }

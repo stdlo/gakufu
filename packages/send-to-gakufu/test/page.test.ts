@@ -97,9 +97,7 @@ test('facts of another kind than expected are passed over', () => {
 })
 
 test('a page with no sheet says so', () => {
-  const none =
-    'There is no tab in text on this page. Open the page of a tab or of a ' +
-    'song’s chords, then try again.'
+  const none = 'No tab in text here. Open a tab’s page, then try again.'
   assert.equal(refusalOf(undefined), none)
   assert.equal(refusalOf('not JSON'), none)
   assert.equal(refusalOf('{"store":null}'), none)
@@ -109,8 +107,7 @@ test('a page with no sheet says so', () => {
 test('a tab the site keeps for those who pay or sign in is left alone, even with a text beside it', () => {
   const view = { wiki_tab: { content: 'G' } }
   const kept =
-    'The site keeps this tab for those who pay or sign in, so Gakufu takes ' +
-    'nothing from it. Open one of the song’s free tabs instead.'
+    'For those who pay or sign in, so nothing is taken. Open a free tab.'
   assert.equal(refusalOf(pageWith({ type: 'Official' }, view)), kept)
   assert.equal(refusalOf(pageWith({ type: 'Pro' }, view)), kept)
   assert.equal(refusalOf(pageWith({ tab_access_type: 'private' }, view)), kept)
@@ -118,9 +115,7 @@ test('a tab the site keeps for those who pay or sign in is left alone, even with
 
 test('a page that does not say its tab is free is left alone, though it has the text', () => {
   const view = { wiki_tab: { content: 'G' } }
-  const unsaid =
-    'This page doesn’t say whether its tab is free, so Gakufu takes nothing ' +
-    'from it. If it is, copy the tab’s text and paste it in Gakufu.'
+  const unsaid = 'Not known to be free, so nothing is taken. Paste its text.'
   assert.equal(refusalOf(pageWith({}, view)), unsaid)
   assert.equal(refusalOf(pageWith({ tab_access_type: 1 }, view)), unsaid)
   assert.equal(
@@ -134,6 +129,6 @@ test('a page that does not say its tab is free is left alone, though it has the 
 test('a page that went on to another tab without loading it asks to be reloaded', async () => {
   assert.equal(
     refusalOf(await dataOfPage(), '/tab/the-tea-towels/another-tabs-1000002'),
-    'The page has changed since it was loaded. Reload it, then try again.',
+    'The page has changed. Reload it, then try again.',
   )
 })

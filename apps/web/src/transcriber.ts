@@ -7,12 +7,9 @@ import { PlayInRefused } from './playInRefusal.ts'
 import type { FromTranscriber, ToTranscriber } from './transcribe.worker.ts'
 
 const NOT_STARTED =
-  'The part of the app that hears chords didn’t start. Check the network, ' +
-  'or reload the page, then press Start again.'
+  'What hears chords didn’t load. Check the network, then Start.'
 
-const NOT_WRITTEN =
-  'What was recorded couldn’t be written down: the part of the app that ' +
-  'hears chords stopped. Press Start to record it again.'
+const NOT_WRITTEN = 'Not written down: what hears chords stopped. Start again.'
 
 export type Transcriber = {
   // Settles once the model can hear, and rejects when it can't be

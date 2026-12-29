@@ -267,6 +267,7 @@ export function Library(props: {
         id="import-pdf"
         title="Import PDF"
         isWide
+        help={<HelpAt topic="pdf" />}
         {...refusing('import-pdf')}
       >
         <ImportPdf
@@ -278,6 +279,7 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
+        help={<HelpAt topic="tab" />}
         {...refusing('paste-tab')}
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />

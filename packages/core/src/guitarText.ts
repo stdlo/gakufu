@@ -215,9 +215,7 @@ export function importGuitarText(
   }: ChordSheetOptions = {},
 ): { score: Score; report: ImportReport } {
   if (!text.trim()) {
-    throw new TabError(
-      'There is no text here. Paste a tab, or words with chords over them.',
-    )
+    throw new TabError('No text here. Paste a tab or a chord sheet.')
   }
   const isChordName = (name: string) => chordTones(name) !== undefined
   const layout = layOut(text, isChordName)
@@ -226,11 +224,7 @@ export function importGuitarText(
   const hasSheet = gaps.some(({ sheet }) => sheet.length > 0)
   const bars = rows.flatMap((row) => row.bars)
   if (!hasTab && !hasSheet) {
-    throw new TabError(
-      'There are no chords in this text. A chord sheet has chord names, ' +
-        'such as G or Am7, on a line over the words or in brackets among ' +
-        'them, and a tab has a line of dashes for each string.',
-    )
+    throw new TabError('No chord names and no tab lines in this text.')
   }
   if (!hasSheet && !bars.some(({ onsets }) => onsets.length > 0)) {
     throw new TabError('The tab has no fret numbers, so there are no notes.')
