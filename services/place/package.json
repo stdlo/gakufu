@@ -1,0 +1,16 @@
+{
+  "name": "@gakufu/place-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/place": "workspace:*"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

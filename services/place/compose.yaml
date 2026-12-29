@@ -1,0 +1,17 @@
+# Builds and runs the place, with its scores in a volume of its own.
+services:
+  gakufu-place:
+    build:
+      context: ../..
+      dockerfile: services/place/Dockerfile
+    image: gakufu-place
+    environment:
+      PLACE_NAME: My Gakufu place
+    ports:
+      - '8718:8718'
+    volumes:
+      - place:/data
+    restart: unless-stopped
+
+volumes:
+  place:
