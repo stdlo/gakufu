@@ -40,7 +40,10 @@ function stack(names: PitchClass[], from: number): Pitch[] {
 
 // The usual fingers for a shape within an octave, by how many notes it
 // has. A triad's middle finger moves with its wider gap.
-function fingersFor(pitches: Pitch[]): { left: number[]; right: number[] } {
+export function fingersFor(pitches: Pitch[]): {
+  left: number[]
+  right: number[]
+} {
   const [low = 0, middle = 0, high = 0] = pitches.map(midiNumber)
   switch (pitches.length) {
     case 1:
