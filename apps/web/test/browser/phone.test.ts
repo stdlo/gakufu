@@ -286,7 +286,7 @@ test('two quick taps on two heads of one chord pick one and then the other, and 
   await page.touchscreen.tap(middle.x, middle.y)
   assert.deepEqual(
     await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
-    ['Normal · One note', 'E3, note 2 of 3 from the lowest'],
+    ['Normal · One note', 'E3, 2 of 3 from the lowest'],
   )
   assert.equal(await page.locator('.overlay .picked').count(), 1)
   assert.deepEqual(errors, [])
@@ -450,9 +450,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   const phone = await context.newPage()
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(url)
-  await phone
-    .getByText('This score is from a link and is not saved here.')
-    .waitFor()
+  await phone.getByText('From a link. Not saved here.').waitFor()
   assert.equal(
     await phone.evaluate(() => document.documentElement.scrollWidth),
     390,
@@ -718,21 +716,19 @@ test('the tools that work in a mode come first in the editing bar, in one order 
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
-  const spans = [
-    ...['Crescendo: on or off', 'Diminuendo: on or off', 'Pedal: on or off'],
-  ]
+  const spans = [...['Crescendo', 'Diminuendo', 'Pedal']]
   const whole = [
     ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
     ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
     ...['Length: 32nd note', 'Length: 64th note'],
-    ...['Dot: on or off', 'Triplet: on or off'],
+    ...['Dot', 'Triplet'],
     ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Marks'],
-    ...['Voice 1', 'Voice 2', 'Add a measure after this one'],
+    ...['Voice 1', 'Voice 2', 'Add a measure after'],
     ...['Measure', 'Line', 'Transpose', 'Play in'],
   ]
   const marks = ['Slur', 'Marks', 'Voice 1', 'Voice 2']
   const always = [
-    ...['Add a measure after this one', 'Measure', 'Line'],
+    ...['Add a measure after', 'Measure', 'Line'],
     ...['Transpose', 'Play in'],
   ]
   const working = {
@@ -980,7 +976,7 @@ test('in Measures the repeat signs and the endings have their keys under the sco
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit', 'Measures')
-  await press(page, 'Repeat signs around the selected measures: on or off')
+  await press(page, 'Repeat signs')
   await press(page, 'Next measure')
   await press(page, 'Next measure', 'Next measure')
   await page.getByRole('button', { name: /^First ending/ }).tap()
@@ -1894,9 +1890,7 @@ test('with “Select” on, a tap on a second note takes every note from the fir
     await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
     ['Select', '4 notes'],
   )
-  await page
-    .getByText('A tap on a note takes all up to it. “Select” ends selecting.')
-    .waitFor()
+  await page.getByText('Tap a note: all up to it. “Select” ends.').waitFor()
   // The button is within the screen, where a thumb reaches it.
   const box = await select.boundingBox()
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390)
@@ -1932,7 +1926,7 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
   // from the lowest. A tap on a head picks that note.
   const lowest = await notehead(page, 4)
   await page.touchscreen.tap(lowest.x, lowest.y)
-  assert.deepEqual(await shown(), ['Normal · One note', 'C3, the lowest of 3'])
+  assert.deepEqual(await shown(), ['Normal · One note', 'C3, lowest of 3'])
   assert.equal(await oneNote.getAttribute('aria-pressed'), 'true')
   // Past the lowest it takes the whole chord, and then goes from the top.
   await press(page, 'One note')
@@ -1940,12 +1934,12 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
   await press(page, 'One note', 'One note')
   assert.deepEqual(await shown(), [
     'Normal · One note',
-    'E3, note 2 of 3 from the lowest',
+    'E3, 2 of 3 from the lowest',
   ])
   await press(page, 'Up a step')
   assert.deepEqual(await shown(), [
     'Normal · One note',
-    'F3, note 2 of 3 from the lowest',
+    'F3, 2 of 3 from the lowest',
   ])
   assert.deepEqual(errors, [])
 })

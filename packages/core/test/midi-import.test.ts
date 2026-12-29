@@ -162,11 +162,11 @@ describe('a file that cannot be a score is refused in words', () => {
   test('format 2, film frames, and a file with nothing to write', () => {
     assert.match(
       refusal(fromHex('4d546864 00000006 0002 0001 0060')),
-      /separate patterns \(format 2\)/,
+      /A format 2 MIDI file/,
     )
     assert.match(
       refusal(fromHex('4d546864 00000006 0001 0001 e728')),
-      /film frames \(SMPTE\)/,
+      /film frames, not beats/,
     )
     assert.equal(
       refusal(fileOf(['00 993c50', '60 893c00'])),

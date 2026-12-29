@@ -60,8 +60,7 @@ test('a page without music is shown, with no measures on it', async () => {
 
 test('files that were not made together are refused', async () => {
   const refusal = {
-    message:
-      'The .omr file is not from the same conversion as the score. Choose the two files that were made together.',
+    message: 'The .omr is from another run. Choose the two made together.',
   }
   const otherScores = [
     minuetScore.replaceAll('/work/minuet.pdf', '/work/prelude.pdf'),

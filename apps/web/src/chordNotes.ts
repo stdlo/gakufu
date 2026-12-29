@@ -79,7 +79,7 @@ export function pressOn(
   if (lines.length === 0) {
     return refuse(
       select(editor, ref),
-      'A rest is selected. “Notes” writes a note in its place.',
+      'A rest. “Notes” writes a note there.',
       'notes',
     )
   }
@@ -87,12 +87,10 @@ export function pressOn(
   return head === undefined ? select(editor, ref) : pick(editor, ref, head)
 }
 
-const PICK_NEEDS_CHORD =
-  'One chord is selected first, and this picks one note of it.'
+const PICK_NEEDS_CHORD = 'Select one chord first.'
 
 const PICK_ENDS_SELECTING =
-  'Selecting takes whole chords: end it with Escape or “Select”, and then ' +
-  'pick one note.'
+  'Selecting takes whole chords. Esc, then pick a note.'
 
 // The one chord that is selected, with how many notes it has, or nothing
 // where a rest, one note, or several events are.
@@ -258,17 +256,14 @@ export function alterPicked(
 ): Editor {
   const pitch = transposePitch(picked.note, { steps: 0, semitones: by })
   return othersOf(editor, picked).some((other) => isPitch(other, pitch))
-    ? refuse(editor, 'Another note of this chord is that note already.')
+    ? refuse(editor, 'The chord has that note already.')
     : repitchPicked(editor, picked, pitch)
 }
 
-export const NOTE_GONE =
-  'The note is gone already. To delete what is left of its chord, click it, ' +
-  'or go off it and back.'
+export const NOTE_GONE = 'Already gone. Select the chord to delete the rest.'
 
 export const NOTE_GONE_IN_NOTES =
-  'The note is gone already. Once the cursor has moved, Delete takes back ' +
-  'the note before it again.'
+  'Already gone. Move, then Delete takes the note before.'
 
 // Takes the picked note out of its chord, and out of the pieces it is tied
 // into, and leaves the chord's other notes selected.
@@ -297,7 +292,7 @@ function fullAt(editor: Editor, at: EventRef): string | undefined {
   if (eventAt(editor.score, at).notes.length < most) return undefined
   return part.instrument === 'recorder'
     ? 'A recorder plays one note at a time.'
-    : `Each of the guitar’s ${most} strings has a note already.`
+    : `All ${most} strings have a note already.`
 }
 
 const ADDS_TO_ONE = 'A note is added to one note, chord, or rest: select one.'

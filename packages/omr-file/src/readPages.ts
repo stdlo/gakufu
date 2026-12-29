@@ -30,8 +30,7 @@ export async function readPages(
     !source.sheets.every((number) => recognized.has(number))
   ) {
     throw new Error(
-      'The .omr file is not from the same conversion as the score. ' +
-        'Choose the two files that were made together.',
+      'The .omr is from another run. Choose the two made together.',
     )
   }
   const shown = sheets.filter((sheet) => sheet.hasImage)

@@ -25,9 +25,7 @@ import { attempt, DOES_NOT_FIT } from './entry.ts'
 
 const TRIPLET = { actual: 3, normal: 2 }
 
-const DOT_IS_FOR_ONE =
-  'A dot goes on one note at a time, since the selected notes may differ ' +
-  'in length: select one, or give them all a length.'
+const DOT_IS_FOR_ONE = 'A dot goes on one note. Select one, or set a length.'
 
 // Gives the typed length to every selected note when several events are
 // selected: each lasts over the rests after it, and where one would run
@@ -42,7 +40,7 @@ function withDurations(
   )
   if (!hasNotes) {
     return {
-      ...refuse(editor, 'There are only rests here: no note has a length.'),
+      ...refuse(editor, 'Only rests here: nothing to change.'),
       duration,
     }
   }
@@ -56,10 +54,7 @@ function withDurations(
 function runsOn(editor: Editor, measure: number): string {
   const number = measureNumbers(editor.score.measures)[measure]
   const where = number === 0 ? 'the pickup' : `measure ${number}`
-  return (
-    `That length doesn’t fit in ${where}: a note there would run into ` +
-    'the next note or the barline.'
-  )
+  return `Doesn’t fit in ${where}.`
 }
 
 // Whether an event given a length would last into a note after it in its

@@ -9,10 +9,9 @@ import { statusOf, type By, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
-const PLAYING = 'Playing. Space or “Pause” pauses it, and Escape stops it.'
+const PLAYING = 'Playing. Space pauses, Esc stops.'
 
-const NOT_KEPT =
-  'Not saved here. Keep it, with the button above it, to edit it.'
+const NOT_KEPT = 'Not kept. Keep it to edit.'
 
 // One of the status's words, read alone since a new set of them is made at
 // every reading.

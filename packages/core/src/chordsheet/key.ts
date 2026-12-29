@@ -49,8 +49,7 @@ export function soundingKey(
     outsideKey(raisedBy(named, semitonesUp), given)
   if (!isNamedIn) return given
   reporter.changed(
-    'Key signature: the text gives the key its chords are named in, so it is ' +
-      'written as they sound',
+    'Key signature: given as the chords are named, written as they sound',
     0,
   )
   return transposeKey(given, intervalForSemitones(semitonesUp, given)).key

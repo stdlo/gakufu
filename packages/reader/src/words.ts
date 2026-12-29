@@ -33,8 +33,7 @@ export type Word = {
 export type PageOfWords = PageRead & { words?: Word[] }
 
 const NO_WORDS =
-  'Lyrics, chord names, and the title: a scan or a photo holds no words, ' +
-  'only their picture. The script reads lyrics from a scan'
+  'Lyrics, chord names, and the title: a scan has no words to read'
 const LYRICS_NOT_PLACED =
   'Lyrics in a measure with more or fewer syllables than notes'
 const CHORDS_NOT_PLACED = 'Chord names that stand over no one note'

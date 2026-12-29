@@ -6,24 +6,16 @@
 import { setMeasureMeta, type MeasureMeta, type Score } from '@gakufu/core'
 import { apply, refuse, selectedSpan, type Editor } from './editor.ts'
 
-const NOTHING_BEFORE =
-  'A first ending needs music before it, in the same repeat, to go back over.'
-const NOTHING_AFTER =
-  'A first ending needs a measure after it for the second: add one first.'
+const NOTHING_BEFORE = 'A first ending needs music before it to repeat.'
+const NOTHING_AFTER = 'Add a measure after it for the second ending.'
 const STARTS_INSIDE = 'A repeat starts inside these measures.'
 const ENDS_INSIDE = 'A repeat ends inside these measures.'
-const NEXT_IS_ENDING =
-  'The first ending after these measures would have nothing left before it ' +
-  'to go back over.'
-const NO_FIRST =
-  'A second ending goes right after a first: press 1 on the measures of the ' +
-  'first.'
+const NEXT_IS_ENDING = 'The next ending would have nothing to repeat.'
+const NO_FIRST = 'A second ending follows a first. Press 1 on the first.'
 const FIRST_NEEDS_SECOND =
-  'A first ending needs its second: press 1 on the first to remove both.'
-const ALL_OF_FIRST = 'These are all of the first ending: press 1 to remove it.'
-const OTHER_ENDINGS =
-  'These measures are under endings other than a first and a second, which ' +
-  '1 and 2 leave alone.'
+  'A first ending needs its second. 1 on the first removes both.'
+const ALL_OF_FIRST = 'All of the first ending. 1 removes it.'
+const OTHER_ENDINGS = '1 and 2 leave a third ending or later alone.'
 
 type Pass = 1 | 2
 

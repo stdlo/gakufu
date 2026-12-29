@@ -93,10 +93,9 @@ function goToProblem(direction: 1 | -1): void {
   )
 }
 
-const NO_PROBLEMS = 'No measure of this score is waiting for a look.'
+const NO_PROBLEMS = 'Nothing left to check.'
 
-const ALWAYS_PIANO =
-  'On a touch screen the piano keys are there whenever notes are written.'
+const ALWAYS_PIANO = 'On a touch screen the piano keys stay.'
 
 const SLIDER_KEYS = [
   'ArrowLeft',
@@ -344,10 +343,7 @@ export function EditorScreen(props: {
       {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
       {unsaved && (
         <div className="report" role="alert">
-          <p className="problem">
-            The browser refused to store this score, so your changes are not
-            saved. Save a copy to keep them. Leaving the score saves one too.
-          </p>
+          <p className="problem">Not saved: the browser refused to store it.</p>
           <button onClick={() => saveCopy(getEditor().score)}>
             Save a copy
           </button>

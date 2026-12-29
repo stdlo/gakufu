@@ -59,23 +59,13 @@ function named(sounds: Sound[]): string {
 // What is said when a sound's recordings couldn't be fetched: where it was
 // to be heard, where it was chosen, and where a score with it is played.
 export function notHeardNotice(sound: Sound): string {
-  return (
-    `${named([sound])} couldn’t be fetched. Check the network, then press ` +
-    '“Hear” again.'
-  )
+  return `${named([sound])} didn’t load. Check the network.`
 }
 
 export function notFetchedNotice(sound: Sound): string {
-  return (
-    `${named([sound])} couldn’t be fetched, so this part plays in the app’s ` +
-    'own sound for now. Check the network, then choose it again.'
-  )
+  return `${named([sound])} didn’t load. Playing the app’s own sound.`
 }
 
 export function notPlayedNotice(sounds: Sound[]): string {
-  return (
-    `${named(sounds)} couldn’t be fetched, so ` +
-    `${sounds.length === 1 ? 'it plays' : 'they play'} in the app’s own ` +
-    'sound for now. Check the network, then press Play again.'
-  )
+  return `${named(sounds)} didn’t load. Playing the app’s own sound.`
 }

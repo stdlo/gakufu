@@ -14,20 +14,17 @@ import { ReadFailed, readInPage } from './pageReader.ts'
 import { tiedToPages } from './source.ts'
 
 function statusOf(progress: ReadProgress): string {
-  if (progress.kind === 'fetching') return 'Fetching what reads the music…'
+  if (progress.kind === 'fetching') return 'Fetching the reader…'
   const { page, of, staves } = progress
   const read =
     staves === 0
       ? ''
       : ` ${staves === 1 ? '1 staff' : `${staves} staves`} read.`
-  return `Reading the music: page ${page} of ${of}…${read}`
+  return `Reading page ${page} of ${of}…${read}`
 }
 
-const NOT_MATCHED =
-  'The pages beside the score, and the words on them: the score’s measures ' +
-  'couldn’t be matched to theirs'
-const NO_ROOM =
-  'The pages beside the score: the browser had no room to keep them'
+const NOT_MATCHED = 'Pages and their words: measures couldn’t be matched'
+const NO_ROOM = 'Pages: the browser had no room to keep them'
 
 function left(what: string): ImportReportItem {
   return { what, outcome: 'dropped', count: 1, firstMeasure: 0 }
@@ -125,10 +122,7 @@ export function ReadInPage(props: {
         void read(files, String(form.get('pages') ?? ''))
       }}
     >
-      <p>
-        The music of a PDF, or of photos of its pages, is read here in the
-        browser. Nothing is sent anywhere.
-      </p>
+      <p>Read in this browser. Nothing is sent.</p>
       <label className="field">
         <span>PDF or photos</span>
         <input
@@ -144,12 +138,7 @@ export function ReadInPage(props: {
         <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
-      <p>
-        The first time, about 200 MB is fetched for this, and kept for use with
-        no network. A page takes about a minute and about 2 GB of memory. Lyrics
-        and chord names are taken from a PDF that holds them as words, and
-        aren’t read from a scan or a photo.
-      </p>
+      <p>200 MB, once. About a minute a page.</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}

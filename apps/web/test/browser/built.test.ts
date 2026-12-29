@@ -158,7 +158,7 @@ test('a link that holds a score opens with no network, and none of it is sent to
   server.on('request', ({ url }) => requested.push(url ?? ''))
   const online = await (await browser.newContext()).newPage()
   await online.goto(link)
-  await online.getByText('This score is from a link').waitFor()
+  await online.getByText('From a link. Not saved here.').waitFor()
   assert.equal(requested[0], '/gakufu/')
   assert.deepEqual(
     requested.filter((url) => url.includes('shared')),
@@ -169,7 +169,7 @@ test('a link that holds a score opens with no network, and none of it is sent to
   await page.context().setOffline(true)
   const offline = await page.context().newPage()
   await offline.goto(link)
-  await offline.getByText('This score is from a link').waitFor()
+  await offline.getByText('From a link. Not saved here.').waitFor()
   await offline.locator('.systems svg').first().waitFor()
   await page.context().close()
 })
@@ -201,7 +201,7 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   assert.deepEqual(askedLater(), [])
 
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   assert.deepEqual(askedLater(), [
     'later/group1-shard1of1.bin',
     'later/model.json',
@@ -215,7 +215,7 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   await page.reload()
   await openRecordedTake(page)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   await page.context().close()
 })
 
@@ -225,12 +225,10 @@ test('a recorded take first started with no network says so, and starts once the
   await openRecordedTake(page)
   await page.context().setOffline(true)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page
-    .getByText('Check the network, or reload the page, then press Start again.')
-    .waitFor()
+  await page.getByText('Check the network, then Start.').waitFor()
   await page.context().setOffline(false)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   await page.context().close()
 })
 
@@ -244,7 +242,7 @@ test('a recorded take starts in a browser with no room to keep what hears it', a
     quotaSize: 1,
   })
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   assert.deepEqual(
     await page.evaluate(async () => {
       const kept = await caches.open('gakufu-kept')
@@ -279,9 +277,7 @@ function pressRead(page: Page): Promise<void> {
 
 // The reader has all it needs and has begun on the page.
 function readingBegun(page: Page): Promise<void> {
-  return page
-    .getByText('Reading the music: page 1 of 1…')
-    .waitFor({ timeout: 120_000 })
+  return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 120_000 })
 }
 
 // Cancels a reading, and waits until its workers have ended.
@@ -305,9 +301,7 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
     return route.abort()
   })
   await chooseMinuet(page)
-  await page
-    .getByText('The first time, about 200 MB is fetched for this')
-    .waitFor()
+  await page.getByText('200 MB, once.').waitFor()
   assert.deepEqual(askedOfReader(), [])
 
   await pressRead(page)
@@ -359,7 +353,7 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
   const page = await openControlled()
   await chooseMinuet(page)
   await pressRead(page)
-  await page.getByText('Fetching what reads the music…').waitFor()
+  await page.getByText('Fetching the reader…').waitFor()
   assert.ok(page.workers().length > 0)
   await cancelReading(page)
   await page.getByRole('button', { name: 'Read', exact: true }).waitFor()
@@ -406,7 +400,7 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
   await page.getByRole('button', { name: 'Import PDF' }).click()
   for (const [name, content, said] of [
     ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
-    ['kept.pdf', locked, 'kept.pdf is locked with a password.'],
+    ['kept.pdf', locked, 'kept.pdf has a password.'],
   ] as const) {
     await page.getByLabel('PDF or photos').setInputFiles({
       name,
@@ -426,9 +420,7 @@ test('a reader that can’t be fetched says so, and reads once it can', async ()
   await pressRead(page)
   await page
     .getByRole('alert')
-    .getByText(
-      'What reads the music couldn’t be fetched. Check the network, then press “Read” again.',
-    )
+    .getByText('The reader didn’t load. Check the network, then “Read”.')
     .waitFor({ timeout: 120_000 })
   assert.equal(page.workers().length, 0)
   refused = undefined
@@ -471,9 +463,7 @@ test('a device that says it has 2 GB of memory is told to use the script, and no
   await pressRead(page)
   await page
     .getByRole('alert')
-    .getByText(
-      'Use the script below, on a computer: this device has too little memory to read music in the browser, which takes about 2 GB.',
-    )
+    .getByText('Too little memory here: it takes 2 GB. Use the script below.')
     .waitFor()
   assert.deepEqual(askedOfReader(), [])
   await context.close()
@@ -526,7 +516,7 @@ test('a sound first chosen with no network says so, and is fetched once it is ch
   await flute.click()
   const refusal = page
     .getByRole('dialog', { name: 'This score' })
-    .getByText('Check the network, then choose it again.')
+    .getByText('Playing the app’s own sound.')
   await refusal.waitFor()
   await page.context().setOffline(false)
   await flute.click()
@@ -655,10 +645,7 @@ test('what changed says so with no network, when it was never opened before', as
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('button', { name: 'build dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes
-    .getByRole('alert')
-    .getByText('The list of changes could not be fetched.')
-    .waitFor()
+  await changes.getByRole('alert').getByText('The list didn’t load.').waitFor()
   await page.keyboard.press('Escape')
   await page.context().setOffline(false)
   await page.getByRole('button', { name: 'Options' }).click()
@@ -777,7 +764,7 @@ test('the built page and its music are light or dark as chosen, or as the system
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
   await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByText('Another way: a script on your own computer').click()
+  await page.getByText('A script, for lyrics too').click()
   for (const [link, name, start] of [
     ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],
     ['for Windows', 'convert.ps1', '<#\n.SYNOPSIS'],

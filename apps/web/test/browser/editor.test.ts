@@ -202,7 +202,7 @@ test('an imported file opens with a report of what the import left out', async (
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByText('3 things left out or changed on import.').click()
+  await report.getByText('3 things left out or changed.').click()
   assert.deepEqual(await report.locator('h2, li').allTextContents(), [
     'Left out',
     'Credits other than the composer',
@@ -249,7 +249,7 @@ test('the import report names every measure whose voices it tidied', async () =>
   })
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByText('left out or changed on import.').click()
+  await report.getByText('left out or changed.').click()
   await report.getByRole('heading', { name: 'Tidied' }).waitFor()
   await report
     .getByText('Voices that take turns, now one voice, in measures 1 to 3')
@@ -306,9 +306,7 @@ test('a score opens for viewing, where typing changes nothing until Edit', async
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Backspace')
-  await page
-    .getByText('Viewing only: press Edit, or E, to change it.')
-    .waitFor()
+  await page.getByText('Viewing. E to edit.').waitFor()
   const untouched = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(firstVoice(untouched, 0)?.[0]?.notes, [
     { step: 'E', alter: 0, octave: 4 },
@@ -354,10 +352,10 @@ test('the command list has every command with its key, whatever the mode', async
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Search commands' }).fill('stack')
-  const stack = page.getByRole('option', { name: /^Stacking/ })
+  const stack = page.getByRole('option', { name: /^Stack/ })
   assert.equal(
     await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
-    'Stacking, where notes go into one chord: on or off in Notes O',
+    'Stack in Notes O',
   )
   await page.getByRole('combobox', { name: 'Search commands' }).fill('note g')
   const letter = page.getByRole('option', { name: /^Note G/ })
@@ -395,7 +393,7 @@ test('a press on the music that closes something open over it changes nothing', 
   // A tool that Options, which is wide, does not cover, and that would
   // change the score.
   const adding = page.getByRole('button', {
-    name: 'Add a measure after this one',
+    name: 'Add a measure after',
   })
   for (const [open, cover] of covers) {
     for (const press of [
@@ -476,7 +474,7 @@ async function openFrom(page: Page, name: string): Promise<void> {
 }
 
 // What unfolds the script in Import PDF.
-const ANOTHER_WAY = 'Another way: a script on your own computer'
+const ANOTHER_WAY = 'A script, for lyrics too'
 
 function focusedName(page: Page): Promise<string | null> {
   return page.evaluate(() => {
@@ -643,13 +641,11 @@ test('a new score with no title or no measures is refused beside its fields', as
   const make = page.getByRole('button', { name: 'Make a score' })
   const refusal = page.getByRole('alert')
   await make.click()
-  assert.equal(await refusal.textContent(), 'A score needs a title. Type one.')
+  assert.equal(await refusal.textContent(), 'A score needs a title.')
   await page.keyboard.type('Empty')
   await page.getByLabel('Measures').fill('0')
   await make.click()
-  await refusal
-    .getByText('A score has one measure or more. Type a whole number.')
-    .waitFor()
+  await refusal.getByText('Measures: a whole number, 1 or more.').waitFor()
   assert.equal(await page.getByLabel('Title').inputValue(), 'Empty')
   assert.equal(await page.locator('.library li').count(), 3)
   assert.deepEqual(errors, [])
@@ -1135,10 +1131,7 @@ test('in every look what is said on the status line is a sentence in ordinary le
     await page.keyboard.press('ArrowUp')
     const notice = page.locator('.status .notice')
     // The text as it is drawn, with its capitals.
-    assert.equal(
-      await notice.innerText(),
-      'Viewing only: press Edit, or E, to change it.',
-    )
+    assert.equal(await notice.innerText(), 'Viewing. E to edit.')
     assert.deepEqual(
       await notice.evaluate((said) => {
         const page = document.documentElement
@@ -1209,7 +1202,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
   await page.goto(server.resolvedUrls?.local[0] ?? '')
   await page
     .getByRole('status')
-    .getByText('The Treatise look could not be fetched.')
+    .getByText('The Treatise look didn’t load.')
     .waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
@@ -1494,13 +1487,13 @@ test('the menu of an open score offers what its menu in the library does, but De
     .click({ force: true })
   await menu
     .getByRole('status')
-    .getByText(/press Edit/)
+    .getByText(/E to edit/)
     .waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
   await openFrom(page, 'This score')
   await menu.getByRole('button', { name: 'Change to recorder' }).click()
-  await menu.getByText(/The lower staff has notes/).waitFor()
+  await menu.getByText(/The lower staff is in use/).waitFor()
   // The app's own options open from the bar, where it has room for their
   // button, and have nothing of the score in them.
   assert.equal(await menu.getByRole('button', { name: 'Options' }).count(), 0)
@@ -1509,7 +1502,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     { name: 'Options', isUnder: true },
   ])
   const options = page.getByRole('dialog', { name: 'Options' })
-  assert.equal(await options.getByText('under the staff').count(), 0)
+  assert.equal(await options.getByText('Guitar tablature').count(), 0)
   assert.equal(await options.locator('.sounds').count(), 0)
   assert.deepEqual(await options.locator('legend').allTextContents(), [
     'Look',
@@ -1595,7 +1588,7 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   )
   const stavesWithTab = await page.locator('.systems svg').first().innerHTML()
   await page.getByRole('button', { name: 'This score' }).click()
-  await page.getByLabel('Guitar tablature under the staff').uncheck()
+  await page.getByLabel('Guitar tablature').uncheck()
   await page.waitForTimeout(200)
   const stavesWithout = await page.locator('.systems svg').first().innerHTML()
   // The first system is drawn again without its tablature staff.
@@ -1615,9 +1608,9 @@ test('each row under the staff is switched on from “This score” and kept aft
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const rows = [
-    ['Guitar tablature under the staff', '.vf-tabnote'],
-    ['Recorder fingerings under the notes', '.vf-fingering'],
-    ['Note names under the notes', '.vf-note-name'],
+    ['Guitar tablature', '.vf-tabnote'],
+    ['Recorder fingerings', '.vf-fingering'],
+    ['Note names', '.vf-note-name'],
   ] as const
   const drawn = (kind: string) =>
     page.locator(`.systems svg >> nth=0 >> ${kind}`).first()
@@ -2164,11 +2157,9 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
     }
   }
   // It is not disabled for the browser, which would keep the press from it.
+  await page.getByRole('button', { name: 'Dot' }).click({ force: true })
   await page
-    .getByRole('button', { name: 'Dot: on or off' })
-    .click({ force: true })
-  await page
-    .getByText('Not in Measures: “Dot: on or off” works in Normal or Notes.')
+    .getByText('Not in Measures: “Dot” works in Normal or Notes.')
     .waitFor()
   assert.deepEqual(
     (await savedScore(page, 'Ode to Joy')).parts,
@@ -2258,9 +2249,7 @@ test('Enter says so where no measure waits for a look, and in Notes the bar unde
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Enter']) await page.keyboard.press(key)
-  await page
-    .getByText('No measure of this score is waiting for a look.')
-    .waitFor()
+  await page.getByText('Nothing left to check.').waitFor()
   await page.keyboard.press('n')
   const under = page.getByRole('toolbar', { name: 'Notes' })
   await under.getByRole('button', { name: 'Up an octave' }).click()
@@ -2273,9 +2262,7 @@ test('the status line says that the score is playing, and Escape stops it and go
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'm', 'Space']) await page.keyboard.press(key)
   await page.getByRole('button', { name: 'Pause' }).waitFor()
-  const said = page.getByText(
-    'Playing. Space or “Pause” pauses it, and Escape stops it.',
-  )
+  const said = page.getByText('Playing. Space pauses, Esc stops.')
   await said.waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
@@ -2294,7 +2281,7 @@ test('the command list while viewing finds an editing command and says what it n
   const option = page.getByRole('option', { name: /Transpose up a tone/ })
   assert.match((await option.textContent()) ?? '', /while editing$/)
   await page.keyboard.press('Enter')
-  const notice = page.getByText('Viewing only: press Edit, or E, to change it.')
+  const notice = page.getByText('Viewing. E to edit.')
   await notice.waitFor()
   await page.keyboard.press('Escape')
   await notice.waitFor({ state: 'detached' })
@@ -2343,10 +2330,7 @@ test("a score's menu in the library changes its instrument, and takes the change
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await ode
-    .getByRole('alert')
-    .getByText('The lower staff has notes or markings')
-    .waitFor()
+  await ode.getByRole('alert').getByText('The lower staff is in use').waitFor()
 
   // Escape closes the menu and gives the keyboard back to its button.
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })
@@ -2491,7 +2475,7 @@ test('the browser is asked to keep the library once it has a score of its own', 
   const page = await context.newPage()
   const asked = () => page.evaluate(() => localStorage.getItem('asked'))
   await page.goto(server.resolvedUrls?.local[0] ?? '')
-  const warning = page.getByText(/^These scores are only in this browser/)
+  const warning = page.getByText(/^Only in this browser/)
   await warning.waitFor()
   assert.equal(await asked(), null)
 
@@ -2609,7 +2593,7 @@ test('sound the browser keeps off until a touch is told of, and Play can be pres
     AudioContext.prototype.resume = () =>
       Promise.reject(new DOMException('No', 'NotAllowedError'))
   })
-  await page.getByText('until you click or tap the page').waitFor()
+  await page.getByText('Click the page, then Play').waitFor()
   await play.waitFor()
   assert.deepEqual(errors, [])
 })
@@ -2745,10 +2729,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
     .getByRole('status')
-    .getByText(
-      '“Flute” couldn’t be fetched. Check the network, then press “Hear” ' +
-        'again.',
-    )
+    .getByText('“Flute” didn’t load. Check the network.')
     .waitFor()
   assert.deepEqual(await page.evaluate(() => window.started), {
     recorded: 0,
@@ -2757,18 +2738,14 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
   await menu
     .getByRole('status')
-    .getByText(
-      '“Flute” couldn’t be fetched, so this part plays in the app’s own ' +
-        'sound for now. Check the network, then choose it again.',
-    )
+    .getByText('“Flute” didn’t load. Playing the app’s own sound.')
     .waitFor()
   assert.equal(await chosenSound(page), 'Flute, 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   assert.equal(
     await page.locator('.status .notice').textContent(),
-    '“Flute” couldn’t be fetched, so it plays in the app’s own sound for ' +
-      'now. Check the network, then press Play again.',
+    '“Flute” didn’t load. Playing the app’s own sound.',
   )
   assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
   assert.deepEqual(errors, [])
@@ -2790,15 +2767,13 @@ test('a sound chosen from the command list says how much it fetches, is fetched 
       .fill('played as flute')
     await page
       .getByRole('option', {
-        name: 'Sound: this part is played as flute 1.8 MB',
+        name: 'Sound: flute 1.8 MB',
       })
       .click()
   }
   await choose()
   const notice = page.locator('.status .notice')
-  await notice
-    .getByText('“Flute” couldn’t be fetched, so this part plays in the app’s')
-    .waitFor()
+  await notice.getByText('“Flute” didn’t load. Playing the app’s').waitFor()
   isRefused = false
   asked.length = 0
   await choose()
@@ -2972,7 +2947,7 @@ test('a browser that does not print when asked is said to have not', async () =>
   })
   await page.keyboard.press('Control+p')
   await page.clock.runFor(3000)
-  await page.getByText(/^The browser did not print\./).waitFor()
+  await page.getByText(/^Did not print\./).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -3066,7 +3041,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
 
   const { page, errors } = await openLink(link)
   const bar = page.getByRole('region', { name: 'From a link' })
-  await bar.getByText('This score is from a link').waitFor()
+  await bar.getByText('From a link. Not saved here.').waitFor()
   await page.locator('.systems svg').first().waitFor()
   assert.notEqual(await page.locator('.systems .vf-notehead').count(), 0)
   await assert.rejects(savedScore(page, 'Shared'))
@@ -3093,7 +3068,7 @@ test('a link to a score the library already has offers a copy or the one that is
   const link = await copiedLink(page, 719)
   await page.goto(link)
   const bar = page.getByRole('region', { name: 'From a link' })
-  await bar.getByText('Your library already has it.').waitFor()
+  await bar.getByText(' Already in your library.').waitFor()
   await bar.getByRole('button', { name: 'Open mine' }).click()
   await bar.waitFor({ state: 'detached' })
   assert.equal(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
@@ -3119,9 +3094,7 @@ test('a link to a score the library already has offers a copy or the one that is
   await page.goto(
     linkTo({ ...guitarStudy(), id: 'another', title: 'Ode to Joy' }),
   )
-  await bar
-    .getByText('Your library already has a score of this title.')
-    .waitFor()
+  await bar.getByText(' Your library has one of this title.').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -3136,7 +3109,7 @@ test('a link that was cut short says so in the library, which still works', asyn
   await page.goto(link.replace('/1/', '/2/'))
   await page
     .getByRole('alert')
-    .getByText('The link was made by a newer Gakufu')
+    .getByText('The link is from a newer Gakufu')
     .waitFor()
   await openSample(page, 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
@@ -3184,7 +3157,7 @@ test('a score too long for a link offers its file instead, in the library and in
   await page.locator('.systems svg').first().waitFor()
   const refusal = page
     .getByRole('alert')
-    .filter({ hasText: 'This score is too long for a link' })
+    .filter({ hasText: 'Too long for a link' })
   const saved = async () => {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -3212,12 +3185,8 @@ test('a score from a link is not edited until it is kept, and what is shown unde
     await page.locator('.status .mode').textContent(),
     'View · From a link',
   )
-  await page
-    .getByText('Not saved here. Keep it, with the button above it, to edit it.')
-    .waitFor()
-  const told = page.getByText(
-    'Viewing only: keep the score, with the button above it, then edit it.',
-  )
+  await page.getByText('Not kept. Keep it to edit.').waitFor()
+  const told = page.getByText('Viewing. Keep the score to edit.')
   // A key that edits, one that enters a mode, and a button, each told the
   // same, which goes between them.
   for (const attempt of [
@@ -3289,7 +3258,7 @@ test('a score from a link is kept once, whatever is pressed twice or done in ano
 
   // The other tab says what it did not know, and stores nothing.
   await other.getByRole('button', { name: 'Keep in my library' }).click()
-  await other.getByText('Your library already has it.').waitFor()
+  await other.getByText(' Already in your library.').waitFor()
   await other.getByRole('button', { name: 'Keep as a copy' }).waitFor()
   await other.getByRole('link', { name: 'Back to the library' }).click()
   await other.getByRole('link', { name: /^Linked/ }).waitFor()
@@ -3327,7 +3296,7 @@ test('the bar over a score from a link says nothing that the link says, and no l
   await bar.waitFor()
   assert.equal(
     await bar.locator('p').textContent(),
-    'This score is from a link and is not saved here.',
+    'From a link. Not saved here.',
   )
   assert.equal(
     await bar.evaluate((element) => {
@@ -3461,7 +3430,7 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
 
   await box.fill('Dear Sir,\n\nI write to you about the weather.')
   await make.click()
-  await page.getByText('There are no chords in this text').waitFor()
+  await page.getByText('No chord names and no tab lines').waitFor()
 
   await box.fill(TAB)
   await make.click()
@@ -3477,7 +3446,7 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   assert.deepEqual(frets, ['0', '0', '1', '3', '3', '1', '0', '3'])
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
-  await report.getByText('Rhythm: a text tab does not say').waitFor()
+  await report.getByText('Rhythm: a guess from how the tab').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -3515,7 +3484,7 @@ const CHORD_SHEET = [
 test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
   const { page, errors } = await openApp()
   await pasteOnPage(page, CHORD_SHEET)
-  await page.getByText('Paste a tab, or words with chords over them.').waitFor()
+  await page.getByText('The rhythm will be a guess to put right.').waitFor()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   assert.equal(await box.inputValue(), CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()
@@ -3533,9 +3502,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   // The guess is in plain sight, and the measure it added is tinted until it
   // is passed.
   const report = page.getByLabel('Import report')
-  await report
-    .getByText('1 measure is added to the 3 as written, which makes 4')
-    .waitFor()
+  await report.getByText('1 measure added to 3').waitFor()
   const tinted = page.locator('.overlay .unsure')
   assert.equal(await tinted.count(), 1)
   await page.keyboard.press('F8')
@@ -3581,7 +3548,7 @@ test('a chord sheet can open as chord names and words over rests, in as many mea
   assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()
-  await report.getByText('rests stand where it would be').waitFor()
+  await report.getByText('Melody: a chord sheet has none, so rests').waitFor()
   assert.equal(await page.locator('.overlay .unsure').count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -3626,7 +3593,7 @@ test('a score the browser refuses to store says so across the page, and is saved
   await page.keyboard.press('e')
   await page.keyboard.press('ArrowUp')
   const alert = page.getByRole('alert')
-  await alert.getByText('your changes are not saved').waitFor()
+  await alert.getByText('Not saved: the browser refused').waitFor()
   const [asked] = await Promise.all([
     page.waitForEvent('download'),
     alert.getByRole('button', { name: 'Save a copy' }).click(),
@@ -3669,13 +3636,11 @@ test('undone back to what is stored, or with only a check not stored, a score is
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
   await page.keyboard.press('Enter')
-  await page
-    .getByText(/refused to store that this measure is checked/)
-    .waitFor()
+  await page.getByText(/Checked, but the browser refused/).waitFor()
   assert.equal(await alert.count(), 0)
 
   await page.keyboard.press('ArrowUp')
-  await alert.getByText('your changes are not saved').waitFor()
+  await alert.getByText('Not saved: the browser refused').waitFor()
   await page.keyboard.press('u')
   await alert.waitFor({ state: 'detached' })
   let isSaved = false
@@ -3784,7 +3749,7 @@ test('an .omr file alone is told to need its .mxl file', async () => {
   await page.locator('input[type=file]').setInputFiles(minuetPages)
   assert.equal(
     await page.getByRole('alert').textContent(),
-    'An .omr file holds only the pages. Its .mxl file, which holds the music, is needed too: choose both at once.',
+    'An .omr file needs its .mxl file. Choose both at once.',
   )
   assert.deepEqual(errors, [])
 })
@@ -3809,7 +3774,7 @@ test('importing a PDF offers the scripts as another way, and asks for a service 
   }
   const address = page.getByLabel('Address')
   assert.equal(await address.isVisible(), false)
-  await page.getByText('Use an import service instead').click()
+  await page.getByText('Or an import service').click()
   assert.equal(await address.isVisible(), true)
   assert.deepEqual(errors, [])
 })
@@ -4050,7 +4015,7 @@ test('a take played to the click on a MIDI instrument is written into its measur
   await page.locator('.playhead').waitFor()
   // A typed note is refused while the take runs.
   await page.keyboard.press('n')
-  await page.getByText('Playing in: press Stop, or Esc').waitFor()
+  await page.getByText('Playing in. Stop or Esc').waitFor()
 
   // G a little late, A a little early, and B held for two beats.
   await page.evaluate(
@@ -4086,14 +4051,14 @@ test('a MIDI instrument that is unplugged ends the take, with what was played ke
   await openPlayIn(page)
   await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
   // The first beat's key is still down when the cable is pulled.
   await page.evaluate(({ on, g5 }) => {
     const { clicks, send, unplug } = window.standIn
     send([on, g5, 90], (clicks[0]?.time ?? 0) + 1)
     unplug()
   }, KEYS)
-  await page.getByText('The MIDI instrument was disconnected').waitFor()
+  await page.getByText('MIDI instrument disconnected').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   const [first] = namesAndLengths(await savedScore(page, 'Pulled'), 0) ?? []
   assert.equal(first?.[0], 'G5')
@@ -4110,7 +4075,7 @@ test('of several MIDI instruments, only the one played or the last one ends the 
   })
   await page.getByLabel('Tempo, in beats a minute').fill('240')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
   await page.evaluate(({ on, off, g5, a5 }) => {
     const { clicks, send, unplug } = window.standIn
     const downbeat = (clicks[0]?.time ?? 0) + 1
@@ -4123,14 +4088,11 @@ test('of several MIDI instruments, only the one played or the last one ends the 
   // The notes played so far are written four times a second.
   await page.waitForTimeout(400)
   assert.equal(
-    await page
-      .getByRole('dialog')
-      .getByText('Playing in: press Stop')
-      .isVisible(),
+    await page.getByRole('dialog').getByText('Playing in. Stop').isVisible(),
     true,
   )
   await page.evaluate(() => window.standIn.unplug())
-  await page.getByText('The MIDI instrument was disconnected').waitFor()
+  await page.getByText('MIDI instrument disconnected').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   const notes = namesAndLengths(await savedScore(page, 'Several'), 0)
   assert.deepEqual(notes?.slice(0, 2), [
@@ -4148,7 +4110,7 @@ test('a MIDI instrument another program holds is told of, and the others are hea
   await page.getByText('In steps, one by one').click()
   await page.getByRole('button', { name: 'Start' }).click()
   await page
-    .getByText('Not heard, as another program may be using it: Taken Keys.')
+    .getByText('Not heard, maybe in use elsewhere: Taken Keys.')
     .waitFor()
   await page.evaluate(({ on, g5 }) => window.standIn.send([on, g5, 90]), KEYS)
   await page.getByRole('button', { name: 'Stop' }).click()
@@ -4158,7 +4120,7 @@ test('a MIDI instrument another program holds is told of, and the others are hea
   // Chosen by itself, there is nothing to hear.
   await page.getByLabel('From').selectOption('Taken Keys')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('The MIDI instrument can’t be opened').waitFor()
+  await page.getByText('MIDI instrument busy').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.deepEqual(errors, [])
 })
@@ -4176,7 +4138,7 @@ test('with the chosen MIDI instrument gone and another connected, Start says so'
     window.standIn.plug('Other Keys')
   })
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('is no longer connected, but another is').waitFor()
+  await page.getByText('That MIDI instrument is gone').waitFor()
   assert.equal(await page.getByLabel('From').inputValue(), '')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
@@ -4214,14 +4176,12 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await page.getByRole('button', { name: 'Fingering' }).click()
   await page.getByLabel('Look up a chord').fill('C')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
+  await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
   await page
     .getByRole('button', { name: /^Insert C/ })
     .first()
     .click()
-  const reason = page
-    .locator('.status')
-    .getByText('Playing in: press Stop, or Esc')
+  const reason = page.locator('.status').getByText('Playing in. Stop or Esc')
   await reason.waitFor()
   // The notes played so far are written again four times a second.
   await page.waitForTimeout(900)
@@ -4331,7 +4291,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
       window.standIn.clicks = []
     })
     await page.getByRole('button', { name: 'Start' }).click()
-    await page.getByRole('dialog').getByText('Playing in: press Stop').waitFor()
+    await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
     await page.evaluate(({ on, off }) => {
       const { clicks, send } = window.standIn
       const downbeat = (clicks[0]?.time ?? 0) + 1
@@ -4392,11 +4352,7 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
   await page
-    .getByText(
-      'This browser has no Web MIDI, so it can’t hear a MIDI instrument. ' +
-        'Chrome and Edge have it, and Firefox on a computer; Safari doesn’t. ' +
-        'The microphone works here.',
-    )
+    .getByText('No Web MIDI in this browser. The microphone works.')
     .waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('n')
@@ -4436,7 +4392,7 @@ test('playing in is found, started, and stopped with the keys alone', async () =
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
   const focused = () =>
     page.evaluate(() => document.activeElement?.textContent ?? '')
-  assert.match(await focused(), /Every MIDI instrument connected/)
+  assert.match(await focused(), /Every MIDI instrument/)
   // Tab goes through the panel's choices to its Start.
   for (let tabs = 0; tabs < 10 && (await focused()) !== 'Start'; tabs += 1) {
     await page.keyboard.press('Tab')
@@ -4736,7 +4692,7 @@ for (const [way, leave] of WAYS_OUT) {
     await newRecorderScore(page, 'Measured')
     await startFromMicrophone(page)
     await page.evaluate(() => window.standIn.allow())
-    await page.getByText('Measuring how late the microphone').waitFor()
+    await page.getByText('Measuring the microphone’s delay').waitFor()
     await leave(page)
     const clicks = () => page.evaluate(() => window.standIn.clicks.length)
     const before = await clicks()
@@ -4757,11 +4713,11 @@ test('the delay is measured once for the speakers in use, and again for others',
   await newRecorderScore(page, 'Delay')
   await page.evaluate(() => window.standIn.allow())
   await startFromMicrophone(page)
-  const measuring = page.getByText('Measuring how late the microphone')
+  const measuring = page.getByText('Measuring the microphone’s delay')
   await measuring.waitFor()
   await page.getByText('Counting in').waitFor()
   await page.getByRole('button', { name: 'Stop' }).click()
-  await page.getByText('was last measured on').waitFor()
+  await page.getByText('Delay measured').waitFor()
 
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').or(measuring).waitFor()
@@ -4785,7 +4741,7 @@ test('a browser with an audio session is told the page records as well as plays 
   await page.evaluate(() => window.standIn.allow())
   const session = () => page.evaluate(() => navigator.audioSession?.type)
   await startFromMicrophone(page)
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   assert.equal(await session(), 'play-and-record')
   await page.getByRole('button', { name: 'Stop' }).click()
   await page.getByRole('button', { name: 'Start' }).waitFor()
@@ -4802,14 +4758,14 @@ test('a microphone that is unplugged ends the take and says so', async () => {
   await page.evaluate(() =>
     window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
   )
-  await page.getByText('The microphone was disconnected').waitFor()
+  await page.getByText('Microphone disconnected').waitFor()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
 for (const [name, message] of [
   ['NotAllowedError', 'The browser didn’t allow it.'],
-  ['NotReadableError', 'another program may be using it'],
+  ['NotReadableError', 'Microphone busy'],
   ['NotFoundError', 'No microphone was found.'],
 ] as const) {
   test(`a microphone refused with ${name} is told in its own words`, async () => {
@@ -4903,7 +4859,7 @@ async function recordTwoMeasures(page: Page): Promise<void> {
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
   await page.getByLabel('Tempo, in beats a minute').fill('120')
-  await page.getByText('Click while playing, after the count').click()
+  await page.getByText('Click after the count').click()
   await page.getByText('Both, split at middle C').click()
   await page.getByRole('button', { name: 'Start' }).click()
   // Four clicks measure the delay, and the fifth starts the count.
@@ -4924,7 +4880,7 @@ async function recordTwoMeasures(page: Page): Promise<void> {
       strike(hertz, downbeat + from, downbeat + to - 0.04)
     }
   })
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
 }
 
 const EMPTY_MEASURE = [['', 'whole']]
@@ -4993,10 +4949,7 @@ test('opening Options and Transpose while a take is recorded leaves it going, an
   await recordTwoMeasures(page)
   for (const name of ['Transpose', 'Options']) {
     await openFrom(page, name)
-    assert.equal(
-      await page.getByText('Recording. Press Stop').isVisible(),
-      true,
-    )
+    assert.equal(await page.getByText('Recording. Stop').isVisible(), true)
   }
   await page.waitForTimeout(4500)
   await page.keyboard.press('Escape')
@@ -5037,7 +4990,7 @@ test('while a recorded take is written down, only Cancel is there to drop it: Es
   await page.waitForTimeout(4500)
   // The first Escape ends the recording.
   await page.keyboard.press('Escape')
-  const writing = page.getByText('Writing down what was recorded. Press Cancel')
+  const writing = page.getByText('Writing it down. Cancel drops it.')
   await writing.waitFor()
   await page.getByRole('progressbar').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
@@ -5055,12 +5008,10 @@ test('while a recorded take is written down, only Cancel is there to drop it: Es
     .click()
 
   // The score waits for it, and an edit is told what for.
-  await page
-    .getByRole('button', { name: 'Add a measure after this one' })
-    .click()
+  await page.getByRole('button', { name: 'Add a measure after' }).click()
   const reason = page
     .locator('.status')
-    .getByText('press Cancel in “Play in” to drop it.')
+    .getByText('Cancel in “Play in” drops it.')
   await reason.waitFor()
   await page.evaluate(() => window.standIn.transcribe())
   await takeIsOver(page)
@@ -5078,14 +5029,11 @@ test('a recording in which nothing is heard is told of on the status line when t
   await page.evaluate(() => window.standIn.allow())
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
-  await page.getByText('Click while playing, after the count').click()
+  await page.getByText('Click after the count').click()
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
+  await page.getByText('Recording. Stop').waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page
-    .locator('.status')
-    .getByText('No notes were heard in the recording')
-    .waitFor()
+  await page.locator('.status').getByText('No notes heard').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -5096,12 +5044,12 @@ test('a microphone unplugged while its delay is measured for a recorded take is 
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('recording')
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   await page.evaluate(() =>
     window.standIn.tracks[0]?.dispatchEvent(new Event('ended')),
   )
   await page.getByRole('button', { name: 'Start' }).waitFor()
-  await page.getByText('The microphone was disconnected').waitFor()
+  await page.getByText('Microphone disconnected').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -5143,7 +5091,7 @@ for (const [way, leave] of WAYS_TO_DROP) {
     })
     await page.waitForTimeout(1500)
     await page.getByRole('button', { name: 'Stop' }).click()
-    await page.getByText('Writing down what was recorded').waitFor()
+    await page.getByText('Writing it down').waitFor()
     assert.equal(
       await page.evaluate(() => window.standIn.tracks[0]?.readyState),
       'ended',
@@ -5167,15 +5115,22 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
     label: 'Microphone, chords (slower)',
   })
   for (const words of [
-    'For chords and two hands, on a piano or a guitar.',
-    'about one note in ten is missing, and about one in thirteen was never played',
+    'Play to the click, with headphones on. Expect mistakes.',
+    'Nothing recorded leaves this page.',
+  ]) {
+    await page.locator('#play-in').getByText(words).waitFor()
+  }
+  await page.getByRole('button', { name: 'Help: Playing in' }).click()
+  for (const words of [
+    'Chords: for chords and two hands, on a piano or a guitar.',
+    'about one note in ten is missing, and one in thirteen was never played',
     'A measure with a note it was unsure of is tinted until you change it or pass it with Enter.',
     'Slow, steady playing to the click reads best.',
     'Wear headphones for the click, or turn it off after the count',
-    'The first time, about 1 MB is fetched for this, and kept for use with no network.',
-    'Nothing recorded leaves this page, and the recording is dropped as soon as its notes are written.',
+    'The first time, about 1 MB is fetched for chords, then kept for use with no network.',
+    'Nothing recorded leaves this page, and the recording is dropped once its notes are written.',
   ]) {
-    await page.locator('#play-in').getByText(words).waitFor()
+    await page.locator('#help').getByText(words).waitFor()
   }
   // Choosing it asks the browser for nothing, and starts no transcriber.
   assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
@@ -5231,9 +5186,9 @@ test("with a sound that drowns the delay's clicks, the take says so and goes on"
   const { page, errors } = await openApp(tonePlayingA5)
   await newRecorderScore(page, 'Drowned')
   await startFromMicrophone(page)
-  await page.getByText('Measuring how late the microphone').waitFor()
+  await page.getByText('Measuring the microphone’s delay').waitFor()
   // A steady tone drowns the test's clicks, as headphones would.
-  await page.getByText('The microphone didn’t hear the clicks').waitFor()
+  await page.getByText('Clicks not heard').waitFor()
   await page.locator('.playhead').waitFor()
   assert.deepEqual(errors, [])
 })
@@ -5299,8 +5254,7 @@ test('Delete on a rest holds the note before it through it, or says why the rest
   for (const key of ['k', ']', 'Backspace']) await page.keyboard.press(key)
   assert.equal(
     await page.locator('.status .notice').textContent(),
-    'Type a note over this rest in Notes to replace it: no note comes ' +
-      'before it in its measure to hold through it.',
+    'No note before it to hold. Type a note over it in Notes.',
   )
   assert.deepEqual(errors, [])
 })
@@ -5317,7 +5271,7 @@ test('Delete held down takes the selected rest out and nothing after it', async 
   ])
   assert.equal(
     await page.locator('.status .notice').textContent(),
-    'The note before the rest lasts through it now.',
+    'The note lasts through the rest now.',
   )
   assert.deepEqual(errors, [])
 })
@@ -5528,7 +5482,7 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.keyboard.press('e')
   const paste = page.getByRole('button', { name: 'Paste', exact: true })
   assert.equal(await paste.getAttribute('aria-disabled'), 'true')
-  assert.match((await paste.getAttribute('title')) ?? '', /Nothing is copied/)
+  assert.match((await paste.getAttribute('title')) ?? '', /Nothing copied yet/)
   const { melody } = await firstLine(page)
   const [first, fourth] = [melody[0], melody[3]]
   assert.ok(first && fourth)
@@ -5542,8 +5496,7 @@ test('notes dragged across are all given the length a button names, and copied b
   const dragged = await status.locator('.said').textContent()
   assert.equal(
     dragged,
-    'A length, a hold, a step up or down, Copy, or Delete applies to all ' +
-      'of them. A plain move or Escape ends selecting.',
+    'To all: length, hold, pitch, Copy, Delete. Esc or a move ends.',
   )
   await page.getByRole('button', { name: 'Length: eighth note' }).click()
   const eighths = await savedScore(page, 'Ode to Joy')
@@ -5554,7 +5507,7 @@ test('notes dragged across are all given the length a button names, and copied b
     ['eighth', 'eighth', 'eighth', 'eighth'],
   )
   await page.getByRole('button', { name: 'Copy', exact: true }).click()
-  await page.getByText(/^Copied 4 notes and 3 rests: /).waitFor()
+  await page.getByText(/^Copied 4 notes and 3 rests\. /).waitFor()
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, 'Study in A minor')
@@ -5586,9 +5539,7 @@ test('a drag let go outside the score is over: a later press drawn over the musi
   await page.mouse.up()
   const dragged = await melodyIn(page, 0)
   assert.notEqual(dragged[1], 'G4')
-  await page
-    .getByRole('button', { name: 'Add a measure after this one' })
-    .click()
+  await page.getByRole('button', { name: 'Add a measure after' }).click()
   const measures = async () =>
     (await savedScore(page, 'Ode to Joy')).measures.length
   assert.equal(await measures(), 17)
@@ -5727,14 +5678,14 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   assert.deepEqual(await shown(), ['Normal'])
   await openFrom(page, 'Options')
   const through = page.getByRole('checkbox', {
-    name: /^J and K go through a chord’s notes one at a time/,
+    name: /^J K through a chord/,
   })
   await through.check()
   await page.keyboard.press('Escape')
   await page.keyboard.press('k')
-  assert.deepEqual(await shown(), ['Normal · One note', 'C3, the lowest of 3'])
+  assert.deepEqual(await shown(), ['Normal · One note', 'C3, lowest of 3'])
   for (const key of ['k', 'k']) await page.keyboard.press(key)
-  assert.deepEqual(await shown(), ['Normal · One note', 'G3, the highest of 3'])
+  assert.deepEqual(await shown(), ['Normal · One note', 'G3, highest of 3'])
   await page.keyboard.press('k')
   assert.deepEqual(await shown(), ['Normal'])
   assert.equal(await page.locator('.overlay .picked').count(), 0)
@@ -5750,7 +5701,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await openFrom(page, 'Options')
   await page
     .getByRole('checkbox', {
-      name: /^The arrow keys do what H, J, K, and L do/,
+      name: /^Arrows as H J K L/,
     })
     .check()
   await page.keyboard.press('Escape')
@@ -5790,7 +5741,7 @@ test('a click on one head of a chord picks that note, and the bar under the scor
   await page.mouse.click(top.x, top.y)
   assert.deepEqual(
     await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
-    ['Normal · One note', 'G3, the highest of 3'],
+    ['Normal · One note', 'G3, highest of 3'],
   )
   assert.equal(await page.locator('.overlay .picked').count(), 1)
   const under = page.getByRole('toolbar', { name: 'Notes' })
@@ -5807,9 +5758,7 @@ test('a key that does nothing where it is pressed says so with the button that m
   const mode = page.locator('.status .mode')
   const offer = page.locator('.status .offer').getByRole('button')
   await page.keyboard.press('c')
-  await page
-    .getByText('Viewing only: press Edit, or E, to change it.')
-    .waitFor()
+  await page.getByText('Viewing. E to edit.').waitFor()
   assert.equal(await offer.textContent(), 'Edit')
   await offer.click()
   assert.equal(await mode.textContent(), 'Normal')
@@ -5835,9 +5784,7 @@ test('the + adds a measure, and the Measure menu sets the key from the selected 
     return { count: measures.length, sharps: measures[0]?.key.fifths }
   }
   assert.deepEqual(await saved(), { count: 16, sharps: 0 })
-  await page
-    .getByRole('button', { name: 'Add a measure after this one' })
-    .click()
+  await page.getByRole('button', { name: 'Add a measure after' }).click()
   assert.deepEqual(await saved(), { count: 17, sharps: 0 })
 
   const menu = page.getByRole('dialog', { name: 'Measure' })
@@ -5895,10 +5842,7 @@ test('“This score” is there while viewing, and what changes the score there 
   await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
   // Enter closes the menu, so why nothing changed is read in the status line.
   await menu.waitFor({ state: 'hidden' })
-  await page
-    .locator('.status')
-    .getByText('Viewing only: press Edit, or E, to change it.')
-    .waitFor()
+  await page.locator('.status').getByText('Viewing. E to edit.').waitFor()
   await page.locator('.status .offer').getByRole('button').click()
   // What was typed waits there, and is taken once editing is on.
   await openFrom(page, 'This score')
@@ -5948,7 +5892,7 @@ test('Help opens from the library and from a score, starts with the first things
   const search = help.getByRole('searchbox', { name: 'Search Help' })
   await search.fill('fermata')
   assert.deepEqual(await told(), [
-    ['Fermata: on or off', 'Shift+Y', '“Marks” on the editing bar'],
+    ['Fermata', 'Shift+Y', '“Marks” on the editing bar'],
   ])
   await search.fill('key from')
   assert.deepEqual(await told(), [
@@ -5958,7 +5902,7 @@ test('Help opens from the library and from a score, starts with the first things
   await search.fill('copy')
   assert.deepEqual(await told(), [
     ['Copy', 'Ctrl+C', 'bar under the score'],
-    ['Save a copy as a Gakufu file', 'Ctrl+S', '“This score” on the top bar'],
+    ['Save a copy', 'Ctrl+S', '“This score” on the top bar'],
   ])
   // Any name a newcomer has for a thing finds it, whole words first.
   await search.fill('bar')

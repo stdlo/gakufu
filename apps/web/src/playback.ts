@@ -42,12 +42,8 @@ let performance: Performance | undefined
 // there; anything else starts again from the selected note.
 let paused: { score: Score; selection: Selection | undefined } | undefined
 
-const NOT_TOUCHED =
-  'No sound yet: the browser keeps it off until you click or tap the page. ' +
-  'Do that, then press Play again.'
-const NOT_STARTED =
-  'No sound: the browser couldn’t start it. If other pages are silent too, ' +
-  'check the device’s sound; if not, reload this page.'
+const NOT_TOUCHED = 'No sound yet. Click the page, then Play.'
+const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
 
 // Does what makes a sound, and says on the status line why when there is
 // none.

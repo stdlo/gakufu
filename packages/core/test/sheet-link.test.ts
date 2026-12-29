@@ -39,8 +39,7 @@ function refusalOf(fragment: string): string {
 }
 
 const NOT_WHOLE =
-  'The tab did not arrive whole. Go back to its page and send it again, or ' +
-  'copy its text and paste it here.'
+  'The tab did not arrive whole. Send it again, or paste its text.'
 
 test('compressed bytes are written with a version and a check, in characters an address keeps', () => {
   assert.equal(
@@ -96,8 +95,7 @@ test('a fragment that was cut short or changed says that the tab did not arrive 
 test('a fragment of a later version asks for the newest Gakufu', () => {
   assert.equal(
     refusalOf('#/sheet/2/anything'),
-    'The tab was sent by a newer script than this Gakufu can read. Reload the ' +
-      'page to get the newest, then send the tab again.',
+    'Sent by a newer script. Reload, then send the tab again.',
   )
 })
 

@@ -23,7 +23,7 @@ function wait(ms: number): Promise<void> {
 function progress(status: JobStatus | undefined): string {
   if (!status || status.state === 'queued') return 'Waiting for the service…'
   const of = status.pages ? ` of ${status.pages}` : ''
-  return `Reading the music: page ${status.pagesDone + 1}${of}…`
+  return `Reading page ${status.pagesDone + 1}${of}…`
 }
 
 // The ways to turn a PDF into a score: in the page itself, which needs
@@ -37,12 +37,10 @@ export function ImportPdf(props: {
     <div className="import-pdf how-to">
       <ReadInPage onImported={props.onImported} />
       <details>
-        <summary>
-          Another way: a script on your own computer, which also reads lyrics
-        </summary>
+        <summary>A script, for lyrics too</summary>
         <ScriptImport onChooseFiles={props.onChooseFiles} />
         <details>
-          <summary>Use an import service instead</summary>
+          <summary>Or an import service</summary>
           <ServiceImport onImported={props.onImported} />
         </details>
       </details>
@@ -53,11 +51,7 @@ export function ImportPdf(props: {
 function ScriptImport(props: { onChooseFiles: () => void }) {
   return (
     <>
-      <p>
-        Your own computer turns the PDF into a score, with a script that runs
-        Audiveris, a free program that reads printed music and the words under
-        it. The PDF isn’t sent anywhere.
-      </p>
+      <p>It runs on your computer. The PDF isn’t sent anywhere.</p>
       <ol>
         <li>
           Download the script:{' '}
@@ -71,7 +65,7 @@ function ScriptImport(props: { onChooseFiles: () => void }) {
           .
         </li>
         <li>
-          Run it on your PDF. With both in Downloads, and a PDF named song.pdf:
+          Run it on song.pdf, with both in Downloads:
           <dl>
             <dt>Windows, in PowerShell</dt>
             <dd>
@@ -86,14 +80,14 @@ function ScriptImport(props: { onChooseFiles: () => void }) {
               <code>sh convert.sh song.pdf</code>
             </dd>
           </dl>
-          The first time, it downloads Audiveris: 100 to 165 MB in all.
+          <p className="detail">100 to 165 MB, once, for Audiveris.</p>
         </li>
         <li>
-          It leaves song.mxl and song.omr beside the PDF.{' '}
+          It leaves song.mxl and song.omr.{' '}
           <button type="button" onClick={props.onChooseFiles}>
             Open both files
           </button>{' '}
-          at once, or drop them on this page.
+          at once, or drop them here.
         </li>
       </ol>
     </>
@@ -141,10 +135,7 @@ function ServiceImport(props: {
       )
       await saveSource({ id: scoreId, pages, layout })
     } catch {
-      setProblem(
-        'The score was read, but its pages could not be fetched, ' +
-          'so it opens without them.',
-      )
+      setProblem('Read, but its pages didn’t load: it opens without them.')
     }
   }
 
@@ -223,9 +214,7 @@ function ServiceImport(props: {
           setService(importService())
         }}
       >
-        <p>
-          If you run Gakufu’s import service, enter its address and its token.
-        </p>
+        <p>For your own import service.</p>
         <label className="field">
           <span>Address</span>
           <input

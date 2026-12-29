@@ -450,16 +450,16 @@ describe('frets that are hard to tell apart', () => {
 describe('the report', () => {
   test('says first that the rhythm is a guess, then what was assumed', () => {
     assert.deepEqual(reported(ODE), [
-      'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 15 in 1',
+      'Rhythm: a guess from how the tab is spaced: changed 15 in 1',
       'Time signature: the text gives none, so 4/4: changed 1 in 1',
-      'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
+      'Key signature: a tab has none, so the best fit for the notes: changed 1 in 1',
       'Section name “Theme”: dropped 1 in 1',
     ])
   })
 
   test('does not call a rhythm written in letters a guess', () => {
     assert.deepEqual(reported(AMAZING_GRACE), [
-      'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
+      'Key signature: a tab has none, so the best fit for the notes: changed 1 in 1',
     ])
   })
 
@@ -496,7 +496,7 @@ describe('the report', () => {
   test('says that a tab of four strings is now a guitar part', () => {
     assert.ok(
       reported(WALK).includes(
-        'Instrument: the tab has 4 strings, and is now a guitar part with that tuning: changed 1 in 1',
+        'Instrument: 4 strings, so a guitar part in that tuning: changed 1 in 1',
       ),
     )
   })
@@ -585,13 +585,10 @@ function refusal(text: string): string {
 
 describe('text that is no tab is refused in words', () => {
   test('nothing at all, and words', () => {
-    assert.equal(
-      refusal(' \n '),
-      'There is no text here. Paste a tab, or words with chords over them.',
-    )
+    assert.equal(refusal(' \n '), 'No text here. Paste a tab or a chord sheet.')
     assert.equal(
       refusal('Dear Sir'),
-      'There are no chords in this text. A chord sheet has chord names, such as G or Am7, on a line over the words or in brackets among them, and a tab has a line of dashes for each string.',
+      'No chord names and no tab lines in this text.',
     )
   })
 
@@ -611,7 +608,7 @@ describe('text that is no tab is refused in words', () => {
 
   test('more than a tab can hold', () => {
     const dashes = '-'.repeat(100_000)
-    assert.match(refusal(dashes), /^There are no chords in this text/)
+    assert.match(refusal(dashes), /^No chord names and no tab lines/)
     assert.match(
       refusal(Array(6).fill(dashes).join('\n')),
       /^The text is too long/,
@@ -619,12 +616,12 @@ describe('text that is no tab is refused in words', () => {
     assert.match(refusal(rows('0-'.repeat(1500))), /^A line of the tab is too/)
     assert.match(
       refusal(`${rows('0---')}\n\n`.repeat(1001)),
-      /^The tab is too long: it has 1001 rows/,
+      /^The tab is too long: 1001 rows/,
     )
     const crowded = STRINGS.map(
       (name) => `${name}|${'0-'.repeat(70)}|0---|`,
     ).join('\n')
-    assert.match(refusal(crowded), /^One measure of the tab has 70 notes/)
+    assert.match(refusal(crowded), /^A measure of the tab has 70 notes/)
   })
 })
 

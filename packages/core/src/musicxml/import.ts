@@ -51,8 +51,7 @@ export function importScoreElement(
 ): { score: Score; report: ImportReport } {
   if (root.name === 'score-timewise') {
     throw new MusicXmlError(
-      'This MusicXML file is arranged by measure (score-timewise). Only ' +
-        'files arranged by part (score-partwise) can be imported.',
+      'A score-timewise MusicXML file. Only score-partwise is read.',
     )
   }
   if (root.name !== 'score-partwise') {

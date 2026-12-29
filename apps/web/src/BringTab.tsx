@@ -22,11 +22,11 @@ function CopyCode() {
       {note === 'copied' && <p role="status">The code is copied.</p>}
       {note === 'refused' && (
         <p className="problem" role="alert">
-          The browser did not let the code be copied.{' '}
+          Not copied: the browser refused.{' '}
           <a href="send-to-gakufu.bookmarklet.txt" target="_blank">
             Open it as text
-          </a>{' '}
-          and copy it there.
+          </a>
+          .
         </p>
       )}
     </>
@@ -50,19 +50,13 @@ function BookmarkLink() {
 export function BringTab() {
   return (
     <details className="how-to">
-      <summary>Bring a tab straight from its page</summary>
-      <p>
-        “Send to Gakufu” is a small script for the pages of Ultimate Guitar. It
-        runs only on the tab’s page you use it on, and reads what that page
-        shows. It sends nothing anywhere but to Gakufu in your own browser.
-      </p>
+      <summary>Bring a tab from its page</summary>
+      <p>A script for Ultimate Guitar. It sends only to this browser.</p>
 
       <h3>With a script manager</h3>
       <ol>
         <li>
-          Install one: Tampermonkey, for Chrome, Edge, Firefox, or Safari on a
-          computer, and for Firefox or Edge on Android, or Violentmonkey, for
-          Chrome, Edge, or Firefox on a computer.
+          Install Tampermonkey, or on a computer Violentmonkey.
           <p className="detail">
             <a href="https://www.tampermonkey.net" target="_blank">
               Get Tampermonkey
@@ -73,25 +67,24 @@ export function BringTab() {
           </p>
         </li>
         <li>
-          In Chrome or Edge, right-click the manager’s icon, choose “Manage
-          extension”, and turn on “Allow User Scripts”, or “Developer mode”
-          where there is no such switch.
+          In Chrome or Edge: right-click its icon, “Manage extension”, and turn
+          on “Allow User Scripts” or “Developer mode”.
         </li>
         <li>
-          Open the script, and press “Install” in what the manager shows.
+          Open the script and press “Install”.
           <p className="detail">
             <a href="send-to-gakufu.user.js" target="_blank">
               Install Send to Gakufu
             </a>
           </p>
         </li>
-        <li>On a tab’s page, press “Open in Gakufu” at the top.</li>
+        <li>On a tab’s page, press “Open in Gakufu”.</li>
       </ol>
 
       <h3>As a bookmark on a computer</h3>
       <ol>
         <li>
-          Drag this link to the bookmarks bar, which Ctrl+Shift+B shows, or
+          Drag this link to the bookmarks bar. Ctrl+Shift+B shows the bar,
           ⌘+Shift+B on a Mac.
           <p className="detail">
             <BookmarkLink />
@@ -101,58 +94,53 @@ export function BringTab() {
       </ol>
 
       <h3>On a phone</h3>
-      <p>Each way below starts with this code.</p>
+      <p>Each way starts with this code.</p>
       <CopyCode />
 
-      <h4>iPhone, from the Share button in Safari</h4>
+      <h4>iPhone: Share in Safari</h4>
       <ol>
         <li>
-          In Settings, under Apps, open Shortcuts, then Advanced, and turn on
-          “Allow Running Scripts”. Before iOS 18, Shortcuts is in Settings
-          itself.
+          Settings, Apps, Shortcuts, Advanced: turn on “Allow Running Scripts”.
+          Before iOS 18, Shortcuts is in Settings itself.
         </li>
         <li>
-          In the Shortcuts app, make a new shortcut and add the action “Run
-          JavaScript on Webpage”. Delete the script it has, and paste the code.
+          In Shortcuts, make a shortcut with the action “Run JavaScript on
+          Webpage”. Paste the code over its script.
         </li>
         <li>
-          Name the shortcut “Send to Gakufu”. In its details, turn on “Show in
-          Share Sheet”, and have it receive only Safari webpages.
+          Name it “Send to Gakufu”. In its details, turn on “Show in Share
+          Sheet”, for Safari webpages only.
         </li>
         <li>
-          On a tab’s page, tap Share, then “Send to Gakufu”, and allow it. If no
-          new tab opens, tap “Open in Gakufu” at the foot of the page.
+          On a tab’s page, tap Share, “Send to Gakufu”, and allow it. No new
+          tab? Tap “Open in Gakufu” at the foot.
         </li>
       </ol>
 
-      <h4>iPhone, as a bookmark in Safari</h4>
+      <h4>iPhone: a Safari bookmark</h4>
       <ol>
         <li>
-          On any page, tap Share, then “Add Bookmark”. Name it “Send to Gakufu”
-          and save it.
+          On any page, tap Share, “Add Bookmark”. Name it “Send to Gakufu”.
         </li>
         <li>
-          Open your bookmarks, tap Edit, then the bookmark. Delete its address,
-          paste the code in its place, and tap Done.
+          In your bookmarks, tap Edit, then the bookmark. Paste the code over
+          its address. Tap Done.
         </li>
         <li>On a tab’s page, open your bookmarks and tap “Send to Gakufu”.</li>
       </ol>
 
-      <h4>Android, as a bookmark in Chrome</h4>
+      <h4>Android: a Chrome bookmark</h4>
       <ol>
-        <li>On any page, tap ⋮, then the star, to bookmark it.</li>
+        <li>On any page, tap ⋮, then the star.</li>
         <li>
-          Tap ⋮, then Bookmarks. Find the bookmark, tap the ⋮ beside it, then
-          Edit. Name it “Send to Gakufu”, delete its URL, and paste the code in
-          its place.
+          Tap ⋮, Bookmarks, the ⋮ beside the bookmark, Edit. Name it “Send to
+          Gakufu”. Paste the code over its URL.
         </li>
         <li>
-          On a tab’s page, tap the address bar, type “Send to Gakufu”, and tap
-          the bookmark in the list. From the Bookmarks menu it does nothing.
+          On a tab’s page, type “Send to Gakufu” in the address bar and tap the
+          bookmark. The Bookmarks menu won’t run it.
         </li>
       </ol>
-
-      <p>A score from musescore.com: download it there, then “Open a file”.</p>
     </details>
   )
 }

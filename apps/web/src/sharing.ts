@@ -16,8 +16,7 @@ async function loadLinks(): Promise<Links> {
     return links
   } catch (error) {
     throw new LinkError(
-      'What reads and makes links could not be fetched. Check the network, ' +
-        'or reload the page, then try again.',
+      'Links didn’t load. Check the network, then try again.',
       { cause: error },
     )
   }

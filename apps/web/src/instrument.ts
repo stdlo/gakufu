@@ -21,16 +21,10 @@ export const INSTRUMENT_NAMES: Record<Instrument, string> = {
 
 // Why a part was not given another instrument, and what to do about it.
 export const INSTRUMENT_REFUSALS: Record<InstrumentRefusal, string> = {
-  'lower staff is in use':
-    'The lower staff has notes or markings, and a recorder or guitar part ' +
-    'has one staff. Move or delete them first.',
-  'clef changes':
-    'This part changes clef along the way. Give it one clef first.',
-  'bass clef':
-    'This part is in the bass clef, which recorder and guitar music is ' +
-    'not written in. Give it a treble clef first.',
-  'out of range':
-    'Some of its notes would land lower or higher than music is written.',
+  'lower staff is in use': 'The lower staff is in use. Empty it first.',
+  'clef changes': 'The part changes clef. Give it one clef first.',
+  'bass clef': 'The part is in bass clef. Give it a treble clef first.',
+  'out of range': 'Some notes would land out of range.',
 }
 
 // How many notes of a recorder or guitar part its instrument cannot play.

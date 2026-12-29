@@ -1019,14 +1019,12 @@ test('a transposition whose steps and semitones disagree is still read', () => {
 
 describe('a file larger than any real score is refused', () => {
   const damaged = 'The file may be damaged.'
-  const longMeasure =
-    'Measure 1 of the file is longer than any real measure. ' + damaged
+  const longMeasure = 'Measure 1 is too long. ' + damaged
   for (const [name, inside, message] of [
     [
       'by its staves',
       quarter('C', '<staff>200000000</staff>'),
-      'A part of the file has 200000000 staves, more than any real ' +
-        `score has. ${damaged}`,
+      `A part has 200000000 staves. ${damaged}`,
     ],
     [
       'by the length of a note',
@@ -1048,8 +1046,7 @@ describe('a file larger than any real score is refused', () => {
       'by how far it transposes',
       '<attributes><transpose><chromatic>0</chromatic>' +
         '<octave-change>1000</octave-change></transpose></attributes>',
-      'A part of the file sounds 12000 semitones from where it is ' +
-        `written, further than any real part. ${damaged}`,
+      `A part is transposed 12000 semitones. ${damaged}`,
     ],
   ] as const) {
     test(name, () => {
@@ -1104,10 +1101,9 @@ describe('a file larger than any real score is refused', () => {
 describe('a file that is no usable score is refused', () => {
   for (const [name, xml, message] of [
     [
-      'arranged by measure',
+      'score-timewise',
       '<score-timewise/>',
-      'This MusicXML file is arranged by measure (score-timewise). Only ' +
-        'files arranged by part (score-partwise) can be imported.',
+      'A score-timewise MusicXML file. Only score-partwise is read.',
     ],
     ['other XML', '<html/>', 'The file is not a MusicXML score.'],
     ['broken XML', '<score-partwise>', 'The file is not well-formed XML.'],

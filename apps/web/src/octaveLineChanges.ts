@@ -76,11 +76,7 @@ export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
     : selectedStretches(editor, true)
   if (!own) return refuse(editor, NEEDS_A_NOTE)
   if (others.length > 0) {
-    return refuse(
-      editor,
-      'Select the measures of one staff with M, or use “Fewer ledger ' +
-        'lines here”: an octave line is for one staff.',
-    )
+    return refuse(editor, 'An octave line is for one staff. M selects one.')
   }
   const staff = partAt(score, own.ref.part).staves[own.ref.staff]
   const over = staff && octaveLineAt(staff, own.stretch.from)
@@ -107,18 +103,10 @@ function saidOf(score: Score, { kind, from, to }: OctaveLine): string {
 
 // What is said of notes that need a line their clef does not take.
 const UNSUITED: Record<OctaveLineKind, string> = {
-  '8va':
-    'High notes on a bass staff got no line: an 8va is for a treble ' +
-    'staff, and “Clef from here: treble” or the other staff suits them.',
-  '8vb':
-    'Low notes on a treble staff got no line: an 8vb is for a bass staff, ' +
-    'and “Clef from here: bass” or the other staff suits them.',
-  '15ma':
-    'High notes on a bass staff got no line: a 15ma is for a treble ' +
-    'staff, and “Clef from here: treble” or the other staff suits them.',
-  '15mb':
-    'Low notes on a treble staff got no line: a 15mb is for a bass staff, ' +
-    'and “Clef from here: bass” or the other staff suits them.',
+  '8va': 'No 8va on a bass staff: try a treble clef.',
+  '8vb': 'No 8vb on a treble staff: try a bass clef.',
+  '15ma': 'No 15ma on a bass staff: try a treble clef.',
+  '15mb': 'No 15mb on a treble staff: try a bass clef.',
 }
 
 // Puts the notes that are written far outside their staff under octave
@@ -144,9 +132,7 @@ export function fewerLedgers(editor: Editor): Editor {
     return refuse(
       editor,
       [...unsuited].join(' ') ||
-        `No run of notes ${isWhole ? 'on this staff' : 'in the selection'} ` +
-          'is written more than three ledger lines from its staff. To put ' +
-          'a line anyway, select the notes and type “:8va” or “:8vb”.',
+        `No notes ${isWhole ? 'on this staff' : 'in the selection'} need one. “:8va” puts a line anyway.`,
     )
   }
   const said = [`Now under an octave line: ${put.join(', ')}.`, ...unsuited]

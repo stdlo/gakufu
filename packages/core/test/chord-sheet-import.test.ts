@@ -68,14 +68,13 @@ function reported(text: string): string[] {
 }
 
 const GUESS =
-  'Measures and rhythm: a chord sheet has no bar lines and no note lengths, so both are a guess: a measure for each chord, with its words spread evenly over it: changed 1 in 1'
+  'Measures and rhythm, a guess: a measure for each chord, its words spread evenly: changed 1 in 1'
 const BARS_KEPT =
-  'Measures and rhythm: a chord sheet has no note lengths, so its words are spread evenly over each measure. Its bar lines are kept, and a line without them has a guess at measures, one for each chord: changed 1 in 1'
-const NO_MELODY =
-  'Melody: a chord sheet has none, so rests stand where it would be: changed 1 in 1'
+  'Rhythm, a guess: the words spread evenly over each measure. A line with no bar lines: a measure for each chord: changed 1 in 1'
+const NO_MELODY = 'Melody: a chord sheet has none, so rests: changed 1 in 1'
 const NO_TIME = 'Time signature: the text gives none, so 4/4: changed 1 in 1'
 const NO_KEY =
-  'Key signature: the text gives none, so the one that fits the chords best: changed 1 in 1'
+  'Key signature: the text gives none, so the best fit for the chords: changed 1 in 1'
 
 // The sheets below are of songs in the public domain, with chords put to
 // them here.
@@ -563,11 +562,11 @@ describe('a line of three chords held for four measures', () => {
     assert.equal(chords(...verse, '[Chorus]', 'D'), 'E G A A D')
     assert.equal(chords('[E]o [G]my [A]love', '[D]home'), 'E G A D')
     assert.deepEqual(told(...verse, ...fourth, ...verse).slice(0, 1), [
-      'guessed 1 in 8: 1 measure is added to the 7 as written, which makes 8: a line of three chords is taken for four measures, its last chord held for two',
+      'guessed 1 in 8: 1 measure added to 7: a line’s third chord is held for two',
     ])
     assert.ok(
       told(...verse, ...fourth).includes(
-        'changed 1 in 1: “E G A”: no chord of this line is held for a second measure, since the next line has a fourth chord alone, D',
+        'changed 1 in 1: “E G A”: no chord held for a second measure, since the next line has a fourth chord alone, D',
       ),
     )
   })
@@ -577,8 +576,8 @@ describe('a line of three chords held for four measures', () => {
     assert.equal(chords('E  A  A'), 'E A A')
     const said = told('E  G', '| E | G | A |', 'E  A  A')
     assert.deepEqual(said.slice(-2), [
-      'changed 1 in 3: “E G A”: no chord of this line is held for a second measure, since it has bar lines',
-      'changed 1 in 6: “E A A”: no chord of this line is held for a second measure, since it names a chord twice in a row',
+      'changed 1 in 3: “E G A”: no chord held for a second measure, since it has bar lines',
+      'changed 1 in 6: “E A A”: no chord held for a second measure, since it names a chord twice in a row',
     ])
     assert.ok(!said.some((item) => item.startsWith('guessed')))
   })
@@ -586,11 +585,11 @@ describe('a line of three chords held for four measures', () => {
   test('is told of first, with how many measures it adds to those written', () => {
     assert.equal(
       told('E  G  A', '', 'E  G  A   E  G  A', '', 'E  G')[0],
-      'guessed 3 in 4: 3 measures are added to the 11 as written, which makes 14: a line of three chords is taken for four measures, its last chord held for two',
+      'guessed 3 in 4: 3 measures added to 11: a line’s third chord is held for two',
     )
     assert.equal(
       told('E  G  A')[0],
-      'guessed 1 in 4: 1 measure is added to the 3 as written, which makes 4: a line of three chords is taken for four measures, its last chord held for two',
+      'guessed 1 in 4: 1 measure added to 3: a line’s third chord is held for two',
     )
   })
 
@@ -759,15 +758,11 @@ function refusal(text: string): string {
 
 describe('text that is no chord sheet is refused in words', () => {
   test('nothing at all', () => {
-    assert.equal(
-      refusal(' \n '),
-      'There is no text here. Paste a tab, or words with chords over them.',
-    )
+    assert.equal(refusal(' \n '), 'No text here. Paste a tab or a chord sheet.')
   })
 
   test('words with no chords, and bytes that are no text', () => {
-    const noChords =
-      'There are no chords in this text. A chord sheet has chord names, such as G or Am7, on a line over the words or in brackets among them, and a tab has a line of dashes for each string.'
+    const noChords = 'No chord names and no tab lines in this text.'
     assert.equal(
       refusal('Dear Sir,\n\nI write to you about the weather.'),
       noChords,
@@ -886,9 +881,9 @@ Amazing grace, how sweet the sound
   test('with rows of strings is read as a tab, its chord names over the frets', () => {
     const { score } = read(MIXED)
     assert.deepEqual(reported(MIXED), [
-      'Rhythm: a text tab does not say how long its notes last, so their lengths are a guess from how they are spaced: changed 8 in 1',
+      'Rhythm: a guess from how the tab is spaced: changed 8 in 1',
       NO_TIME,
-      'Key signature: a tab has none, so the one that fits the notes best: changed 1 in 1',
+      'Key signature: a tab has none, so the best fit for the notes: changed 1 in 1',
       'Section name “Verse”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
     ])

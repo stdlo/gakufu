@@ -1,5 +1,6 @@
 import { soundOf } from '@gakufu/core'
 import { partAtSelection } from './editor.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { commandById } from './lookup.ts'
 import { hearSound } from './playback.ts'
 import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
@@ -43,11 +44,7 @@ export function Sounds(props: { run: Run }) {
           </div>
         )
       })}
-      <p>
-        A sound with a size is recordings of the instrument, fetched when it is
-        first heard or chosen and then kept on this device. Export MIDI names
-        the part’s instrument, whatever its sound.
-      </p>
+      <HelpAt topic="sounds" />
     </fieldset>
   )
 }

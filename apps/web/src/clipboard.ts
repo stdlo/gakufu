@@ -91,7 +91,7 @@ export function paste(editor: Editor): Editor {
   const part = partAt(score, at.part)
   const hasTwoStaves = new Set(clipboard.map(({ staff }) => staff)).size > 1
   if (hasTwoStaves && part.staves.length === 1) {
-    return refuse(editor, 'What was copied has two staves, and this part one.')
+    return refuse(editor, 'Copied two staves. This part has one.')
   }
   const places = clipboard.map(({ staff, voice }) => ({
     ...at,
@@ -258,9 +258,8 @@ function copiedLines(editor: Editor): CopiedLine[] {
 
 // Why Copy and Cut do nothing with nothing selected, and Paste with nothing
 // copied, which their buttons say too.
-export const NOTHING_SELECTED = 'Nothing is selected: select a note first.'
-export const NOTHING_COPIED =
-  'Nothing is copied yet: select some notes and press “Copy”.'
+export const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
+export const NOTHING_COPIED = 'Nothing copied yet.'
 
 // What was taken, and how it is put somewhere else.
 function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
@@ -276,12 +275,8 @@ function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
     measures > 0
       ? `${measures} ${measures === 1 ? 'measure' : 'measures'}`
       : countInWords(events)
-  const where = NOTE_CHANGING.includes(mode.name) ? '' : 'in Normal, '
-  const place = mode.name === 'notes' ? 'cursor' : 'selection'
-  return (
-    `${did} ${what}: ${where}${keyInWords('Ctrl+V')} or “Paste” puts ` +
-    `${/^1 \w+$/.test(what) ? 'it' : 'them'} at the ${place}.`
-  )
+  const where = NOTE_CHANGING.includes(mode.name) ? '' : ' in Normal'
+  return `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${where}.`
 }
 
 function taken(editor: Editor): Editor {

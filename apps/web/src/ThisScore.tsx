@@ -20,17 +20,17 @@ import { hint, Tool, type Run } from './Tool.tsx'
 const ROWS = [
   {
     id: 'tablature',
-    label: 'Guitar tablature under the staff',
+    label: 'Guitar tablature',
     key: 'showTab',
   },
   {
     id: 'fingerings',
-    label: 'Recorder fingerings under the notes',
+    label: 'Recorder fingerings',
     key: 'showFingerings',
   },
   {
     id: 'noteNames',
-    label: 'Note names under the notes',
+    label: 'Note names',
     key: 'showNoteNames',
   },
 ] as const
@@ -149,7 +149,7 @@ export function ThisScore(props: {
       </fieldset>
       <Sounds run={run} />
       <fieldset className="of-the-app">
-        <legend>Gakufu, for every score</legend>
+        <legend>For every score</legend>
         <Opener
           popover="options"
           className="aside"

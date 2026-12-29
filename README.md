@@ -58,10 +58,10 @@ On a phone or a tablet, a tap selects a note, a second tap its measure, and a fi
 - Tempo words stand over a measure: `tempo Allegro` on the typed line, or "Tempo words here" in `Ctrl+K`. A word that names a speed is drawn in bold with the number, when one is set, and with none is played at the number MuseScore gives the word: Grave 35, Largo 50, Lento 52.5, Larghetto 63, Adagio 71, Andante 92, Andantino 94, Moderato 114, Allegretto 116, Allegro 144, Vivace 172, Presto 187, Prestissimo 200 quarter notes a minute. Other words, such as "Con moto" or "Moderately", are drawn the same and give no speed until the beats a minute are set. "rit." and "rall." slow down and "accel." speeds up little by little, to 0.75 or 1.33 times the tempo; "ritenuto", "poco rit.", "allargando", and the like are played as these, and "stringendo" goes to 1.5 times. These are MuseScore's amounts. Such a change lasts until the next measure with a tempo mark, or until the music comes to a close: at a Fine, a jump, a repeat sign, the coda, or a new key. The tempo before it then holds again, as it does at "a tempo", and "Tempo I" goes back to the first tempo of the score. The words of a change and "a tempo" are in italics, in a row over the others. `tempo` alone removes both the number and the words.
 - Jumps are set on a measure from the typed line or `Ctrl+K`: a segno or a coda sign at its start, and "To Coda", "Fine", or one of D.C., D.C. al Fine, D.C. al Coda, D.S., D.S. al Fine, and D.S. al Coda at its end, where the Fine has the final barline. A plain D.C. or D.S. stops at a Fine it plays again too. Played, repeats are taken on the way to the jump and not again after it, as players and MuseScore have it, and the coda's own repeats are. One that cannot be followed, such as a D.S. with no segno or a Fine in a first ending, is played straight through, and the status line says why when an edit makes it so and once when playing starts. A score follows one jump: one with a D.S. al Coda and a later D.C., or a file that holds several pieces each with its own D.C. al Fine, is played straight through too. When measures are deleted, the tempo marks and the signs on them move to a measure beside them, so that what is left is played in the order and at the speed it was.
 - `Space` plays from the selected note, and the Speed slider beside the play button slows it down or speeds it up; on a phone the slider opens from the button there that shows the speed. When there is no sound, because the browser waits for the page to be touched or can't start it, the status line says so. A recorder's notes are tongued, with a breath before the next, and notes under a slur are joined. On an iPhone or iPad the score is heard with the silent switch on, as music is from any app, from iOS 17: the page tells the browser its sound is what is being listened to, so other apps' sound stops while it plays.
-- Each part is played in a sound of its own, chosen for the part the selection is in under "Sound of this part" in “This score”, or with `Ctrl+K`, then "Sound: this part is played as grand piano" or another, and kept with the score. A part starts in the sound the app makes itself for its instrument, a piano, a guitar, or a recorder, which needs nothing fetched. The others are recordings of the instrument: a grand piano (2.0 MB), a nylon-string guitar (1.6 MB), a steel-string guitar (0.8 MB), a baroque recorder (2.1 MB), and a flute (1.8 MB). Each has its size beside its name and a "Hear" button that plays a few notes in it before it is chosen. Its recordings are fetched the first time it is heard, chosen, or played, and then kept in the browser, so that from then on it works with no network; where they can't be fetched, the part plays in the app's own sound and the app says so. Every sound follows the dynamics, the articulations, the slurs, the pedal, and the speed, which changes no pitch. A recorded steel string rings for three seconds and a nylon one for up to five, a piano note for eight, and a recorder or flute note for as long as it is written. An exported MIDI file names each part's instrument, whatever its sound.
+- Each part is played in a sound of its own, chosen for the part the selection is in under "Sound of this part" in “This score”, or with `Ctrl+K`, then "Sound: grand piano" or another, and kept with the score. A part starts in the sound the app makes itself for its instrument, a piano, a guitar, or a recorder, which needs nothing fetched. The others are recordings of the instrument: a grand piano (2.0 MB), a nylon-string guitar (1.6 MB), a steel-string guitar (0.8 MB), a baroque recorder (2.1 MB), and a flute (1.8 MB). Each has its size beside its name and a "Hear" button that plays a few notes in it before it is chosen. Its recordings are fetched the first time it is heard, chosen, or played, and then kept in the browser, so that from then on it works with no network; where they can't be fetched, the part plays in the app's own sound and the app says so. Every sound follows the dynamics, the articulations, the slurs, the pedal, and the speed, which changes no pitch. A recorded steel string rings for three seconds and a nylon one for up to five, a piano note for eight, and a recorder or flute note for as long as it is written. An exported MIDI file names each part's instrument, whatever its sound.
 - `P` opens the fingering panel beside the score. A guitar score says over its first line which capo and tuning it is for, if not the standard one. On such a score the panel shows the neck with each selected note's string and fret, and while editing a click on a string at a fret writes that note; on a touch screen the neck is then drawn larger, a finger's width to a place, and slides sideways. Below it, the chord symbol at the selection, or the selected notes, are shown as guitar shapes, piano keys, and recorder fingerings, each of which can be heard or put into the score. The shape the score has comes first, and then the usual one. Over a capo a chord symbol of a guitar part is the name of the shape held, unless the notes under it are those of the chord it names, and the panel says what it sounds as. It follows the music while it plays, and has its own box to look a chord up. `M` while viewing selects the whole measure, and several notes selected one after another are shown as a passage: as tablature for guitar, and as recorder fingerings in their order. A recorder's fingerings read each note from its own staff as that recorder's player would read the page: a soprano a plain treble staff an octave up, and a guitar's staff two.
-- A new recorder score is for a soprano, whose music sounds an octave above where it is written: its clef carries a small 8, the notes play at the recorder's pitch, and the fingering panel fingers them as the page reads. `Ctrl+K`, then "Recorder: this part is for an alto", changes the part to an alto, which sounds as written: the page stays the same and the sound moves an octave. An imported part under a plain treble clef is kept at the pitch its file gives, and a soprano's fingerings read it an octave up, as a player would; "Recorder: this part is for a soprano" moves such a part up to where a soprano sounds. "Recorder fingering: German" and "baroque (English)" choose the fingerings the panel shows, and move no note.
-- `Ctrl+K`, then "Instrument: this part is for piano", recorder, or guitar, changes what a part is written for: the page reads the same, and the notes move to where that instrument sounds them. A piano part gives up its lower staff only when nothing is written on it, a part in the bass clef stays as it is, and the status line says how many notes the new instrument cannot play.
+- A new recorder score is for a soprano, whose music sounds an octave above where it is written: its clef carries a small 8, the notes play at the recorder's pitch, and the fingering panel fingers them as the page reads. `Ctrl+K`, then "Recorder: alto", changes the part to an alto, which sounds as written: the page stays the same and the sound moves an octave. An imported part under a plain treble clef is kept at the pitch its file gives, and a soprano's fingerings read it an octave up, as a player would; "Recorder: soprano" moves such a part up to where a soprano sounds. "Recorder fingering: German" and "baroque (English)" choose the fingerings the panel shows, and move no note.
+- `Ctrl+K`, then "Instrument: piano", recorder, or guitar, changes what a part is written for: the page reads the same, and the notes move to where that instrument sounds them. A piano part gives up its lower staff only when nothing is written on it, a part in the bass clef stays as it is, and the status line says how many notes the new instrument cannot play.
 - Options, the sliders button, holds how the app looks on this device, whatever score is open, each choice as a picture of what it gives: the look, light or dark, the colour, the paper (white, cream, or a dimmer grey), the size of the music, and the buttons (roomy, or compact with less between them and smaller letters, as a phone has them until roomy is chosen, though every button stays as large as a finger there), and three switches for measure numbers, the small 8 on a guitar or recorder clef, and the key hints at the bottom. There are four looks: Label, after a record's printed label; Plain; Treatise, after a graphic score of the 1960s, black on one white page, with the colour kept for the cursor, the mode, and a notice; and Riso, after a two-colour print, where the colour picks a pair of inks and the page is always light. Riso has a switch under the looks for a simpler print, in register and with no screen of dots. Treatise and Riso each have a font of their own, 26 and 46 kB, fetched when the look is first chosen and then kept. At the foot of Options are the licences of what the app is made with and which build it is: a press on the build opens what changed, and so does one on the round label, which Label, Treatise, and Riso show in the library, small on a tablet, and every look shows at the foot of Options on a phone, by the kind of thing and the newest first, with the reload when a newer build is ready.
 - “This score”, the sheet button in the top bar of an open score, is that score's own menu: it shares the score as a link, saves a copy, exports MusicXML, MIDI, or a PDF, sets the title and the composer, goes to what an import was unsure of, and for the part the selection is in changes the instrument, a recorder's size and fingerings, and the sound, and has three switches for what is shown under the staff. For a score from a link that is not kept it leaves out what would change the score. On a phone, whose top bar has no room for both buttons, Options opens from its foot.
 - How to play a whole line can be shown under it, on any score, for the part the selection is in: guitar tablature, a small recorder fingering under each note, and each note's name. Each is a switch in “This score” and a command in `Ctrl+K`, and is kept with the score. They follow the part's first staff only, so a piano score shows its right hand's line. A part that is no guitar's is put on a guitar in standard tuning, at the pitch it sounds, and a note past the neck's ends gets no number. A part that is no recorder's is fingered for a soprano in baroque fingering, whose player reads the staff an octave up; a chord shows its top note's fingering and all its names, a tied note is not fingered again, and a note off the instrument gets a dash. Where notes stand close, the fingerings are drawn smaller, and then the measure wider.
@@ -81,7 +81,7 @@ On a phone or a tablet, a tap selects a note, a second tap its measure, and a fi
 - A chord sheet pasted the same way, words with chord names on a line over them or in brackets among them, as ChordPro writes them, becomes a guitar part that says where the fingers go: each chord is one strum held until the next, as notes and as tablature, with its name over it and the words sung to it under it. A chord is held in the shape the text gives for it, on a line such as `G 320003`, `Am: x02210`, or `Chords: G 320003 C x32010`, from the lowest string up, or else in its usual shape for the tuning. A shape that is not the chord it is given for is told of and not used, and a chord with no known shape is a name over rests. "Names over rests" in the panel makes a lead sheet without its melody instead: the chord names, each word with a place of its own, and rests where the melody would be, for you to write it in. A chord goes on the word it stands over, or the one after its bracket. One with three spaces or more between it and the next word is played before that word. A word is cut into syllables only where it is written with hyphens or has a bracket inside it. A chord sheet has no note lengths and seldom a bar line, so both are a guess, and the import's report says so first: 4/4 unless the text gives a time, a measure for each chord with the words up to the next chord, and a measure for the words before a line's first chord, but for up to three, which are sung at the end of the measure before and move no chord in it. A line of chords alone gives each chord a measure. Each chord written is one measure, however few words are on it, and a line of three chords, which is mostly a phrase of four measures, has its last chord held for a second, unless the next line has one chord that is none of the three, which is then the fourth, or the line itself says how long its chords last, with bar lines, beats, or a chord named twice. The import's report shows first how many measures that adds to those written, they are tinted until you change one or pass it with `Enter`, and `F8` goes from one to the next. "One, as written" in the panel adds none. A chord written twice in a row, as `A  A`, `| A | A |`, `| A | % |`, or `A / / / | / / / /`, is played for two measures. Where a line has bar lines, they are its measures: each has the chords and the words between two of them, one with only beats (`/` or `.`) goes on with the chord before it, and a `%` has the chords of the measure before. The title, a capo, a key, a time signature, and a tuning are taken from the lines before the music, from any line that names what it tells, such as "Capo: 2", or from ChordPro directives, and without a key the one that fits the chords best is taken. Chord names are kept as they are written, and one the app does not know is kept as well. Over a capo, or on a guitar tuned down as a whole, they are the names of the shapes held, so the notes and the key signature are written as they sound. Section names, repeat counts such as "x2", a list of the chords used under "Chords:", and comments are left out, and the report says where they were.
 - A text with both, such as a chord sheet with a tab of its intro, becomes one score in the order of the text, with its tablature shown. A line of chords right over a tab is the tab's, and so are the words around it that have no chords, which are left out, but for a verse or a chorus with a blank line between it and the tab, which is sung. A tab without bar lines has its last measure filled up with rests before the words go on.
 - The panel's Title, Composer, Tuning, Capo, and Key are read from the text where they are left empty, and what is typed in them comes before what the text says.
-- "Send to Gakufu" brings a tab from its own page on Ultimate Guitar, since no site's page may read another's. It is a userscript, for Tampermonkey or Violentmonkey, that puts a button "Open in Gakufu" at the top of a tab's page, or a bookmark that does the same when it is pressed, also from an iPhone's Share button through the Shortcuts app. It opens Gakufu with "Paste a tab" filled in: the text, the title, the artist as the composer, the tuning, the capo, the key, and the shapes the page has for the chords, which are used as shapes written in a sheet are. "Bring a tab straight from its page" in the panel has the script, the bookmark, and the steps for each browser. It runs only on the page it is used on and reads what the site put in that page for showing the tab. That goes to Gakufu in the part of the address after the `#`, which a browser sends to no server. Tabs the site keeps for those who pay or sign in are left alone, and so is one whose page does not say that it is free. It needs Chrome or Edge 103, Firefox 113, or Safari 16.4.
+- "Send to Gakufu" brings a tab from its own page on Ultimate Guitar, since no site's page may read another's. It is a userscript, for Tampermonkey or Violentmonkey, that puts a button "Open in Gakufu" at the top of a tab's page, or a bookmark that does the same when it is pressed, also from an iPhone's Share button through the Shortcuts app. It opens Gakufu with "Paste a tab" filled in: the text, the title, the artist as the composer, the tuning, the capo, the key, and the shapes the page has for the chords, which are used as shapes written in a sheet are. "Bring a tab from its page" in the panel has the script, the bookmark, and the steps for each browser. It runs only on the page it is used on and reads what the site put in that page for showing the tab. That goes to Gakufu in the part of the address after the `#`, which a browser sends to no server. Tabs the site keeps for those who pay or sign in are left alone, and so is one whose page does not say that it is free. It needs Chrome or Edge 103, Firefox 113, or Safari 16.4.
 - A score from musescore.com is downloaded there and opened with "Open a file".
 - "Import PDF" in the library reads the music of a PDF, or of photos of its pages, in the page: choose the file, type which pages, such as `2 4-6`, or nothing for all, and press Read. It says which page it is on and how many staves it has read, Cancel ends it, and the score opens with a report of what the import dropped or changed. Nothing chosen is sent anywhere.
   - What reads the music is homr, run in the browser on one thread by Pyodide and ONNX Runtime; PDF.js draws a PDF's pages for it at 300 dots to the inch. It reads notes, rests, clefs, keys, and times, and makes mistakes that are yours to correct. It reads no lyrics, chord names, or titles.
@@ -105,17 +105,17 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | Key | What it does |
 | --- | --- |
 | `?` | Every key of this mode |
-| `Z` | View mode, where nothing can change the score |
+| `Z` | View mode |
 | `←` or `H` | Previous note |
 | `→` or `L` | Next note |
-| `Shift+←` | Select back to the previous note |
-| `Shift+→` | Select on to the next note |
+| `Shift+←` | Select to previous note |
+| `Shift+→` | Select to next note |
 | `Ctrl+←` or `[` | Previous measure |
 | `Ctrl+→` or `]` | Next measure |
-| `{` | Select back to the previous measure |
-| `}` | Select on to the next measure |
-| `Shift+Home` | Select back to the first measure |
-| `Shift+End` | Select on to the last measure |
+| `{` | Select to previous measure |
+| `}` | Select to next measure |
+| `Shift+Home` | Select to first measure |
+| `Shift+End` | Select to last measure |
 | `^` or `Home` | First measure |
 | `$` or `End` | Last measure |
 | `Ctrl+Alt+1` | Voice 1 |
@@ -124,48 +124,48 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Alt+↑` or `K` | Staff above |
 | `Ctrl+C` | Copy |
 | `Space` | Play or pause |
-| `P` | Fingering: show or hide |
-| `Ctrl+K` | The command list: every command and its key |
-| `Ctrl+,` | Options: how the app looks |
-| `F1` | Help: where everything is, and its key |
+| `P` | Fingering |
+| `Ctrl+K` | Command list |
+| `Ctrl+,` | Options |
+| `F1` | Help |
 | `Ctrl+P` | Print, or export PDF |
 | `F8` | Next problem |
 | `Shift+F8` | Previous problem |
-| `Ctrl+S` | Save a copy as a Gakufu file |
+| `Ctrl+S` | Save a copy |
 
 #### While editing, in every mode but View
 
 | Key | What it does |
 | --- | --- |
-| `:` | Type a line: a key, a time, a clef, a tempo, a mark, or a name |
-| `N` or `I` | Notes mode, where letters write notes: on or off |
-| `#` | Fingers mode, where a key fingers a note and goes on |
-| `W` | Lyrics mode, for the words under the notes |
-| `Q` | Chords mode, for a chord symbol over the note |
-| `M` | Measures mode, where whole measures are selected |
-| `Esc` | Back a step: from one note of a chord to the chord, or else out of selecting, or else to Normal |
+| `:` | Type a line |
+| `N` or `I` | Notes mode |
+| `#` | Fingers mode |
+| `W` | Lyrics mode |
+| `Q` | Chords mode |
+| `M` | Measures mode |
+| `Esc` | Back a step |
 | `S` | Slur |
-| `Shift+S` | Staccato: on or off |
-| `Shift+V` | Accent: on or off |
-| `Shift+N` | Tenuto: on or off |
-| `Shift+O` | Marcato: on or off |
-| `Shift+Y` | Fermata: on or off |
-| `Ctrl+A` | Go to Measures with every measure selected, on every staff |
+| `Shift+S` | Staccato |
+| `Shift+V` | Accent |
+| `Shift+N` | Tenuto |
+| `Shift+O` | Marcato |
+| `Shift+Y` | Fermata |
+| `Ctrl+A` | Select every measure |
 | `Ctrl+Z` or `U` | Undo |
 | `Shift+U` or `Ctrl+Shift+Z` | Redo |
-| `Ctrl+B` | Add a measure after this one |
-| `Enter` | This measure is right: go to the next problem |
+| `Ctrl+B` | Add a measure after |
+| `Enter` | This measure is right |
 
 #### In Normal and Measures
 
 | Key | What it does |
 | --- | --- |
-| `V` | Selecting, where each move takes more or fewer: on or off |
-| `Shift+R` | Hold notes through the rests after them |
-| `Shift+X` | Halve notes, with a rest after each |
+| `V` | Select |
+| `Shift+R` | Hold through rests |
+| `Shift+X` | Halve, rest after each |
 | `Shift+M` | Make this staff one voice |
-| `<` | Crescendo: on or off |
-| `>` | Diminuendo: on or off |
+| `<` | Crescendo |
+| `>` | Diminuendo |
 
 #### View mode
 
@@ -185,7 +185,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `E` | Note E |
 | `F` | Note F |
 | `G` | Note G |
-| `O` | Stacking, where notes go into one chord: on or off |
+| `O` | Stack |
 | `0` | Rest |
 
 #### Fingers mode, on a piano staff
@@ -197,7 +197,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `3` | Finger 3 |
 | `4` | Finger 4 |
 | `5` | Finger 5 |
-| `~` or `X` | The next number on the other side of the staff: on or off |
+| `~` or `X` | Next finger, other side |
 
 #### Fingers mode, on a guitar staff
 
@@ -224,9 +224,9 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Space` | Keep the word and go to the next note, unless several are there |
-| `Tab` | Keep the words and go to the next note |
-| `-` | Carry the word on to the next note with a hyphen |
+| `Space` | Keep word, next note |
+| `Tab` | Keep words, next note |
+| `-` | Carry word on with a hyphen |
 | `↓` | Next verse |
 | `↑` | Previous verse |
 
@@ -234,31 +234,31 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Tab` | Keep the symbol and go to the next note |
-| `Space` | From an empty box, go to the next note |
+| `Tab` | Keep symbol, next note |
+| `Space` | Empty box: next note |
 
 #### In Lyrics and Chords
 
 | Key | What it does |
 | --- | --- |
-| `Shift+Tab` | Keep the text and go to the note before |
-| `⌫` | In an empty box, go back to the note before |
-| `Esc` or `Enter` | Keep the text and go back to Normal |
+| `Shift+Tab` | Keep text, note before |
+| `⌫` | Empty box: note before |
+| `Esc` or `Enter` | Keep text, back to Normal |
 
 #### Measures mode
 
 | Key | What it does |
 | --- | --- |
-| `M` | Both staves of the part, or one |
+| `M` | Both staves, or one |
 | `←` or `H` | Previous measure |
 | `→` or `L` | Next measure |
-| `Shift+←` | Select back to the previous measure |
-| `Shift+→` | Select on to the next measure |
-| `A` | Hold this measure’s chord for one measure more |
-| `Shift+A` | Hold this measure’s chord for one measure less |
-| `R` | Repeat signs around the selected measures: on or off |
-| `1` | First ending on the selected measures, with its repeat sign and a second ending after it: on or off |
-| `2` | Second ending on the selected measures: on or off |
+| `Shift+←` | Select to previous measure |
+| `Shift+→` | Select to next measure |
+| `A` | Hold chord a measure more |
+| `Shift+A` | Hold chord a measure less |
+| `R` | Repeat signs |
+| `1` | First ending |
+| `2` | Second ending |
 
 #### In Normal and Notes
 
@@ -266,8 +266,8 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | --- | --- |
 | `1` | Length: 64th note |
 | `2` | Length: 32nd note |
-| `.` | Dot: on or off |
-| `Ctrl+3` | Triplet: on or off |
+| `.` | Dot |
+| `Ctrl+3` | Triplet |
 | `Shift+C` | Add C to the chord |
 | `Shift+D` | Add D to the chord |
 | `Shift+E` | Add E to the chord |
@@ -275,10 +275,10 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Shift+G` | Add G to the chord |
 | `Shift+A` | Add A to the chord |
 | `Shift+B` | Add B to the chord |
-| `Alt+↓` or `J` | The next note down of the chord, then the staff below (being tried, from Options) |
-| `Alt+↑` or `K` | The next note up of the chord, then the staff above (being tried, from Options) |
-| `;` | One note of the chord, the next one up, to change alone |
-| `,` | One note of the chord, the next one down, to change alone |
+| `Alt+↓` or `J` | Note below, then staff below |
+| `Alt+↑` or `K` | Note above, then staff above |
+| `;` | One note: next up |
+| `,` | One note: next down |
 
 #### In Normal, Notes, and Measures
 
@@ -310,7 +310,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Shift+P` | Pedal: on or off |
+| `Shift+P` | Pedal |
 
 ## Layout
 

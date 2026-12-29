@@ -11,9 +11,11 @@ import { useLeaving } from './leaving.ts'
 // live where the editor is.
 export type Listed = 'commands' | 'keys'
 
+// Whether a command has every word typed, in its title or in what else it
+// is called.
 function matches(command: Command, words: string[]): boolean {
-  const title = command.title.toLowerCase()
-  return words.every((word) => title.includes(word))
+  const told = `${command.title} ${command.words ?? ''}`.toLowerCase()
+  return words.every((word) => told.includes(word))
 }
 
 // Whether each word typed begins one of the title's, as 'tone' does in 'a

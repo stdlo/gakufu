@@ -13,6 +13,7 @@ import {
   type Stored,
 } from './db.ts'
 import { Help } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
@@ -130,16 +131,10 @@ export function Library(props: {
     const projects = files.filter(isProjectFile)
     const [file, ...others] = files.filter((chosen) => !isProjectFile(chosen))
     if (!file) {
-      return refuse(
-        'An .omr file holds only the pages. Its .mxl file, which holds the ' +
-          'music, is needed too: choose both at once.',
-      )
+      return refuse('An .omr file needs its .mxl file. Choose both at once.')
     }
     if (others.length > 0 || projects.length > 1) {
-      return refuse(
-        'Open one score at a time: one file, or an .mxl file and its .omr ' +
-          'file.',
-      )
+      return refuse('One score at a time: a file, or an .mxl with its .omr.')
     }
     try {
       const { id, report } = await saveOpened(file, projects[0])
@@ -218,8 +213,8 @@ export function Library(props: {
             lang={wordmark === '楽譜' ? 'ja' : undefined}
             title={
               wordmark === '楽譜'
-                ? 'Gakufu, sheet music. Click for Latin letters.'
-                : 'Click for the name in Japanese.'
+                ? 'Gakufu, in Latin letters'
+                : 'Gakufu, in Japanese'
             }
             onClick={() =>
               chooseSetting('wordmark', wordmark === '楽譜' ? 'Gakufu' : '楽譜')
@@ -251,12 +246,7 @@ export function Library(props: {
         <Opener popover="new-score" className="primary">
           New score
         </Opener>
-        <button
-          onClick={() => filePicker.current?.click()}
-          title="A Gakufu file, a MuseScore or MIDI file, MusicXML from another program, or the .mxl and .omr files made from a PDF"
-        >
-          Open a file
-        </button>
+        <button onClick={() => filePicker.current?.click()}>Open a file</button>
         <input
           ref={filePicker}
           type="file"
@@ -281,6 +271,7 @@ export function Library(props: {
         id="import-pdf"
         title="Import PDF"
         isWide
+        help={<HelpAt topic="pdf" />}
         {...refusing('import-pdf')}
       >
         <ImportPdf
@@ -292,6 +283,7 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
+        help={<HelpAt topic="tab" />}
         {...refusing('paste-tab')}
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
@@ -319,9 +311,7 @@ export function Library(props: {
       </ul>
       {scores && shown.length === 0 && (
         <p className="empty">
-          {search.trim()
-            ? 'No score matches.'
-            : 'No scores yet. Start one with “New score”, or open a file.'}
+          {search.trim() ? 'No score matches.' : 'No scores yet.'}
         </p>
       )}
       {deletedBefore.length > 0 && (
@@ -335,10 +325,7 @@ export function Library(props: {
       )}
       {isAtRisk && (
         <p className="at-risk">
-          These scores are only in this browser, which may delete them. Safari
-          does when Gakufu is not opened for seven days of use, but not when it
-          is opened from the Home Screen. “Save a copy”, in a score’s menu,
-          makes a file to keep.
+          Only in this browser. Save a copy. <HelpAt topic="keeping" />
         </p>
       )}
     </main>

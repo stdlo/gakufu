@@ -93,8 +93,7 @@ export function timeBySpacing(
   const division = DIVISIONS.find((by) => onsets.length <= sixteenths * by)
   if (!division) {
     throw new TabError(
-      `One measure of the tab has ${onsets.length} notes one after another, ` +
-        `more than its time signature has room for.`,
+      `A measure of the tab has ${onsets.length} notes: too many for its time.`,
     )
   }
   const slots = sixteenths * division

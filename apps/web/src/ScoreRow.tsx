@@ -71,7 +71,7 @@ export function ScoreRow(props: {
     const wanted = JSON.stringify(made.after)
     const undone = await changeScore(id, (now) => {
       if (JSON.stringify(now) !== wanted) {
-        throw new Error('It has been edited since, so it was left as it is.')
+        throw new Error('Edited since, so left as it is.')
       }
       return made.before
     })

@@ -17,6 +17,7 @@ import {
   stopPlayIn,
   type PlayInChoices,
 } from './playIn.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { TAKING } from './playInRefusal.ts'
 import { usePlayIn } from './playInState.ts'
 import { Popover } from './Popover.tsx'
@@ -33,14 +34,12 @@ const GRID_NAMES: Record<TakeGrid, string> = {
 const STATUS: Record<string, string> = {
   starting: 'Starting…',
   fetching: 'Getting ready to hear chords…',
-  measuring:
-    'Measuring how late the microphone hears the speakers: four clicks.',
+  measuring: 'Measuring the microphone’s delay: four clicks.',
   counting: 'Counting in…',
   playing: TAKING,
-  recording:
-    'Recording. Press Stop, or Esc, to write it down, or Cancel to drop it.',
-  transcribing: 'Writing down what was recorded. Press Cancel to drop it.',
-  steps: 'Each key writes a note. Press Stop, or Esc, to end.',
+  recording: 'Recording. Stop or Esc writes it down. Cancel drops it.',
+  transcribing: 'Writing it down. Cancel drops it.',
+  steps: 'Each key writes a note. Stop or Esc ends.',
 }
 
 const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
@@ -148,6 +147,7 @@ export function PlayIn() {
       isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
+      help={<HelpAt topic="playIn" />}
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}
     >
@@ -158,38 +158,30 @@ export function PlayIn() {
             value={source}
             onChange={(event) => setSource(event.target.value)}
           >
-            <option value="">Every MIDI instrument connected</option>
+            <option value="">Every MIDI instrument</option>
             {instruments.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-            <option value={MICROPHONE}>Microphone, one line of notes</option>
+            <option value={MICROPHONE}>Microphone, one line</option>
             <option value={RECORDING}>Microphone, chords (slower)</option>
           </select>
         </label>
         {isMicrophone ? (
           <>
             {isLine ? (
-              <p>
-                One note at a time, in the range of the part&rsquo;s instrument.
-                The same note again is heard when it is tongued or plucked
-                afresh; tongued very softly, it may be heard as one long note.
-              </p>
+              <p>One note at a time, in the instrument’s range.</p>
             ) : (
               <RecordedTakeWords />
             )}
             <p>
               {delayMeasured
-                ? 'How late the microphone hears the speakers was last ' +
-                  `measured on ${MEASURED_AT.format(delayMeasured)}. ` +
-                  'Headphones need a measurement of their own, when put on ' +
-                  'and when taken off.'
-                : 'The first take measures how late the microphone hears the ' +
-                  'speakers.'}
+                ? `Delay measured ${MEASURED_AT.format(delayMeasured)}.`
+                : 'The first take measures the delay.'}
             </p>
             <button className="aside" onClick={forgetDelay}>
-              Measure it again next time
+              Measure again next time
             </button>
           </>
         ) : (
@@ -238,7 +230,7 @@ export function PlayIn() {
               checked={clickThrough}
               onChange={(event) => setClickThrough(event.target.checked)}
             />
-            <span>Click while playing, after the count</span>
+            <span>Click after the count</span>
           </label>
           {isPiano && !isLine && (
             <Segments
@@ -253,17 +245,10 @@ export function PlayIn() {
               }}
             />
           )}
-          <p>
-            A measure you play notes in is replaced whole, in this voice. One
-            you rest through is kept.
-            {!isMicrophone && ' The sustain pedal is ignored.'}
-          </p>
+          <p>A measure you play in is replaced whole.</p>
         </div>
         {!inTime && (
-          <p>
-            Each note or chord goes in at the cursor with the length the editing
-            bar shows. The sustain pedal is ignored.
-          </p>
+          <p>Each goes in at the cursor, with the editing bar’s length.</p>
         )}
       </div>
       {message && (
@@ -285,32 +270,12 @@ export function PlayIn() {
   )
 }
 
-// What a recorded take is for, and what to expect of it, from what it did
-// on recordings of a simple two-hand piano piece and of guitar chords.
+// What to do for a recorded take, and what stays on the device.
 function RecordedTakeWords() {
   return (
     <>
-      <p>
-        For chords and two hands, on a piano or a guitar. Play to the click,
-        then press Stop: the recording is written down, which takes a few
-        seconds for each minute played, and goes in as one step for Undo.
-      </p>
-      <p>
-        It makes mistakes to correct. In a simple piece about one note in ten is
-        missing, and about one in thirteen was never played; a fast passage
-        loses more than a third of its notes. A measure with a note it was
-        unsure of is tinted until you change it or pass it with Enter. Slow,
-        steady playing to the click reads best.
-      </p>
-      <p>
-        Wear headphones for the click, or turn it off after the count: heard by
-        the microphone, it hides notes and adds some that were never played.
-      </p>
-      <p>
-        The first time, about 1 MB is fetched for this, and kept for use with no
-        network. Nothing recorded leaves this page, and the recording is dropped
-        as soon as its notes are written.
-      </p>
+      <p>Play to the click, with headphones on. Expect mistakes.</p>
+      <p>Nothing recorded leaves this page.</p>
     </>
   )
 }

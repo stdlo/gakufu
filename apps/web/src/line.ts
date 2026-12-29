@@ -5,7 +5,6 @@
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Editor } from './editor.ts'
-import { listed } from './lookup.ts'
 
 // What Enter would do with a line: the words that say it, and the command
 // it runs with the answer that command asks for. With no command, the words
@@ -34,10 +33,7 @@ const SAID = COMMANDS.filter(
     command.said !== undefined,
 )
 
-const TAKES =
-  `The line takes ${listed('and', KINDS)}, each with what it is to be, or a ` +
-  'mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, ' +
-  'or a jump such as “dc al fine”. “tab” shows or hides a guitar’s tablature.'
+const TAKES = `Type ${KINDS.join(', ')}, or a mark.`
 
 // What follows a kind's word in each typed name of that kind: 'G', '3/4'.
 function valuesOf(kind: string): string[] {

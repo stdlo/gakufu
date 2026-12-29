@@ -26,11 +26,8 @@ const LONGEST_DATA = Math.ceil((LARGEST_SHEET * 4) / 3)
 const MOST = { capo: 12, shapes: 500, strings: 8, fret: 36 }
 
 const NOT_WHOLE =
-  'The tab did not arrive whole. Go back to its page and send it again, or ' +
-  'copy its text and paste it here.'
-const NEWER =
-  'The tab was sent by a newer script than this Gakufu can read. Reload the ' +
-  'page to get the newest, then send the tab again.'
+  'The tab did not arrive whole. Send it again, or paste its text.'
+const NEWER = 'Sent by a newer script. Reload, then send the tab again.'
 const TOO_LARGE = 'The tab that was sent is too long to be one song.'
 
 // Whether an address's fragment is a sheet's, whole or not.

@@ -79,17 +79,17 @@ export function stepBack(editor: Editor): Editor {
   return isSelecting(editor) ? endSelecting(editor) : toNormal(editor)
 }
 
-const CHANGES_NOTES = 'A length, a hold, a step up or down, Copy, or Delete'
+const CHANGES_NOTES = 'length, hold, pitch, Copy, Delete'
 
 // What each mode does to every selected note: a letter in Notes and a finger
 // in Fingers are for one place.
 const CHANGES: Record<ModeName, string> = {
   view: 'Copy',
   normal: CHANGES_NOTES,
-  notes: 'A step up or down, a mark, or Copy',
-  fingers: 'A mark or Copy',
-  lyrics: 'A mark or Copy',
-  chords: 'A mark or Copy',
+  notes: 'pitch, marks, Copy',
+  fingers: 'marks, Copy',
+  lyrics: 'marks, Copy',
+  chords: 'marks, Copy',
   measures: CHANGES_NOTES,
 }
 
@@ -106,7 +106,7 @@ export function selectingInWords(
   const isLeftByMoving = name === 'view' || TEXT_BOXES.includes(name)
   const plainEnds = isLeftByMoving ? MOVE_ENDS[by] : ENDS[by]
   const ends = holdsSelecting(editor) ? HELD_ENDS[by] : plainEnds
-  const does = (changes: string) => `${changes} applies to all of them.`
+  const does = (changes: string) => `To all: ${changes}.`
   if (name === 'measures') {
     const { first, last } = selectedSpan(editor)
     const measures = first === last ? 'measure' : 'measures'
@@ -120,21 +120,19 @@ export function selectingInWords(
   const hasNotes = events.some(({ notes }) => notes.length > 0)
   return {
     count: countInWords(events),
-    does: does(
-      hasNotes || name !== 'normal' ? CHANGES[name] : 'Copy or Delete',
-    ),
+    does: does(hasNotes || name !== 'normal' ? CHANGES[name] : 'Copy, Delete'),
     ends,
   }
 }
 
 const HELD_ENDS = {
-  keys: 'H or L takes more, and Escape ends selecting.',
-  touch: 'A tap on a note takes all up to it. “Select” ends selecting.',
+  keys: 'H L more. Esc ends.',
+  touch: 'Tap a note: all up to it. “Select” ends.',
 }
 
 const ENDS = {
-  keys: 'A plain move or Escape ends selecting.',
-  touch: 'A tap on one note ends selecting.',
+  keys: 'Esc or a move ends.',
+  touch: 'Tap one note to end.',
 }
 
-const MOVE_ENDS = { ...ENDS, keys: 'A plain move ends selecting.' }
+const MOVE_ENDS = { ...ENDS, keys: 'A move ends.' }

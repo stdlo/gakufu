@@ -12,58 +12,38 @@ import type { FromReader, ToReader } from './readPages.worker.ts'
 const LEAST_MEMORY_GB = 4
 
 const TOO_LITTLE_MEMORY =
-  'Use the script below, on a computer: this device has too little memory ' +
-  'to read music in the browser, which takes about 2 GB.'
+  'Too little memory here: it takes 2 GB. Use the script below.'
 
-const OLD_BROWSER =
-  'Use the script below, or a newer browser: this one can’t run what reads ' +
-  'the music.'
+const OLD_BROWSER = 'This browser can’t run the reader. Use the script below.'
 
-const ONE_KIND =
-  'Choose one PDF, or photos of the pages: not both, and not two PDFs.'
+const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 
-const NOT_FETCHED =
-  'What reads the music couldn’t be fetched. Check the network, then press ' +
-  '“Read” again.'
+const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
 
 const STOPPED =
-  'The music couldn’t be read: what reads it stopped. It needs about 2 GB ' +
-  'of memory, so close other tabs and press “Read” again, or use the ' +
-  'script below.'
+  'The reader stopped. It needs 2 GB: close tabs or use the script.'
 
 // What went wrong, in words for whoever pressed Read.
 export class ReadFailed extends Error {}
 
 function refused(refusal: Refusal, files: File[]): string {
   if (refusal.kind === 'no picture') {
-    return (
-      `${refusal.name} couldn’t be opened as a picture. Choose a PDF, or ` +
-      'photos as JPEG or PNG files.'
-    )
+    return `${refusal.name} isn’t a picture. Choose a PDF, JPEG, or PNG.`
   }
   if (refusal.kind === 'locked') {
-    return (
-      `${refusal.name} is locked with a password. Save a copy of it without ` +
-      'one, then choose that.'
-    )
+    return `${refusal.name} has a password. Save a copy without one.`
   }
   if (refusal.kind === 'damaged') {
-    return (
-      `${refusal.name} couldn’t be opened as a PDF. It may be damaged, or ` +
-      'not all of it here. Choose another copy of it.'
-    )
+    return `${refusal.name} couldn’t be opened as a PDF. Try another copy.`
   }
   if (refusal.kind === 'no music') {
-    return (
-      'No staves were found. Check that the pages are of printed music, ' +
-      'the right way up.'
-    )
+    return 'No staves found. Printed music, the right way up?'
   }
   const { count } = refusal
   const has = files.some(isPdf)
     ? `The PDF has ${count === 1 ? '1 page' : `${count} pages`}`
     : `There ${count === 1 ? 'is 1 photo' : `are ${count} photos`}`
-  return `${has}. Type which to read, such as “2 4-6”, or nothing for all.`
+  return `${has}. Type which to read, as “2 4-6”, or nothing for all.`
 }
 
 // Why these files can't be read on this device at all, known before

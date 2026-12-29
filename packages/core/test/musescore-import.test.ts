@@ -68,14 +68,12 @@ describe('a file that can’t be read is refused with what to do', () => {
     [
       'saved by MuseScore 2',
       mscx('2.06'),
-      'It was saved by MuseScore 2, which is too old to read here. Open it ' +
-        'in MuseScore 3 or 4, save it there, and open the saved file.',
+      'Saved by MuseScore 2: too old. Save it in MuseScore 3 or 4.',
     ],
     [
       'saved by a MuseScore still to come',
       mscx('5.00'),
-      'It was saved by MuseScore 5, which is too new to read here. Export it ' +
-        'from MuseScore as MusicXML, and open that.',
+      'Saved by MuseScore 5: too new. Export MusicXML from it.',
     ],
     ['that is no score', '<museScore/>', 'The file is not a MuseScore score.'],
     [
@@ -120,8 +118,7 @@ test('the report lists every kind of mark that was left out', () => {
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose value and length disagree, now ' +
       'as long as their value',
-    'changed 4 from measure 4: Note values longer than a whole, shorter ' +
-      'than a 64th, or with three dots, now written another way',
+    'changed 4 from measure 4: Values past a whole or a 64th, or with three dots, rewritten',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
     'dropped 1 from measure 9: Text directions',

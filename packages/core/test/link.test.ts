@@ -252,16 +252,13 @@ function refusal(message: string) {
 }
 
 const CUT_SHORT = refusal(
-  'The link is cut short, so part of the score is missing. Ask for the ' +
-    'whole link, or for the score as a file.',
+  'The link is cut short. Ask for the whole link, or a file.',
 )
 const CHANGED = refusal(
-  'The link was changed on its way, so its score can’t be read. Ask for it ' +
-    'again, or for the score as a file.',
+  'The link was changed on its way. Ask for it again, or a file.',
 )
 const NEWER = refusal(
-  'The link was made by a newer Gakufu than this one. Reload the page to get ' +
-    'the newest, then open the link again.',
+  'The link is from a newer Gakufu. Reload, then open it again.',
 )
 
 test('a link cut short anywhere after its version says so', () => {
@@ -314,8 +311,7 @@ test('a score is not opened under an id that could not be an address', () => {
 })
 
 const HOLDS_TOO_MUCH = refusal(
-  'The link holds more than a score sent as a link does, so it was not ' +
-    'opened. Ask for the score as a file.',
+  'The link holds more than a score. Ask for the score as a file.',
 )
 
 test('a small link that would expand past the most a link holds is stopped there', () => {
@@ -364,7 +360,7 @@ test('no link is made that would not open: of a score too long, or too large whe
   }
   assert.throws(() => scoreToLink(long, PAGE), {
     message:
-      'This score is too long for a link: it would be 81,852 characters, and 32,000 is the most that arrives whole. Save a copy and send the file instead.',
+      'Too long for a link: 81,852 characters, and 32,000 is the most. Save a copy and send the file.',
   })
   // Measures that are all alike, whose link would be short.
   const alike = newScore({
@@ -377,8 +373,7 @@ test('no link is made that would not open: of a score too long, or too large whe
   })
   assert.ok(scoreToFile(alike).length > 2_000_000)
   assert.throws(() => scoreToLink(alike, PAGE), {
-    message:
-      'This score is too long for a link. Save a copy and send the file instead.',
+    message: 'Too long for a link. Save a copy and send the file.',
   })
 })
 

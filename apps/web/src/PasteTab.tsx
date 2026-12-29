@@ -148,14 +148,7 @@ export function PasteTab(props: {
         )
       }}
     >
-      <p>
-        Paste a tab, or words with chords over them. A tab is a line of dashes
-        for each string, with the frets on them; a chord sheet has its chord
-        names on a line over the words, or in brackets among them. A text may
-        have both. Neither says how long anything lasts, so the rhythm, and a
-        chord sheet’s measures, will be a guess for you to put right. A chord
-        written twice is played for two measures.
-      </p>
+      <p>The rhythm will be a guess to put right.</p>
       <label className="field">
         <span>Tab or chord sheet</span>
         <textarea
@@ -169,7 +162,7 @@ export function PasteTab(props: {
       <BringTab />
       {shapes.length > 0 && (
         <p>
-          The page’s chord shapes come with it:{' '}
+          Chord shapes from the page:{' '}
           {shapes.map(({ name, written }) => `${name} ${written}`).join(', ')}.
         </p>
       )}
@@ -229,7 +222,7 @@ export function PasteTab(props: {
         </div>
       </fieldset>
       <fieldset>
-        <legend>The last of three chords on a line lasts</legend>
+        <legend>Last of three chords lasts</legend>
         <div className="segmented">
           <label>
             <input type="radio" name="held" value="two" defaultChecked />

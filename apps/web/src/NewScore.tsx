@@ -36,13 +36,10 @@ export function NewScore(props: { onMade: (id: string) => void }) {
   async function make(form: FormData) {
     setProblem(undefined)
     const named = String(form.get('title')).trim()
-    if (!named) return refuse('A score needs a title. Type one.', title.current)
+    if (!named) return refuse('A score needs a title.', title.current)
     const count = Number(form.get('measures'))
     if (!Number.isInteger(count) || count < 1) {
-      return refuse(
-        'A score has one measure or more. Type a whole number.',
-        measures.current,
-      )
+      return refuse('Measures: a whole number, 1 or more.', measures.current)
     }
     const [beats, beatType] = String(form.get('time')).split('/').map(Number)
     const score = newScore({
