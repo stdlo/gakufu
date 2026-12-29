@@ -3698,8 +3698,11 @@ function forget(page: Page, id: string): Promise<void> {
       new Promise<void>((resolve, reject) => {
         const request = indexedDB.open('gakufu')
         request.onsuccess = () => {
-          const transaction = request.result.transaction('scores', 'readwrite')
-          transaction.objectStore('scores').delete(wanted)
+          const stores = ['scores', 'listed']
+          const transaction = request.result.transaction(stores, 'readwrite')
+          for (const name of stores) {
+            transaction.objectStore(name).delete(wanted)
+          }
           transaction.oncomplete = () => resolve()
           transaction.onabort = () => reject(transaction.error)
         }

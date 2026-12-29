@@ -258,16 +258,15 @@ export async function storeScore(score: Score): Promise<void> {
 export async function storeLacking(score: Score): Promise<void> {
   const database = await open()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction('scores', 'readwrite')
-    const store = transaction.objectStore('scores')
-    const read: IDBRequest<Stored | undefined> = store.get(score.id)
+    const { transaction, scores, put } = writing(database)
+    const read: IDBRequest<Stored | undefined> = scores.get(score.id)
     read.onsuccess = () => {
       if (!read.result) {
-        store.add(storedNow(score))
+        put(storedNow(score))
         return
       }
       const { deleted, ...stored } = read.result
-      if (deleted !== undefined) store.put(stored)
+      if (deleted !== undefined) put(stored)
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
