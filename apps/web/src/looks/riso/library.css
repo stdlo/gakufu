@@ -88,7 +88,6 @@
   [data-look='riso'] .sticker {
     --sticker-most: 164px;
     background: var(--riso-first);
-    rotate: -9deg;
   }
 
   [data-look='riso'] .sticker::before {
@@ -99,13 +98,14 @@
     border-radius: 50%;
     background: var(--riso-second);
     mix-blend-mode: multiply;
-    translate: -26% 58%;
+    translate: 4% 62%;
   }
 
   [data-look='riso'] .sticker button {
     align-content: start;
     font-weight: 800;
     text-transform: uppercase;
+    rotate: -9deg;
   }
 
   [data-look='riso'] .sticker button::before {
