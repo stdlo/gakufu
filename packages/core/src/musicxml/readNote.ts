@@ -29,6 +29,7 @@ import {
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
+import { readLegato } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
@@ -76,6 +77,8 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
     moveTo(reader, reader.position + ticks)
   }
   const raw = placeNote(reader, note, ticks, durations)
+  // A tablature staff's slurs are those of the staff above it said again.
+  if (isOnTablature(reader, note)) return
   // The small notes before a chord are read ahead of its first note.
   const grace = isInChord ? undefined : takeGrace(reader, voiceOf(note))
   const isSlurred = trackSlurs(reader, note, raw, grace?.slurStarts)
@@ -246,6 +249,10 @@ function readTuplet(note: XmlElement): Tuplet | undefined {
   return { actual, normal }
 }
 
+function isOnTablature({ part }: MeasureReader, note: XmlElement): boolean {
+  return part.tabStaffNumbers.includes(childNumber(note, 'staff') ?? 1)
+}
+
 // Adds a note or rest to its staff: a new event, or one more note of the
 // chord it belongs to. Returns the event it is in, or undefined when it
 // was dropped.
@@ -260,9 +267,7 @@ function placeNote(
   const staff = staffIndex(reader.part, staffNumber)
   const events = staff === undefined ? undefined : reader.raw.staves[staff]
   if (!events) {
-    if (reader.part.tabStaffNumbers.includes(staffNumber ?? 1)) {
-      readFrettedNote(reader, element)
-    }
+    if (isOnTablature(reader, element)) readFrettedNote(reader, element)
     return undefined
   }
   if (hasChild(element, 'cue')) {
@@ -458,10 +463,15 @@ function readNotations(
     if (element.attributes['type'] === 'stop') return
     reporter.dropped(elementName(element.name), reader.index)
   }
+  const pitch = readSoundingPitch(reader, note)
+  const played = pitch && raw.event.notes.find((one) => isSameNote(one, pitch))
   for (const notation of childrenNamed(note, 'notations').flatMap(
     (notations) => notations.children,
   )) {
     if (READ_ELSEWHERE.includes(notation.name)) continue
+    // MuseScore has a hammer-on or a pull-off here, on the whole chord.
+    const onNote = notation.name === 'slide' ? played : undefined
+    if (played && readLegato(reader, notation, raw, onNote)) continue
     if (notation.name === 'articulations') {
       for (const mark of notation.children) {
         const articulations = ARTICULATIONS[mark.name]
@@ -484,6 +494,7 @@ function readNotations(
     } else if (notation.name === 'technical') {
       notation.children
         .filter((mark) => !READ_WITH_THE_NOTE.includes(mark.name))
+        .filter((mark) => !readLegato(reader, mark, raw, played))
         .forEach(drop)
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)

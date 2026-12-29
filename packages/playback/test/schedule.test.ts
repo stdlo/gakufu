@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { performScore, odeToJoy, type PerformedNote } from '@gakufu/core'
 import {
+  bentAt,
+  bentBy,
   notesStarting,
   notesUnderWay,
   positionAt,
@@ -70,4 +72,28 @@ test('playing from inside a pedal picks up the notes it still holds', () => {
   assert.deepEqual(heard(notesUnderWay(pedalled, 1.5)), [[60, 0]])
   assert.deepEqual(notesUnderWay({ ...ode, notes: [note] }, 1.5), [])
   assert.deepEqual(notesUnderWay(pedalled, 2), [])
+})
+
+test('a pitch goes in a straight line through each of its moves, and at once where a move takes no time', () => {
+  const note: PerformedNote = {
+    start: 1,
+    length: 3,
+    midi: 60,
+    instrument: 'guitar',
+    source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
+    moves: [
+      { from: 2, to: 2, midi: 62 },
+      { from: 3, to: 3.5, midi: 65 },
+    ],
+  }
+  // Half speed: a second of the performance is two on the clock.
+  const bends = bentBy(note, { position: 0, time: 10, tempoScale: 0.5 })
+  assert.deepEqual(bends, [
+    { from: 14, to: 14, by: 2 },
+    { from: 16, to: 17, by: 5 },
+  ])
+  assert.deepEqual(
+    [12, 13.9, 14, 16, 16.5, 17, 20].map((time) => bentAt(bends, time)),
+    [0, 0, 2, 2, 3.5, 5, 5],
+  )
 })

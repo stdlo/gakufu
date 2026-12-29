@@ -5,6 +5,7 @@ import { justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
 import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
+import { leadingOut } from './tabMarks.ts'
 import {
   heldLines,
   planSystem,
@@ -175,7 +176,13 @@ function withPlan(
     height: plan.height * look.scale,
     number,
     plannedFrom,
-    inputs: [number, heldLinesKey(plan.held), look.octaveMarks, ...plannedFrom],
+    inputs: [
+      number,
+      heldLinesKey(plan.held),
+      leadingOut(measures.score, first + count),
+      look.octaveMarks,
+      ...plannedFrom,
+    ],
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
     near: old?.near,

@@ -5,6 +5,7 @@ import {
 } from '@gakufu/core'
 import { audioOutput, turnOn, type Output } from './output.ts'
 import {
+  bentBy,
   notesStarting,
   notesUnderWay,
   positionAt,
@@ -150,6 +151,7 @@ export class Player {
     for (const { voice } of waiting) voice.cancel()
     for (const { note, voice } of started) {
       voice.releaseAt(timeAt(run.anchor, soundingEnd(note)))
+      if (note.moves) voice.bend(bentBy(note, run.anchor))
     }
     run.voices = started
     run.scheduledTo = position
@@ -207,18 +209,19 @@ function sound(run: Run, note: PerformedNote): void {
 }
 
 function started(
-  { output, mix }: Run,
+  { output, mix, anchor }: Run,
   note: PerformedNote,
   start: number,
   end: number,
 ): Voice {
-  const { instrument, sound: chosen = instrument, midi, slur } = note
+  const { instrument, sound: chosen = instrument, midi, slur, moves } = note
   const played = {
     midi,
     start,
     end,
     level: levelOf(note),
     ...(slur ? { slur } : {}),
+    ...(moves ? { bends: bentBy(note, anchor) } : {}),
   }
   if (!isImported(chosen)) {
     return startVoice(output.context, mix, { ...played, sound: chosen })

@@ -34,13 +34,16 @@ import {
   swellsOf,
   type PedalSpan,
 } from './playedSpans.ts'
+import { neckOf, type Neck } from './legato.ts'
 import { graceOffsets } from './playedGrace.ts'
 import {
   betweenEvents,
   figured,
   isFigured,
+  ringsPlainly,
   type Figuring,
 } from './performedFigures.ts'
+import { onStrings, type PitchMove, type Strung } from './playedString.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -79,6 +82,10 @@ export type PerformedNote = {
   velocity?: number
   // Seconds it sounds for when the pedal holds it past its own length.
   sounds?: number
+  // How its pitch goes on to others while it sounds, in their order, as a
+  // guitar's string does under a finger that hammers on, pulls off, or
+  // slides. The length is that of all of them.
+  moves?: PitchMove[]
 }
 
 // One playing of a measure. A repeated measure has one for each pass.
@@ -367,13 +374,16 @@ function graceNotes(
 // A part's notes in the order they are written, each with those tied to it
 // joined into it, the small notes before a note ahead of it, and in place
 // of a note with an ornament, a tremolo, or a glissando, or of a spread
-// chord, the notes that makes of it.
+// chord, the notes that makes of it. With a guitar's neck, the notes a finger
+// goes on to along a string are joined too.
 function joinTied(
   events: Played[],
   instrument: Instrument,
+  neck: Neck | undefined,
   figuring: Figuring,
 ): PerformedNote[] {
-  const performed: PerformedNote[] = []
+  const small: PerformedNote[] = []
+  const strung = new Map<PerformedNote, Strung>()
   // The notes whose event has a figure, each with its place in its chord.
   const figures = new Map<PerformedNote, { played: Played; place: number }>()
   const slurs = slursOver(events)
@@ -382,7 +392,7 @@ function joinTied(
     const { event, source, end } = played
     const slur = slurs.get(played)
     const grace = graceTimes(played)
-    if (grace) performed.push(...graceNotes(played, grace, instrument))
+    if (grace) small.push(...graceNotes(played, grace, instrument))
     const start = grace?.note ?? played.start
     const hasFigure = isFigured(played, figuring)
     for (const [place, written] of event.notes.entries()) {
@@ -414,21 +424,33 @@ function joinTied(
           }
         }
         tied = tied.filter((other) => other !== tie)
+        const joined = strung.get(note)
+        if (joined)
+          strung.set(note, { ...joined, last: played, lastPlace: place })
       } else {
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
-        performed.push(note)
+        const at = { first: played, firstPlace: place }
+        strung.set(note, { note, ...at, last: played, lastPlace: place })
         if (hasFigure) figures.set(note, { played, place })
       }
       if (written.tieToNext) tied.push({ note, from: played })
     }
     tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
-  return performed.flatMap((note) => {
-    const figure = figures.get(note)
-    if (!figure) return [note]
-    return figured(note, figure.place, figure.played, figuring)
-  })
+  const performed = neck
+    ? onStrings([...strung.values()], figuring.next, neck, (played) =>
+        ringsPlainly(played, figuring),
+      )
+    : [...strung.keys()]
+  return [
+    ...small,
+    ...performed.flatMap((note) => {
+      const figure = figures.get(note)
+      if (!figure) return [note]
+      return figured(note, figure.place, figure.played, figuring)
+    }),
+  ]
 }
 
 function performPart(
@@ -440,7 +462,7 @@ function performPart(
   const part = partAt(score, index)
   const events = playedEvents(part, index, measures)
   const turns = turnsOf(measures)
-  const notes = joinTied(events, part.instrument, {
+  const notes = joinTied(events, part.instrument, neckOf(part), {
     keyAt: (measure) => measureMetaAt(score, measure).key,
     tempoScale,
     events,

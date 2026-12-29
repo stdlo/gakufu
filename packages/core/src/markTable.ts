@@ -27,6 +27,7 @@ import {
   fingersOf,
   GLISSANDOS,
   HAIRPINS,
+  LEGATOS,
   MOST_GRACE_NOTES,
   ORNAMENTS,
   PLUCKING_FINGERS,
@@ -244,6 +245,14 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   pluckSide: {
     fits: (value, note) => note.pluck !== undefined && isOneOf(value, SIDES),
     piece: 'first',
+    ofItsInstrument: true,
+  },
+  // What leads to the next note of the string leaves from where this one
+  // ends.
+  legato: {
+    fits: (value) => isOneOf(value, LEGATOS),
+    piece: 'last',
+    only: 'guitar',
     ofItsInstrument: true,
   },
 }

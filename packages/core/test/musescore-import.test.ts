@@ -420,3 +420,44 @@ test('staff text is words over its note, expression is words under it, and a reh
   assert.equal(score.measures[0]?.rehearsal, 'A')
   assert.deepEqual(lines(report), [])
 })
+
+test('a guitar’s hammer-on and pull-off over a group of notes, and its slide under a slur, are read', () => {
+  const spanner = (type: string, side: 'next' | 'prev', fractions: string) =>
+    `<Spanner type="${type}">${side === 'next' ? `<${type}/>` : ''}
+      <${side}><location><fractions>${fractions}</fractions></location></${side}>
+    </Spanner>`
+  const note = (pitch: number, tpc: number, onChord = '', onNote = '') =>
+    `<Chord><durationType>quarter</durationType>${onChord}
+      <Note><pitch>${pitch}</pitch><tpc>${tpc}</tpc>${onNote}</Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Guitar</trackName>
+          <Instrument id="guitar-steel"><instrumentId>pluck.guitar.acoustic</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>
+          ${note(60, 14, spanner('HammerOnPullOff', 'next', '1/2'))}
+          ${note(62, 16)}
+          ${note(60, 14, spanner('HammerOnPullOff', 'prev', '-1/2'))}
+          ${note(62, 16)}
+        </voice></Measure><Measure><voice>
+          ${note(60, 14, spanner('Slur', 'next', '1/4'), spanner('Glissando', 'next', '1/4'))}
+          ${note(62, 16, spanner('Slur', 'prev', '-1/4'), spanner('Glissando', 'prev', '-1/4'))}
+          ${note(60, 14, '', spanner('Glissando', 'next', '1/4'))}
+          ${note(62, 16, '', spanner('Glissando', 'prev', '-1/4'))}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  assert.deepEqual(
+    [0, 1].map((measure) =>
+      score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events.map(
+        ({ notes, glissando }) => notes[0]?.legato ?? glissando ?? '',
+      ),
+    ),
+    [
+      ['hammerOn', 'pullOff', '', ''],
+      ['slide', '', 'straight', ''],
+    ],
+  )
+  assert.deepEqual(lines(report), [])
+})

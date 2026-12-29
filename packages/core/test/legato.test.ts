@@ -1,0 +1,306 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  alterNotes,
+  deleteEvents,
+  eventAt,
+  exportMidi,
+  exportMusicXml,
+  importMidi,
+  importMusicXml,
+  legatoSlurs,
+  legatoTarget,
+  newScore,
+  performScore,
+  scoreFromFile,
+  ScoreFileError,
+  scoreToFile,
+  setGraceNotes,
+  setInstrument,
+  setLegato,
+  setNotes,
+  settleLegatos,
+  setTremolo,
+  soundedNotes,
+  toggleSlur,
+  transposeEvents,
+  transposeScoreBy,
+  voiceAt,
+  writeEvents,
+  type DurationBase,
+  type Event,
+  type EventRef,
+  type Legato,
+  type Note,
+  type Score,
+} from '../src/index.ts'
+
+const START = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+const at = (event: number, measure = 0): EventRef => ({
+  part: 0,
+  staff: 0,
+  measure,
+  voice: 0,
+  event,
+})
+
+const E4: Note = { step: 'E', alter: 0, octave: 4 }
+const C4: Note = { step: 'C', alter: 0, octave: 4 }
+const D4: Note = { step: 'D', alter: 0, octave: 4 }
+const G4: Note = { step: 'G', alter: 0, octave: 4 }
+const REST: Note[] = []
+
+function events(base: DurationBase, ...chords: Note[][]): Event[] {
+  return chords.map((notes) => ({ duration: { base, dots: 0 }, notes }))
+}
+
+// A guitar part of two measures in 4/4 that starts with these events.
+function guitar(...written: Event[]): Score {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  return writeEvents(empty, START, written).score
+}
+
+// The notes of the first measure, each as its string and fret and how it
+// leads on: '3/5 hammerOn'.
+function frets(score: Score, measure = 0): string[] {
+  return voiceAt(score, at(0, measure)).events.map(({ notes }) =>
+    notes
+      .map(({ string, fret, legato }) =>
+        [`${string ?? '?'}/${fret ?? '?'}`, legato ?? ''].join(' ').trim(),
+      )
+      .join('+'),
+  )
+}
+
+const HAMMERED = setLegato(
+  setLegato(
+    guitar(...events('quarter', [C4], [D4], [C4], [G4])),
+    at(0),
+    0,
+    'hammerOn',
+  ),
+  at(1),
+  0,
+  'pullOff',
+)
+
+test('a hammer-on and a pull-off put their notes on one string, and a note that is on another string is not reached', () => {
+  assert.deepEqual(frets(HAMMERED), [
+    '2/1 hammerOn',
+    '2/3 pullOff',
+    '2/1',
+    '?/?',
+  ])
+  // C, open E: the string that has both is the second.
+  const toOpen = guitar(...events('quarter', [C4], [E4]))
+  assert.deepEqual(frets(setLegato(toOpen, at(0), 0, 'hammerOn')).slice(0, 2), [
+    '2/1 hammerOn',
+    '2/5',
+  ])
+  const onFirst = guitar(
+    ...events('quarter', [C4], [{ ...E4, string: 1, fret: 0 }]),
+  )
+  const place = { ...C4, string: 2, fret: 1 }
+  const apart = setNotes(onFirst, at(0), [place])
+  assert.equal(legatoTarget(apart, at(0), 0, 'hammerOn'), undefined)
+  assert.throws(() => setLegato(apart, at(0), 0, 'hammerOn'), RangeError)
+})
+
+test('a finger is hammered on upwards and pulled off downwards, slides between two pressed frets, and goes to no rest', () => {
+  const score = guitar(...events('quarter', [D4], [C4], REST, [E4]))
+  const can = (event: number, legato: Legato) =>
+    legatoTarget(score, at(event), 0, legato) !== undefined
+  assert.deepEqual(
+    [can(0, 'hammerOn'), can(0, 'pullOff'), can(0, 'slide')],
+    [false, true, true],
+  )
+  assert.equal(can(1, 'hammerOn'), false)
+  // An open E pulled off to is the lowest a string has.
+  const low = guitar(
+    ...events(
+      'quarter',
+      [{ step: 'F', alter: 0, octave: 2 }],
+      [{ step: 'E', alter: 0, octave: 2 }],
+    ),
+  )
+  assert.equal(legatoTarget(low, at(0), 0, 'pullOff')?.string, 6)
+  assert.equal(legatoTarget(low, at(0), 0, 'slide'), undefined)
+})
+
+test('notes that lead from one to the next stay on their string as they are transposed, and go to one that has them all where it has not', () => {
+  const up = transposeEvents(HAMMERED, [at(0), at(1), at(2)], {
+    steps: 1,
+    semitones: 2,
+  })
+  assert.deepEqual(frets(up).slice(0, 3), [
+    '2/3 hammerOn',
+    '2/5 pullOff',
+    '2/3',
+  ])
+  const down = transposeScoreBy(HAMMERED, -5)
+  assert.deepEqual(frets(down).slice(0, 3), [
+    '3/0 hammerOn',
+    '3/2 pullOff',
+    '3/0',
+  ])
+  assert.deepEqual(settleLegatos(down).lost, [])
+})
+
+test('one of two joined notes moved past the other leads there no more, and which went is told', () => {
+  const past = settleLegatos(alterNotes(HAMMERED, [at(1)], -3))
+  assert.deepEqual(frets(past.score).slice(0, 3), ['2/1', '2/0', '2/1'])
+  assert.deepEqual(past.lost, [
+    { ref: at(0), legato: 'hammerOn' },
+    { ref: at(1), legato: 'pullOff' },
+  ])
+  const gone = settleLegatos(deleteEvents(HAMMERED, [at(1)]))
+  assert.equal(eventAt(gone.score, at(0)).notes[0]?.legato, undefined)
+  assert.deepEqual(gone.lost, [{ ref: at(0), legato: 'hammerOn' }])
+  const moved = setNotes(HAMMERED, at(1), [{ ...D4, string: 3, fret: 7 }])
+  assert.equal(settleLegatos(moved).lost.length, 1)
+  assert.equal(settleLegatos(HAMMERED).score, HAMMERED)
+})
+
+test('a note cut by the barline leads on from its last piece', () => {
+  const place = { string: 2, fret: 1 }
+  const { score } = writeEvents(guitar(), { ...START, tick: 20160 }, [
+    ...events('half', [{ ...C4, ...place, legato: 'slide' }]),
+    ...events('quarter', [{ ...D4, string: 2, fret: 3 }]),
+  ])
+  assert.equal(frets(score).at(-1), '2/1')
+  assert.deepEqual(frets(score, 1).slice(0, 2), ['2/1 slide', '2/3'])
+})
+
+test('hammer-ons, pull-offs, and slides are kept in a file, on a guitar part alone', () => {
+  assert.deepEqual(scoreFromFile(scoreToFile(HAMMERED), 'test'), HAMMERED)
+  const other = scoreToFile(HAMMERED).replace('"hammerOn"', '"tapped"')
+  assert.throws(() => scoreFromFile(other, 'test'), ScoreFileError)
+  const onPiano = setInstrument(HAMMERED, 0, 'piano')
+  assert.ok(typeof onPiano !== 'string')
+  assert.equal(eventAt(onPiano, at(0)).notes[0]?.legato, undefined)
+})
+
+// Each performed note as its pitch, start, and length, with the moves of its
+// pitch as the pitch and when each starts and ends.
+function sounded(score: Score) {
+  const round = (seconds: number) => Math.round(seconds * 1000) / 1000
+  return performScore(score).notes.map(({ midi, start, length, moves }) => [
+    midi,
+    round(start),
+    round(length),
+    (moves ?? []).map((move) => [move.midi, round(move.from), round(move.to)]),
+  ])
+}
+
+test('a hammered and a pulled note are not struck again: one note goes on through all three pitches', () => {
+  assert.deepEqual(sounded(HAMMERED), [
+    [
+      60,
+      0,
+      1.5,
+      [
+        [62, 0.5, 0.5],
+        [60, 1, 1],
+      ],
+    ],
+    [67, 1.5, 0.5, []],
+  ])
+  assert.deepEqual(
+    performScore(HAMMERED)
+      .notes.flatMap(soundedNotes)
+      .map(({ midi, start, end, source }) => [midi, start, end, source.event]),
+    [
+      [60, 0, 0.5, 0],
+      [62, 0.5, 1, 1],
+      [60, 1, 1.5, 2],
+      [67, 1.5, 2, 3],
+    ],
+  )
+})
+
+test('a slide holds its note for two thirds of its length and goes on without a new stroke, tied pieces and all', () => {
+  const tied = guitar(
+    ...events('quarter', [{ ...C4, tieToNext: true }], [C4], [D4], [G4]),
+  )
+  const score = setLegato(tied, at(1), 0, 'slide')
+  assert.deepEqual(sounded(score).slice(0, 1), [[60, 0, 1.5, [[62, 0.667, 1]]]])
+})
+
+test('a note with a tremolo, and one with grace notes before it, are struck though a finger leads to them', () => {
+  const shaken = setTremolo(HAMMERED, [at(1)], 1)
+  assert.deepEqual(
+    performScore(shaken).notes.map(({ midi }) => midi),
+    [60, 62, 62, 60, 67],
+  )
+  const graced = setGraceNotes(HAMMERED, at(1), {
+    pitches: [E4],
+    slashed: true,
+  })
+  assert.deepEqual(
+    performScore(graced).notes.map(({ midi }) => midi),
+    [60, 64, 62, 67],
+  )
+})
+
+test('a MIDI file has a note of its own for each note a finger goes on to', () => {
+  const bytes = exportMidi(HAMMERED)
+  const { score } = importMidi(bytes, 'test')
+  assert.deepEqual(
+    voiceAt(score, at(0)).events.map(({ notes }) => notes[0]?.step),
+    ['C', 'D', 'C', 'G'],
+  )
+})
+
+test('a group of joined notes has one slur, and none where a written slur is over all of it', () => {
+  const slursOf = (score: Score) =>
+    legatoSlurs(voiceAt(score, at(0)).events).map(({ from, to }) => [from, to])
+  assert.deepEqual(slursOf(HAMMERED), [[0, 2]])
+  assert.deepEqual(slursOf(toggleSlur(HAMMERED, at(0), at(3))), [])
+  assert.deepEqual(slursOf(toggleSlur(HAMMERED, at(0), at(1))), [[0, 2]])
+})
+
+function shown(score: Score): Score {
+  return {
+    ...score,
+    parts: score.parts.map((part) => ({ ...part, showTab: true })),
+  }
+}
+
+test('hammer-ons, pull-offs, and slides survive export and import, over a barline too, with the slurs that are theirs told from the music’s own', () => {
+  const plain = guitar(
+    ...events('quarter', [C4], [D4], [C4], [D4], [E4], [D4], [G4], [G4]),
+  )
+  const joined = [
+    [at(0), 'hammerOn'],
+    [at(1), 'pullOff'],
+    [at(3), 'slide'],
+    [at(0, 1), 'pullOff'],
+  ] as const
+  const score = toggleSlur(
+    joined.reduce(
+      (marked, [ref, legato]) => setLegato(marked, ref, 0, legato),
+      plain,
+    ),
+    at(3),
+    at(2, 1),
+  )
+  for (const written of [score, shown(score)]) {
+    const xml = exportMusicXml(written)
+    const again = importMusicXml(xml, 'test')
+    assert.deepEqual(again.report.items, [])
+    assert.deepEqual(again.score.parts[0]?.staves, written.parts[0]?.staves)
+  }
+  const xml = exportMusicXml(score)
+  assert.match(
+    xml,
+    /<string>2<\/string>\s*<fret>1<\/fret>\s*<hammer-on number="2" type="start">H<\/hammer-on>/,
+  )
+  assert.equal(xml.match(/<slur [^>]*type="start"/g)?.length, 2)
+})

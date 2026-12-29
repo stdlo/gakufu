@@ -312,9 +312,9 @@ function writeMarks(
     element('notations', {}, [
       ...(fermata ? [writeFermata(place, fermata)] : []),
       ...(trill ? [writeTrillLine(trill)] : []),
-      ...childrenNamed(chord, 'Spanner')
-        .filter((spanner) => spanner.attributes['type'] === 'Slur')
-        .map((spanner) => writeSlur(place, placed, spanner)),
+      ...childrenNamed(chord, 'Spanner').flatMap((spanner) =>
+        writeSlur(place, placed, spanner),
+      ),
       ...childrenNamed(chord, 'Articulation').flatMap((mark) =>
         writeArticulation(place, mark),
       ),
@@ -430,10 +430,11 @@ function writeArticulation(
 }
 
 // The start of a glissando from a note. MuseScore's wavy line is its
-// subtype 1, and the note after is where the model ends every one.
+// subtype 1, and the note after is where the model ends every one. A
+// straight one is a guitarist's slide too, as MuseScore exports it.
 function writeGlissando(spanner: XmlElement): XmlElement {
   const isWavy = childText(child(spanner, 'Glissando'), 'subtype') === '1'
-  return element('glissando', {
+  return element(isWavy ? 'glissando' : 'slide', {
     type: 'start',
     'line-type': isWavy ? 'wavy' : 'solid',
   })
@@ -443,7 +444,8 @@ function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
   return parent.children.flatMap((mark) => {
     if (mark.name === 'Spanner') {
       const type = mark.attributes['type'] ?? ''
-      if (type === 'Slur' || type === 'Tie' || !child(mark, 'next')) return []
+      const isElsewhere = Object.hasOwn(SLURS, type) || type === 'Tie'
+      if (isElsewhere || !child(mark, 'next')) return []
       if (type === 'Glissando') return [writeGlissando(mark)]
       return droppedMark(place, type)
     }
@@ -469,13 +471,23 @@ function droppedMark(
   return []
 }
 
+// The spanners that MuseScore draws as a slur. One over a group of a guitar's
+// hammer-ons and pull-offs says neither of the two: which each is follows from
+// whether the next note is higher.
+const SLURS: Record<string, string> = {
+  Slur: 'slur',
+  HammerOnPullOff: 'hammer-on',
+}
+
 // MuseScore writes at each end of a slur where the other end is. The number
 // that pairs them in MusicXML is made of both places.
 function writeSlur(
   { staff, voice, measure }: ChordPlace,
   { tick, grace }: Placed,
   spanner: XmlElement,
-): XmlElement {
+): XmlElement[] {
+  const name = SLURS[spanner.attributes['type'] ?? '']
+  if (!name) return []
   const isStart = child(spanner, 'next') !== undefined
   const side = isStart ? 'next' : 'prev'
   const location = child(child(spanner, side), 'location')
@@ -487,10 +499,12 @@ function writeSlur(
     voice + (childNumber(location, 'voices') ?? 0),
     childNumber(location, 'grace'),
   )
-  return element('slur', {
-    type: isStart ? 'start' : 'stop',
-    number: isStart ? `${here} ${there}` : `${there} ${here}`,
-  })
+  return [
+    element(name, {
+      type: isStart ? 'start' : 'stop',
+      number: isStart ? `${here} ${there}` : `${there} ${here}`,
+    }),
+  ]
 }
 
 function placeName(

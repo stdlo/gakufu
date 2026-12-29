@@ -183,6 +183,27 @@ async function renderHeld(sound: Sound, midi: number, seconds: number) {
   return heardOf(samples, midi, seconds)
 }
 
+// Renders one note of a sound for two seconds, whose pitch goes up by so many
+// half steps between a second and a second and a tenth in. Gives which half
+// step the sound has most of before and after, and how loud it is there.
+async function renderBent(sound: Sound, midi: number, by: number) {
+  const context = new OfflineAudioContext(1, 3 * 44100, 44100)
+  await fetched(sound, context)
+  const bends = [{ from: 1.1, to: 1.2, by }]
+  const note = { sound, midi, start: 0.1, end: 2.1, bends }
+  startVoice(context, context.destination, note)
+  const samples = (await context.startRendering()).getChannelData(0)
+  return [0.6, 1.3].map((from) => {
+    const part = samples.subarray(from * 44100, (from + 0.4) * 44100)
+    const pitches = Array.from({ length: by + 3 }, (_, index) => ({
+      pitch: midi - 1 + index,
+      amount: amountOf(part, midi - 1 + index),
+    }))
+    const [most] = pitches.toSorted((a, b) => b.amount - a.amount)
+    return { pitch: most?.pitch, loudness: loudnessOf(part) }
+  })
+}
+
 const TONES = {
   'tones.sf2': new URL(
     '../../../soundfont/test/fixtures/tones.sf2',
@@ -286,6 +307,7 @@ const page = {
   render,
   renderRun,
   renderHeld,
+  renderBent,
   renderImported,
   refusalOf,
   readyAfter,

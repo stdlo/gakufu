@@ -6,6 +6,7 @@ export * from './fill.ts'
 export * from './write.ts'
 export * from './repair.ts'
 export * from './betweenNotes.ts'
+export * from './legato.ts'
 export * from './navigate.ts'
 export * from './edit.ts'
 export * from './marks.ts'
@@ -36,6 +37,11 @@ export * from './pace.ts'
 export * from './loudness.ts'
 export * from './playedSpans.ts'
 export * from './performance.ts'
+export {
+  soundedNotes,
+  type SoundedNote,
+  type PitchMove,
+} from './playedString.ts'
 export * from './file.ts'
 export * from './olderScores.ts'
 export { LONGEST_TEXT, MOST_VERSES } from './fileValues.ts'

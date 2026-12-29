@@ -14,6 +14,7 @@ import {
   ticksPlayed,
   type PerformedMeasure,
 } from '../performance.ts'
+import { soundedNotes } from '../playedString.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { barAt, timeLasting } from './bars.ts'
 import { onOneKeyboard } from './keyboard.ts'
@@ -226,14 +227,21 @@ export function exportMidi(score: Score): Uint8Array<ArrayBuffer> {
     partTrack(
       part,
       index,
-      (byPart.get(index) ?? []).map(
-        ({ start, length, midi, velocity = DEFAULT_VELOCITY }) => ({
+      (byPart.get(index) ?? []).flatMap((note) => {
+        const { velocity = DEFAULT_VELOCITY } = note
+        const struck = Math.min(
+          MOST_VELOCITY,
+          Math.max(1, Math.round(velocity)),
+        )
+        // A MIDI file has no string that goes on ringing, so each note a
+        // finger goes on to is a note of its own.
+        return soundedNotes(note).map(({ start, end, midi }) => ({
           start: tickAt(bars, start),
-          end: tickAt(bars, start + length),
+          end: tickAt(bars, end),
           midi,
-          velocity: Math.min(MOST_VELOCITY, Math.max(1, Math.round(velocity))),
-        }),
-      ),
+          velocity: struck,
+        }))
+      }),
       pedals
         .filter((pedal) => pedal.part === index)
         .map(({ down, up }) => ({

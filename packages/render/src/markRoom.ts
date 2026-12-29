@@ -9,6 +9,7 @@ import {
   durationTicks,
   fermataSide,
   fingerSide,
+  legatoSlurs,
   MAX_VOICES,
   midiNumber,
   pluckSide,
@@ -199,8 +200,8 @@ function reachOf(placed: Placed, side: Side): number {
   )
 }
 
-// The slurs of a voice across a system, each as the notes it runs over.
-// One that comes from the system before starts with the system.
+// The slurs of a voice across a system, each as the notes it runs over, those
+// over a guitar's hammer-ons, pull-offs, and slides among them. One that comes from the system before starts with the system.
 function slurSpans(events: Placed[]): Placed[][] {
   const spans: Placed[][] = []
   let from: number | undefined = 0
@@ -212,7 +213,15 @@ function slurSpans(events: Placed[]): Placed[][] {
     if (event.slurStart) from = index
   })
   if (from !== undefined && from > 0) spans.push(events.slice(from))
-  return spans
+  return [...spans, ...legatoSpans(events)]
+}
+
+// The same of the slurs over a guitar's hammer-ons, pull-offs, and slides
+// alone.
+function legatoSpans(events: Placed[]): Placed[][] {
+  return legatoSlurs(events.map(({ event }) => event)).map(({ from, to }) =>
+    events.slice(Math.max(0, from), to + 1),
+  )
 }
 
 // How far a slur may reach on a side over each of its notes, or 0 when it
@@ -377,6 +386,26 @@ export function curvesReach(
           .map((placed) => reachOf(placed, side)),
       ]),
     )
+  return { above: reach('above'), below: reach('below') }
+}
+
+// The room every staff has over and under its notes, whatever stands there.
+const ROOM_BY_NOTES = 2
+
+// How much more room than every staff has the slurs over a guitar's
+// hammer-ons, pull-offs, and slides need over it and under it on one system,
+// in spaces. Those are drawn over every stem that points up, and there is
+// nothing else by their notes that would make the room.
+export function legatosReach(
+  measures: StaffMeasure[],
+  metas: MeasureMeta[],
+  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+): Record<Side, number> {
+  const spans = Array.from({ length: MAX_VOICES }, (_, voice) =>
+    legatoSpans(eventsOf(measures, metas, { ...place, voice }).events),
+  ).flat()
+  const reach = (side: Side) =>
+    Math.max(0, ...spans.map((span) => slurReach(span, side) - ROOM_BY_NOTES))
   return { above: reach('above'), below: reach('below') }
 }
 
