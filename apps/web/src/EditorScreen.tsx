@@ -26,6 +26,7 @@ import { commit, partAtSelection, refuse } from './editor.ts'
 import { select } from './selection.ts'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
+import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
@@ -204,6 +205,8 @@ export function EditorScreen(props: {
       location.hash = '#/'
     },
   }
+
+  useEffect(keepOffKeyboard, [])
 
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])

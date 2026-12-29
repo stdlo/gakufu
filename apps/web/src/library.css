@@ -210,7 +210,8 @@
 .import-pdf dd {
   margin: var(--space-2) 0 var(--space-8);
   padding: var(--space-6) var(--space-12);
-  overflow-x: auto;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
   background: var(--desk);
   border-radius: var(--round);
 }

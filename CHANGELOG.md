@@ -152,3 +152,6 @@
 - A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests. A rest a file hides is not printed there either.
 - A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
 - With Stack on, a note goes into the selected note or chord, whether it was just written or gone back to, where it replaced that note or went after it. The cursor with the plus stands at the chord it goes into.
+- On a phone the bars, the score, and what opens over them each scroll one way only: the editing bar slid up and down inside itself, a swipe on the row of modes slid the tools under it, and a swipe on a heading moved the page behind.
+- A score's menu opened at the foot of a phone's screen comes into sight whole.
+- A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.

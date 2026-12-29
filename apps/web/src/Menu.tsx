@@ -20,7 +20,13 @@ export function Menu(props: {
 
   useEffect(() => {
     if (!open) return
-    box.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
+    // At the foot of the screen, all of the menu comes into sight and not
+    // its first item alone.
+    const menu = box.current?.querySelector('[role=menu]')
+    menu?.scrollIntoView({ block: 'nearest' })
+    menu
+      ?.querySelector<HTMLButtonElement>('[role=menuitem]')
+      ?.focus({ preventScroll: true })
   }, [open])
 
   useLeaving(box, open, close, closeToTrigger)

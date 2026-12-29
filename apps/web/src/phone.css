@@ -43,6 +43,14 @@
     --control: 44px;
   }
 
+  /* The editor is as high as the screen, so the page under it never moves,
+     and nor does the library while something is open over it. A swipe on a
+     popover's heading, which scrolls nothing, would move them. */
+  :root:has(.editor, .popover:popover-open) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   /* Safari on a phone zooms the page into a text box or a choice whose
      letters are under 16 pixels, and leaves it zoomed. */
   input,
@@ -250,6 +258,8 @@
     width: calc(100vw - 12px);
     padding: 0 0 var(--space-4);
     border-left: none;
+    /* All of it is in sight, so a swipe on it doesn't slide the tools. */
+    touch-action: pinch-zoom;
   }
 
   .bar.edit .modes .tool {

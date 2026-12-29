@@ -53,7 +53,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
   padding: var(--space-4) var(--space-16) var(--space-16);
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 
 .popover-body p {
@@ -185,7 +186,8 @@
   margin: var(--space-6) 0 0;
   padding: 0;
   max-height: 50dvh;
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 
 .palette li {

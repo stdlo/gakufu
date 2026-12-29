@@ -40,6 +40,12 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A phone has room for about seven tools, so there the ones the mode offers come first, and the dimmed ones after them. The offered ones have one order in every mode: undo and redo, the lengths and what goes with them, the marks, the voices, then Measure, Line, Transpose, and Play in.
 - A tool has a word or a sign of music on it, and a tooltip with its command's name and key.
 
+## Scrolling
+
+- A box scrolls one way, and only when it holds more than fits: a row of tools sideways, and the score, a panel, and what opens over the page up and down. The page itself never scrolls sideways, and in the editor not at all.
+- At its end a box keeps the swipe (`overscroll-behavior`), so nothing behind it moves, and the page behind what is open over it stays put.
+- On a phone what is all in sight, as the row of modes is, does not slide what is beside it.
+
 ## What opens over the page
 
 - It is a `Popover`, opened by an `Opener`: a heading that is the opener's own word, Close at the right, under its opener and no further left than the page's column, one at a time. One in which work goes on, as a take does in Play in, stays when another opens: Stop, Escape, or closing it ends the work, and keeps what was done. What would be lost by ending it, as a recording that is being written down, only Cancel drops, and it goes on with the popover closed.

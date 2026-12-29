@@ -32,9 +32,12 @@ afterEach(async () => {
 })
 
 // The app on a phone, in pixels as wide as most iPhones unless said.
-async function openApp(width = 390): Promise<{ page: Page; errors: string[] }> {
+async function openApp(
+  width = 390,
+  height = 844,
+): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext({
-    viewport: { width, height: 844 },
+    viewport: { width, height },
     hasTouch: true,
     isMobile: true,
   })
@@ -1077,5 +1080,192 @@ test('Options says which build is running', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')
   await page.getByText('Gakufu, build dev').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// How far each thing that a finger could move has been moved, but for what
+// has not been, and where the bars stand.
+function moved(page: Page) {
+  return page.evaluate(() => {
+    const scrolled = [...document.querySelectorAll('*')]
+      .filter((box) => box.scrollLeft !== 0 || box.scrollTop !== 0)
+      .map((box) => {
+        const name = box === document.documentElement ? 'page' : box.className
+        const ways = [
+          box.scrollLeft !== 0 && 'across',
+          box.scrollTop !== 0 && 'down',
+        ]
+        return `${name} ${ways.filter(Boolean).join(' and ')}`
+      })
+    const bars = [...document.querySelectorAll('.bar, .status')].map(
+      (bar) => bar.getBoundingClientRect().top,
+    )
+    return { scrolled, bars }
+  })
+}
+
+// Draws a finger from the middle of something, and lets the page settle.
+async function swipeOn(
+  page: Page,
+  selector: string,
+  { across = 0, down = 0 }: { across?: number; down?: number },
+): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox()
+  assert.ok(box, selector)
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await swipe(page, { from, to: { x: from.x + across, y: from.y + down } })
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      }),
+  )
+}
+
+const UP = { down: -100 }
+const DOWN = { down: 100 }
+const LEFT = { across: -100 }
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`a swipe moves the tools sideways, the score up, and nothing else, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Notes')
+    const { bars } = await moved(page)
+    const still = { scrolled: [], bars }
+    const undo = '.bar.edit [aria-label="Undo"]'
+    for (const [box, way] of [
+      ...[undo, '.bar.edit .modes', '.bar.top', '.bar.touch', '.status'].map(
+        (bar) => [bar, UP] as const,
+      ),
+      ...['.bar.edit .modes', '.bar.top', '.bar.touch', '.heading'].map(
+        (bar) => [bar, LEFT] as const,
+      ),
+    ]) {
+      await swipeOn(page, box, way)
+      assert.deepEqual(await moved(page), still, `${box}, ${Object.keys(way)}`)
+    }
+    await swipeOn(page, '.heading', UP)
+    assert.deepEqual(await moved(page), { scrolled: ['sheet down'], bars })
+    await swipeOn(page, '.bar.edit [aria-label="Length: half note"]', LEFT)
+    assert.deepEqual(await moved(page), {
+      scrolled: ['bar edit across', 'sheet down'],
+      bars,
+    })
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('what is open over the page scrolls up and down alone, and the page behind it stays put', async () => {
+  const { page, errors } = await openApp(320, 480)
+  await press(page, 'Options')
+  const body = '#options .popover-body'
+  await swipeOn(page, '#options .popover-heading', UP)
+  assert.deepEqual((await moved(page)).scrolled, [])
+  await swipeOn(page, body, LEFT)
+  assert.deepEqual((await moved(page)).scrolled, [])
+  for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
+  assert.deepEqual((await moved(page)).scrolled, ['popover-body down'])
+  for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
+  assert.deepEqual((await moved(page)).scrolled, [])
+  await press(page, 'Close')
+  // The page is longer than the screen, and scrolls again.
+  await swipeOn(page, '.library .rows', UP)
+  assert.deepEqual((await moved(page)).scrolled, ['page down'])
+  assert.deepEqual(errors, [])
+})
+
+for (const [width, height] of [
+  [320, 568],
+  [844, 390],
+] as const) {
+  test(`no box has room to scroll the wrong way on a screen ${width} by ${height}`, async () => {
+    const { page, errors } = await openApp(width, height)
+    // What scrolls sideways, and is not a row of tools, the neck, or lines
+    // that are typed or copied; and a row that scrolls up and down.
+    const wrong = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')]
+          .filter((box) => {
+            const { overflowX, overflowY } = getComputedStyle(box)
+            const isRow = box.matches('.bar, .neck-slide')
+            const slides =
+              overflowX === 'auto' && box.scrollWidth > box.clientWidth
+            const climbs =
+              overflowY !== 'visible' && box.scrollHeight > box.clientHeight
+            return (
+              (slides && !isRow && !box.matches('textarea, dd')) ||
+              (climbs && isRow)
+            )
+          })
+          .map((box) => box.className),
+      )
+    for (const name of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
+      await press(page, name)
+      assert.deepEqual(await wrong(), [], name)
+      await press(page, 'Close')
+    }
+    await openSample(page, 'Study in A minor')
+    assert.deepEqual(await wrong(), [], 'View')
+    await press(page, 'Edit', 'Fingering')
+    const modes = ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures', 'Normal']
+    for (const mode of modes) {
+      await press(page, mode)
+      assert.deepEqual(await wrong(), [], mode)
+    }
+    for (const name of ['Transpose', 'Play in']) {
+      await press(page, name)
+      assert.deepEqual(await wrong(), [], name)
+      await press(page, 'Close')
+    }
+    await press(page, 'Commands')
+    assert.deepEqual(await wrong(), [], 'Commands')
+    assert.deepEqual(errors, [])
+  })
+}
+
+test("a score's menu that opens at the foot of the screen is scrolled into sight whole", async () => {
+  const { page, errors } = await openApp(390, 480)
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
+  await page.getByRole('button', { name: /^More for/ }).last().tap()
+  const box = await page.getByRole('menu').boundingBox()
+  assert.ok(box && box.y >= 0 && box.y + box.height <= 480)
+  assert.deepEqual(errors, [])
+})
+
+test("the keys, the status line, and the box for words stay over a phone's keyboard", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Lyrics')
+  // A keyboard leaves the page its height and makes less of it seen.
+  const keyboard = (height: number, offsetTop: number) =>
+    page.evaluate(
+      (seen) => {
+        const viewport = window.visualViewport
+        if (!viewport) throw new Error('The browser has no visual viewport')
+        for (const [name, value] of Object.entries(seen)) {
+          Object.defineProperty(viewport, name, { value, configurable: true })
+        }
+        viewport.dispatchEvent(new Event('resize'))
+      },
+      { height, offsetTop },
+    )
+  const edgesOf = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox()
+    assert.ok(box)
+    return { top: box.y, bottom: box.y + box.height }
+  }
+  await keyboard(460, 30)
+  assert.equal((await edgesOf('.bar.top')).top, 30)
+  assert.equal((await edgesOf('.status')).bottom, 490)
+  const [words, keys] = [await edgesOf('.text-entry'), await edgesOf('.touch')]
+  assert.ok(words.bottom <= keys.top)
+  await keyboard(844, 0)
+  assert.equal((await edgesOf('.bar.top')).top, 0)
+  assert.equal((await edgesOf('.status')).bottom, 844)
   assert.deepEqual(errors, [])
 })

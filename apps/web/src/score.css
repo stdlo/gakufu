@@ -9,7 +9,8 @@
 .sheet {
   flex: 1;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px) 0;
 }
 
@@ -196,7 +197,8 @@
 /* The original pages a score was read from. */
 .source {
   flex: 0 0 42%;
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   border-right: 1px solid var(--edge);
   background: var(--chrome);
   padding: var(--space-8);
@@ -231,7 +233,8 @@
 /* The fingering panel: the guitar's neck, then chords. */
 .side {
   flex: 0 0 360px;
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--edge);
   background: var(--chrome);
 }
@@ -246,7 +249,8 @@
 
 .neck-slide {
   margin-top: var(--space-8);
-  overflow-x: auto;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
 }
 
 .fretboard {
