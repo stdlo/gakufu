@@ -99,6 +99,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A short first measure in a MusicXML, MuseScore, or MIDI file that does not call it a pickup is read as one, and the import report says so. One whose voices stop at different places is still marked as a mistake.
 - Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
 - Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.
 - In a chord sheet each chord written is one measure, and the last of three on a line is held for a second. The import says how many that adds, and tints them until each is changed or passed.

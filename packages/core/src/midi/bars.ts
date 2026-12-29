@@ -10,11 +10,18 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
+import { reportPickup } from '../pickup.ts'
 import { keyAlter, midiNumber, STEPS } from '../pitch.ts'
 import { measureTicks, TICKS_PER_QUARTER } from '../ticks.ts'
 import { MidiError, type At, type MidiFile } from './read.ts'
 
-export type Bar = { start: number; end: number; time: TimeSignature }
+export type Bar = {
+  start: number
+  end: number
+  time: TimeSignature
+  // It lasts less than its time signature says, on purpose.
+  isPickup?: true
+}
 
 // As many measures as a Gakufu file may hold.
 const MOST_BARS = 10_000
@@ -55,11 +62,17 @@ export function barAt(bars: { start: number }[], moment: number): number {
   return low
 }
 
-// Measures from the start of the file up to a tick. A time signature that
-// changes inside a measure starts a new one there.
+function lasts({ start, end }: Bar): number {
+  return end - start
+}
+
+// Measures from the start of the file up to where its notes end. A time
+// signature that changes inside a measure starts a new one there. MIDI has
+// no pickup: a file has one as a first measure in a shorter time of its own,
+// or cut short by the time signature after it, and it is read as one again.
 export function layBars(
   times: At<TimeSignature>[],
-  end: number,
+  notes: { from: number; to: number },
   reporter: Reporter,
 ): Bar[] {
   const changes = times
@@ -72,7 +85,7 @@ export function layBars(
   let time: TimeSignature = { beats: 4, beatType: 4 }
   let start = 0
   let next = 0
-  while (start < end || bars.length === 0) {
+  while (start < notes.to || bars.length === 0) {
     if (bars.length === MOST_BARS) {
       throw new MidiError('The MIDI file is too long to import.')
     }
@@ -83,7 +96,7 @@ export function layBars(
     const whole = start + measureTicks(time)
     const cut = changes[next]?.tick ?? Infinity
     const short = cut < whole ? timeLasting(cut - start) : undefined
-    if (short) {
+    if (short && !(bars.length === 0 && notes.from < cut)) {
       reporter.changed(
         'Measures a new time signature cuts short, now in a time of their own',
         bars.length,
@@ -92,6 +105,13 @@ export function layBars(
     const bar = { start, end: short ? cut : whole, time: short ?? time }
     bars.push(bar)
     start = bar.end
+  }
+  const [first, second] = bars
+  const hasNotes = first && notes.from < first.end
+  if (second && hasNotes && lasts(first) < lasts(second)) {
+    first.time = second.time
+    first.isPickup = true
+    reportPickup(reporter)
   }
   for (const wrong of times.filter((change) => !isRealTime(change))) {
     reporter.dropped(
@@ -208,10 +228,11 @@ export function barMetas(
   tempos: number[],
   keys: KeySignature[],
 ): MeasureMeta[] {
-  return bars.map(({ time }, index) => {
+  return bars.map(({ time, isPickup }, index) => {
     const meta: MeasureMeta = {
       time: { ...time },
       key: keys[index] ?? { fifths: 0, mode: 'major' },
+      ...(isPickup && { pickup: true }),
     }
     const tempo = tempos[index]
     if (tempo !== undefined && tempo !== tempos[index - 1]) meta.tempo = tempo
