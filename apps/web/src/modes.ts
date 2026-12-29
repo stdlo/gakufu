@@ -1,7 +1,14 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
 import { cursorAt, eventAt } from '@gakufu/core'
-import { NORMAL, single, VIEW, withSelection, type Editor } from './editor.ts'
+import {
+  NORMAL,
+  selectedSpan,
+  single,
+  VIEW,
+  withSelection,
+  type Editor,
+} from './editor.ts'
 import { selectedRange } from './verseText.ts'
 
 // Goes between viewing and editing. The selection stays.
@@ -60,12 +67,13 @@ export function toggleStacking(editor: Editor): Editor {
 }
 
 // Starts typing the words under the selected note, in the first verse. From
-// Measures the notes of the selected measures are selected, with the box at
-// the first of them.
+// several measures all their notes are selected, with the box at the first of
+// them. From one measure, which Measures always has, only its note is.
 export function enterLyrics(editor: Editor): Editor {
   const selecting = withSelection(editor)
-  const range =
-    editor.mode.name === 'measures' ? selectedRange(selecting) : undefined
+  const { first, last } = selectedSpan(selecting)
+  const isOfMeasures = editor.mode.name === 'measures' && first !== last
+  const range = isOfMeasures ? selectedRange(selecting) : undefined
   return {
     ...selecting,
     ...(range && { selection: { anchor: range.to, head: range.from } }),

@@ -1687,7 +1687,7 @@ test('words are moved later from a rest as from the note after it, and where the
   }
 })
 
-test('the words as text are those of the selected measures, from Measures and from Lyrics entered there, with the box at their first note', () => {
+test('the words as text are those of the selected measures, and of several from Lyrics entered there too, with the box at their first note', () => {
   const typed = typeVerseText(
     openVerseText(ode()),
     'a b c d e f g h i j k l m n o p',
@@ -1695,15 +1695,13 @@ test('the words as text are those of the selected measures, from Measures and fr
   const words = toNormal(keepVerseText(typed))
   const first = keyed(select(words, eventOf(1, 2)), 'm')
   const two = keyed(first, 'Shift+ArrowRight')
-  for (const [measures, text] of [
-    [first, 'e f g h'],
-    [two, 'e f g h i j k l'],
-  ] as const) {
-    assert.equal(openText(openVerseText(measures))?.now, text)
-    const inLyrics = enterLyrics(measures)
-    assert.deepEqual(inLyrics.selection?.head, eventOf(1, 0))
-    assert.equal(openText(openVerseText(inLyrics))?.now, text)
-  }
+  assert.equal(openText(openVerseText(first))?.now, 'e f g h')
+  assert.deepEqual(enterLyrics(first).selection, first.selection)
+
+  assert.equal(openText(openVerseText(two))?.now, 'e f g h i j k l')
+  const inLyrics = enterLyrics(two)
+  assert.deepEqual(inLyrics.selection?.head, eventOf(1, 0))
+  assert.equal(openText(openVerseText(inLyrics))?.now, 'e f g h i j k l')
 })
 
 test('a change of the score or the mode from anywhere keeps the words of an open text first, and makes no change with them on other notes', () => {
