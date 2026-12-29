@@ -9,7 +9,8 @@ import type {
   Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
-import { lyricsWithin, MOST_VERSES } from '../file.ts'
+import { lyricsWithin } from '../file.ts'
+import { MOST_VERSES } from '../fileValues.ts'
 import { isSameNote, midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'

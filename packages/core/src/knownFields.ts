@@ -22,6 +22,12 @@ import type {
   Tuplet,
   Voice,
 } from './model.ts'
+import {
+  EVENT_MARKS,
+  NOTE_MARKS,
+  type EventMarkField,
+  type NoteMarkField,
+} from './markTable.ts'
 
 // Every field of a type, each of which has to be named.
 type Fields<T> = Record<keyof Required<T>, true>
@@ -81,22 +87,12 @@ const STAFF_MEASURE: Fields<StaffMeasure> = {
 }
 const CLEF_CHANGE: Fields<ClefChange> = { at: true, clef: true }
 const VOICE: Fields<Voice> = { events: true }
-const EVENT: Fields<Event> = {
+// What an event and a note have besides their marks, which the table of
+// marks names.
+const EVENT: Fields<Omit<Event, EventMarkField>> = {
   duration: true,
   notes: true,
   hidden: true,
-  articulations: true,
-  dynamic: true,
-  chordSymbol: true,
-  lyrics: true,
-  slurStart: true,
-  slurEnd: true,
-  fermata: true,
-  fermataSide: true,
-  hairpinStart: true,
-  hairpinEnd: true,
-  pedalStart: true,
-  pedalEnd: true,
 }
 const DURATION: Fields<Duration> = { base: true, dots: true, tuplet: true }
 const TUPLET: Fields<Tuplet> = { actual: true, normal: true }
@@ -106,34 +102,28 @@ const LYRIC: Fields<Lyric> = {
   hyphenAfter: true,
   heldOver: true,
 }
-const NOTE: Fields<Note> = {
+const NOTE: Fields<Omit<Note, NoteMarkField>> = {
   step: true,
   alter: true,
   octave: true,
-  tieToNext: true,
-  string: true,
-  fret: true,
-  finger: true,
-  fingerSide: true,
-  pluck: true,
-  pluckSide: true,
 }
 
-function dropOthers<T extends object>(value: T, fields: Fields<T>): void {
+function dropOthers(value: object, ...known: object[]): void {
   for (const name of Object.keys(value)) {
-    if (!Object.hasOwn(fields, name)) Reflect.deleteProperty(value, name)
+    if (!known.some((fields) => Object.hasOwn(fields, name))) {
+      Reflect.deleteProperty(value, name)
+    }
   }
 }
-
 function dropFromDuration(duration: Duration): void {
   dropOthers(duration, DURATION)
   if (duration.tuplet) dropOthers(duration.tuplet, TUPLET)
 }
 
 function dropFromEvent(event: Event): void {
-  dropOthers(event, EVENT)
+  dropOthers(event, EVENT, EVENT_MARKS)
   dropFromDuration(event.duration)
-  for (const note of event.notes) dropOthers(note, NOTE)
+  for (const note of event.notes) dropOthers(note, NOTE, NOTE_MARKS)
   for (const lyric of event.lyrics ?? []) dropOthers(lyric, LYRIC)
 }
 

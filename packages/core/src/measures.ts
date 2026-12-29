@@ -1,6 +1,7 @@
 // A new score, and changes to its measures as a whole.
 
 import { produce } from 'immer'
+import { hasWrittenMark } from './markTable.ts'
 import { withMarksOfGone } from './marksLeft.ts'
 import {
   measureMetaAt,
@@ -189,16 +190,7 @@ function isSameKey(a: KeySignature, b: KeySignature): boolean {
 export function isEmpty(measure: StaffMeasure): boolean {
   return measure.voices.every((voice) =>
     voice.events.every(
-      (event) =>
-        event.notes.length === 0 &&
-        !event.chordSymbol &&
-        !event.dynamic &&
-        !event.lyrics &&
-        !event.fermata &&
-        !event.hairpinStart &&
-        !event.hairpinEnd &&
-        !event.pedalStart &&
-        !event.pedalEnd,
+      (event) => event.notes.length === 0 && !hasWrittenMark(event),
     ),
   )
 }

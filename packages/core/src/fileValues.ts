@@ -1,0 +1,80 @@
+// What the values of a file are held to: the checks every part of a score
+// is read with, and the limits, which are far past any real score and keep a
+// file from asking the editor to draw or play something that would hang it.
+
+import { TICKS_PER_QUARTER } from './ticks.ts'
+
+export type Json = Record<string, unknown>
+
+export function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isOneOf<T extends string | number>(
+  value: unknown,
+  choices: readonly T[],
+): value is T {
+  return choices.some((choice) => choice === value)
+}
+
+export function isOptional(
+  value: unknown,
+  type: 'string' | 'number' | 'boolean',
+) {
+  return value === undefined || typeof value === type
+}
+
+// A whole number within limits.
+export function isWithin(
+  value: unknown,
+  least: number,
+  most: number,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= least &&
+    value <= most
+  )
+}
+
+// How many verses a note can have words of.
+export const MOST_VERSES = 20
+
+export const MOST = {
+  measures: 10_000,
+  // An imported orchestral score or a MIDI file of many tracks has more
+  // parts than anyone writes here, and must still save and open.
+  parts: 64,
+  staves: 2,
+  voices: 2,
+  events: 256,
+  notes: 12,
+  // Of the whole score. A piano piece of 333 measures has 4,069.
+  eventsInScore: 200_000,
+  strings: 12,
+  fret: 36,
+  capo: 24,
+  verse: MOST_VERSES,
+  ending: 99,
+  beats: 64,
+  tupletNotes: 64,
+  // The ticks of the longest measure, 64 whole notes.
+  measureTicks: 64 * 4 * TICKS_PER_QUARTER,
+  // A measure has few things to check: its length, its range, a jump.
+  passed: 8,
+}
+
+// The longest texts, in characters. A lyric can be a whole line of a chord
+// sheet. Tempo words have a limit of their own.
+export const LONGEST_TEXT = {
+  title: 1000,
+  composer: 1000,
+  lyric: 1000,
+  chordSymbol: 200,
+  finding: 200,
+}
+
+export function isText(value: unknown, longest: number): value is string {
+  return typeof value === 'string' && value.length <= longest
+}

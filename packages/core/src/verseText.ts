@@ -6,7 +6,7 @@
 // ends a verse; a line break alone is a space.
 
 import { produce, type Draft } from 'immer'
-import { LONGEST_TEXT, MOST_VERSES } from './file.ts'
+import { LONGEST_TEXT, MOST_VERSES } from './fileValues.ts'
 import {
   eventAt,
   type Event,

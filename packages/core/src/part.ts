@@ -3,6 +3,7 @@
 
 import { produce } from 'immer'
 import { clefsIn, mapClefs } from './clefs.ts'
+import { dropMarksOfAnother } from './markTable.ts'
 import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
@@ -67,27 +68,13 @@ export function setInstrument(
     const staff = changed?.staves[part.staves.indexOf(music)]
     if (!changed || !staff) return
     moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
-    for (const note of notesOf(staff)) {
-      // A string and fret are a guitar's, and a new guitar part's are
-      // worked out from its tuning.
-      delete note.string
-      delete note.fret
-      // Fingers are the old instrument's too. A piano's five mean nothing
-      // on a recorder, which has a chart for each note, and a guitar
-      // counts its fretting fingers from the index, not the thumb.
-      delete note.finger
-      delete note.fingerSide
-      delete note.pluck
-      delete note.pluckSide
-    }
-    if (instrument !== 'piano') {
-      // The sustain pedal is the piano's. Hairpins, like dynamics, are any
-      // instrument's and stay.
-      for (const event of eventsOf(staff)) {
-        delete event.pedalStart
-        delete event.pedalEnd
-      }
-    }
+    // A string and fret are a guitar's, and a new guitar part's are worked
+    // out from its tuning. Fingers are the old instrument's too: a piano's
+    // five mean nothing on a recorder, which has a chart for each note, and
+    // a guitar counts its fretting fingers from the index, not the thumb.
+    // The sustain pedal is the piano's. Hairpins, like dynamics, are any
+    // instrument's and stay.
+    for (const event of eventsOf(staff)) dropMarksOfAnother(event, instrument)
     changed.instrument = instrument
     delete changed.tuning
     delete changed.capo

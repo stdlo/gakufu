@@ -2600,6 +2600,29 @@ test('copied notes are pasted with their fingers and fermatas on the same instru
   assert.equal(eventAt(onGuitar.score, first).fermata, true)
 })
 
+test('a guitar’s note pasted on a piano’s staff leaves its string and fret behind', () => {
+  const guitarPart = guitar().score.parts[0]
+  assert.ok(guitarPart)
+  const [staff] = guitarPart.staves
+  assert.ok(staff)
+  const event: Event = {
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 4, string: 2, fret: 1 }],
+  }
+  const measures = staff.measures.map((measure, index) =>
+    index === 0 ? { ...measure, voices: [{ events: [event] }] } : measure,
+  )
+  const frettedPart = { ...guitarPart, staves: [{ ...staff, measures }] }
+  const both = piano().score
+  const fretted = { ...both, parts: [...both.parts, frettedPart] }
+  const first = { ...eventOf(0, 0), part: 1 }
+  const copied = copy(select(keyed(openScore(fretted), 'e'), first))
+  const onPiano = paste(select(copied, eventOf(0, 0)))
+  assert.deepEqual(eventAt(onPiano.score, eventOf(0, 0)).notes, [
+    { step: 'C', alter: 0, octave: 4 },
+  ])
+})
+
 test('a note played on a MIDI instrument is written as its letter key writes it', () => {
   const half = setBase(toggleNotes(blank()), 'half')
   const typed = type(half, 'G', 'A')

@@ -1,6 +1,6 @@
 // What an import could not take over as it was, for the app to show.
 
-import { LONGEST_TEXT } from '../file.ts'
+import { LONGEST_TEXT } from '../fileValues.ts'
 
 export type ImportReportItem = {
   what: string

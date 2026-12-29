@@ -3,7 +3,7 @@
 // opened again, so every way a name comes into a score goes by
 // `nameThatFits`: what is typed is refused by it, and what is read is cut.
 
-import { LONGEST_TEXT } from './file.ts'
+import { LONGEST_TEXT } from './fileValues.ts'
 import type { Score } from './model.ts'
 import type { Reporter } from './musicxml/report.ts'
 
