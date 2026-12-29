@@ -12,6 +12,7 @@ import {
   endOf,
   fits,
   holds,
+  keptSystem,
   lineWidth,
   startOf,
   systemFor,
@@ -26,8 +27,10 @@ export type { Look, System }
 
 // How far past the screen systems are laid out and drawn, in CSS pixels.
 const NEAR = 600
-// The longest one turn of laying out in the page's idle time takes, in
-// milliseconds: short enough to fit between two frames.
+// How long one turn of laying out in the page's idle time goes on starting
+// lines, in milliseconds: short enough to fit between two frames. It ends
+// with the line it is on, and only where the new lines meet those from
+// before, which in a score of 1,000 measures took a turn to 14 ms at most.
 const TURN_MS = 8
 // How many systems before the first one near the screen, and after the
 // last, keep their drawing: enough that scrolling a little way back and
@@ -165,11 +168,12 @@ export class Column {
   }
 
   // Shows a score at a width in CSS pixels. The lines near the screen are
-  // laid out at once. So are all the others whose measures are already
-  // measured, which after an edit to a few notes is every line. A line
-  // away from the screen that would have to be measured waits for the
-  // page to be idle: one from before stays as it was until then, and
-  // where there was none the score ends there for now.
+  // laid out at once. Of the others, those whose measures an edit left
+  // alone are kept, which after an edit to a few notes is every line. A
+  // line away from the screen that would have to be measured, broken, or
+  // planned again waits for the page to be idle: one from before stays as
+  // it was until then, and where there was none, or the page has another
+  // width, the score ends under the screen for now.
   update(score: Score, width: number, look: Look): void {
     const old = this.systems
     // At the same width, lines that still fit stay as they are.
@@ -206,25 +210,33 @@ export class Column {
       while (startOf(old[at]) < first) at += 1
       const here = startOf(old[at]) === first ? old[at] : undefined
       const before = keeps && here ? this.countToKeep(here, total) : undefined
-      // With no line to keep here and lines from before further on, the
-      // new lines are made until they meet one of those.
-      const meets = keeps && before === undefined && at < old.length
-      let mayMeasure = meets || (keeps && here?.near === true)
-      if (!mayMeasure && before === undefined) mayMeasure = endsShort()
-      const count = fillLine(
-        first,
-        total,
-        (count) => fits(measures, { first, count }, shape, mayMeasure),
-        before,
-      )
-      if (count === undefined && here && before !== undefined) {
-        here.isChecked = false
-        made.push(here)
-        height += here.height
+      if (here && before !== undefined && !here.near) {
+        // A line from before, away from the screen, whose measures are as
+        // they were and still fit is kept, which takes no measuring and
+        // no planning. Any other stays as it was, to be checked when the
+        // page is idle or it comes near.
+        const line = { first, count: before }
+        const kept = fits(measures, line, shape, false)
+          ? keptSystem(measures, line, shape, here)
+          : undefined
+        if (!kept) here.isChecked = false
+        const system = kept ?? here
+        made.push(system)
+        height += system.height
         first += before
         continue
       }
-      if (count === undefined) break
+      // With no line to keep here and lines from before further on, the
+      // new lines are made until they meet one of those. Past the lines
+      // from before, they are made as far as the screen reaches.
+      const meets = keeps && before === undefined && at < old.length
+      if (!here?.near && !meets && !endsShort()) break
+      const count = fillLine(
+        first,
+        total,
+        (count) => fits(measures, { first, count }, shape, true),
+        before,
+      )
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
       height += system.height

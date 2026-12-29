@@ -105,55 +105,68 @@ export function fits(
   return sum <= lineWidth(shape) - margins
 }
 
-// The system of a line: that of the system that was there before, with
-// its element, where its plan and drawing still hold, and else a new one
-// on `element`.
-export function systemFor(
-  measures: Measures,
-  line: Line,
-  shape: Shape,
-  old: System | undefined,
-  element: HTMLDivElement,
-): System {
-  const { width, look } = shape
+// What decides the plan of the system of a line, but for the verses held
+// into it.
+function plannedFrom(measures: Measures, line: Line, shape: Shape): unknown[] {
   const end = line.first + line.count
-  const score = measures.drawnTo(end)
-  const isLast = end === measures.count
-  const warning = measures.warningWidth(end)
-  const own: number[] = []
-  const plannedFrom: unknown[] = [
-    width,
-    look.scale,
+  const inputs: unknown[] = [
+    shape.width,
+    shape.look.scale,
     line.first,
     line.count,
-    isLast,
-    warning,
+    end === measures.count,
+    measures.warningWidth(end),
     measures.runningInto(line.first),
   ]
   for (let index = line.first; index < end; index += 1) {
-    own.push(measures.widthOf(index))
-    plannedFrom.push(...measures.inputsOf(index))
+    inputs.push(...measures.inputsOf(index))
   }
-  // Planning reads every note of the system, so the plan of a system
-  // that an edit left alone is kept, however long the score is.
-  const plan =
-    old && sameInputs(old.plannedFrom, plannedFrom)
-      ? { ...old.plan, heldVerses: heldVerses(score, old.plan.rows, line) }
-      : planSystem(
-          score,
-          line.first,
-          justify(
-            own,
-            lineWidth(shape) - warning,
-            measures.startWidth(line.first),
-            isLast,
-          ),
-          warning,
-        )
-  const isPickup = score.measures[line.first]?.pickup
+  return inputs
+}
+
+// The plan of the system that was on a line before, with the verses now
+// held into the line.
+function keptPlan(measures: Measures, line: Line, old: System): SystemPlan {
+  const score = measures.drawnTo(line.first + line.count)
+  return { ...old.plan, heldVerses: heldVerses(score, old.plan.rows, line) }
+}
+
+// The plan of the system of a line, from its measures.
+function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
+  const end = line.first + line.count
+  const warning = measures.warningWidth(end)
+  const own: number[] = []
+  for (let index = line.first; index < end; index += 1) {
+    own.push(measures.widthOf(index))
+  }
+  return planSystem(
+    measures.drawnTo(end),
+    line.first,
+    justify(
+      own,
+      lineWidth(shape) - warning,
+      measures.startWidth(line.first),
+      end === measures.count,
+    ),
+    warning,
+  )
+}
+
+// The system of a line with a plan, on the element of the system that was
+// there before, with its drawing, or on a new one.
+function withPlan(
+  measures: Measures,
+  { look }: Shape,
+  plan: SystemPlan,
+  plannedFrom: unknown[],
+  old: System | undefined,
+  element: HTMLDivElement,
+): System {
+  const { first, count } = plan.line
+  const isPickup = measures.score.measures[first]?.pickup
   const number =
-    look.measureNumbers && line.first > 0 && !isPickup
-      ? measures.number(line.first)
+    look.measureNumbers && first > 0 && !isPickup
+      ? measures.number(first)
       : undefined
   return {
     element,
@@ -170,7 +183,42 @@ export function systemFor(
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
     near: old?.near,
-    isLast,
+    isLast: first + count === measures.count,
     isChecked: true,
   }
+}
+
+// The system of a line whose measures are as they were when the system
+// that was there before was planned: that system, checked, which takes no
+// measuring and no planning. Where they are not, there is none.
+export function keptSystem(
+  measures: Measures,
+  line: Line,
+  shape: Shape,
+  old: System,
+): System | undefined {
+  const key = plannedFrom(measures, line, shape)
+  if (!sameInputs(old.plannedFrom, key)) return undefined
+  const plan = keptPlan(measures, line, old)
+  return withPlan(measures, shape, plan, key, old, old.element)
+}
+
+// The system of a line: that of the system that was there before, with
+// its element, where its plan and drawing still hold, and else a new one
+// on `element`.
+export function systemFor(
+  measures: Measures,
+  line: Line,
+  shape: Shape,
+  old: System | undefined,
+  element: HTMLDivElement,
+): System {
+  const key = plannedFrom(measures, line, shape)
+  // Planning reads every note of the system, so the plan of a system
+  // that an edit left alone is kept, however long the score is.
+  const plan =
+    old && sameInputs(old.plannedFrom, key)
+      ? keptPlan(measures, line, old)
+      : newPlan(measures, line, shape)
+  return withPlan(measures, shape, plan, key, old, element)
 }

@@ -1232,3 +1232,62 @@ test('opening a score of 1,000 measures for the first time holds the page no mor
   assert.ok(long <= 2 * short, seen)
   await context.close()
 })
+
+// Resolves once the page's main thread has done next to nothing for about
+// a second: what it does when idle is done.
+async function idleWorkDone({
+  page,
+  session,
+}: {
+  page: Page
+  session: CDPSession
+}): Promise<void> {
+  const threadTime = async () => {
+    const { metrics } = await session.send('Performance.getMetrics')
+    return metrics.find(({ name }) => name === 'ThreadTime')?.value ?? NaN
+  }
+  let last = await threadTime()
+  for (let calm = 0; calm < 3;) {
+    await page.waitForTimeout(300)
+    const now = await threadTime()
+    calm = now - last < 0.008 ? calm + 1 : 0
+    last = now
+  }
+}
+
+// Every measure of both scores changes, and the first lines of both fill
+// a screen with the same music. The lines of the long one that are away
+// from the screen wait for the page to be idle, so its undo is held to
+// twice the short one's: with every line planned again in the one task it
+// took over ten times as long.
+test('undoing a change to every measure of 1,000 holds the page no more than twice as long as undoing it in the first 40', async (t) => {
+  const short = await openToEdit(await pieceOf(40))
+  const long = await openToEdit(await pieceOf(1000))
+  const longest = { short: [] as number[], long: [] as number[] }
+  for (const [name, opened] of [
+    ['short', short],
+    ['long', long],
+  ] as const) {
+    const { page } = opened
+    await page.bringToFront()
+    await page.keyboard.press('Control+a')
+    // The first change and undo run code the browser has not compiled yet.
+    for (let round = -1; round < 3; round += 1) {
+      await page.keyboard.press('Shift+X')
+      await idleWorkDone(opened)
+      const took = await longestTask(page, async () => {
+        await page.keyboard.press('Control+z')
+        await settle(page)
+      })
+      if (round >= 0) longest[name].push(took)
+      await idleWorkDone(opened)
+    }
+  }
+  const seen =
+    `${longest.long.map(Math.round).join(', ')} ms against ` +
+    `${longest.short.map(Math.round).join(', ')} ms`
+  t.diagnostic(`longest tasks: ${seen}`)
+  assert.ok(Math.min(...longest.long) <= 2 * Math.min(...longest.short), seen)
+  await short.page.context().close()
+  await long.page.context().close()
+})
