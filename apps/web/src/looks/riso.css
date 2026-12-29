@@ -337,7 +337,13 @@
      a band of the first, screened, behind its heading. */
   [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
     border: 2px solid var(--ink);
-    box-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
+    --over-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
+  }
+
+  /* It drops into register as it opens. */
+  [data-look='riso']:not([data-riso='simple']) .popover {
+    --opens-from-place: -5px -5px;
+    --opens-from-shadow: 16px 16px 0 var(--riso-second);
   }
 
   [data-look='riso'] .popover-heading {
@@ -416,19 +422,5 @@
       var(--riso-first) 50%,
       var(--riso-second) 50%
     );
-  }
-}
-
-/* What opens over the page drops into register. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  [data-look='riso']:not([data-riso='simple']) .popover:popover-open {
-    animation: riso-register 110ms ease-out;
-  }
-}
-
-@keyframes riso-register {
-  from {
-    box-shadow: 16px 16px 0 var(--riso-second);
-    translate: -5px -5px;
   }
 }
