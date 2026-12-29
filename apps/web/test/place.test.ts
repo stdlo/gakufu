@@ -10,6 +10,17 @@ import {
   SCHEMA_VERSION,
   scoreFromFile,
   scoreToFile,
+  setArpeggio,
+  setBreak,
+  setDynamic,
+  setGlissando,
+  setGraceNotes,
+  setMeasureMeta,
+  setOrnament,
+  setTremolo,
+  setTremoloToNext,
+  setWords,
+  toggleArticulation,
   type Score,
 } from '@gakufu/core'
 import {
@@ -870,6 +881,54 @@ function sung(held: { heldOver?: number }): Score {
   second.slurEnd = true
   return slurred
 }
+
+// A score with a mark of each kind that a score's file holds since its
+// version 4.
+function marked(): Score {
+  const at = (measure: number, event: number) => ({
+    part: 0,
+    staff: 0,
+    measure,
+    voice: 0,
+    event,
+  })
+  const pitch = { step: 'D', alter: 1, octave: 5 } as const
+  const grace = { pitches: [pitch], slashed: true, slurred: true }
+  let made = setGraceNotes(score('a', 'Aria'), at(0, 0), grace)
+  made = setOrnament(made, [at(0, 1)], { kind: 'trill', alter: -1, line: true })
+  made = setArpeggio(made, [at(0, 2)], 'down')
+  made = setTremolo(made, [at(0, 3)], 3)
+  made = setTremoloToNext(made, at(1, 0), 2)
+  made = setGlissando(made, at(1, 2), 'wavy')
+  made = setBreak(made, [at(1, 3)], 'caesura')
+  made = toggleArticulation(made, [at(2, 0)], 'staccatissimo')
+  made = setDynamic(made, at(2, 1), 'sfz')
+  made = setWords(made, at(2, 2), 'dolce', 'below')
+  return setMeasureMeta(made, 1, { rehearsal: 'A' })
+}
+
+test('a score with grace notes, ornaments, and words comes back from the place equal, and is neither sent again nor made a second score', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(marked())
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scoreOf('a'), marked())
+
+  // The same music brought to a third library is the same score.
+  await desk.leave()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scores(), ['Aria @1'])
+})
+
+test('a score sealed before a score’s file had grace notes is taken as this Gakufu holds it, and is not sent again', async () => {
+  const identity = await identityOf(newSecret())
+  await writeAsVersion(identity, score('a', 'Aria'), 3, undefined)
+  const phone = device(identity)
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(phone.scoreOf('a'), score('a', 'Aria'))
+  assert.equal(phone.scoreOf('a')?.schemaVersion, 4)
+  assert.deepEqual(phone.scores(), ['Aria @1'])
+})
 
 test('a score an older Gakufu sealed is taken as this one holds it, and is not sent again nor made a second score', async () => {
   const identity = await identityOf(newSecret())
