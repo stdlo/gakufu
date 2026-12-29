@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./strumShapes": "./src/strumShapes.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

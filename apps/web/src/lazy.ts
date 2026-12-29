@@ -31,3 +31,19 @@ export async function loadReaders(): Promise<typeof import('./readers.ts')> {
     )
   }
 }
+
+// The guitar's chord shapes, which only a chord sheet that is made into
+// strummed chords is given. They are asked of their own file: the package
+// whole would bring them to wherever any of it is used.
+export async function loadChordShapes(): Promise<
+  typeof import('@gakufu/theory/strumShapes').chordShapes
+> {
+  try {
+    return (await import('@gakufu/theory/strumShapes')).chordShapes
+  } catch {
+    throw new Error(
+      'The chord shapes could not be fetched. Check the network, or reload ' +
+        'the page, then try again.',
+    )
+  }
+}
