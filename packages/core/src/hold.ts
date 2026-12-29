@@ -12,10 +12,12 @@ import {
   type Event,
   type Lyric,
   type Note,
+  type OctaveLine,
   type Score,
   type StaffMeasure,
   type Voice,
 } from './model.ts'
+import { octaveLinesWithMeasures } from './octaveLines.ts'
 import { midiNumber } from './pitch.ts'
 import { withMeasureHeld } from './repeats.ts'
 import { emptyStaffMeasure } from './fill.ts'
@@ -116,6 +118,17 @@ function chordAgain(
   return { clef, voices: [{ events: [named, ...others] }] }
 }
 
+// A staff's octave lines once the chord of a measure is held for one more. A
+// line over the end of the chord goes on over the measure it is held for.
+function octaveLinesHeld(lines: OctaveLine[], measure: number): OctaveLine[] {
+  const next = measure + 1
+  return octaveLinesWithMeasures(lines, next, 1).map((line) =>
+    line.to.measure === next && line.to.tick === 0
+      ? { ...line, to: { measure: next + 1, tick: 0 } }
+      : line,
+  )
+}
+
 // Holds the chord of a measure for one more after it, or returns the score as
 // it was when the measure is anything but one chord.
 export function holdMeasure(score: Score, measure: number): Score {
@@ -123,7 +136,7 @@ export function holdMeasure(score: Score, measure: number): Score {
   if (!chord) return score
   return produce(score, (draft) => {
     draft.measures = withMeasureHeld(score.measures, measure)
-    stavesOf(draft).forEach(({ measures }, staff) => {
+    stavesOf(draft).forEach((draftStaff, staff) => {
       const here = stavesOf(score)[staff]?.measures[measure]
       if (!here) return
       const { time } = measureMetaAt(score, measure)
@@ -131,7 +144,13 @@ export function holdMeasure(score: Score, measure: number): Score {
         staff === chord.staff
           ? chordAgain(endClef(here), chord.events, score, measure)
           : emptyStaffMeasure(endClef(here), time)
-      measures.splice(measure + 1, 0, added)
+      draftStaff.measures.splice(measure + 1, 0, added)
+      if (draftStaff.octaveLines) {
+        draftStaff.octaveLines = octaveLinesHeld(
+          draftStaff.octaveLines,
+          measure,
+        )
+      }
     })
   })
 }

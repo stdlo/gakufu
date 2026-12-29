@@ -710,6 +710,36 @@ describe('a chord held for more measures', () => {
     })
   })
 
+  test('stays under its octave line, a line after it stays over its own notes, and both are as they were once it is held for one less', () => {
+    const upperStaff = { part: 0, staff: 0 }
+    const over = (score: Score, measure: number, kind: '8va' | '8vb') =>
+      toggleOctaveLine(
+        score,
+        upperStaff,
+        { from: { measure, tick: 0 }, to: { measure: measure + 1, tick: 0 } },
+        kind,
+      )
+    const both = withEvents(chorded, 1, [HELD])
+    const lined = over(over(both, 0, '8va'), 1, '8vb')
+    const longer = holdMeasure(lined, 0)
+    assert.deepEqual(longer.parts[0]?.staves[0]?.octaveLines, [
+      {
+        kind: '8va',
+        from: { measure: 0, tick: 0 },
+        to: { measure: 2, tick: 0 },
+      },
+      {
+        kind: '8vb',
+        from: { measure: 2, tick: 0 },
+        to: { measure: 3, tick: 0 },
+      },
+    ])
+    assert.deepEqual(
+      shortenHold(longer, 0).parts[0]?.staves[0]?.octaveLines,
+      lined.parts[0]?.staves[0]?.octaveLines,
+    )
+  })
+
   test('as a name over rests has the name once more, and none of its words', () => {
     const named = withEvents(waltz(2), 0, [
       {
