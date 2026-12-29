@@ -193,7 +193,7 @@
   [data-look='riso']
     :is(
       button.primary,
-      button:is([aria-pressed='true'], [aria-expanded='true'])
+      button:is([aria-pressed='true'], [aria-expanded='true']):not(.sticker *)
     ) {
     background: var(--riso-first);
     color: var(--on-pressed);
