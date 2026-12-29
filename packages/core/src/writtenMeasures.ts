@@ -51,24 +51,25 @@ export function octaveLinesKey(staff: Staff, measure: number): string {
     .join()
 }
 
-// Each measure as it was last written, and under which lines, so that a
-// measure nobody changed is the same object every time it is asked for.
+// Each measure as it was last written, where on its staff, and under which
+// lines, so that a measure nobody changed is the same object every time it
+// is asked for. An edit to the notes leaves a staff's list of lines the
+// very same list, and then a measure in its place is written as it was
+// without its lines being read again.
 const written = new WeakMap<
   StaffMeasure,
-  { key: string; measure: StaffMeasure }
+  {
+    lines: OctaveLine[] | undefined
+    index: number
+    key: string
+    measure: StaffMeasure
+  }
 >()
 
-function writtenMeasure(
-  staff: Staff,
-  sounding: StaffMeasure,
-  index: number,
-): StaffMeasure {
-  const under = underIn(staff.octaveLines ?? [], index)
-  if (under.length === 0) return sounding
-  const key = octaveLinesKey(staff, index)
-  const kept = written.get(sounding)
-  if (kept?.key === key) return kept.measure
-  const measure = {
+// A measure with the notes that start under a line written an octave or two
+// from where they sound.
+function writtenUnder(sounding: StaffMeasure, under: Under[]): StaffMeasure {
+  return {
     ...sounding,
     voices: sounding.voices.map((voice) => {
       const starts = eventStarts(voice)
@@ -89,7 +90,23 @@ function writtenMeasure(
       }
     }),
   }
-  written.set(sounding, { key, measure })
+}
+
+function writtenMeasure(
+  staff: Staff,
+  sounding: StaffMeasure,
+  index: number,
+): StaffMeasure {
+  const lines = staff.octaveLines
+  const kept = written.get(sounding)
+  if (kept && kept.lines === lines && kept.index === index) return kept.measure
+  const under = underIn(lines ?? [], index)
+  const key = octaveLinesKey(staff, index)
+  let measure = sounding
+  if (under.length > 0) {
+    measure = kept?.key === key ? kept.measure : writtenUnder(sounding, under)
+  }
+  written.set(sounding, { lines, index, key, measure })
   return measure
 }
 
