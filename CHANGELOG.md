@@ -120,6 +120,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
 - Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.
 - Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
 - Play in takes a tempo in the beat of the measure, as the tempo command does: a dotted quarter in 6/8.
