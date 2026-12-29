@@ -4,7 +4,7 @@
 
 import { produce } from 'immer'
 import { setAside } from './chordsheet/aside.ts'
-import { readFacts, reportUnsung } from './chordsheet/facts.ts'
+import { readFacts, reportUnsung, type KnownFacts } from './chordsheet/facts.ts'
 import { hasChord, readLine, type SheetLine } from './chordsheet/lines.ts'
 import { eventsOf, strummed } from './chordsheet/measures.ts'
 import { reportGuesses, reportHeld } from './chordsheet/guesses.ts'
@@ -193,6 +193,11 @@ export type ChordSheetOptions = {
   // Whether a line of three chords is taken for four measures, its last chord
   // held for two. Every other chord written is one measure.
   fillsPhrases?: boolean
+  // What is known of the song besides its text, as a tab's page says it. It
+  // comes before what the text says.
+  known?: KnownFacts
+  // The shapes the page draws for the chords. One in the text comes first.
+  shownShapes?: GivenShape[]
 }
 
 // Reads the tab and the chord sheet in a text. `chordTones` tells chord names
@@ -201,7 +206,12 @@ export function importGuitarText(
   text: string,
   id: string,
   chordTones: ChordTones,
-  { shapes, fillsPhrases = false }: ChordSheetOptions = {},
+  {
+    shapes,
+    fillsPhrases = false,
+    known = {},
+    shownShapes = [],
+  }: ChordSheetOptions = {},
 ): { score: Score; report: ImportReport } {
   if (!text.trim()) {
     throw new TabError(
@@ -234,9 +244,11 @@ export function importGuitarText(
     ...sheet.filter(({ kind }) => kind === 'fact' || kind === 'directive'),
     ...after,
   ])
-  const { facts, used } = readFacts(heading, others, strings)
+  const { facts, used } = readFacts(heading, others, strings, known)
   for (const { lettered } of overs) if (lettered) used.add(lettered)
-  const given = shapes ? takeShapes(gaps, isChordName, used) : []
+  const given = shapes
+    ? [...takeShapes(gaps, isChordName, used), ...shownShapes]
+    : []
   const time = facts.time ?? timeByAllLetters(bars, overs) ?? COMMON_TIME
 
   // These come after what was guessed for the whole score.

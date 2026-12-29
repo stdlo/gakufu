@@ -5,6 +5,7 @@
 import type { KeySignature, TimeSignature } from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import { parsePitchClass, SHARP_ORDER } from '../pitch.ts'
+import { TabError } from '../tab/systems.ts'
 import { tuningIn } from '../tab/tuning.ts'
 import { capoIn, lengthsIn, sectionIn, timeIn, titleIn } from '../tab/words.ts'
 import type { SheetLine } from './lines.ts'
@@ -189,6 +190,38 @@ export function reportUnsung(
   }
 }
 
+// What is known of a song besides its text, each as a person writes it.
+export type KnownFacts = {
+  // 0 for none, whatever the text says.
+  capo?: number | undefined
+  // The strings' names, the lowest first, or a name such as "Drop D".
+  tuning?: string | undefined
+  key?: string | undefined
+}
+
+function knownFacts(known: KnownFacts, strings: number): Partial<Facts> {
+  const { capo, tuning, key } = known
+  const facts: Partial<Facts> = {
+    capo,
+    tuning: tuning ? tuningIn(`Tuning: ${tuning}`, strings) : undefined,
+    key: key ? keyNamed(key) : undefined,
+  }
+  if (tuning && !facts.tuning) {
+    throw new TabError(
+      `The tuning “${tuning}” can’t be read. Write the names of the ` +
+        `${strings} strings, the lowest first, such as “D A D G B E” for six, ` +
+        'or leave it empty.',
+    )
+  }
+  if (key && !facts.key) {
+    throw new TabError(
+      `The key “${key}” can’t be read. Write it as “G” or “F#m”, or leave it ` +
+        'empty.',
+    )
+  }
+  return facts
+}
+
 // Takes the capo, time, key, and tuning a line gives, and says whether it
 // gives one. The first line to say a thing is taken.
 function readFactsIn(line: string, strings: number, facts: Facts): boolean {
@@ -206,11 +239,13 @@ function readFactsIn(line: string, strings: number, facts: Facts): boolean {
 
 // The facts of the whole song from the lines that are neither sung nor
 // played, and which of those lines gave one. The title is looked for in the
-// heading, the lines before any music.
+// heading, the lines before any music. What is known besides the text comes
+// before what the text says.
 export function readFacts(
   heading: SheetLine[],
   others: SheetLine[],
   strings: number,
+  known: KnownFacts,
 ): { facts: Facts; used: Set<SheetLine> } {
   const facts: Facts = {
     title: '',
@@ -219,6 +254,7 @@ export function readFacts(
     time: undefined,
     key: undefined,
     tuning: undefined,
+    ...knownFacts(known, strings),
   }
   const used = new Set<SheetLine>()
   for (const line of [...heading, ...others]) {

@@ -6,6 +6,7 @@ import {
   importGuitarText,
   TICKS_PER_QUARTER,
   unevenMeasures,
+  type ChordSheetOptions,
   type Score,
 } from '@gakufu/core'
 import {
@@ -705,6 +706,73 @@ describe('chords strummed', () => {
     ]
     const { score } = strummed(...tab, '', '[Verse]', 'G', 'Over')
     assert.deepEqual(measuresOf(score).slice(1), [`8 [G] ${G} Over`])
+  })
+})
+
+describe('what is known of a song besides its text', () => {
+  function readWith(options: ChordSheetOptions, ...lines: string[]) {
+    return importGuitarText(lines.join('\n'), 'score', chordTones, {
+      shapes: chordShapes,
+      ...options,
+    }).score
+  }
+
+  test('comes before what the text says', () => {
+    const score = readWith(
+      { known: { capo: 3, tuning: 'D A D G B E', key: 'F' } },
+      'Capo 2',
+      'Key: G',
+      'Tuning: E A D G B E',
+      '',
+      'D  G',
+    )
+    assert.equal(score.parts[0]?.capo, 3)
+    assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
+    assert.deepEqual(score.measures[0]?.key, { fifths: -1, mode: 'major' })
+  })
+
+  test('takes a capo off that the text has, when it is 0', () => {
+    const score = readWith({ known: { capo: 0 } }, 'Capo 2', '', 'G')
+    assert.equal(score.parts[0]?.capo, undefined)
+  })
+
+  test('leaves the text to say what it does not', () => {
+    const known = { capo: undefined, tuning: '', key: '' }
+    const score = readWith({ known }, 'Capo 2', 'Drop D', '', 'G')
+    assert.equal(score.parts[0]?.capo, 2)
+    assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
+  })
+
+  test('is refused where it can’t be read, with how to write it', () => {
+    assert.throws(() => readWith({ known: { tuning: 'G C E A' } }, 'G'), {
+      message:
+        'The tuning “G C E A” can’t be read. Write the names of the 6 ' +
+        'strings, the lowest first, such as “D A D G B E” for six, or leave ' +
+        'it empty.',
+    })
+    assert.throws(() => readWith({ known: { key: 'H' } }, 'G'), {
+      message:
+        'The key “H” can’t be read. Write it as “G” or “F#m”, or leave it ' +
+        'empty.',
+    })
+  })
+
+  test('gives the shapes its chords are strummed in, but for a chord the text has a shape for', () => {
+    const score = readWith(
+      {
+        shownShapes: [
+          { name: 'G', written: '320033', frets: [3, 2, 0, 0, 3, 3] },
+          { name: 'C', written: 'x35553', frets: [undefined, 3, 5, 5, 5, 3] },
+        ],
+      },
+      'C x32010',
+      '',
+      'G  C',
+    )
+    assert.deepEqual(measuresOf(score), [
+      '8 [G] 6/3 5/2 4/0 3/0 2/3 1/3',
+      '8 [C] 5/3 4/2 3/0 2/1 1/0',
+    ])
   })
 })
 
