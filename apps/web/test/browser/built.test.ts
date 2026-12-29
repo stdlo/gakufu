@@ -1032,6 +1032,12 @@ async function settle(page: Page): Promise<void> {
 // a key, from the press until the frame that shows it is done. It is the
 // thread's own time: on a busy machine a thread waits for a processor, and
 // the waiting is none of its work.
+//
+// What earlier presses left for the garbage collector is collected first.
+// A change leaves megabytes, so a collection falls on every second or
+// third press, and where two keys are pressed in turn that is the same key
+// each time: its presses then pay for the other's too, and more in a long
+// score, whose collections take longer.
 async function workOf(
   { page, session }: { page: Page; session: CDPSession },
   key: string,
@@ -1041,6 +1047,7 @@ async function workOf(
     const seconds = metrics.find(({ name }) => name === 'ThreadTime')?.value
     return (seconds ?? NaN) * 1000
   }
+  await session.send('HeapProfiler.collectGarbage')
   const before = await threadTime()
   await page.keyboard.press(key)
   await settle(page)
@@ -1097,8 +1104,10 @@ test('changing a pitch in a score of 1,000 measures takes no more than half agai
 
 test('changing a pitch draws one system again, and no other', async () => {
   const { page } = await openToEdit(await pieceOf(1000))
-  // The note is in the middle measure of its line: one at an end of a line
-  // is also what its neighbour's ties and accidentals are drawn from.
+  // The note is in a middle measure of its line: one at an end of a line
+  // is also what its neighbour's ties and accidentals are drawn from. The
+  // piece starts with a pickup, and its next measure with a rest.
+  await page.keyboard.press(']')
   await page.keyboard.press(']')
   await settle(page)
   const drawn = () =>
