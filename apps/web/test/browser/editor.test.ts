@@ -8038,11 +8038,9 @@ test('while the words are typed as text the list stands clear of them, Enter the
   assert.deepEqual(errors, [])
 })
 
-test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
-  const context = await browser.newContext()
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
+// A piano score read from a page, with where its first three measures are
+// on that page. The engine was unsure of the first two.
+function readFromAPage() {
   const score = odeToJoy()
   const read = {
     ...score,
@@ -8060,6 +8058,15 @@ test('a score read from pages before its measures to check were kept in it has t
     confidence,
   }))
   const layout = { pages: [{ width: 300, height: 100, measures: boxes }] }
+  return { read, layout }
+}
+
+test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const { read, layout } = readFromAPage()
   // The library as the version before stored it: the second measure was
   // passed as right, in a store of its own.
   await page.addInitScript(
@@ -8084,7 +8091,7 @@ test('a score read from pages before its measures to check were kept in it has t
     { read, layout },
   )
   await page.goto(server.resolvedUrls?.local[0] ?? '')
-  await page.getByRole('link', { name: new RegExp(score.title) }).click()
+  await page.getByRole('link', { name: new RegExp(read.title) }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('!')
   assert.deepEqual(await checkLines(page), [
@@ -8102,6 +8109,178 @@ test('a score read from pages before its measures to check were kept in it has t
       }),
   )
   assert.deepEqual(stores, ['listed', 'reports', 'scores', 'sources'])
+  assert.deepEqual(errors, [])
+})
+
+// What each store of the library holds, by the name of the store.
+type Library = Record<string, { id: string; [field: string]: unknown }[]>
+
+// A page at the app's address with the library an earlier version of the app
+// left: its stores and what each holds, each record of `sources` with one
+// page of three bytes. The app has not started in it.
+async function pageWithLibrary(
+  version: number,
+  library: Library,
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const app = server.resolvedUrls?.local[0] ?? ''
+  await page.goto(new URL('icon.svg', app).href)
+  await page.evaluate(
+    ({ version, library }) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu', version)
+        request.onupgradeneeded = () => {
+          for (const [name, records] of Object.entries(library)) {
+            const store = request.result.createObjectStore(name, {
+              keyPath: 'id',
+            })
+            for (const record of records) {
+              const bytes = new Uint8Array([1, 2, 3]).buffer
+              const pages = [{ type: 'image/png', bytes }]
+              store.put(name === 'sources' ? { ...record, pages } : record)
+            }
+          }
+        }
+        request.onsuccess = () => {
+          request.result.close()
+          resolve()
+        }
+        request.onerror = () => reject(request.error)
+      }),
+    { version, library },
+  )
+  return { page, errors }
+}
+
+// What the library holds now, with each page of `sources` as how many bytes
+// it has.
+function libraryNow(page: Page): Promise<Library> {
+  return page.evaluate(
+    () =>
+      new Promise<Library>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const database = request.result
+          const names = [...database.objectStoreNames]
+          const reading = database.transaction(names)
+          const all = names.map((name) => reading.objectStore(name).getAll())
+          reading.oncomplete = () => {
+            const sized = (source: { pages: { bytes: ArrayBuffer }[] }) => ({
+              ...source,
+              pages: source.pages.map(({ bytes }) => bytes.byteLength),
+            })
+            const held = names.map((name, index) => {
+              const records = all[index]?.result ?? []
+              return [name, name === 'sources' ? records.map(sized) : records]
+            })
+            database.close()
+            resolve(Object.fromEntries(held))
+          }
+          reading.onerror = () => reject(reading.error)
+        }
+        request.onerror = () => reject(request.error)
+      }),
+  )
+}
+
+test('a library that kept what an import left out, and no list of its scores, is listed, and its scores, its pages, and what was left out are as they were', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  // In the order of their ids, as the library hands them over.
+  const scores = [
+    {
+      id: 'gone',
+      title: 'Gone',
+      updated: 0,
+      score: { ...read, id: 'gone', title: 'Gone' },
+      deleted,
+    },
+    { id, title, updated: 1, score: read },
+  ]
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+  const credits = {
+    what: 'Credits other than the composer',
+    outcome: 'dropped',
+    count: 1,
+    firstMeasure: 0,
+  }
+  const reports = [{ id, numbers, items: [credits] }]
+  const { page, errors } = await pageWithLibrary(3, {
+    scores,
+    sources: [{ id, layout }],
+    reports,
+  })
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  await page
+    .getByRole('region', { name: 'Deleted' })
+    .getByText('Deleted “Gone”.')
+    .waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    listed: [
+      {
+        id: 'gone',
+        title: 'Gone',
+        updated: 0,
+        instruments: ['piano'],
+        measures: 16,
+        deleted,
+      },
+      { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+    ],
+    reports,
+    scores,
+    sources: [{ id, layout, pages: [3] }],
+  })
+
+  await row.getByRole('link').click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('!')
+  const list = page.getByLabel('To check', { exact: true })
+  await list.getByText('Import report').click()
+  await list.getByText('Credits other than the composer').waitFor()
+  assert.equal(await page.locator('.source-page').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a library that kept a list of its scores, and the measures passed as right apart from them, has those marked in its scores, and its list and its pages are as they were', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const listed = [
+    { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+  ]
+  const { page, errors } = await pageWithLibrary(3, {
+    scores: [{ id, title, updated: 1, score: read }],
+    listed,
+    sources: [{ id, layout }],
+    checked: [{ id, measures: [1] }],
+  })
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  const { scores, ...others } = await libraryNow(page)
+  assert.deepEqual(others, {
+    listed,
+    reports: [],
+    sources: [{ id, layout, pages: [3] }],
+  })
+  assert.deepEqual(
+    scores?.map((stored) => stored.id),
+    [id],
+  )
+
+  await row.getByRole('link').click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('!')
+  assert.deepEqual(await checkLines(page), [
+    'Measure 1: the import was unsure of these notes.',
+  ])
+  assert.equal(await page.locator('.source-page > .unsure').count(), 1)
   assert.deepEqual(errors, [])
 })
 
