@@ -198,14 +198,21 @@
     padding: var(--space-4) var(--space-12);
   }
 
-  /* What is said of a selected run takes the row, in lines that fit it, so
-     that the page stays where it is under the finger that selects it. */
+  /* Of what is selected only how much is said, so that the page stays
+     where it is under the finger that selects it. Once selecting is held
+     on, which a button does, what a tap then does has a row of its own. */
   .status .run {
-    flex: 1;
-    line-height: 1.2;
+    display: none;
   }
 
-  .status:has(.run) .place {
+  .status .run.held {
+    display: block;
+    flex-basis: 100%;
+    order: 1;
+    padding: var(--space-4) var(--space-12);
+  }
+
+  .status .run .does {
     display: none;
   }
 

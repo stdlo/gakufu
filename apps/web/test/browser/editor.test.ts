@@ -1740,7 +1740,7 @@ test('when the page cannot be drawn, it says so and the score is saved as it was
   assert.equal(await page.getByRole('alert').count(), 0)
 })
 
-test('Escape goes to Normal and stops there, and V goes on to View', async () => {
+test('Escape goes to Normal and stops there, and Z goes on to View', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const mode = page.locator('.status .mode')
@@ -1752,9 +1752,42 @@ test('Escape goes to Normal and stops there, and V goes on to View', async () =>
   await page.keyboard.press('Escape')
   assert.equal(await mode.textContent(), 'Normal')
   await page.keyboard.press('v')
+  assert.equal(await mode.textContent(), 'Select')
+  await page.keyboard.press('Escape')
+  assert.equal(await mode.textContent(), 'Normal')
+  await page.keyboard.press('z')
   assert.equal(await mode.textContent(), 'View')
   await page.keyboard.press('Escape')
   assert.equal(await mode.textContent(), 'View')
+  assert.deepEqual(errors, [])
+})
+
+test('a Shift-click shows the same selecting block as V does, and a click while selecting is held on takes all up to it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const shown = () =>
+    page.locator('.status :is(.mode, .mode-detail)').allTextContents()
+  const { melody } = await firstLine(page)
+  const [third, fifth] = [melody[2], melody[4]]
+  assert.ok(third && fifth)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(third.x, third.y)
+  await page.keyboard.up('Shift')
+  assert.deepEqual(await shown(), ['Select', '3 notes'])
+  const select = page.getByRole('button', { name: 'Select', exact: true })
+  assert.equal(await select.getAttribute('aria-pressed'), 'false')
+  // A plain arrow ends a selection that Shift made, and moves.
+  await page.keyboard.press('ArrowRight')
+  assert.deepEqual(await shown(), ['Normal'])
+  await page.keyboard.press('Home')
+  for (const key of ['v', 'l', 'l']) await page.keyboard.press(key)
+  assert.deepEqual(await shown(), ['Select', '3 notes'])
+  assert.equal(await select.getAttribute('aria-pressed'), 'true')
+  await page.mouse.click(fifth.x, fifth.y)
+  assert.deepEqual(await shown(), ['Select', '5 notes'])
+  await select.click()
+  assert.deepEqual(await shown(), ['Normal'])
   assert.deepEqual(errors, [])
 })
 
@@ -5162,19 +5195,19 @@ test('Shift+M makes one voice of two, from the command list too, and a deleted r
 test('a length key gives its length to every selected note, and the measure keys select to the ends of the score', async () => {
   const { page, errors } = await openApp()
   await openAccompaniment(page)
-  for (const key of ['j', 'Shift+L', 'Shift+L', 'Shift+L', '6']) {
+  for (const key of ['j', 'v', 'l', 'l', 'l', '6', 'Escape']) {
     await page.keyboard.press(key)
   }
   assert.deepEqual(await savedVoices(page, 1, 0), ['C1:half G1:half'])
   const detail = page.locator('.status .mode-detail')
   for (const key of [']', ']', 'm', '}', '}']) await page.keyboard.press(key)
-  assert.equal(await detail.textContent(), '3 to 5 of 37')
+  assert.equal(await detail.textContent(), 'measures 3 to 5 of 37')
   await page.keyboard.press('{')
-  assert.equal(await detail.textContent(), '3 to 4 of 37')
+  assert.equal(await detail.textContent(), 'measures 3 to 4 of 37')
   await page.keyboard.press('Shift+End')
-  assert.equal(await detail.textContent(), '3 to 37 of 37')
+  assert.equal(await detail.textContent(), 'measures 3 to 37 of 37')
   await page.keyboard.press('Shift+Home')
-  assert.equal(await detail.textContent(), '1 to 3 of 37')
+  assert.equal(await detail.textContent(), 'measures 1 to 3 of 37')
   assert.deepEqual(errors, [])
 })
 
@@ -5294,7 +5327,15 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.mouse.down()
   await page.mouse.move(fourth.x, fourth.y, { steps: 8 })
   await page.mouse.up()
-  await page.getByText('4 notes are selected: a length, a hold,').waitFor()
+  const status = page.locator('.status')
+  assert.equal(await status.locator('.mode').textContent(), 'Select')
+  assert.equal(await status.locator('.mode-detail').textContent(), '4 notes')
+  const dragged = await status.locator('.run').textContent()
+  assert.equal(
+    dragged,
+    'A length, a hold, a step up or down, Copy, or Delete applies to all ' +
+      'of them. A plain move or Escape ends selecting.',
+  )
   await page.getByRole('button', { name: 'Length: eighth note' }).click()
   const eighths = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
@@ -5616,7 +5657,7 @@ test('Help opens from the library and from a score, starts with the first things
   assert.equal(await help.locator('ol.help-rows > li').count(), 22)
   await help.getByText('Change its pitch, or drag it up or down').waitFor()
   await help
-    .getByText('Select many notes: drag across them, click the last one with')
+    .getByText('Mouse: drag across them, or click the last one with Shift')
     .waitFor()
   await help.getByRole('button', { name: 'Close' }).click()
 
@@ -5748,7 +5789,7 @@ test('every command the table gives a button has it on the screen: on the top an
     if (instrument === 'guitar') await openSample(page, 'Study in A minor')
     if (instrument === 'recorder') {
       await newRecorderScore(page, 'Whistled')
-      await page.keyboard.press('v')
+      await page.keyboard.press('z')
     }
     // While viewing, the screen keeps to the top bar and “This score”.
     const viewing = await onTheBars(page)

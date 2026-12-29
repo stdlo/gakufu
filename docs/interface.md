@@ -61,6 +61,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The bar under the score does to the selection what the keys do, for a mouse or a finger, and holds the mode's own keys. It changes with the mode, as the keys do.
 - A drag that changes music starts on what it changes, goes further than a click wobbles, is taken back by Escape, and ends when anything else changes the score. A finger that may be about to scroll changes nothing until it is lifted.
 - What is said of a selection is on the status line for as long as it holds, and takes no more room than what it stands in for, so that the page stays still under a drag.
+- Selecting is a state with a name. While several notes or measures are selected, or selecting is held on, the status line has Select in the mode's place, in a block of the ink's colour, then how much is selected, then what is done to all of it and how selecting ends. `V` and “Select” hold it on, and every move or press then grows the selection until Escape; Shift with an arrow, a Shift-click, and a drag reach the same state, and the next plain move ends it. A change leaves the selection as it is. On a phone only how much is selected is said, and what a tap does once “Select” is on.
 - What a change is made to alone, as one note of a chord is, is marked on the page for as long as that holds. What Delete leaves is not deleted by a second Delete until it is selected.
 - No click changes the mode but on a button that names the mode it goes to, as “Measures: all” does in Normal.
 - Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. One that would change nothing, such as the instrument a part already has, is not offered. A command names where its button stands, and Help reads that.
@@ -104,7 +105,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Words
 
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
-- View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing.
+- View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, in Normal or Measures, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
 - Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. Speed is the playback's.
 - Commands on the button, and the command list in a sentence.

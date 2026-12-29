@@ -67,6 +67,7 @@ import {
   toggleNotes,
   toNormal,
 } from '../src/modes.ts'
+import { selectingInWords, toggleSelecting } from '../src/selecting.ts'
 import {
   move,
   moveMeasure,
@@ -74,7 +75,6 @@ import {
   select,
   selectMeasure,
   restOn,
-  runInWords,
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
@@ -644,7 +644,7 @@ test('a command its mode does not offer says where it works, and changes nothing
     'Not in Fingers: “Length: half note” works in Normal, Notes, or Measures.',
   )
   assert.equal(
-    refuseUnoffered(commandById('rest'), keyed(normal, 'v')).notice,
+    refuseUnoffered(commandById('rest'), keyed(normal, 'z')).notice,
     'Viewing only: press Edit, or E, to change it.',
   )
 })
@@ -652,7 +652,7 @@ test('a command its mode does not offer says where it works, and changes nothing
 test('Escape from Normal changes nothing, and View is left only by E', () => {
   const normal = melody()
   assert.deepEqual(keyed(normal, 'Escape'), normal)
-  const viewing = keyed(normal, 'v')
+  const viewing = keyed(normal, 'z')
   assert.equal(viewing.mode.name, 'view')
   assert.deepEqual(keyed(viewing, 'Escape'), viewing)
   assert.equal(keyed(viewing, 'n', 'w', 'q').mode.name, 'view')
@@ -681,7 +681,7 @@ test('U undoes and Shift+U redoes in Normal and in Notes, and neither while view
   const normal = keyed(typed, 'Escape', 'u')
   assert.equal(normal.score, undone.score)
   assert.equal(keyed(normal, 'Shift+U').score, typed.score)
-  const viewing = keyed(typed, 'v', 'u')
+  const viewing = keyed(typed, 'z', 'u')
   assert.equal(viewing.score, typed.score)
   assert.equal(viewing.notice, 'Viewing only: press Edit, or E, to change it.')
 })
@@ -809,9 +809,9 @@ test('the key hints are made from the same commands as the keys', () => {
     'W lyrics',
     'Q chord symbols',
     'M measures',
+    'V selects more',
     '1 to 7 the length',
     '? every key',
-    ': a typed line',
   ])
   assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
   assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
@@ -848,12 +848,12 @@ test('a key that runs nothing in a mode says so, and where it does', () => {
   const told = (mode: ModeName, key: string) =>
     unboundNotice(press(key), at(mode))
   assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
-  assert.equal(told('normal', 'z'), 'Z does nothing in Normal.')
+  assert.equal(told('normal', 'y'), 'Y does nothing in Normal.')
   assert.equal(
     told('view', 'Backspace'),
     'Viewing only: press Edit, or E, to change it.',
   )
-  assert.equal(told('view', 'z'), 'Z does nothing in View.')
+  assert.equal(told('view', 'y'), 'Y does nothing in View.')
   // Escape is pressed to be sure, and a key that types nothing is the
   // browser's own.
   assert.equal(told('normal', 'Escape'), undefined)
@@ -1535,12 +1535,12 @@ test('M from Notes enters Measures too, and a part of one staff has no second st
   assert.deepEqual(measuresOf(keyed(twice, 'm')), ['staff 0, measure 0'])
 })
 
-test('in Measures H and L go by measure, Shift selects more, and Escape goes back to Normal', () => {
+test('in Measures H and L go by measure, Shift selects more, and Escape ends selecting and then goes back to Normal', () => {
   const start = ode()
   const on = keyed(start, 'm', 'l')
   assert.deepEqual(measuresOf(on), ['staff 0, measure 2'])
   assert.deepEqual(measuresOf(keyed(on, 'h', 'h')), ['staff 0, measure 0'])
-  const more = keyed(on, 'm', 'Shift+L', 'Shift+L')
+  const more = keyed(on, 'm', 'Shift+ArrowRight', 'Shift+ArrowRight')
   assert.deepEqual(measuresOf(more), [
     'staff 0, measure 2',
     'staff 0, measure 3',
@@ -1549,7 +1549,7 @@ test('in Measures H and L go by measure, Shift selects more, and Escape goes bac
     'staff 1, measure 3',
     'staff 1, measure 4',
   ])
-  assert.deepEqual(measuresOf(keyed(more, 'Shift+H')), [
+  assert.deepEqual(measuresOf(keyed(more, 'Shift+ArrowLeft')), [
     'staff 0, measure 2',
     'staff 0, measure 3',
     'staff 1, measure 2',
@@ -1557,13 +1557,19 @@ test('in Measures H and L go by measure, Shift selects more, and Escape goes bac
   ])
   // The bracket keys go by measure in every mode, and here take it whole.
   assert.deepEqual(measuresOf(keyed(on, ']')), ['staff 0, measure 3'])
-  const back = keyed(more, 'Escape')
+  const one = keyed(more, 'Escape')
+  assert.deepEqual(one.mode, { name: 'measures', staves: 'part' })
+  assert.deepEqual(measuresOf(one), [
+    'staff 0, measure 4',
+    'staff 1, measure 4',
+  ])
+  const back = keyed(one, 'Escape')
   assert.deepEqual(back.mode, { name: 'normal' })
   assert.equal(back.score, start.score)
 })
 
 test('in Measures R puts repeat signs around the selected measures, and R again takes them off', () => {
-  const repeated = keyed(ode(), 'm', 'Shift+L', 'r')
+  const repeated = keyed(ode(), 'm', 'Shift+ArrowRight', 'r')
   const signs = (editor: Editor) =>
     editor.score.measures
       .slice(0, 4)
@@ -1582,7 +1588,7 @@ test('in Measures 1 makes a first ending with its repeat sign and the second end
     editor.score.measures
       .slice(0, 5)
       .map(({ ending, repeatEnd }) => [ending?.join(), repeatEnd])
-  const first = keyed(ode(), 'm', 'Shift+L', '1')
+  const first = keyed(ode(), 'm', 'Shift+ArrowRight', '1')
   assert.deepEqual(endings(first), [
     [undefined, undefined],
     ['1', undefined],
@@ -1621,7 +1627,7 @@ function repeats(editor: Editor): [string, string] {
 function measuresTaken(editor: Editor, from: number, to = from): Editor {
   const start = keyed(select(editor, eventOf(from - 1, 0)), 'Escape', 'm')
   return Array.from({ length: to - from }).reduce<Editor>(
-    (before) => keyed(before, 'Shift+L'),
+    (before) => keyed(before, 'Shift+ArrowRight'),
     start,
   )
 }
@@ -1803,7 +1809,11 @@ test('in Measures a measure is one, however few notes it has', () => {
 
 test('what is set or added at selected measures goes by their first and last, whichever way they were selected', () => {
   const forward = measuresTaken(ode(), 2, 4)
-  const backward = keyed(measuresTaken(ode(), 4), 'Shift+H', 'Shift+H')
+  const backward = keyed(
+    measuresTaken(ode(), 4),
+    'Shift+ArrowLeft',
+    'Shift+ArrowLeft',
+  )
   for (const start of [forward, backward]) {
     const keyed3 = typedLine(start, 'key D')
     assert.deepEqual(
@@ -1821,7 +1831,7 @@ test('in Measures going from measure to measure does not stop where a voice does
   assert.deepEqual(measuresOf(start), ['staff 0, measure 0'])
   assert.deepEqual(measuresOf(keyed(start, 'l')), ['staff 0, measure 1'])
   assert.deepEqual(measuresOf(keyed(start, '$')), ['staff 0, measure 2'])
-  const more = keyed(start, 'Shift+L', 'Shift+L')
+  const more = keyed(start, 'Shift+ArrowRight', 'Shift+ArrowRight')
   assert.deepEqual(measuresOf(more), [
     'staff 0, measure 0',
     'staff 0, measure 1',
@@ -1836,7 +1846,7 @@ test('every mode but Notes has something selected, however it was come to', () =
   // In Notes the cursor waits past the last note with nothing selected.
   const past = keyed(blank(2), 'n', '7', 'g', 'a', 'l')
   assert.equal(past.selection, undefined)
-  for (const key of ['Escape', 'm', 'w', 'q', '#', 'v']) {
+  for (const key of ['Escape', 'm', 'w', 'q', '#', 'z']) {
     assert.deepEqual(keyed(past, key).selection?.head, eventOf(1, 0), key)
   }
   assert.equal(measuresDetail(keyed(past, 'm')), '2 of 2')
@@ -1924,7 +1934,11 @@ function twoVoices(): Editor {
 }
 
 test('both voices of copied measures are pasted, each from the measure it is in', () => {
-  const start = keyed(select(twoVoices(), eventOf(0, 0)), 'm', 'Shift+L')
+  const start = keyed(
+    select(twoVoices(), eventOf(0, 0)),
+    'm',
+    'Shift+ArrowRight',
+  )
   const pasted = paste(keyed(copy(start), 'Escape', 'm'))
   assert.deepEqual(stavesAt(pasted, 1), ['G', 'C', 'r'])
   // The second voice is in the first of the two measures only.
@@ -2728,7 +2742,7 @@ test('no key changes a note in a mode that is for something else, nor a mark but
     const ready = { ...copy(select(normal, eventOf(0, 2))), past: [] }
     const editing = select(ready, eventOf(0, 1))
     for (const mode of MODES) {
-      const way = { ...WAY_IN, normal: 'Escape', view: 'v' }[mode]
+      const way = { ...WAY_IN, normal: 'Escape', view: 'z' }[mode]
       const entered = keyed(editing, way)
       assert.equal(entered.mode.name, mode)
       // The next note's length is another's, so that any letter changes one.
@@ -2823,7 +2837,7 @@ test('Shift+Y puts a fermata on the note just written, on the selected notes, an
     [held(writing, eventOf(0, 0)), held(writing, eventOf(0, 1))],
     [undefined, true],
   )
-  const normal = keyed(ode(), 'Shift+L', 'Shift+Y')
+  const normal = keyed(ode(), 'Shift+ArrowRight', 'Shift+Y')
   assert.deepEqual(
     [0, 1, 2, 3].map((event) => held(normal, eventOf(1, event))),
     [undefined, undefined, true, true],
@@ -2851,7 +2865,7 @@ test('^ and $ go to the first and the last measure, in any mode', () => {
   const last = keyed(ode(), '$')
   assert.deepEqual(last.selection, single(eventOf(15, 0)))
   assert.deepEqual(keyed(last, '^').selection, single(eventOf(0, 0)))
-  const viewing = keyed(ode(), 'v', '$')
+  const viewing = keyed(ode(), 'z', '$')
   assert.equal(viewing.mode.name, 'view')
   assert.deepEqual(viewing.selection, single(eventOf(15, 0)))
   // In Notes the cursor goes with it, and in Measures the measure is taken.
@@ -3199,7 +3213,11 @@ test('< and > put a hairpin over the selected notes and Shift+P the pedal, in No
           .filter(Boolean)
           .join(', '),
     )
-  const three = keyed(select(written, eventOf(0, 0)), 'Shift+l', 'Shift+l')
+  const three = keyed(
+    select(written, eventOf(0, 0)),
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+  )
   assert.deepEqual(marksOf(keyed(three, '<')), [
     'crescendo',
     '',
@@ -3270,7 +3288,7 @@ test('the keys of the hairpins and the pedal do nothing in the other modes, and 
     )
   }
   for (const key of ['<', '>', 'Shift+P'])
-    assert.equal(refused('v', key), VIEW_ONLY)
+    assert.equal(refused('z', key), VIEW_ONLY)
   // A hairpin says something of notes, and a rest has none.
   const resting = select(piano(), eventOf(0, 0))
   assert.equal(keyed(resting, '<').score, resting.score)
@@ -3328,7 +3346,7 @@ function twoHands(): Editor {
 }
 
 test('“8va” typed puts an 8va over the selected notes and “8vb” an 8vb under them, in Normal and Measures, and the same again takes the line off', () => {
-  const three = keyed(twoHands(), 'Shift+l', 'Shift+l')
+  const three = keyed(twoHands(), 'Shift+ArrowRight', 'Shift+ArrowRight')
   const said = (editor: Editor, ...lines: string[]) =>
     lines.reduce(typedLine, editor)
   assert.deepEqual(octaveLinesOf(said(three, '8va')), [['8va 0:0-0:3'], []])
@@ -3351,7 +3369,7 @@ test('“8va” typed puts an 8va over the selected notes and “8vb” an 8vb u
 })
 
 test('no key puts an octave line: 8 and 9 are plain digits beside the lengths, and change nothing', () => {
-  const three = keyed(twoHands(), 'Shift+l', 'Shift+l')
+  const three = keyed(twoHands(), 'Shift+ArrowRight', 'Shift+ArrowRight')
   for (const key of ['8', '9']) {
     const after = keyed(three, key)
     assert.equal(after.score, three.score)
@@ -3435,7 +3453,7 @@ test('one picked note of a chord under an octave line is copied alone, with its 
 test('a pasted passage has the octave lines it was copied with, cut to what was copied', () => {
   const typed = type(toggleNotes(piano(3)), 'C', 'D', 'E', 'F')
   const start = select(toNormal(typed), eventOf(0, 0))
-  const three = keyed(start, 'Shift+l', 'Shift+l')
+  const three = keyed(start, 'Shift+ArrowRight', 'Shift+ArrowRight')
   const lined = keyed(typedLine(three, '8va'), 'Escape')
   assert.deepEqual(octaveLinesOf(lined), [['8va 0:0-0:3'], []])
   // A whole measure takes its line with it.
@@ -3443,7 +3461,9 @@ test('a pasted passage has the octave lines it was copied with, cut to what was 
   assert.deepEqual(octaveLinesOf(measure), [['8va 0:0-0:3', '8va 1:0-1:3'], []])
   assert.deepEqual(written(measure.score, 1), written(lined.score, 0))
   // Of the second note to the fourth, the first two were under the line.
-  const run = copy(keyed(select(lined, eventOf(0, 1)), 'Shift+l', 'Shift+l'))
+  const run = copy(
+    keyed(select(lined, eventOf(0, 1)), 'Shift+ArrowRight', 'Shift+ArrowRight'),
+  )
   const pasted = paste(select(run, eventOf(2, 0)))
   assert.deepEqual(octaveLinesOf(pasted), [['8va 0:0-0:3', '8va 2:0-2:2'], []])
   // The fourth note alone was under none. It sounds as it did where it
@@ -3477,10 +3497,10 @@ test('on one note under a line its own word takes the whole line off, and on som
   const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   const one = select(lined, eventOf(0, 2))
   assert.deepEqual(octaveLinesOf(typedLine(one, '8va')), [[], []])
-  assert.deepEqual(octaveLinesOf(typedLine(keyed(one, 'Shift+l'), '8va')), [
-    ['8va 0:0-0:2'],
-    [],
-  ])
+  assert.deepEqual(
+    octaveLinesOf(typedLine(keyed(one, 'Shift+ArrowRight'), '8va')),
+    [['8va 0:0-0:2'], []],
+  )
   // Another kind puts its own line over the one note.
   assert.deepEqual(octaveLinesOf(typedLine(one, '8vb')), [
     ['8va 0:0-0:2', '8vb 0:2-0:3', '8va 0:3-1:0'],
@@ -3506,9 +3526,13 @@ test('an octave line refuses both staves at once and a rest under no line, in wo
 test('rests under a line come out from under it with the line’s own word, and a rest alone takes the whole line off', () => {
   const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   // The second and third notes are deleted, and are rests under the line.
-  const rested = keyed(select(lined, eventOf(0, 1)), 'Shift+l', 'Backspace')
+  const rested = keyed(
+    select(lined, eventOf(0, 1)),
+    'Shift+ArrowRight',
+    'Backspace',
+  )
   assert.deepEqual(octaveLinesOf(rested), [['8va 0:0-1:0'], []])
-  const rests = keyed(select(rested, eventOf(0, 1)), 'Shift+l')
+  const rests = keyed(select(rested, eventOf(0, 1)), 'Shift+ArrowRight')
   assert.deepEqual(octaveLinesOf(typedLine(rests, '8va')), [
     ['8va 0:0-0:1', '8va 0:3-1:0'],
     [],
@@ -3539,7 +3563,7 @@ test('an edit that leaves no note under an octave line takes the line off and sa
     'An octave line with no note left under it was taken off.',
   )
   assert.deepEqual(octaveLinesOf(undo(across(one))), [['8va 0:1-0:2'], []])
-  const two = typedLine(keyed(second, 'Shift+l'), '8va')
+  const two = typedLine(keyed(second, 'Shift+ArrowRight'), '8va')
   assert.deepEqual(octaveLinesOf(two), [['8va 0:1-0:3'], []])
   assert.deepEqual(octaveLinesOf(across(two)), [['8va 0:2-0:3'], []])
   assert.equal(across(two).notice, undefined)
@@ -3553,7 +3577,7 @@ test('an edit that leaves no note under an octave line takes the line off and sa
 })
 
 test('the typed line takes 8va, 8vb, 15ma, and 15mb, and says which line before Enter', () => {
-  const three = keyed(twoHands(), 'Shift+l', 'Shift+l')
+  const three = keyed(twoHands(), 'Shift+ArrowRight', 'Shift+ArrowRight')
   assert.deepEqual(
     ['8va', '8vb', '15ma', '15mb'].map((said) =>
       octaveLinesOf(typedLine(three, said)),
@@ -3633,7 +3657,7 @@ test('“Fewer ledger lines here” puts no 8vb under a treble staff, and says w
 test('“Fewer ledger lines here” looks at the selected notes only, and in Measures at every selected staff', () => {
   const { edit } = commandTitled('Fewer ledger lines here')
   const lower = { ...eventOf(0, 0), staff: 1 }
-  const two = keyed(select(twoHands(), lower), 'Shift+l')
+  const two = keyed(select(twoHands(), lower), 'Shift+ArrowRight')
   const few = edit(two, '')
   assert.equal(few.score, two.score)
   assert.equal(
@@ -3728,7 +3752,11 @@ test('Delete on several rests takes out those that can go, and says how many sta
     'r:quarter',
     'r:half',
   ])
-  const rests = keyed(select(typed, eventOf(0, 1)), 'Shift+L', 'Shift+L')
+  const rests = keyed(
+    select(typed, eventOf(0, 1)),
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+  )
   const held = keyed(rests, 'Backspace')
   assert.deepEqual(written(held.score, 0), ['G4:whole'])
   assert.deepEqual(written(held.score, 1), ['r:whole'])
@@ -3861,11 +3889,23 @@ test('Shift+M where one voice cannot be made changes nothing and says why', () =
 })
 
 test('a length key with several notes selected gives each that length, or names the measure where it does not fit', () => {
-  const bass = keyed(accompanied(), 'j', 'Shift+L', 'Shift+L', 'Shift+L')
+  const bass = keyed(
+    accompanied(),
+    'j',
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+  )
   const halves = keyed(bass, '6')
   assert.deepEqual(voicesAt(halves, 1, 0), ['C1:half G1:half'])
   assert.deepEqual(keyed(halves, 'u').score, accompaniment())
-  const chords = keyed(accompanied(), ']', 'Shift+L', 'Shift+L', 'Shift+L')
+  const chords = keyed(
+    accompanied(),
+    ']',
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+    'Shift+ArrowRight',
+  )
   const refused = keyed(chords, '7')
   assert.equal(refused.score, chords.score)
   assert.equal(
@@ -3925,7 +3965,7 @@ function shortVoices(): Editor {
       ...eventOf(measure, 1),
       voice: 1,
     })
-    return keyed(rests, 'Shift+L', 'Backspace')
+    return keyed(rests, 'Shift+ArrowRight', 'Backspace')
   }
   return lower(lower(upper, 0, 'C'), 1, 'D')
 }
@@ -3940,7 +3980,7 @@ test('a second voice that ends early is pasted with each note on its own beat', 
   // A run over the barline in Normal, into the first voice of measure 3,
   // whose rests are all printed.
   const run = copy(
-    keyed(select(start, { ...eventOf(0, 0), voice: 1 }), 'Shift+L'),
+    keyed(select(start, { ...eventOf(0, 0), voice: 1 }), 'Shift+ArrowRight'),
   )
   const again = paste(select(run, eventOf(2, 0)))
   assert.deepEqual(voicesAt(again, 0, 2), ['C5:quarter r:quarter r:half'])
@@ -4240,8 +4280,8 @@ test('Add note is refused in words on a recorder’s note and on a guitar chord 
 test('a run selected in Normal is given a length whole, and is said with what applies to all of it', () => {
   const run = select(select(editingOde(), eventOf(0, 0)), eventOf(0, 3), true)
   assert.equal(
-    runInWords(run),
-    '4 notes are selected: a length, a hold, Copy, or Delete applies to all ' +
+    selectingInWords(run, 'keys')?.does,
+    'A length, a hold, a step up or down, Copy, or Delete applies to all ' +
       'of them.',
   )
   const eighths = keyed(run, '4')
@@ -4257,11 +4297,124 @@ test('a run selected in Normal is given a length whole, and is said with what ap
     'F4:quarter',
     'G4:quarter',
   ])
+  assert.deepEqual(selectingInWords(remove(run), 'keys'), {
+    count: '4 rests',
+    does: 'Copy or Delete applies to all of them.',
+    ends: 'A plain move or Escape ends selecting.',
+  })
+  assert.equal(selectingInWords(select(run, eventOf(0, 1)), 'keys'), undefined)
+})
+
+test('V holds selecting on, where L takes a note more and a length is given to all of them and leaves them selected', () => {
+  const four = keyed(select(editingOde(), eventOf(0, 0)), 'v', 'l', 'l', 'l')
+  assert.deepEqual(four.mode, { name: 'normal', selecting: true })
+  assert.deepEqual(selectingInWords(four, 'keys'), {
+    count: '4 notes',
+    does:
+      'A length, a hold, a step up or down, Copy, or Delete applies to all ' +
+      'of them.',
+    ends: 'H or L takes more, and Escape ends selecting.',
+  })
   assert.equal(
-    runInWords(remove(run)),
-    '4 rests are selected: Copy or Delete applies to all of them.',
+    selectingInWords(four, 'touch')?.ends,
+    'A tap on a note takes all up to it. “Select” ends selecting.',
   )
-  assert.equal(runInWords(select(run, eventOf(0, 1))), undefined)
+  const eighths = keyed(four, '4')
+  assert.deepEqual(
+    written(eighths.score, 0).filter((name) => !name.startsWith('r')),
+    ['E4:eighth', 'E4:eighth', 'F4:eighth', 'G4:eighth'],
+  )
+  // The selection stays, so that a second change follows the first.
+  assert.deepEqual(eighths.mode, { name: 'normal', selecting: true })
+  assert.deepEqual(written(keyed(eighths, '5').score, 0), [
+    'E4:quarter',
+    'E4:quarter',
+    'F4:quarter',
+    'G4:quarter',
+  ])
+  // H gives a note back, and the brackets and the ends go by measure.
+  assert.equal(selected(keyed(four, 'h')).length, 3)
+  assert.equal(selected(keyed(four, ']')).length, 5)
+  assert.equal(selected(keyed(four, ']', '^')).length, 1)
+  // A selection has one staff to grow along.
+  const below = keyed(four, 'j')
+  assert.equal(below.selection, four.selection)
+  assert.equal(
+    below.notice,
+    'Selecting goes along one staff. In Measures, M takes both staves.',
+  )
+})
+
+test('Escape or V ends selecting on the note its far end was on, and L then moves without selecting', () => {
+  const three = keyed(select(editingOde(), eventOf(0, 0)), 'v', 'l', 'l')
+  for (const key of ['Escape', 'v']) {
+    const ended = keyed(three, key)
+    assert.deepEqual(ended.mode, { name: 'normal' }, key)
+    assert.deepEqual(ended.selection, single(eventOf(0, 2)), key)
+    assert.deepEqual(keyed(ended, 'l').selection, single(eventOf(0, 3)), key)
+  }
+})
+
+test('Shift with an arrow selects as V does, and a plain move then ends it, while Shift with H or L does nothing', () => {
+  const start = select(editingOde(), eventOf(0, 0))
+  const two = keyed(start, 'Shift+ArrowRight')
+  assert.deepEqual(two.mode, { name: 'normal' })
+  assert.equal(selectingInWords(two, 'keys')?.count, '2 notes')
+  assert.equal(
+    selectingInWords(keyed(start, 'v', 'l'), 'keys')?.count,
+    '2 notes',
+  )
+  assert.deepEqual(keyed(two, 'l').selection, single(eventOf(0, 2)))
+  // V holds on what Shift selected.
+  assert.equal(selected(keyed(two, 'v', 'l')).length, 3)
+  for (const [key, told] of [
+    ['Shift+l', 'Shift+L does nothing in Normal.'],
+    ['Shift+h', 'Shift+H does nothing in Normal.'],
+  ] as const) {
+    const refused = keyed(keyed(start, 'l'), key)
+    assert.deepEqual(refused.selection, single(eventOf(0, 1)), key)
+    assert.equal(refused.notice, told)
+  }
+})
+
+test('Z goes to View, and V does not', () => {
+  assert.equal(keyed(editingOde(), 'z').mode.name, 'view')
+  assert.equal(keyed(editingOde(), 'm', 'z').mode.name, 'view')
+  assert.equal(keyed(editingOde(), 'v').mode.name, 'normal')
+  const viewing = keyed(openScore(odeToJoy()), 'v')
+  assert.equal(viewing.mode.name, 'view')
+  assert.equal(viewing.notice, VIEW_ONLY)
+})
+
+test('in Measures V holds selecting on by measure, and Escape ends it there', () => {
+  const three = keyed(editingOde(), 'm', 'v', 'l', 'l')
+  assert.deepEqual(measuresOf(three), [
+    'staff 0, measure 0',
+    'staff 0, measure 1',
+    'staff 0, measure 2',
+  ])
+  assert.equal(selectingInWords(three, 'keys')?.count, 'measures 1 to 3 of 16')
+  assert.deepEqual(measuresOf(keyed(three, 'h')), [
+    'staff 0, measure 0',
+    'staff 0, measure 1',
+  ])
+  const ended = keyed(three, 'Escape')
+  assert.deepEqual(ended.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(measuresOf(ended), ['staff 0, measure 2'])
+  assert.deepEqual(measuresOf(keyed(ended, 'l')), ['staff 0, measure 3'])
+  for (const key of ['Shift+l', 'Shift+h']) {
+    assert.deepEqual(measuresOf(keyed(ended, key)), ['staff 0, measure 2'], key)
+  }
+})
+
+test('the Select button holds selecting on and off as V does, and “Normal” ends it', () => {
+  const start = select(editingOde(), eventOf(0, 0))
+  const held = toggleSelecting(start)
+  assert.deepEqual(held.mode, { name: 'normal', selecting: true })
+  assert.deepEqual(toggleSelecting(held).mode, { name: 'normal' })
+  const ended = commandById('normal').edit?.(keyed(held, 'l', 'l'), '')
+  assert.deepEqual(ended?.mode, { name: 'normal' })
+  assert.deepEqual(ended?.selection, single(eventOf(0, 2)))
 })
 
 test('Copy and Cut say what they took and how it is put somewhere, and Paste with nothing copied says why it does nothing', () => {
@@ -4291,7 +4444,7 @@ test('Copy and Cut say what they took and how it is put somewhere, and Paste wit
 test('a finger that rests on a note selects on to it and says how much that took', () => {
   const rested = restOn(select(editingOde(), eventOf(0, 1)), eventOf(1, 0))
   assert.equal(selected(rested).length, 4)
-  assert.equal(runInWords(rested)?.startsWith('4 notes are selected: '), true)
+  assert.equal(selectingInWords(rested, 'touch')?.count, '4 notes')
   const whole = restOn(keyed(editingOde(), 'm'), eventOf(2, 0))
   assert.equal(
     whole.notice,
@@ -4346,12 +4499,12 @@ test('what a refused key or command is told comes with the way to where it works
   assert.equal(unboundOffer(press('a'), at('normal', 'piano')), 'notes')
   assert.equal(unboundOffer(press('r'), at('normal', 'piano')), 'measures')
   assert.equal(unboundOffer(press('a'), at('view', 'piano')), 'edit')
-  assert.equal(unboundOffer(press('z'), at('normal', 'piano')), undefined)
+  assert.equal(unboundOffer(press('y'), at('normal', 'piano')), undefined)
   const normal = melody()
   const refused = refuseUnoffered(commandById('rest'), normal)
   assert.equal(refused.offer, 'notes')
   assert.equal(
-    refuseUnoffered(commandById('rest'), keyed(normal, 'v')).offer,
+    refuseUnoffered(commandById('rest'), keyed(normal, 'z')).offer,
     'edit',
   )
   // The offer goes with what was said, at the next edit.
@@ -4378,7 +4531,7 @@ test('a button offered beside what is said goes where that says, in every mode a
     for (const mode of MODES) {
       const there = keyed(
         normal,
-        { ...WAY_IN, normal: 'Escape', view: 'v' }[mode],
+        { ...WAY_IN, normal: 'Escape', view: 'z' }[mode],
       )
       for (const command of COMMANDS) {
         const where = `${command.title}, in ${mode} on a ${instrument}`
@@ -4470,7 +4623,7 @@ test('each line of Help is there once, with the keys other modes have for it', (
     ({ title }) => title === 'Select back to the previous measure',
   )
   assert.ok(back)
-  assert.deepEqual(otherKeysTold(back), ['Shift+← or Shift+H, in Measures'])
+  assert.deepEqual(otherKeysTold(back), ['Shift+←, in Measures'])
 })
 
 test('a field that asks opens with the answer in force', () => {

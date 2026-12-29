@@ -32,6 +32,10 @@ function idsOf(start: string): string[] {
 
 const LENGTH_IDS = idsOf('length-')
 
+// The one thing done first that is told in several ways side by side, by
+// `WaysToSelect`.
+const SELECT_SEVERAL = 'Select several notes'
+
 // What is done first, each with the commands that do it.
 const FIRST: [string, string[]][] = [
   ['Turn editing on', ['edit']],
@@ -42,7 +46,7 @@ const FIRST: [string, string[]][] = [
   ['Write notes', ['notes']],
   ['Take back a mistake', ['undo']],
   ['Put back what was taken back', ['redo']],
-  ['Select many notes', ['selectOn']],
+  [SELECT_SEVERAL, []],
   [
     'Change the length of many notes at once: select them, then choose a length',
     LENGTH_IDS,
@@ -139,6 +143,33 @@ function First(props: { commands: Command[] }) {
   )
 }
 
+// The ways to select several notes side by side, for a mouse, the arrows,
+// the home row, and a finger, with their keys read from the table of
+// commands.
+function WaysToSelect() {
+  const arrows = keysTold([commandById('selectBack'), commandById('selectOn')])
+  const select = commandById('select')
+  const letters = ['previous', 'next']
+    .map((id) => commandById(id).alsoKey)
+    .join(' ')
+  return (
+    <small>
+      <span className="where">
+        Mouse: drag across them, or click the last one with Shift held
+      </span>
+      <span className="where">
+        Arrows: <kbd>{arrows}</kbd>
+      </span>
+      <span className="where">
+        Home row: <kbd>{keysTold([select])}</kbd>, then <kbd>{letters}</kbd>
+      </span>
+      <span className="where">
+        Touch: “{select.name}”, {PLACE_WORD.under}, then tap the last one
+      </span>
+    </small>
+  )
+}
+
 // Where everything is: what each mode is for, and each kind of thing with
 // its key, its button, and its typed word side by side. All of it is read
 // from the table of commands, so it says what the keys and the bars do.
@@ -149,11 +180,6 @@ export function Help(props: { run?: Run }) {
   const found = linesFound(text)
   // A finger that is drawn up or down a note scrolls the page.
   const canDrag = window.matchMedia('(pointer: fine)').matches
-  const howToSelect = canDrag
-    ? 'drag across them, click the last one with Shift held, or ' +
-      'double-click for a whole measure'
-    : 'draw a finger across them, rest it on the last one, or tap twice for ' +
-      'a whole measure'
   return (
     <Popover id="help" title="Help" isWide>
       <input
@@ -180,9 +206,12 @@ export function Help(props: { run?: Run }) {
                 <span>
                   {what}
                   {canDrag && ids.includes('up') && ', or drag it up or down'}
-                  {ids.includes('selectOn') && `: ${howToSelect}`}
                 </span>
-                <First commands={ids.map(commandById)} />
+                {what === SELECT_SEVERAL ? (
+                  <WaysToSelect />
+                ) : (
+                  <First commands={ids.map(commandById)} />
+                )}
               </li>
             ))}
             {IN_LIBRARY.map(([what, opener]) => (
@@ -197,14 +226,16 @@ export function Help(props: { run?: Run }) {
           <h3>Modes</h3>
           <ul className="help-rows">
             {MODE_USE.map(([mode, use]) => {
-              const way = commandById(mode === 'view' ? 'view' : mode)
+              const way = commandById(mode)
+              // Normal is gone back to, a step at a time.
+              const key = mode === 'normal' ? commandById('back') : way
               return (
                 <li key={mode}>
                   <span>
                     <strong>{MODE_WORD[mode]}</strong> {use}
                   </span>
                   <small>
-                    <kbd>{keysTold([way])}</kbd>
+                    <kbd>{keysTold([key])}</kbd>
                     <span className="where">
                       “{MODE_WORD[mode]}”, {PLACE_WORD[way.button ?? 'edit']}
                     </span>
@@ -214,9 +245,11 @@ export function Help(props: { run?: Run }) {
             })}
             <li>
               <span>
-                Esc goes back to Normal from any mode and keeps what was
-                written. A key or a button that does nothing where you are says
-                where it works, and offers the way there.
+                Esc goes back a step and keeps what was written: from one note
+                of a chord to the chord, or else out of selecting, or else from
+                a mode to Normal, where it stops. A key or a button that does
+                nothing where you are says where it works, and offers the way
+                there.
               </span>
             </li>
           </ul>
@@ -235,7 +268,14 @@ export function Help(props: { run?: Run }) {
             <details key={kind}>
               <summary>{KIND_WORD[kind]}</summary>
               {kind === 'moving' && (
-                <p>Many notes at once are selected this way: {howToSelect}.</p>
+                <p>
+                  While several notes are selected the status line says Select,
+                  and a change is made to all of them and leaves them selected,
+                  so that another can follow. A selection made with Shift or a
+                  drag ends at the next plain move, and one held on with “
+                  {commandById('select').name}” grows until Esc. A double click,
+                  or two taps, selects a note’s measure.
+                </p>
               )}
               {kind === 'files' && (
                 <p>

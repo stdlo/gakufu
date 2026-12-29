@@ -355,6 +355,13 @@
   letter-spacing: 0.06em;
 }
 
+/* Selecting is no mode, and is told from all of them: its block is the
+   ink's, on whichever mode it is held in. */
+.status .mode.selecting {
+  background: var(--ink);
+  color: var(--chrome);
+}
+
 .status .mode-detail {
   flex: none;
 }
@@ -376,10 +383,6 @@
 }
 
 .status:has(.notice) .hints {
-  display: none;
-}
-
-.status:has(.run) :is(.hints, .mode-detail) {
   display: none;
 }
 

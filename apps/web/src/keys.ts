@@ -53,10 +53,13 @@ function isModeName(id: string): id is ModeName {
 // The commands the key hints say, in their order: where the editor is, the
 // mode's own first, and in Normal the ways into the other modes before
 // them, since that is where they are gone to from. The mode that is on is
-// gone to already.
+// gone to already, and Normal has no step back until something is picked
+// or selecting, which is then said with its own way out.
 function hinted(where: Where): LiveKeys[] {
+  const isThere = ({ id }: Command) =>
+    id === where.mode || (id === 'back' && where.mode === 'normal')
   const rows = keysIn(where).filter(
-    ({ command }) => command.hint && command.id !== where.mode,
+    ({ command }) => command.hint && !isThere(command),
   )
   if (where.mode !== 'normal') return rows
   const isWayIn = ({ command: { id } }: LiveKeys) =>

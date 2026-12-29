@@ -3,6 +3,7 @@ import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
 import { MenuOpener } from './CommandMenu.tsx'
 import { whereOf } from './lookup.ts'
+import { holdsSelecting } from './editor.ts'
 import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
 import { REST, Tool, type Run } from './Tool.tsx'
@@ -13,7 +14,7 @@ const REPEAT_SIGNS = '\uE040 \uE041'
 // The bar under the score, which does to the selection what a keyboard's
 // keys do, for a finger or a mouse: it goes from note to note, moves the
 // selected notes, deletes, copies, and pastes them, where the mode does,
-// opens what can be done to their rests, and holds a mode's own keys: the
+// holds selecting on, opens what can be done to their rests, and holds a mode's own keys: the
 // letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
 // a chord held longer or shorter, the repeat signs, and the endings. The
 // letters are for a mouse: a finger has the piano's keys above the bar.
@@ -22,6 +23,7 @@ export function UnderBar(props: { run: Run }) {
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const stacking = useEditor(isStacking)
+  const selecting = useEditor(holdsSelecting)
   const otherSide = useEditor(
     (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
   )
@@ -89,6 +91,7 @@ export function UnderBar(props: { run: Run }) {
             run={run}
             text={mode === 'measures' ? 'All' : 'Measures: all'}
           />
+          <Tool id="select" run={run} text="Select" pressed={selecting} />
           {copying}
           {mode === 'normal' && (
             <Tool id="addAbove" run={run} text="Add note" />

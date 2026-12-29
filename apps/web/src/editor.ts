@@ -59,8 +59,9 @@ type Snapshot = {
 export type Mode =
   // Nothing changes the score.
   | { name: 'view' }
-  // Keys move, select, and change what is selected.
-  | { name: 'normal' }
+  // Keys move, select, and change what is selected. While `selecting`, a
+  // move takes the selection on to where it goes.
+  | { name: 'normal'; selecting?: true }
   // Notes typed go in at the cursor. While stacking, notes typed, clicked,
   // or picked go into the selected note or chord.
   | { name: 'notes'; stacking: boolean }
@@ -73,8 +74,9 @@ export type Mode =
   // A chord symbol is typed over the selected note.
   | { name: 'chords' }
   // Whole measures are selected: those from the selection's anchor to its
-  // head, on the head's staff or on every staff of its part.
-  | { name: 'measures'; staves: 'one' | 'part' }
+  // head, on the head's staff or on every staff of its part. While
+  // `selecting`, a move takes the selection on by a measure.
+  | { name: 'measures'; staves: 'one' | 'part'; selecting?: true }
 
 export type ModeName = Mode['name']
 
@@ -241,6 +243,15 @@ export function hasEvent(score: Score, ref: EventRef): boolean {
 }
 
 type Selecting = Pick<Editor, 'score' | 'selection' | 'mode'>
+
+// Whether selecting is held on, so that a move or a press grows the
+// selection in place of leaving it.
+export function holdsSelecting({ mode }: Pick<Editor, 'mode'>): boolean {
+  return (
+    (mode.name === 'normal' || mode.name === 'measures') &&
+    mode.selecting === true
+  )
+}
 
 // The measures selected in Measures mode, staff by staff.
 export function selectedMeasures(editor: Selecting): MeasureRef[] {

@@ -37,10 +37,10 @@ export const MOVING_COMMANDS: Command[] = [
   {
     in: 'any',
     kind: 'moving',
+    id: 'selectBack',
     title: 'Select back to the previous note',
     words: 'several many run range multiple',
     key: 'Shift+ArrowLeft',
-    alsoKey: 'Shift+H',
     edit: (e) => move(e, 'left', true),
   },
   {
@@ -50,7 +50,6 @@ export const MOVING_COMMANDS: Command[] = [
     title: 'Select on to the next note',
     words: 'several many run range multiple',
     key: 'Shift+ArrowRight',
-    alsoKey: 'Shift+L',
     edit: (e) => move(e, 'right', true),
   },
   {

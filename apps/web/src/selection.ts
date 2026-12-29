@@ -19,6 +19,7 @@ import {
   firstEvent,
   hasEvent,
   here,
+  holdsSelecting,
   isPrinted,
   lastEventOf,
   printedAt,
@@ -32,7 +33,8 @@ import {
   type Selection,
 } from './editor.ts'
 
-// Moves to the event before or after. In Notes mode the cursor moves
+// Moves to the event before or after, and takes the selection on to it with
+// `extend` or while selecting is held on. In Notes mode the cursor moves
 // with it, and can also wait after the last event of the voice.
 export function move(
   editor: Editor,
@@ -71,9 +73,10 @@ export function move(
   let head = step(score, selection.head)
   while (head && !isStop(head)) head = step(score, head)
   if (!head) return editor
+  const grows = extend || holdsSelecting(editor)
   return {
     ...editor,
-    selection: extend ? { anchor: selection.anchor, head } : single(head),
+    selection: grows ? { anchor: selection.anchor, head } : single(head),
   }
 }
 
@@ -118,6 +121,10 @@ function oneStaff({ name }: Mode): string {
   const presses = name === 'measures' ? 'M' : 'M twice'
   return `A selection stays on one staff: press ${presses} for both.`
 }
+
+// What a move to another staff is told while selecting is held on.
+const ONE_STAFF_GROWS =
+  'Selecting goes along one staff. In Measures, M takes both staves.'
 
 // What the button is called that goes to Measures with both staves selected.
 export const BOTH_STAVES = 'Measures: both staves'
@@ -191,23 +198,12 @@ export function countInWords(events: Event[]): string {
   ].join(' and ')
 }
 
-// What the status line says of a run selected in Normal: how much it is, and
-// what is done to all of it at once.
-export function runInWords(editor: Editor): string | undefined {
-  if (editor.mode.name !== 'normal') return undefined
-  const events = selected(editor).map((ref) => eventAt(editor.score, ref))
-  if (events.length < 2) return undefined
-  const does = events.some(({ notes }) => notes.length > 0)
-    ? 'a length, a hold, Copy, or Delete'
-    : 'Copy or Delete'
-  return `${countInWords(events)} are selected: ${does} applies to all of them.`
-}
-
 // Selects on to the note a finger rested on, and says how much that took,
 // since a tap that was only slow looks the same.
 export function restOn(editor: Editor, ref: EventRef): Editor {
   const chosen = selectTowards(editor, ref)
-  // In Normal the status line says of any run how much is selected.
+  // In Normal the status line says of any run how much is selected, by
+  // `selectingInWords`.
   if (chosen.notice || chosen.mode.name === 'normal') return chosen
   const measures = chosen.mode.name === 'measures'
   const { first, last } = selectedSpan(chosen)
@@ -284,7 +280,8 @@ export function moveMeasure(
 }
 
 // Moves to the first event of a measure, on the staff and in the voice the
-// selection is in. Whole measures are gone to whatever voices they have.
+// selection is in, and takes the selection on to it with `extend` or while
+// selecting is held on. Whole measures are gone to whatever voices they have.
 export function goToMeasure(
   editor: Editor,
   measure: number,
@@ -295,13 +292,17 @@ export function goToMeasure(
   const target = [head.voice, ...(editor.mode.name === 'measures' ? [0] : [])]
     .map((voice) => ({ ...head, measure, voice, event: 0 }))
     .find((ref) => hasEvent(editor.score, ref))
-  return target ? select(editor, target, extend) : editor
+  const grows = extend || holdsSelecting(editor)
+  return target ? select(editor, target, grows) : editor
 }
 
 // Moves to the staff above or below, to what is on the same beat there.
+// While selecting is held on it goes nowhere, since a selection has one
+// staff to grow along.
 export function moveStaff(editor: Editor, by: 1 | -1): Editor {
   const head = here(editor)
   if (!head) return editor
+  if (holdsSelecting(editor)) return refuse(editor, ONE_STAFF_GROWS)
   const { score } = editor
   const staves = score.parts.flatMap((part, partIndex) =>
     part.staves.map((_, staff) => ({ part: partIndex, staff })),

@@ -1,13 +1,13 @@
 import { measureNumbers } from '@gakufu/core'
 import { Fragment, useMemo } from 'react'
-import { MODE_WORD, pickedNote, type Editor } from './editor.ts'
+import { holdsSelecting, MODE_WORD, pickedNote, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf } from './lookup.ts'
 import { lengthNotice, measuresDetail } from './measures.ts'
 import { isStacking } from './modes.ts'
-import { runInWords } from './selection.ts'
+import { selectingInWords } from './selecting.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
@@ -40,7 +40,14 @@ export function StatusLine(props: { hints: boolean; run: Run }) {
   )
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
-  const run = useEditor(runInWords)
+  // Its strings are read one by one, since a new set is made at every
+  // reading. A finger is told what a tap does, and a keyboard its keys.
+  const by = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  const selecting = (editor: Editor) => selectingInWords(editor, by)
+  const count = useEditor((editor) => selecting(editor)?.count)
+  const does = useEditor((editor) => selecting(editor)?.does)
+  const ends = useEditor((editor) => selecting(editor)?.ends)
+  const held = useEditor(holdsSelecting)
   // The command that would have worked, as a button beside what was said.
   // It is named by all the command does, so that no two buttons on the
   // screen have one name.
@@ -55,9 +62,15 @@ export function StatusLine(props: { hints: boolean; run: Run }) {
   const uneven = useEditor(lengthNotice)
   return (
     <footer className="status">
-      <strong className="mode">{MODE_WORD[mode]}</strong>
-      {detail && <span className="mode-detail">{detail}</span>}
-      {hints && (
+      {count ? (
+        <strong className="mode selecting">Select</strong>
+      ) : (
+        <strong className="mode">{MODE_WORD[mode]}</strong>
+      )}
+      {(count ?? detail) && (
+        <span className="mode-detail">{count ?? detail}</span>
+      )}
+      {hints && !does && (
         <span className="hints">
           {hints.map(({ keys, does }, index) => (
             <Fragment key={does}>
@@ -74,7 +87,12 @@ export function StatusLine(props: { hints: boolean; run: Run }) {
         </span>
       )}
       {/* A drag changes it at every note, so it is no announcement. */}
-      {!notice && run && <span className="run">{run}</span>}
+      {!notice && does && (
+        <span className={held ? 'run held' : 'run'}>
+          <span className="does">{does} </span>
+          {ends}
+        </span>
+      )}
       {offered && (
         <span className="offer">
           <CommandTool

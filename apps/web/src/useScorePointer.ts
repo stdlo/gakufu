@@ -7,7 +7,7 @@ import type { Hit, ScoreView } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
 import { headAt, pressOn } from './chordNotes.ts'
-import { isPrinted, sameEvent, type Editor } from './editor.ts'
+import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { linesOf } from './overlay.ts'
 import { restOn, select, selectMeasure, selectTowards } from './selection.ts'
@@ -160,8 +160,11 @@ export function useScorePointer(props: {
     }
     const ref = refAt(hit, undefined)
     if (!ref) return
-    // With Shift the selection goes on to the press, along its own staff.
-    if (event.shiftKey) return update((current) => selectTowards(current, ref))
+    // With Shift, or while selecting is held on, the selection goes on to
+    // the press, along its own staff.
+    if (event.shiftKey || holdsSelecting(editor)) {
+      return update((current) => selectTowards(current, ref))
+    }
     update((current) =>
       pressOn(current, ref, linesOf(current, ref), hit.staffLine),
     )

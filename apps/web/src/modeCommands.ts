@@ -9,10 +9,10 @@ import {
   setEditing,
   toggleNotes,
   toggleStacking,
-  toNormal,
 } from './modes.ts'
 import { type Editor } from './editor.ts'
 import { moveMeasure, selectMeasure } from './selection.ts'
+import { backToNormal, stepBack, toggleSelecting } from './selecting.ts'
 import { typeLetter, typeRest } from './entry.ts'
 import { enterFingers } from './fingers.ts'
 import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
@@ -103,9 +103,30 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Normal',
     id: 'normal',
     title: 'Normal mode, keeping what was written',
+    edit: backToNormal,
+  },
+  {
+    kind: 'modes',
+    via: 'normal',
+    id: 'back',
+    title:
+      'Back a step: from one note of a chord to the chord, or else out of ' +
+      'selecting, or else to Normal',
     key: 'Escape',
-    hint: 'back to Normal',
-    edit: toNormal,
+    hint: 'goes back a step',
+    edit: stepBack,
+  },
+  {
+    kind: 'moving',
+    button: 'under',
+    id: 'select',
+    in: ['normal', 'measures'],
+    name: 'Select',
+    title: 'Selecting, where each move takes more or fewer: on or off',
+    words: 'several many run range multiple visual',
+    key: 'V',
+    hint: 'selects more',
+    edit: toggleSelecting,
   },
   {
     kind: 'modes',
@@ -125,7 +146,7 @@ export const MODE_COMMANDS: Command[] = [
     id: 'view',
     in: 'any',
     title: 'View mode, where nothing can change the score',
-    key: 'V',
+    key: 'Z',
     edit: (editor) => setEditing(editor, false),
   },
   {
@@ -214,7 +235,6 @@ export const MODE_COMMANDS: Command[] = [
     kind: 'moving',
     title: 'Select back to the previous measure',
     key: 'Shift+ArrowLeft',
-    alsoKey: 'Shift+H',
     edit: (e) => moveMeasure(e, -1, true),
   },
   {
@@ -222,7 +242,6 @@ export const MODE_COMMANDS: Command[] = [
     kind: 'moving',
     title: 'Select on to the next measure',
     key: 'Shift+ArrowRight',
-    alsoKey: 'Shift+L',
     edit: (e) => moveMeasure(e, 1, true),
   },
   {

@@ -1830,6 +1830,34 @@ test('on the narrowest phone Options stands beside New score in every look, room
   }
 })
 
+test('with “Select” on, a tap on a second note takes every note from the first to it, and “Select” again ends it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+  await page.touchscreen.tap(first.x, first.y)
+  const select = page.getByRole('button', { name: 'Select', exact: true })
+  assert.equal(await select.getAttribute('aria-pressed'), 'false')
+  await press(page, 'Select')
+  assert.equal(await select.getAttribute('aria-pressed'), 'true')
+  await page.touchscreen.tap(fourth.x, fourth.y)
+  assert.equal(await selectedCount(page), 4)
+  assert.deepEqual(
+    await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
+    ['Select', '4 notes'],
+  )
+  await page
+    .getByText('A tap on a note takes all up to it. “Select” ends selecting.')
+    .waitFor()
+  // The button is within the screen, where a thumb reaches it.
+  const box = await select.boundingBox()
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 390)
+  await press(page, 'Select')
+  assert.equal(await selectedCount(page), 1)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  assert.deepEqual(errors, [])
+})
+
 test('a finger that rests on a note selects from the selected note on to it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -1848,7 +1876,10 @@ test('a finger that rests on a note selects from the selected note on to it', as
     touchPoints: [],
   })
   assert.equal(await selectedCount(page), 4)
-  await page.getByText('4 notes are selected').waitFor()
+  assert.deepEqual(
+    await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
+    ['Select', '4 notes'],
+  )
   // Lifting the finger is no tap: the four stay selected and unchanged.
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
     'E4 quarter',
@@ -1889,7 +1920,9 @@ test('Help says to drag a note only where a mouse can', async () => {
   const { page } = await openApp()
   await press(page, 'Help')
   await page.getByText('Change its pitch').waitFor()
-  await page.getByText('Select many notes: draw a finger across').waitFor()
+  await page
+    .getByText('Touch: “Select”, bar under the score, then tap')
+    .waitFor()
   assert.equal(await page.getByText('drag it up or down').count(), 0)
 })
 
