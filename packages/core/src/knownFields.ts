@@ -76,6 +76,8 @@ const STAFF_MEASURE: Fields<StaffMeasure> = {
   clefChanges: true,
   voices: true,
   unsureOf: true,
+  unsureFrom: true,
+  passed: true,
 }
 const CLEF_CHANGE: Fields<ClefChange> = { at: true, clef: true }
 const VOICE: Fields<Voice> = { events: true }
