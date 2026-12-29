@@ -30,6 +30,12 @@ import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 // the person who chose the file.
 export class ScoreFileError extends Error {}
 
+// Thrown when a file is whole but this Gakufu is too old for it.
+export class NewerFileError extends ScoreFileError {}
+
+// The largest score opened, in bytes. A long score is well under a megabyte.
+export const LARGEST_SCORE_FILE = 20 * 1024 * 1024
+
 const FORMAT = 'gakufu'
 
 export function scoreToFile(score: Score): string {
@@ -302,7 +308,7 @@ export function scoreFromFile(text: string, id: string): Score {
   const { score } = file
   const version = score.schemaVersion
   if (typeof version === 'number' && version > SCHEMA_VERSION) {
-    throw new ScoreFileError(
+    throw new NewerFileError(
       'This file was saved by a newer Gakufu than this one can open.',
     )
   }

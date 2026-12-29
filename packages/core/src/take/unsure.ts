@@ -4,6 +4,7 @@
 // passed as right.
 
 import { produce, type Draft } from 'immer'
+import { hashOf } from '../hash.ts'
 import type { MeasureRef, Score, StaffMeasure } from '../model.ts'
 
 // A number that stands for a measure's notes: the same for the same
@@ -21,12 +22,7 @@ function fingerprint({ voices }: StaffMeasure): number {
       ]),
     ),
   )
-  // The FNV-1a hash, in 32 bits.
-  let hash = 0x811c9dc5
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
-  }
-  return hash >>> 0
+  return hashOf(text)
 }
 
 function isUnsure(measure: StaffMeasure): boolean {
