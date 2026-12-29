@@ -1033,7 +1033,7 @@ test('a line goes on over notes that read as well under it, and does not stop an
   ])
 })
 
-test('a whole measure without a note that needs the line ends it, and the next run has its own', () => {
+test('measures that read worse under the line end it where they outweigh the low notes after them, and the next run has its own', () => {
   assert.deepEqual(
     linesFor('B0 D1 F1 B0 | C3 E3 G3 C3 | E3 G3 C3 E3 | B0 D1 F1 B0'),
     ['8vb 0:0-1:0', '8vb 3:0-4:0'],
