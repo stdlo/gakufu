@@ -151,7 +151,7 @@ test('the octave lines of a MuseScore file are read as its own MusicXML export h
     '15ma 0:3360-0:10080',
     '15mb 0:10080-0:16800',
     '8va 0:16800-0:23520',
-    '8vb 0:23520-0:26880',
+    '8vb 0:23520-1:0',
   ]
   assert.deepEqual(lines(importFixture(file)), expected)
   assert.deepEqual(lines(importExport(file)), expected)

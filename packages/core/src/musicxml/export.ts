@@ -184,7 +184,7 @@ function writeStaves(
 function octaveLineMarks(
   staff: Staff,
   measure: number,
-  number: number,
+  staffNumber: number,
   length: number,
 ): XmlElement[] {
   const marks = (staff.octaveLines ?? [])
@@ -220,9 +220,9 @@ function octaveLineMarks(
     written.push(
       element('direction', { placement }, [
         element('direction-type', {}, [
-          element('octave-shift', { type, size, number: '1' }),
+          element('octave-shift', { type, size, number: String(staffNumber) }),
         ]),
-        element('staff', {}, number),
+        element('staff', {}, staffNumber),
       ]),
     )
   }

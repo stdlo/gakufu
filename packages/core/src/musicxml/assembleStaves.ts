@@ -18,7 +18,7 @@ import {
   type StaffTime,
   type TimeSignature,
 } from '../model.ts'
-import { isEarlier, settledTime } from '../octaveLines.ts'
+import { isEarlier, octaveLineOverNotes } from '../octaveLines.ts'
 import { durationTicks } from '../ticks.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
@@ -49,7 +49,7 @@ export function assembleStaves(
   staffVoices.forEach((measures, staff) => {
     attachHairpins(part, measures, staff, reporter)
   })
-  const staves = startClefs.map((startClef, staff) => {
+  const staves = startClefs.map((startClef, staff): Staff => {
     const voices = staffVoices[staff] ?? []
     let clef = startClef
     let time: TimeSignature = { beats: 4, beatType: 4 }
@@ -66,8 +66,11 @@ export function assembleStaves(
       keepOtherSides(assembled, staff)
       return assembled
     })
-    const octaveLines = octaveLinesOf(part, { measures }, staff, reporter)
-    return octaveLines.length > 0 ? { measures, octaveLines } : { measures }
+    return { measures }
+  })
+  octaveLinesOf(part, staves, reporter).forEach((octaveLines, staff) => {
+    const held = staves[staff]
+    if (held && octaveLines.length > 0) held.octaveLines = octaveLines
   })
   return { staves, pedals: pedalsOf(part, staffVoices) }
 }
@@ -274,34 +277,54 @@ function attachHairpins(
   for (const { measure } of open.values()) dropped(measure, 'miss an end')
 }
 
-// The octave lines of one staff, each from the time the file starts it at up
-// to the time it stops it at, which is how the model holds one. One the file
-// never stops has no length, and one that starts under another has no place.
+// The octave lines of each staff, each from the time the file starts it at
+// the first note after the file starts it up to the end of the last note
+// before the file stops it, which is how the model holds one. A stop
+// ends the line of its number, on its own staff where two staves have one
+// open under the same number, as files that number every line 1 do. One the
+// file never stops has no length, and one that starts while its staff has
+// another has no place.
 function octaveLinesOf(
   part: RawPart,
-  staff: Staff,
-  index: number,
+  staves: Staff[],
   reporter: Reporter,
-): OctaveLine[] {
-  const lines: OctaveLine[] = []
-  let open: { kind: OctaveLineKind; from: StaffTime } | undefined
+): OctaveLine[][] {
+  const lines: OctaveLine[][] = staves.map(() => [])
+  const open: {
+    kind: OctaveLineKind
+    from: StaffTime
+    staff: number
+    number: string
+  }[] = []
   const dropped = (measure: number, why: string) => {
     reporter.dropped(`Octave lines that ${why}`, measure)
   }
   for (const mark of inOrder(part, 'octaveLines')) {
-    if (mark.staff !== index) continue
     const time = { measure: mark.measure, tick: Math.round(mark.tick) }
+    const { staff, number } = mark
     if (mark.type === 'start') {
-      if (open) dropped(open.from.measure, 'overlap another')
-      else open = { kind: mark.kind, from: time }
-    } else if (open) {
-      const line = { ...open, to: settledTime(staff, time) }
-      if (isEarlier(line.from, line.to)) lines.push(line)
-      else dropped(time.measure, 'end before they start')
-      open = undefined
+      if (open.some((line) => line.staff === staff)) {
+        dropped(time.measure, 'overlap another')
+      } else {
+        open.push({ kind: mark.kind, from: time, staff, number })
+      }
+      continue
     }
+    const numbered = open.filter((line) => line.number === number)
+    const stopped = numbered.find((line) => line.staff === staff) ?? numbered[0]
+    const held = stopped && staves[stopped.staff]
+    if (!stopped || !held) continue
+    open.splice(open.indexOf(stopped), 1)
+    const { kind, from } = stopped
+    if (!isEarlier(from, time)) {
+      dropped(time.measure, 'end before they start')
+      continue
+    }
+    const line = octaveLineOverNotes(held, { kind, from, to: time })
+    if (line) lines[stopped.staff]?.push(line)
+    else dropped(from.measure, 'have no note under them')
   }
-  if (open) dropped(open.from.measure, 'miss an end')
+  for (const { from } of open) dropped(from.measure, 'miss an end')
   return lines
 }
 

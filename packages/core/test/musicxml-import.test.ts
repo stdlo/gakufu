@@ -1884,7 +1884,7 @@ describe('octave lines', () => {
       'test',
     )
     assert.deepEqual(linesAt(imported.score), [
-      { kind: '8vb', from: at(0, 0), to: at(0, 4) },
+      { kind: '8vb', from: at(0, 0), to: at(1, 0) },
     ])
     assert.deepEqual(voicesAt(imported.score, 0), [['C4', 'D4', 'E4', 'F4']])
     assert.deepEqual(reported(imported), [])
@@ -1991,10 +1991,102 @@ describe('octave lines', () => {
     )
     assert.equal(linesAt(imported.score, 0), undefined)
     assert.deepEqual(linesAt(imported.score, 1), [
-      { kind: '8vb', from: at(0, 0), to: at(0, 4) },
+      { kind: '8vb', from: at(0, 0), to: at(1, 0) },
     ])
     assert.deepEqual(voicesAt(imported.score, 0, 1), [['C1', 'D1', 'E1', 'F1']])
     assert.deepEqual(reported(imported), [])
+  })
+
+  // A piano's measure with a line on each staff, each started with these
+  // attributes, and the stops that follow the lower staff's notes.
+  const bothStaves = (upper: string, lower: string, stops: string) =>
+    importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          shift(upper, '<staff>1</staff>') +
+          ['C', 'D', 'E', 'F']
+            .map((step) => quarter(step, '<staff>1</staff>'))
+            .join('') +
+          BACK_A_MEASURE +
+          quarter('C', '<staff>2</staff>', '2') +
+          shift(lower, '<staff>2</staff>') +
+          ['D', 'E']
+            .map((step) => quarter(step, '<staff>2</staff>', '2'))
+            .join('') +
+          stops +
+          quarter('F', '<staff>2</staff>', '2'),
+      ),
+      'test',
+    )
+
+  test('a stop ends the line of its number, whichever staff the file says the stop on', () => {
+    const imported = bothStaves(
+      'type="down" number="1"',
+      'type="up" number="2"',
+      shift('type="stop" number="2"', '<staff>1</staff>'),
+    )
+    assert.deepEqual(linesAt(imported.score, 1), [
+      { kind: '8vb', from: at(0, 1), to: at(0, 3) },
+    ])
+    assert.equal(linesAt(imported.score, 0), undefined)
+    assert.deepEqual(reported(imported), [
+      'dropped 1 from measure 0: Octave lines that miss an end',
+    ])
+  })
+
+  test('where two staves have a line open under one number, a stop ends the line of its own staff', () => {
+    const imported = bothStaves(
+      'type="down"',
+      'type="up"',
+      shift('type="stop"', '<staff>2</staff>') +
+        shift('type="stop"', '<staff>1</staff>'),
+    )
+    assert.deepEqual(linesAt(imported.score, 1), [
+      { kind: '8vb', from: at(0, 1), to: at(0, 3) },
+    ])
+    assert.deepEqual(linesAt(imported.score, 0), [
+      { kind: '8va', from: at(0, 0), to: at(0, 3) },
+    ])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a line is held to its notes: it starts with the first note after its start and ends with the last before its stop, and one over rests alone is left out and said', () => {
+    const rest = '<note><rest/><duration>4</duration><voice>1</voice></note>'
+    const held = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          shift('type="down"') +
+          rest +
+          quarter('D') +
+          quarter('E') +
+          rest +
+          shift('type="stop"'),
+      ),
+      'test',
+    )
+    assert.deepEqual(linesAt(held.score), [
+      { kind: '8va', from: at(0, 1), to: at(0, 3) },
+    ])
+    assert.deepEqual(reported(held), [])
+    const empty = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          shift('type="down"') +
+          rest +
+          rest +
+          shift('type="stop"') +
+          quarter('F'),
+      ),
+      'test',
+    )
+    assert.equal(linesAt(empty.score), undefined)
+    assert.deepEqual(reported(empty), [
+      'dropped 1 from measure 0: Octave lines that have no note under them',
+    ])
   })
 
   test('a line that never stops, one under another, and one of three octaves are left out and said', () => {

@@ -803,8 +803,8 @@ describe('octave lines survive export and import', () => {
       [
         '<direction placement="above"><direction-type><octave-shift type="down" size="8" number="1"/></direction-type><staff>1</staff></direction>',
         '<direction placement="above"><direction-type><octave-shift type="stop" size="8" number="1"/></direction-type><staff>1</staff></direction>',
-        '<direction placement="below"><direction-type><octave-shift type="up" size="8" number="1"/></direction-type><staff>2</staff></direction>',
-        '<direction placement="below"><direction-type><octave-shift type="stop" size="8" number="1"/></direction-type><staff>2</staff></direction>',
+        '<direction placement="below"><direction-type><octave-shift type="up" size="8" number="2"/></direction-type><staff>2</staff></direction>',
+        '<direction placement="below"><direction-type><octave-shift type="stop" size="8" number="2"/></direction-type><staff>2</staff></direction>',
       ],
     )
     // Every note is written where it sounds.
@@ -852,6 +852,33 @@ describe('octave lines survive export and import', () => {
       '15mb',
     )
     sameAgain(score)
+  })
+
+  test('all four kinds on each staff of a piano come back as they were, each stopped in the measure of its last note', () => {
+    const kinds = ['8va', '8vb', '15ma', '15mb'] as const
+    // Twelve quarters a staff: each kind over three of them, the last up
+    // to the end of the last measure.
+    const lined = [UPPER, LOWER].reduce(
+      (score, staff, hand) =>
+        kinds.reduce((before, _, index) => {
+          const kind = kinds[(index + hand) % kinds.length] ?? '8va'
+          const from = at(Math.floor((3 * index) / 4), (3 * index) % 4)
+          const end = 3 * index + 3
+          const to = at(Math.floor((end - 1) / 4), ((end - 1) % 4) + 1)
+          return toggleOctaveLine(before, staff, { from, to }, kind)
+        }, score),
+      piano,
+    )
+    assert.deepEqual(
+      lined.parts[0]?.staves.map((staff) => staff.octaveLines?.length),
+      [4, 4],
+    )
+    sameAgain(lined)
+    const measures = exportMusicXml(lined).split('<measure ').slice(1)
+    assert.deepEqual(
+      measures.map((measure) => measure.match(/type="stop"/g)?.length),
+      [2, 2, 4],
+    )
   })
 
   test('a line on the one staff of a recorder, with a second voice under it', () => {

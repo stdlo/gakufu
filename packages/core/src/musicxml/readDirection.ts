@@ -253,7 +253,8 @@ function readOctaveShift(
   { staff }: Place,
 ) {
   const type = shift.attributes['type']
-  const place = { staff, tick: reader.position }
+  const number = shift.attributes['number'] ?? '1'
+  const place = { staff, tick: reader.position, number }
   if (type === 'stop') {
     reader.raw.octaveLines.push({ ...place, type })
   } else if (type === 'up' || type === 'down') {

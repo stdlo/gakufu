@@ -47,15 +47,17 @@ export type Marking = {
 
 // Where a pedal or a hairpin starts or stops, which the file places at a
 // time and the model on the events it runs from and to. `number` tells apart
-// the hairpins a file has open at once.
+// the hairpins, or the octave lines, that a file has open at once.
 type RunPlace = { staff: number; tick: number; voice?: string }
 export type HairpinMark = RunPlace & { number: string } & (
     | { type: 'start'; hairpin: Hairpin }
     | { type: 'stop' }
   )
 export type PedalMark = RunPlace & { type: 'start' | 'stop' }
-export type OctaveLineMark = RunPlace &
-  ({ type: 'start'; kind: OctaveLineKind } | { type: 'stop' })
+export type OctaveLineMark = RunPlace & { number: string } & (
+    | { type: 'start'; kind: OctaveLineKind }
+    | { type: 'stop' }
+  )
 
 // Where a tablature staff has a note, at its sounding pitch.
 export type FrettedNote = TabPosition & { start: number; midi: number }
