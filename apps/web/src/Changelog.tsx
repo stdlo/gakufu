@@ -47,10 +47,7 @@ function Changes() {
 
   useEffect(() => {
     fetchChangelog().then(setReleases, () =>
-      setProblem(
-        'The list of changes could not be fetched. Check the network, then ' +
-          'open it again.',
-      ),
+      setProblem('The list didn’t load. Check the network.'),
     )
   }, [])
 

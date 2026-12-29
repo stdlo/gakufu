@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, type ModeName } from './editor.ts'
+import { takeAskedTopic } from './HelpAt.tsx'
 import {
   keysTold,
   LINES,
@@ -9,6 +10,7 @@ import {
   otherKeysTold,
   type Line,
 } from './helpLines.ts'
+import { TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
@@ -183,11 +185,28 @@ export function Help(props: { run?: Run }) {
   const { run } = props
   const { arrows } = useSettings()
   const [text, setText] = useState('')
+  // The entry a panel's “?” asked for, open and in sight until Help closes.
+  const [asked, setAsked] = useState<Topic>()
+  useEffect(() => {
+    if (asked) document.getElementById(`help-${asked}`)?.scrollIntoView()
+  }, [asked])
   const found = linesFound(text)
   // A finger that is drawn up or down a note scrolls the page.
   const canDrag = window.matchMedia('(pointer: fine)').matches
   return (
-    <Popover id="help" title="Help" isWide>
+    <Popover
+      id="help"
+      title="Help"
+      isWide
+      onOpen={() => {
+        const topic = takeAskedTopic()
+        if (!topic) return
+        // A search would hide the entry.
+        setText('')
+        setAsked(topic)
+      }}
+      onClose={() => setAsked(undefined)}
+    >
       <input
         type="search"
         aria-label="Search Help"
@@ -302,6 +321,15 @@ export function Help(props: { run?: Run }) {
                   <Row key={line.title} line={line} />
                 ))}
               </ul>
+            </details>
+          ))}
+          <h3>How things work</h3>
+          {Object.entries(TOPICS).map(([topic, { title, lines }]) => (
+            <details key={topic} id={`help-${topic}`} open={topic === asked}>
+              <summary>{title}</summary>
+              {lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
             </details>
           ))}
         </>

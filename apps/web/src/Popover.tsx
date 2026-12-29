@@ -33,6 +33,8 @@ export function Opener(props: {
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
+  // What a press does besides opening.
+  onPress?: () => void
   children: ReactNode
 }) {
   const isOpen = useSyncExternalStore(
@@ -52,6 +54,7 @@ export function Opener(props: {
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
         pressed = event.currentTarget
+        props.onPress?.()
       }}
     >
       {props.children}
@@ -148,6 +151,8 @@ export function Popover(props: {
   // The popover that has its opener where the page has no room for one: a
   // command then opens this one where that one stands.
   standsUnder?: string
+  // The “?” that opens Help at what it leaves to Help, beside its heading.
+  help?: ReactNode
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
   onOpen?: () => void
@@ -208,6 +213,7 @@ export function Popover(props: {
     >
       <header className="popover-heading">
         <h2>{props.title}</h2>
+        {props.help}
         <button
           type="button"
           popoverTarget={props.id}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
 import {
@@ -49,8 +50,8 @@ const DENSITY_NAMES: Record<Settings['density'], string> = {
 // What is drawn or not, each a switch.
 const SHOWN = [
   { key: 'measureNumbers', label: 'Measure numbers' },
-  { key: 'octaveMarks', label: 'The 8 on a guitar or recorder clef' },
-  { key: 'hints', label: 'Key hints at the bottom' },
+  { key: 'octaveMarks', label: 'The 8 on an octave clef' },
+  { key: 'hints', label: 'Key hints' },
 ] as const
 
 // Ways of working that are being tried, each a switch between two: what it
@@ -60,19 +61,13 @@ const TRIED = [
     key: 'chordKeys',
     on: 'staff',
     off: 'own',
-    label:
-      'J and K go through a chord’s notes one at a time before they go on ' +
-      'to the next staff. Off, they go straight to the staff. Either way, ' +
-      '; and , pick one note of a chord.',
+    label: 'J K through a chord',
   },
   {
     key: 'arrows',
     on: 'letters',
     off: 'notation',
-    label:
-      'The arrow keys do what H, J, K, and L do: ↑ and ↓ go from staff to ' +
-      'staff, and with Shift change the pitch. Off, ↑ and ↓ change the ' +
-      'pitch, as in other notation programs.',
+    label: 'Arrows as H J K L',
   },
 ] as const
 
@@ -150,7 +145,7 @@ function Choices() {
   }, [])
   return (
     <>
-      <p>How Gakufu looks on this device, whatever score is open.</p>
+      <p>On this device, for every score.</p>
       <Pictures
         setting="look"
         choices={CHOICES.look}
@@ -255,7 +250,9 @@ function Choices() {
         </div>
       </fieldset>
       <fieldset className="for-keys">
-        <legend>Keys being tried</legend>
+        <legend>
+          Keys being tried <HelpAt topic="keys" />
+        </legend>
         <div className="checks">
           {TRIED.map(({ key, on, off, label }) => (
             <label key={key} className="check" data-setting={key}>
@@ -279,7 +276,7 @@ function Choices() {
           </Opener>
         </span>
         <a href="licences.txt" target="_blank">
-          Licences of what it is made with
+          Licences
         </a>
         <RoundLabel />
       </div>

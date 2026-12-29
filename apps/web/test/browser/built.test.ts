@@ -655,10 +655,7 @@ test('what changed says so with no network, when it was never opened before', as
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('button', { name: 'build dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes
-    .getByRole('alert')
-    .getByText('The list of changes could not be fetched.')
-    .waitFor()
+  await changes.getByRole('alert').getByText('The list didn’t load.').waitFor()
   await page.keyboard.press('Escape')
   await page.context().setOffline(false)
   await page.getByRole('button', { name: 'Options' }).click()

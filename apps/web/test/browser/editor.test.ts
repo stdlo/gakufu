@@ -641,13 +641,11 @@ test('a new score with no title or no measures is refused beside its fields', as
   const make = page.getByRole('button', { name: 'Make a score' })
   const refusal = page.getByRole('alert')
   await make.click()
-  assert.equal(await refusal.textContent(), 'A score needs a title. Type one.')
+  assert.equal(await refusal.textContent(), 'A score needs a title.')
   await page.keyboard.type('Empty')
   await page.getByLabel('Measures').fill('0')
   await make.click()
-  await refusal
-    .getByText('A score has one measure or more. Type a whole number.')
-    .waitFor()
+  await refusal.getByText('Measures: a whole number, 1 or more.').waitFor()
   assert.equal(await page.getByLabel('Title').inputValue(), 'Empty')
   assert.equal(await page.locator('.library li').count(), 3)
   assert.deepEqual(errors, [])
@@ -1368,7 +1366,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     { name: 'Options', isUnder: true },
   ])
   const options = page.getByRole('dialog', { name: 'Options' })
-  assert.equal(await options.getByText('under the staff').count(), 0)
+  assert.equal(await options.getByText('Guitar tablature').count(), 0)
   assert.equal(await options.locator('.sounds').count(), 0)
   assert.deepEqual(await options.locator('legend').allTextContents(), [
     'Look',
@@ -1454,7 +1452,7 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   )
   const stavesWithTab = await page.locator('.systems svg').first().innerHTML()
   await page.getByRole('button', { name: 'This score' }).click()
-  await page.getByLabel('Guitar tablature under the staff').uncheck()
+  await page.getByLabel('Guitar tablature').uncheck()
   await page.waitForTimeout(200)
   const stavesWithout = await page.locator('.systems svg').first().innerHTML()
   // The first system is drawn again without its tablature staff.
@@ -1474,9 +1472,9 @@ test('each row under the staff is switched on from “This score” and kept aft
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const rows = [
-    ['Guitar tablature under the staff', '.vf-tabnote'],
-    ['Recorder fingerings under the notes', '.vf-fingering'],
-    ['Note names under the notes', '.vf-note-name'],
+    ['Guitar tablature', '.vf-tabnote'],
+    ['Recorder fingerings', '.vf-fingering'],
+    ['Note names', '.vf-note-name'],
   ] as const
   const drawn = (kind: string) =>
     page.locator(`.systems svg >> nth=0 >> ${kind}`).first()
@@ -2341,7 +2339,7 @@ test('the browser is asked to keep the library once it has a score of its own', 
   const page = await context.newPage()
   const asked = () => page.evaluate(() => localStorage.getItem('asked'))
   await page.goto(server.resolvedUrls?.local[0] ?? '')
-  const warning = page.getByText(/^These scores are only in this browser/)
+  const warning = page.getByText(/^Only in this browser/)
   await warning.waitFor()
   assert.equal(await asked(), null)
 
@@ -3617,7 +3615,7 @@ test('an .omr file alone is told to need its .mxl file', async () => {
   await page.locator('input[type=file]').setInputFiles(minuetPages)
   assert.equal(
     await page.getByRole('alert').textContent(),
-    'An .omr file holds only the pages. Its .mxl file, which holds the music, is needed too: choose both at once.',
+    'An .omr file needs its .mxl file. Choose both at once.',
   )
   assert.deepEqual(errors, [])
 })
@@ -5542,7 +5540,7 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   assert.deepEqual(await shown(), ['Normal'])
   await openFrom(page, 'Options')
   const through = page.getByRole('checkbox', {
-    name: /^J and K go through a chord’s notes one at a time/,
+    name: /^J K through a chord/,
   })
   await through.check()
   await page.keyboard.press('Escape')
@@ -5565,7 +5563,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await openFrom(page, 'Options')
   await page
     .getByRole('checkbox', {
-      name: /^The arrow keys do what H, J, K, and L do/,
+      name: /^Arrows as H J K L/,
     })
     .check()
   await page.keyboard.press('Escape')

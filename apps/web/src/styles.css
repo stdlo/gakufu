@@ -188,6 +188,15 @@ select {
   }
 }
 
+/* The “?” that opens Help at what a panel leaves to it: a square beside the
+   panel's heading. */
+.help-at {
+  flex: none;
+  width: var(--control);
+  padding: 0;
+  color: var(--soft);
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: default;
