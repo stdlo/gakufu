@@ -612,6 +612,37 @@ test(
   },
 )
 
+test('a sound one of whose recordings never came is fetched afresh after a reload', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  const recordings = 'later/sounds/baroque-recorder'
+  const [first] = await readdir(join(dist, recordings))
+  unending = `${recordings}/${first}`
+  const stalled = once(unendingFetch, 'asked', {
+    signal: AbortSignal.timeout(30_000),
+  })
+  await page
+    .getByRole('button', { name: 'Baroque recorder, Loads 2.1 MB' })
+    .click()
+  await stalled
+  unending = undefined
+
+  // The worker lives on, with the stalled file still on its way to it.
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  await panel.getByText('“Baroque recorder” is loading.').waitFor()
+  await panel
+    .getByText('“Baroque recorder” is loading.')
+    .waitFor({ state: 'hidden', timeout: 60_000 })
+  assert.equal(await panel.getByText('didn’t load').count(), 0)
+  await page.context().close()
+})
+
 function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }

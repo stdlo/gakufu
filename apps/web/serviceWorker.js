@@ -124,17 +124,23 @@ self.addEventListener('activate', (event) => {
 // The fetch of each folder of later files that is under way.
 const fetchingLater = new Map()
 
+// How long, in milliseconds, a folder may take to come: as long as the page
+// waits for a sound's.
+const LONGEST_FOR_FOLDER = 40_000
+
 // Fetches and keeps all of a folder, once however many of its files are
 // asked for meanwhile, then answers with the one asked for. In a browser
 // that won't keep them, as when its storage is full, each is fetched when
-// it is asked for.
+// it is asked for. A folder with a file that stalls is left off, or every
+// later asking would wait for that file for as long as this worker lives.
 async function withItsFolder(request, kept) {
   const folder = folderOf(request.url)
   if (!fetchingLater.has(folder)) {
+    const signal = AbortSignal.timeout(LONGEST_FOR_FOLDER)
     fetchingLater.set(
       folder,
       kept
-        .addAll(laterIn(folder))
+        .addAll(laterIn(folder).map((file) => new Request(file, { signal })))
         .catch(() => undefined)
         .finally(() => fetchingLater.delete(folder)),
     )
