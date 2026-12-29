@@ -1043,9 +1043,9 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts. Its scripts are 185,300 bytes
-// now, and the limit leaves little over that: more than it is to be looked
-// at, and the limit moved only with a reason.
+// editor, the notation, or the music fonts. Its scripts are 181,900 bytes
+// now: more than the limit is to be looked at, and the limit moved only with
+// a reason.
 test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')
   const scripts = [
@@ -1252,7 +1252,7 @@ for (const network of ['there', 'gone'] as const) {
   test(`a page left open goes on fetching parts of its own build after a newer one is published, with the network ${network}`, async (t) => {
     firstBuildAfter(t)
     const replaced = await scriptsReplaced()
-    for (const part of ['Help', 'readers', 'strumShapes']) {
+    for (const part of ['Help', 'readers', 'guitarText', 'strumShapes']) {
       assert.ok(
         replaced.some((file) => file.startsWith(`${part}-`)),
         `${part} is in ${replaced.join(', ')}`,
