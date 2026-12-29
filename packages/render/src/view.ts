@@ -121,6 +121,7 @@ function withStaves(score: Score, changed: Map<number, StaffMeasure[]>): Score {
 
 export class ScoreView {
   private readonly root: HTMLElement
+  private readonly onDrawn: () => void
   private score: Score | undefined
   // The same score with its words fitted to the lines it is drawn on.
   private fittedScore: Score | undefined
@@ -146,6 +147,7 @@ export class ScoreView {
   // laid over them can be placed.
   constructor(root: HTMLElement, scroller: HTMLElement, onDrawn: () => void) {
     this.root = root
+    this.onDrawn = onDrawn
     this.observer = new IntersectionObserver(
       (entries) => {
         let drew = false
@@ -400,6 +402,44 @@ export class ScoreView {
   // Draws every system, for printing.
   drawAll(): void {
     for (const system of this.systems) this.draw(system)
+  }
+
+  // The lines of the score as they are laid out, each from its top to its
+  // bottom in the view's coordinates, with its first measure.
+  lines(): { top: number; bottom: number; first: number }[] {
+    return this.systems.map(({ element, plan }) => ({
+      top: element.offsetTop,
+      bottom: element.offsetTop + element.offsetHeight,
+      first: plan.first,
+    }))
+  }
+
+  // The first measure of the line that a height of the view is in, or of
+  // the line over it; nothing over the first line. It is asked at every
+  // scroll, so it looks at a few lines and not at each.
+  firstOfLineAt(height: number): number | undefined {
+    let under = 0
+    let over = this.systems.length
+    while (under < over) {
+      const middle = (under + over) >> 1
+      const system = this.systems[middle]
+      if (system && system.element.offsetTop <= height) under = middle + 1
+      else over = middle
+    }
+    return this.systems[under - 1]?.plan.first
+  }
+
+  // Draws the lines between two heights of the view that are not drawn yet,
+  // from what is laid out, so that a page turned to at once is not blank
+  // until the observer has seen it.
+  drawBetween(top: number, bottom: number): void {
+    let drew = false
+    for (const system of this.systems) {
+      const { offsetTop, offsetHeight } = system.element
+      if (offsetTop + offsetHeight <= top || offsetTop >= bottom) continue
+      if (this.draw(system)) drew = true
+    }
+    if (drew) this.onDrawn()
   }
 
   // The drawn staff of a measure. A system whose drawing is out of date
