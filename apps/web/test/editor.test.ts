@@ -4160,6 +4160,29 @@ test('in Notes one note of the chord just typed is picked and moved alone, and t
   ])
 })
 
+test('in Notes, Delete takes the picked note alone wherever the cursor is, and a second press takes nothing', () => {
+  const chord = keyed(blank(), 'n', 'c', 'd', 'Shift+f')
+  const onChord = keyed(chord, 'e', 'h', 'h')
+  for (const editor of [chord, onChord]) {
+    const gone = keyed(editor, ';', 'Backspace')
+    const left = ['C5:quarter', 'F#5:quarter']
+    assert.deepEqual(written(gone.score, 0).slice(0, 2), left)
+    for (const again of [remove(gone), cut(gone)]) {
+      assert.equal(again.score, gone.score)
+      assert.equal(
+        again.notice,
+        'The note is gone already. Once the cursor has moved, Delete takes ' +
+          'back the note before it again.',
+      )
+    }
+  }
+  const moved = keyed(chord, ';', 'Backspace', 'h', 'l', 'Backspace')
+  assert.deepEqual(written(moved.score, 0).slice(0, 2), [
+    'C5:quarter',
+    'r:quarter',
+  ])
+})
+
 test('with the keys of the staves going through a chord, K and J pick its notes one by one before the next staff', () => {
   const whole = select(editingOde(), LEFT_HAND)
   const up = [1, 2, 3].map(

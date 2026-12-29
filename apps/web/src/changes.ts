@@ -61,6 +61,7 @@ import {
   pastRange,
   alterPicked,
   NOTE_GONE,
+  NOTE_GONE_IN_NOTES,
   removePicked,
   stepPicked,
 } from './chordNotes.ts'
@@ -362,11 +363,15 @@ const REST_GONE =
 // Turns the selected notes into rests, or deletes the rests when rests are
 // all that is selected. With one note of a chord picked, only it goes. Where
 // that left the selection on a note, the note is kept until it is selected.
-// In Notes mode it takes back the event before the cursor instead, and the
+// In Notes mode, with none picked, it takes back the event before the cursor instead, and the
 // cursor returns to it, or while stacking on the event the cursor is on, that
 // one.
 export function remove(editor: Editor): Editor {
+  const one = pickedNote(editor)
+  if (one) return removePicked(editor, one)
+  const landed = editor.selection?.landed
   if (editor.mode.name === 'notes') {
+    if (landed === 'note') return refuse(editor, NOTE_GONE_IN_NOTES)
     const at = eventAtCursor(editor.score, editor.cursor)
     const onto = stackedOn(editor)
     const before = at
@@ -380,14 +385,11 @@ export function remove(editor: Editor): Editor {
       selection,
     })
   }
-  const one = pickedNote(editor)
-  if (one) return removePicked(editor, one)
   const refs = selected(editor)
   const areRests =
     refs.length > 0 &&
     refs.every((ref) => eventAt(editor.score, ref).notes.length === 0)
   if (areRests) return removeRests(editor, refs)
-  const landed = editor.selection?.landed
   if (landed) return refuse(editor, landed === 'rest' ? REST_GONE : NOTE_GONE)
   return editSelected(editor, deleteEvents)
 }

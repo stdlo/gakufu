@@ -320,14 +320,17 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
 
 // The one note of the selected chord that is picked, when one is: where the
 // chord is, and which of its notes counted from the lowest. Normal and Notes
-// have one, and show it.
+// have one, and show it. While selecting is held on there is none, since a
+// change is then made to all that is selected.
 export function pickedNote({
   selection,
   score,
   mode,
 }: Selecting): { at: EventRef; place: number; note: Note } | undefined {
   const place = selection?.picked
-  const hasOne = mode.name === 'normal' || mode.name === 'notes'
+  const hasOne =
+    mode.name === 'notes' ||
+    (mode.name === 'normal' && !holdsSelecting({ mode }))
   if (!selection || place === undefined || !hasOne) return undefined
   const at = selection.head
   const note = hasEvent(score, at) ? eventAt(score, at).notes[place] : undefined

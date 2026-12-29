@@ -28,7 +28,7 @@ import {
   type StaffStretch,
 } from '@gakufu/core'
 import { editSelected, selectedByVoice } from './changes.ts'
-import { NOTE_GONE, removePicked } from './chordNotes.ts'
+import { NOTE_GONE, NOTE_GONE_IN_NOTES, removePicked } from './chordNotes.ts'
 import {
   commit,
   partAtSelection,
@@ -304,7 +304,10 @@ export function copy(editor: Editor): Editor {
 // rest of its chord.
 export function cut(editor: Editor): Editor {
   if (editor.mode.name === 'view') return copy(editor)
-  if (editor.selection?.landed === 'note') return refuse(editor, NOTE_GONE)
+  if (editor.selection?.landed === 'note') {
+    const inNotes = editor.mode.name === 'notes'
+    return refuse(editor, inNotes ? NOTE_GONE_IN_NOTES : NOTE_GONE)
+  }
   const copied = taken(editor)
   if (copied.clipboard.length === 0) return refuse(editor, NOTHING_SELECTED)
   const one = pickedNote(copied)

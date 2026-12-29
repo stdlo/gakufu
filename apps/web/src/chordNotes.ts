@@ -25,6 +25,7 @@ import {
 import {
   commit,
   hasEvent,
+  holdsSelecting,
   pickedNote,
   refuse,
   sameEvent,
@@ -89,6 +90,10 @@ export function pressOn(
 const PICK_NEEDS_CHORD =
   'One chord is selected first, and this picks one note of it.'
 
+const PICK_ENDS_SELECTING =
+  'Selecting takes whole chords: end it with Escape or “Select”, and then ' +
+  'pick one note.'
+
 // The one chord that is selected, with how many notes it has, or nothing
 // where a rest, one note, or several events are.
 function chordSelected(
@@ -103,8 +108,10 @@ function chordSelected(
   return count < 2 ? undefined : { head, count }
 }
 
-// Why picking one note does nothing, where no one chord is selected.
+// Why picking one note does nothing: selecting is held on, or no one chord is
+// selected.
 export function pickNeeds(editor: Editor): string | undefined {
+  if (holdsSelecting(editor)) return PICK_ENDS_SELECTING
   return chordSelected(editor) ? undefined : PICK_NEEDS_CHORD
 }
 
@@ -127,8 +134,9 @@ function withNextPicked(
 // Picks the next note of the selected chord, up or down, and past the last
 // of them the whole chord again.
 export function pickStep(editor: Editor, by: 1 | -1): Editor {
+  const needs = pickNeeds(editor)
   const chord = chordSelected(editor)
-  if (!chord) return refuse(editor, PICK_NEEDS_CHORD)
+  if (needs || !chord) return refuse(editor, needs ?? PICK_NEEDS_CHORD)
   return (
     withNextPicked(editor, chord, by) ?? {
       ...editor,
@@ -140,7 +148,7 @@ export function pickStep(editor: Editor, by: 1 | -1): Editor {
 // Goes up or down through the notes of the selected chord, and past the
 // last of them, or from anything else, on to the staff above or below.
 export function stepThroughChord(editor: Editor, by: 1 | -1): Editor {
-  const chord = chordSelected(editor)
+  const chord = holdsSelecting(editor) ? undefined : chordSelected(editor)
   const next = chord && withNextPicked(editor, chord, by)
   return next ?? moveStaff(editor, by === 1 ? -1 : 1)
 }
@@ -258,6 +266,10 @@ export const NOTE_GONE =
   'The note is gone already. To delete what is left of its chord, click it, ' +
   'or go off it and back.'
 
+export const NOTE_GONE_IN_NOTES =
+  'The note is gone already. Once the cursor has moved, Delete takes back ' +
+  'the note before it again.'
+
 // Takes the picked note out of its chord, and out of the pieces it is tied
 // into, and leaves the chord's other notes selected.
 export function removePicked(editor: Editor, { at, place }: Picked): Editor {
@@ -292,8 +304,8 @@ const ADDS_TO_ONE = 'A note is added to one note, chord, or rest: select one.'
 
 // Adds a note to the selected event with a button, for a pointer: a third
 // above the picked note or the top one, and on a rest a note in the middle
-// of the staff. The new note is picked, so that the next step moves it
-// alone to where it belongs.
+// of the staff. The new note is picked, unless selecting is held on, so that
+// the next step moves it alone to where it belongs.
 export function addAbove(editor: Editor): Editor {
   const { selection, score } = editor
   const head = selection?.head
@@ -304,7 +316,7 @@ export function addAbove(editor: Editor): Editor {
   if (full) return refuse(editor, full)
   const { notes } = eventAt(score, head)
   const { key } = measureMetaAt(score, head.measure)
-  const under = notes[selection.picked ?? notes.length - 1]
+  const under = notes[pickedNote(editor)?.place ?? notes.length - 1]
   const middle = middleAt(score, cursorAt(score, head))
   const pitch = under
     ? freeFrom(stepInKey(under, 2, key), notes, key, 1)
@@ -314,6 +326,7 @@ export function addAbove(editor: Editor): Editor {
   const added = addToEvent(editor, head, pitch)
   const at = added.selection
   if (!at || added.score === score) return added
+  if (holdsSelecting(added)) return added
   const chord = eventAt(added.score, at.head).notes
   const picked = chord.findIndex((note) => isPitch(note, pitch))
   return chord.length > 1 ? { ...added, selection: { ...at, picked } } : added
