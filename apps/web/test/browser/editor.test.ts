@@ -4232,7 +4232,7 @@ function tonePlayingA5(): void {
 }
 
 // Leaves the first asking for the microphone open until the page hears that
-// the owner refuses it, and every later one open for good.
+// the user refuses it, and every later one open for good.
 function microphoneAskedTwice(): void {
   Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
   let isFirst = true
