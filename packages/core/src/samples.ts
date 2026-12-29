@@ -1,5 +1,5 @@
-// Two short scores written for Gakufu, used by its tests and as the
-// scores a new library opens with.
+// Three short scores written for Gakufu, one for each instrument, used by
+// its tests and as the scores a new library opens with.
 
 import {
   SCHEMA_VERSION,
@@ -36,6 +36,15 @@ function play(names: string, base: DurationBase, dots: 0 | 1 = 0): Event {
   return {
     duration: duration(base, dots),
     notes: names.split(' ').map(natural),
+  }
+}
+
+// The same, tied to the same notes after it.
+function held(names: string, base: DurationBase, dots: 0 | 1 = 0): Event {
+  const event = play(names, base, dots)
+  return {
+    ...event,
+    notes: event.notes.map((note) => ({ ...note, tieToNext: true })),
   }
 }
 
@@ -211,6 +220,59 @@ export function guitarStudy(): Score {
       time: { beats: 4, beatType: 4 },
       key: { fifths: 0, mode: 'minor' as const },
       ...(index === 0 ? { tempo: 80 } : {}),
+    })),
+  }
+}
+
+function longThenTwo(first: string, second: string, third: string): Event[] {
+  return [play(first, 'half'), play(second, 'eighth'), play(third, 'eighth')]
+}
+
+function longThenShort(first: string, second: string): Event[] {
+  return [play(first, 'half'), play(second, 'quarter')]
+}
+
+// The tune is called New Britain. A soprano recorder plays it from its low
+// D to the D above, with no sharp or flat.
+export function amazingGrace(): Score {
+  const lines: Event[][] = [
+    [play('D5', 'quarter')],
+    longThenTwo('G5', 'B5', 'G5'),
+    longThenShort('B5', 'A5'),
+    longThenShort('G5', 'E5'),
+    longThenShort('D5', 'D5'),
+    longThenTwo('G5', 'B5', 'G5'),
+    longThenShort('B5', 'A5'),
+    [held('D6', 'half', 1)],
+    longThenShort('D6', 'B5'),
+    longThenTwo('D6', 'B5', 'G5'),
+    longThenShort('B5', 'A5'),
+    longThenShort('G5', 'E5'),
+    longThenShort('D5', 'D5'),
+    longThenTwo('G5', 'B5', 'G5'),
+    longThenShort('B5', 'A5'),
+    [held('G5', 'half', 1)],
+    [play('G5', 'half')],
+  ]
+  return {
+    id: 'sample-amazing-grace',
+    schemaVersion: SCHEMA_VERSION,
+    title: 'Amazing Grace',
+    composer: 'Traditional',
+    parts: [
+      {
+        instrument: 'recorder',
+        staves: [
+          { measures: lines.map((events) => measure('treble8va', events)) },
+        ],
+        recorder: { size: 'soprano', system: 'baroque' },
+        showFingerings: true,
+      },
+    ],
+    measures: lines.map((_, index) => ({
+      time: { beats: 3, beatType: 4 },
+      key: { fifths: 1, mode: 'major' as const },
+      ...(index === 0 ? { pickup: true, tempo: 88 } : {}),
     })),
   }
 }

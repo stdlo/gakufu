@@ -20,6 +20,8 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 ## Using it
 
+A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, “Amazing Grace”, to the tune New Britain, first printed in the United States in 1829, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes are in the public domain.
+
 A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `V`, or the View button, goes back to View.
 
 Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back to Normal from any of them in one press, keeps what was written, and stops there. A mode changes only the keys it needs: every other key does what it does in Normal, but that no key changes or deletes a note in Fingers, Lyrics, or Chords, and one that does nothing in a mode says so. No click changes the mode.

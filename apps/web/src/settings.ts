@@ -1,5 +1,5 @@
-// How the app looks and works, as the owner has set it on this device. Each setting
-// is one choice from a short list, kept in the browser.
+// How the app looks and works, as the user has set it on this device. Each
+// setting is one choice from a short list, kept in the browser.
 
 import { useSyncExternalStore } from 'react'
 import { LOOK_NAMES, LOOKS, wearLook } from './looks.ts'
@@ -21,7 +21,7 @@ export const CHOICES = {
   wordmark: ['Gakufu', '楽譜'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
-  // Whether the library has been given its two sample scores, which it is
+  // Whether the library has been given its sample scores, which it is
   // once, so that a library emptied later stays empty.
   samples: ['wanted', 'given'],
 } as const

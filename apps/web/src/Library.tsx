@@ -1,4 +1,5 @@
 import {
+  amazingGrace,
   guitarStudy,
   importMidi,
   importMuseScore,
@@ -175,9 +176,11 @@ export function Library(props: {
       .then(listScores)
       .then(async (stored) => {
         if (getSettings().samples === 'given') return setScores(stored)
-        // A library opened for the first time has the two sample scores.
+        // A library opened for the first time has a sample score for each
+        // instrument.
         if (stored.length === 0) {
           await storeScore(odeToJoy())
+          await storeScore(amazingGrace())
           await storeScore(guitarStudy())
         }
         chooseSetting('samples', 'given')

@@ -263,7 +263,7 @@ test('a MuseScore file opens with its notes drawn and a report', async () => {
   assert.deepEqual(errors, [])
 })
 
-// Opens one of the two sample scores an empty library starts with.
+// Opens one of the sample scores an empty library starts with.
 async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()
   await page.locator('.systems svg').first().waitFor()
@@ -612,7 +612,7 @@ test('a new score with no title or no measures is refused beside its fields', as
     .getByText('A score has one measure or more. Type a whole number.')
     .waitFor()
   assert.equal(await page.getByLabel('Title').inputValue(), 'Empty')
-  assert.equal(await page.locator('.library li').count(), 2)
+  assert.equal(await page.locator('.library li').count(), 3)
   assert.deepEqual(errors, [])
 })
 
