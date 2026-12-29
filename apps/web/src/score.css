@@ -393,12 +393,6 @@
   padding: var(--space-12) var(--space-12) var(--space-4);
 }
 
-.side .neck header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .side .neck h2 {
   margin: 0;
 }

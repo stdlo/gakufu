@@ -4,7 +4,6 @@ import { SoundfontError } from '@gakufu/soundfont/error'
 import { useState } from 'react'
 import type { KeptSoundfont } from './db.ts'
 import { refuse } from './editor.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { loadSoundfonts, NotFetched } from './lazy.ts'
 import { hearSound } from './playback.ts'
 import { sizeOf } from './sizeOf.ts'
@@ -180,7 +179,6 @@ export function ImportedSounds(props: {
       )}
       <div className="import-sound">
         <Tool id="importSound" run={run} text="Import a sound" />
-        <HelpAt topic="importedSounds" />
         <input
           id={SOUNDFONT_FILE}
           type="file"

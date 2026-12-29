@@ -1,5 +1,5 @@
-// What the panels leave to Help: what each entry a panel's “?” opens Help
-// at says, in a few plain lines.
+// What the panels leave to Help: what each entry says, in a few plain
+// lines.
 
 import type { Topic } from './helpTopics.ts'
 

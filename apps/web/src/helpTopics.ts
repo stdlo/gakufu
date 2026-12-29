@@ -1,5 +1,5 @@
-// The entries of Help that a panel's “?” opens it at, by their titles, which
-// name the “?” too. What each says is in `helpTopicLines.ts`, which is
+// The entries of Help that say how things work, by their titles, which name
+// the “?” that opens Help at one too. What each says is in `helpTopicLines.ts`, which is
 // fetched with Help and not with the library.
 
 export const TOPIC_NAMES = [
