@@ -55,7 +55,7 @@ export type Mode =
   // Keys move, select, and change what is selected.
   | { name: 'normal' }
   // Notes typed go in at the cursor. While stacking, notes typed, clicked,
-  // or picked go into one chord until the cursor is moved on.
+  // or picked go into the selected note or chord.
   | { name: 'notes'; stacking: boolean }
   // Digits, and on a guitar letters, finger the selected note and go on.
   // With `otherSide`, the next number goes on the side of the staff that is
@@ -95,8 +95,9 @@ export type Editor = Snapshot & {
   duration: Duration
   // The last pitch typed, which the next one is placed near.
   lastPitch: Pitch | undefined
-  // The chord being stacked, and where writing it left the cursor. It is
-  // the chord only while it is selected with the cursor still there.
+  // The chord last played on a MIDI instrument, and where writing it left
+  // the cursor. It takes another note only while it is selected with the
+  // cursor still there.
   chord: { at: EventRef; after: Cursor } | undefined
   clipboard: CopiedLine[]
   // The instrument the copied notes were written for. Its fingers are not

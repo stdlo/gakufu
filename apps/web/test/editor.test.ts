@@ -235,6 +235,30 @@ test('a stacked letter goes above the chord, and the same letter is its octave',
   ])
 })
 
+test('stacking turned on after a note stacks onto it, whether it was just written or gone back to', () => {
+  const chord = ['C5+E5+G5:quarter', 'r:quarter', 'r:half']
+  const one = type(toggleNotes(blank()), 'C')
+  assert.deepEqual(written(type(toggleStacking(one), 'E', 'G').score, 0), chord)
+  const back = toggleStacking(move(one, 'left'))
+  assert.deepEqual(written(type(back, 'E', 'G').score, 0), chord)
+})
+
+test('while stacking, going back to a chord stacks onto it again', () => {
+  const editor = type(move(stacked(2, 'C', 'E'), 'left'), 'G')
+  assert.deepEqual(written(editor.score, 0), [
+    'C5+E5+G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+})
+
+test('while stacking, a chord moved by a step or an octave takes the next letter', () => {
+  const step = type(pitchSteps(stacked(2, 'C', 'E'), 1), 'A')
+  assert.equal(written(step.score, 0)[0], 'D5+F#5+A5:quarter')
+  const octave = type(pitchOctave(stacked(2, 'C', 'E'), 1), 'G')
+  assert.equal(written(octave.score, 0)[0], 'C6+E6+G6:quarter')
+})
+
 test('with stacking off again, each letter is the next note', () => {
   const editor = type(toggleStacking(stacked(2, 'G', 'B')), 'A', 'B')
   assert.deepEqual(written(editor.score, 0), [

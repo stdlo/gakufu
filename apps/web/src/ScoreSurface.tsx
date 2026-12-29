@@ -19,7 +19,7 @@ import {
 } from './editor.ts'
 import { setVerse, toNormal } from './modes.ts'
 import { select, selectMeasure } from './selection.ts'
-import { placeNote } from './entry.ts'
+import { placeNote, stackedOn } from './entry.ts'
 import {
   fingerPlace,
   numbersNearer,
@@ -139,9 +139,13 @@ function drawOverlay(
     marks.push(mark)
   }
   if (editor.mode.name === 'notes') {
-    const box = view.cursorBox(editor.cursor)
+    // While stacking, the cursor carries a plus sign, and stands at the note
+    // or chord the next note goes into.
+    const onto = stackedOn(editor)
+    const box = view.cursorBox(
+      onto ? cursorAt(editor.score, onto) : editor.cursor,
+    )
     if (box) {
-      // While stacking, the cursor carries a plus sign.
       focus = marker(
         editor.mode.stacking ? 'cursor stacking' : 'cursor',
         box,

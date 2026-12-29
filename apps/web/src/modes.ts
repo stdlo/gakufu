@@ -33,14 +33,13 @@ export function toggleNotes(editor: Editor): Editor {
   }
 }
 
-// Turns stacking on or off in Notes mode. The next note starts a chord.
+// Turns stacking on or off in Notes mode.
 export function toggleStacking(editor: Editor): Editor {
   const { mode } = editor
   if (mode.name !== 'notes') return editor
   return {
     ...editor,
     mode: { name: 'notes', stacking: !mode.stacking },
-    chord: undefined,
   }
 }
 

@@ -168,6 +168,46 @@ test('a note is written and changed with taps alone', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('with Stack on, taps on the letters stack onto the selected note, in whatever order the two are tapped', async () => {
+  const { page, errors } = await openApp()
+  await newScore(page, 'Stacked')
+  await press(page, 'Notes', 'Note C', 'Stack', 'Note E', 'Note G')
+  assert.deepEqual(await stored(page, 'Stacked'), [
+    'C5 E5 G5 quarter',
+    'rest quarter',
+    'rest half',
+  ])
+  // On to the next beat, with Stack still on, and an octave between.
+  await press(page, 'Next note', 'Note D', 'Down an octave', 'Note A')
+  await press(page, 'Previous note', 'Previous note', 'Note C')
+  assert.deepEqual(await stored(page, 'Stacked'), [
+    'C5 E5 G5 C6 quarter',
+    'D4 A4 quarter',
+    'rest half',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('with Stack on in a written score, a letter and a tap on the staff add to a note and replace none', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const [third, fourth] = [await notehead(page, 2), await notehead(page, 3)]
+  await press(page, 'Edit', 'Notes', 'Stack', 'Note G')
+  await page.touchscreen.tap(third.x, fourth.y - 10)
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 G4 quarter',
+    'E4 quarter',
+    'F4 A4 quarter',
+    'G4 quarter',
+  ])
+  // The bar with the plus stands at the chord the next letter goes into.
+  const plus = await page.locator('.cursor.stacking').boundingBox()
+  assert.ok(plus && Math.abs(plus.x - third.x) < 20)
+  await press(page, 'Note C')
+  assert.equal((await stored(page, 'Ode to Joy'))[2], 'F4 A4 C5 quarter')
+  assert.deepEqual(errors, [])
+})
+
 test('while writing, a tap on the staff writes a note there and a scroll writes nothing', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
