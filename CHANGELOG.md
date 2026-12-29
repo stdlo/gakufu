@@ -185,6 +185,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Under a contrast theme of Windows, the score's title and composer in Firefox, and a fingering's drawing in every browser, are in the look's ink on the look's ground, where a theme chosen against the system's left them white on white or black on black.
 - A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
 - The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.

@@ -1085,6 +1085,46 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
   }
 })
 
+test('with forced colours and a theme chosen against the system’s, the score’s title is in the look’s ink and a fingering is drawn on the look’s ground', async () => {
+  for (const look of LOOKS) {
+    const { page, errors } = await openWith(
+      { look, theme: 'light' },
+      { forcedColors: 'active', colorScheme: 'dark' },
+    )
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await page.keyboard.press('p')
+    await page.locator('.side svg').first().waitFor()
+    const shown = await page.evaluate(() => {
+      const sheet = document.querySelector('.page')
+      const title = document.querySelector('.heading h2')
+      const drawing = document.querySelector('.side svg')
+      if (!sheet || !title || !drawing) throw new Error('No score is open')
+      // The sheet keeps the look's colours, so a colour of the look is
+      // worked out there as the look gives it.
+      const probe = sheet.appendChild(document.createElement('i'))
+      const ofTheLook = (name: string) => {
+        probe.style.color = `var(${name})`
+        return getComputedStyle(probe).color
+      }
+      const colours = {
+        titleIsInInk: getComputedStyle(title).color === ofTheLook('--ink'),
+        drawingIsOnChrome:
+          getComputedStyle(drawing).backgroundColor === ofTheLook('--chrome'),
+      }
+      probe.remove()
+      return colours
+    })
+    assert.deepEqual(
+      shown,
+      { titleIsInInk: true, drawingIsOnChrome: true },
+      look,
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
 test('in every look a lyric is typed on paper, in a box edged in the colour of the mode', async () => {
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })

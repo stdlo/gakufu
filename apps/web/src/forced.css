@@ -70,4 +70,18 @@
   .side svg {
     forced-color-adjust: none;
   }
+
+  /* What keeps its own ground keeps its own ink: Firefox hands the system's
+     colour for words down into it, and the score's title would be in that
+     colour on the look's paper. */
+  .page,
+  .entry-piano {
+    color: var(--ink);
+  }
+
+  /* A drawing of the fingering panel is in the look's inks, so it stands on
+     the look's ground and not on the system's, which the panel has. */
+  .side svg {
+    background: var(--chrome);
+  }
 }
