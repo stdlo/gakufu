@@ -22,6 +22,7 @@ import type { KeySignature, Score, TimeSignature } from './model.ts'
 import { namesThatFit } from './names.ts'
 import {
   createReporter,
+  LETTERS_PAST_LONGEST,
   type ImportReport,
   type Reporter,
 } from './musicxml/report.ts'
@@ -148,7 +149,8 @@ function readMusic(
   return music
 }
 
-// Writes the music into a score for guitar that has as many measures of rest.
+// Writes the music into a score for guitar that has as many measures of rest,
+// and reports the syllables it had to cut.
 function writeMusic(
   empty: Score,
   { tabs, sheets }: Music,
@@ -156,6 +158,7 @@ function writeMusic(
   key: KeySignature,
   time: TimeSignature,
   strums: Strums | undefined,
+  reporter: Reporter,
 ): Score {
   const withSheets = produce(empty, ({ parts: [part] }) => {
     if (!part) return
@@ -166,7 +169,11 @@ function writeMusic(
       const played = strums ? strummed(measures, inKey(strums, key)) : measures
       played.forEach((slots, index) => {
         const measure = part.staves[0]?.measures[first + index]
-        if (measure) measure.voices = [{ events: eventsOf(slots, time) }]
+        if (!measure) return
+        const events = eventsOf(slots, time, () =>
+          reporter.dropped(LETTERS_PAST_LONGEST, first + index),
+        )
+        measure.voices = [{ events }]
       })
     }
   })
@@ -314,7 +321,7 @@ export function importGuitarText(
     measures,
   })
   if (titled.composer) empty.composer = titled.composer
-  const written = writeMusic(empty, music, guitar, key, time, strums)
+  const written = writeMusic(empty, music, guitar, key, time, strums, reporter)
   // Each measure added for a held chord is a guess to be looked at.
   const added = sheets.flatMap(({ first, held }) =>
     held.map((measure) => ({ part: 0, staff: 0, measure: first + measure })),
