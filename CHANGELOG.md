@@ -155,3 +155,4 @@
 - On a phone the bars, the score, and what opens over them each scroll one way only: the editing bar slid up and down inside itself, a swipe on the row of modes slid the tools under it, and a swipe on a heading moved the page behind.
 - A score's menu opened at the foot of a phone's screen comes into sight whole.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.
+- In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.

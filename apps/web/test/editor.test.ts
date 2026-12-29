@@ -55,6 +55,8 @@ import {
   type ModeName,
 } from '../src/editor.ts'
 import {
+  enterChords,
+  enterLyrics,
   setEditing,
   toggleStacking,
   toggleNotes,
@@ -349,6 +351,16 @@ test('a click on the chord being stacked adds to it, and one elsewhere starts an
     'G4+B4:quarter',
     'r:quarter',
   ])
+})
+
+test('in Lyrics and Chords the moves go from note to note and skip rests', () => {
+  const start = keyed(blank(), 'n', 'g', '0', 'a')
+  const first = select(start, eventOf(0, 0))
+  for (const enter of [enterLyrics, enterChords]) {
+    const next = move(enter(first), 'right')
+    assert.deepEqual(next.selection?.head, eventOf(0, 2))
+    assert.deepEqual(move(next, 'left').selection?.head, eventOf(0, 0))
+  }
 })
 
 test('the staff keys go to what is on the same beat of the other staff', () => {
