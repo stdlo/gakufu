@@ -74,9 +74,11 @@ function cut(word: string): string[] {
 
 // A text with a hyphen at each syllable of every word that has none yet.
 // Words with a mark of a verse's text in them, or an apostrophe or a digit,
-// are left as they are: their writer has said how they are sung.
+// are left as they are: their writer has said how they are sung. So are words
+// with a letter that English has not, whose syllables the rules don't know.
 export function splitWords(text: string): string {
-  return text.replace(/(?<![\w'’\\~*-])[A-Za-z]+(?![\w'’\\~*-])/g, (word) =>
-    cut(word).join('-'),
+  return text.replace(
+    /(?<![\w\p{L}\p{M}'’\\~*-])[A-Za-z]+(?![\w\p{L}\p{M}'’\\~*-])/gu,
+    (word) => cut(word).join('-'),
   )
 }

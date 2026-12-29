@@ -98,6 +98,9 @@ function isWithin(
   )
 }
 
+// How many verses a note can have words of.
+export const MOST_VERSES = 20
+
 const MOST = {
   measures: 10_000,
   // An imported orchestral score or a MIDI file of many tracks has more
@@ -112,7 +115,7 @@ const MOST = {
   strings: 12,
   fret: 36,
   capo: 24,
-  verse: 20,
+  verse: MOST_VERSES,
   ending: 99,
   beats: 64,
   tupletNotes: 64,

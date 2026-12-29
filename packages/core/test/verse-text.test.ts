@@ -4,6 +4,8 @@ import {
   holdAlongSlurs,
   layVerses,
   newScore,
+  scoreFromFile,
+  scoreToFile,
   readVerses,
   setLyric,
   shiftVerse,
@@ -136,6 +138,26 @@ test('hyphens that stand alone carry a word on, and a second hyphen in a word ho
   )
 })
 
+test('a hyphen after an underscore carries on the syllable that is held', () => {
+  assert.equal(
+    wordsOn(laid(GRACE, 'glo_-ri-a')),
+    'glo- | . ri- a | . . | . | . . .',
+  )
+  assert.equal(
+    wordsOn(laid(GRACE, 'glo_ - ri')),
+    'glo- | . ri . | . . | . | . . .',
+  )
+})
+
+test('verses and letters past what a file can hold are left out, so that the file opens again', () => {
+  const verses = Array.from({ length: 21 }, (_, index) => `la${index + 1}`)
+  const long = laid(GRACE, verses.join('\n\n').replace('la1', 'o'.repeat(1001)))
+  const opened = scoreFromFile(scoreToFile(long), 'copy')
+  assert.equal(wordsOn(opened, 1).split(' ')[0]?.length, 1000)
+  assert.equal(wordsOn(opened, 20).split(' ')[0], 'la20')
+  assert.equal(wordsOn(opened, 21).split(' ')[0], '.')
+})
+
 test('words past the last note are left out', () => {
   const short = tune('C4/q D4/q E4/q')
   assert.equal(wordsOn(laid(short, 'one two three four five')), 'one two three')
@@ -160,6 +182,11 @@ test('a verse with no words before one that has some is read as a star', () => {
 test('words under one note are read with tildes, and their own hyphens with backslashes', () => {
   const score = setLyric(GRACE, at(0, 0), 1, 'A-maz ing')
   assert.equal(versesText(score, sungPlaces(score, VOICE)), 'A\\-maz~ing')
+})
+
+test('whatever space an import left in the words under one note is read as a tilde', () => {
+  const score = setLyric(GRACE, at(0, 0), 1, 'one\u00a0two\nthree')
+  assert.equal(versesText(score, sungPlaces(score, VOICE)), 'one~two~three')
 })
 
 test('a syllable too many is mended in the text, and the words after it fall back into place', () => {
@@ -254,6 +281,18 @@ test('a syllable is held along each slur where the text is asked to be, in every
   assert.equal(holdAlongSlurs(GRACE, places, held), held)
   // Inside a word the underscore goes after the hyphen.
   assert.equal(holdAlongSlurs(GRACE, places, 'O glo-ri-a'), 'O glo-ri-_a')
+  // After a hyphen that stands alone it stands apart, to be one mark.
+  assert.equal(
+    holdAlongSlurs(GRACE, places, 'O glo -- ri -- a'),
+    'O glo -- ri -- _ a',
+  )
+})
+
+test('a verse that starts in the middle of a slur keeps its first syllable on its first note, in every verse', () => {
+  const places = sungPlaces(GRACE, VOICE, { from: at(1, 2), to: at(4, 2) })
+  const text = 'one two\n\nthree four'
+  assert.equal(holdAlongSlurs(GRACE, places, text), text)
+  assert.equal(holdAlongSlurs(GRACE, places, `\n\n${text}`), `\n\n${text}`)
 })
 
 test('words without hyphens are cut into the syllables they are sung to', () => {
@@ -275,5 +314,10 @@ test('words without hyphens are cut into the syllables they are sung to', () => 
 
 test('a word that says how it is sung is not cut again', () => {
   const said = "A-mazing heav’n o'er pow_ so~lovely \\-wonder *"
+  assert.equal(splitWords(said), said)
+})
+
+test('a word with an accented letter is not cut', () => {
+  const said = 'éternité señorita de\u0301ja'
   assert.equal(splitWords(said), said)
 })

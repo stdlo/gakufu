@@ -6,6 +6,7 @@
 // ends a verse; a line break alone is a space.
 
 import { produce } from 'immer'
+import { LONGEST_TEXT, MOST_VERSES } from './file.ts'
 import {
   eventAt,
   type Event,
@@ -41,12 +42,18 @@ function readVerse(text: string, from: number, to: number): VerseToken[] {
     word = ''
     return true
   }
+  // Has the word go on after the syllable being sung, which may be held for
+  // some notes already. False when nothing is sung or it goes on already.
+  const carryOn = () => {
+    const sung = tokens.findLast(({ kind }) => kind !== 'held')
+    if (sung?.kind !== 'syllable' || sung.hyphenAfter) return false
+    sung.hyphenAfter = true
+    return true
+  }
   // A hyphen with no letters before it carries on the syllable before, or,
   // where that one is carried on already, holds it for one more note.
   const hyphenAlone = (at: number) => {
-    const last = tokens.at(-1)
-    if (last?.kind === 'syllable' && !last.hyphenAfter) last.hyphenAfter = true
-    else if (last) tokens.push({ kind: 'held', at })
+    if (!carryOn() && tokens.length > 0) tokens.push({ kind: 'held', at })
   }
   let index = from
   while (index < to) {
@@ -57,8 +64,7 @@ function readVerse(text: string, from: number, to: number): VerseToken[] {
     // hyphen.
     const alone = isWordStart ? /^-+(?=\s|$)/.exec(text.slice(index, to)) : null
     if (alone) {
-      const last = tokens.at(-1)
-      if (last?.kind === 'syllable') last.hyphenAfter = true
+      carryOn()
       index += alone[0].length
       continue
     }
@@ -97,10 +103,11 @@ export function readVerses(text: string): VerseToken[][] {
   return verses
 }
 
-// A syllable as it is written in a verse's text.
+// A syllable as it is written in a verse's text. Whatever space an import
+// left inside it is a `~`, since any other would end the syllable.
 function written(text: string): string {
   return Array.from(text, (character) => {
-    if (character === ' ') return '~'
+    if (isSpace(character)) return '~'
     return MARKS.includes(character) ? `\\${character}` : character
   }).join('')
 }
@@ -176,9 +183,20 @@ export function sungNeighbour(
     : places.findLast((ref) => isBefore(ref, from))
 }
 
-// Puts an underscore in a text of verses wherever a syllable would land on
+// The text with underscores put in before a syllable that starts at a
+// place in it: after the syllable before or its hyphen, or apart from a
+// hyphen that stands alone, which an underscore on it would make two marks.
+function withHolds(text: string, at: number, count: number): string {
+  const before = text.slice(0, at).trimEnd()
+  const isAfterLoneHyphen = /(?:^|\s)-+$/.test(before)
+  const holds = (isAfterLoneHyphen ? ' ' : '') + '_'.repeat(count)
+  return before + holds + text.slice(before.length)
+}
+
+// Puts underscores in a text of verses wherever a syllable would land on
 // a note that a slur joins to the one before, so that the syllable before
-// is held along the slur, as one is sung.
+// is held along the slur, as one is sung. A verse's first syllable has none
+// before it to hold, and stays on its note.
 export function holdAlongSlurs(
   score: Score,
   places: EventRef[],
@@ -191,26 +209,29 @@ export function holdAlongSlurs(
       .filter(({ isJoined }) => isJoined)
       .map(({ ref }) => `${ref.measure} ${ref.event}`),
   )
-  const isJoined = (index: number) => {
-    const place = places[index]
-    return place !== undefined && joined.has(`${place.measure} ${place.event}`)
+  // How many places in a row, from one on, are joined to the one before.
+  const joinedFrom = (index: number) => {
+    const rest = places.slice(index)
+    const end = rest.findIndex(
+      ({ measure, event }) => !joined.has(`${measure} ${event}`),
+    )
+    return end === -1 ? rest.length : end
   }
-  let held = text
-  for (;;) {
-    const sung = readVerses(held)
-      .flatMap((tokens) =>
-        tokens.filter(
-          ({ kind }, index) =>
-            kind === 'syllable' &&
-            isJoined(index) &&
-            tokens[index - 1]?.kind !== 'passed',
-        ),
-      )
-      .at(0)
-    if (!sung) return held
-    const end = held.slice(0, sung.at).trimEnd().length
-    held = `${held.slice(0, end)}_${held.slice(end)}`
-  }
+  const holds = readVerses(text).flatMap((tokens) => {
+    // How many notes the syllables so far have moved the later ones on.
+    let moved = 0
+    return tokens.flatMap(({ kind, at }, index) => {
+      const before = tokens[index - 1]
+      if (kind !== 'syllable' || !before || before.kind === 'passed') return []
+      const count = joinedFrom(index + moved)
+      moved += count
+      return count > 0 ? [{ at, count }] : []
+    })
+  })
+  // From the last on, so that what is put in moves none still to be done.
+  return holds
+    .toReversed()
+    .reduce((held, { at, count }) => withHolds(held, at, count), text)
 }
 
 function lyricOf(event: Event, verse: number): Lyric | undefined {
@@ -269,7 +290,8 @@ export function versesText(score: Score, places: EventRef[]): string {
 
 // Sets the words at these places to the verses read from a text: each
 // verse's tokens go on the places in order, one a place, and take the place
-// of every word that was there. Tokens past the last place are left out.
+// of every word that was there. Tokens past the last place are left out, and
+// so are verses and letters past what a file of a score can hold.
 export function layVerses(
   score: Score,
   places: EventRef[],
@@ -277,10 +299,12 @@ export function layVerses(
 ): Score {
   return produce(score, (draft) => {
     places.forEach((ref, index) => {
-      const lyrics = verses.flatMap((tokens, verse): Lyric[] => {
+      const sung = verses.slice(0, MOST_VERSES)
+      const lyrics = sung.flatMap((tokens, verse): Lyric[] => {
         const token = tokens[index]
         if (token?.kind !== 'syllable') return []
-        const { text, hyphenAfter } = token
+        const { hyphenAfter } = token
+        const text = token.text.slice(0, LONGEST_TEXT.lyric)
         const lyric = { verse: verse + 1, text }
         return [hyphenAfter ? { ...lyric, hyphenAfter } : lyric]
       })
