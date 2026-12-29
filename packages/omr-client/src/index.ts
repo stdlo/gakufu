@@ -1,4 +1,5 @@
 export { OmrClient } from './client.ts'
+export { UNSURE } from './contract.ts'
 export type {
   Health,
   JobState,

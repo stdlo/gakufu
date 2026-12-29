@@ -29,6 +29,12 @@ export type MeasureBox = {
   confidence?: number
 }
 
+// At or below this confidence, the engine was unsure enough of a measure
+// for the app to show it. On the scores the service was tried with, nearly
+// every measure at 0.6 or below was wrong, and about a quarter of those
+// above it.
+export const UNSURE = 0.6
+
 export type PageLayout = {
   width: number
   height: number

@@ -2,7 +2,7 @@
 // which of its measures still want a look.
 
 import { unevenMeasures, unsureOfTakes, type Score } from '@gakufu/core'
-import type { MeasureBox } from '@gakufu/omr-client'
+import { UNSURE, type MeasureBox } from '@gakufu/omr-client'
 import { useSyncExternalStore } from 'react'
 import {
   deleteSource,
@@ -13,11 +13,6 @@ import {
 } from './db.ts'
 import { refuse } from './editor.ts'
 import { update } from './store.ts'
-
-// At or below this, the engine was unsure enough of a measure to show
-// it. On the scores the service was tried with, nearly every measure at
-// 0.6 or below was wrong, and about a quarter of those above it.
-const UNSURE = 0.6
 
 const CHECKED_NOT_STORED =
   'The browser refused to store that this measure is checked, so it will be ' +
