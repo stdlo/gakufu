@@ -943,6 +943,10 @@ test('a newer build is taken though a recording that was kept can’t be brought
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
   })
+  // A changed recording has another name, so the browser has no copy of it
+  // to give in the server's place: neither has it one of this.
+  const session = await page.context().newCDPSession(page)
+  await session.send('Network.clearBrowserCache')
   asked.length = 0
   served = newer
   await page.evaluate(async () => {
