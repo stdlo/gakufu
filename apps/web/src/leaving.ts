@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { openOver } from './Popover.tsx'
 
 // What has the keyboard while it is open over the page.
 const COVERS = '[popover=auto]:popover-open, .palette, .typed-line'
@@ -24,8 +25,14 @@ const leaving = new Set<{
   onLeave: () => void
 }>()
 
+// Whether something is in `box`, or in a popover that is open over it: Help
+// opened from a “?” in the box leaves the box as it is under it.
 function isWithin(box: Element | null, target: EventTarget | null): boolean {
-  return target instanceof Node && box?.contains(target) === true
+  if (!box || !(target instanceof Node)) return false
+  return (
+    box.contains(target) ||
+    openOver(box).some((popover) => popover.contains(target))
+  )
 }
 
 // Whether a press does nothing but close what is open over the page. The
@@ -82,7 +89,8 @@ export function closeOnPressOutside(): void {
 
 // Calls `onLeave` when something open over the page is left: at a press
 // outside `box`, or when the focus goes to something else on the page. An
-// Escape calls `onEscape` wherever the focus is, and goes no further.
+// Escape calls `onEscape` wherever the focus is, and goes no further, but
+// while a popover is open over the box it closes that and no more.
 // A blur that sends the focus nowhere is not leaving. Safari gives a
 // pressed button no focus, so a tap on one of the box's own buttons looks
 // like that, and so does putting a phone's keyboard away.
@@ -100,6 +108,7 @@ export function useLeaving(
     }
     const checkKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      if (box.current && openOver(box.current).length > 0) return
       event.stopPropagation()
       onEscape()
     }

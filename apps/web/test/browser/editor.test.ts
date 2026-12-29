@@ -1403,6 +1403,27 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
   }
 })
 
+test('the Treatise label’s line that names the build stands clear of its black foot, at every width', async () => {
+  const { page, errors } = await openWith({ look: 'treatise' })
+  for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.equal(
+      await page.evaluate(() => {
+        const label = document.querySelector('.library > .sticker')
+        const build = label?.querySelector('u')
+        if (!label || !build) throw new Error('There is no label')
+        const { top, height } = label.getBoundingClientRect()
+        // The black is the lowest 34% of the label.
+        const foot = top + height * 0.66
+        return foot - build.getBoundingClientRect().bottom >= 3
+      }),
+      true,
+      `at ${width}`,
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
 // The rows of the library's header: what stands in each, from the left, and
 // where, with whether any two things in a row touch or the page slides.
 function headerRows(page: Page) {
@@ -1540,6 +1561,30 @@ test('a “?” in a panel opens Help over it, and the panel is there with what 
   assert.deepEqual(errors, [])
 })
 
+test('while Help is open, only the button that opened it looks pressed', async () => {
+  const { page, errors } = await openApp()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const lookPressed = () =>
+    page
+      .locator('button[popovertarget=help][aria-expanded=true]')
+      .evaluateAll((buttons) =>
+        buttons.map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        ),
+      )
+  const files = page.getByRole('button', { name: 'Help: Files that open' })
+  await files.click()
+  await files.and(page.locator('[aria-expanded=true]')).waitFor()
+  assert.deepEqual(await lookPressed(), ['Help: Files that open'])
+  await files.click()
+  await help.waitFor({ state: 'hidden' })
+  const own = page.getByRole('button', { name: 'Help', exact: true })
+  await own.click()
+  await own.and(page.locator('[aria-expanded=true]')).waitFor()
+  assert.deepEqual(await lookPressed(), ['Help'])
+  assert.deepEqual(errors, [])
+})
+
 test('Help opened by its own button opens at the top, whatever a “?” asked before', async () => {
   const { page, errors } = await openApp()
   const opener = page.getByRole('button', { name: 'Help', exact: true })
@@ -1581,6 +1626,27 @@ test('the typed line has a “?” by what it takes, until what is typed can be 
   }
   await more.click()
   await page.getByText('Fingers for a chord: one for each note').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the typed line’s “?” opens Help over the line, which is there with what was typed when Help closes', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press(':')
+  const line = page.getByRole('textbox', { name: 'Typed line' })
+  await page.keyboard.type('ke')
+  await page.getByRole('button', { name: 'Help: The typed line' }).click()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  await help.getByText('Fingers for a chord: one for each note').waitFor()
+  assert.equal(await line.inputValue(), 'ke')
+  await page.keyboard.press('Escape')
+  await help.waitFor({ state: 'hidden' })
+  // The keyboard is in the line again.
+  await page.keyboard.type('y G')
+  assert.equal(await line.inputValue(), 'key G')
+  await page.keyboard.press('Escape')
+  await line.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })
 

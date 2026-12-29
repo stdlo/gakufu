@@ -203,6 +203,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- While Help is open, only the button that opened it looks pressed, where every “?” in sight did.
+- The typed line’s “?” opens Help over the line, which has what was typed and the keyboard again when Help closes, where the line closed and lost it.
+- The Treatise look’s round label keeps the line that names the build clear of its black foot in a narrower window.
 - A change is stored at once when the page is reloaded, closed, or left for another app, where one made in the half second before was lost, the words of an open verses’ text too.
 - A change “This score” refuses while viewing is told of there with the Edit button beside it, and on a phone the menu no longer covers the only way on.
 - “New score” has each sample score the library lacks, under “Sample scores”: a library begun before the recorder’s sample gets its Jingle Bells there.
