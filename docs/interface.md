@@ -14,6 +14,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What is read or typed is 1rem, the headings of popovers and panels too, which are bold unless the look sets them otherwise.
 - What explains is `--text-small`.
 - A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. In Label the words on a button are small print too, but for a menu's commands, which are read as a list. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
+- No words are set under 11 pixels, in any look at any width, but for the round label's first lines, which say what the page says too.
 - The serif is for the app's name and a score's title and composer. The print of the round label, and the letters inside a drawing, belong to the drawing.
 - Anything that is music, such as a length, a rest, or an accidental, is in the music font at `--text-music`, and larger only when the sign is small beside a note. It is never a letter that looks like it.
 
@@ -26,7 +27,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
 - A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
-- The top of the library is one row where its column is as wide as it grows, from 821 pixels, and three rows on anything narrower: the name, what makes a score, and Options; the search; and the ways to bring a score in. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+- The top of the library is one row where its column is as wide as it grows, from 821 pixels, and two on a narrower one, whose second has the ways to bring a score in. On a phone the search, with Help, has a row between them. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
 ## Colour
 
@@ -98,9 +99,10 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
 - A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.
 - Nothing is said twice on one screen, and nothing says what the control beside it shows.
-- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most, as is a numbered step of how to do something outside the app. What a panel leaves to Help is reached by the “?” beside the panel's heading, which opens Help at that entry. The README has the full account.
+- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most, as is a numbered step of how to do something outside the app. What a panel leaves to Help is reached by the “?” beside the panel's heading, or beside the control or the line it is about, which opens Help at that entry, over the panel, and every entry has one. The README has the full account.
 - The voice is a maker's, as on a record sleeve or a piece of hardware: nouns and verbs, no “which”, “whatever”, or “where it is”, and no sentence built to cover every case.
-- A test reads every command's title, every label and name, and every sentence in the source for these lengths, a value in one counting as one letter.
+- What names a thing to press names the key where the main pointer is a mouse, and the button where it is a finger; `pointer.ts` decides which, for every sentence that has both.
+- A test reads every command's title, every label and name, both of a choice between two included, every sentence, every numbered step, and every line of an import's report in the source for these lengths, a value in one counting as one letter.
 
 ## Messages
 
@@ -133,7 +135,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark.
 - An instrument has a capital as a choice or a heading, and none in a sentence.
-- An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings has its size beside its name wherever it can be chosen, since choosing it fetches them.
+- An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings says that it loads, and its size, beside its name wherever it can be chosen, since choosing it fetches them.
 - A distance is a semitone, a tone, or an octave where it has a name.
 - Shift with a letter always changes the music. A plain letter moves, switches a mode, or is one of `S` for a slur, `T` for a tie, and `U` for undo, and a mode's own letters do that mode's work. What only shows something, as tablature under a staff, has no Shift letter.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
