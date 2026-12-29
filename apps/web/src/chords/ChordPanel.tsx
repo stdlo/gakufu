@@ -23,6 +23,8 @@ export type ChordPanelProps = {
   // not worked out again.
   shown: Shown | undefined
   guitar: Guitar
+  // The hand on the guitar's neck, where the score is for another instrument.
+  neck?: ReactNode
   recorder: Recorder
   // The instrument the notes are written for, which comes first.
   instrument: Instrument
@@ -79,8 +81,11 @@ export function ChordPanel(props: ChordPanelProps) {
     () => shown && readShown(shown, picked, semitones),
     [shown, picked, semitones],
   )
+  // The neck has what the score has, and not a chord that is looked up or
+  // notes that are transposed.
+  const neck = typed.trim() || semitones !== 0 ? undefined : props.neck
   const sections: Record<Instrument, ReactNode> | undefined = reading && {
-    guitar: <GuitarSection {...{ reading, guitar, onPlay, onInsert }} />,
+    guitar: <GuitarSection {...{ reading, guitar, neck, onPlay, onInsert }} />,
     piano: <PianoSection {...{ reading, onPlay, onInsert }} />,
     recorder: <RecorderSection reading={reading} recorder={recorder} />,
   }

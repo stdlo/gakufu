@@ -128,7 +128,8 @@
   text-align: center;
 }
 
-.chord-panel svg text {
+/* The neck and the small shapes over it have rules of their own. */
+.chord-panel svg:where(:not(.fretboard, .small-shape)) text {
   fill: var(--ink);
   font-size: 11px;
   text-anchor: middle;

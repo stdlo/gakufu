@@ -227,6 +227,38 @@ test('a recorder’s fingering is beside the next one, with the holes that chang
   assert.deepEqual(errors, [])
 })
 
+test('a piano staff is shown on a guitar’s neck as the shapes of its measures, and not while it is transposed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await page.getByRole('list', { name: 'Shapes' }).waitFor()
+  const { names, present } = await shapesOver(page)
+  assert.equal(present, 'Go to notes, frets x x x x x 0-1-3')
+  assert.deepEqual(names.slice(0, 4), [
+    'Go to notes, frets x x x x x 0-1-3',
+    'Go to notes, frets x x x x 3 0-1-3',
+    'Go to notes, frets x x x x 1-3 0',
+    'Go to notes, frets x x x x 3 0',
+  ])
+  // The cursor on the lower staff is over its chords.
+  await page.keyboard.press('j')
+  await page
+    .getByRole('button', { name: 'Go to C, frets x 3 2 0 x x' })
+    .first()
+    .waitFor()
+  assert.equal((await shapesOver(page)).next, 'Go to G/B, frets x 2 0 0 x x')
+  // While editing, a click on this neck writes nothing: its places are not
+  // the piano's.
+  await page.keyboard.press('e')
+  await page.getByRole('list', { name: 'Shapes' }).waitFor()
+  assert.equal(await page.locator('.fretboard .pick').count(), 0)
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  await page.getByRole('list', { name: 'Shapes' }).waitFor({
+    state: 'detached',
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

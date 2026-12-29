@@ -121,17 +121,22 @@ export function SidePanel() {
     shownPart?.recorder ??
     score.parts.find((part) => part.recorder)?.recorder ??
     SOPRANO_BAROQUE
-  // The guitar's own notes on its neck, each event fingered by itself as
-  // the tablature under the staff has it.
+  // The neck is for the guitar's part, or in a score with none for the
+  // piano's staff that the cursor is on, as a guitar would play it.
+  const isPiano = watched?.instrument === 'piano'
+  const neckPart = guitarPart ? guitarIndex : watchedIndex
+  const neckStaff = guitarPart ? 0 : staff
+  // The notes shown that are on its neck, each event fingered by itself as
+  // the tablature under a guitar's staff has it.
   const positions = useMemo(
     () =>
       groups
-        .filter(({ at }) => at.part === guitarIndex)
+        .filter(({ at }) => at.part === neckPart && at.staff === neckStaff)
         .flatMap((group) =>
           tabPositions(group.notes, guitar.tuning, guitar.capo),
         )
         .filter((position) => position !== undefined),
-    [groups, guitarIndex, guitar],
+    [groups, neckPart, neckStaff, guitar],
   )
 
   // The shapes of the hand are worked out and drawn a moment after everything
@@ -162,21 +167,20 @@ export function SidePanel() {
     })
   }
 
+  const neck = (
+    <HandOnNeck
+      looking={looking}
+      part={neckPart}
+      staff={neckStaff}
+      guitar={guitar}
+      positions={positions}
+      onPick={guitarPart && editing ? pick : undefined}
+    />
+  )
   return (
     <aside className="side" aria-label="Fingering">
-      {guitarPart && (
-        <HandSection title="On the neck">
-          <HandOnNeck
-            looking={looking}
-            part={guitarIndex}
-            staff={0}
-            guitar={guitar}
-            positions={positions}
-            onPick={editing ? pick : undefined}
-          />
-        </HandSection>
-      )}
-      {watched?.instrument === 'piano' && (
+      {guitarPart && <HandSection title="On the neck">{neck}</HandSection>}
+      {isPiano && (
         <HandOnKeys
           looking={looking}
           part={watchedIndex}
@@ -191,6 +195,7 @@ export function SidePanel() {
       )}
       <ChordPanel
         shown={shown}
+        neck={!guitarPart && isPiano ? neck : undefined}
         guitar={guitar}
         recorder={recorder}
         instrument={shownPart?.instrument ?? 'piano'}
