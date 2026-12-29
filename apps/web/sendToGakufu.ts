@@ -62,12 +62,15 @@ async function bookmarklet(): Promise<string> {
 // Builds “Send to Gakufu” beside the app, and gives the app the bookmark's
 // address.
 export function sendToGakufu(): Plugin {
+  // Built once, for the app and for the file beside it.
+  let address: Promise<string> | undefined
+  const bookmarkAddress = () => (address ??= bookmarklet())
   return {
     name: 'gakufu-send-to-gakufu',
     resolveId: (id) => (id === MODULE ? RESOLVED : undefined),
     async load(id) {
       if (id !== RESOLVED) return undefined
-      return `export default ${JSON.stringify(await bookmarklet())}`
+      return `export default ${JSON.stringify(await bookmarkAddress())}`
     },
     async generateBundle() {
       this.emitFile({
@@ -78,7 +81,7 @@ export function sendToGakufu(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: BOOKMARKLET,
-        source: await bookmarklet(),
+        source: await bookmarkAddress(),
       })
     },
   }

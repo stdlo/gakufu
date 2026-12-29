@@ -57,11 +57,19 @@ function capoIn(meta: unknown): number {
   return Number.isInteger(capo) && capo >= 1 && capo <= 12 ? capo : 0
 }
 
-// Whether the site keeps the tab for those who pay or sign in.
+// Whom the site shows the tab to, in its own word, or nothing where the page
+// does not say.
+function accessTo(tab: unknown): string {
+  return textAt(tab, 'tab_access_type')
+}
+
+const PUBLIC = 'public'
+
+// Whether the site says that it keeps the tab for those who pay or sign in.
 function isKeptBack(tab: unknown): boolean {
-  const access = textAt(tab, 'tab_access_type')
+  const access = accessTo(tab)
   return (
-    (access !== '' && access !== 'public') ||
+    (access !== '' && access !== PUBLIC) ||
     /^(official|pro)$/i.test(textAt(tab, 'type'))
   )
 }
@@ -95,6 +103,13 @@ export function sheetIn(data: string | undefined, path: string): SheetOnPage {
     throw new NoSheetError(
       'There is no tab in text on this page. Open the page of a tab or of a ' +
         'song’s chords, then try again.',
+    )
+  }
+  // A tab that is not said to be free may be one that is kept back.
+  if (accessTo(tab) !== PUBLIC) {
+    throw new NoSheetError(
+      'This page doesn’t say whether its tab is free, so Gakufu takes nothing ' +
+        'from it. If it is, copy the tab’s text and paste it in Gakufu.',
     )
   }
   const meta = at(view, 'meta')

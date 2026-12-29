@@ -242,6 +242,24 @@ test('a browser too old to send a tab is told what to do instead', async () => {
   assert.equal(page.context().pages().length, 1)
 })
 
+test('a tab that can’t be made ready to send says so, and leaves no empty tab open', async () => {
+  const page = await openTabPage()
+  await page.evaluate(() => {
+    const read = Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer = function failOnce() {
+      Response.prototype.arrayBuffer = read
+      return Promise.reject(new TypeError('The stream broke'))
+    }
+  })
+  await page.evaluate(await script(USERSCRIPT))
+  await page.getByRole('button', { name: 'Open in Gakufu' }).click()
+  await page
+    .getByRole('alert')
+    .getByText('The tab couldn’t be made ready to send.')
+    .waitFor()
+  assert.equal(page.context().pages().length, 1)
+})
+
 test('an address whose sheet did not arrive whole opens the library, which says so and works on', async () => {
   const page = await openTabPage()
   await page.goto(`${gakufu}#/sheet/1/abc`)

@@ -63,7 +63,17 @@ export async function send(): Promise<void> {
   // A browser lets a new tab open only right at the press, so it is opened
   // before there is an address for it.
   const tab = window.open('')
-  const address = await addressFor(sheet, compressor)
+  let address: string
+  try {
+    address = await addressFor(sheet, compressor)
+  } catch {
+    tab?.close()
+    say(
+      'The tab couldn’t be made ready to send. Copy its text and paste it in ' +
+        'Gakufu.',
+    )
+    return
+  }
   if (!tab) {
     const link = linkIn(document, address)
     link.target = '_blank'

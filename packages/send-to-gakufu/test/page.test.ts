@@ -60,8 +60,11 @@ test('a tab’s page gives its text, its facts, and the first shape of each chor
   })
 })
 
-test('a page that has only the text gives it, with everything else empty', () => {
-  const bare = pageWith({}, { wiki_tab: { content: '[ch]G[/ch]\nLa' } })
+test('a page that has only the text of a free tab gives it, with everything else empty', () => {
+  const bare = pageWith(
+    { tab_access_type: 'public' },
+    { wiki_tab: { content: '[ch]G[/ch]\nLa' } },
+  )
   assert.deepEqual(sheetIn(bare, PATH), {
     text: 'G\nLa',
     title: '',
@@ -75,7 +78,7 @@ test('a page that has only the text gives it, with everything else empty', () =>
 
 test('facts of another kind than expected are passed over', () => {
   const odd = pageWith(
-    { song_name: 7, tonality_name: 'Em' },
+    { song_name: 7, tonality_name: 'Em', tab_access_type: 'public' },
     {
       wiki_tab: { content: 'G' },
       meta: { capo: 'none', tonality: '', tuning: 'Standard' },
@@ -111,6 +114,21 @@ test('a tab the site keeps for those who pay or sign in is left alone, even with
   assert.equal(refusalOf(pageWith({ type: 'Official' }, view)), kept)
   assert.equal(refusalOf(pageWith({ type: 'Pro' }, view)), kept)
   assert.equal(refusalOf(pageWith({ tab_access_type: 'private' }, view)), kept)
+})
+
+test('a page that does not say its tab is free is left alone, though it has the text', () => {
+  const view = { wiki_tab: { content: 'G' } }
+  const unsaid =
+    'This page doesn’t say whether its tab is free, so Gakufu takes nothing ' +
+    'from it. If it is, copy the tab’s text and paste it in Gakufu.'
+  assert.equal(refusalOf(pageWith({}, view)), unsaid)
+  assert.equal(refusalOf(pageWith({ tab_access_type: 1 }, view)), unsaid)
+  assert.equal(
+    refusalOf(
+      JSON.stringify({ store: { page: { data: { tab_view: view } } } }),
+    ),
+    unsaid,
+  )
 })
 
 test('a page that went on to another tab without loading it asks to be reloaded', async () => {
