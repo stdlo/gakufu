@@ -90,8 +90,8 @@
 - A guitar note with a fretting finger is marked as wide as its note when it is selected, where the mark reached the corner of the page.
 - A word undone from the button is undone in the lyric box too, which kept it and wrote it again.
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
-- `Y` redoes, as `U` undoes.
-- `Shift+U` puts a fermata on the selected notes, or takes it off.
+- `Shift+U` redoes, as `U` undoes.
+- `Shift+Y` puts a fermata on the selected notes, or takes it off.
 - `^` and `$`, or `Home` and `End`, go to the first and the last measure.
 - `:` opens a line to type a key, a time, a clef, a tempo, a note's fingers, or the title on, which says what `Enter` will do as it is typed, or why it can't.
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.

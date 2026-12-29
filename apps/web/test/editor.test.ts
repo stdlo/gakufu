@@ -557,7 +557,7 @@ test('Escape from Notes keeps what was written', () => {
   ])
 })
 
-test('U undoes and Y redoes in Normal and in Notes, and neither while viewing', () => {
+test('U undoes and Shift+U redoes in Normal and in Notes, and neither while viewing', () => {
   const typed = keyed(blank(), 'n', 'g', 'a')
   const undone = keyed(typed, 'u')
   assert.deepEqual(written(undone.score, 0), [
@@ -565,19 +565,33 @@ test('U undoes and Y redoes in Normal and in Notes, and neither while viewing', 
     'r:quarter',
     'r:half',
   ])
-  assert.equal(keyed(undone, 'y').score, typed.score)
+  assert.equal(keyed(undone, 'Shift+U').score, typed.score)
   const normal = keyed(typed, 'Escape', 'u')
   assert.equal(normal.score, undone.score)
-  assert.equal(keyed(normal, 'y').score, typed.score)
+  assert.equal(keyed(normal, 'Shift+U').score, typed.score)
   const viewing = keyed(typed, 'v', 'u')
   assert.equal(viewing.score, typed.score)
   assert.equal(viewing.notice, 'Viewing only: press Edit, or E, to change it.')
 })
 
-test('in a lyric or chord box U and Y are letters, not undo and redo', () => {
+test('Shift+U redoes in every mode that U undoes in, as often as it repeats while held', () => {
+  const typed = keyed(blank(), 'n', 'g', 'a', 'b')
+  for (const mode of ['normal', 'notes', 'fingers', 'measures'] as const) {
+    const undo = commandFor(press('u'), at(mode))
+    const redo = commandFor(press('Shift+U'), at(mode))
+    assert.equal(undo?.title, 'Undo', mode)
+    assert.equal(redo?.title, 'Redo', mode)
+    assert.equal(redo?.once, undo?.once, mode)
+  }
+  const undone = keyed(typed, 'u', 'u', 'u')
+  const redone = keyed(undone, 'Shift+U', 'Shift+U', 'Shift+U')
+  assert.equal(redone.score, typed.score)
+})
+
+test('in a lyric or chord box U and Shift+U are letters, not undo and redo', () => {
   for (const mode of ['lyrics', 'chords'] as const) {
     assert.equal(commandFor(press('u'), at(mode)), undefined)
-    assert.equal(commandFor(press('y'), at(mode)), undefined)
+    assert.equal(commandFor(press('Shift+U'), at(mode)), undefined)
   }
 })
 
@@ -1675,7 +1689,7 @@ test('every mode but Notes has something selected, however it was come to', () =
   // Undo and redo go back to states of Notes, in whatever mode is on.
   const written = keyed(past, 'g', 'Escape', 'm', 'u')
   assert.deepEqual(written.selection?.head, eventOf(1, 0))
-  assert.ok(keyed(written, 'y').selection)
+  assert.ok(keyed(written, 'Shift+U').selection)
 })
 
 test('the dot is refused in Measures, with the modes where it is one', () => {
@@ -1688,7 +1702,7 @@ test('the dot is refused in Measures, with the modes where it is one', () => {
   )
 })
 
-test('delete and slur in Measures act on every selected staff, and U and Y work there', () => {
+test('delete and slur in Measures act on every selected staff, and U and Shift+U work there', () => {
   const both = keyed(ode(), 'm', 'm')
   const emptied = keyed(both, 'Backspace')
   const upper = { part: 0, staff: 0, measure: 1, voice: 0 }
@@ -1698,7 +1712,7 @@ test('delete and slur in Measures act on every selected staff, and U and Y work 
   assert.deepEqual(notesIn(emptied, upper), [0, 0, 0, 0])
   assert.deepEqual(notesIn(emptied, lower), [0])
   assert.deepEqual(notesIn(keyed(emptied, 'u'), upper), [1, 1, 1, 1])
-  assert.equal(keyed(emptied, 'u', 'y').score, emptied.score)
+  assert.equal(keyed(emptied, 'u', 'Shift+U').score, emptied.score)
   // The right hand's four notes get the slur; one chord alone gets none.
   const slurred = keyed(both, 's')
   const marks = voiceAt(slurred.score, upper).events.map(
@@ -2006,7 +2020,7 @@ function commandTitled(title: string) {
 
 test('the fermata command holds the selected notes and rests, and lets them go again', () => {
   const { edit, key } = commandTitled('Fermata: on or off')
-  assert.equal(key, 'Shift+U')
+  assert.equal(key, 'Shift+Y')
   let editor = toggleNotes(type(toggleNotes(blank()), 'G', 'A'))
   editor = select(select(editor, eventOf(0, 1)), eventOf(0, 2), true)
   editor = edit(editor, '')
@@ -2524,7 +2538,7 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
 // The keys that change anything else a score holds, whatever field it is in,
 // where the notes stay as they are.
 const EVERYWHERE_MARKED = [
-  ...['S', 'Shift+N', 'Shift+O', 'Shift+S', 'Shift+T', 'Shift+U', 'Shift+V'],
+  ...['S', 'Shift+N', 'Shift+O', 'Shift+S', 'Shift+T', 'Shift+V', 'Shift+Y'],
 ]
 const FINGER_KEYS = {
   piano: ['1', '2', '3', '4', '5'],
@@ -2607,7 +2621,7 @@ test('after undo and redo in a chord the next number goes where the last one was
   assert.deepEqual(chord(keyed(one, 'u', '2')), ['2', '-', '-'])
   const all = keyed(one, '3', '5')
   assert.deepEqual(chord(keyed(all, 'u', '4')), ['1', '3', '4'])
-  assert.deepEqual(chord(keyed(all, 'u', 'u', 'y', '4')), ['1', '3', '4'])
+  assert.deepEqual(chord(keyed(all, 'u', 'u', 'Shift+U', '4')), ['1', '3', '4'])
   // Left and come back to, the chord starts from its lowest note.
   const back = keyed(one, 'l', 'h')
   assert.equal(fingersDetail(back), 'right hand, above · note 1 of 3')
@@ -2634,26 +2648,26 @@ test('U and Y undo and redo a finger in Fingers', () => {
   const undone = keyed(fingered, 'u')
   assert.deepEqual(fingersIn(undone).slice(0, 2), ['1', '-'])
   assert.equal(undone.mode.name, 'fingers')
-  assert.deepEqual(fingersIn(keyed(undone, 'y')).slice(0, 2), ['1', '2'])
+  assert.deepEqual(fingersIn(keyed(undone, 'Shift+U')).slice(0, 2), ['1', '2'])
 })
 
-test('Shift+U puts a fermata on the note just written, on the selected notes, and on both staves of selected measures', () => {
+test('Shift+Y puts a fermata on the note just written, on the selected notes, and on both staves of selected measures', () => {
   const held = (editor: Editor, ref: EventRef) =>
     eventAt(editor.score, ref).fermata
-  const writing = keyed(blank(), 'n', 'g', 'a', 'Shift+U')
+  const writing = keyed(blank(), 'n', 'g', 'a', 'Shift+Y')
   assert.equal(writing.mode.name, 'notes')
   assert.deepEqual(
     [held(writing, eventOf(0, 0)), held(writing, eventOf(0, 1))],
     [undefined, true],
   )
-  const normal = keyed(ode(), 'Shift+L', 'Shift+U')
+  const normal = keyed(ode(), 'Shift+L', 'Shift+Y')
   assert.deepEqual(
     [0, 1, 2, 3].map((event) => held(normal, eventOf(1, event))),
     [undefined, undefined, true, true],
   )
-  assert.equal(held(keyed(normal, 'Shift+U'), eventOf(1, 3)), undefined)
+  assert.equal(held(keyed(normal, 'Shift+Y'), eventOf(1, 3)), undefined)
   const lower = { part: 0, staff: 1, measure: 1, voice: 0, event: 0 }
-  const both = keyed(ode(), 'm', 'm', 'Shift+U')
+  const both = keyed(ode(), 'm', 'm', 'Shift+Y')
   assert.deepEqual(
     [held(both, eventOf(1, 0)), held(both, eventOf(1, 3)), held(both, lower)],
     [true, true, true],

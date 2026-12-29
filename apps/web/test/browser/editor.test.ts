@@ -1295,7 +1295,7 @@ test('an edge with more tools past it is shaded in a light theme and a dark one,
   assert.deepEqual(errors, [])
 })
 
-test('U undoes and Y redoes in every mode, and both are letters in a text box', async () => {
+test('U undoes and Shift+U redoes in every mode, and both are letters in a text box', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Undone')
   const notes = async () =>
@@ -1305,12 +1305,12 @@ test('U undoes and Y redoes in every mode, and both are letters in a text box', 
   await page.keyboard.press('n')
   for (const key of ['g', 'a', 'u']) await page.keyboard.press(key)
   assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('y')
+  await page.keyboard.press('Shift+U')
   assert.deepEqual(await notes(), ['G', 'A', ''])
   await page.keyboard.press('Escape')
   await page.keyboard.press('u')
   assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('y')
+  await page.keyboard.press('Shift+U')
   assert.deepEqual(await notes(), ['G', 'A', ''])
   await page.keyboard.press('w')
   await page.keyboard.type('you')
