@@ -131,6 +131,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   checking: [
     '“To check” lists what may be wrong in the score, in the order of the music. Its button says how many are left.',
     'A press on a line goes to its measure, and to its place on the original page. Its buttons are ways to put it right.',
+    'On a phone “Original” turns from the score to the page. A press on a measure of the page goes back to the score.',
     'Or change the notes yourself: it leaves the list once it is right.',
     'Each has a tag over its measure. “short” and “long”: the notes don’t add up to the time signature.',
     '“unsure”: an import or a take may have misread the notes, and the measure is tinted.',

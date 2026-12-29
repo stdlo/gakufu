@@ -60,6 +60,44 @@
   }
 }
 
+/* A phone, upright or on its side, has no room for the score and the original
+   page beside the list of what is to check. They take turns in one place, and
+   the one that waits keeps its size and where it was scrolled to. */
+@media screen and (max-width: 800px), screen and (max-height: 500px) {
+  .work:has(> .source):has(> .check-list) {
+    display: grid;
+    grid-template: 'music list' minmax(0, 1fr) / minmax(0, 1fr) 42%;
+  }
+
+  .work:has(> .check-list) > .source {
+    grid-area: music;
+    border: none;
+  }
+
+  .work:has(> .check-list) > .sheet {
+    grid-area: music;
+  }
+
+  .work > .source ~ .check-list {
+    grid-area: list;
+  }
+
+  .work:has(> .check-list) > .source:not(.in-front),
+  .work:has(> .check-list) > .in-front + .sheet {
+    visibility: hidden;
+  }
+
+  .check-list .original {
+    display: block;
+  }
+}
+
+@media screen and (max-width: 800px) and (min-height: 501px) {
+  .work:has(> .source):has(> .check-list) {
+    grid-template: 'music' minmax(0, 1fr) 'list' 42% / minmax(0, 1fr);
+  }
+}
+
 @media screen and (pointer: coarse) {
   /* A finger needs the same room however close the controls stand, so
      compact takes its room from what is between them and the words on

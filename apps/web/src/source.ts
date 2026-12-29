@@ -7,6 +7,9 @@ export type OpenSource = Source & {
   // An address for each page's image, to draw it from.
   urls: string[]
   shown: boolean
+  // Whether the pages have the score's place, on a small screen that shows
+  // one of the two at a time beside the list of what is to check.
+  isInFront: boolean
 }
 
 let current: OpenSource | undefined
@@ -38,6 +41,7 @@ export async function openSource(id: string): Promise<void> {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
       shown: true,
+      isInFront: false,
     },
   )
 }
@@ -47,13 +51,28 @@ export function closeSource(): void {
   set(undefined)
 }
 
+// Shows the pages, in front where they take turns with the score, or hides
+// them.
 export function toggleSourceShown(): void {
-  if (current) set({ ...current, shown: !current.shown })
+  if (!current) return
+  const shown = !current.shown
+  set({ ...current, shown, isInFront: shown })
 }
 
 // Shows the pages, for a place on them to be looked at.
 export function showSource(): void {
   if (current && !current.shown) set({ ...current, shown: true })
+}
+
+// Gives the pages the score's place, or gives it back to the score.
+export function turnSource(): void {
+  if (!current) return
+  set({ ...current, shown: true, isInFront: !current.isInFront })
+}
+
+// Gives the score its place back.
+export function turnToScore(): void {
+  if (current?.isInFront) set({ ...current, isInFront: false })
 }
 
 // Removes the pages from the score for good.

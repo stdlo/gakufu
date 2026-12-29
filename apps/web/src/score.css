@@ -313,13 +313,54 @@
   background: var(--chrome);
 }
 
+/* Between the original pages and a panel the score would be a strip, up to
+   the width that leaves it 600 pixels there. The panel stands under the pages
+   instead, and the score is as wide as with the pages alone. */
+@media screen and (min-width: 801px) and (max-width: 1659px) and (min-height: 501px) {
+  .work:has(> .source):has(> .side) {
+    display: grid;
+    grid-template:
+      'source sheet' minmax(0, 1fr)
+      'side sheet' minmax(0, 1fr) / 42% minmax(0, 1fr);
+  }
+
+  .work > .source {
+    grid-area: source;
+  }
+
+  .work > .sheet {
+    grid-area: sheet;
+  }
+
+  .work > .source ~ .side {
+    grid-area: side;
+    border-top: 1px solid var(--edge);
+    border-right: 1px solid var(--edge);
+    border-left: none;
+  }
+}
+
 /* What is left to check: a line for each thing, and under the one being
-   checked, what can be done about it. */
+   checked, what can be done about it. The lines scroll under the heading,
+   whose buttons stay in sight. */
 .check-list {
-  padding: var(--space-12);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-12) 0 0;
+  overflow: hidden;
+}
+
+.check-list .lines {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  margin-top: var(--space-8);
+  padding: 0 var(--space-12) var(--space-12);
 }
 
 .check-list header {
+  padding: 0 var(--space-12);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -333,6 +374,12 @@
 /* It stands beside the heading. */
 .check-list .help-at {
   margin-right: auto;
+}
+
+/* The way from the score to the original pages and back, where they take
+   turns: phone.css shows it. */
+.check-list .original {
+  display: none;
 }
 
 /* What came of the import, which is only to know. */
@@ -353,7 +400,7 @@
 }
 
 .check-list ol {
-  margin: var(--space-8) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
