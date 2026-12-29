@@ -1,12 +1,15 @@
 // The notes of one voice in one measure as MusicXML, with what is
 // attached to them.
 
+import { tremoloEnds, type TremoloEnd } from '../betweenNotes.ts'
 import {
   fermataSide,
   fingerSide,
   pluckSide,
   type Alter,
+  type Arpeggio,
   type Articulation,
+  type DurationBase,
   type Event,
   type Hairpin,
   type Instrument,
@@ -14,6 +17,7 @@ import {
   type Ornament,
   type OrnamentKind,
   type Pitch,
+  type TremoloStrokes,
   type Tuplet,
   type Voice,
 } from '../model.ts'
@@ -38,6 +42,8 @@ export type VoiceLine = {
   // The pedal lifts where the last event written ends. What comes next
   // says how: a retake where the next event takes it again, or a stop.
   pedalLifts: boolean
+  // The last event written has a glissando, which ends on the next.
+  glides: boolean
 }
 
 export function newVoiceLine(): VoiceLine {
@@ -47,6 +53,7 @@ export function newVoiceLine(): VoiceLine {
     held: new Map(),
     before: undefined,
     pedalLifts: false,
+    glides: false,
   }
 }
 
@@ -86,6 +93,27 @@ const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
   marcato: 'strong-accent',
 }
 
+// The tremolo between two notes that an event starts or ends.
+type TremoloBetween = { type: 'start' | 'stop'; strokes: TremoloStrokes }
+
+function tremoloBetween(
+  events: Event[],
+  ends: TremoloEnd[],
+  index: number,
+): TremoloBetween | undefined {
+  const type = ends[index]
+  const strokes = events[type === 'stop' ? index - 1 : index]?.tremoloToNext
+  return type && strokes ? { type, strokes } : undefined
+}
+
+// The value each note of a tremolo between two notes is written with: the
+// length of both.
+const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
+  half: 'whole',
+  quarter: 'half',
+  eighth: 'quarter',
+}
+
 export function writeVoice(
   voice: Voice,
   line: VoiceLine,
@@ -94,13 +122,22 @@ export function writeVoice(
   // A voice that is missing from a measure can't be tied into the next.
   if (voice.events.length === 0) line.tied = []
   const marks = tupletMarks(voice.events)
+  const ends = tremoloEnds(voice.events)
   const written = voice.events.flatMap((event, index) => [
     ...(event.chordSymbol
       ? [writeHarmony(event.chordSymbol, place.staff)]
       : []),
     ...dynamicMark(event, place),
     ...runStarts(event, line, place),
-    ...writeEvent(event, marks[index] ?? [], line, place),
+    ...writeEvent(
+      event,
+      {
+        tuplets: marks[index] ?? [],
+        tremolo: tremoloBetween(voice.events, ends, index),
+      },
+      line,
+      place,
+    ),
     ...(event.hairpinEnd ? [wedge(place, 'stop')] : []),
   ])
   if (place.isPedalledNext || !line.pedalLifts) return written
@@ -160,14 +197,20 @@ function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
   ]
 }
 
+// What an event's place among the others of its measure gives it: the ends
+// of the tuplets it is in, and the tremolo between it and a note beside it.
+type Among = { tuplets: TupletMark[]; tremolo: TremoloBetween | undefined }
+
 function writeEvent(
   event: Event,
-  tupletTypes: TupletMark[],
+  among: Among,
   line: VoiceLine,
   place: VoicePlace,
 ): XmlElement[] {
   const tiedBefore = line.tied
   line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  const glidesIn = line.glides
+  line.glides = event.glissando !== undefined
   // A rest that is not printed is time the voice moves on by.
   if (event.hidden) {
     return [
@@ -181,12 +224,18 @@ function writeEvent(
   const lyrics = writeLyrics(event, line)
   // A rest is written as a note too, one with no pitch.
   const notes = event.notes.length > 0 ? event.notes : [undefined]
+  // A tremolo's two notes are each written with the length of both, and
+  // as a tuplet of two, which is how MuseScore and Finale write them.
+  const both = among.tremolo && LENGTH_OF_BOTH[event.duration.base]
   const written = notes.map((note, index) => {
     const isFirst = index === 0
+    const isTop = index === notes.length - 1
     const ties = note ? tieTypes(note, tiedBefore) : []
     const notations = [
       ...ties.map((type) => element('tied', { type })),
-      ...(isFirst ? eventNotations(event, tupletTypes, place) : []),
+      ...(isFirst ? eventNotations(event, among, place) : []),
+      ...(note && event.arpeggio ? [arpeggiate(event.arpeggio)] : []),
+      ...(note && isTop ? glissandos(event, glidesIn, place) : []),
       ...(note ? technical(note, place) : []),
     ]
     return element('note', {}, [
@@ -195,9 +244,11 @@ function writeEvent(
       element('duration', {}, durationTicks(event.duration)),
       ...ties.map((type) => element('tie', { type })),
       element('voice', {}, place.number),
-      element('type', {}, event.duration.base),
+      element('type', {}, both ?? event.duration.base),
       ...Array.from({ length: event.duration.dots }, () => element('dot')),
-      ...timeModification(event.duration.tuplet),
+      ...timeModification(
+        both ? { actual: 2, normal: 1 } : event.duration.tuplet,
+      ),
       ...(note ? stem(event, place) : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
@@ -274,9 +325,53 @@ function timeModification(tuplet: Tuplet | undefined): XmlElement[] {
   ]
 }
 
+// The plain sign is played upwards, and says no direction.
+function arpeggiate(arpeggio: Arpeggio): XmlElement {
+  return element('arpeggiate', arpeggio === 'down' ? { direction: 'down' } : {})
+}
+
+// The end of the glissando into an event's top note, and the start of the
+// one that leaves it. A voice has one at a time, so its own number tells
+// its glissandos from those of the other voices.
+function glissandos(
+  event: Event,
+  glidesIn: boolean,
+  place: VoicePlace,
+): XmlElement[] {
+  const number = String(place.number)
+  const lineType = event.glissando === 'wavy' ? 'wavy' : 'solid'
+  return [
+    ...(glidesIn ? [element('glissando', { number, type: 'stop' })] : []),
+    ...(event.glissando
+      ? [
+          element('glissando', {
+            'line-type': lineType,
+            number,
+            type: 'start',
+          }),
+        ]
+      : []),
+  ]
+}
+
+// A tremolo's strokes, written among the ornaments: through the stem, or
+// between two notes from the one that says `start` to the one that says
+// `stop`.
+function tremolos(event: Event, between: Among['tremolo']): XmlElement[] {
+  const marks = [
+    ...(event.tremolo
+      ? [element('tremolo', { type: 'single' }, event.tremolo)]
+      : []),
+    ...(between
+      ? [element('tremolo', { type: between.type }, between.strokes)]
+      : []),
+  ]
+  return marks.length > 0 ? [element('ornaments', {}, marks)] : []
+}
+
 function eventNotations(
   event: Event,
-  tupletTypes: TupletMark[],
+  { tuplets: tupletTypes, tremolo }: Among,
   place: VoicePlace,
 ): XmlElement[] {
   // A voice has one slur at a time, so its own number tells its slurs
@@ -296,6 +391,7 @@ function eventNotations(
       ? [element('articulations', {}, articulations)]
       : []),
     ...(event.ornament ? [ornaments(event.ornament)] : []),
+    ...tremolos(event, tremolo),
     ...(event.fermata ? [fermata(event, place)] : []),
   ]
 }

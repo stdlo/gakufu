@@ -29,6 +29,7 @@ import {
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
 import { readOrnaments } from './readOrnaments.ts'
+import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
   moveTo,
   staffIndex,
@@ -159,14 +160,25 @@ function readLength(
 // The value a note is written with, or undefined when it is one the model
 // has no place for.
 function readWritten(
-  { part, index }: MeasureReader,
+  reader: MeasureReader,
   note: XmlElement,
 ): Duration | undefined {
+  const { part, index } = reader
   const base = readBase(childText(note, 'type'))
   const dots = readDots(childrenNamed(note, 'dot').length)
   if (!base || dots === undefined) return undefined
-  const plain: Duration = { base, dots }
   const tuplet = readTuplet(note)
+  // Only the first note of a chord has to say the tremolo it is in.
+  if (!hasChild(note, 'chord')) {
+    reader.chordIsInTremolo = isInTremoloPair(note)
+  }
+  if (reader.chordIsInTremolo) {
+    // The two notes of a tremolo between them are each written with the
+    // length of both, which some files halve again as a tuplet of two.
+    const each = valueLasting(durationTicks({ base, dots }) / 2)
+    if (each && (!tuplet || tuplet.actual === 2 * tuplet.normal)) return each
+  }
+  const plain: Duration = { base, dots }
   if (!tuplet) return plain
   if (isSupportedTuplet(tuplet)) return { ...plain, tuplet }
   const { actual, normal } = tuplet
@@ -211,6 +223,15 @@ function fillLength(
     }
   }
   return durations
+}
+
+function isInTremoloPair(note: XmlElement): boolean {
+  return childrenNamed(note, 'notations')
+    .flatMap((notations) => childrenNamed(notations, 'ornaments'))
+    .flatMap((ornaments) => childrenNamed(ornaments, 'tremolo'))
+    .some(({ attributes }) =>
+      ['start', 'stop'].includes(attributes['type'] ?? ''),
+    )
 }
 
 function readTuplet(note: XmlElement): Tuplet | undefined {
@@ -454,10 +475,16 @@ function readNotations(
         .forEach(drop)
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)
+    } else if (child(note, 'rest')) {
+      // Only a note has an ornament, an arpeggio sign, or a glissando.
+      if (notation.name === 'ornaments') notation.children.forEach(drop)
+      else drop(notation)
     } else if (notation.name === 'ornaments') {
-      // Only a note has an ornament.
-      if (child(note, 'rest')) notation.children.forEach(drop)
-      else readOrnaments(reader, notation, raw.event)
+      readOrnaments(reader, notation, raw.event)
+    } else if (notation.name === 'arpeggiate') {
+      readArpeggio(reader, notation, raw.event)
+    } else if (notation.name === 'glissando' || notation.name === 'slide') {
+      readGlissando(notation, raw.event)
     } else {
       drop(notation)
     }

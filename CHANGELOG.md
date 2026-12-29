@@ -71,6 +71,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
 - Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
 - Grace notes before a note or a chord, with a stroke through the stem or without: typed as `grace d` or `appoggiatura c# d slur` on the `:` line or in Marks, drawn, played before the beat or on it, and kept through MusicXML and MuseScore files, where an import left them out.
 - Marks has a “?” that opens Help at how marks are played.

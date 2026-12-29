@@ -5,6 +5,7 @@ import { writeHarmony } from '../musicxml/harmony.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import {
   child,
+  childNumber,
   childText,
   descendants,
   element,
@@ -65,6 +66,31 @@ type Writer = {
   written: XmlElement[]
   // The time in the measure that the next element written applies at.
   tick: number
+  // The arpeggio signs of the measure that are drawn past their own chord.
+  spreads: Spread[]
+}
+
+// An arpeggio sign that reaches the chords under its own: MuseScore says
+// over how many voices it is drawn, counting four to a staff.
+type Spread = { sign: XmlElement; tick: number; from: number; to: number }
+
+// A voice's place among those of its part, four to a staff.
+function trackOf(staff: PartStaff, voice: number): number {
+  return (staff.number - 1) * 4 + voice
+}
+
+function spreadsIn(part: MuseScorePart, index: number): Spread[] {
+  return part.staves.flatMap((staff) =>
+    (staff.measures[index]?.voices ?? []).flatMap((voice, v) =>
+      voice.flatMap(({ element: chord, tick }) => {
+        const sign = child(chord, 'Arpeggio')
+        const span = childNumber(sign, 'span') ?? 1
+        if (!sign || span < 2) return []
+        const from = trackOf(staff, v)
+        return [{ sign, tick, from, to: from + span - 1 }]
+      }),
+    ),
+  )
 }
 
 export function writeMeasure(
@@ -78,11 +104,20 @@ export function writeMeasure(
     measures.flatMap(({ element: measure }) => child(measure, name) ?? [])[0]
   const startsRepeat = said('startRepeat') !== undefined
   written.push(...writeLeftBarline(part, index, startsRepeat))
+  const spreads = spreadsIn(part, index)
   let tick = 0
   for (const staff of part.staves) {
     const measure = staff.measures[index]
     if (!measure) continue
-    const writer = { part, staff, measure: index, reporter, written, tick }
+    const writer = {
+      part,
+      staff,
+      measure: index,
+      reporter,
+      written,
+      tick,
+      spreads,
+    }
     writeStaff(writer, measure)
     tick = writer.tick
   }
@@ -117,9 +152,19 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
       } else if (childText(placed.element, 'durationType')) {
         const isHeld = placed.grace === undefined
         moveTo(writer, placed.tick)
+        const track = trackOf(writer.staff, index)
+        const reaching = writer.spreads.find(
+          ({ tick, from, to }) =>
+            tick === placed.tick && from < track && track <= to,
+        )
         writer.written.push(
           ...writeChord(
-            { ...writer, voice: index, isAmongVoices },
+            {
+              ...writer,
+              voice: index,
+              isAmongVoices,
+              arpeggioFromAbove: reaching?.sign,
+            },
             placed,
             isHeld ? fermata : undefined,
             isHeld ? trill : undefined,

@@ -26,6 +26,9 @@ import {
   setFingerSide,
   setGraceNotes,
   setOrnament,
+  setTremoloToNext,
+  setTremolo,
+  setGlissando,
   setInstrument,
   setLyric,
   setPickup,
@@ -1407,4 +1410,52 @@ test('no edit leaves a staff with an octave line that has one end, runs backward
       )
     }
   }
+})
+
+test('a glissando goes with the note it led to, and a tremolo between two notes when they are no longer of one length', () => {
+  const at = (event: number) => ({
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    event,
+  })
+  const marked = setGlissando(
+    setTremoloToNext(odeToJoy(), at(0), 3),
+    at(2),
+    'straight',
+  )
+  assert.equal(eventAt(marked, at(0)).tremoloToNext, 3)
+  assert.equal(eventAt(marked, at(2)).glissando, 'straight')
+  const shorter = setDuration(marked, at(1), { base: 'eighth', dots: 0 })
+  assert.equal(eventAt(shorter, at(0)).tremoloToNext, undefined)
+  const rested = deleteEvents(marked, [at(3)])
+  assert.equal(eventAt(rested, at(2)).glissando, undefined)
+  assert.equal(eventAt(rested, at(0)).tremoloToNext, 3)
+})
+
+test('a tremolo between two notes takes the place of the strokes on either stem, and is refused where the next note is not of the same length', () => {
+  const at = (event: number) => ({
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    event,
+  })
+  const struck = setTremolo(odeToJoy(), [at(0), at(1)], 2)
+  const between = setTremoloToNext(struck, at(0), 1)
+  assert.deepEqual(
+    [0, 1].map((event) => {
+      const { tremolo, tremoloToNext } = eventAt(between, at(event))
+      return [tremolo, tremoloToNext]
+    }),
+    [
+      [undefined, 1],
+      [undefined, undefined],
+    ],
+  )
+  const uneven = setDuration(odeToJoy(), at(1), { base: 'eighth', dots: 0 })
+  assert.throws(() => setTremoloToNext(uneven, at(0), 1), RangeError)
+  const last = { ...at(3), measure: odeToJoy().measures.length - 1 }
+  assert.throws(() => setGlissando(odeToJoy(), last, 'straight'), RangeError)
 })

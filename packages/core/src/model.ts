@@ -4,7 +4,7 @@
 // Version 2 added the clef changes inside a measure and the octave lines of a
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
-// notes and ornaments.
+// notes, ornaments, arpeggios, tremolos, and glissandos.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -111,6 +111,19 @@ export type Ornament = {
   line?: boolean
 }
 
+// A chord's notes struck one after another: from the lowest up under the
+// plain sign, and from the highest down under the sign with an arrow down.
+export const ARPEGGIOS = ['up', 'down'] as const
+export type Arpeggio = (typeof ARPEGGIOS)[number]
+
+// How many strokes a tremolo has. Each halves the notes it is played in:
+// one stroke on a quarter note is eighths, and three are thirty-seconds.
+export const TREMOLO_STROKES = [1, 2, 3] as const
+export type TremoloStrokes = (typeof TREMOLO_STROKES)[number]
+
+export const GLISSANDOS = ['straight', 'wavy'] as const
+export type Glissando = (typeof GLISSANDOS)[number]
+
 export type Lyric = {
   verse: number
   text: string
@@ -140,6 +153,18 @@ export type Event = {
   grace?: GraceNotes
   // Only a note or a chord has an ornament, played on its top note.
   ornament?: Ornament
+  // Only a note or a chord has the marks from here to the glissando.
+  arpeggio?: Arpeggio
+  // Strokes through the stem: the note is struck again and again.
+  tremolo?: TremoloStrokes
+  // Strokes between this event and the next of its voice in the measure,
+  // which are played in turn. The two are notes of one length, a half, a
+  // quarter, or an eighth, and each is drawn as a note of twice that, as
+  // print writes the two with the length of both.
+  tremoloToNext?: TremoloStrokes
+  // A line from the top note to the top note of the event that follows in
+  // its voice, played through the half steps between them.
+  glissando?: Glissando
   // A hold: the note or rest lasts as long as the player likes.
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.

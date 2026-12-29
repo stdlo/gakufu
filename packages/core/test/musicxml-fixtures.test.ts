@@ -243,7 +243,6 @@ test('the report lists what a score lost, how often, and where first', () => {
     ),
     [
       'dropped 3 from measure 3: Text directions',
-      'dropped 5 from measure 3: Arpeggio signs',
       'changed 1 from measure 8: Tempo changes inside a measure, now at ' +
         'its start',
       'dropped 1 from measure 9: Double, dashed, and other special barlines',

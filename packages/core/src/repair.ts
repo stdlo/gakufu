@@ -3,10 +3,13 @@
 // loose marks are removed: a tie out of an edited event, or into one, that
 // no longer has its pitch after it, and the start or end of a slur, a
 // hairpin, or a pedal left without its partner. Ties away from the edit
-// are left as they are. An octave line joins no two events: its staff holds
+// are left as they are. So are removed a glissando with no note to lead
+// to, and a tremolo between two notes that has lost its second note. An
+// octave line joins no two events: its staff holds
 // it from one moment to another, so no edit to a note leaves it loose.
 
 import { produce } from 'immer'
+import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
 import {
   eventAt,
   SPANS,
@@ -20,8 +23,13 @@ import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
 import { eventStarts } from './ticks.ts'
 
+type BetweenNotes = 'tremoloToNext' | 'glissando'
+
 type Loose =
-  | { ref: EventRef; mark: SpanFields['start'] | SpanFields['end'] }
+  | {
+      ref: EventRef
+      mark: SpanFields['start'] | SpanFields['end'] | BetweenNotes
+    }
   | { ref: EventRef; mark: 'tie'; note: number }
 
 // An event of a voice with where it lies in its measure.
@@ -65,6 +73,59 @@ function looseEnds(events: Placed[], { start, end }: SpanFields): Loose[] {
   return loose
 }
 
+// The glissandos of a voice with no note to lead to, and its tremolos
+// between two notes with no second note of their length after them in the
+// measure.
+function looseBetween(
+  score: Score,
+  events: Placed[],
+): { ref: EventRef; mark: BetweenNotes }[] {
+  const loose: { ref: EventRef; mark: BetweenNotes }[] = []
+  // Whether the event before started a tremolo that this one ends.
+  let ends = false
+  events.forEach(({ ref, event }, index) => {
+    const next = events[index + 1]
+    const starts =
+      event.tremoloToNext !== undefined &&
+      !ends &&
+      next?.ref.measure === ref.measure &&
+      isTremoloPair(event, next.event)
+    if (event.tremoloToNext !== undefined && !starts) {
+      loose.push({ ref, mark: 'tremoloToNext' })
+    }
+    ends = starts
+    if (event.glissando && !glissandoEnd(score, ref)) {
+      loose.push({ ref, mark: 'glissando' })
+    }
+  })
+  return loose
+}
+
+// The same in every voice of a score.
+export function looseBetweenNotes(
+  score: Score,
+): { ref: EventRef; mark: BetweenNotes }[] {
+  return score.parts.flatMap((part, partIndex) =>
+    part.staves.flatMap((staff, staffIndex) => {
+      const voices = Math.max(
+        0,
+        ...staff.measures.map((measure) => measure.voices.length),
+      )
+      return Array.from({ length: voices }, (_, voice) =>
+        looseBetween(
+          score,
+          eventsOf(score, {
+            part: partIndex,
+            staff: staffIndex,
+            measure: 0,
+            voice,
+          }),
+        ),
+      ).flat()
+    }),
+  )
+}
+
 // The ties of the edited events, and of the event before each, that the
 // event after no longer has the pitch for, or no longer touches. A tie out of the last note
 // before a repeat barline is left: it may lead back to the repeat's
@@ -105,6 +166,7 @@ export function repairVoice(
   const loose = [
     ...SPANS.flatMap((fields) => looseEnds(events, fields)),
     ...looseTies(score, events, isEdited),
+    ...looseBetween(score, events),
   ]
   if (loose.length === 0) return score
   return produce(score, (draft) => {

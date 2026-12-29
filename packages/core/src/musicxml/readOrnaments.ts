@@ -1,7 +1,14 @@
 // The ornaments over a note of a MusicXML file: a trill, with its wavy line
-// and the accidental over it, a mordent, and a turn.
+// and the accidental over it, a mordent, and a turn. A tremolo's strokes
+// are written among them.
 
-import type { Alter, Event, OrnamentKind } from '../model.ts'
+import { isOneOf } from '../fileValues.ts'
+import {
+  TREMOLO_STROKES,
+  type Alter,
+  type Event,
+  type OrnamentKind,
+} from '../model.ts'
 import type { MeasureReader } from './rawPart.ts'
 import { elementName } from './report.ts'
 import type { XmlElement } from './xml.ts'
@@ -30,6 +37,30 @@ function isForItsNote(kind: OrnamentKind, mark: XmlElement): boolean {
   const side = mark.attributes['placement']
   if (kind === 'turn' || kind === 'invertedTurn') return side !== 'below'
   return true
+}
+
+// A tremolo's strokes are through the stem, or with `start` run from this
+// note to the next. The note they run to says `stop`, and has nothing of
+// its own. A tremolo with no count is as fast as can be played, which
+// three strokes say.
+function readTremolo(
+  reader: MeasureReader,
+  mark: XmlElement,
+  event: Event,
+): void {
+  const type = mark.attributes['type'] ?? 'single'
+  if (type === 'stop') return
+  const strokes = type === 'unmeasured' ? 3 : Number(mark.text.trim())
+  if (!isOneOf(strokes, TREMOLO_STROKES)) {
+    reader.part.reporter.dropped(
+      'Tremolos of other than one to three strokes',
+      reader.index,
+    )
+  } else if (type === 'start') {
+    event.tremoloToNext = strokes
+  } else {
+    event.tremolo = strokes
+  }
 }
 
 // Reads the `ornaments` of a note onto its event. The notes of a chord may
@@ -62,6 +93,8 @@ export function readOrnaments(
       } else {
         over.alter = alter
       }
+    } else if (mark.name === 'tremolo') {
+      readTremolo(reader, mark, event)
     } else if (mark.name !== 'wavy-line') {
       reporter.dropped(elementName(mark.name), reader.index)
     }

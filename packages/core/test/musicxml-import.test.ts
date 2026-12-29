@@ -2535,3 +2535,124 @@ test('what an ornament cannot hold is reported: a line past its note, an acciden
     ],
   )
 })
+
+function notations(inside: string): string {
+  return `<notations>${inside}</notations>`
+}
+
+// One note of a tremolo between two: written as a half, and a quarter long.
+function tremoloHalf(step: string, type: string): string {
+  return (
+    `<note><pitch><step>${step}</step><octave>4</octave></pitch>` +
+    '<duration>4</duration><voice>1</voice><type>half</type>' +
+    '<time-modification><actual-notes>2</actual-notes>' +
+    '<normal-notes>1</normal-notes></time-modification>' +
+    ornaments(`<tremolo type="${type}">3</tremolo>`) +
+    '</note>'
+  )
+}
+
+test('an arpeggio, a tremolo, a tremolo between two notes, a glissando, and a slide are read', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        quarter('C', notations('<arpeggiate/>')) +
+        '<note><chord/><pitch><step>E</step><octave>4</octave></pitch>' +
+        '<duration>4</duration><voice>1</voice><type>quarter</type>' +
+        notations('<arpeggiate/>') +
+        '</note>' +
+        quarter('E', notations('<arpeggiate direction="down"/>')) +
+        quarter('E', ornaments('<tremolo type="single">2</tremolo>')) +
+        quarter('E', ornaments('<tremolo>1</tremolo>')),
+      tremoloHalf('C', 'start') +
+        tremoloHalf('E', 'stop') +
+        quarter(
+          'E',
+          notations(
+            '<glissando line-type="wavy" type="start">gliss.</glissando>',
+          ),
+        ) +
+        quarter(
+          'G',
+          notations(
+            '<glissando type="stop"/><slide line-type="solid" type="start"/>',
+          ),
+        ),
+      quarter('C', notations('<slide type="stop"/>')) +
+        quarter('C') +
+        quarter('C') +
+        quarter('C'),
+    ),
+    'id',
+  )
+  const read = [0, 1, 2].map((measure) =>
+    (staffMeasureAt(score, { ...FIRST, measure }).voices[0]?.events ?? []).map(
+      ({ duration, arpeggio, tremolo, tremoloToNext, glissando }) =>
+        [
+          duration.base,
+          arpeggio ?? tremolo ?? tremoloToNext ?? glissando ?? '',
+        ].join(' '),
+    ),
+  )
+  assert.deepEqual(read, [
+    ['quarter up', 'quarter down', 'quarter 2', 'quarter 1'],
+    ['quarter 3', 'quarter ', 'quarter wavy', 'quarter straight'],
+    ['quarter ', 'quarter ', 'quarter ', 'quarter '],
+  ])
+  assert.equal(
+    staffMeasureAt(score, FIRST).voices[0]?.events[0]?.notes.length,
+    2,
+  )
+  assert.deepEqual(report.items, [])
+})
+
+test('what these marks cannot hold is reported: an arrow up, more than three strokes, a tremolo between a note and a rest, and a glissando to a rest', () => {
+  const rest =
+    '<note><rest/><duration>4</duration><voice>1</voice>' +
+    '<type>quarter</type></note>'
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        quarter('C', notations('<arpeggiate direction="up"/>')) +
+        quarter('E', ornaments('<tremolo type="single">4</tremolo>')) +
+        quarter('E', notations('<glissando type="start"/>')) +
+        rest,
+      tremoloHalf('E', 'start') + rest + quarter('E') + quarter('E'),
+    ),
+    'id',
+  )
+  const events = [0, 1].flatMap(
+    (measure) =>
+      staffMeasureAt(score, { ...FIRST, measure }).voices[0]?.events ?? [],
+  )
+  assert.deepEqual(
+    events.map(({ duration, arpeggio, tremolo, tremoloToNext, glissando }) => [
+      duration.base,
+      arpeggio,
+      tremolo,
+      tremoloToNext,
+      glissando,
+    ]),
+    [
+      ['quarter', 'up', undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+      ['quarter', undefined, undefined, undefined, undefined],
+    ],
+  )
+  assert.deepEqual(
+    report.items.map(({ outcome, what }) => `${outcome}: ${what}`),
+    [
+      'changed: Arpeggio signs with an arrow up, now plain',
+      'dropped: Tremolos of other than one to three strokes',
+      'dropped: Glissandos with no note after them',
+      'dropped: Tremolos between two notes with no second note of their length',
+    ],
+  )
+})

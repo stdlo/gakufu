@@ -5612,3 +5612,98 @@ test('the list is worked out once for a score, so moving in the score costs noth
     toCheck(editor.score),
   )
 })
+
+function figuresOf(editor: Editor, event: number) {
+  const { arpeggio, tremolo, tremoloToNext, glissando } = eventAt(
+    editor.score,
+    eventOf(0, event),
+  )
+  return [arpeggio, tremolo, tremoloToNext, glissando]
+}
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando are typed by name, and each goes when it is typed again or with no strokes', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A', 'B')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const up = typedLine(note, 'arpeggio')
+  assert.deepEqual(figuresOf(up, 0), ['up', undefined, undefined, undefined])
+  const down = typedLine(up, 'Arpeggio Down')
+  assert.deepEqual(figuresOf(down, 0), [
+    'down',
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.deepEqual(figuresOf(typedLine(down, 'arpeggio down'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  const struck = typedLine(note, 'tremolo 3')
+  assert.deepEqual(figuresOf(struck, 0), [undefined, 3, undefined, undefined])
+  assert.equal(readLine('tremolo', struck).run?.answer, '')
+  const between = typedLine(struck, 'between 2')
+  assert.deepEqual(figuresOf(between, 0), [undefined, undefined, 2, undefined])
+  assert.deepEqual(figuresOf(typedLine(between, 'between'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.deepEqual(figuresOf(typedLine(struck, 'tremolo'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  const straight = typedLine(note, 'glissando')
+  assert.deepEqual(figuresOf(straight, 0), [
+    undefined,
+    undefined,
+    undefined,
+    'straight',
+  ])
+  const wavy = typedLine(straight, 'wavy glissando')
+  assert.deepEqual(figuresOf(wavy, 0), [
+    undefined,
+    undefined,
+    undefined,
+    'wavy',
+  ])
+  assert.deepEqual(figuresOf(typedLine(wavy, 'wavy glissando'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.equal(undo(straight).score, note.score)
+})
+
+test('an arpeggio, a tremolo, or a glissando that cannot be written says why, and changes nothing', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G', 'A'), '0')
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const rest = select(keyed(written, 'Escape'), eventOf(0, 2))
+  assert.equal(said(rest, 'arpeggio'), 'An arpeggio sign goes before a chord.')
+  assert.equal(said(rest, 'tremolo 2'), 'A tremolo goes on a note.')
+  const last = select(rest, eventOf(0, 1))
+  assert.equal(said(last, 'tremolo 4'), 'A tremolo has 1, 2, or 3 strokes.')
+  assert.equal(
+    said(last, 'between 2'),
+    'A tremolo goes between two halves, quarters, or eighths.',
+  )
+  assert.equal(said(last, 'glissando'), 'A glissando leads to the next note.')
+})
+
+test('a copied note is pasted with its arpeggio sign and its tremolo, and keeps them when it is moved up a step', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marked = typedLine(typedLine(first, 'arpeggio down'), 'tremolo 2')
+  const pasted = paste(select(copy(marked), eventOf(0, 1)))
+  assert.deepEqual(figuresOf(pasted, 1), ['down', 2, undefined, undefined])
+  const moved = keyed(pasted, 'Shift+K')
+  assert.notDeepEqual(
+    eventAt(moved.score, eventOf(0, 1)).notes,
+    eventAt(pasted.score, eventOf(0, 1)).notes,
+  )
+  assert.deepEqual(figuresOf(moved, 1), ['down', 2, undefined, undefined])
+})

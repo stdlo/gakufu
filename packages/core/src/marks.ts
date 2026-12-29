@@ -1,25 +1,30 @@
 // Marks put on events that are already in the score, and taken off: ties,
-// articulations, fingers, grace notes, ornaments, fermatas, dynamics, chord symbols,
-// and lyrics.
+// articulations, fingers, grace notes, ornaments, arpeggios, tremolos,
+// glissandos, fermatas, dynamics, chord symbols, and lyrics.
 
 import type { Draft } from 'immer'
+import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
 import { editEvents } from './edit.ts'
 import { lyricsWithin } from './file.ts'
 import {
   eventAt,
   fingersOf,
+  voiceAt,
   partAt,
+  type Arpeggio,
   type Articulation,
   type Dynamic,
   type Event,
   type EventRef,
   type Finger,
+  type Glissando,
   type GraceNotes,
   type Ornament,
   type Note,
   type PluckingFinger,
   type Score,
   type Side,
+  type TremoloStrokes,
 } from './model.ts'
 import { previousEvent, touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
@@ -179,6 +184,70 @@ export function setOrnament(
   return editEvents(score, refs, (event) => {
     if (ornament && event.notes.length > 0) event.ornament = ornament
     else delete event.ornament
+  })
+}
+
+// Puts an arpeggio sign on every one of these events that has a note, or
+// with none takes theirs off.
+export function setArpeggio(
+  score: Score,
+  refs: EventRef[],
+  arpeggio: Arpeggio | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (arpeggio && event.notes.length > 0) event.arpeggio = arpeggio
+    else delete event.arpeggio
+  })
+}
+
+// Puts a tremolo's strokes on the stem of every one of these events that
+// has a note, in place of any tremolo it has, or with none takes theirs
+// off.
+export function setTremolo(
+  score: Score,
+  refs: EventRef[],
+  strokes: TremoloStrokes | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    delete event.tremoloToNext
+    if (strokes && event.notes.length > 0) event.tremolo = strokes
+    else delete event.tremolo
+  })
+}
+
+// Puts a tremolo between an event and the next of its measure, in place of
+// any tremolo the two have, or with no strokes takes it off.
+export function setTremoloToNext(
+  score: Score,
+  ref: EventRef,
+  strokes: TremoloStrokes | undefined,
+): Score {
+  const next = { ...ref, event: ref.event + 1 }
+  const { events } = voiceAt(score, ref)
+  const first = events[ref.event]
+  if (strokes && !(first && isTremoloPair(first, events[next.event]))) {
+    throw new RangeError('A tremolo goes between two notes of one length')
+  }
+  return editEvents(score, strokes ? [ref, next] : [ref], (event, at) => {
+    delete event.tremolo
+    if (strokes && at.event === ref.event) event.tremoloToNext = strokes
+    else delete event.tremoloToNext
+  })
+}
+
+// Draws a glissando from an event to the note after it, or with none
+// takes it off.
+export function setGlissando(
+  score: Score,
+  ref: EventRef,
+  glissando: Glissando | undefined,
+): Score {
+  if (glissando && !glissandoEnd(score, ref)) {
+    throw new RangeError('A glissando leads to the next note')
+  }
+  return editEvents(score, [ref], (event) => {
+    if (glissando && event.notes.length > 0) event.glissando = glissando
+    else delete event.glissando
   })
 }
 

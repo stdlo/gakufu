@@ -47,6 +47,7 @@ export function readMeasure(
     position: 0,
     end: 0,
     lastStart: 0,
+    chordIsInTremolo: false,
     changes: [],
     tempos: [],
     tempoWords: [],

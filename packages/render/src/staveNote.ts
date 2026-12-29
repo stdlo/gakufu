@@ -8,9 +8,11 @@ import {
   type DurationBase,
   type Event,
   type Pitch,
+  type TremoloStrokes,
 } from '@gakufu/core'
 import {
   Accidental as AccidentalSign,
+  AlternatingTremolo,
   Articulation,
   Dot,
   Modifier,
@@ -79,17 +81,30 @@ export function struct(event: Event) {
   }
 }
 
+// The value each note of a tremolo between two notes is drawn with: the
+// length of both.
+const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
+  half: 'whole',
+  quarter: 'half',
+  eighth: 'quarter',
+}
+
+// `between` is the strokes of the tremolo between two notes that the event
+// is one of. It is then drawn with the length of both, and keeps its own
+// time.
 export function staveNote(
   event: Event,
   clef: Clef,
   voice: number,
   voices: number,
+  between?: TremoloStrokes,
 ): StaveNote {
   const isRest = event.notes.length === 0
   const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
-  const note = new StaveNote({
+  const both = between && LENGTH_OF_BOTH[event.duration.base]
+  const written = {
     ...struct(event),
-    duration: DURATION[event.duration.base] + (isRest ? 'r' : ''),
+    duration: DURATION[both ?? event.duration.base] + (isRest ? 'r' : ''),
     keys: isRest
       ? [restKey(clef, event.duration.base, voice, voices)]
       : sounding.map((pitch) => keyOf(pitch, clef)),
@@ -97,7 +112,10 @@ export function staveNote(
     ...(voices > 1
       ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
       : { autoStem: true }),
-  })
+  }
+  const note = new StaveNote(
+    both ? AlternatingTremolo.endpoint(written, between) : written,
+  )
   for (let dot = 0; dot < event.duration.dots; dot += 1) {
     Dot.buildAndAttach([note], { all: true })
   }

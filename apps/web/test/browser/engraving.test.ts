@@ -17,6 +17,10 @@ import {
   setFinger,
   setGraceNotes,
   setOrnament,
+  setArpeggio,
+  setGlissando,
+  setTremolo,
+  setTremoloToNext,
   setKey,
   setLyric,
   setPluck,
@@ -2837,4 +2841,106 @@ test('an ornament typed on a note of a drawn score is drawn as a fresh drawing h
       setOrnament(score, [at(0, 0, 0)], { kind: 'trill', line: true }),
     ),
   )
+})
+
+const FIGURED = [['C5/q E5/q G5/q A4/q', 'C5/h E5/h', 'C5/w']]
+
+test('an arpeggio sign is before its note with its arrow at the bottom, a tremolo’s strokes are across the stem or between two notes, and a glissando runs from one head to the next', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setTremoloToNext(
+    setGlissando(
+      setGlissando(
+        setTremolo(
+          setArpeggio(written(FIGURED), [first(0)], 'down'),
+          [first(1)],
+          2,
+        ),
+        first(2),
+        'straight',
+      ),
+      first(3),
+      'wavy',
+    ),
+    at(0, 1, 0),
+    3,
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, e, g, a] = headsOn(system, 'e0a4', lines)
+  // The two halves of the second measure are drawn as whole notes: each
+  // with the length of both.
+  const [left, right, whole] = headsOn(system, 'e0a2', lines)
+  assert.ok(c && e && g && a && left && right && whole)
+  const wave = system.find(({ text }) => /^(eaaa)+$/.test(text))
+  const arrow = system.find(({ text }) => text === 'eb7c')
+  assert.ok(wave && arrow)
+  assert.ok(wave.x < c.x && wave.x > c.x - 15)
+  assert.ok(arrow.x < c.x && arrow.y > c.y)
+  // The second note's stem goes down from the left of its head at 35, for
+  // three and a half spaces. The strokes are midway between the head's own
+  // space and the stem's tip.
+  const [strokes] = stacked(system, 'tremolo')
+  assert.ok(strokes)
+  assert.equal(strokes.text, 'e221')
+  assert.ok(Math.abs(strokes.x - e.x) <= 2)
+  assert.deepEqual([e.y, strokes.y], [35, 57.5])
+  const [straight, wavy] = stacked(system, 'glissando')
+  assert.ok(straight && wavy)
+  const [fromX = 0, fromY, toX = 0, toY] = straight.path
+  assert.ok(fromX > g.box.right && fromX < g.box.right + 8)
+  assert.ok(toX < a.box.left && toX > a.box.left - 8)
+  assert.deepEqual([fromY, toY], [g.y, a.y])
+  assert.match(wavy.text, /^(eaaf)+$/)
+  assert.ok(wavy.x > a.box.right && wavy.x < left.box.left)
+  assert.equal(wavy.y, a.y)
+  const between = stacked(system, 'alternating-tremolo')
+  assert.equal(between.length, 3)
+  for (const stroke of between) {
+    assert.ok(stroke.box.left >= left.box.right)
+    assert.ok(stroke.box.right <= right.box.left)
+  }
+})
+
+test('a guitar’s arpeggio sign is before the note and before its fret on the tablature', async () => {
+  const score = setArpeggio(
+    written([['E4/q G4/q B3/h']], { instrument: 'guitar' }),
+    [at(0, 0, 1)],
+    'up',
+  )
+  const [system = []] = await draw(showing(score, { showTab: true }))
+  const signs = system.filter(({ text }) => /^(eaa9)+$/.test(text))
+  assert.deepEqual(
+    signs.map((sign) => sign.in[0]),
+    ['stavenote', 'tabnote'],
+  )
+  const [, third] = marksIn(system, 'tabnote').filter(({ text }) =>
+    /^\d$/.test(text),
+  )
+  const [, onTab] = signs
+  assert.ok(third && onTab)
+  assert.equal(third.text, '3')
+  assert.ok(onTab.x < third.x && onTab.x > third.x - 20)
+})
+
+test('an arpeggio, a tremolo, and a glissando typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(FIGURED)
+  const first = (event: number) => at(0, 0, event)
+  const spread = await drawnAfterTyping(score, 0, 'arpeggio down')
+  assert.deepEqual(spread, await draw(setArpeggio(score, [first(0)], 'down')))
+  const struck = await drawnAfterTyping(score, 1, 'tremolo 2')
+  assert.equal(stacked(struck[0] ?? [], 'tremolo').length, 1)
+  assert.deepEqual(struck, await draw(setTremolo(score, [first(1)], 2)))
+  const between = await drawnAfterTyping(score, 4, 'between 3')
+  assert.equal(stacked(between[0] ?? [], 'alternating-tremolo').length, 3)
+  assert.deepEqual(between, await draw(setTremoloToNext(score, at(0, 1, 0), 3)))
+  const glided = await drawnAfterTyping(score, 2, 'glissando')
+  assert.equal(stacked(glided[0] ?? [], 'glissando').length, 1)
+  assert.deepEqual(
+    glided,
+    await draw(setGlissando(score, first(2), 'straight')),
+  )
+  // One that leads over the barline is drawn from its own measure.
+  const over = await drawnAfterTyping(score, 3, 'wavy glissando')
+  assert.equal(stacked(over[0] ?? [], 'glissando').length, 1)
+  assert.deepEqual(over, await draw(setGlissando(score, first(3), 'wavy')))
 })

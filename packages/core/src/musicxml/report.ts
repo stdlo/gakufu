@@ -88,7 +88,6 @@ export function createReporter(): Reporter {
 
 const ELEMENT_NAMES: Record<string, string> = {
   'accordion-registration': 'Accordion registrations',
-  arpeggiate: 'Arpeggio signs',
   bracket: 'Brackets',
   'breath-mark': 'Breath marks',
   caesura: 'Caesuras',
@@ -97,17 +96,14 @@ const ELEMENT_NAMES: Record<string, string> = {
   dashes: 'Dashed lines',
   falloff: 'Falls, scoops, and other slides off a note',
   'figured-bass': 'Figured bass',
-  glissando: 'Glissandos',
   'let-ring': 'Ties that let a note ring on',
   'non-arpeggiate': 'Non-arpeggio brackets',
   'other-dynamics': 'Text written as a dynamic',
   rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',
-  slide: 'Slides',
   spiccato: 'Spiccato marks',
   staccatissimo: 'Staccatissimo marks',
   symbol: 'Symbols of other kinds',
-  tremolo: 'Tremolos',
   'wavy-line': 'Wavy lines',
   words: 'Text directions',
 }

@@ -145,6 +145,9 @@ export type MeasureReader = {
   end: number
   // Where the last note that isn't in a chord with another started.
   lastStart: number
+  // Whether the last note that started a chord is one of the two notes of
+  // a tremolo between them, as the rest of its chord then is.
+  chordIsInTremolo: boolean
   changes: Change[]
   // In quarter notes a minute, with the note the page gives each in. One that
   // is not printed is only for how a program plays the file.

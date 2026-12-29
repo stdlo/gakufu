@@ -19,14 +19,17 @@ import {
   type Json,
 } from './fileValues.ts'
 import {
+  ARPEGGIOS,
   ARTICULATIONS,
   DYNAMICS,
   fingersOf,
+  GLISSANDOS,
   HAIRPINS,
   MOST_GRACE_NOTES,
   ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
+  TREMOLO_STROKES,
   type Event,
   type Instrument,
   type Note,
@@ -141,6 +144,28 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
       isOptional(value.line, 'boolean') &&
       (value.line !== true || value.kind === 'trill'),
     piece: 'first',
+  },
+  // A chord is spread where it is struck.
+  arpeggio: {
+    fits: (value, event) => hasNotes(event) && isOneOf(value, ARPEGGIOS),
+    piece: 'first',
+  },
+  // A note that is struck again and again is so for as long as it lasts.
+  tremolo: {
+    fits: (value, event) => hasNotes(event) && isOneOf(value, TREMOLO_STROKES),
+    piece: 'each',
+  },
+  // What leads to the next note leaves from where this one ends.
+  tremoloToNext: {
+    fits: (value, event) =>
+      hasNotes(event) &&
+      event.tremolo === undefined &&
+      isOneOf(value, TREMOLO_STROKES),
+    piece: 'last',
+  },
+  glissando: {
+    fits: (value, event) => hasNotes(event) && isOneOf(value, GLISSANDOS),
+    piece: 'last',
   },
   // A note is held where it ends.
   fermata: { fits: isFlag, piece: 'last', written: true, counted: 'fermata' },

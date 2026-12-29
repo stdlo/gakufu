@@ -1048,3 +1048,40 @@ test('the small notes before a note survive export and import, on a guitar with 
     )
   }
 })
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [
+      { step: 'D', alter: 0, octave: 4 },
+      { step: 'F', alter: 0, octave: 4 },
+    ],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ arpeggio: 'up' }),
+    quarter({ arpeggio: 'down', tremolo: 3 }),
+    quarter({ tremoloToNext: 2 }),
+    quarter({}),
+    quarter({ glissando: 'wavy' }),
+    quarter({ glissando: 'straight' }),
+    quarter({ tremolo: 1 }),
+    quarter({}),
+  ])
+  const xml = exportMusicXml(score)
+  const again = importMusicXml(xml, 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, score.parts)
+  // The two notes of the tremolo are written as MuseScore writes them: each
+  // with the length of both.
+  assert.equal(xml.match(/<type>half<\/type>/g)?.length, 4)
+  assert.equal(xml.match(/<tremolo type="stop">2<\/tremolo>/g)?.length, 1)
+})

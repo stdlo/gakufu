@@ -222,6 +222,35 @@ test('a note cut by the barline keeps its ornament on its first piece', () => {
   ])
 })
 
+test('a note cut by the barline is spread where it is struck, shaken in every piece, and left by its glissando where it ends', () => {
+  const at = { ...START, tick: 20160 }
+  const { score } = writeEvents(emptyScore(2), at, [
+    {
+      ...note('half'),
+      arpeggio: 'up',
+      tremolo: 2,
+      glissando: 'straight',
+    },
+    note('quarter'),
+  ])
+  const pieces = [0, 1].map((measure) =>
+    voiceAt(score, { ...START, measure })
+      .events.filter(({ notes }) => notes.length > 0)
+      .map(({ arpeggio, tremolo, glissando }) => [
+        arpeggio,
+        tremolo,
+        glissando,
+      ]),
+  )
+  assert.deepEqual(pieces, [
+    [['up', 2, undefined]],
+    [
+      [undefined, 2, 'straight'],
+      [undefined, undefined, undefined],
+    ],
+  ])
+})
+
 test('writing past the last measure adds a measure with the same time', () => {
   const at = { ...START, tick: 13440 }
   const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])

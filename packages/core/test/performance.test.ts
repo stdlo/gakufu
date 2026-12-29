@@ -1249,3 +1249,128 @@ test('an ornament is on the top note of a chord, lasts through a tie, and a note
   const short = melody(1, [ornamented('E', '64th', { kind: 'turn' })])
   assert.deepEqual(heard(performScore(short)), [[64, 0, 0.03125]])
 })
+
+function chordOf(steps: Step[], base: DurationBase): Event {
+  return {
+    duration: { base, dots: 0 },
+    notes: steps.map((step) => ({ step, alter: 0, octave: 4 })),
+  }
+}
+
+test('a spread chord’s notes come a fifteenth of a second apart, from the lowest, or under an arrow down from the highest, and end together', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E', 'G'], 'half'), arpeggio: 'up' },
+    { ...chordOf(['C', 'E', 'G'], 'half'), arpeggio: 'down' },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 1],
+    [64, 0.067, 0.933],
+    [67, 0.133, 0.867],
+    [67, 1, 1],
+    [64, 1.067, 0.933],
+    [60, 1.133, 0.867],
+  ])
+})
+
+test('the notes of a spread chord too short for that take half of its length between them', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E', 'G'], '16th'), arpeggio: 'up' },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.125],
+    [64, 0.03125, 0.09375],
+    [67, 0.0625, 0.0625],
+  ])
+})
+
+test('a tremolo strikes its note again and again, in notes a beam shorter for each stroke', () => {
+  const score = melody(1, [
+    { ...note('E', 'quarter'), tremolo: 1 },
+    { ...note('F', 'eighth'), tremolo: 1 },
+    { ...note('G', 'eighth'), tremolo: 2 },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.25],
+    [64, 0.25, 0.25],
+    [65, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [67, 0.75, 0.0625],
+    [67, 0.8125, 0.0625],
+    [67, 0.875, 0.0625],
+    [67, 0.9375, 0.0625],
+  ])
+})
+
+test('a tremolo on a tied note is struck through all of its length', () => {
+  const score = melody(1, [
+    { ...note('E', 'quarter', true), tremolo: 1 },
+    { ...note('E', 'quarter'), tremolo: 1 },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.25],
+    [64, 0.25, 0.25],
+    [64, 0.5, 0.25],
+    [64, 0.75, 0.25],
+  ])
+})
+
+test('a tremolo between two notes plays the two in turn through the time of both, and one with no second note of its length plays nothing', () => {
+  const between = melody(1, [
+    { ...note('C', 'quarter'), tremoloToNext: 2 },
+    note('E', 'quarter'),
+  ])
+  assert.deepEqual(heard(performScore(between)), [
+    [60, 0, 0.125],
+    [64, 0.125, 0.125],
+    [60, 0.25, 0.125],
+    [64, 0.375, 0.125],
+    [60, 0.5, 0.125],
+    [64, 0.625, 0.125],
+    [60, 0.75, 0.125],
+    [64, 0.875, 0.125],
+  ])
+  const loose = melody(1, [
+    { ...note('C', 'quarter'), tremoloToNext: 2 },
+    note('E', 'half'),
+  ])
+  assert.deepEqual(heard(performScore(loose)), [
+    [60, 0, 0.5],
+    [64, 0.5, 1],
+  ])
+})
+
+test('a glissando holds its note for two thirds of its length, then plays each half step on the way to the next note, up or down', () => {
+  const score = melody(1, [
+    { ...note('C', 'quarter'), glissando: 'straight' },
+    { ...note('E', 'quarter'), glissando: 'wavy' },
+    note('C', 'half'),
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 0.333],
+    [61, 0.333, 0.056],
+    [62, 0.389, 0.056],
+    [63, 0.444, 0.056],
+    [64, 0.5, 0.333],
+    [63, 0.833, 0.056],
+    [62, 0.889, 0.056],
+    [61, 0.944, 0.056],
+    [60, 1, 1],
+  ])
+})
+
+test('a glissando is from the top note of a chord, and to a rest it plays nothing', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E'], 'quarter'), glissando: 'straight' },
+    note('G', 'quarter'),
+    { ...note('C', 'quarter'), glissando: 'straight' },
+    { duration: { base: 'quarter', dots: 0 }, notes: [] },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 0.5],
+    [64, 0, 0.333],
+    [65, 0.333, 0.083],
+    [66, 0.417, 0.083],
+    [67, 0.5, 0.5],
+    [60, 1, 0.5],
+  ])
+})

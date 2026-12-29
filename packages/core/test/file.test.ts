@@ -17,6 +17,10 @@ import {
   setClef,
   setGraceNotes,
   setOrnament,
+  setTremoloToNext,
+  setTremolo,
+  setGlissando,
+  setArpeggio,
   setLyric,
   setMeasureMeta,
   setSound,
@@ -324,8 +328,10 @@ test('the small notes before a note are kept in a file, and a rest has none', ()
   assert.throws(() => scoreFromFile(scoreToFile(tooMany), 'id'), ScoreFileError)
 })
 
+const FIRST_EVENT = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+
 test('an ornament is kept in a file, and a rest or a wavy line with no trill has none', () => {
-  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const first = FIRST_EVENT
   const ornament = { kind: 'trill', alter: -1, line: true } as const
   const trilled = setOrnament(odeToJoy(), [first], ornament)
   const opened = scoreFromFile(scoreToFile(trilled), trilled.id)
@@ -339,6 +345,65 @@ test('an ornament is kept in a file, and a rest or a wavy line with no trill has
   assert.throws(() => scoreFromFile(overRest, 'id'), ScoreFileError)
   const turnWithLine = scoreToFile(trilled).replace('"trill"', '"turn"')
   assert.throws(() => scoreFromFile(turnWithLine, 'id'), ScoreFileError)
+})
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando are kept in a file, and a rest has none', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setGlissando(
+    setTremoloToNext(
+      setTremolo(setArpeggio(odeToJoy(), [at(0)], 'down'), [at(1)], 3),
+      at(2),
+      2,
+    ),
+    at(3),
+    'wavy',
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1, 2, 3].map((event) => {
+      const { arpeggio, tremolo, tremoloToNext, glissando } = eventAt(
+        opened,
+        at(event),
+      )
+      return { arpeggio, tremolo, tremoloToNext, glissando }
+    }),
+    [
+      {
+        arpeggio: 'down',
+        tremolo: undefined,
+        tremoloToNext: undefined,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: 3,
+        tremoloToNext: undefined,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: undefined,
+        tremoloToNext: 2,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: undefined,
+        tremoloToNext: undefined,
+        glissando: 'wavy',
+      },
+    ],
+  )
+  const onRest = scoreToFile(marked).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}],"arpeggio"',
+    '"notes":[],"arpeggio"',
+  )
+  assert.notEqual(onRest, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(onRest, 'id'), ScoreFileError)
+  const fourStrokes = scoreToFile(marked).replace('"tremolo":3', '"tremolo":4')
+  assert.notEqual(fourStrokes, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(fourStrokes, 'id'), ScoreFileError)
 })
 
 test('a clef that changes inside a measure is kept in a file', () => {

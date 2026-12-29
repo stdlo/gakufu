@@ -122,6 +122,11 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'The note beside is as the key and the measure’s accidentals have it, or as the sign over the ornament says.',
       'Typed: “trill”, “mordent”, “inverted mordent”, “turn”, “inverted turn”, and “wavy” after a trill.',
       'Typed “ornament b”, “ornament #”, or “ornament n”: the accidental over the sign.',
+      'An arpeggio: the chord’s notes a fifteenth of a second apart, from the lowest, or under an arrow down from the highest.',
+      'A tremolo: the note struck again and again, in notes a beam shorter for each stroke. Three on a quarter: 32nds.',
+      'A tremolo between two notes: the two in turn, each drawn with the length of both. One stroke: eighths.',
+      'A glissando: the top note held for two thirds, then every half step on the way to the next note.',
+      'Typed: “arpeggio”, “arpeggio down”, “tremolo 3”, “between 3”, “glissando”, and “wavy glissando”.',
     ],
   },
   words: {
