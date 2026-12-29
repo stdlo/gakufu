@@ -147,6 +147,7 @@
 [data-setting='theme'] .pictures > label {
   display: grid;
   place-items: center;
+  justify-content: stretch;
 }
 
 [data-setting='theme'] .pictures > label > :is(.name, .ground) {
