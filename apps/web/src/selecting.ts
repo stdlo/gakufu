@@ -13,14 +13,15 @@ import {
   withSelection,
   type Editor,
   type Mode,
+  type ModeName,
 } from './editor.ts'
+import { TEXT_BOXES } from './command.ts'
 import { measuresDetail } from './measures.ts'
 import { toNormal } from './modes.ts'
 import { countInWords } from './selection.ts'
 
 // Whether the status line says the editor is selecting: selecting is held
-// on, or more than one note, rest, or measure is selected, in the two modes
-// where a change is made to everything selected.
+// on, or more than one note, rest, or measure is selected.
 export function isSelecting(editor: Editor): boolean {
   const { mode, selection } = editor
   if (holdsSelecting(editor)) return true
@@ -28,7 +29,7 @@ export function isSelecting(editor: Editor): boolean {
   if (mode.name === 'measures') {
     return selection.anchor.measure !== selection.head.measure
   }
-  return mode.name === 'normal' && selected(editor).length > 1
+  return selected(editor).length > 1
 }
 
 // The mode with selecting no longer held on.
@@ -80,6 +81,18 @@ export function stepBack(editor: Editor): Editor {
 
 const CHANGES_NOTES = 'A length, a hold, a step up or down, Copy, or Delete'
 
+// What each mode does to every selected note: a letter in Notes and a finger
+// in Fingers are for one place.
+const CHANGES: Record<ModeName, string> = {
+  view: 'Copy',
+  normal: CHANGES_NOTES,
+  notes: 'A step up or down, a mark, or Copy',
+  fingers: 'A mark or Copy',
+  lyrics: 'A mark or Copy',
+  chords: 'A mark or Copy',
+  measures: CHANGES_NOTES,
+}
+
 // What the status line says while selecting: how much is selected, what is
 // done to all of it, and how selecting grows and ends, for the keys or for a
 // finger.
@@ -88,14 +101,18 @@ export function selectingInWords(
   by: 'keys' | 'touch',
 ): { count: string; does: string; ends: string } | undefined {
   if (!isSelecting(editor)) return undefined
-  const ends = holdsSelecting(editor) ? HELD_ENDS[by] : ENDS[by]
+  const { name } = editor.mode
+  // Escape leaves a text box, and does nothing while viewing.
+  const isLeftByMoving = name === 'view' || TEXT_BOXES.includes(name)
+  const plainEnds = isLeftByMoving ? MOVE_ENDS[by] : ENDS[by]
+  const ends = holdsSelecting(editor) ? HELD_ENDS[by] : plainEnds
   const does = (changes: string) => `${changes} applies to all of them.`
-  if (editor.mode.name === 'measures') {
+  if (name === 'measures') {
     const { first, last } = selectedSpan(editor)
     const measures = first === last ? 'measure' : 'measures'
     return {
       count: `${measures} ${measuresDetail(editor)}`,
-      does: does(CHANGES_NOTES),
+      does: does(CHANGES[name]),
       ends,
     }
   }
@@ -103,7 +120,9 @@ export function selectingInWords(
   const hasNotes = events.some(({ notes }) => notes.length > 0)
   return {
     count: countInWords(events),
-    does: does(hasNotes ? CHANGES_NOTES : 'Copy or Delete'),
+    does: does(
+      hasNotes || name !== 'normal' ? CHANGES[name] : 'Copy or Delete',
+    ),
     ends,
   }
 }
@@ -117,3 +136,5 @@ const ENDS = {
   keys: 'A plain move or Escape ends selecting.',
   touch: 'A tap on one note ends selecting.',
 }
+
+const MOVE_ENDS = { ...ENDS, keys: 'A plain move ends selecting.' }

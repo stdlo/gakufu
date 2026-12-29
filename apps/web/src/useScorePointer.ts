@@ -10,7 +10,13 @@ import { headAt, pressOn } from './chordNotes.ts'
 import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { linesOf } from './overlay.ts'
-import { restOn, select, selectMeasure, selectTowards } from './selection.ts'
+import {
+  restOn,
+  select,
+  selectMeasure,
+  selectMeasureTowards,
+  selectTowards,
+} from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
 
 // A place on the screen, as a mouse or pointer event gives it.
@@ -76,14 +82,20 @@ function refAt(hit: Hit, inVoice: number | undefined): EventRef | undefined {
   return { part, staff, measure, voice: found.voice, event: found.event }
 }
 
-// Selects from what is selected to what the pointer has been drawn to.
+// Selects from what is selected to what the pointer has been drawn to. While
+// selecting is held on, what is selected stays wherever the pointer goes.
 function extendTo(hit: Hit | undefined): void {
   const { selection, mode } = getEditor()
   const anchor = selection?.anchor
   // Whole measures are selected whatever voices they have.
   const voice = mode.name === 'measures' ? undefined : anchor?.voice
   const to = hit && anchor && refAt(hit, voice)
-  if (to) update((current) => select(current, to, true))
+  if (!to) return
+  update((current) =>
+    holdsSelecting(current)
+      ? selectTowards(current, to)
+      : select(current, to, true),
+  )
 }
 
 // The handlers for the element that holds the music, and the element that
@@ -171,12 +183,17 @@ export function useScorePointer(props: {
     )
   }
 
-  // Selects the whole measure of the note at a double click or tap.
+  // Selects the whole measure of the note at a double click or tap, or while
+  // selecting is held on, goes on to all of it.
   function pressTwice(event: React.MouseEvent) {
     const hit = hitAt(event)
     const ref = hit && refAt(hit, undefined)
     if (!ref || getEditor().mode.name === 'notes') return
-    update((current) => selectMeasure(select(current, ref)))
+    update((current) =>
+      holdsSelecting(current)
+        ? selectMeasureTowards(current, ref)
+        : selectMeasure(select(current, ref)),
+    )
   }
 
   // Whether a mouse is on the head of a note, and not only nearest to it.
@@ -200,13 +217,15 @@ export function useScorePointer(props: {
   }
 
   // What a drag of the mouse does: from a note's head in Normal, up or down
-  // moves the note, and anything else selects a run.
+  // moves the note, and anything else selects a run, as every drag does while
+  // selecting is held on.
   function dragFrom(event: React.MouseEvent): MouseDrag {
     const editor = getEditor()
     const head = editor.selection?.head
     const stepHeight =
       editor.mode.name === 'normal' &&
       !event.shiftKey &&
+      !holdsSelecting(editor) &&
       head &&
       isOnHead(event)
         ? stepHeightAt(head)
@@ -325,7 +344,8 @@ export function useScorePointer(props: {
   }
 
   // A finger drawn sideways selects from the note it came down on to the
-  // one it is over. Up and down, it scrolls the page.
+  // one it is over, or while selecting is held on, from what is selected. Up
+  // and down, it scrolls the page.
   function onContactMove(event: React.PointerEvent, from: Contact) {
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
@@ -337,7 +357,9 @@ export function useScorePointer(props: {
       const ref = start && refAt(start, undefined)
       if (!ref) return
       from.isSelecting = true
-      update((current) => select(current, ref))
+      update((current) =>
+        holdsSelecting(current) ? current : select(current, ref),
+      )
     }
     extendTo(hitAt(event))
   }

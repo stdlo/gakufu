@@ -60,7 +60,7 @@ export function toggleStaves(editor: Editor): Editor {
     return refuse(editor, 'This part has one staff.')
   }
   const staves = mode.staves === 'one' ? 'part' : 'one'
-  return { ...editor, mode: { name: 'measures', staves } }
+  return { ...editor, mode: { ...mode, staves } }
 }
 
 // Holds the chord of the last selected measure for one measure more, or says

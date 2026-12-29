@@ -121,6 +121,9 @@ function repitchSelected(
   )
   const [first] = refs
   if (!first) return editor
+  if (refs.every((ref) => eventAt(score, ref).notes.length === 0)) {
+    return refuse(editor, 'A rest has no pitch to change.')
+  }
   const moved = edit(score, refs)
   const notes = refs.flatMap((ref) => eventAt(moved, ref).notes)
   const past = pastRange(partAt(score, first.part), notes)

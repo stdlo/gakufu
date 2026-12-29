@@ -19,8 +19,8 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { commit, refuse } from './editor.ts'
-import { select } from './selection.ts'
+import { commit, holdsSelecting, refuse } from './editor.ts'
+import { goToMeasure, select } from './selection.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -72,7 +72,8 @@ function sayJumpNotice(): void {
 }
 
 // Selects the first note of the next measure that wants a look, going
-// round from the end to the start.
+// round from the end to the start. While selecting is held on, the selection
+// goes on to that measure.
 function goToProblem(direction: 1 | -1): void {
   const editor = getEditor()
   const problems = problemMeasures(editor.score)
@@ -86,7 +87,9 @@ function goToProblem(direction: 1 | -1): void {
     return
   }
   update((current) =>
-    select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
+    holdsSelecting(current)
+      ? goToMeasure(current, measure)
+      : select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
   )
 }
 

@@ -10,10 +10,11 @@ import { isStacking } from './modes.ts'
 import { selectingInWords } from './selecting.ts'
 
 export type Status = {
-  // The mode's word, or Select while selecting.
+  // The mode's word, or Select while selecting in Normal or Measures.
   word: string
   isSelecting: boolean
-  // What of the mode is on, after its word in the block: Stack, One note.
+  // What of the mode is on, after its word in the block: Stack, Select, or
+  // One note.
   part?: string
   // What of the state can differ while it holds, as a label.
   detail?: string
@@ -63,18 +64,29 @@ function modeDetail(editor: Editor): string | undefined {
 }
 
 export function statusOf(editor: Editor, by: By): Status {
+  const { name } = editor.mode
   const selecting = selectingInWords(editor, by)
-  if (selecting) {
+  // In Normal and Measures selecting is all there is to do with what is
+  // selected, so it stands in the mode's place. Any other mode's own keys
+  // still do their work, so there it is named as a part of the mode.
+  if (selecting && (name === 'normal' || name === 'measures')) {
     const { count, does, ends } = selecting
     return { word: 'Select', isSelecting: true, detail: count, does, ends }
   }
   const picked = pickedInWords(editor, by)
-  const parts = [isStacking(editor) ? 'Stack' : undefined, picked?.part]
+  const parts = [
+    isStacking(editor) ? 'Stack' : undefined,
+    selecting && 'Select',
+    picked?.part,
+  ]
+  const details = [selecting?.count, modeDetail(editor)]
   return {
-    word: MODE_WORD[editor.mode.name],
+    word: MODE_WORD[name],
     isSelecting: false,
-    detail: modeDetail(editor),
+    ...(selecting && { does: selecting.does, ends: selecting.ends }),
     ...picked,
+    detail:
+      picked?.detail ?? (details.filter(Boolean).join(' · ') || undefined),
     part: parts.filter(Boolean).join(' · ') || undefined,
   }
 }

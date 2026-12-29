@@ -1794,6 +1794,36 @@ test('a Shift-click shows the same selecting block as V does, and a click while 
   assert.deepEqual(errors, [])
 })
 
+test('while V holds selecting on, a drag up from a note, a double click, and a drag to the other staff keep what is selected and move no note', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const detail = page.locator('.status .mode-detail')
+  const { melody, leftHand } = await firstLine(page)
+  const [third, sixth, chord] = [melody[2], melody[5], leftHand.at(-1)]
+  assert.ok(third && sixth && chord)
+  await page.keyboard.press('v')
+  await page.mouse.move(third.x, third.y)
+  await page.mouse.down()
+  await page.mouse.move(third.x, third.y - 20, { steps: 4 })
+  await page.mouse.up()
+  assert.equal(await detail.textContent(), '3 notes')
+  assert.equal(
+    await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+    true,
+  )
+  // The sixth note is in the second measure, which is taken to its end.
+  await page.mouse.dblclick(sixth.x, sixth.y)
+  assert.equal(await detail.textContent(), '8 notes')
+  await page.mouse.move(sixth.x, sixth.y)
+  await page.mouse.down()
+  await page.mouse.move(chord.x, chord.y, { steps: 4 })
+  await page.mouse.up()
+  assert.notEqual(await detail.textContent(), '1 note')
+  assert.equal(await page.locator('.status .mode').textContent(), 'Select')
+  assert.deepEqual(errors, [])
+})
+
 test('Escape in a lyric box keeps the word, and a click on another note moves the box there', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

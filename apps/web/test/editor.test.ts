@@ -73,7 +73,9 @@ import {
   moveMeasure,
   moveStaff,
   select,
+  selectBothStaves,
   selectMeasure,
+  selectMeasureTowards,
   restOn,
   selectTowards,
   setVoice,
@@ -4519,6 +4521,91 @@ test('V holds selecting on, where L takes a note more and a length is given to a
   )
 })
 
+test('while V holds selecting on, no one note is picked, by a key, by Undo, or by “Add note”, and Delete takes the whole chord', () => {
+  const held = keyed(select(editingOde(), LEFT_HAND), 'v')
+  const refused = [
+    keyed(held, ';'),
+    keyed(held, ','),
+    // The picked note's step is undone with selecting held on.
+    keyed(pick(editingOde(), LEFT_HAND, 0), 'ArrowUp', 'v', 'u', ';'),
+  ]
+  for (const editor of refused) {
+    assert.equal(
+      editor.notice,
+      'Selecting takes whole chords: end it with Escape or “Select”, and ' +
+        'then pick one note.',
+    )
+    assert.equal(statusOf(editor, 'keys').detail, '1 note')
+    assert.equal(leftHand(remove(editor)), '')
+  }
+  assert.equal(pickedNote(stepThroughChord(held, 1)), undefined)
+  assert.equal(addAbove(held).selection?.picked, undefined)
+})
+
+test('while V holds selecting on, a press in another voice, a double press, and M keep what is selected, and a change of voice is refused', () => {
+  // A second voice under the first measure's four notes.
+  const second = { ...eventOf(0, 0), voice: 1 }
+  const place = { part: 0, staff: 0, measure: 0, voice: 1, tick: 0 }
+  const start = editingOde()
+  const { score } = writeEvents(start.score, place, [
+    {
+      duration: { base: 'whole', dots: 0 },
+      notes: [{ step: 'C', alter: 0, octave: 4 }],
+    },
+  ])
+  const from = select({ ...start, score }, eventOf(1, 3))
+  const five = keyed(from, 'v', 'h', 'h', 'h', 'h')
+  assert.equal(selected(five).length, 5)
+  const pressed = selectTowards(five, second)
+  assert.equal(selected(pressed).length, 8)
+  assert.deepEqual(pressed.selection?.anchor, eventOf(1, 3))
+  const voiced = setVoice(five, 1)
+  assert.equal(voiced.selection, five.selection)
+  assert.equal(
+    voiced.notice,
+    'Selecting goes along one voice: end it with Escape or “Select” first.',
+  )
+  assert.equal(selected(selectMeasureTowards(five, eventOf(0, 2))).length, 8)
+  const on = keyed(select(start, eventOf(0, 0)), 'v')
+  assert.equal(selected(selectMeasureTowards(on, eventOf(1, 1))).length, 8)
+
+  const measures = keyed(editingOde(), 'm', 'v', 'l', 'm', 'l')
+  assert.equal(measuresDetail(measures), '1 to 3 of 16 · both staves')
+  const staves = keyed(selectBothStaves(five), 'l')
+  assert.equal(staves.selection?.anchor.measure, 1)
+})
+
+test('several notes selected in Notes, Fingers, or View are named on the status line, and Escape ends that before the mode', () => {
+  const start = select(editingOde(), eventOf(0, 0))
+  const notes = keyed(start, 'n', '}')
+  assert.deepEqual(statusOf(notes, 'keys'), {
+    word: 'Notes',
+    isSelecting: false,
+    part: 'Select',
+    detail: '5 notes',
+    does: 'A step up or down, a mark, or Copy applies to all of them.',
+    ends: 'A plain move or Escape ends selecting.',
+  })
+  const one = keyed(notes, 'Escape')
+  assert.equal(one.mode.name, 'notes')
+  assert.equal(statusOf(one, 'keys').part, undefined)
+  assert.equal(keyed(one, 'Escape').mode.name, 'normal')
+  const fingers = statusOf(keyed(start, '#', '}'), 'keys')
+  assert.equal(fingers.part, 'Select')
+  assert.equal(fingers.detail, '5 notes · right hand, above')
+  const view = statusOf(keyed(start, 'z', 'Shift+ArrowRight'), 'keys')
+  assert.deepEqual(
+    [view.word, view.part, view.detail, view.does, view.ends],
+    [
+      'View',
+      'Select',
+      '2 notes',
+      'Copy applies to all of them.',
+      'A plain move ends selecting.',
+    ],
+  )
+})
+
 test('Escape or V ends selecting on the note its far end was on, and L then moves without selecting', () => {
   const three = keyed(select(editingOde(), eventOf(0, 0)), 'v', 'l', 'l')
   for (const key of ['Escape', 'v']) {
@@ -4603,6 +4690,64 @@ test('a longer length for one note is refused where it would take the note after
   // Over the rest that deleting the next note leaves, it fits.
   const cleared = select(remove(select(first, eventOf(0, 1))), eventOf(0, 0))
   assert.equal(written(keyed(cleared, '6').score, 0)[0], 'E4:half')
+})
+
+test('a length or a dot on the last note of a measure is refused where it would take a note after the barline, and goes over rests there', () => {
+  const start = keyed(blank(), 'n', 'c', 'd', 'e', 'f', 'g', 'Escape')
+  const last = select(start, eventOf(0, 3))
+  for (const key of ['6', '.']) {
+    const longer = keyed(last, key)
+    assert.equal(longer.score, last.score)
+    assert.equal(
+      longer.notice,
+      'That length doesn’t fit in measure 1: a note there would run into ' +
+        'the next note or the barline.',
+    )
+  }
+  const cleared = select(remove(select(start, eventOf(1, 0))), eventOf(0, 3))
+  const over = keyed(cleared, '6').score
+  assert.equal(written(over, 0)[3], 'F#5:quarter~')
+  assert.equal(written(over, 1)[0], 'F#5:quarter')
+})
+
+test('a move past an end, a voice that is not there, a rest’s pitch, and Undo with nothing done say why they change nothing', () => {
+  const first = select(editingOde(), eventOf(0, 0))
+  const end = keyed(first, '$', 'l', 'l', 'l', 'l')
+  const rest = keyed(first, 'Backspace', 'Shift+k')
+  assert.deepEqual(
+    [
+      keyed(first, 'h'),
+      end,
+      keyed(first, '['),
+      keyed(first, '$', ']'),
+      keyed(first, 'k'),
+      keyed(first, 'j', 'j'),
+      setVoice(first, 1),
+      rest,
+      keyed(first, 'u'),
+      keyed(first, 'Shift+u'),
+    ].map(({ notice }) => notice),
+    [
+      'Nothing comes before this.',
+      'Nothing comes after this.',
+      'This is the first measure.',
+      'This is the last measure.',
+      'There is no staff above this one.',
+      'There is no staff below this one.',
+      'Voice 2 has nothing here yet: it is written in Notes.',
+      'A rest has no pitch to change.',
+      'There is nothing to undo.',
+      'There is nothing to redo.',
+    ],
+  )
+})
+
+test('a shortcut that does its work in another mode is kept from the browser, and one of no command is left to it', () => {
+  const inView = at('view', 'piano')
+  const octave = press('k', { ctrl: true, shift: true })
+  assert.equal(isShortcutElsewhere(octave, inView), true)
+  assert.equal(isShortcutElsewhere(press('r', { ctrl: true }), inView), false)
+  assert.equal(isShortcutElsewhere(press('ArrowUp'), inView), false)
 })
 
 test('a length a note has already, a dot on several notes, and Shift with Up say why they change nothing', () => {

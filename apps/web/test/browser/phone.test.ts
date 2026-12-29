@@ -1879,6 +1879,19 @@ test('with “Select” on, a tap on a second note takes every note from the fir
   assert.deepEqual(errors, [])
 })
 
+test('with “Select” on, a finger drawn sideways goes on from what is selected, and two quick taps take the rest of the measure', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Select')
+  const third = await notehead(page, 2)
+  await page.touchscreen.tap(third.x, third.y)
+  await page.touchscreen.tap(third.x, third.y)
+  assert.equal(await selectedCount(page), 4)
+  await swipe(page, { from: await notehead(page, 3), to: third })
+  assert.equal(await selectedCount(page), 3)
+  assert.deepEqual(errors, [])
+})
+
 test('“One note” goes down a chord a note at a time, and the arrows under the score then move that note alone', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

@@ -12,8 +12,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
 - Guitar tablature is shown and hidden by `tab` on the typed line and from “This score”; `Shift+T` no longer does it, so that Shift with a letter always changes the music.
 - The status line says while a score is playing, and `Esc` stops it; a score opened from a link is named as one there until it is kept.
-- A longer length for one note is refused, with the reason, where it would take the place of the note after it, as it is for several notes; it still goes over rests.
-- A key or a press that changes nothing says why: a length the note has already, which no longer leaves a step for Undo, a dot with several notes selected, `Shift` with up or down, and `Enter` where no measure waits for a look.
+- A longer length for one note is refused, with the reason, where it would take the place of a note after it, in its measure or past the barline, as it is for several notes; it still goes over rests.
+- A key or a press that changes nothing says why: a length the note has already, which no longer leaves a step for Undo, a dot with several notes selected, `Shift` with up or down, a move past either end of the score, a voice that is not there, a step on a rest, Undo with nothing to undo, and `Enter` where no measure waits for a look.
 - In Notes the bar under the score has the octave buttons, for a mouse.
 - Stack is named on the status line as a part of Notes, `NOTES · STACK`, and ends when Notes is left.
 - With one note of a chord picked, `Shift` with a letter adds that letter nearest the picked note, so a note goes under the top of a chord. A note the chord has already says so.

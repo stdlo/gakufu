@@ -42,6 +42,10 @@ export function move(
   extend = false,
 ): Editor {
   const { score, selection, mode, cursor } = editor
+  const nothingThere =
+    direction === 'left'
+      ? 'Nothing comes before this.'
+      : 'Nothing comes after this.'
   if (mode.name === 'notes') {
     const at = eventAtCursor(score, cursor)
     if (direction === 'right') {
@@ -60,7 +64,7 @@ export function move(
         : { ...editor, cursor: { ...cursor, tick: end }, selection: undefined }
     }
     const before = at ? previousEvent(score, at) : lastEventOf(score, cursor)
-    if (!before) return editor
+    if (!before) return refuse(editor, nothingThere)
     return atCursor(editor, before)
   }
   if (!selection) return { ...editor, selection: single(firstEvent(score)) }
@@ -72,7 +76,7 @@ export function move(
       : isPrinted(score, ref)
   let head = step(score, selection.head)
   while (head && !isStop(head)) head = step(score, head)
-  if (!head) return editor
+  if (!head) return refuse(editor, nothingThere)
   const grows = extend || holdsSelecting(editor)
   return {
     ...editor,
@@ -126,6 +130,10 @@ function oneStaff({ name }: Mode): string {
 const ONE_STAFF_GROWS =
   'Selecting goes along one staff. In Measures, M takes both staves.'
 
+// What a change of voice is told then.
+const ONE_VOICE_GROWS =
+  'Selecting goes along one voice: end it with Escape or “Select” first.'
+
 // What the button is called that goes to Measures with both staves selected.
 export const BOTH_STAVES = 'Measures: both staves'
 
@@ -157,16 +165,18 @@ export function select(
   }
 }
 
-// Selects on from the anchor to what a pointer chose. On another staff of
-// the anchor's part, where `select` would leave the run for that one event,
-// the run goes as far along its own staff, and what is said offers the
-// measures on both.
+// Selects on from the anchor to what a pointer chose. In another voice of the
+// anchor's staff or on another staff of its part, where `select` would leave
+// the run for that one event, the run goes as far along its own voice. Of
+// another staff that is said, with an offer of the measures on both, and
+// another part is refused while selecting is held on.
 export function selectTowards(editor: Editor, ref: EventRef): Editor {
   const { mode, score, selection } = editor
   const anchor = selection?.anchor
-  const isOnEveryStaff = mode.name === 'measures' && mode.staves === 'part'
-  const isOtherStaff = anchor?.part === ref.part && anchor.staff !== ref.staff
-  if (!anchor || !isOtherStaff || isOnEveryStaff) {
+  if (anchor && anchor.part !== ref.part && holdsSelecting(editor)) {
+    return refuse(editor, 'Selecting stays in one part of the score.')
+  }
+  if (!anchor || anchor.part !== ref.part || extended(editor, ref)) {
     return select(editor, ref, true)
   }
   const { tick } = cursorAt(score, ref)
@@ -179,6 +189,11 @@ export function selectTowards(editor: Editor, ref: EventRef): Editor {
     tick,
   })
   const run = to?.voice === voice ? select(editor, to, true) : editor
+  if (staff === ref.staff) {
+    return run === editor
+      ? refuse(editor, 'The voice being selected has nothing there.')
+      : run
+  }
   return refuse(
     run,
     oneStaff(mode),
@@ -217,8 +232,17 @@ export function restOn(editor: Editor, ref: EventRef): Editor {
   )
 }
 
+// Selects on to a whole measure, by the end of it that is further from the
+// anchor.
+export function selectMeasureTowards(editor: Editor, ref: EventRef): Editor {
+  const anchor = editor.selection?.anchor
+  const last = voiceAt(editor.score, ref).events.length - 1
+  const isBefore = anchor !== undefined && ref.measure < anchor.measure
+  return selectTowards(editor, { ...ref, event: isBefore ? 0 : last })
+}
+
 // Takes the measures the selection is in on every staff of its part, in
-// Measures mode.
+// Measures mode, where selecting is still held on if it was.
 export function selectBothStaves(editor: Editor): Editor {
   const { selection } = editor
   if (!selection) return editor
@@ -231,17 +255,23 @@ export function selectBothStaves(editor: Editor): Editor {
   return {
     ...editor,
     selection: { anchor, head },
-    mode: { name: 'measures', staves: 'part' },
+    mode: {
+      name: 'measures',
+      staves: 'part',
+      ...(holdsSelecting(editor) && { selecting: true }),
+    },
   }
 }
 
 // Moves to a voice of the staff: its event at the cursor's place, or in
-// Notes mode the same place in a voice that has nothing there yet.
+// Notes mode the same place in a voice that has nothing there yet. While
+// selecting is held on it goes nowhere, since a selection is in one voice.
 export function setVoice(editor: Editor, voice: number): Editor {
   const { score, cursor, selection } = editor
   const isWriting = editor.mode.name === 'notes'
   const from = isWriting ? cursor : selection && cursorAt(score, selection.head)
   if (!from) return editor
+  if (holdsSelecting(editor)) return refuse(editor, ONE_VOICE_GROWS)
   const measure = staffMeasureAt(score, from)
   const starts = eventStarts(measure.voices[voice] ?? { events: [] })
   const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
@@ -253,7 +283,10 @@ export function setVoice(editor: Editor, voice: number): Editor {
   if (event === -1) {
     return isWriting
       ? { ...editor, cursor: { ...from, voice }, selection: undefined }
-      : editor
+      : refuse(
+          editor,
+          `Voice ${voice + 1} has nothing here yet: it is written in Notes.`,
+        )
   }
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
@@ -279,6 +312,15 @@ export function moveMeasure(
   return goToMeasure(editor, head.measure + by, extend)
 }
 
+// Why a measure is not gone to: it is past an end of the score, or the voice
+// that is selected has nothing in it.
+function noMeasure({ score }: Editor, measure: number): string {
+  if (measure < 0) return 'This is the first measure.'
+  return measure < score.measures.length
+    ? 'This voice has nothing in that measure.'
+    : 'This is the last measure.'
+}
+
 // Moves to the first event of a measure, on the staff and in the voice the
 // selection is in, and takes the selection on to it with `extend` or while
 // selecting is held on. Whole measures are gone to whatever voices they have.
@@ -293,7 +335,9 @@ export function goToMeasure(
     .map((voice) => ({ ...head, measure, voice, event: 0 }))
     .find((ref) => hasEvent(editor.score, ref))
   const grows = extend || holdsSelecting(editor)
-  return target ? select(editor, target, grows) : editor
+  return target
+    ? select(editor, target, grows)
+    : refuse(editor, noMeasure(editor, measure))
 }
 
 // Moves to the staff above or below, to what is on the same beat there.
@@ -311,7 +355,10 @@ export function moveStaff(editor: Editor, by: 1 | -1): Editor {
     (slot) => slot.part === head.part && slot.staff === head.staff,
   )
   const slot = staves[index + by]
-  if (!slot) return editor
+  if (!slot) {
+    const where = by === 1 ? 'below' : 'above'
+    return refuse(editor, `There is no staff ${where} this one.`)
+  }
   const there = { ...head, ...slot, voice: 0 }
   const { tick } = cursorAt(score, head)
   const event = eventStarts(voiceAt(score, there)).findLastIndex(

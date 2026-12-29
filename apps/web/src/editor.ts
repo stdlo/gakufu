@@ -427,9 +427,9 @@ export function refuse(editor: Editor, notice: string, offer?: string): Editor {
 }
 
 export function undo(editor: Editor): Editor {
-  const snapshot = editor.past.at(-1)
-  if (!snapshot) return editor
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
+  const snapshot = editor.past.at(-1)
+  if (!snapshot) return refuse(editor, 'There is nothing to undo.')
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -446,9 +446,9 @@ function restored(editor: Editor): Editor {
 }
 
 export function redo(editor: Editor): Editor {
-  const snapshot = editor.future.at(-1)
-  if (!snapshot) return editor
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
+  const snapshot = editor.future.at(-1)
+  if (!snapshot) return refuse(editor, 'There is nothing to redo.')
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
