@@ -54,6 +54,9 @@ const packages = new Set<string>()
 const asked: string[] = []
 // A file the server refuses for now, as a network that fails would.
 let refused: string | undefined
+// Whether a browser may keep what it is sent, as GitHub Pages lets it for
+// ten minutes.
+let isKept = true
 // A file the server begins to send and never ends, and each file whose
 // sending was left off by whoever asked for it.
 let unending: string | undefined
@@ -120,8 +123,7 @@ before(async () => {
         response
           .writeHead(200, {
             'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-            // GitHub Pages lets a browser keep every file for ten minutes.
-            'cache-control': 'max-age=600',
+            'cache-control': isKept ? 'max-age=600' : 'no-store',
           })
           .end(body),
       () => response.writeHead(404).end(),
@@ -930,6 +932,9 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('button', { name: 'This score' }).click()
+  // A changed recording has another name, so the browser has no copy of it
+  // to give in the server's place: neither may it keep one of these.
+  isKept = false
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   // One recording is no longer kept, as if the newer build had changed it.
   refused = await page.evaluate(async () => {
@@ -943,10 +948,6 @@ test('a newer build is taken though a recording that was kept can’t be brought
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
   })
-  // A changed recording has another name, so the browser has no copy of it
-  // to give in the server's place: neither has it one of this.
-  const session = await page.context().newCDPSession(page)
-  await session.send('Network.clearBrowserCache')
   asked.length = 0
   served = newer
   await page.evaluate(async () => {
@@ -956,6 +957,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.getByText('A newer Gakufu is ready.').waitFor()
   assert.ok(asked.includes(refused))
   refused = undefined
+  isKept = true
   served = dist
   await page.context().close()
 })
@@ -1068,92 +1070,104 @@ function unhurried(values: number[]): number {
 // the same music, so that a line of one costs what a line of the other
 // does: against a sparser score the denser one costs nearly twice as much
 // to draw, whatever its length.
-test('changing a pitch in a score of 1,000 measures takes no more than half again the work it takes in its first 12', async (t) => {
-  const short = await openToEdit(await pieceOf(12))
-  const long = await openToEdit(await pieceOf(1000))
-  const keys = ['ArrowUp', 'ArrowDown'] as const
-  const work = {
-    short: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
-    long: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
-  }
-  // The first changes run code the browser has not compiled yet.
-  for (let round = -2; round < 5; round += 1) {
-    for (const [name, opened] of [
-      ['short', short],
-      ['long', long],
-    ] as const) {
-      await opened.page.bringToFront()
-      for (const key of [...keys, ...keys]) {
-        const took = await workOf(opened, key)
-        if (round >= 0) work[name][key].push(took)
+test(
+  'changing a pitch in a score of 1,000 measures takes no more than half again the work it takes in its first 12',
+  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  async (t) => {
+    const short = await openToEdit(await pieceOf(12))
+    const long = await openToEdit(await pieceOf(1000))
+    const keys = ['ArrowUp', 'ArrowDown'] as const
+    const work = {
+      short: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
+      long: { ArrowUp: [] as number[], ArrowDown: [] as number[] },
+    }
+    // The first changes run code the browser has not compiled yet.
+    for (let round = -2; round < 5; round += 1) {
+      for (const [name, opened] of [
+        ['short', short],
+        ['long', long],
+      ] as const) {
+        await opened.page.bringToFront()
+        for (const key of [...keys, ...keys]) {
+          const took = await workOf(opened, key)
+          if (round >= 0) work[name][key].push(took)
+        }
       }
     }
-  }
-  // Each key is held against itself, so that one of them alone being slow
-  // in the long score is not lost among the other's times.
-  for (const key of keys) {
-    const shortWork = unhurried(work.short[key])
-    const longWork = unhurried(work.long[key])
-    const seen = `${key}: ${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`
-    t.diagnostic(seen)
-    assert.ok(longWork <= 1.5 * shortWork, seen)
-  }
-  await short.page.context().close()
-  await long.page.context().close()
-})
+    // Each key is held against itself, so that one of them alone being slow
+    // in the long score is not lost among the other's times.
+    for (const key of keys) {
+      const shortWork = unhurried(work.short[key])
+      const longWork = unhurried(work.long[key])
+      const seen = `${key}: ${longWork.toFixed(1)} ms against ${shortWork.toFixed(1)} ms`
+      t.diagnostic(seen)
+      assert.ok(longWork <= 1.5 * shortWork, seen)
+    }
+    await short.page.context().close()
+    await long.page.context().close()
+  },
+)
 
-test('changing a pitch draws one system again, and no other', async () => {
-  const { page } = await openToEdit(await pieceOf(1000))
-  // The note is in a middle measure of its line: one at an end of a line
-  // is also what its neighbour's ties and accidentals are drawn from. The
-  // piece starts with a pickup, and its next measure with a rest.
-  await page.keyboard.press(']')
-  await page.keyboard.press(']')
-  await settle(page)
-  const drawn = () =>
-    page.evaluate(() => {
-      const systems = [...document.querySelectorAll('.systems .system > svg')]
-      const before = systems.filter((svg) => svg.hasAttribute('data-seen'))
-      for (const svg of systems) svg.setAttribute('data-seen', '')
-      return { now: systems.length, anew: systems.length - before.length }
-    })
-  const { now } = await drawn()
-  assert.ok(now > 1, `${now} systems are drawn`)
-  await page.keyboard.press('ArrowUp')
-  await settle(page)
-  assert.deepEqual(await drawn(), { now, anew: 1 })
-  await page.context().close()
-})
+test(
+  'changing a pitch draws one system again, and no other',
+  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  async () => {
+    const { page } = await openToEdit(await pieceOf(1000))
+    // The note is in a middle measure of its line: one at an end of a line
+    // is also what its neighbour's ties and accidentals are drawn from. The
+    // piece starts with a pickup, and its next measure with a rest.
+    await page.keyboard.press(']')
+    await page.keyboard.press(']')
+    await settle(page)
+    const drawn = () =>
+      page.evaluate(() => {
+        const systems = [...document.querySelectorAll('.systems .system > svg')]
+        const before = systems.filter((svg) => svg.hasAttribute('data-seen'))
+        for (const svg of systems) svg.setAttribute('data-seen', '')
+        return { now: systems.length, anew: systems.length - before.length }
+      })
+    const { now } = await drawn()
+    assert.ok(now > 1, `${now} systems are drawn`)
+    await page.keyboard.press('ArrowUp')
+    await settle(page)
+    assert.deepEqual(await drawn(), { now, anew: 1 })
+    await page.context().close()
+  },
+)
 
 // The lines after the first screen are laid out while the page is idle.
 // With that held off, only what a key asks for is laid out.
-test('moving to a measure past the lines laid out so far lays out the lines up to it, and not the rest of 1,000 measures', async () => {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-  })
-  const page = await context.newPage()
-  await page.addInitScript(() => {
-    window.requestIdleCallback = () => 0
-  })
-  await page.goto(address)
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'score.gakufu',
-    mimeType: 'application/json',
-    buffer: Buffer.from(scoreToFile(await pieceOf(1000))),
-  })
-  await page.locator('.systems svg').first().waitFor()
-  await page.keyboard.press('e')
-  const lines = page.locator('.systems .system')
-  const atFirst = await lines.count()
-  assert.ok(atFirst < 20, `${atFirst} lines at first`)
-  for (let measure = 0; measure < 60; measure += 1) {
-    await page.keyboard.press(']')
-  }
-  const asked = await lines.count()
-  assert.ok(asked > atFirst, `${asked} lines after ${atFirst}`)
-  assert.ok(asked < 40, `${asked} lines`)
-  await context.close()
-})
+test(
+  'moving to a measure past the lines laid out so far lays out the lines up to it, and not the rest of 1,000 measures',
+  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    })
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      window.requestIdleCallback = () => 0
+    })
+    await page.goto(address)
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'score.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(await pieceOf(1000))),
+    })
+    await page.locator('.systems svg').first().waitFor()
+    await page.keyboard.press('e')
+    const lines = page.locator('.systems .system')
+    const atFirst = await lines.count()
+    assert.ok(atFirst < 20, `${atFirst} lines at first`)
+    for (let measure = 0; measure < 60; measure += 1) {
+      await page.keyboard.press(']')
+    }
+    const asked = await lines.count()
+    assert.ok(asked > atFirst, `${asked} lines after ${atFirst}`)
+    assert.ok(asked < 40, `${asked} lines`)
+    await context.close()
+  },
+)
 
 // One thing a browser's trace says happened: a task run on a thread, or a
 // thread's name.
@@ -1214,40 +1228,47 @@ async function longestTaskOpening(page: Page, title: RegExp): Promise<number> {
 // is held to twice the short one's, taken in turn with it on the same
 // machine, and to no number: laying the long score out whole in one task
 // took over ten times as long.
-test('opening a score of 1,000 measures for the first time holds the page no more than twice as long as opening its first 40', async (t) => {
-  const { page } = await openToEdit(await pieceOf(40))
-  const context = page.context()
-  await page.goBack()
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'score.gakufu',
-    mimeType: 'application/json',
-    buffer: Buffer.from(scoreToFile(await pieceOf(1000))),
-  })
-  await page.locator('.systems svg').first().waitFor()
-  await page.close()
-  // Each opening is the first in a page of its own. One opening of each
-  // score with no longer task shows that the app has none of its own.
-  const longest = { short: [] as number[], long: [] as number[] }
-  for (let opening = 0; opening < 3; opening += 1) {
-    for (const [name, title] of [
-      ['short', '40 measures'],
-      ['long', '1000 measures'],
-    ] as const) {
-      const fresh = await context.newPage()
-      longest[name].push(
-        await longestTaskOpening(fresh, new RegExp(`^${title}`)),
-      )
-      await fresh.close()
+test(
+  'opening a score of 1,000 measures for the first time holds the page no more than twice as long as opening its first 40',
+  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  async (t) => {
+    const { page } = await openToEdit(await pieceOf(40))
+    const context = page.context()
+    await page.goBack()
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'score.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(await pieceOf(1000))),
+    })
+    await page.locator('.systems svg').first().waitFor()
+    await page.close()
+    // Each opening is the first in a page of its own. One opening of each
+    // score with no longer task shows that the app has none of its own.
+    const longest = { short: [] as number[], long: [] as number[] }
+    for (let opening = 0; opening < 3; opening += 1) {
+      for (const [name, title] of [
+        ['short', '40 measures'],
+        ['long', '1000 measures'],
+      ] as const) {
+        const fresh = await context.newPage()
+        longest[name].push(
+          await longestTaskOpening(fresh, new RegExp(`^${title}`)),
+        )
+        await fresh.close()
+      }
     }
-  }
-  const [short, long] = [Math.min(...longest.short), Math.min(...longest.long)]
-  const seen =
-    `${longest.long.map(Math.round).join(', ')} ms against ` +
-    `${longest.short.map(Math.round).join(', ')} ms`
-  t.diagnostic(`longest tasks: ${seen}`)
-  assert.ok(long <= 2 * short, seen)
-  await context.close()
-})
+    const [short, long] = [
+      Math.min(...longest.short),
+      Math.min(...longest.long),
+    ]
+    const seen =
+      `${longest.long.map(Math.round).join(', ')} ms against ` +
+      `${longest.short.map(Math.round).join(', ')} ms`
+    t.diagnostic(`longest tasks: ${seen}`)
+    assert.ok(long <= 2 * short, seen)
+    await context.close()
+  },
+)
 
 // Resolves once the page's main thread has done next to nothing for about
 // a second: what it does when idle is done.
@@ -1276,34 +1297,38 @@ async function idleWorkDone({
 // from the screen wait for the page to be idle, so its undo is held to
 // twice the short one's: with every line planned again in the one task it
 // took over ten times as long.
-test('undoing a change to every measure of 1,000 holds the page no more than twice as long as undoing it in the first 40', async (t) => {
-  const short = await openToEdit(await pieceOf(40))
-  const long = await openToEdit(await pieceOf(1000))
-  const longest = { short: [] as number[], long: [] as number[] }
-  for (const [name, opened] of [
-    ['short', short],
-    ['long', long],
-  ] as const) {
-    const { page } = opened
-    await page.bringToFront()
-    await page.keyboard.press('Control+a')
-    // The first change and undo run code the browser has not compiled yet.
-    for (let round = -1; round < 3; round += 1) {
-      await page.keyboard.press('Shift+X')
-      await idleWorkDone(opened)
-      const took = await longestTask(page, async () => {
-        await page.keyboard.press('Control+z')
-        await settle(page)
-      })
-      if (round >= 0) longest[name].push(took)
-      await idleWorkDone(opened)
+test(
+  'undoing a change to every measure of 1,000 holds the page no more than twice as long as undoing it in the first 40',
+  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  async (t) => {
+    const short = await openToEdit(await pieceOf(40))
+    const long = await openToEdit(await pieceOf(1000))
+    const longest = { short: [] as number[], long: [] as number[] }
+    for (const [name, opened] of [
+      ['short', short],
+      ['long', long],
+    ] as const) {
+      const { page } = opened
+      await page.bringToFront()
+      await page.keyboard.press('Control+a')
+      // The first change and undo run code the browser has not compiled yet.
+      for (let round = -1; round < 3; round += 1) {
+        await page.keyboard.press('Shift+X')
+        await idleWorkDone(opened)
+        const took = await longestTask(page, async () => {
+          await page.keyboard.press('Control+z')
+          await settle(page)
+        })
+        if (round >= 0) longest[name].push(took)
+        await idleWorkDone(opened)
+      }
     }
-  }
-  const seen =
-    `${longest.long.map(Math.round).join(', ')} ms against ` +
-    `${longest.short.map(Math.round).join(', ')} ms`
-  t.diagnostic(`longest tasks: ${seen}`)
-  assert.ok(Math.min(...longest.long) <= 2 * Math.min(...longest.short), seen)
-  await short.page.context().close()
-  await long.page.context().close()
-})
+    const seen =
+      `${longest.long.map(Math.round).join(', ')} ms against ` +
+      `${longest.short.map(Math.round).join(', ')} ms`
+    t.diagnostic(`longest tasks: ${seen}`)
+    assert.ok(Math.min(...longest.long) <= 2 * Math.min(...longest.short), seen)
+    await short.page.context().close()
+    await long.page.context().close()
+  },
+)

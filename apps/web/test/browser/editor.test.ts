@@ -558,15 +558,11 @@ test('a row shown or hidden under the staves of a long score is drawn on the lin
       return { first: height(systems[0]), onScreen: height(onScreen) }
     })
   await page.getByRole('button', { name: 'This score' }).click()
-  for (const row of [
-    'Guitar tablature under the staff',
-    'Recorder fingerings under the notes',
-    'Note names under the notes',
-  ]) {
+  for (const row of ['Guitar tablature', 'Recorder fingerings', 'Note names']) {
     for (const turn of ['shown', 'hidden']) {
       const was = await heights()
       await holdIdle(page, true)
-      await page.getByLabel(row).click()
+      await page.getByLabel(row, { exact: true }).click()
       const atOnce = await heights()
       assert.notEqual(atOnce.onScreen, was.onScreen, `${row}, ${turn}`)
       assert.equal(atOnce.first, was.first, `${row}, ${turn}`)
@@ -3137,8 +3133,7 @@ test('an export from a menu whose score could not be read says so, and hands ove
   await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
   assert.equal(
     await row.getByRole('alert').innerText(),
-    'The browser could not read it from its storage. Reload the page, then ' +
-      'try again.',
+    'It couldn’t be read from storage. Reload the page.',
   )
   assert.equal(downloads.length, 0)
   assert.deepEqual(errors, [])
@@ -4146,8 +4141,7 @@ test('a score whose editor cannot be fetched is not opened, and the library says
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   assert.equal(
     await page.getByRole('alert').textContent(),
-    '“Ode to Joy” was not opened: the editor could not be fetched. Check ' +
-      'the network, or reload the page, then open it again.',
+    'The editor didn’t load. Check the network, then open “Ode to Joy”.',
   )
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -4191,16 +4185,8 @@ function storageWithout(store: string): void {
 }
 
 for (const [store, refusal] of [
-  [
-    'scores',
-    'The score was not opened: the browser could not read it from its ' +
-      'storage. Reload the page, then open it again.',
-  ],
-  [
-    'sources',
-    '“Ode to Joy” was not opened: the page could not make it ready. ' +
-      'Reload the page, then open it again.',
-  ],
+  ['scores', 'The score couldn’t be read from storage. Reload the page.'],
+  ['sources', '“Ode to Joy” didn’t open. Reload the page, then open it again.'],
 ] as const) {
   test(`a score that fails to open when “${store}” cannot be read is not opened, and the library says why`, async () => {
     const context = await browser.newContext()
@@ -4222,8 +4208,8 @@ test('a file opened when its reader cannot be fetched is refused in words', asyn
   })
   assert.equal(
     await page.getByRole('alert').textContent(),
-    'tune.mid could not be opened. What reads files could not be fetched. ' +
-      'Check the network, or reload the page, then open it again.',
+    'tune.mid could not be opened. What reads files didn’t load. Check the ' +
+      'network, then open it.',
   )
 })
 
