@@ -313,6 +313,12 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
     .flatMap((voice) => voice.events)
     .reduce((sum, event) => sum + event.notes.length, 0)
   assert.equal(heads, 173)
+  // The page it was read from is beside it, with a box for each measure.
+  await page.getByRole('img', { name: 'Original page 1' }).waitFor()
+  assert.equal(await page.locator('.source-page > div').count(), 30)
+  // Tinted are the four that don't add up: the pickup, the two halves of
+  // the measure a repeat sign divides, and the last.
+  assert.equal(await page.locator('.source-page > .unsure').count(), 4)
   // The notation's fonts are still asked of another host when a score
   // opens, and the score opens without them. The reader asks for nothing.
   assert.deepEqual(
