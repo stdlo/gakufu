@@ -221,8 +221,9 @@ export class ScoreView {
     const [first] = own
     const kept = first && this.narrowed.get(first)
     if (kept && sameInputs(kept.inputs, inputs)) return kept.measures
-    // One event alone may be as close as its words allow. Several need the
-    // ease that keeps the words of each apart.
+    // One event alone may be as close as its words allow. Several keep the
+    // ease, which the notes share by their lengths: it parts the words of
+    // long notes by more than the least gap.
     const fits = (measures: StaffMeasure[]) => {
       const isOne = measures.every(({ voices }) =>
         voices.every(({ events }) => events.length <= 1),

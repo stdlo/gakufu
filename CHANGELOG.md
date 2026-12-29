@@ -88,6 +88,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.
 - A clef that changes inside a measure is drawn small before the note or rest it changes at, with a staff space after it, and the notes after it stand where the new clef puts them, in every voice of the staff.
 - The button of the mode that is on is in that mode's own colour alone, the same as the mode's block on the status line.
 - What is said on the status line is a sentence in ordinary letters.
