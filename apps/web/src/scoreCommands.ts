@@ -350,6 +350,11 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.detachSource(),
   },
   {
+    in: 'any',
+    title: 'Share a link that holds the score',
+    act: (shell) => shell.shareLink(),
+  },
+  {
     id: 'saveCopy',
     in: 'any',
     title: 'Save a copy as a Gakufu file',

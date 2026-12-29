@@ -113,6 +113,30 @@ export async function saveScore(score: Score): Promise<void> {
   void askToKeep().catch(() => undefined)
 }
 
+// The library's own score that one from a link seems to be: the one with its
+// id, or else with its title.
+export async function findLike(score: Score): Promise<Stored | undefined> {
+  const kept = (await listScores()).filter(
+    ({ deleted }) => deleted === undefined,
+  )
+  return (
+    kept.find(({ id }) => id === score.id) ??
+    kept.find(({ title }) => title === score.title)
+  )
+}
+
+// Stores a score from a link, and resolves with the id it got. It has its own
+// unless a score here has that, a deleted one included, so that nothing of
+// the library is ever replaced.
+export async function keepScore(score: Score): Promise<string> {
+  const taken = await run('scores', 'readonly', (store) =>
+    store.getKey(score.id),
+  )
+  const id = taken === undefined ? score.id : newId()
+  await saveScore({ ...score, id })
+  return id
+}
+
 // Changes a stored record in one transaction, so nothing another tab saved
 // between the read and the write is lost. It resolves with whether a record
 // was changed: `change` gives none to leave it as it is. When `change`

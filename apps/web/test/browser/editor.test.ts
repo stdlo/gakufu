@@ -9,6 +9,7 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
+  scoreToLink,
   writeTake,
   type Score,
 } from '@gakufu/core'
@@ -1833,6 +1834,193 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   const kept = page.getByRole('link', { name: /^Kept/ })
   await kept.first().waitFor()
   assert.equal(await kept.count(), 2)
+  assert.deepEqual(errors, [])
+})
+
+// The link that “Share a link” copies, from the command list of the open score.
+async function copiedLink(page: Page): Promise<string> {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await runCommand(page, 'share a link')
+  await page.getByText(/^Link copied: [\d,]+ characters\./).waitFor()
+  return page.evaluate(() => navigator.clipboard.readText())
+}
+
+async function runCommand(page: Page, words: string): Promise<void> {
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type(words)
+  await page.keyboard.press('Enter')
+}
+
+// A browser that has never had Gakufu open, at a link.
+async function openLink(
+  link: string,
+): Promise<{ page: Page; errors: string[] }> {
+  const page = await (await browser.newContext()).newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(link)
+  return { page, errors }
+}
+
+function titles(page: Page): Promise<string[]> {
+  return page.locator('.rows .title').allTextContents()
+}
+
+test('a score shared as a link opens in a browser that never had Gakufu, and is in its library once it is kept', async () => {
+  const sender = await openApp()
+  await newRecorderScore(sender.page, 'Shared')
+  await sender.page.keyboard.press('n')
+  for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
+  const link = await copiedLink(sender.page)
+  const sent = await savedScore(sender.page, 'Shared')
+  assert.match(new URL(link).hash, /^#\/shared\/1\//)
+
+  const { page, errors } = await openLink(link)
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar
+    .getByText('“Shared” is from a link and is not saved here.')
+    .waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  assert.notEqual(await page.locator('.systems .vf-notehead').count(), 0)
+  await assert.rejects(savedScore(page, 'Shared'))
+
+  // It is not edited while nothing would keep the change.
+  await page.keyboard.press('e')
+  await page.getByText('Viewing only: keep the score').waitFor()
+  assert.equal(await page.locator('.editor').getAttribute('data-mode'), 'view')
+
+  await bar.getByRole('button', { name: 'Keep in my library' }).click()
+  await bar.waitFor({ state: 'detached' })
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(new URL(page.url()).hash, `#/score/${sent.id}`)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await bar.count(), 0)
+  assert.deepEqual(await savedScore(page, 'Shared'), sent)
+  await page.keyboard.press('e')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Shared/ }).waitFor()
+  assert.deepEqual(await titles(page), ['Shared'])
+  assert.deepEqual([...sender.errors, ...errors], [])
+})
+
+test('a link to a score the library already has offers a copy or the one that is there', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const link = await copiedLink(page)
+  await page.goto(link)
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar.getByText('Your library already has this score.').waitFor()
+  await bar.getByRole('button', { name: 'Open mine' }).click()
+  await bar.waitFor({ state: 'detached' })
+  assert.equal(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
+
+  await page.goto(link)
+  await bar.getByRole('button', { name: 'Keep as a copy' }).click()
+  await bar.waitFor({ state: 'detached' })
+  await page.locator('.systems svg').first().waitFor()
+  assert.notEqual(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page
+    .getByRole('link', { name: /Ode to Joy/ })
+    .first()
+    .waitFor()
+  assert.deepEqual((await titles(page)).toSorted(), [
+    'Ode to Joy',
+    'Ode to Joy',
+    'Study in A minor',
+  ])
+
+  // Another score of a title the library has.
+  await page.goto(
+    link.replace(
+      /#.*/,
+      scoreToLink({ ...guitarStudy(), id: 'another', title: 'Ode to Joy' }),
+    ),
+  )
+  await bar
+    .getByText('Your library already has a score of this title.')
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a link that was cut short says so in the library, which still works', async () => {
+  const start = server.resolvedUrls?.local[0] ?? ''
+  const { page, errors } = await openLink(
+    start + scoreToLink(odeToJoy()).slice(0, 200),
+  )
+  await page.getByRole('alert').getByText('The link is cut short').waitFor()
+  assert.equal(new URL(page.url()).hash, '#/')
+  await openSample(page, 'Ode to Joy')
+
+  // The same, pasted over the address of an open score.
+  await page.goto(start + scoreToLink(odeToJoy()).replace('/1/', '/2/'))
+  await page
+    .getByRole('alert')
+    .getByText('The link was made by a newer Gakufu')
+    .waitFor()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score too long for a link offers its file instead, in the library and in the editor', async () => {
+  // Notes with no pattern to them, which hardly compress.
+  let seed = 1
+  const random = (most: number) => {
+    seed = (seed * 48271) % 2147483647
+    return seed % most
+  }
+  const long = newScore({
+    id: 'long',
+    title: 'Long',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 400,
+  })
+  for (const measure of long.parts[0]?.staves[0]?.measures ?? []) {
+    measure.voices = [
+      {
+        events: Array.from({ length: 16 }, () => ({
+          duration: { base: '16th', dots: 0 },
+          notes: Array.from({ length: 4 }, (_, index) => ({
+            step:
+              (['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const)[random(7)] ?? 'C',
+            alter: 0,
+            octave: 2 + index,
+          })),
+        })),
+      },
+    ]
+  }
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Long.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(long)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  const refusal = page
+    .getByRole('alert')
+    .filter({ hasText: 'This score is too long for a link' })
+  const saved = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      refusal.getByRole('button', { name: 'Save a copy' }).click(),
+    ])
+    return download.suggestedFilename()
+  }
+  await runCommand(page, 'share a link')
+  assert.equal(await saved(), 'Long.gakufu')
+
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Long' }).click()
+  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  assert.equal(await saved(), 'Long.gakufu')
   assert.deepEqual(errors, [])
 })
 

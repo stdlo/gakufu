@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { odeToJoy, scoreToLink } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { build, type Plugin } from 'vite'
 
@@ -125,6 +126,29 @@ test('the built app opens again with no network', async () => {
   await page.context().setOffline(true)
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.context().close()
+})
+
+test('a link that holds a score opens with no network, and none of it is sent to the server', async () => {
+  const page = await openControlled()
+  const link = address + scoreToLink({ ...odeToJoy(), title: 'From afar' })
+  const requested: string[] = []
+  server.on('request', ({ url }) => requested.push(url ?? ''))
+  const online = await (await browser.newContext()).newPage()
+  await online.goto(link)
+  await online.getByText('“From afar” by Ludwig van Beethoven').waitFor()
+  assert.equal(requested[0], '/gakufu/')
+  assert.deepEqual(
+    requested.filter((url) => url.includes('shared')),
+    [],
+  )
+  await online.context().close()
+
+  await page.context().setOffline(true)
+  const offline = await page.context().newPage()
+  await offline.goto(link)
+  await offline.getByText('“From afar” by Ludwig van Beethoven').waitFor()
+  await offline.locator('.systems svg').first().waitFor()
   await page.context().close()
 })
 

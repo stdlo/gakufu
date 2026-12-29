@@ -6,6 +6,7 @@ import {
   isMidi,
   isMscx,
   isMscz,
+  LARGEST_SCORE_FILE,
   odeToJoy,
   readMscz,
   readMxl,
@@ -42,9 +43,8 @@ function open(id: string): void {
 }
 
 const MEGABYTE = 1024 * 1024
-// The largest files opened. A long score is well under a megabyte, and a
-// page's image in an .omr file somewhat over one at most.
-const MOST_SCORE_BYTES = 20 * MEGABYTE
+// The most of an .omr file that is opened. A page's image in one is somewhat
+// over a megabyte at most.
 const MOST_PAGES_BYTES = 500 * MEGABYTE
 
 async function readBytes(file: File, most: number): Promise<Uint8Array> {
@@ -88,7 +88,7 @@ function isProjectFile(file: File): boolean {
 // Saves the score in `file`, and with a project file the pages beside it.
 async function saveOpened(file: File, project: File | undefined) {
   const { score, report, musicXml } = readScore(
-    await readBytes(file, MOST_SCORE_BYTES),
+    await readBytes(file, LARGEST_SCORE_FILE),
   )
   const fallback = file.name.replace(/\.[^.]+$/, '')
   const titled = score.title.trim() ? score : { ...score, title: fallback }
@@ -116,6 +116,8 @@ async function saveOpened(file: File, project: File | undefined) {
 }
 
 export function Library(props: {
+  // Why the score in a link was not opened, when the library stands in for it.
+  linkProblem: string | undefined
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [scores, setScores] = useState<Stored[]>()
@@ -126,7 +128,9 @@ export function Library(props: {
   const [pasted, setPasted] = useState('')
   // Why something was not done, and the popover that was open then, if one
   // was: that is where it is said, as the page is under it.
-  const [problem, setProblem] = useState<{ why: string; popover?: string }>()
+  const [problem, setProblem] = useState<
+    { why: string; popover?: string } | undefined
+  >(props.linkProblem ? { why: props.linkProblem } : undefined)
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)

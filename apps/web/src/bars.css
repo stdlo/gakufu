@@ -350,6 +350,21 @@
   align-content: center;
 }
 
+/* A bar with more than one thing to press, which go under its words where
+   there is no room beside them. */
+.report.offers {
+  flex-wrap: wrap;
+}
+
+.report.offers p {
+  flex: 1 1 240px;
+}
+
+.report .choices {
+  display: flex;
+  gap: var(--space-8);
+}
+
 .report ul {
   margin: var(--space-4) 0 var(--space-12);
   padding-left: var(--space-24);

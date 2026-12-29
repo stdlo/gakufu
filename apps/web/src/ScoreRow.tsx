@@ -16,6 +16,7 @@ import {
 } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
+import { LinkError, shareLink } from './shareLink.ts'
 
 const GONE = 'It is no longer in the library.'
 
@@ -36,7 +37,12 @@ export function ScoreRow(props: {
 }) {
   const { stored, onChanged, onDeleted } = props
   const { id, score, title } = stored
-  const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
+  const [note, setNote] = useState<{
+    text: string
+    isProblem?: boolean
+    // The way to do it instead is a file.
+    offersFile?: boolean
+  }>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
 
@@ -49,6 +55,7 @@ export function ScoreRow(props: {
       setNote({
         text: error instanceof Error ? error.message : String(error),
         isProblem: true,
+        offersFile: error instanceof LinkError,
       })
     }
   }
@@ -65,6 +72,11 @@ export function ScoreRow(props: {
         .join(' '),
     })
     await onChanged()
+  }
+
+  async function share() {
+    const done = await shareLink(score)
+    if (done) setNote({ text: done })
   }
 
   // Puts back the score from before the change, unless it has been
@@ -93,6 +105,10 @@ export function ScoreRow(props: {
           }),
         )
       : []),
+    {
+      label: 'Share a link',
+      run: () => run(share),
+    },
     {
       label: 'Save a copy',
       run: () => run(() => saveCopy(score)),
@@ -168,6 +184,11 @@ export function ScoreRow(props: {
           {note.text}{' '}
           {change && !note.isProblem && (
             <button onClick={() => run(() => undoChange(change))}>Undo</button>
+          )}
+          {note.offersFile && (
+            <button onClick={() => run(() => saveCopy(score))}>
+              Save a copy
+            </button>
           )}
         </p>
       )}

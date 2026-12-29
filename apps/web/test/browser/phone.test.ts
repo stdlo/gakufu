@@ -342,6 +342,59 @@ test("every export in a score's menu saves its file within the tap, and the file
   assert.deepEqual(errors, [])
 })
 
+test('a link goes to the share sheet within the tap, and the one opened from it is kept and edited with taps', async () => {
+  const { page, errors } = await openApp()
+  // Stands in for a phone's share sheet, which first is closed without a
+  // choice and then sends what it was given.
+  await page.evaluate(() => {
+    let times = 0
+    navigator.canShare = () => true
+    navigator.share = async (data) => {
+      times += 1
+      if (times === 1) throw new DOMException('Closed', 'AbortError')
+      document.body.dataset.shared = JSON.stringify({
+        during: window.event?.type,
+        ...data,
+      })
+    }
+  })
+  for (let time = 0; time < 2; time += 1) {
+    assert.equal(await page.locator('.row-note').count(), 0)
+    await press(page, 'More for Ode to Joy')
+    await page.getByRole('menuitem', { name: 'Share a link' }).tap()
+  }
+  await page.getByText(/^Link shared: \d+ characters\./).waitFor()
+  const { during, title, url } = JSON.parse(
+    (await page.locator('body').getAttribute('data-shared')) ?? '',
+  )
+  assert.equal(during, 'click')
+  assert.equal(title, 'Ode to Joy')
+
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const phone = await context.newPage()
+  phone.on('pageerror', (error) => errors.push(error.message))
+  await phone.goto(url)
+  await phone
+    .getByText('“Ode to Joy” by Ludwig van Beethoven is from a link')
+    .waitFor()
+  assert.equal(
+    await phone.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  )
+  await press(phone, 'Keep in my library')
+  await phone
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  await press(phone, 'Edit')
+  await phone.getByRole('toolbar', { name: 'Editing' }).waitFor()
+  assert.equal((await savedScore(phone, 'Ode to Joy')).measures.length, 16)
+  assert.deepEqual(errors, [])
+})
+
 test('Escape closes a menu and the command list when nothing has the focus', async () => {
   const { page, errors } = await openApp()
   await press(page, 'More for Ode to Joy')

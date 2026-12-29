@@ -24,6 +24,7 @@ export type Shell = {
   detachSource: () => void
   exportMusicXml: () => void
   exportMidi: () => void
+  shareLink: () => void
   saveCopy: () => void
   closeScore: () => void
 }
