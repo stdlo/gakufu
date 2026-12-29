@@ -450,9 +450,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   const phone = await context.newPage()
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(url)
-  await phone
-    .getByText('This score is from a link and is not saved here.')
-    .waitFor()
+  await phone.getByText('From a link. Not saved here.').waitFor()
   assert.equal(
     await phone.evaluate(() => document.documentElement.scrollWidth),
     390,

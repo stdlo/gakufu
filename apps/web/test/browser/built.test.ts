@@ -158,7 +158,7 @@ test('a link that holds a score opens with no network, and none of it is sent to
   server.on('request', ({ url }) => requested.push(url ?? ''))
   const online = await (await browser.newContext()).newPage()
   await online.goto(link)
-  await online.getByText('This score is from a link').waitFor()
+  await online.getByText('From a link. Not saved here.').waitFor()
   assert.equal(requested[0], '/gakufu/')
   assert.deepEqual(
     requested.filter((url) => url.includes('shared')),
@@ -169,7 +169,7 @@ test('a link that holds a score opens with no network, and none of it is sent to
   await page.context().setOffline(true)
   const offline = await page.context().newPage()
   await offline.goto(link)
-  await offline.getByText('This score is from a link').waitFor()
+  await offline.getByText('From a link. Not saved here.').waitFor()
   await offline.locator('.systems svg').first().waitFor()
   await page.context().close()
 })

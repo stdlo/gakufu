@@ -1184,7 +1184,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
   await page.goto(server.resolvedUrls?.local[0] ?? '')
   await page
     .getByRole('status')
-    .getByText('The Treatise look could not be fetched.')
+    .getByText('The Treatise look didn’t load.')
     .waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
@@ -2905,7 +2905,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
 
   const { page, errors } = await openLink(link)
   const bar = page.getByRole('region', { name: 'From a link' })
-  await bar.getByText('This score is from a link').waitFor()
+  await bar.getByText('From a link. Not saved here.').waitFor()
   await page.locator('.systems svg').first().waitFor()
   assert.notEqual(await page.locator('.systems .vf-notehead').count(), 0)
   await assert.rejects(savedScore(page, 'Shared'))
@@ -3160,7 +3160,7 @@ test('the bar over a score from a link says nothing that the link says, and no l
   await bar.waitFor()
   assert.equal(
     await bar.locator('p').textContent(),
-    'This score is from a link and is not saved here.',
+    'From a link. Not saved here.',
   )
   assert.equal(
     await bar.evaluate((element) => {
