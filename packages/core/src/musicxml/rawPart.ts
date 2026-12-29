@@ -44,6 +44,7 @@ export type Marking = {
 } & (
   | { field: 'dynamic'; value: Dynamic }
   | { field: 'chordSymbol'; value: string }
+  | { field: 'words'; value: string; below: boolean }
 )
 
 // Where a pedal or a hairpin starts or stops, which the file places at a
@@ -55,8 +56,11 @@ export type HairpinMark = RunPlace & { number: string } & (
     | { type: 'stop' }
   )
 export type PedalMark = RunPlace & { type: 'start' | 'stop' }
-export type OctaveLineMark = RunPlace & { number: string } & (
-    | { type: 'start'; kind: OctaveLineKind }
+export type OctaveLineMark = RunPlace & { number: string } &
+  // A line the file wrote as a word, with its notes where they are
+  // printed and not where they sound.
+  (
+    | { type: 'start'; kind: OctaveLineKind; isWrittenUnder?: true }
     | { type: 'stop' }
   )
 

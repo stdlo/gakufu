@@ -303,6 +303,8 @@ function mergeMetas(
     const jump = said.find((one) => one.jump !== undefined)?.jump
     if (tempo !== undefined) meta.tempo = tempo
     if (tempoWords !== undefined) meta.tempoWords = tempoWords
+    const rehearsal = said.find((one) => one.rehearsal)?.rehearsal
+    if (rehearsal) meta.rehearsal = rehearsal
     if (jump) meta.jump = jump
     for (const sign of ['segno', 'coda', 'toCoda', 'fine'] as const) {
       if (said.some((one) => one[sign])) meta[sign] = true

@@ -26,6 +26,7 @@ import {
   setBreak,
   setLyric,
   setMeasureMeta,
+  setWords,
   setSound,
   toggleOctaveLine,
   toggleSlur,
@@ -440,6 +441,31 @@ test('a breath mark, a caesura, a staccatissimo, and an sfz are kept in a file, 
   )
   assert.notEqual(afterRest, scoreToFile(marked))
   assert.throws(() => scoreFromFile(afterRest, 'id'), ScoreFileError)
+})
+
+test('words at a note and a rehearsal mark are kept in a file, and words are under the staff only where there are words', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setMeasureMeta(
+    setWords(setWords(odeToJoy(), at(0), 'dolce', 'below'), at(1), 'pizz.'),
+    1,
+    { rehearsal: 'A' },
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1].map((event) => {
+      const { words, wordsBelow } = eventAt(opened, at(event))
+      return [words, wordsBelow]
+    }),
+    [
+      ['dolce', true],
+      ['pizz.', undefined],
+    ],
+  )
+  assert.equal(opened.measures[1]?.rehearsal, 'A')
+  const underNothing = scoreToFile(marked).replace('"words":"dolce",', '')
+  assert.notEqual(underNothing, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(underNothing, 'id'), ScoreFileError)
 })
 
 test('a clef that changes inside a measure is kept in a file', () => {

@@ -23,6 +23,20 @@ export function writeDirection(
   ])
 }
 
+// The side of the staff a text is on: the one its file gives it, in the words
+// of either version, or the one MuseScore gives its kind, which for a text
+// in the style of expression is expression's.
+export function sideOf(
+  mark: XmlElement | undefined,
+  name: string,
+): 'above' | 'below' {
+  const said = childText(mark, 'placement') ?? childText(mark, 'direction')
+  if (said === 'above' || said === 'up') return 'above'
+  if (said === 'below' || said === 'down') return 'below'
+  const kind = childText(mark, 'style') ?? name
+  return kind.toLowerCase() === 'expression' ? 'below' : 'above'
+}
+
 type Line = {
   // What the file says about the line, which stands at its start.
   body: XmlElement | undefined
@@ -122,7 +136,11 @@ export function writeLine(
     ...(isStart && words ? [element('words', {}, words)] : []),
     ...(hasLine ? [element('dashes', { type: ofType, number })] : []),
   ]
-  return marks.length > 0 ? [writeDirection(staff, ...marks)] : []
+  if (marks.length === 0) return []
+  const direction = writeDirection(staff, ...marks)
+  // The words of a hairpin are under the staff, as the hairpin would be.
+  const placement = sideOf(body, type === 'HairPin' ? 'Expression' : type)
+  return [words ? { ...direction, attributes: { placement } } : direction]
 }
 
 // The notes a metronome mark counts in, by their names in the music font.

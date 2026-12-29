@@ -24,6 +24,7 @@ import {
 import {
   isObject,
   isOneOf,
+  isLine,
   isOptional,
   isPitch,
   isText,
@@ -264,6 +265,8 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
       isWithin(value.recognized, 0, MOST.measures)) &&
     (tempoWords === undefined ||
       (typeof tempoWords === 'string' && areTempoWords(tempoWords))) &&
+    (value.rehearsal === undefined ||
+      isLine(value.rehearsal, LONGEST_TEXT.rehearsal)) &&
     isOptional(value.segno, 'boolean') &&
     isOptional(value.coda, 'boolean') &&
     isOptional(value.toCoda, 'boolean') &&

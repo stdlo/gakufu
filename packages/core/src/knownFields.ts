@@ -53,6 +53,7 @@ const MEASURE_META: Fields<MeasureMeta> = {
   repeatEnd: true,
   ending: true,
   tempoWords: true,
+  rehearsal: true,
   segno: true,
   coda: true,
   toCoda: true,

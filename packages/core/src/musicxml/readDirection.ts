@@ -1,7 +1,8 @@
 // Reads what stands between the notes of a measure: dynamics, hairpins,
-// the pedal, tempo, jumps, and chord symbols, and the text and lines the
-// model has no place for.
+// the pedal, tempo, jumps, chord symbols, rehearsal marks, and words, and the
+// lines the model has no place for.
 
+import { isLine, LONGEST_TEXT } from '../fileValues.ts'
 import {
   DYNAMICS,
   type Jump,
@@ -82,6 +83,67 @@ function jumpWords(words: string): Partial<MeasureMeta> | undefined {
 
 const HAIRPIN_WORDS = /^(cresc|dim|decresc)/i
 
+const OCTAVE_WORDS: Record<string, OctaveLineKind> = {
+  '8va': '8va',
+  '8vb': '8vb',
+  '15ma': '15ma',
+  '15mb': '15mb',
+}
+
+// Words that are a mark the model holds are read as that mark: a dynamic's
+// letters, the pedal's "Ped." and star, and an octave line's "8va" up to its
+// "loco". Any others are kept as the words they are, at their note.
+function readWords(
+  reader: MeasureReader,
+  direction: XmlElement,
+  words: string,
+  place: Place,
+): void {
+  const { reporter } = reader.part
+  const said = words.toLowerCase()
+  const dynamic = DYNAMICS.find((one) => one === words)
+  const octaveLine = OCTAVE_WORDS[said]
+  if (dynamic) {
+    reader.raw.markings.push({ ...place, field: 'dynamic', value: dynamic })
+  } else if (/^ped\.?$/.test(said)) {
+    takePedal(reader, 'start', place)
+  } else if (words === '*') {
+    takePedal(reader, 'stop', place)
+  } else if (octaveLine || said === 'loco') {
+    const line = { staff: place.staff, tick: reader.position, number: 'words' }
+    reader.raw.octaveLines.push(
+      octaveLine
+        ? { ...line, type: 'start', kind: octaveLine, isWrittenUnder: true }
+        : { ...line, type: 'stop' },
+    )
+  } else if (isLine(words, LONGEST_TEXT.words)) {
+    const below = direction.attributes['placement'] === 'below'
+    reader.raw.markings.push({ ...place, field: 'words', value: words, below })
+  } else {
+    reporter.dropped('Text of more than a line', reader.index)
+  }
+}
+
+function readRehearsal(
+  reader: MeasureReader,
+  mark: XmlElement,
+  place: Place,
+): void {
+  const { reporter } = reader.part
+  const text = mark.text.trim().replaceAll(/\s+/g, ' ')
+  if (!isLine(text, LONGEST_TEXT.rehearsal)) {
+    reporter.dropped('Rehearsal marks of more than a few letters', reader.index)
+    return
+  }
+  reader.raw.meta.rehearsal = text
+  if (place.tick > 0) {
+    reporter.changed(
+      'Rehearsal marks inside a measure, now at its start',
+      reader.index,
+    )
+  }
+}
+
 export function readDirection(
   reader: MeasureReader,
   direction: XmlElement,
@@ -95,12 +157,17 @@ export function readDirection(
   )
   const metronome = marks.find(({ name }) => name === 'metronome')
   const written = metronome && readMetronome(metronome)
-  const words = marks
-    .filter(({ name }) => name === 'words')
-    .map(({ text }) => text.trim())
-    .filter((text) => text !== '')
+  // The words of one type are one text, written in runs where its style
+  // changes, each with its own spaces.
+  const words = childrenNamed(direction, 'direction-type')
+    .map((type) =>
+      childrenNamed(type, 'words')
+        .map(({ text }) => text)
+        .join(''),
+    )
     .join(' ')
     .replaceAll(/\s+/g, ' ')
+    .trim()
   if (sound) readSound(reader, sound, place.tick, written)
   const hasSoundTempo = sound?.attributes['tempo'] !== undefined
   const said =
@@ -117,6 +184,9 @@ export function readDirection(
   if (isTempo) reader.tempoWords.push({ tick: place.tick, words })
   const dashes = marks.find(({ name }) => name === 'dashes')
   const isHairpin = HAIRPIN_WORDS.test(words) && !isJump
+  const isLined = isHairpin && dashes?.attributes['type'] === 'start'
+  // The words of one direction are one text, read once.
+  const firstWords = marks.find(({ name }) => name === 'words')
   for (const mark of marks) {
     if (mark.name === 'dynamics') {
       readDynamics(reader, mark, place)
@@ -140,14 +210,10 @@ export function readDirection(
     } else if (mark.name === 'dashes') {
       readDashes(reader, mark, place, isHairpin ? words : undefined)
     } else if (mark.name === 'words') {
-      if (isTempo || isJump) continue
-      if (isHairpin && dashes?.attributes['type'] === 'start') continue
-      reporter.dropped(
-        isHairpin
-          ? 'The words cresc. and dim. with no line to say how far they go'
-          : elementName(mark.name),
-        reader.index,
-      )
+      if (isTempo || isJump || isLined || mark !== firstWords) continue
+      if (words !== '') readWords(reader, direction, words, place)
+    } else if (mark.name === 'rehearsal') {
+      readRehearsal(reader, mark, place)
     } else if (mark.name === 'segno' || mark.name === 'coda') {
       if (!sound || !saysJump(sound)) {
         reader.signs.push({ tick: place.tick, name: mark.name })
@@ -213,21 +279,35 @@ export function readSound(
 // are read as the line. So is a line drawn without its hook, which resumes and
 // is discontinued.
 function readPedal(reader: MeasureReader, pedal: XmlElement, place: Place) {
-  const { reporter, instrument } = reader.part
   const type = pedal.attributes['type']
   if (type === 'continue') return
-  if (instrument !== 'piano') {
-    // One mark is counted once, where it starts.
-    if (type !== 'stop' && type !== 'discontinue') {
-      reporter.dropped('Pedal marks on a part that is no piano’s', reader.index)
-    }
-  } else if (type === 'stop' || type === 'discontinue') {
-    reader.raw.pedals.push({ ...place, type: 'stop' })
+  if (type === 'stop' || type === 'discontinue') {
+    takePedal(reader, 'stop', place)
   } else if (type === 'start' || type === 'change' || type === 'resume') {
     // One that starts while the pedal is down is a retake, as a `change` is.
-    reader.raw.pedals.push({ ...place, type: 'start' })
-  } else {
-    reporter.dropped('Pedal marks other than the sustain pedal’s', reader.index)
+    takePedal(reader, 'start', place)
+  } else if (reader.part.instrument === 'piano') {
+    reader.part.reporter.dropped(
+      'Pedal marks other than the sustain pedal’s',
+      reader.index,
+    )
+  }
+}
+
+// Only a piano's part has the pedal. One mark of another part is counted
+// once, where it starts.
+function takePedal(
+  reader: MeasureReader,
+  type: 'start' | 'stop',
+  place: Place,
+): void {
+  if (reader.part.instrument === 'piano') {
+    reader.raw.pedals.push({ ...place, type })
+  } else if (type === 'start') {
+    reader.part.reporter.dropped(
+      'Pedal marks on a part that is no piano’s',
+      reader.index,
+    )
   }
 }
 

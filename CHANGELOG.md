@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
 - The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.

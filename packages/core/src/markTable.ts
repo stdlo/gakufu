@@ -8,6 +8,7 @@
 
 import {
   isAlter,
+  isLine,
   isObject,
   isOneOf,
   isOptional,
@@ -102,6 +103,15 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
     piece: 'first',
     written: true,
     counted: 'chord symbol',
+  },
+  words: {
+    fits: (value) => isLine(value, LONGEST_TEXT.words),
+    piece: 'first',
+    written: true,
+  },
+  wordsBelow: {
+    fits: (value, event) => event.words !== undefined && value === true,
+    piece: 'first',
   },
   lyrics: {
     fits: (value) =>

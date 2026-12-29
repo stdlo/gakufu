@@ -99,12 +99,10 @@ const ELEMENT_NAMES: Record<string, string> = {
   'let-ring': 'Ties that let a note ring on',
   'non-arpeggiate': 'Non-arpeggio brackets',
   'other-dynamics': 'Text written as a dynamic',
-  rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',
   spiccato: 'Spiccato marks',
   symbol: 'Symbols of other kinds',
   'wavy-line': 'Wavy lines',
-  words: 'Text directions',
 }
 
 // What to call a MusicXML element the model has no place for. One not in

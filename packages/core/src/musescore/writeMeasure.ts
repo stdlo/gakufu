@@ -33,15 +33,16 @@ import {
 } from './values.ts'
 import { writeChord } from './writeChord.ts'
 import {
+  sideOf,
   writeDirection,
   writeJump,
   writeLine,
   writeTempo,
 } from './writeDirection.ts'
 
-// What stands between the notes and the model has no place for, by the
-// MusicXML name the report knows it under.
-const DROPPED: Record<string, string> = {
+// What stands between the notes and is handed on as a MusicXML element, for
+// its reader to keep or to report.
+const HANDED_ON: Record<string, string> = {
   Capo: 'capo',
   Expression: 'words',
   FiguredBass: 'figured-bass',
@@ -303,20 +304,28 @@ function writeBetweenNotes(writer: Writer, placed: Placed, end: number): void {
       break
     }
     case 'InstrumentChange':
+      // The instrument stays what it was, under the words that name the new
+      // one.
       writer.reporter.dropped('Changes of instrument', measure)
+      if (child(mark, 'text')) add(...handedOn(writer, mark, 'StaffText'))
+      break
+    case 'Capo':
+      // The notes keep their pitch, under the words that name the capo.
+      add(...handedOn(writer, mark))
+      if (child(mark, 'text')) add(...handedOn(writer, mark, 'StaffText'))
       break
     case 'Spanner': {
       const line = writeLine(staff.measures, staff.number, mark, point)
       if (line) add(...line)
       else if (child(mark, 'next')) {
-        add(...droppedMark(writer, mark, mark.attributes['type']))
+        add(...handedOn(writer, mark, mark.attributes['type']))
       }
       break
     }
     default:
       // The elements of a MuseScore file have a capital, and the settings of
       // each a small letter.
-      if (/^[A-Z]/.test(mark.name)) add(...droppedMark(writer, mark))
+      if (/^[A-Z]/.test(mark.name)) add(...handedOn(writer, mark))
   }
 }
 
@@ -324,17 +333,20 @@ function isHidden(mark: XmlElement): boolean {
   return childText(mark, 'visible') === '0'
 }
 
-// Words go on with their text, which may be a tempo's or a jump's.
-function droppedMark(
+// Words go on with their text, which may be a tempo's or a jump's, on the
+// side MuseScore draws them: expression under the staff, any other text
+// over it.
+function handedOn(
   { staff, reporter, measure }: Writer,
   mark: XmlElement,
   name = mark.name,
 ): XmlElement[] {
   if (READ_ELSEWHERE.includes(name)) return []
-  const known = DROPPED[name]
-  if (known === 'words') {
-    const words = plainText(child(mark, 'text')).trim()
-    return [writeDirection(staff.number, element('words', {}, words))]
+  const known = HANDED_ON[name]
+  if (known === 'words' || known === 'rehearsal') {
+    const text = plainText(child(mark, 'text')).trim()
+    const direction = writeDirection(staff.number, element(known, {}, text))
+    return [{ ...direction, attributes: { placement: sideOf(mark, name) } }]
   }
   if (known) return [writeDirection(staff.number, element(known))]
   reporter.dropped(`MuseScore “${name}” elements`, measure)

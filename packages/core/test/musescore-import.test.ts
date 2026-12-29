@@ -123,14 +123,12 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 10: Chord diagrams',
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
       'an empty lower staff',
-    'dropped 1 from measure 0: Rehearsal marks',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
     'changed 4 from measure 4: Values past a whole or a 64th, or with three dots, rewritten',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
-    'dropped 1 from measure 9: Text directions',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
@@ -386,5 +384,39 @@ test('a breath mark and a caesura are the note’s they stand after, and sfz and
       [undefined, undefined, 'caesura'],
     ],
   )
+  assert.deepEqual(lines(report), [])
+})
+
+test('staff text is words over its note, expression is words under it, and a rehearsal mark is its measure’s', () => {
+  const chord = `<Chord><durationType>quarter</durationType>
+    <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          <RehearsalMark><text>A</text></RehearsalMark>
+          <StaffText><text>pizz.</text></StaffText>
+          ${chord}
+          <Expression><text><i>dolce</i></text></Expression>
+          ${chord}
+          <StaffText><style>expression</style><text>legato</text></StaffText>
+          ${chord}
+          ${chord}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ words, wordsBelow }) => [words, wordsBelow]),
+    [
+      ['pizz.', undefined],
+      ['dolce', true],
+      ['legato', true],
+      [undefined, undefined],
+    ],
+  )
+  assert.equal(score.measures[0]?.rehearsal, 'A')
   assert.deepEqual(lines(report), [])
 })

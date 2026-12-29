@@ -1,6 +1,7 @@
 // A new score, and changes to its measures as a whole.
 
 import { produce } from 'immer'
+import { isLine, LONGEST_TEXT } from './fileValues.ts'
 import { hasWrittenMark } from './markTable.ts'
 import { withMarksOfGone } from './marksLeft.ts'
 import {
@@ -308,15 +309,21 @@ const FLAGS = [
 ] as const
 
 // Changes what the parts share about one measure: its tempo and tempo
-// words, repeat barlines, ending, or the signs and words of a jump. A
-// value given as undefined or false is removed; one not given stays.
+// words, rehearsal mark, repeat barlines, ending, or the signs and words of
+// a jump. A value given as undefined or false is removed; one not given
+// stays.
 export function setMeasureMeta(
   score: Score,
   measure: number,
   change: Partial<
     Pick<
       MeasureMeta,
-      (typeof FLAGS)[number] | 'tempo' | 'tempoWords' | 'ending' | 'jump'
+      | (typeof FLAGS)[number]
+      | 'tempo'
+      | 'tempoWords'
+      | 'rehearsal'
+      | 'ending'
+      | 'jump'
     >
   >,
 ): Score {
@@ -339,6 +346,16 @@ export function setMeasureMeta(
     }
     if (meta.tempoWords && !areTempoWords(meta.tempoWords)) {
       throw new RangeError('Tempo words are one line, and not empty')
+    }
+    if ('rehearsal' in change) {
+      if (change.rehearsal === undefined) delete meta.rehearsal
+      else if (isLine(change.rehearsal, LONGEST_TEXT.rehearsal)) {
+        meta.rehearsal = change.rehearsal
+      } else {
+        throw new RangeError(
+          'A rehearsal mark is a letter, a number, or a name',
+        )
+      }
     }
     if ('jump' in change) {
       if (change.jump === undefined) delete meta.jump

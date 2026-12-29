@@ -61,6 +61,9 @@ import { underNotes, type UnderNote } from './underNotes.ts'
 export type TextRows = {
   // A guitar's tuning and capo.
   setup: number
+  // Words at the notes, over the staff and under it.
+  wordsAbove: number
+  wordsBelow: number
   chordSymbols: number
   // The top of tempo marks and ending brackets.
   marks: number
@@ -207,8 +210,23 @@ function roomVoice(
   return softVoice(meta, notes)
 }
 
-// Adds the text over and under one voice: chord symbols, dynamics, and
-// lyrics.
+// Words at a note start at its left edge, upright over the staff and in
+// italics under it, as expression is printed.
+function wordsNote(event: Event, text: string, rows: TextRows): Note {
+  const note = new TextNote({ ...struct(event), text })
+    .setLine(
+      (event.wordsBelow ? rows.wordsBelow : rows.wordsAbove) + TEXT_LINE_OFFSET,
+    )
+    .setJustification(TextNote.Justification.LEFT)
+  if (event.wordsBelow) {
+    const { family, size, weight } = note.fontInfo
+    note.setFont(family, size, weight, 'italic')
+  }
+  return note
+}
+
+// Adds the text over and under one voice: chord symbols, words, dynamics,
+// and lyrics.
 function addText(
   engraved: EngravedStaff,
   measure: StaffMeasure,
@@ -226,6 +244,9 @@ function addText(
           .setLine(rows.chordSymbols + TEXT_LINE_OFFSET)
           .setJustification(TextNote.Justification.LEFT)
       : undefined,
+  )
+  const words = textVoice(meta, events, (event) =>
+    event.words === undefined ? undefined : wordsNote(event, event.words, rows),
   )
   const dynamics = textVoice(meta, events, (event) =>
     event.dynamic
@@ -270,7 +291,7 @@ function addText(
       }),
     )
   })
-  for (const text of [chordSymbols, dynamics, ...lyrics]) {
+  for (const text of [chordSymbols, words, dynamics, ...lyrics]) {
     if (text) engraved.textVoices.push(text)
   }
 }

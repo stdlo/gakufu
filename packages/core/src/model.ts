@@ -5,7 +5,8 @@
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
-// caesuras, and the dynamics past pp and ff.
+// caesuras, the dynamics past pp and ff, words at a note, and rehearsal
+// marks.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -176,6 +177,11 @@ export type Event = {
   articulations?: Articulation[]
   dynamic?: Dynamic
   chordSymbol?: string
+  // Words written at the note or rest that say how to play from there
+  // ("dolce", "pizz."): over the staff and upright, or under it and in
+  // italics, as expression is written. They change nothing that is played.
+  words?: string
+  wordsBelow?: boolean
   lyrics?: Lyric[]
   slurStart?: boolean
   slurEnd?: boolean
@@ -362,6 +368,9 @@ export type MeasureMeta = {
   // names a tempo ("Allegro"), with or without the number in `tempo`, or
   // one that changes it ("rit.", "accel.", "a tempo").
   tempoWords?: string
+  // A rehearsal mark over the measure's start: a letter, a number, or a
+  // short name that players find their place by.
+  rehearsal?: string
   // The signs a jump goes to, over the measure's start: the segno, and the
   // coda sign where the coda begins.
   segno?: boolean

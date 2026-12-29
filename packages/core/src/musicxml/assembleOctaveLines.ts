@@ -1,8 +1,13 @@
 // Makes the model's octave lines from the starts and stops a part's file has.
 
 import type { OctaveLine, OctaveLineKind, Staff, StaffTime } from '../model.ts'
-import { isEarlier, settledTime } from '../octaveLines.ts'
+import {
+  isEarlier,
+  OCTAVES_ABOVE_WRITTEN,
+  settledTime,
+} from '../octaveLines.ts'
 import { octaveLineOverNotes, octaveLinesApart } from '../settleOctaveLines.ts'
+import { eventStarts } from '../ticks.ts'
 import { inOrder, type RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 
@@ -11,6 +16,24 @@ import type { Reporter } from './report.ts'
 function pastNotesAt(staff: Staff, time: StaffTime): StaffTime {
   const { measure, tick } = settledTime(staff, time)
   return { measure, tick: tick + 1 }
+}
+
+// Moves the notes under a line to where they sound. A file that writes the
+// line as the word "8va" has them where they are printed.
+function soundUnder(staff: Staff, { kind, from, to }: OctaveLine): void {
+  const octaves = OCTAVES_ABOVE_WRITTEN[kind]
+  for (let at = from.measure; at <= to.measure; at += 1) {
+    for (const voice of staff.measures[at]?.voices ?? []) {
+      const starts = eventStarts(voice)
+      voice.events.forEach((event, index) => {
+        const time = { measure: at, tick: starts[index] ?? 0 }
+        if (isEarlier(time, from) || !isEarlier(time, to)) return
+        for (const pitch of [...event.notes, ...(event.grace?.pitches ?? [])]) {
+          pitch.octave += octaves
+        }
+      })
+    }
+  }
 }
 
 // The octave lines of each staff, each from the time the file starts it at
@@ -32,6 +55,7 @@ export function octaveLinesOf(
     from: StaffTime
     staff: number
     number: string
+    isWrittenUnder: boolean
   }[] = []
   const dropped = (measure: number, why: string) => {
     reporter.dropped(`Octave lines that ${why}`, measure)
@@ -52,7 +76,14 @@ export function octaveLinesOf(
       if (open.some((line) => line.staff === staff)) {
         dropped(time.measure, 'overlap another')
       } else {
-        open.push({ kind: mark.kind, from: time, staff, number })
+        const isWrittenUnder = mark.isWrittenUnder === true
+        open.push({
+          kind: mark.kind,
+          from: time,
+          staff,
+          number,
+          isWrittenUnder,
+        })
       }
       continue
     }
@@ -68,8 +99,12 @@ export function octaveLinesOf(
       continue
     }
     const line = octaveLineOverNotes(held, { kind, from, to })
-    if (line) lines[stopped.staff]?.push(line)
-    else dropped(from.measure, 'have no note under them')
+    if (!line) {
+      dropped(from.measure, 'have no note under them')
+      continue
+    }
+    if (stopped.isWrittenUnder) soundUnder(held, line)
+    lines[stopped.staff]?.push(line)
   }
   for (const { from } of open) dropped(from.measure, 'miss an end')
   return lines.map(octaveLinesApart)

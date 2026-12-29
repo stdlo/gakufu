@@ -74,11 +74,18 @@ export const LONGEST_TEXT = {
   composer: 1000,
   lyric: 1000,
   chordSymbol: 200,
+  words: 200,
+  rehearsal: 20,
   finding: 200,
 }
 
 export function isText(value: unknown, longest: number): value is string {
   return typeof value === 'string' && value.length <= longest
+}
+
+// Text that is written on one line and says something.
+export function isLine(value: unknown, longest: number): value is string {
+  return isText(value, longest) && value.trim() === value && /^.+$/.test(value)
 }
 
 export function isAlter(value: unknown): boolean {

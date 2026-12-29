@@ -30,6 +30,7 @@ import {
   toggleArticulation,
   toggleFermata,
   setMeasureMeta,
+  setWords,
   setPickup,
   toggleHairpin,
   toggleOctaveLine,
@@ -3002,4 +3003,53 @@ test('a breath mark, a caesura, a staccatissimo, and an sfz typed on a drawn sco
   )
   const struck = await drawnAfterTyping(score, 2, 'sfz')
   assert.deepEqual(struck, await draw(setDynamic(score, first(2), 'sfz')))
+})
+
+const WORDED = [['C5/q E5/q G5/q A4/q', 'C5/w']]
+
+test('words are over the staff at their note or under it, and a rehearsal mark is in a box over its barline and over the words', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setMeasureMeta(
+    setWords(
+      setWords(written(WORDED), first(0), 'dolce', 'below'),
+      first(2),
+      'pizz.',
+    ),
+    1,
+    { rehearsal: 'B' },
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, , g] = headsOn(system, 'e0a4', lines)
+  const [whole] = headsOn(system, 'e0a2', lines)
+  const under = system.find(({ text }) => text === 'dolce')
+  const over = system.find(({ text }) => text === 'pizz.')
+  const [letter] = stacked(system, 'rehearsal')
+  assert.ok(c && g && whole && under && over && letter)
+  assert.equal(letter.text, 'B')
+  const [top = NaN, , , , bottom = NaN] = lines
+  assert.ok(over.y < top && under.y > bottom)
+  assert.ok(Math.abs(over.x - g.box.left) < 8)
+  assert.ok(Math.abs(under.x - c.box.left) < 8)
+  assert.ok(letter.y < over.y)
+  assert.ok(letter.x > g.box.right && letter.x < whole.box.left)
+})
+
+test('words and a rehearsal mark typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(WORDED)
+  const first = (event: number) => at(0, 0, event)
+  const over = await drawnAfterTyping(score, 2, 'text pizz.')
+  assert.ok(over[0]?.some(({ text }) => text === 'pizz.'))
+  assert.deepEqual(over, await draw(setWords(score, first(2), 'pizz.')))
+  const under = await drawnAfterTyping(score, 0, 'expression dolce')
+  assert.deepEqual(
+    under,
+    await draw(setWords(score, first(0), 'dolce', 'below')),
+  )
+  const lettered = await drawnAfterTyping(score, 0, 'rehearsal A')
+  assert.equal(stacked(lettered[0] ?? [], 'rehearsal')[0]?.text, 'A')
+  assert.deepEqual(
+    lettered,
+    await draw(setMeasureMeta(score, 0, { rehearsal: 'A' })),
+  )
 })

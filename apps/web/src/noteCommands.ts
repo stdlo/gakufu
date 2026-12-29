@@ -33,6 +33,7 @@ import {
   trillLine,
 } from './ornamentChanges.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
+import { rehearsal, rehearsalAt, words, wordsAt } from './wordChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
@@ -347,6 +348,39 @@ export const NOTE_COMMANDS: Command[] = [
     answered: (editor) => tremoloTyped(editor, 'tremoloToNext'),
     unanswered: 'Remove the tremolo between the notes',
     edit: tremoloBetween,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Words over a note',
+    words: 'text staff technique pizz arco write',
+    typed: 'text',
+    ask: 'Words over this note. Empty removes them.',
+    answered: (editor) => wordsAt(editor, 'above'),
+    unanswered: 'Remove the words at this note',
+    edit: (editor: Editor, answer: string) => words(editor, answer, 'above'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Expression under a note',
+    words: 'text words italics dolce espressivo cresc',
+    typed: 'expression',
+    ask: 'Words under this note, in italics. Empty removes them.',
+    answered: (editor) => wordsAt(editor, 'below'),
+    unanswered: 'Remove the words at this note',
+    edit: (editor: Editor, answer: string) => words(editor, answer, 'below'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Rehearsal mark',
+    words: 'letter number section box place',
+    typed: 'rehearsal',
+    ask: 'Rehearsal mark: a letter, a number, or a name.',
+    answered: rehearsalAt,
+    unanswered: 'Remove the rehearsal mark here',
+    edit: rehearsal,
   },
   {
     kind: 'marks',

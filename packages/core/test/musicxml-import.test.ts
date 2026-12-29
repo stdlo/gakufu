@@ -1717,7 +1717,7 @@ describe('hairpins', () => {
     ])
   })
 
-  test('"cresc." with a dashed line is a hairpin as long as the line, and without one it is dropped and named', () => {
+  test('"cresc." with a dashed line is a hairpin as long as the line, and without one it is kept as words', () => {
     const imported = importMusicXml(
       document(
         'Recorder',
@@ -1736,9 +1736,146 @@ describe('hairpins', () => {
       'id',
     )
     assert.deepEqual(runsAt(imported.score), ['<. . .) .', '. . . .'])
+    assert.equal(wordsAt(imported.score)[1]?.[0], 'dim.')
     assert.deepEqual(reported(imported), [
       'changed 1 from measure 0: The words cresc. and dim. with a line, now hairpins',
-      'dropped 1 from measure 1: The words cresc. and dim. with no line to say how far they go',
+    ])
+  })
+})
+
+// The words at each event of a staff's first voice, measure by measure,
+// with a '_' before those under the staff.
+function wordsAt(score: Score, staff = 0): (string | undefined)[][] {
+  return score.measures.map((_, measure) =>
+    (
+      staffMeasureAt(score, { part: 0, staff, measure }).voices[0]?.events ?? []
+    ).map((event) => (event.wordsBelow ? `_${event.words}` : event.words)),
+  )
+}
+
+describe('words and rehearsal marks', () => {
+  test('words at a note are kept on their side, and the runs of one text are one text', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          direction('<words>dolce</words>').replace(
+            '<direction>',
+            '<direction placement="below">',
+          ) +
+          quarter('C') +
+          direction(
+            '<words>1</words><words>er</words><words> Couplet</words>',
+          ) +
+          quarter('D') +
+          quarter('E') +
+          quarter('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(wordsAt(imported.score), [
+      ['_dolce', '1er Couplet', undefined, undefined],
+    ])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('letters of a dynamic written as words are that dynamic', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + direction('<words>sfz</words>') + FOUR_NOTES,
+      ),
+      'id',
+    )
+    const [first] =
+      staffMeasureAt(imported.score, {
+        part: 0,
+        staff: 0,
+        measure: 0,
+      }).voices[0]?.events ?? []
+    assert.equal(first?.dynamic, 'sfz')
+    assert.equal(first?.words, undefined)
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('"Ped." and a star written as words are the pedal, down and up', () => {
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PIANO_ATTRIBUTES +
+          direction('<words>Ped.</words>', '<staff>1</staff>') +
+          quarter('C') +
+          quarter('D') +
+          direction('<words>*</words>', '<staff>1</staff>') +
+          quarter('E') +
+          quarter('F'),
+      ),
+      'id',
+    )
+    assert.deepEqual(runsAt(imported.score), ['P. .^ . .'])
+    assert.deepEqual(wordsAt(imported.score), [
+      [undefined, undefined, undefined, undefined],
+    ])
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('"8va" written as a word is an octave line up to "loco", and its notes sound an octave over where they are printed', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES +
+          quarter('C') +
+          direction('<words>8va</words>') +
+          quarter('D') +
+          quarter('E') +
+          direction('<words>loco</words>') +
+          quarter('F'),
+      ),
+      'id',
+    )
+    const part = imported.score.parts[0]
+    assert.deepEqual(part?.staves[0]?.octaveLines, [
+      {
+        kind: '8va',
+        from: { measure: 0, tick: 6720 },
+        to: { measure: 0, tick: 20160 },
+      },
+    ])
+    assert.deepEqual(
+      part?.staves[0]?.measures[0]?.voices[0]?.events.map(
+        (event) => event.notes[0]?.octave,
+      ),
+      [4, 5, 5, 4],
+    )
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('a rehearsal mark is kept at its measure', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + FOUR_NOTES,
+        direction('<rehearsal>B</rehearsal>') + FOUR_NOTES,
+      ),
+      'id',
+    )
+    assert.deepEqual(
+      imported.score.measures.map((meta) => meta.rehearsal),
+      [undefined, 'B'],
+    )
+    assert.deepEqual(reported(imported), [])
+  })
+
+  test('words where no note is are dropped and named', () => {
+    const imported = importMusicXml(
+      document(
+        'Recorder',
+        PLAIN_ATTRIBUTES + direction('<words>dolce</words>'),
+      ),
+      'id',
+    )
+    assert.deepEqual(reported(imported), [
+      'dropped 1 from measure 0: Words with no note of their own',
     ])
   })
 })
@@ -1849,7 +1986,7 @@ describe('tempo words', () => {
     }
   })
 
-  test('words that change the speed or go back to one are kept and played, and words about something else are dropped and named', () => {
+  test('words that change the speed or go back to one are kept and played, and words about something else are no tempo', () => {
     for (const said of [
       ...['rit.', 'accel.', 'a tempo', 'Rallentando'],
       ...['ritenuto', 'riten.', 'poco rit.', 'Tempo I', 'Tempo primo'],
@@ -1863,7 +2000,7 @@ describe('tempo words', () => {
     assert.deepEqual(tempoOf(direction(words('dolce'))), {
       tempo: undefined,
       tempoWords: undefined,
-      reported: ['dropped 1 from measure 0: Text directions'],
+      reported: [],
     })
   })
 })
@@ -1966,7 +2103,7 @@ describe('jumps', () => {
   test('a sound that says no to a D.C. is none', () => {
     assert.deepEqual(marksOf(words('dolce', 'dacapo="no"')), {
       marks: [[]],
-      reported: ['dropped 1 from measure 0: Text directions'],
+      reported: ['dropped 1 from measure 0: Words with no note of their own'],
     })
   })
 

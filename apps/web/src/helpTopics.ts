@@ -130,6 +130,8 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'A dynamic from ppp to fff: how hard every note from its note on is struck. fp: its note forte, then piano.',
       'sf, sfz, fz, and rfz: their note as hard as ff, or a step harder where the music is that loud; then as before.',
       'Typed “staccatissimo”, “breath”, or “caesura”: drawn, and not played, as no articulation is.',
+      'Typed “text” or “expression”: words over a note, or under it in italics. They change no sound.',
+      'Typed “rehearsal”: a letter or a name in a box over the measure, to find a place by.',
     ],
   },
   words: {

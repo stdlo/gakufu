@@ -129,6 +129,7 @@ export function writeVoice(
       ? [writeHarmony(event.chordSymbol, place.staff)]
       : []),
     ...dynamicMark(event, place),
+    ...wordsMark(event, place),
     ...runStarts(event, line, place),
     ...writeEvent(
       event,
@@ -183,6 +184,22 @@ function runStarts(
     starts.push(wedge(place, event.hairpinStart))
   }
   return starts
+}
+
+// Words under the staff are expression, which is printed in italics.
+function wordsMark(event: Event, place: VoicePlace): XmlElement[] {
+  if (event.words === undefined) return []
+  const placement = event.wordsBelow ? 'below' : 'above'
+  const style: Record<string, string> = event.wordsBelow
+    ? { 'font-style': 'italic' }
+    : {}
+  return [
+    element('direction', { placement }, [
+      element('direction-type', {}, [element('words', style, event.words)]),
+      element('voice', {}, place.number),
+      element('staff', {}, place.staff),
+    ]),
+  ]
 }
 
 function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {

@@ -6,6 +6,7 @@ import type { Draft } from 'immer'
 import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
 import { editEvents } from './edit.ts'
 import { lyricsWithin } from './file.ts'
+import { LONGEST_TEXT } from './fileValues.ts'
 import {
   eventAt,
   fingersOf,
@@ -299,6 +300,27 @@ export function setChordSymbol(
   return editEvents(score, [ref], (event) => {
     if (text.trim()) event.chordSymbol = text.trim()
     else delete event.chordSymbol
+  })
+}
+
+// Writes words at an event, over the staff or under it; empty text removes
+// them.
+export function setWords(
+  score: Score,
+  ref: EventRef,
+  text: string,
+  side: Side = 'above',
+): Score {
+  const words = text.trim().replaceAll(/\s+/g, ' ')
+  if (words.length > LONGEST_TEXT.words) {
+    throw new RangeError('Words at a note are one short line')
+  }
+  return editEvents(score, [ref], (event) => {
+    delete event.words
+    delete event.wordsBelow
+    if (words === '') return
+    event.words = words
+    if (side === 'below') event.wordsBelow = true
   })
 }
 

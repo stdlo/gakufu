@@ -57,6 +57,28 @@ const TRILL_ENDING = [
   }),
 ]
 
+// "poco cresc." stands during a dotted quarter, and goes to the note after
+// it. MuseScore counts its place in the MusicXML back from the measure's
+// end, which lands it on the second eighth.
+const POCO_CRESC = [
+  change('parts.0.staves.0.measures.3.voices.0.events.1.words', {
+    file: undefined,
+    musicXml: 'poco cresc.',
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.1.wordsBelow', {
+    file: undefined,
+    musicXml: true,
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.5.words', {
+    file: 'poco cresc.',
+    musicXml: undefined,
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.5.wordsBelow', {
+    file: true,
+    musicXml: undefined,
+  }),
+]
+
 // Where the two are not the same, and why, by a file's name, or by its
 // folder and name where only one folder's file differs. What the MuseScore
 // file gives is right in each but the last.
@@ -126,7 +148,17 @@ const KNOWN: Record<string, Difference[]> = {
     change('measures.5.fine', { file: true, musicXml: undefined }),
   ],
   'version-4/quilter-prelude': [
+    ...POCO_CRESC,
     change('measures.9.fine', { file: true, musicXml: undefined }),
+  ],
+  'version-3/quilter-prelude': POCO_CRESC,
+  // MuseScore ends each run of a text in several styles with a line break in
+  // the MusicXML, which reads as a space the text does not have.
+  'downloaded/puget-adieu-cousine': [
+    change('parts.0.staves.0.measures.32.voices.0.events.0.words', {
+      file: '1er Couplet Verse 1',
+      musicXml: '1 er Couplet Verse 1',
+    }),
   ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its

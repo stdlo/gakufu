@@ -5734,3 +5734,35 @@ test('a staccatissimo, a breath mark, and a caesura are typed by name, go when t
     'A breath mark or a caesura goes after a note.',
   )
 })
+
+test('words are typed over a note or under it, go with it when it is pasted and moved, and go with nothing typed', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const wordsOf = (editor: Editor, event: number) => {
+    const { words, wordsBelow } = eventAt(editor.score, eventOf(0, event))
+    return [words, wordsBelow]
+  }
+  const over = typedLine(first, 'text pizz.')
+  assert.deepEqual(wordsOf(over, 0), ['pizz.', undefined])
+  const under = typedLine(over, 'expression dolce')
+  assert.deepEqual(wordsOf(under, 0), ['dolce', true])
+  const pasted = paste(select(copy(under), eventOf(0, 1)))
+  assert.deepEqual(wordsOf(pasted, 1), ['dolce', true])
+  assert.deepEqual(wordsOf(keyed(pasted, 'Shift+K'), 1), ['dolce', true])
+  const gone = typedLine(under, 'expression')
+  assert.deepEqual(wordsOf(gone, 0), [undefined, undefined])
+  assert.equal(readLine('text', gone).says, 'No words are at this note.')
+})
+
+test('a rehearsal mark is typed over the selected measure, and goes with nothing typed', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const lettered = typedLine(first, 'rehearsal A')
+  assert.equal(lettered.score.measures[0]?.rehearsal, 'A')
+  const gone = typedLine(lettered, 'rehearsal')
+  assert.equal(gone.score.measures[0]?.rehearsal, undefined)
+  assert.equal(
+    readLine('rehearsal', gone).says,
+    'This measure has no rehearsal mark.',
+  )
+})

@@ -1114,3 +1114,33 @@ test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura
   assert.deepEqual(again.report.items, [])
   assert.deepEqual(again.score.parts, score.parts)
 })
+
+test('words over a note and under one, and a rehearsal mark, survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ words: 'pizz.' }),
+    quarter({ words: 'dolce', wordsBelow: true }),
+    quarter({}),
+    quarter({}),
+  ])
+  const marked = setMeasureMeta(score, 1, { rehearsal: 'B' })
+  const again = importMusicXml(exportMusicXml(marked), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, marked.parts)
+  assert.deepEqual(
+    again.score.measures.map(({ rehearsal }) => rehearsal),
+    [undefined, 'B'],
+  )
+})
