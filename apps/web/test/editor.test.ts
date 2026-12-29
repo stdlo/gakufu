@@ -891,7 +891,6 @@ test('the key hints are made from the same commands as the keys', () => {
     'E edits',
     'R reads',
     'M selects the measure',
-    '? every key',
     'H L go from note to note',
     '^ $ first and last measure',
     'J K change staff',
@@ -2990,8 +2989,7 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
       ({ command }) => command.in === 'fingers',
     )
   assert.deepEqual(ownKeys('recorder'), [])
-  assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 2), [
-    '? every key',
+  assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 1), [
     ': a typed line',
   ])
   assert.deepEqual(

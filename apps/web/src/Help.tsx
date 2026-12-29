@@ -190,14 +190,14 @@ function Entry(props: { topic: Topic; isOpen: boolean }) {
 // What Help holds. Where everything is: what each mode is for, and each kind
 // of thing with its key, its button, and its typed word side by side. All of
 // it is read from the table of commands, so it says what the keys and the
-// bars do. `run` is what runs a command where a score is open. `asked` is the
-// entry a panel's “?” asked for, open and in sight.
+// bars do. `run` is what runs a command where a score is open. `about` is the
+// entry of what is on the screen, open and in sight.
 export function HelpEntries(props: HelpEntriesProps) {
-  const { run, text, asked } = props
+  const { run, text, about } = props
   const { arrows } = useSettings()
   useEffect(() => {
-    if (asked) document.getElementById(`help-${asked}`)?.scrollIntoView()
-  }, [asked])
+    if (about) document.getElementById(`help-${about}`)?.scrollIntoView()
+  }, [about])
   const found = linesFound(text)
   const topics = topicsFound(text)
   // A finger that is drawn up or down a note scrolls the page.
@@ -251,7 +251,7 @@ export function HelpEntries(props: HelpEntriesProps) {
               // Normal is gone back to, a step at a time.
               const key = mode === 'normal' ? commandById('back') : way
               return (
-                <li key={mode}>
+                <li key={mode} id={`help-${mode}`}>
                   <span>
                     <strong>{MODE_WORD[mode]}</strong> {use}
                   </span>
@@ -326,7 +326,7 @@ export function HelpEntries(props: HelpEntriesProps) {
           ))}
           <h3>How things work</h3>
           {TOPIC_NAMES.map((topic) => (
-            <Entry key={topic} topic={topic} isOpen={topic === asked} />
+            <Entry key={topic} topic={topic} isOpen={topic === about} />
           ))}
         </>
       )}

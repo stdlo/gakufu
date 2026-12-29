@@ -36,7 +36,6 @@ export const MODE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Every key of this mode',
     key: '?',
-    hint: 'every key',
     act: (shell) => shell.openKeys(),
   },
   {

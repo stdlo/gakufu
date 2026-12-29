@@ -4,6 +4,11 @@
 import type { Topic } from './helpTopics.ts'
 
 export const TOPIC_LINES: Record<Topic, string[]> = {
+  library: [
+    'Every score you have, the last one changed first. A press on one opens it.',
+    '“New score” starts one. “Open a file”, “Import PDF”, and “Paste a tab” make one of what you have.',
+    'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
+  ],
   keeping: [
     'With no place, scores are kept in this browser alone, and a browser may delete them.',
     'Safari does after seven days of use without Gakufu, unless Gakufu is on the Home Screen.',

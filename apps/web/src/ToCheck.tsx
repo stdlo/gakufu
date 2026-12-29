@@ -8,7 +8,6 @@ import {
 } from './checking.ts'
 import type { KeptReport } from './db.ts'
 import { VIEW_ONLY, type Editor } from './editor.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { useInSight } from './inSight.ts'
 import { ImportedItems } from './ImportedItems.tsx'
 import { commandById } from './lookup.ts'
@@ -77,10 +76,13 @@ export function ToCheckPanel(props: {
   useEffect(turnToScore, [])
 
   return (
-    <aside className="side check-list" aria-label="To check">
+    <aside
+      className="side check-list"
+      aria-label="To check"
+      data-help="checking"
+    >
       <header>
         <h2>To check</h2>
-        <HelpAt topic="checking" />
         {source && (
           <button
             className="original"

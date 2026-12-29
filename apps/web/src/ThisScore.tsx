@@ -1,6 +1,11 @@
 import { partAt } from '@gakufu/core'
 import { useState } from 'react'
-import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
+import {
+  Asked,
+  closingFirst,
+  CommandGroup,
+  commandsAt,
+} from './CommandMenu.tsx'
 import { Icon } from './icons.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'

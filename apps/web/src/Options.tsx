@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
-import { HelpAt } from './HelpAt.tsx'
 import { KeptAt, Place } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
@@ -319,7 +318,6 @@ function Choices() {
               <span>{label}</span>
             </label>
           ))}
-          <HelpAt topic="keys" />
         </div>
       </fieldset>
       <KeptAt />

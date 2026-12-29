@@ -371,11 +371,6 @@
   margin: 0;
 }
 
-/* It stands beside the heading. */
-.check-list .help-at {
-  margin-right: auto;
-}
-
 /* The way from the score to the original pages and back, where they take
    turns: phone.css shows it. */
 .check-list .original {

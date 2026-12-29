@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
+import type { Topic } from './helpTopics.ts'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -203,13 +204,13 @@ export function CommandMenu(props: {
   place: Place
   title: string
   run: Run
-  // The “?” of what the menu leaves to Help.
-  help?: ReactNode
+  // The entry of Help about it.
+  about?: Topic
 }) {
   const { place, run } = props
   const kinds = [...Map.groupBy(commandsAt(place), ({ kind }) => kind)]
   return (
-    <Popover id={menuId(place)} title={props.title} help={props.help}>
+    <Popover id={menuId(place)} title={props.title} about={props.about}>
       {kinds.map(([kind, commands]) => (
         <CommandGroup
           key={kind}

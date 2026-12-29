@@ -760,60 +760,49 @@ test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a 
   }
 })
 
-test('a “?” in a panel opens Help over it, and the panel is there with what was typed when Help closes', async () => {
+test('Help opens at what is on the screen: the library, a form open over it, a mode, a panel', async () => {
   const { page, errors } = await openApp()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const button = page.getByRole('button', { name: 'Help', exact: true })
+  const openAt = async (entry: string, open = () => button.click()) => {
+    await open()
+    // Whole in what Help shows, and unfolded where it folds.
+    await page.waitForFunction((at) => {
+      const shown = document.querySelector(at)
+      const body = shown?.closest('.popover-body')
+      if (!shown || !body) return false
+      const [outer, inner] = [body, shown].map((element) =>
+        element.getBoundingClientRect(),
+      )
+      return (
+        outer !== undefined &&
+        inner !== undefined &&
+        inner.top >= outer.top &&
+        inner.bottom <= outer.bottom &&
+        (!(shown instanceof HTMLDetailsElement) || shown.open)
+      )
+    }, entry)
+    await page.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
+  }
+  await openAt('#help-library')
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const tab = page.getByLabel('Tab or chord sheet')
   await tab.fill('Am  C  G')
-  await page.getByRole('button', { name: 'Help: Pasting a tab' }).click()
-  const help = page.getByRole('dialog', { name: 'Help' })
-  await help.getByText('A tab is a line of dashes').waitFor()
-  await page.keyboard.press('Escape')
-  await help.waitFor({ state: 'hidden' })
-  assert.equal(await tab.isVisible(), true)
+  await openAt('#help-tab')
+  // What was typed is there when the form is opened again.
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
   assert.equal(await tab.inputValue(), 'Am  C  G')
   await page.keyboard.press('Escape')
-  await tab.waitFor({ state: 'hidden' })
-  assert.deepEqual(errors, [])
-})
 
-test('while Help is open, only the button that opened it looks pressed', async () => {
-  const { page, errors } = await openApp()
-  const help = page.getByRole('dialog', { name: 'Help' })
-  const lookPressed = () =>
-    page
-      .locator('button[popovertarget=help][aria-expanded=true]')
-      .evaluateAll((buttons) =>
-        buttons.map(
-          (button) => button.getAttribute('aria-label') ?? button.textContent,
-        ),
-      )
-  const files = page.getByRole('button', { name: 'Help: Files that open' })
-  await files.click()
-  await files.and(page.locator('[aria-expanded=true]')).waitFor()
-  assert.deepEqual(await lookPressed(), ['Help: Files that open'])
-  await files.click()
-  await help.waitFor({ state: 'hidden' })
-  const own = page.getByRole('button', { name: 'Help', exact: true })
-  await own.click()
-  await own.and(page.locator('[aria-expanded=true]')).waitFor()
-  assert.deepEqual(await lookPressed(), ['Help'])
-  assert.deepEqual(errors, [])
-})
-
-test('Help opened by its own button opens at the top, whatever a “?” asked before', async () => {
-  const { page, errors } = await openApp()
-  const opener = page.getByRole('button', { name: 'Help', exact: true })
-  const files = page.getByRole('button', { name: 'Help: Files that open' })
-  const entry = page.locator('#help-files')
-  await files.click()
-  assert.equal(await entry.getAttribute('open'), '')
-  // The same button closes it, and asks for nothing.
-  await files.click()
-  await entry.waitFor({ state: 'hidden' })
-  await opener.click()
-  await entry.waitFor()
-  assert.equal(await entry.getAttribute('open'), null)
+  await openSample(page, 'Ode to Joy')
+  await openAt('#help-view')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  await openAt('#help-notes', () => page.keyboard.press('F1'))
+  await page.getByRole('button', { name: 'Fingering', exact: true }).click()
+  await page.getByRole('complementary', { name: 'Fingering' }).waitFor()
+  await openAt('#help-hands')
   assert.deepEqual(errors, [])
 })
 
@@ -828,41 +817,32 @@ test('the search in Help shows the entries of how things work that have its word
   assert.deepEqual(errors, [])
 })
 
-test('the typed line has a “?” by what it takes, until what is typed can be run', async () => {
+test('no screen shows a “?”, nor two buttons for Help', async () => {
   const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('e')
-  await page.keyboard.press(':')
-  const more = page.getByRole('button', { name: 'Help: The typed line' })
-  await more.waitFor()
-  await page.keyboard.type('key G')
-  await more.waitFor({ state: 'detached' })
-  for (let typed = 0; typed < 5; typed += 1) {
-    await page.keyboard.press('Backspace')
+  const seen = () =>
+    page
+      .locator('button')
+      .evaluateAll((buttons) =>
+        buttons
+          .filter(
+            (button) =>
+              button.checkVisibility() &&
+              (button.textContent.includes('?') ||
+                button.getAttribute('popovertarget') === 'help'),
+          )
+          .map((button) => button.textContent),
+      )
+  assert.deepEqual(await seen(), ['Help'])
+  for (const name of ['Paste a tab', 'Import PDF', 'Options']) {
+    await page.getByRole('button', { name }).click()
+    assert.deepEqual(await seen(), ['Help'])
+    await page.keyboard.press('Escape')
   }
-  await more.click()
-  await page.getByText('Fingers for a chord: one for each note').waitFor()
-  assert.deepEqual(errors, [])
-})
-
-test('the typed line’s “?” opens Help over the line, which is there with what was typed when Help closes', async () => {
-  const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('e')
-  await page.keyboard.press(':')
-  const line = page.getByRole('textbox', { name: 'Typed line' })
-  await page.keyboard.type('ke')
-  await page.getByRole('button', { name: 'Help: The typed line' }).click()
-  const help = page.getByRole('dialog', { name: 'Help' })
-  await help.getByText('Fingers for a chord: one for each note').waitFor()
-  assert.equal(await line.inputValue(), 'ke')
-  await page.keyboard.press('Escape')
-  await help.waitFor({ state: 'hidden' })
-  // The keyboard is in the line again.
-  await page.keyboard.type('y G')
-  assert.equal(await line.inputValue(), 'key G')
-  await page.keyboard.press('Escape')
-  await line.waitFor({ state: 'detached' })
+  for (const key of ['e', 'n', 'Escape', ':']) {
+    await page.keyboard.press(key)
+    assert.deepEqual(await seen(), ['Help'])
+  }
   assert.deepEqual(errors, [])
 })
 

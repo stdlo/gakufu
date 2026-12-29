@@ -4,7 +4,6 @@ import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
-import { HelpAt } from './HelpAt.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
@@ -119,26 +118,10 @@ function goTo(check: Check): void {
 
 const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
 
-const SLIDER_KEYS = [
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-]
-
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.
 function belongsToControl(event: KeyboardEvent): boolean {
   const { target, key } = event
-  // A slider takes only the keys that move it, so the score keeps its
-  // own while the slider has the focus.
-  if (target instanceof HTMLInputElement && target.type === 'range') {
-    return SLIDER_KEYS.includes(key)
-  }
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLSelectElement ||
@@ -386,6 +369,7 @@ export function EditorScreen(props: {
     <div
       className="editor"
       data-mode={mode}
+      data-help={mode}
       data-reading={reading || undefined}
     >
       <TopBar
@@ -479,12 +463,7 @@ export function EditorScreen(props: {
         <>
           <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu
-            place="marks"
-            title="Marks"
-            run={run}
-            help={<HelpAt topic="marks" />}
-          />
+          <CommandMenu place="marks" title="Marks" run={run} about="marks" />
           <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>

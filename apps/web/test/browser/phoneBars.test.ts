@@ -429,7 +429,7 @@ for (const [width, gap] of [
     const { page, errors } = await openApp(width)
     await openSample(page, 'Ode to Joy')
     const viewing = await topBar(page)
-    assert.equal(viewing.length, 7)
+    assert.equal(viewing.length, 6)
     for (const [index, { right }] of viewing.slice(0, -1).entries()) {
       const next = viewing[index + 1]?.left ?? 0
       // Half a pixel forgives where the browser rounds.

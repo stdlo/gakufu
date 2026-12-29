@@ -3,7 +3,6 @@ import { isImported } from '@gakufu/playback'
 import { useEffect, useState } from 'react'
 import { listSoundfonts, type KeptSoundfont } from './db.ts'
 import { partAtSelection } from './editor.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { ImportedSounds } from './ImportedSounds.tsx'
 import { commandById } from './lookup.ts'
 import { hearSound } from './playback.ts'
@@ -54,7 +53,6 @@ export function Sounds(props: { run: Run }) {
           />
         )
       })}
-      <HelpAt topic="sounds" />
       <ImportedSounds
         run={props.run}
         chosen={imported}

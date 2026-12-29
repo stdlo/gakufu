@@ -875,7 +875,7 @@ test('a mistake in the middle of a verse is mended in its text, where the caret�
   assert.deepEqual(errors, [])
 })
 
-test('the “?” of the verses’ text opens Help at what its marks mean, and Escape then goes back to the text, and out of it with the words as they were', async () => {
+test('over the verses’ text Help opens at what its marks mean, and Escape then goes back to the text, and out of it with the words as they were', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
   await openVersesAsText(page)
@@ -886,7 +886,7 @@ test('the “?” of the verses’ text opens Help at what its marks mean, and E
     await status.locator('.said').textContent(),
     'Ctrl+Enter keeps. Esc cancels.',
   )
-  await page.getByRole('button', { name: 'Help: Words as text' }).click()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
   const entry = page.locator('#help-words')
   assert.equal(await entry.getAttribute('open'), '')
   assert.match((await entry.textContent()) ?? '', /_ holds a syllable/)
@@ -1275,7 +1275,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), hasChecks ? 11 : 10)
+    assert.equal(counts.at(-1), hasChecks ? 10 : 9)
   }
   assert.deepEqual(errors, [])
 })
@@ -1295,7 +1295,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 10)
+  assert.equal(places[0]?.length, 9)
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')

@@ -1,7 +1,6 @@
 import { holdAlongSlurs, splitWords } from '@gakufu/core'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { sameEvent } from './editor.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { keyName } from './keyNames.ts'
 import { select } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -107,6 +106,7 @@ export function VerseText() {
   return (
     <form
       className="verse-text"
+      data-help="words"
       onSubmit={(event) => {
         event.preventDefault()
         update(keepVerseText)
@@ -142,7 +142,6 @@ export function VerseText() {
         <output className={fit.isOver ? 'problem' : undefined}>
           {fit.says}
         </output>
-        <HelpAt topic="words" />
         <span className="marks">
           {MARKS.map(({ mark, does }) => (
             <button

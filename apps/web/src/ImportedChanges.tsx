@@ -1,5 +1,4 @@
 import type { ImportReport } from '@gakufu/core'
-import { HelpAt } from './HelpAt.tsx'
 import { ImportedItems } from './ImportedItems.tsx'
 
 type Item = ImportReport['items'][number]
@@ -36,7 +35,6 @@ export function ImportedChanges(props: {
           </details>
         )}
       </div>
-      <HelpAt topic="checking" />
       <div className="choices">
         {props.isWayIn && (
           <button aria-label="Show what to check" onClick={props.onOpen}>

@@ -18,7 +18,6 @@ import {
   stopPlayIn,
   type PlayInChoices,
 } from './playIn.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { TAKING } from './playInRefusal.ts'
 import { usePlayIn } from './playInState.ts'
 import { Popover } from './Popover.tsx'
@@ -168,7 +167,7 @@ export function PlayIn() {
       isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
-      help={<HelpAt topic="playIn" />}
+      about="playIn"
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}
     >

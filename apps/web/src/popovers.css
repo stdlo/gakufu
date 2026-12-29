@@ -54,11 +54,6 @@
   padding: var(--space-8) var(--space-16);
 }
 
-/* The “?” stands by the heading, and Close at the far end. */
-.popover-heading .help-at {
-  margin-inline: var(--space-8) auto;
-}
-
 .popover-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,8 +1,9 @@
-// The entries of Help that say how things work, by their titles, which name
-// the “?” that opens Help at one too. What each says is in `helpTopicLines.ts`, which is
-// fetched with Help and not with the library.
+// The entries of Help that say how things work, by their titles. What each
+// says is in `helpTopicLines.ts`, which is fetched with Help and not with the
+// library.
 
 export const TOPIC_NAMES = [
+  'library',
   'keeping',
   'place',
   'files',
@@ -24,6 +25,7 @@ export const TOPIC_NAMES = [
 export type Topic = (typeof TOPIC_NAMES)[number]
 
 export const TOPICS: Record<Topic, { title: string }> = {
+  library: { title: 'The library' },
   keeping: { title: 'Keeping scores' },
   place: { title: 'A place for scores' },
   files: { title: 'Files that open' },

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { deleteList, newId, saveList, type Listed } from './db.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { listAddress, newList, scoresOf, type ScoreList } from './lists.ts'
 import { Menu } from './Menu.tsx'
 import { DeletedRow } from './ScoreRow.tsx'
@@ -61,9 +60,7 @@ export function Lists(props: {
 
   return (
     <section className="lists" aria-labelledby="lists">
-      <h2 id="lists">
-        Lists <HelpAt topic="lists" />
-      </h2>
+      <h2 id="lists">Lists</h2>
       {lists.length > 0 && (
         <ul className="rows">
           {lists.map((list) => {

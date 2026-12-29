@@ -9,7 +9,6 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -255,7 +254,7 @@ export function Library(props: {
   }
 
   return (
-    <main className="library">
+    <main className="library" data-help="library">
       <header>
         <h1>
           <button
@@ -300,7 +299,6 @@ export function Library(props: {
           <button onClick={() => filePicker.current?.click()}>
             Open a file
           </button>
-          <HelpAt topic="files" />
           <input
             ref={filePicker}
             type="file"
@@ -326,7 +324,7 @@ export function Library(props: {
         id="import-pdf"
         title="Import PDF"
         isWide
-        help={<HelpAt topic="pdf" />}
+        about="pdf"
         {...refusing('import-pdf')}
       >
         <ImportPdf
@@ -338,7 +336,7 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
-        help={<HelpAt topic="tab" />}
+        about="tab"
         {...refusing('paste-tab')}
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
@@ -396,13 +394,11 @@ export function Library(props: {
         </section>
       )}
       {isAtRisk && !atPlace.isUsed && (
-        <p className="at-risk">
-          Only in this browser. Save a copy. <HelpAt topic="keeping" />
-        </p>
+        <p className="at-risk">Only in this browser. Save a copy.</p>
       )}
       {standing && (
         <p className="at-risk" role="status">
-          {standing} <HelpAt topic="place" />
+          {standing}
         </p>
       )}
     </main>

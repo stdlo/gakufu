@@ -107,7 +107,7 @@ function setTempo(editor: Editor, answer: string, measure: number): Editor {
     return meta.tempo === undefined && meta.tempoWords === undefined
       ? refuse(editor, 'No tempo is set in this measure.')
       : apply(editor, (score) =>
-          setMeasureMeta(score, first, {
+          setMeasureMeta(score, measure, {
             tempo: undefined,
             tempoWords: undefined,
           }),

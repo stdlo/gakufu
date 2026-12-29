@@ -4,7 +4,6 @@
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, loadEntry, onLibraryChange } from './db.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { loadPlacePanel } from './lazy.ts'
 import { onSynced, standingWords, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -26,7 +25,6 @@ export function KeptAt() {
           : 'This browser'}
       </span>
       <Opener popover="place">Place</Opener>
-      <HelpAt topic="place" />
     </div>
   )
 }
@@ -60,7 +58,7 @@ export function Place(props: { standsUnder?: string }) {
       id="place"
       title="Place"
       standsUnder={props.standsUnder}
-      help={<HelpAt topic="place" />}
+      about="place"
       onClose={() => setTimesClosed((times) => times + 1)}
     >
       <Panel key={timesClosed} />

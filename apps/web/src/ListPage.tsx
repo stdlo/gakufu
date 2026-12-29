@@ -107,7 +107,7 @@ export function ListPage(props: { id: string }) {
   }
 
   return (
-    <main className="library list-page">
+    <main className="library list-page" data-help="lists">
       <header>
         <a
           className="tool"
