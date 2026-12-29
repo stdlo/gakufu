@@ -30,6 +30,9 @@ export function hasMicrophone(): boolean {
   return 'mediaDevices' in navigator && 'audioWorklet' in AudioContext.prototype
 }
 
+// Until when the microphone that was last asked for is wanted.
+let lastWanted: AbortSignal | undefined
+
 // Opens the microphone, which the browser asks the owner about, until the
 // signal is aborted. Rejects when the owner or the browser refuses, or when
 // it is opened too late. `onGone` is called when it is unplugged.
@@ -41,7 +44,12 @@ export async function openMicrophone(
   // An iPhone gives a microphone only to a page that says it records as
   // well as plays, and it says so until the microphone is let go.
   setAudioSession('play-and-record')
-  const closeSession = () => setAudioSession('playback')
+  lastWanted = signal
+  // One that is let go, or refused, after another was asked for leaves the
+  // page recording for that one.
+  const closeSession = () => {
+    if (lastWanted === signal) setAudioSession('playback')
+  }
   // The browser's own clean-up is made for speech, and bends or gates
   // the sound of an instrument.
   const stream = await navigator.mediaDevices
