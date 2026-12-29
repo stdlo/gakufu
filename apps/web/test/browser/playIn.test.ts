@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { newScore, scoreToFile, writeTake, type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
-import { savedScore } from './savedScore.ts'
+import { savedScore, scoreDeleted } from './savedScore.ts'
 import {
   ANOTHER_WAY,
   EMPTY_MEASURE,
@@ -799,6 +799,8 @@ test('a reading cancelled while its score is being saved leaves none in the libr
     for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
     if (button instanceof HTMLElement) button.click()
   })
+  // The score is stored whole before the page takes it out again.
+  await scoreDeleted(page, 'Unwanted')
   await assert.rejects(savedScore(page, 'Unwanted'))
   assert.deepEqual(errors, [])
 })
@@ -830,6 +832,9 @@ for (const [way, leave] of WAYS_OUT) {
     await page.waitForFunction(
       () => window.standIn.tracks[0]?.readyState === 'ended',
     )
+    // By then a take that went on would have clicked, which it does first of
+    // all, to measure the delay.
+    await audioReaches(page, (await audioTime(page)) + 1)
     assert.equal(await page.evaluate(() => window.standIn.clicks.length), 0)
     assert.equal(await page.locator('.playhead').isVisible(), false)
     assert.deepEqual(errors, [])

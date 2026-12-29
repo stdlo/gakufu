@@ -27,6 +27,36 @@ export function storedScore(page: Page, title: string): Promise<Score> {
   )
 }
 
+// Waits until a score that was stored has been deleted, which leaves it in
+// storage marked as that. Each reading begins once the last has ended, so
+// what the page writes meanwhile has its turn between them. The page does
+// the waiting, since `waitForFunction` takes a promise for a yes.
+export async function scoreDeleted(page: Page, title: string): Promise<void> {
+  await page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = () => {
+            const all = request.result
+              .transaction('scores')
+              .objectStore('scores')
+              .getAll()
+            all.onsuccess = () => {
+              const isDeleted = all.result.some(
+                (stored) => stored.title === wanted && stored.deleted,
+              )
+              if (isDeleted) resolve()
+              else read()
+            }
+          }
+          read()
+        }
+      }),
+    title,
+  )
+}
+
 // The open score as the library has it once its page is hidden, which is
 // when the editor saves at once: no test waits out the moment the editor
 // leaves between a change and saving it by itself. Storage answers the read
