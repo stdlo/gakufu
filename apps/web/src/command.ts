@@ -13,6 +13,7 @@ export type Shell = {
   // Opens the line a command is typed on.
   openLine: () => void
   toggleSidePanel: () => void
+  togglePiano: () => void
   openOptions: () => void
   openPlayIn: () => void
   print: () => void

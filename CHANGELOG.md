@@ -91,8 +91,8 @@
 - A guitar note with a fretting finger is marked as wide as its note when it is selected, where the mark reached the corner of the page.
 - A word undone from the button is undone in the lyric box too, which kept it and wrote it again.
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
-- `Y` redoes, as `U` undoes.
-- `Shift+U` puts a fermata on the selected notes, or takes it off.
+- `Shift+U` redoes, as `U` undoes.
+- `Shift+Y` puts a fermata on the selected notes, or takes it off.
 - `^` and `$`, or `Home` and `End`, go to the first and the last measure.
 - `:` opens a line to type a key, a time, a clef, a tempo, a note's fingers, or the title on, which says what `Enter` will do as it is typed, or why it can't.
 - `?` lists the keys of the mode you are in, and a key that does nothing there says so, with the mode where it works.
@@ -164,3 +164,10 @@
 - "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.
 - On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
 - Each part has a sound, chosen in Options or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.
+- With Stack on, a note goes into the selected note or chord, whether it was just written or gone back to, where it replaced that note or went after it. The cursor with the plus stands at the chord it goes into.
+- On a phone the bars, the score, and what opens over them each scroll one way only: the editing bar slid up and down inside itself, a swipe on the row of modes slid the tools under it, and a swipe on a heading moved the page behind.
+- A score's menu opened at the foot of a phone's screen comes into sight whole.
+- A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.
+- In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
+- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
+- Notes mode begun on a note picks that note's length, where a pitch typed over it had the length last chosen and could run over the notes after it.

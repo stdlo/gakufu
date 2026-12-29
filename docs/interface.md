@@ -27,7 +27,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Colour
 
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
-- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button's line, and its cursor, and for nothing else. `--unsure` tints a measure that an import was unsure of.
+- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button's line, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import was unsure of.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
 
 ## Tools in the bars
@@ -38,7 +38,15 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A tool of the editing bar has one place in every mode. One that the mode does not offer is dimmed where it stands.
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.
 - A phone has room for about seven tools, so there the ones the mode offers come first, and the dimmed ones after them. The offered ones have one order in every mode: undo and redo, the lengths and what goes with them, the marks, the voices, then Measure, Line, Transpose, and Play in.
+- Under a finger, what writes notes is under the score and not in the editing bar: the piano keys, and in the row below them the moves, a rest, Stack, and Delete. The arrows keep their place in that row from mode to mode.
+- A piano key is as wide as a finger, and so is the place that presses a black one, which is drawn narrower. The C keys say their octave. The keyboard slides, and nothing else in that part of the screen does.
 - A tool has a word or a sign of music on it, and a tooltip with its command's name and key.
+
+## Scrolling
+
+- A box scrolls one way, and only when it holds more than fits: a row of tools sideways, and the score, a panel, and what opens over the page up and down. The page itself never scrolls sideways, and in the editor not at all.
+- At its end a box keeps the swipe (`overscroll-behavior`), so nothing behind it moves, and the page behind what is open over it stays put.
+- On a phone what is all in sight, as the row of modes is, does not slide what is beside it.
 
 ## What opens over the page
 

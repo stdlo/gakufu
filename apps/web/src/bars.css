@@ -3,7 +3,11 @@
 .editor {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  /* While a phone's keyboard is up, what it leaves of the screen, as
+     `keyboardRoom.ts` says it. */
+  position: relative;
+  top: var(--seen-top, 0);
+  height: var(--seen-height, 100dvh);
 }
 
 .bar {
@@ -15,7 +19,9 @@
   padding: var(--space-6) var(--space-12);
   background: var(--chrome);
   border-bottom: 1px solid var(--edge);
-  overflow-x: auto;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x pinch-zoom;
   flex: none;
 }
 
@@ -63,8 +69,9 @@
 
 .tool.glyph.low {
   padding-top: var(--space-8);
-  /* The dot of the pedal's mark reaches past the sign's own width. */
-  overflow: visible;
+  /* The dot of the pedal's mark reaches past the sign's own width. The
+     letters' own height, twice the sign's, would make the bar scroll. */
+  overflow: visible clip;
 }
 
 .tool.glyph.small {
@@ -184,7 +191,8 @@
   background: none;
 }
 
-.lengths {
+.lengths,
+.entering {
   display: flex;
   gap: var(--space-2);
 }
@@ -218,7 +226,7 @@
     padding: 0 var(--space-2);
   }
 
-  .bar.edit .lengths {
+  .bar.edit :is(.lengths, .entering) {
     gap: 0;
   }
 
@@ -331,7 +339,8 @@
   background: var(--chrome);
   border-bottom: 1px solid var(--edge);
   max-height: 30dvh;
-  overflow: auto;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   flex: none;
 }
 

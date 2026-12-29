@@ -12,6 +12,7 @@ import {
   voiceAt,
   type EventRef,
 } from '@gakufu/core'
+import { TEXT_BOXES } from './command.ts'
 import {
   firstEvent,
   hasEvent,
@@ -57,8 +58,13 @@ export function move(
   }
   if (!selection) return { ...editor, selection: single(firstEvent(score)) }
   const step = direction === 'left' ? previousEvent : nextEvent
+  // Words and chord symbols go on notes, so the moves between them skip rests.
+  const isStop = (ref: EventRef) =>
+    TEXT_BOXES.includes(mode.name)
+      ? eventAt(score, ref).notes.length > 0
+      : isPrinted(score, ref)
   let head = step(score, selection.head)
-  while (head && !isPrinted(score, head)) head = step(score, head)
+  while (head && !isStop(head)) head = step(score, head)
   if (!head) return editor
   return {
     ...editor,

@@ -12,17 +12,17 @@ import {
   type TabPosition,
 } from '@gakufu/core'
 import type { Guitar, Recorder } from '@gakufu/theory'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { ChordPanel } from './chords/ChordPanel.tsx'
 import type { Shown } from './chords/shown.ts'
 import { selected, type Editor } from './editor.ts'
 import { insertNotes, pickOnNeck } from './entry.ts'
 import { Fretboard } from './Fretboard.tsx'
-import { audition, soundingEvents, type NoteGroup } from './playback.ts'
+import { audition, type NoteGroup } from './playback.ts'
+import { useSounding } from './sounding.ts'
 import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
-const FOLLOW_MS = 150
 
 // A passage's events without the notes that only hold a tie on from the
 // event before, which are not played again.
@@ -37,13 +37,6 @@ function withoutTiedOn(groups: NoteGroup[]): NoteGroup[] {
       notes: group.notes.filter((note) => !held.has(midiNumber(note))),
     }
   })
-}
-
-function sameGroups(
-  a: NoteGroup[] | undefined,
-  b: NoteGroup[] | undefined,
-): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 // The note a string sounds at a fret, written in the key where the
@@ -68,15 +61,7 @@ export function SidePanel() {
   const selection = useEditor((editor) => editor.selection)
   const mode = useEditor((editor) => editor.mode)
   const editing = useEditor((editor) => editor.mode.name !== 'view')
-  const [sounding, setSounding] = useState<NoteGroup[]>()
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const now = soundingEvents()
-      setSounding((before) => (sameGroups(before, now) ? before : now))
-    }, FOLLOW_MS)
-    return () => window.clearInterval(timer)
-  }, [])
+  const sounding = useSounding()
 
   // What is shown: each event sounding, or else each selected event,
   // with the part and the staff it belongs to.

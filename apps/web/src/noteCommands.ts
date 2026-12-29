@@ -157,7 +157,7 @@ export const NOTE_COMMANDS: Command[] = [
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
-  { title: 'Fermata: on or off', key: 'Shift+U', edit: hold },
+  { title: 'Fermata: on or off', key: 'Shift+Y', edit: hold },
   {
     title: 'Finger for this note',
     typed: 'finger',
@@ -309,8 +309,8 @@ export const NOTE_COMMANDS: Command[] = [
   {
     id: 'redo',
     title: 'Redo',
-    key: 'Ctrl+Shift+Z',
-    alsoKey: 'Y',
+    key: 'Shift+U',
+    alsoKey: 'Ctrl+Shift+Z',
     hint: 'redoes',
     edit: redo,
   },

@@ -25,8 +25,10 @@ import {
 } from './lookup.ts'
 import { commit, partAtSelection, refuse } from './editor.ts'
 import { select } from './selection.ts'
+import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
+import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
@@ -83,6 +85,9 @@ function goToProblem(direction: 1 | -1): void {
     select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
   )
 }
+
+const ALWAYS_PIANO =
+  'On a touch screen the piano keys are there whenever notes are written.'
 
 const SLIDER_KEYS = [
   'ArrowLeft',
@@ -145,6 +150,14 @@ export function EditorScreen(props: {
   const [sidePanel, setSidePanel] = useState(
     () => hasGuitar && window.matchMedia('(min-width: 801px)').matches,
   )
+  // The piano keys for a mouse, when they are asked for. A finger has them
+  // whenever notes are written, but where the guitar's neck, which writes
+  // them too, is open.
+  const [piano, setPiano] = useState(false)
+  const isTouch = window.matchMedia('(pointer: coarse)').matches
+  const showsPiano =
+    mode === 'notes' &&
+    (isTouch ? !(sidePanel && instrument === 'guitar') : piano)
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -181,6 +194,10 @@ export function EditorScreen(props: {
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
+    togglePiano: () => {
+      if (isTouch) update((editor) => refuse(editor, ALWAYS_PIANO))
+      else setPiano((shown) => !shown)
+    },
     openOptions: () => document.getElementById('options')?.showPopover(),
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
@@ -217,6 +234,8 @@ export function EditorScreen(props: {
       location.hash = '#/'
     },
   }
+
+  useEffect(keepOffKeyboard, [])
 
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
@@ -302,6 +321,7 @@ export function EditorScreen(props: {
         run={run}
         playing={playing}
         sidePanel={sidePanel}
+        piano={piano}
         listing={palette !== undefined}
       />
       {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
@@ -336,7 +356,12 @@ export function EditorScreen(props: {
         <ScoreSurface />
         {sidePanel && <SidePanel />}
       </div>
-      {mode !== 'view' && <TouchBar run={run} />}
+      {mode !== 'view' && (
+        <div className="under-score">
+          {showsPiano && <EntryPiano />}
+          <TouchBar run={run} />
+        </div>
+      )}
       {typedLine && (
         <TypedLine
           onRun={run}

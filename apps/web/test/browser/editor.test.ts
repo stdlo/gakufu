@@ -1209,7 +1209,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 7)
+  assert.equal(places[0]?.length, 8)
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')
@@ -1300,7 +1300,7 @@ test('an edge with more tools past it is shaded in a light theme and a dark one,
   assert.deepEqual(errors, [])
 })
 
-test('U undoes and Y redoes in every mode, and both are letters in a text box', async () => {
+test('U undoes and Shift+U redoes in every mode, and both are letters in a text box', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Undone')
   const notes = async () =>
@@ -1310,12 +1310,12 @@ test('U undoes and Y redoes in every mode, and both are letters in a text box', 
   await page.keyboard.press('n')
   for (const key of ['g', 'a', 'u']) await page.keyboard.press(key)
   assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('y')
+  await page.keyboard.press('Shift+U')
   assert.deepEqual(await notes(), ['G', 'A', ''])
   await page.keyboard.press('Escape')
   await page.keyboard.press('u')
   assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('y')
+  await page.keyboard.press('Shift+U')
   assert.deepEqual(await notes(), ['G', 'A', ''])
   await page.keyboard.press('w')
   await page.keyboard.type('you')
@@ -4276,5 +4276,28 @@ test('a length key gives its length to every selected note, and the measure keys
   assert.equal(await detail.textContent(), '3 to 37 of 37')
   await page.keyboard.press('Shift+Home')
   assert.equal(await detail.textContent(), '1 to 3 of 37')
+  assert.deepEqual(errors, [])
+})
+
+test('the piano keys are shown for a mouse when they are asked for, and a click writes a note', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Clicked')
+  await page.keyboard.press('n')
+  const piano = page.getByRole('group', { name: 'Piano keys' })
+  assert.equal(await piano.count(), 0)
+  const button = page.getByRole('button', { name: /^Piano keys/ })
+  await button.click()
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  await piano.getByRole('button', { name: 'G5', exact: true }).click()
+  await piano
+    .getByRole('button', { name: 'F♯5' })
+    .click({ position: { x: 9, y: 9 } })
+  const events = firstVoice(await savedScore(page, 'Clicked'), 0)
+  assert.deepEqual(
+    events?.slice(0, 2).map(({ notes }) => notes.map((n) => n.step + n.alter)),
+    [['G0'], ['F1']],
+  )
+  await button.click()
+  assert.equal(await piano.count(), 0)
   assert.deepEqual(errors, [])
 })

@@ -30,6 +30,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type KeySignature,
   type MeasureRef,
   type Note,
   type Pitch,
@@ -38,6 +39,7 @@ import {
   type Tuplet,
 } from '@gakufu/core'
 import { commit, refuse, sameEvent, single, type Editor } from './editor.ts'
+import { isStacking } from './modes.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 
@@ -135,24 +137,71 @@ function clefAt(score: Score, ref: MeasureRef): Clef {
   return staffMeasureAt(score, ref).clef
 }
 
-// Types a note by its letter, at the octave nearest the note before.
-function typeNote(editor: Editor, step: Step): Editor {
-  if (editor.mode.name !== 'notes') return editor
-  const { score, cursor } = editor
+// The measure the next note is written in, or the last when the cursor waits
+// past the end.
+function measureAtCursor({ score, cursor }: Editor): MeasureRef {
   const measure = Math.min(cursor.measure, score.measures.length - 1)
-  const key = measureMetaAt(score, measure).key
-  const reference =
-    editor.lastPitch ?? MIDDLE[clefAt(score, { ...cursor, measure })]
-  const pitch = nearestOctave(step, keyAlter(key, step), reference)
+  return { part: cursor.part, staff: cursor.staff, measure }
+}
+
+function keyAtCursor(editor: Editor): KeySignature {
+  return measureMetaAt(editor.score, measureAtCursor(editor).measure).key
+}
+
+// The pitch the next note is likely near: the last one written, or the
+// middle of the staff.
+export function nearPitch(editor: Editor): Pitch {
+  return (
+    editor.lastPitch ?? MIDDLE[clefAt(editor.score, measureAtCursor(editor))]
+  )
+}
+
+function writePitch(editor: Editor, pitch: Pitch): Editor {
   return {
     ...write(editor, { duration: editor.duration, notes: [pitch] }),
     lastPitch: pitch,
   }
 }
 
-// Places a note where a staff was clicked. While stacking, a click on the
-// chord being stacked adds to it, and a click anywhere else starts a
-// chord there.
+// Types a note by its letter, at the octave nearest the note before.
+function typeNote(editor: Editor, step: Step): Editor {
+  if (editor.mode.name !== 'notes') return editor
+  const alter = keyAlter(keyAtCursor(editor), step)
+  return writePitch(editor, nearestOctave(step, alter, nearPitch(editor)))
+}
+
+// A pitch as it is named, such as 'F♯4'.
+export function pitchName({ step, alter, octave }: Pitch): string {
+  const sign = alter < 0 ? '♭' : '♯'
+  return `${step}${sign.repeat(Math.abs(alter))}${octave}`
+}
+
+// Writes the note of a piano's key in Notes mode, spelled in the measure's
+// key signature. It goes where a letter's would, and while stacking into the
+// selected note or chord.
+export function typePitch(editor: Editor, midi: number): Editor {
+  if (editor.mode.name !== 'notes') return editor
+  const onto = stackedOn(editor)
+  if (!onto) return writePitch(editor, pitchFromMidi(midi, keyAtCursor(editor)))
+  const { key } = measureMetaAt(editor.score, onto.measure)
+  const pitch = pitchFromMidi(midi, key)
+  const isThere = eventAt(editor.score, onto).notes.some(
+    (note) => midiNumber(note) === midi,
+  )
+  return isThere
+    ? refuse(editor, `${pitchName(pitch)} is in the chord already.`)
+    : addToEvent(editor, onto, pitch)
+}
+
+// The editor with the cursor at a place and what is there selected, so that
+// undoing what is written there leaves both together.
+function goneTo(editor: Editor, cursor: Cursor): Editor {
+  const there = eventAtCursor(editor.score, cursor)
+  return { ...editor, cursor, selection: single(there) }
+}
+
+// Places a note where a staff was clicked, or while stacking, puts it into
+// the note or chord there.
 export function placeNote(
   editor: Editor,
   at: Cursor,
@@ -160,19 +209,9 @@ export function placeNote(
 ): Editor {
   const key = measureMetaAt(editor.score, at.measure).key
   const pitch = pitchAtStaffLine(clefAt(editor.score, at), staffLine, key)
-  const { chord } = editor
-  if (chord && isStacking(editor)) {
-    const onChord = cursorAt(editor.score, chord.at)
-    const isOnChord = CURSOR_PLACE.every(
-      (field) => at[field] === onChord[field],
-    )
-    if (isOnChord) return addToEvent(editor, chord.at, pitch)
-  }
-  const written = write(
-    { ...editor, cursor: at },
-    { duration: editor.duration, notes: [pitch] },
-  )
-  return { ...startingChord(editor, written), lastPitch: pitch }
+  const there = goneTo(editor, at)
+  const onto = stackedOn(there)
+  return onto ? addToEvent(there, onto, pitch) : writePitch(there, pitch)
 }
 
 // Writes notes as one event where the selection or the cursor is,
@@ -200,15 +239,15 @@ export function insertNotes(
     staffMeasureAt(score, there).voices[there.voice] ?? { events: [] },
   )
   const tick = starts.findLast((start) => start <= there.tick) ?? 0
-  return write(
-    { ...editor, cursor: { ...there, tick } },
-    { duration: editor.duration, notes: notes.map((note) => ({ ...note })) },
-  )
+  return write(goneTo(editor, { ...there, tick }), {
+    duration: editor.duration,
+    notes: notes.map((note) => ({ ...note })),
+  })
 }
 
 // Puts a note picked on a guitar's neck into the score. In Notes mode
 // it is written at the cursor like a typed note, and while stacking it
-// goes into the chord being stacked. Otherwise it goes into
+// goes into the selected note or chord. Otherwise it goes into
 // the selected event, in place of the note that event has on the same
 // string, so a fingering can be changed without retyping the event.
 export function pickOnNeck(
@@ -217,10 +256,10 @@ export function pickOnNeck(
   onSameString: (note: Note) => boolean,
 ): Editor {
   const head = editor.selection?.head
-  const { chord } = editor
-  if (chord && isStacking(editor)) return addToEvent(editor, chord.at, picked)
+  const onto = stackedOn(editor)
+  if (onto) return addToEvent(editor, onto, picked)
   if (editor.mode.name === 'notes' || !head) {
-    return startingChord(editor, insertNotes(editor, [picked], 'guitar'))
+    return insertNotes(editor, [picked], 'guitar')
   }
   const kept = eventAt(editor.score, head).notes.filter(
     (note) => !onSameString(note),
@@ -233,13 +272,20 @@ export function typeRest(editor: Editor): Editor {
   return write(editor, { duration: editor.duration, notes: [] })
 }
 
-// Whether stacking has a chord started that the next note goes into.
-function isStacking(editor: Editor): boolean {
-  const { mode } = editor
-  return mode.name === 'notes' && mode.stacking && isOnChord(editor)
+// The note or chord the next note goes into while stacking: the selected
+// one, whether it was just written or gone to. On a rest, or past the last
+// note, there is none, and the next note starts one at the cursor.
+export function stackedOn(
+  editor: Pick<Editor, 'score' | 'mode' | 'selection'>,
+): EventRef | undefined {
+  const { score, selection } = editor
+  const head = selection?.head
+  return isStacking(editor) && head && eventAt(score, head).notes.length > 0
+    ? head
+    : undefined
 }
 
-// Whether the chord last started is still the place for another note:
+// Whether the chord last played is still the place for another note:
 // it is still selected, and the cursor is where writing it left it.
 function isOnChord(editor: Editor): boolean {
   const { chord, selection, cursor, mode } = editor
@@ -255,24 +301,12 @@ function isOnChord(editor: Editor): boolean {
 
 const CURSOR_PLACE = ['part', 'staff', 'measure', 'voice', 'tick'] as const
 
-// What a write while stacking made is the chord the next notes go into.
-function startingChord(before: Editor, written: Editor): Editor {
-  const at = written.selection?.head
-  const isStacked =
-    before.mode.name === 'notes' &&
-    before.mode.stacking &&
-    written.score !== before.score
-  return {
-    ...written,
-    chord: isStacked && at ? { at, after: written.cursor } : undefined,
-  }
-}
-
 // Types a letter in Notes mode. It writes the next note, or while stacking
-// adds to the chord the notes before it started.
+// adds to the selected note or chord.
 export function typeLetter(editor: Editor, step: Step): Editor {
-  if (isStacking(editor)) return typeChordNote(editor, step)
-  return startingChord(editor, typeNote(editor, step))
+  return stackedOn(editor)
+    ? typeChordNote(editor, step)
+    : typeNote(editor, step)
 }
 
 // Writes a note played on a MIDI instrument as a letter key writes one:
@@ -285,19 +319,17 @@ export function playNote(
   isWithHeld: boolean,
 ): Editor {
   if (editor.mode.name !== 'notes') return editor
-  const { score, cursor, chord } = editor
-  const measure = Math.min(cursor.measure, score.measures.length - 1)
-  const pitch = pitchFromMidi(midi, measureMetaAt(score, measure).key)
+  const { score, chord } = editor
+  const pitch = pitchFromMidi(midi, keyAtCursor(editor))
   if (isWithHeld && chord && isOnChord(editor)) {
     return addToEvent(editor, chord.at, pitch)
   }
-  const written = write(editor, { duration: editor.duration, notes: [pitch] })
+  const written = writePitch(editor, pitch)
   const at = written.selection?.head
   const isWritten = written.score !== score
   return {
     ...written,
     chord: isWritten && at ? { at, after: written.cursor } : undefined,
-    lastPitch: pitch,
   }
 }
 
