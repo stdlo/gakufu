@@ -2388,6 +2388,26 @@ test('under an octave clef a line adds to the clef: a soprano recorder’s notes
   assert.equal(number.text, OTTAVA)
 })
 
+test('an 8va is drawn over a note whose words are set in rows to fit a phone, and moves the note once', async () => {
+  const words = 'Met her on the mountain and there I took her'
+  const score = toggleOctaveLine(
+    setLyric(written([['C6/w', 'C6/w']], { fifths: 4 }), at(0, 0, 0), 1, words),
+    UPPER_STAFF,
+    quarters([0, 0], [1, 0]),
+    '8va',
+  )
+  const systems = await draw(score, 390)
+  const [first = []] = systems
+  assert.equal(octaveLineOf(first, '8va').number?.text, OTTAVA)
+  // Under the line C6 stands where C5 does, and after it where it sounds.
+  assert.deepEqual(
+    systems.flatMap((system) =>
+      marksIn(system, 'notehead').map((head) => placeOf(system, head)),
+    ),
+    [3, -4],
+  )
+})
+
 test('an octave line made longer over a line break loses its hook on the line it leaves, and made shorter has it there again', async () => {
   const bar = 'C6/q D6/q E6/q G6/q'
   const score = toggleOctaveLine(

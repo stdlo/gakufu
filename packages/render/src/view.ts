@@ -107,6 +107,7 @@ function withStaves(score: Score, changed: Map<number, StaffMeasure[]>): Score {
           (one) => one.part === partIndex && one.staff === staffIndex,
         )
         return {
+          ...staff,
           measures: staff.measures.map(
             (measure, index) => changed.get(index)?.[slot] ?? measure,
           ),
@@ -211,8 +212,9 @@ export class ScoreView {
     room: number,
   ): StaffMeasure[] {
     const inputs = [room, ...this.measureInputs(score, index)]
-    const own = staffSlots(score).flatMap(
-      (slot) => measuresOf(score, slot)[index] ?? [],
+    // As they sound, since the octave lines are still to move them.
+    const own = score.parts.flatMap(({ staves }) =>
+      staves.flatMap((staff) => staff.measures[index] ?? []),
     )
     const [first] = own
     const kept = first && this.narrowed.get(first)
