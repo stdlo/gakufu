@@ -299,8 +299,8 @@ function RecordedTakeWords() {
         It makes mistakes to correct. In a simple piece about one note in ten is
         missing, and about one in thirteen was never played; a fast passage
         loses more than a third of its notes. A measure with a note it was
-        unsure of is tinted until you change it or pass it with Enter. Slow,
-        steady playing to the click reads best.
+        unsure of is listed to check until you change it or pass it as right.
+        Slow, steady playing to the click reads best.
       </p>
       <p>
         Wear headphones for the click, or turn it off after the count: heard by

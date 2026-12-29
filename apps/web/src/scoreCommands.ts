@@ -7,6 +7,7 @@ import {
   changeRecorderSize,
   showRecorderSystem,
 } from './partChanges.ts'
+import { passCheck, stepCheck } from './checking.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   apply,
@@ -275,27 +276,38 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.print(),
   },
   {
+    id: 'toCheck',
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Next problem',
+    title: 'To check: show or hide what may be wrong',
+    key: '!',
+    act: (shell) => shell.toggleChecks(),
+  },
+  {
+    in: 'any',
+    kind: 'files',
+    button: 'score',
+    title: 'Next to check',
     key: 'F8',
-    act: (shell) => shell.goToProblem(1),
+    edit: (editor) => stepCheck(editor, 1),
+    act: (shell) => shell.showSource(),
   },
   {
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Previous problem',
+    title: 'Previous to check',
     key: 'Shift+F8',
-    act: (shell) => shell.goToProblem(-1),
+    edit: (editor) => stepCheck(editor, -1),
+    act: (shell) => shell.showSource(),
   },
   {
     kind: 'files',
     button: 'score',
-    title: 'This measure is right: go to the next problem',
+    title: 'This one is right: go to the next to check',
     key: 'Enter',
-    act: (shell) => shell.passMeasure(),
+    edit: passCheck,
   },
   {
     in: 'any',

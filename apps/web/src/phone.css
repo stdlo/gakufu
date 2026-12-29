@@ -55,6 +55,13 @@
     overscroll-behavior: none;
   }
 
+  /* A finger has a whole control to press over a mark on the page, which
+     reaches up from the staff and leaves the measure's notes free. */
+  .overlay .check-mark {
+    min-width: var(--control);
+    min-height: var(--control);
+  }
+
   /* Safari on a phone zooms the page into a text box or a choice whose
      letters are under 16 pixels, and leaves it zoomed. */
   input,

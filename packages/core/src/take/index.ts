@@ -31,7 +31,6 @@ export {
   clearUnsure,
   dropStaleMarks,
   markUnsure,
-  passUnsure,
   unsureFrom,
   unsureOfTakes,
 } from './unsure.ts'

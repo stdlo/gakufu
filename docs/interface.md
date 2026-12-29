@@ -30,7 +30,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Colour
 
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
-- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button while it is on, which has no other colour, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import was unsure of.
+- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button while it is on, which has no other colour, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import or a take was unsure of. A mark on the page for something to check is a tag with a word for its kind, so that no two kinds, nor a mark and the line that follows the sound, are told apart by colour alone.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
 
 ## Looks
@@ -84,6 +84,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Two stay open while the score is worked on, and leave it its keys: Transpose and Play in.
 - The app's own settings and a score's are two popovers with two openers, never one with two parts. Options holds what is the same for every score. “This score” is there only with a score open, and holds what is done with that score, sharing, saving, and exporting first, and what is set for it: its instrument, its title and composer, what is shown under its staves, and its sound. A field or a list there closes it, as in every menu, and what another choice did is said under its heading. What is done with a score is one list, in `scoreActions.ts`, which the library's menu for a score reads too. For a score from a link both the list and the menu stop at what works without keeping it.
 - Help is a popover: a search, what is done first, the modes, and each kind of thing folded under its heading, every line read from the table of commands, which has a newcomer’s words for the search. Its button is always in sight: on the top bar, in the library, and on a phone, whose top bar is full, at the end of the status line, which is as high as a finger there and has two lines for what is said of the mode.
+- A panel stands beside the score and not over it, one at a time on its right: Fingering or To check. It leaves the score its keys, and its button in the top bar and its key show and hide it. The button of To check says how many things are left, is there only while there are some, and stands last in the bar so that nothing moves when it goes; on a phone held upright, where the row is full, it has a row of its own under it. “This score” shows and hides the panel too, whether or not anything is left.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
 ## Messages
@@ -109,6 +110,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
+- To check is the one list of what may be wrong in a score, and the name of its panel, its button, and its commands. Nothing is called a problem, a warning, or an error there, and a thing on it is passed as right, not resolved.
 - Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. Speed is the playback's.
 - Commands on the button, and the command list in a sentence.
 - Make a score, for every form that ends in one.

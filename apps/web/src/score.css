@@ -77,11 +77,6 @@
   filter: invert(1) hue-rotate(180deg);
 }
 
-/* A measure whose notes don't add up to its time signature. */
-:is(.systems, .printed) :is(.vf-short, .vf-long) rect {
-  fill: var(--warn);
-}
-
 .printed {
   display: none;
 }
@@ -228,6 +223,51 @@
   background: var(--unsure);
 }
 
+/* A mark for a thing to check: a word that says its kind, so no kind is
+   told from another by its colour alone, nor from the line that follows the
+   sound. What does not add up or cannot be played has the colour of what is
+   wrong and a whole edge; what is unsure has ink and a dashed one. */
+.check-tag {
+  flex: none;
+  min-height: 0;
+  padding: 0 var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--round-small);
+  background: var(--paper);
+  color: var(--warn);
+  font-size: var(--text-small);
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.check-tag.doubted {
+  border-style: dashed;
+  color: var(--ink);
+}
+
+/* On the page the tag stands just over its measure, at the foot of a button
+   no larger than it is. */
+.overlay .check-mark {
+  position: absolute;
+  transform: translateY(-100%);
+  display: flex;
+  align-items: end;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+/* The one being checked is filled. */
+.overlay .check-tag.current {
+  background: var(--ink);
+  border-color: var(--ink);
+  border-style: solid;
+  color: var(--paper);
+}
+
 .source-page .current {
   outline: 2px solid var(--accent);
 }
@@ -239,6 +279,69 @@
   overscroll-behavior: contain;
   border-left: 1px solid var(--edge);
   background: var(--chrome);
+}
+
+/* What is left to check: a line for each thing, and under the one being
+   checked, what can be done about it. */
+.check-list {
+  padding: var(--space-12);
+}
+
+.check-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.check-list :is(h2, p) {
+  margin: 0;
+}
+
+/* What the panel says of itself, in ordinary letters. */
+.check-list .said {
+  color: var(--soft);
+}
+
+.check-list > .said {
+  margin-top: var(--space-6);
+}
+
+.check-list ol {
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-list li {
+  border-top: 1px solid var(--edge);
+}
+
+.check-list li[aria-current] {
+  background: var(--paper);
+}
+
+.check-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  width: 100%;
+  padding: var(--space-8) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.check-list .fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding: 0 var(--space-4) var(--space-12);
+}
+
+.check-list .fixes p {
+  flex: 1 0 100%;
 }
 
 .side .neck {

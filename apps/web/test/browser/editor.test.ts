@@ -27,6 +27,7 @@ import type { Command } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
+import { FOUR_LINES, FOUR_TO_CHECK } from './fourToCheck.ts'
 import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
@@ -234,8 +235,8 @@ test('a measure that is too short is said on the status line', async () => {
   })
   await page.getByRole('heading', { name: 'Short', level: 1 }).waitFor()
   assert.equal(
-    await page.locator('.status .place').textContent(),
-    'Measure 1 has 1 beat of 4',
+    await page.locator('.status .checking').textContent(),
+    'Measure 1, right hand: 1 beat where the time signature wants 4.',
   )
   assert.deepEqual(errors, [])
 })
@@ -2118,13 +2119,11 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
-test('Enter says so where no measure waits for a look, and in Notes the bar under the score moves a note an octave', async () => {
+test('Enter says so where nothing is left to check, and in Notes the bar under the score moves a note an octave', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Enter']) await page.keyboard.press(key)
-  await page
-    .getByText('No measure of this score is waiting for a look.')
-    .waitFor()
+  await page.getByText('Nothing left to check.').waitFor()
   await page.keyboard.press('n')
   const under = page.getByRole('toolbar', { name: 'Notes' })
   await under.getByRole('button', { name: 'Up an octave' }).click()
@@ -3403,7 +3402,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const tinted = page.locator('.overlay .unsure')
   assert.equal(await tinted.count(), 1)
   await page.keyboard.press('F8')
-  await page.getByText('Measure 4 of 4').waitFor()
+  await page.getByText('Measure 4: this held chord is a guess.').waitFor()
   await page.keyboard.press('e')
   await page.keyboard.press('Enter')
   await tinted.waitFor({ state: 'detached' })
@@ -3518,7 +3517,7 @@ test('a score the browser refuses to store says so across the page, and is saved
   assert.deepEqual(errors, [])
 })
 
-test('undone back to what is stored, or with only a check not stored, a score is not said to be unsaved', async () => {
+test('undone back to what is stored, a score is not said to be unsaved', async () => {
   const { page, errors } = await openApp()
   await page
     .locator('input[type=file]')
@@ -3532,10 +3531,6 @@ test('undone back to what is stored, or with only a check not stored, a score is
   const alert = page.getByRole('alert')
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
-  await page.keyboard.press('Enter')
-  await page
-    .getByText(/refused to store that this measure is checked/)
-    .waitFor()
   assert.equal(await alert.count(), 0)
 
   await page.keyboard.press('ArrowUp')
@@ -5033,7 +5028,7 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   for (const words of [
     'For chords and two hands, on a piano or a guitar.',
     'about one note in ten is missing, and about one in thirteen was never played',
-    'A measure with a note it was unsure of is tinted until you change it or pass it with Enter.',
+    'A measure with a note it was unsure of is listed to check until you change it or pass it as right.',
     'Slow, steady playing to the click reads best.',
     'Wear headphones for the click, or turn it off after the count',
     'The first time, about 1 MB is fetched for this, and kept for use with no network.',
@@ -5987,5 +5982,182 @@ test('every command the table gives a button has it on the screen: on the top an
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
   assert.deepEqual(missing, [])
+  assert.deepEqual(errors, [])
+})
+
+// What the list of things to check says, line by line.
+function checkLines(page: Page): Promise<string[]> {
+  return page
+    .locator('.check-list .check-line')
+    .evaluateAll((lines) =>
+      lines.map((line) => line.lastChild?.textContent ?? ''),
+    )
+}
+
+test('a score with four things to check is walked down to none by its keys, each said in a sentence and counted', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('.systems svg').first().waitFor()
+  // The way in says how many there are, and each has a tag on the page that
+  // says its kind, and the whole of it to whoever points at it.
+  const wayIn = page.locator('.bar.top').getByRole('button', {
+    name: '4 to check',
+  })
+  await wayIn.waitFor()
+  const tags = page.locator('.overlay .check-tag')
+  assert.deepEqual(await tags.allTextContents(), [
+    'short',
+    'long',
+    'low',
+    'jump',
+  ])
+  assert.deepEqual(
+    await page
+      .locator('.overlay .check-mark')
+      .evaluateAll((marks) => marks.map((mark) => (mark as HTMLElement).title)),
+    FOUR_LINES,
+  )
+  await page.keyboard.press('!')
+  assert.deepEqual(await checkLines(page), FOUR_LINES)
+
+  const said = page.locator('.status .notice')
+  const place = page.locator('.status .checking')
+  await page.keyboard.press('F8')
+  assert.equal(await said.textContent(), '1 of 4 to check.')
+  assert.equal(await place.textContent(), FOUR_LINES[0])
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  assert.equal(
+    await said.textContent(),
+    '2 of 4 to check. Press Enter if it is right as it is.',
+  )
+  await page.keyboard.press('Shift+F8')
+  await page.keyboard.press('Enter')
+  assert.equal(await said.textContent(), 'Passed as right. 3 left to check.')
+  assert.equal(await place.textContent(), FOUR_LINES[1])
+  assert.deepEqual(await checkLines(page), FOUR_LINES.slice(1))
+  await page
+    .locator('.bar.top')
+    .getByRole('button', { name: '3 to check' })
+    .waitFor()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  assert.equal(await said.textContent(), 'Passed as right. 1 left to check.')
+  await page.keyboard.press('Enter')
+  assert.equal(
+    await said.textContent(),
+    'Passed as right. Nothing left to check.',
+  )
+  assert.equal(await tags.count(), 0)
+  assert.equal(await page.locator('.bar.top .to-check').count(), 0)
+  await page
+    .getByLabel('To check')
+    .getByText('Nothing left to check.')
+    .waitFor()
+  await page.keyboard.press('F8')
+  assert.equal(await said.textContent(), 'Nothing left to check.')
+
+  // Each was one step, which Undo takes back with its mark.
+  await page.keyboard.press('u')
+  assert.deepEqual(await checkLines(page), FOUR_LINES.slice(3))
+  assert.deepEqual(await tags.allTextContents(), ['jump'])
+  assert.deepEqual(errors, [])
+})
+
+test('the import report is a way in to the list, and a press on a line goes to its measure with what can be done', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('.systems svg').first().waitFor()
+  const report = page.getByLabel('Import report')
+  await report.getByRole('button', { name: '4 to check' }).click()
+  const list = page.getByLabel('To check')
+  await list.getByRole('button', { name: /Measure 4: 5 beats where/ }).click()
+  assert.equal(
+    await page.locator('.status .checking').textContent(),
+    FOUR_LINES[1],
+  )
+  // While viewing, what can be done is shown and says why it does nothing.
+  const right = list.getByRole('button', { name: 'It is right as written' })
+  assert.equal(await right.isDisabled(), true)
+  await list
+    .getByText('Viewing only: press Edit, or E, to change it.')
+    .waitFor()
+  await page.keyboard.press('e')
+  await list.getByRole('button', { name: /Measure 2: 3 beats where/ }).click()
+  await list.getByRole('button', { name: 'Fill it with a rest' }).click()
+  assert.deepEqual(await checkLines(page), FOUR_LINES.slice(1))
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    '3 left to check.',
+  )
+  await page.keyboard.press('u')
+  assert.deepEqual(await checkLines(page), FOUR_LINES)
+  assert.deepEqual(errors, [])
+})
+
+test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const score = odeToJoy()
+  const read = {
+    ...score,
+    measures: score.measures.map((meta, recognized) => ({
+      ...meta,
+      recognized,
+    })),
+  }
+  const boxes = [0.5, 0.5, 0.9].map((confidence, measure) => ({
+    measure,
+    left: measure * 100,
+    top: 0,
+    right: measure * 100 + 100,
+    bottom: 100,
+    confidence,
+  }))
+  const layout = { pages: [{ width: 300, height: 100, measures: boxes }] }
+  // The library as the version before stored it: the second measure was
+  // passed as right, in a store of its own.
+  await page.addInitScript(
+    ({ read, layout }) => {
+      const request = indexedDB.open('gakufu', 2)
+      request.onupgradeneeded = () => {
+        for (const name of ['scores', 'sources', 'checked']) {
+          request.result.createObjectStore(name, { keyPath: 'id' })
+        }
+        const { transaction } = request
+        const { id, title } = read
+        transaction
+          ?.objectStore('scores')
+          .put({ id, title, updated: 1, score: read })
+        transaction
+          ?.objectStore('sources')
+          .put({ id, pages: [new Blob(['page'])], layout })
+        transaction?.objectStore('checked').put({ id, measures: [1] })
+      }
+      request.onsuccess = () => request.result.close()
+    },
+    { read, layout },
+  )
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: new RegExp(score.title) }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('!')
+  assert.deepEqual(await checkLines(page), [
+    'Measure 1: the import was unsure of these notes.',
+  ])
+  assert.equal(await page.locator('.source-page > .unsure').count(), 1)
+  const stores = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          resolve([...request.result.objectStoreNames])
+          request.result.close()
+        }
+      }),
+  )
+  assert.deepEqual(stores, ['scores', 'sources'])
   assert.deepEqual(errors, [])
 })

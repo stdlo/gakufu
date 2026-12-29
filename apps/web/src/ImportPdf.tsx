@@ -1,5 +1,5 @@
 import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
-import type { JobStatus, OmrClient } from '@gakufu/omr-client'
+import type { JobStatus, Layout, OmrClient } from '@gakufu/omr-client'
 import { useEffect, useRef, useState } from 'react'
 import convertPs1 from '../../../tools/pdf-to-score/convert.ps1?url&no-inline'
 import convertSh from '../../../tools/pdf-to-score/convert.sh?url&no-inline'
@@ -10,8 +10,8 @@ import {
   setImportService,
   type ImportService,
 } from './importService.ts'
+import { tiedToPages, withUnsureOfPages } from './pages.ts'
 import { ReadInPage } from './ReadInPage.tsx'
-import { tiedToPages } from './source.ts'
 
 const POLL_MS = 1000
 const POLL_RETRIES = 5
@@ -131,20 +131,27 @@ function ServiceImport(props: {
     }
   }
 
-  // The pages the score was read from, for showing beside it. The score
-  // is whole without them, so failing to fetch them only loses the view.
-  async function keepPages(client: OmrClient, id: string, scoreId: string) {
+  // The pages the score was read from, for showing beside it, with where
+  // each measure is on them. The score is whole without them, so failing to
+  // fetch them only loses the view and what the engine was unsure of.
+  async function keepPages(
+    client: OmrClient,
+    id: string,
+    scoreId: string,
+  ): Promise<Layout | undefined> {
     try {
       const layout = await client.layout(id)
       const pages = await Promise.all(
         layout.pages.map((_, page) => client.pageImage(id, page)),
       )
       await saveSource({ id: scoreId, pages, layout })
+      return layout
     } catch {
       setProblem(
         'The score was read, but its pages could not be fetched, ' +
           'so it opens without them.',
       )
+      return undefined
     }
   }
 
@@ -173,12 +180,13 @@ function ServiceImport(props: {
       const xml = readMxl(await client.result(id))
       const { score, report } = importMusicXml(xml, newId())
       const fallback = file.name.replace(/\.[^.]+$/, '')
-      const recognized = tiedToPages({
+      const tied = tiedToPages({
         ...score,
         title: score.title.trim() || fallback,
       })
+      const layout = await keepPages(client, id, tied.id)
+      const recognized = layout ? withUnsureOfPages(tied, layout) : tied
       await saveScore(recognized)
-      await keepPages(client, id, recognized.id)
       if (cancelled.current) return
       stop()
       props.onImported(recognized.id, report)

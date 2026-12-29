@@ -19,11 +19,11 @@ export type Shell = {
   openOptions: () => void
   openPlayIn: () => void
   print: () => void
-  // Goes to the next or previous measure that wants a look.
-  goToProblem: (direction: 1 | -1) => void
-  // Passes the selected measure as read right, and goes to the next.
-  passMeasure: () => void
+  // Shows or hides the list of what is left to check.
+  toggleChecks: () => void
   toggleSource: () => void
+  // Shows the original pages, where the score has them.
+  showSource: () => void
   detachSource: () => void
   exportMusicXml: () => void
   exportMidi: () => void

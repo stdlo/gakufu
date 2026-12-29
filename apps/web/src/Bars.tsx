@@ -8,6 +8,7 @@ import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
 import { closingFirst, MenuOpener } from './CommandMenu.tsx'
 import { HelpOpener } from './Help.tsx'
+import { ToCheckCount } from './ToCheck.tsx'
 import { hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
 // Each length's note in the music font, shortest first as the number
@@ -44,6 +45,8 @@ export function TopBar(props: {
   sidePanel: boolean
   // Whether the piano keys are shown for a mouse.
   piano: boolean
+  // Whether the list of what is left to check is shown.
+  checks: boolean
   // Whether the command list is open.
   listing: boolean
 }) {
@@ -154,6 +157,7 @@ export function TopBar(props: {
           <Tool id="piano" run={run} icon="piano" pressed={props.piano} />
         </div>
         <HelpOpener />
+        <ToCheckCount run={run} pressed={props.checks} />
       </header>
       <Popover id="speed" title={speedName}>
         <SpeedSlider speed={speed} onSpeed={changeSpeed} />

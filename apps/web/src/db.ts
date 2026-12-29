@@ -4,6 +4,7 @@
 import type { Score } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
+import { withUnsureOfPages } from './pages.ts'
 
 export type Stored = {
   id: string
@@ -22,24 +23,65 @@ const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 // The pages a score was recognized from, under the score's id.
 export type Source = { id: string; pages: Blob[]; layout: Layout }
 
-// The recognized measures of a score the owner has looked at and passed.
-// They are kept apart from the pages, which are large and never change.
-type Checked = { id: string; measures: number[] }
-
-const STORES = ['scores', 'sources', 'checked'] as const
+const STORES = ['scores', 'sources'] as const
 type StoreName = (typeof STORES)[number]
+
+// Where, before the measures to check were marked in the score itself, the
+// recognized measures were kept that the owner had passed as right.
+const CHECKED = 'checked'
+
+// Marks, in every stored score that was read from pages, the measures the
+// engine was unsure of and nobody had passed, which until now were worked
+// out from the pages each time. The store of the passed ones then goes.
+function markUnsureOfPages(
+  database: IDBDatabase,
+  upgrade: IDBTransaction,
+): void {
+  const scores = upgrade.objectStore('scores')
+  const checked = upgrade.objectStore(CHECKED)
+  // One at a time, since each holds the images of its pages.
+  const sources = upgrade.objectStore('sources').openCursor()
+  sources.onsuccess = () => {
+    const cursor = sources.result
+    if (!cursor) {
+      database.deleteObjectStore(CHECKED)
+      return
+    }
+    const { id, layout }: Source = cursor.value
+    const passed: IDBRequest<{ measures: number[] } | undefined> =
+      checked.get(id)
+    passed.onsuccess = () => {
+      const stored: IDBRequest<Stored | undefined> = scores.get(id)
+      stored.onsuccess = () => {
+        if (stored.result) {
+          const { score } = stored.result
+          const marked = withUnsureOfPages(
+            score,
+            layout,
+            passed.result?.measures,
+          )
+          scores.put({ ...stored.result, score: marked })
+        }
+        cursor.continue()
+      }
+    }
+  }
+}
 
 let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('gakufu', 2)
+    const request = indexedDB.open('gakufu', 3)
     request.onupgradeneeded = () => {
       const names = request.result.objectStoreNames
       for (const name of STORES) {
         if (!names.contains(name)) {
           request.result.createObjectStore(name, { keyPath: 'id' })
         }
+      }
+      if (names.contains(CHECKED) && request.transaction) {
+        markUnsureOfPages(request.result, request.transaction)
       }
     }
     request.onsuccess = () => {
@@ -263,24 +305,6 @@ export async function saveSource(source: Source): Promise<void> {
 
 export async function deleteSource(id: string): Promise<void> {
   await run('sources', 'readwrite', (store) => store.delete(id))
-  await run('checked', 'readwrite', (store) => store.delete(id))
-}
-
-export async function loadChecked(id: string): Promise<number[]> {
-  const checked = await run<Checked | undefined>(
-    'checked',
-    'readonly',
-    (store) => store.get(id),
-  )
-  return checked?.measures ?? []
-}
-
-export async function saveChecked(
-  id: string,
-  measures: number[],
-): Promise<void> {
-  const checked: Checked = { id, measures }
-  await run('checked', 'readwrite', (store) => store.put(checked))
 }
 
 // An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is

@@ -113,12 +113,3 @@ export function dropStaleMarks(score: Score): Score {
   )
   return clearUnsure(score, stale)
 }
-
-// The score with one measure passed as right, on every staff.
-export function passUnsure(score: Score, measure: number): Score {
-  return produce(score, (draft) => {
-    for (const part of draft.parts) {
-      for (const staff of part.staves) unmark(staff.measures[measure])
-    }
-  })
-}

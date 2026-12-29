@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { FOUR_TO_CHECK } from './fourToCheck.ts'
 import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
@@ -2061,5 +2062,36 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'A notice with its button')
   await offer.tap()
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  assert.deepEqual(errors, [])
+})
+
+test('on a phone a score with four things to check is walked down to none by taps', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('.systems svg').first().waitFor()
+  // The way in has a row of its own under the top bar's, in words.
+  const wayIn = page.locator('.bar.top .to-check')
+  assert.equal(await wayIn.textContent(), '4 to check')
+  const row = await wayIn.boundingBox()
+  assert.equal(row?.width, 386)
+  assert.deepEqual(await troubles(page), [])
+  await wayIn.tap()
+  const list = page.getByLabel('To check')
+  const lines = list.locator('.check-line')
+  assert.equal(await lines.count(), 4)
+  await page.getByRole('button', { name: SWITCH.Edit }).tap()
+
+  // A tap on a mark on the page goes to it, and its line has the buttons.
+  await page.locator('.overlay .check-mark', { hasText: 'short' }).tap()
+  await list.getByRole('button', { name: 'Fill it with a rest' }).tap()
+  assert.equal(await lines.count(), 3)
+  await lines.first().tap()
+  await list.getByRole('button', { name: 'It is right as written' }).tap()
+  await list.getByRole('button', { name: 'It is right as written' }).tap()
+  assert.equal(await wayIn.textContent(), '1 to check')
+  await list.getByRole('button', { name: 'Leave it as written' }).tap()
+  await list.getByText('Nothing left to check.').waitFor()
+  assert.equal(await wayIn.count(), 0)
+  assert.equal(await page.locator('.overlay .check-tag').count(), 0)
   assert.deepEqual(errors, [])
 })

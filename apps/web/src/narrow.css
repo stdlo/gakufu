@@ -15,6 +15,16 @@
     clip-path: inset(50%);
   }
 
+  /* The row is full, so the way in to what is left to check has a row of
+     its own under it for as long as there is something to check. */
+  .bar.top {
+    flex-wrap: wrap;
+  }
+
+  .bar.top > .to-check {
+    flex: 1 0 100%;
+  }
+
   .bar.top > :is(.speed, .for-mouse) {
     display: none;
   }
@@ -210,7 +220,8 @@
     line-clamp: 2;
   }
 
-  .status .notice {
+  /* What is to check where the selection is has a row of its own too. */
+  .status :is(.notice, .checking) {
     flex-basis: 100%;
     max-width: none;
     order: 1;

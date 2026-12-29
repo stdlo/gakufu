@@ -2,14 +2,12 @@
 // marks, and the lines that join it to the staves around it.
 
 import {
-  measureFullness,
   measureMetaAt,
   quartersIn,
   staffMeasureAt,
   tempoBeatOf,
   type KeySignature,
   type MeasureMeta,
-  type MeasureRef,
   type Part,
   type Score,
 } from '@gakufu/core'
@@ -295,26 +293,6 @@ export function placeTempo(stave: Stave): void {
   if (!tempo || !time) return
   const shifted = stave.getX() + stave.getModifierXShift(tempo.getPosition())
   tempo.setXShift(time.getX() - shifted)
-}
-
-// A bar over a staff's measure whose notes don't add up to its time
-// signature, in a group the page colours: `short` or `long`.
-export function flagFullness(
-  ctx: RenderContext,
-  stave: Stave,
-  score: Score,
-  ref: MeasureRef,
-): void {
-  const fullness = measureFullness(score, ref)
-  if (!fullness) return
-  ctx.openGroup(fullness === 'under' ? 'short' : 'long')
-  ctx.fillRect(
-    stave.getX() + 4,
-    stave.getYForLine(0) - SPACE,
-    stave.getWidth() - 8,
-    3,
-  )
-  ctx.closeGroup()
 }
 
 export type PartStaves = { part: Part; staves: Stave[] }

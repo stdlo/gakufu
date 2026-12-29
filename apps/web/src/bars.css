@@ -459,8 +459,16 @@
   flex-wrap: wrap;
 }
 
-.report.offers p {
+.report.offers p,
+.report.offers > div:first-child {
   flex: 1 1 240px;
+}
+
+/* The way in to what is left to check says how many there are, in words,
+   and has the edge of what is wrong. */
+.tool.to-check {
+  border-color: var(--warn);
+  white-space: nowrap;
 }
 
 .report input {

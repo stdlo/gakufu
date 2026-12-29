@@ -203,15 +203,6 @@ test('a pickup is not counted in the measure numbers', async () => {
   assert.deepEqual(numbers(await draw(pickup, 700)), [undefined, '8', '16'])
 })
 
-test('a last measure shortened by the pickup is not marked as short', async () => {
-  const flags = async (last: string) => {
-    const score = setPickup(written([['C5/q', HALVES, last]]), 0, true)
-    return marksIn((await draw(score))[0] ?? [], 'short').length
-  }
-  assert.equal(await flags('C5/h.'), 0)
-  assert.equal(await flags('C5/h'), 1)
-})
-
 test('a tempo is counted in the beat and stands over the time signature', async () => {
   const marks = async (time: [number, number], tempo: number) => {
     const score = setMeasureMeta(written([['r/w']], { time }), 0, { tempo })

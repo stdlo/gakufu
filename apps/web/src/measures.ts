@@ -1,19 +1,7 @@
 // Measures mode: whole measures are selected, on one staff or on every
 // staff of the part. The signs its keys put on them are in `endings.ts`.
 
-import {
-  beatOf,
-  durationTicks,
-  holdMeasure,
-  measureFullness,
-  measureMetaAt,
-  measureNumbers,
-  measureTicks,
-  partAt,
-  shortenHold,
-  staffMeasureAt,
-  voiceTicks,
-} from '@gakufu/core'
+import { holdMeasure, measureNumbers, partAt, shortenHold } from '@gakufu/core'
 import {
   apply,
   hasEvent,
@@ -123,27 +111,4 @@ export function measureList(measures: number[], numbers: number[]): string {
   const listed = new Intl.ListFormat('en').format(names)
   if (listed === '0') return 'the pickup measure'
   return `${measures.length === 1 ? 'measure' : 'measures'} ${listed}`
-}
-
-// Why the measure the cursor is in has a bar over it on this staff: how much
-// of its time signature its notes fill, as 'Measure 1 has 1 beat of 4', or
-// nothing when they fill it.
-export function lengthNotice(editor: Editor): string | undefined {
-  const { score, mode, cursor, selection } = editor
-  const at = mode.name === 'notes' ? cursor : selection?.head
-  const fullness = at && measureFullness(score, at)
-  if (!at || !fullness) return undefined
-  const { time } = measureMetaAt(score, at.measure)
-  // Too long is said of the longest voice, and too short of the first,
-  // since a voice after it may end early.
-  const lengths = staffMeasureAt(score, at).voices.map(voiceTicks)
-  const ticks = fullness === 'over' ? Math.max(...lengths) : (lengths[0] ?? 0)
-  const beat = durationTicks(beatOf(time))
-  const beats = Math.round((ticks / beat) * 100) / 100
-  const number = measureNumbers(score.measures)[at.measure]
-  const measure = number === 0 ? 'The pickup' : `Measure ${number}`
-  return (
-    `${measure} has ${beats} ${beats === 1 ? 'beat' : 'beats'} ` +
-    `of ${measureTicks(time) / beat}`
-  )
 }
