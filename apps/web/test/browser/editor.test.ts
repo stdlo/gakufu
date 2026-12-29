@@ -13,7 +13,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import { launch } from '@gakufu/test-browser'
+import { engine, launch } from '@gakufu/test-browser'
 import type {
   Browser,
   BrowserContextOptions,
@@ -2344,6 +2344,30 @@ test('the browser is asked to keep the library once it has a score of its own', 
   await context.addInitScript(() => {
     navigator.storage.persist = async () => {
       const asked = Number(localStorage.getItem('asked') ?? 0) + 1
+// What each browser says of a record whose key is taken.
+const KEY_TAKEN = {
+  chromium: 'Key already exists in the object store.',
+  firefox:
+    'A mutation operation in the transaction failed because a constraint was not satisfied.',
+  webkit: 'Key already exists in the object store',
+}
+
+test('a library the browser refuses to store says the browser’s reason', async () => {
+  // Stands in for a browser that refuses a score after taking it, as one
+  // with no room left does: the refusal comes later, on the request.
+  const { page, errors } = await openApp(() => {
+    IDBObjectStore.prototype.put = function refused(value: unknown) {
+      this.add(value)
+      return this.add(value)
+    }
+  })
+  assert.equal(
+    await page.getByText(/^The library could not be opened\./).textContent(),
+    `The library could not be opened. ${KEY_TAKEN[engine]}`,
+  )
+  assert.deepEqual(errors, [])
+})
+
       localStorage.setItem('asked', String(asked))
       return true
     }
