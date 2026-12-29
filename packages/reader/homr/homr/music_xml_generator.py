@@ -24,6 +24,9 @@ __all__ = [
 
 
 class NoteReading(TypedDict, total=False):
+    part: int
+    staff: int
+    start: float
     x: int
     y: int
     probability: float
@@ -86,21 +89,29 @@ def generate_xml(
 def read_measures(parts: list[m.Part]) -> list[MeasureReading]:
     """
     For every measure, over all parts: if a system starts with it, and for each of its
-    notes and rests where it is on the input image and the probability the model gave it.
+    notes and rests its part, its staff, when it starts in quarter notes from the start of
+    the measure, where it is on the input image and the probability the model gave it.
     """
     readings: list[MeasureReading] = []
     for index in range(max(len(part.measures) for part in parts)):
-        measures = [part.measures[index] for part in parts if index < len(part.measures)]
+        new_system = False
         notes: list[NoteReading] = []
-        for note in (note for measure in measures for note in measure.notes()):
-            reading: NoteReading = {}
-            if note.image_position is not None:
-                reading["x"], reading["y"] = note.image_position
-            if note.probability is not None:
-                reading["probability"] = round(note.probability, 4)
-            if reading:
+        for part_index, part in enumerate(parts):
+            if index >= len(part.measures):
+                continue
+            measure = part.measures[index]
+            new_system = new_system or any(isinstance(item, m.NewSystem) for item in measure.items)
+            for note in measure.notes():
+                reading: NoteReading = {
+                    "part": part_index,
+                    "staff": note.staff,
+                    "start": round(note.start / max(part.divisions, 1), 4),
+                }
+                if note.image_position is not None:
+                    reading["x"], reading["y"] = note.image_position
+                if note.probability is not None:
+                    reading["probability"] = round(note.probability, 4)
                 notes.append(reading)
-        new_system = any(isinstance(item, m.NewSystem) for measure in measures for item in measure.items)
         readings.append({"new_system": new_system, "notes": notes})
     return readings
 

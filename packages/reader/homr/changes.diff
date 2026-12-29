@@ -105,7 +105,7 @@ index 162cddc..01293a8 100644
  
      @property
 diff --git a/homr/music_xml_generator.py b/homr/music_xml_generator.py
-index 0ba62ac..e2e9ee1 100644
+index 0ba62ac..fe8b870 100644
 --- a/homr/music_xml_generator.py
 +++ b/homr/music_xml_generator.py
 @@ -5,6 +5,7 @@ accidentals, stems, beams), and homr/music_xml/writer.py writes the XML.
@@ -116,7 +116,7 @@ index 0ba62ac..e2e9ee1 100644
  
  from homr.music_xml import model as m
  from homr.music_xml.builder import PartBuilder
-@@ -13,7 +14,24 @@ from homr.music_xml.tokens import TimeSignature
+@@ -13,7 +14,27 @@ from homr.music_xml.tokens import TimeSignature
  from homr.music_xml.writer import write_part
  from homr.transformer.vocabulary import EncodedSymbol, is_lower_position
  
@@ -131,6 +131,9 @@ index 0ba62ac..e2e9ee1 100644
 +
 +
 +class NoteReading(TypedDict, total=False):
++    part: int
++    staff: int
++    start: float
 +    x: int
 +    y: int
 +    probability: float
@@ -142,7 +145,7 @@ index 0ba62ac..e2e9ee1 100644
  
  
  class XmlGeneratorArguments:
-@@ -30,11 +48,14 @@ def generate_xml(
+@@ -30,11 +51,14 @@ def generate_xml(
      staffs: list[list[EncodedSymbol]],
      title: str,
      inherited_times: list[TimeSignature | None] | None = None,
@@ -157,7 +160,7 @@ index 0ba62ac..e2e9ee1 100644
      """
      root = ET.Element("score-partwise", version="4.0")
      root.append(build_work(title))
-@@ -56,10 +77,34 @@ def generate_xml(
+@@ -56,10 +80,42 @@ def generate_xml(
          for complete in PASSES:
              complete(part)
      shorten_measure_rests_in_pickup(parts)
@@ -170,21 +173,29 @@ index 0ba62ac..e2e9ee1 100644
 +def read_measures(parts: list[m.Part]) -> list[MeasureReading]:
 +    """
 +    For every measure, over all parts: if a system starts with it, and for each of its
-+    notes and rests where it is on the input image and the probability the model gave it.
++    notes and rests its part, its staff, when it starts in quarter notes from the start of
++    the measure, where it is on the input image and the probability the model gave it.
 +    """
 +    readings: list[MeasureReading] = []
 +    for index in range(max(len(part.measures) for part in parts)):
-+        measures = [part.measures[index] for part in parts if index < len(part.measures)]
++        new_system = False
 +        notes: list[NoteReading] = []
-+        for note in (note for measure in measures for note in measure.notes()):
-+            reading: NoteReading = {}
-+            if note.image_position is not None:
-+                reading["x"], reading["y"] = note.image_position
-+            if note.probability is not None:
-+                reading["probability"] = round(note.probability, 4)
-+            if reading:
++        for part_index, part in enumerate(parts):
++            if index >= len(part.measures):
++                continue
++            measure = part.measures[index]
++            new_system = new_system or any(isinstance(item, m.NewSystem) for item in measure.items)
++            for note in measure.notes():
++                reading: NoteReading = {
++                    "part": part_index,
++                    "staff": note.staff,
++                    "start": round(note.start / max(part.divisions, 1), 4),
++                }
++                if note.image_position is not None:
++                    reading["x"], reading["y"] = note.image_position
++                if note.probability is not None:
++                    reading["probability"] = round(note.probability, 4)
 +                notes.append(reading)
-+        new_system = any(isinstance(item, m.NewSystem) for measure in measures for item in measure.items)
 +        readings.append({"new_system": new_system, "notes": notes})
 +    return readings
 +

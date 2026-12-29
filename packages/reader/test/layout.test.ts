@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { layoutOf, measuresIn, type PageRead } from '../src/layout.ts'
 
 const NONE_UNEVEN = new Set<number>()
+// Every note of these pages is the first of its measure, in the first
+// staff of the first part.
+const FIRST = { part: 0, staff: 1, start: 0 }
 
 test('a system with a bar line between every two measures gives each measure the box between its bar lines, over all the system’s staves', () => {
   const page: PageRead = {
@@ -30,12 +33,15 @@ test('a system with a bar line between every two measures gives each measure the
         ],
       ],
       measures: [
-        { new_system: false, notes: [{ x: 150, y: 120, probability: 0.9 }] },
+        {
+          new_system: false,
+          notes: [{ ...FIRST, x: 150, y: 120, probability: 0.9 }],
+        },
         {
           new_system: false,
           notes: [
-            { x: 350, y: 120, probability: 0.92 },
-            { x: 400, y: 220, probability: 0.4 },
+            { ...FIRST, x: 350, y: 120, probability: 0.92 },
+            { ...FIRST, x: 400, y: 220, probability: 0.4 },
           ],
         },
         { new_system: false, notes: [] },
@@ -83,10 +89,22 @@ test('the measures of a second system and of a second page are counted on from t
     reading: {
       systems: TWO_SYSTEMS,
       measures: [
-        { new_system: false, notes: [{ x: 100, y: 70, probability: 0.9 }] },
-        { new_system: false, notes: [{ x: 400, y: 60, probability: 0.88 }] },
-        { new_system: true, notes: [{ x: 100, y: 270, probability: 0.9 }] },
-        { new_system: false, notes: [{ x: 300, y: 270, probability: 0.9 }] },
+        {
+          new_system: false,
+          notes: [{ ...FIRST, x: 100, y: 70, probability: 0.9 }],
+        },
+        {
+          new_system: false,
+          notes: [{ ...FIRST, x: 400, y: 60, probability: 0.88 }],
+        },
+        {
+          new_system: true,
+          notes: [{ ...FIRST, x: 100, y: 270, probability: 0.9 }],
+        },
+        {
+          new_system: false,
+          notes: [{ ...FIRST, x: 300, y: 270, probability: 0.9 }],
+        },
       ],
     },
   }
@@ -107,7 +125,10 @@ test('the measures of a second system and of a second page are counted on from t
         ],
       ],
       measures: [
-        { new_system: false, notes: [{ x: 100, y: 120, probability: 0.9 }] },
+        {
+          new_system: false,
+          notes: [{ ...FIRST, x: 100, y: 120, probability: 0.9 }],
+        },
       ],
     },
   }
@@ -177,8 +198,8 @@ test('a line of measures is put on the system its notes are in, when homr read n
     reading: {
       systems: TWO_SYSTEMS,
       measures: [
-        { new_system: false, notes: [{ x: 100, y: 270 }] },
-        { new_system: false, notes: [{ x: 300, y: 265 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 100, y: 270 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 300, y: 265 }] },
       ],
     },
   }
@@ -209,21 +230,21 @@ test('without a bar line for each measure, two measures part between their notes
         {
           new_system: false,
           notes: [
-            { x: 100, y: 120 },
-            { x: 380, y: 120 },
+            { ...FIRST, x: 100, y: 120 },
+            { ...FIRST, x: 380, y: 120 },
           ],
         },
         {
           new_system: false,
           notes: [
-            { x: 440, y: 120 },
-            { x: 500, y: 120 },
+            { ...FIRST, x: 440, y: 120 },
+            { ...FIRST, x: 500, y: 120 },
           ],
         },
         { new_system: false, notes: [] },
         { new_system: false, notes: [] },
-        { new_system: false, notes: [{ x: 850, y: 120 }] },
-        { new_system: false, notes: [{ x: 950, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 850, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 950, y: 120 }] },
       ],
     },
   }
@@ -261,14 +282,17 @@ test('a measure is as sure as its least sure note, on the app’s scale, and nev
       ],
       measures: [
         // homr’s line, 0.8, is the app’s, 0.6.
-        { new_system: false, notes: [{ probability: 0.8 }] },
-        { new_system: false, notes: [{ probability: 0.9 }] },
+        { new_system: false, notes: [{ ...FIRST, probability: 0.8 }] },
+        { new_system: false, notes: [{ ...FIRST, probability: 0.9 }] },
         {
           new_system: false,
-          notes: [{ probability: 0.9 }, { probability: 0.4 }],
+          notes: [
+            { ...FIRST, probability: 0.9 },
+            { ...FIRST, probability: 0.4 },
+          ],
         },
-        { new_system: false, notes: [{ x: 700, y: 120 }] },
-        { new_system: false, notes: [{ probability: 0.84 }] },
+        { new_system: false, notes: [{ ...FIRST, x: 700, y: 120 }] },
+        { new_system: false, notes: [{ ...FIRST, probability: 0.84 }] },
       ],
     },
   }

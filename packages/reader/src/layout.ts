@@ -22,6 +22,11 @@ export type StaffPlace = {
 }
 
 export type NoteReading = {
+  // The part it is in, from 0, and its staff in the part, from 1.
+  part: number
+  staff: number
+  // When it starts, in quarter notes from the start of its measure.
+  start: number
   // Roughly where the note or rest is, in the pixels of the page's
   // picture: where the model looked as it read it.
   x?: number

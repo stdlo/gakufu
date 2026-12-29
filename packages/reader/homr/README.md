@@ -8,7 +8,7 @@ homr 1.0.0 writes MusicXML and nothing about how sure it was or where each measu
 - `homr/transformer/decoder_inference.py`: each symbol the model reads is given the probability the model gave it, the lowest of those of its rhythm, its pitch, and its accidental.
 - `homr/music_xml/model.py`: a note has a `probability`.
 - `homr/music_xml/builder.py`: a note takes the probability of the symbol it is made from.
-- `homr/music_xml_generator.py`: `generate_xml` can fill a list with what it wrote as each measure: whether a system starts with it, and for each of its notes and rests where it is on the picture and its probability.
+- `homr/music_xml_generator.py`: `generate_xml` can fill a list with what it wrote as each measure: whether a system starts with it, and for each of its notes and rests its part, its staff, when it starts in the measure, where it is on the picture, and its probability.
 - `homr/main.py`: `process_image` writes that list to the file, with the box of every staff of every system, the distance between two of its lines, and the x of its bar lines, in the pixels of the picture it was given.
 
 `changes.diff` is the same as a diff from homr's tag `v1.0.0`. Nothing else of homr is changed: the rest is the file `homr-1.0.0-py3-none-any.whl` that the app serves, which is homr's own package and its source.
