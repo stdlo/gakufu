@@ -65,6 +65,15 @@ const TRIED = [
       'to the next staff. Off, they go straight to the staff. Either way, ' +
       '; and , pick one note of a chord.',
   },
+  {
+    key: 'arrows',
+    on: 'letters',
+    off: 'notation',
+    label:
+      'The arrow keys do what H, J, K, and L do: ↑ and ↓ go from staff to ' +
+      'staff, and with Shift change the pitch. Off, ↑ and ↓ change the ' +
+      'pitch, as in other notation programs.',
+  },
 ] as const
 
 type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize' | 'density'

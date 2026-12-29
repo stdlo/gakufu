@@ -113,6 +113,7 @@ export const NOTE_COMMANDS: Command[] = [
     in: NOTE_CHANGING,
     title: 'Up an octave',
     key: 'Ctrl+ArrowUp',
+    alsoKey: 'Ctrl+Shift+K',
     edit: (e) => pitchOctave(e, 1),
   },
   {
@@ -122,6 +123,7 @@ export const NOTE_COMMANDS: Command[] = [
     in: NOTE_CHANGING,
     title: 'Down an octave',
     key: 'Ctrl+ArrowDown',
+    alsoKey: 'Ctrl+Shift+J',
     edit: (e) => pitchOctave(e, -1),
   },
   {

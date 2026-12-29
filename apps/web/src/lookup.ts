@@ -66,12 +66,31 @@ export type KeyPress = Pick<
 // Where a key is pressed, as far as it decides what the key does: the
 // mode, the instrument of the part the selection is in, in Lyrics whether
 // the note has several words already, as those of a chord sheet do, and how
-// Options has one note of a chord reached.
+// Options has one note of a chord reached and the arrow keys read.
 export type Where = {
   mode: ModeName
   instrument: Instrument
   hasSeveralWords?: boolean
   chordKeys?: 'own' | 'staff'
+  arrows?: 'notation' | 'letters'
+}
+
+// What an arrow key counts as while Options has the arrows do what the
+// letters under the right hand do: alone it moves as its letter does, and
+// with Shift, up and down change the pitch as Shift with K and J do.
+const ARROWS_AS_LETTERS: Record<string, string> = {
+  ArrowLeft: 'H',
+  ArrowDown: 'J',
+  ArrowUp: 'K',
+  ArrowRight: 'L',
+  'Shift+ArrowDown': 'Shift+J',
+  'Shift+ArrowUp': 'Shift+K',
+}
+
+// The key a press counts as where the editor is.
+export function keyAt(event: KeyPress, where: Where): string {
+  const key = keyOf(event)
+  return where.arrows === 'letters' ? (ARROWS_AS_LETTERS[key] ?? key) : key
 }
 
 export function whereOf(editor: Editor): Where {
@@ -157,7 +176,7 @@ export function commandOn(key: string, where: Where): Command | undefined {
 
 // The command a key press runs where the editor is, if it runs one.
 export function commandFor(event: KeyPress, where: Where): Command | undefined {
-  return commandOn(keyOf(event), where)
+  return commandOn(keyAt(event, where), where)
 }
 
 // The command the toolbar knows by a name.

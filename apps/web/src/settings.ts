@@ -27,6 +27,9 @@ export const CHOICES = {
   // the keys that go from staff to staff as well. Both are there to be
   // tried, until one is kept.
   chordKeys: ['own', 'staff'],
+  // What the arrow keys do: what they do in other notation programs, or
+  // what H, J, K, and L do. This too is there to be tried.
+  arrows: ['notation', 'letters'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
   // Whether the library has been given its sample scores, which it is
@@ -56,6 +59,7 @@ const DEFAULTS: Settings = {
   octaveMarks: 'shown',
   hints: 'shown',
   chordKeys: 'own',
+  arrows: 'notation',
   wordmark: 'Gakufu',
   hands: 'staff',
   samples: 'wanted',
@@ -103,6 +107,7 @@ function validated(stored: Record<string, unknown>): Settings {
     ),
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
     chordKeys: pick(CHOICES.chordKeys, stored.chordKeys, DEFAULTS.chordKeys),
+    arrows: pick(CHOICES.arrows, stored.arrows, DEFAULTS.arrows),
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
     hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),

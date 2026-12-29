@@ -11,7 +11,7 @@ import {
   commandOn,
   isOffered,
   isOwn,
-  keyOf,
+  keyAt,
   keysOf,
   offeredWhen,
   wayTo,
@@ -110,10 +110,10 @@ export function unboundOffer(
   event: KeyPress,
   where: Where,
 ): string | undefined {
-  const elsewhere = meaningElsewhere(keyOf(event), where)
+  const elsewhere = meaningElsewhere(keyAt(event, where), where)
   if (!elsewhere) return undefined
   if (where.mode === 'view') return 'edit'
-  return where.mode === 'fingers' && isFingerKey(keyOf(event))
+  return where.mode === 'fingers' && isFingerKey(keyAt(event, where))
     ? undefined
     : wayTo(elsewhere, where)
 }
@@ -127,7 +127,7 @@ export function unboundNotice(
   event: KeyPress,
   where: Where,
 ): string | undefined {
-  const key = keyOf(event)
+  const key = keyAt(event, where)
   if (key === 'Escape' || event.key === 'Tab') return undefined
   const elsewhere = meaningElsewhere(key, where)
   if (where.mode === 'view' && elsewhere) return VIEW_ONLY

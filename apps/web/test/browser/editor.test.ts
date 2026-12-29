@@ -5533,6 +5533,28 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   assert.deepEqual(errors, [])
 })
 
+test('the switch in Options has the arrows do what H, J, K, and L do, and off Down changes the pitch', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowDown')
+  assert.equal((await melodyIn(page, 0))[0], 'D4')
+  await openFrom(page, 'Options')
+  await page
+    .getByRole('checkbox', {
+      name: /^The arrow keys do what H, J, K, and L do/,
+    })
+    .check()
+  await page.keyboard.press('Escape')
+  // Down goes to the left hand's chord, and with Shift moves it a step.
+  await page.keyboard.press('ArrowDown')
+  assert.equal((await melodyIn(page, 0))[0], 'D4')
+  assert.equal(await firstChord(page), 'C3 E3 G3')
+  await page.keyboard.press('Shift+ArrowDown')
+  assert.equal(await firstChord(page), 'B2 D3 F3')
+  assert.deepEqual(errors, [])
+})
+
 test('a click on one head of a chord picks that note, and the bar under the score moves and deletes it alone', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

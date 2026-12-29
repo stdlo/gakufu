@@ -2698,7 +2698,8 @@ function notesOf(editor: Editor): string {
 // mode is for something else, and none of its keys touches a note.
 const PITCH_KEYS = [
   ...['ArrowUp', 'Shift+K', 'ArrowDown', 'Shift+J'],
-  ...['Ctrl+ArrowUp', 'Ctrl+ArrowDown', '+', '-'],
+  ...['Ctrl+ArrowUp', 'Ctrl+Shift+K', 'Ctrl+ArrowDown', 'Ctrl+Shift+J'],
+  ...['+', '-'],
 ]
 const TAKING_KEYS = ['Backspace', 'Ctrl+X', 'Ctrl+V', 'Ctrl+Backspace']
 const CHORD_KEYS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map(
@@ -2754,7 +2755,8 @@ function markingKeys(mode: ModeName, instrument: Instrument): string[] {
 // These notes are in a soprano recorder's lower octave, so it has none an
 // octave under them.
 function isPastRange(key: string, instrument: Instrument): boolean {
-  return instrument === 'recorder' && key === 'Ctrl+ArrowDown'
+  const isOctaveDown = key === 'Ctrl+ArrowDown' || key === 'Ctrl+Shift+J'
+  return instrument === 'recorder' && isOctaveDown
 }
 
 test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
@@ -4185,6 +4187,35 @@ test('with the keys of the staves going through a chord, K and J pick its notes 
     commandFor(press('k'), { ...where, mode: 'measures' })?.title,
     'Staff above',
   )
+})
+
+test('with the arrows as the letters, an arrow does what its letter does, and Shift with up or down changes the pitch', () => {
+  const where = { ...at('normal', 'piano'), arrows: 'letters' } as const
+  const titled = (key: string, held: { shift?: true } = {}) =>
+    commandFor(press(key, held), where)?.title
+  assert.deepEqual(
+    ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'].map((key) =>
+      titled(key),
+    ),
+    ['Previous note', 'Staff below', 'Staff above', 'Next note'],
+  )
+  assert.equal(titled('ArrowUp', { shift: true }), 'Up a step')
+  assert.equal(titled('ArrowDown', { shift: true }), 'Down a step')
+  assert.equal(
+    titled('ArrowRight', { shift: true }),
+    'Select on to the next note',
+  )
+  // As other notation programs have them, up and down change the pitch.
+  assert.equal(
+    commandFor(press('ArrowUp'), at('normal', 'piano'))?.title,
+    'Up a step',
+  )
+})
+
+test('a note goes up and down an octave from the letters, with no arrow key', () => {
+  const start = select(editingOde(), eventOf(0, 0))
+  assert.equal(written(keyed(start, 'Ctrl+Shift+k').score, 0)[0], 'E5:quarter')
+  assert.equal(written(keyed(start, 'Ctrl+Shift+j').score, 0)[0], 'E3:quarter')
 })
 
 test('Shift with a letter adds the note nearest the picked note of a chord, and says when the chord has it', () => {
