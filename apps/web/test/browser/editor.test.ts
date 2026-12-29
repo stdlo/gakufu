@@ -1819,7 +1819,9 @@ test('while V holds selecting on, a drag up from a note, a double click, and a d
   await page.mouse.down()
   await page.mouse.move(chord.x, chord.y, { steps: 4 })
   await page.mouse.up()
-  assert.notEqual(await detail.textContent(), '1 note')
+  // Over the left hand's last chord of the line, the melody is selected up to
+  // the note over it.
+  assert.equal(await detail.textContent(), '20 notes')
   assert.equal(await page.locator('.status .mode').textContent(), 'Select')
   assert.deepEqual(errors, [])
 })
