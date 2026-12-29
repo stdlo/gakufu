@@ -50,8 +50,7 @@ export function usePrint(): () => void {
       update((editor) =>
         refuse(
           editor,
-          'The browser did not print. If Gakufu was opened from the Home ' +
-            'Screen, save a copy and print it from Gakufu in Safari.',
+          'Did not print. Opened from the Home Screen? Print from Safari.',
         ),
       )
     }, PRINT_START_MS)

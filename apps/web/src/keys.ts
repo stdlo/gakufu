@@ -157,10 +157,7 @@ export function unboundNotice(
     return `Not in ${mode}: ${pressed} is “${elsewhere.title}” ${when}.`
   }
   if (key === 'Shift+ArrowUp' || key === 'Shift+ArrowDown') {
-    return (
-      `${pressed} selects nothing, since a selection stays on one ` +
-      'staff. Without Shift it changes the pitch.'
-    )
+    return `${pressed} selects nothing: one staff at a time.`
   }
   const isCharacter = /^(Shift\+)?.$/.test(key)
   return isCharacter ? `${pressed} does nothing in ${mode}.` : undefined

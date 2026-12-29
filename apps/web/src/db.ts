@@ -52,8 +52,7 @@ function open(): Promise<IDBDatabase> {
     request.onblocked = () =>
       reject(
         new Error(
-          'Gakufu is open in another tab from before an update. ' +
-            'Close or reload that tab, then reload this one.',
+          'An older Gakufu is open in another tab. Close it, then reload.',
         ),
       )
   })

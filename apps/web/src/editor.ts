@@ -397,23 +397,22 @@ export function commit(
 // What is said of an edit that is not made, because it would put a note
 // where none can be written or saved.
 const PAST_OCTAVES = {
-  low: 'A note can go no lower than octave 0, so nothing was changed.',
-  high: 'A note can go no higher than octave 9, so nothing was changed.',
+  low: 'No lower than octave 0.',
+  high: 'No higher than octave 9.',
 }
 
 // What is said when an edit left octave lines with no note under them.
 function linesGone(count: number): string | undefined {
   if (count === 0) return undefined
   return count === 1
-    ? 'An octave line with no note left under it was taken off.'
-    : `${count} octave lines with no note left under them were taken off.`
+    ? 'An octave line left empty was removed.'
+    : `${count} octave lines left empty were removed.`
 }
 
-export const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'
+export const VIEW_ONLY = 'Viewing. E to edit.'
 
 // The same of a score from a link, whose changes nothing would save.
-export const KEEP_FIRST =
-  'Viewing only: keep the score, with the button above it, then edit it.'
+export const KEEP_FIRST = 'Viewing. Keep the score to edit.'
 
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {
@@ -429,7 +428,7 @@ export function refuse(editor: Editor, notice: string, offer?: string): Editor {
 export function undo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.past.at(-1)
-  if (!snapshot) return refuse(editor, 'There is nothing to undo.')
+  if (!snapshot) return refuse(editor, 'Nothing to undo.')
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -448,7 +447,7 @@ function restored(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.future.at(-1)
-  if (!snapshot) return refuse(editor, 'There is nothing to redo.')
+  if (!snapshot) return refuse(editor, 'Nothing to redo.')
   const { score, selection, cursor } = editor
   return restored({
     ...editor,

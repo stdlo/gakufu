@@ -20,10 +20,10 @@ export class Failure extends Component<
       <main className="failure" role="alert">
         <h1>Gakufu has stopped</h1>
         <p>
-          Something went wrong in showing this page.{' '}
+          This page failed to show.{' '}
           {this.state.wasUnkept
-            ? 'The score is from a link and is not saved here. The link still has it.'
-            : 'Your score is saved as you left it, or is in your downloads if the browser refused to store it.'}
+            ? 'Not saved here. The link still has it.'
+            : 'Your score is saved, or is in your downloads.'}
         </p>
         <button className="primary" onClick={() => location.reload()}>
           Reload the page

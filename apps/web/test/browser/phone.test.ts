@@ -286,7 +286,7 @@ test('two quick taps on two heads of one chord pick one and then the other, and 
   await page.touchscreen.tap(middle.x, middle.y)
   assert.deepEqual(
     await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
-    ['Normal · One note', 'E3, note 2 of 3 from the lowest'],
+    ['Normal · One note', 'E3, 2 of 3 from the lowest'],
   )
   assert.equal(await page.locator('.overlay .picked').count(), 1)
   assert.deepEqual(errors, [])
@@ -1894,9 +1894,7 @@ test('with “Select” on, a tap on a second note takes every note from the fir
     await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
     ['Select', '4 notes'],
   )
-  await page
-    .getByText('A tap on a note takes all up to it. “Select” ends selecting.')
-    .waitFor()
+  await page.getByText('Tap a note: all up to it. “Select” ends.').waitFor()
   // The button is within the screen, where a thumb reaches it.
   const box = await select.boundingBox()
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390)
@@ -1932,7 +1930,7 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
   // from the lowest. A tap on a head picks that note.
   const lowest = await notehead(page, 4)
   await page.touchscreen.tap(lowest.x, lowest.y)
-  assert.deepEqual(await shown(), ['Normal · One note', 'C3, the lowest of 3'])
+  assert.deepEqual(await shown(), ['Normal · One note', 'C3, lowest of 3'])
   assert.equal(await oneNote.getAttribute('aria-pressed'), 'true')
   // Past the lowest it takes the whole chord, and then goes from the top.
   await press(page, 'One note')
@@ -1940,12 +1938,12 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
   await press(page, 'One note', 'One note')
   assert.deepEqual(await shown(), [
     'Normal · One note',
-    'E3, note 2 of 3 from the lowest',
+    'E3, 2 of 3 from the lowest',
   ])
   await press(page, 'Up a step')
   assert.deepEqual(await shown(), [
     'Normal · One note',
-    'F3, note 2 of 3 from the lowest',
+    'F3, 2 of 3 from the lowest',
   ])
   assert.deepEqual(errors, [])
 })

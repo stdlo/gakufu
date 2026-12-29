@@ -28,8 +28,8 @@ export type Status = {
 export type By = 'keys' | 'touch'
 
 const PICKED_ENDS: Record<By, string> = {
-  keys: 'Escape takes the whole chord.',
-  touch: '“One note” goes on to the next one down.',
+  keys: 'Esc: the whole chord.',
+  touch: '“One note”: the next one down.',
 }
 
 // What is said of the one picked note of a chord: its name, and where in
@@ -39,16 +39,16 @@ function pickedInWords(editor: Editor, by: By): Partial<Status> | undefined {
   if (!picked) return undefined
   const count = eventAt(editor.score, picked.at).notes.length
   const places = new Map([
-    [0, `the lowest of ${count}`],
-    [count - 1, `the highest of ${count}`],
+    [0, `lowest of ${count}`],
+    [count - 1, `highest of ${count}`],
   ])
   const place =
     places.get(picked.place) ??
-    `note ${picked.place + 1} of ${count} from the lowest`
+    `${picked.place + 1} of ${count} from the lowest`
   return {
     part: 'One note',
     detail: `${pitchName(picked.note)}, ${place}`,
-    does: 'A step, an accidental, or Delete changes it alone.',
+    does: 'Changes this note alone.',
     ends: PICKED_ENDS[by],
   }
 }

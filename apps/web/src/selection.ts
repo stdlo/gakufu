@@ -127,12 +127,10 @@ function oneStaff({ name }: Mode): string {
 }
 
 // What a move to another staff is told while selecting is held on.
-const ONE_STAFF_GROWS =
-  'Selecting goes along one staff. In Measures, M takes both staves.'
+const ONE_STAFF_GROWS = 'One staff at a time. In Measures, M takes both.'
 
 // What a change of voice is told then.
-const ONE_VOICE_GROWS =
-  'Selecting goes along one voice: end it with Escape or “Select” first.'
+const ONE_VOICE_GROWS = 'One voice at a time. Esc ends selecting.'
 
 // What the button is called that goes to Measures with both staves selected.
 export const BOTH_STAVES = 'Measures: both staves'
@@ -227,8 +225,7 @@ export function restOn(editor: Editor, ref: EventRef): Editor {
   const what = measures ? 'measures' : 'notes and rests'
   return refuse(
     chosen,
-    `${count} ${what} are selected, up to the one you rested on. Tap one to ` +
-      'select it alone.',
+    `${count} ${what} selected. Tap one to select it alone.`,
   )
 }
 

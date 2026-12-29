@@ -359,9 +359,7 @@ function stretches(voices: EventRef[][]): Stretch[] {
   })
 }
 
-const REST_GONE =
-  'The rest is gone already. To delete this note, click it, or go off it ' +
-  'and back.'
+const REST_GONE = 'Already gone. Select the note to delete it.'
 
 // Turns the selected notes into rests, or deletes the rests when rests are
 // all that is selected. With one note of a chord picked, only it goes. Where

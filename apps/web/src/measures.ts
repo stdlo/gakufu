@@ -69,11 +69,7 @@ export function holdLonger(editor: Editor): Editor {
   const { last } = selectedSpan(editor)
   const longer = holdMeasure(editor.score, last)
   return longer === editor.score
-    ? refuse(
-        editor,
-        'Only a measure of one strummed chord, or one chord name over rests, ' +
-          'is held longer.',
-      )
+    ? refuse(editor, 'Only a measure of one chord is held longer.')
     : apply(editor, () => longer)
 }
 
@@ -83,11 +79,7 @@ export function holdShorter(editor: Editor): Editor {
   const { last } = selectedSpan(editor)
   const shorter = shortenHold(editor.score, last)
   return shorter === editor.score
-    ? refuse(
-        editor,
-        'No chord is held here: neither this measure nor the next is the ' +
-          'chord before it once more.',
-      )
+    ? refuse(editor, 'No chord is held here.')
     : apply(editor, () => shorter)
 }
 

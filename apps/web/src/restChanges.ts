@@ -24,25 +24,18 @@ import { measureList } from './measures.ts'
 // Why a rest that Delete was pressed on is still there, when none went.
 const REST_STAYS: Record<RestKept['why'], string> = {
   'starts its measure':
-    'Type a note over this rest in Notes to replace it: no note comes ' +
-    'before it in its measure to hold through it.',
-  'alone in its measure':
-    'Use “Delete the selected measures” to take the measure out: its ' +
-    'rests are all it has.',
-  'in a tuplet': 'This rest stays: the notes of a tuplet keep their lengths.',
-  'beside a voice that goes on':
-    'This rest stays: the second voice goes on in a measure where both ' +
-    'voices have notes.',
+    'No note before it to hold. Type a note over it in Notes.',
+  'alone in its measure': 'The measure has only rests. Delete the measure.',
+  'in a tuplet': 'This rest stays: it is in a tuplet.',
+  'beside a voice that goes on': 'This rest stays: the second voice goes on.',
 }
 
 // The same of a rest that stayed while others went.
 const WHY_KEPT: Record<RestKept['why'], string> = {
-  'starts its measure':
-    'no note comes before it in its measure to hold through it',
+  'starts its measure': 'no note comes before it to hold',
   'alone in its measure': 'its measure has nothing else',
-  'in a tuplet': 'the notes of a tuplet keep their lengths',
-  'beside a voice that goes on':
-    'the second voice goes on in a measure where both have notes',
+  'in a tuplet': 'it is in a tuplet',
+  'beside a voice that goes on': 'the second voice goes on',
 }
 
 // Each kind of mark as it is said of one and of several.
@@ -111,8 +104,8 @@ export function removeRests(editor: Editor, refs: EventRef[]): Editor {
 function heldNotice(count: number): string | undefined {
   if (count === 0) return undefined
   return count === 1
-    ? 'The note before the rest lasts through it now.'
-    : `The notes before ${count} rests last through them now.`
+    ? 'The note lasts through the rest now.'
+    : `The notes last through ${count} rests now.`
 }
 
 function unprintedNotice(count: number): string | undefined {
@@ -126,7 +119,7 @@ function unprintedNotice(count: number): string | undefined {
 export function holdThrough(editor: Editor): Editor {
   const { score, held, removed } = holdNotes(editor.score, selected(editor))
   return held === 0
-    ? refuse(editor, 'No selected note has a rest after it in its measure.')
+    ? refuse(editor, 'No rest follows a selected note.')
     : saying(commitInPlace(editor, score), removedNotice(removed))
 }
 
@@ -134,11 +127,7 @@ export function holdThrough(editor: Editor): Editor {
 export function halve(editor: Editor): Editor {
   const { score, halved } = halveNotes(editor.score, selected(editor))
   return halved === 0
-    ? refuse(
-        editor,
-        'Select a note with no dot, no tie to the next note, and no tuplet ' +
-          'to cut it in half.',
-      )
+    ? refuse(editor, 'Halving needs a note with no dot, tie, or tuplet.')
     : commitInPlace(editor, score)
 }
 
@@ -157,10 +146,10 @@ function measuresOfSelection(editor: Editor): MeasureRef[] {
 
 // Why a measure keeps its voices when one voice was asked for.
 const VOICES_STAY: Record<VoicesApart['why'], string> = {
-  'sound together': 'notes of both sound together there',
-  'in a tuplet': 'the notes of a tuplet don’t fit in one line there',
-  'marked rest': 'a rest there has a mark that one voice has no place for',
-  'goes on': 'the second goes on in a measure that keeps two',
+  'sound together': 'both sound together',
+  'in a tuplet': 'a tuplet doesn’t fit one line',
+  'marked rest': 'a rest’s mark needs its voice',
+  'goes on': 'the second voice goes on',
 }
 
 // The measures of a list, each once and in order, by their numbers.

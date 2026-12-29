@@ -47,7 +47,7 @@ function readScore(bytes: Uint8Array): {
     return { score: scoreFromFile(text, newId()) }
   }
   if (start.startsWith('%PDF')) {
-    throw new Error('Press “Import PDF” to see how to turn it into a score.')
+    throw new Error('A PDF opens from “Import PDF”.')
   }
   if (!start.startsWith('<')) {
     throw new Error('It is not a Gakufu, MusicXML, MuseScore, or MIDI file.')

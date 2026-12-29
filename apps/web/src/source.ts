@@ -14,9 +14,7 @@ import {
 import { refuse } from './editor.ts'
 import { update } from './store.ts'
 
-const CHECKED_NOT_STORED =
-  'The browser refused to store that this measure is checked, so it will be ' +
-  'tinted again the next time the score is opened.'
+const CHECKED_NOT_STORED = 'Checked, but the browser refused to store it.'
 
 export type OpenSource = Source & {
   // The recognized measures the owner has looked at and passed.

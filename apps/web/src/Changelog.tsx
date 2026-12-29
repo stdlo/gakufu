@@ -60,7 +60,7 @@ function Changes() {
       {update.isReady && (
         <p className="newer" role="status">
           {update.isRefused
-            ? 'The score could not be saved, so the page was not reloaded.'
+            ? 'Not reloaded: the score could not be saved.'
             : 'A newer Gakufu is ready.'}{' '}
           <button onClick={update.reload}>Reload</button>
         </p>

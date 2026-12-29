@@ -526,7 +526,7 @@ test('a sound first chosen with no network says so, and is fetched once it is ch
   await flute.click()
   const refusal = page
     .getByRole('dialog', { name: 'This score' })
-    .getByText('Check the network, then choose it again.')
+    .getByText('Playing the app’s own sound.')
   await refusal.waitFor()
   await page.context().setOffline(false)
   await flute.click()

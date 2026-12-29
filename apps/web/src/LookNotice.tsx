@@ -10,8 +10,8 @@ export function LookNotice() {
   if (!unfetched || passed === unfetched) return null
   return (
     <p className="update" role="status">
-      The {LOOKS[unfetched].name} look could not be fetched. Check the network,
-      then reload. <button onClick={() => location.reload()}>Reload</button>
+      The {LOOKS[unfetched].name} look didn’t load. Check the network.{' '}
+      <button onClick={() => location.reload()}>Reload</button>
       <button onClick={() => setPassed(unfetched)}>Later</button>
     </p>
   )

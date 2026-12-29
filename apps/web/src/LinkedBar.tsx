@@ -35,15 +35,15 @@ export function LinkedBar(props: { alreadyThere: Named | undefined }) {
   return (
     <div className="report offers" role="region" aria-label="From a link">
       <p>
-        This score is from a link and is not saved here.
+        From a link. Not saved here.
         {alreadyThere &&
           (alreadyThere.id === id
-            ? ' Your library already has it.'
-            : ' Your library already has a score of this title.')}
+            ? ' Already in your library.'
+            : ' Your library has one of this title.')}
         {state === 'refused' && (
           <span className="problem" role="alert">
             {' '}
-            The browser refused to store it. Save a copy to keep it as a file.
+            The browser refused to store it. Save a copy.
           </span>
         )}
       </p>
