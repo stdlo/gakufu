@@ -108,7 +108,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 The interface shows a thing and lets it be done. It does not explain itself: the explanation is in Help.
 
 - A label is one to three words, 28 characters at most: the words on a control, a command's title, a heading, a field's name. A tooltip and an accessible name are the label and its key, and nothing more: “This score”, “Copy (Ctrl+C)”. A name that a screen reader needs more of, as a diagram's is, is still a name and never a sentence.
-- The status line says a state in a few words, as `SELECT · 4 notes` does, and what its keys do as keys: as many hints as there is room for, the most useful first, and never a part of one.
+- The status line says a state in a few words, as `SELECT · 4 notes` does, and what its keys do as keys: as many hints as there is room for, the most useful first, and never a part of one. Where the main pointer is a finger there may be no keyboard, so they wait for the first key pressed outside a text box, which the keys on the screen are for.
 - A notice or a refusal says what stopped it and the way on, in about eight words, 64 characters at most: “Viewing. E to edit.”
 - A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
 - A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.

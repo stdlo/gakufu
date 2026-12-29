@@ -295,6 +295,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On a tablet the status line has key hints only once a key has been pressed, where it had them with no keyboard there.
 - With letters set larger in the browser, up to twice the size, nothing on a phone slides sideways: the top bar's buttons share its width, the keys under the score keep to theirs, and the round label at the foot of Options grows with its print.
 - On a short phone, 600 pixels high or less, the score has half as much room again while notes are written: the modes are in “More”, first in its list, and the piano keys are a finger high.
 - Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.

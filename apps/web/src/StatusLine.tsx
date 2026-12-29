@@ -2,6 +2,7 @@ import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
+import { useHasKeyboard } from './hasKeyboard.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { whereOf, type Where } from './lookup.ts'
@@ -52,7 +53,8 @@ export function StatusLine(props: {
   )
   // The keys of the lyric box are not those of the verses' text.
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
-  const isHinting = props.hints && !isTextOpen
+  const hasKeyboard = useHasKeyboard()
+  const isHinting = props.hints && hasKeyboard && !isTextOpen
   const hints = useMemo(
     () =>
       isHinting

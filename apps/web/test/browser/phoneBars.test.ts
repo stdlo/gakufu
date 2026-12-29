@@ -685,6 +685,26 @@ test('the verses are typed as text with a button for each mark, which leaves the
   assert.deepEqual(errors, [])
 })
 
+for (const [width, height] of [
+  [820, 1180],
+  [1180, 820],
+] as const) {
+  test(`the status line has key hints once a key is pressed, and none for what is typed on the screen, on a tablet ${width} by ${height}`, async () => {
+    const { page, errors } = await openApp(width, height)
+    const hints = page.locator('.status .hint:visible')
+    // The keys on the screen come up for a text box.
+    await page.getByRole('searchbox').pressSequentially('Ode')
+    await openSample(page, 'Ode to Joy')
+    assert.equal(await hints.count(), 0)
+    await press(page, 'Edit', 'Notes')
+    assert.equal(await hints.count(), 0)
+    await page.keyboard.press('ArrowRight')
+    await hints.first().waitFor()
+    assert.equal(await hints.first().innerText(), 'A to G a note')
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('keys are named in the command list on a tablet, and not on a phone', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
