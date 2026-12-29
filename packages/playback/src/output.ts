@@ -10,7 +10,7 @@
 // word, and a press that finds a dead output opens another.
 
 import type { Sound } from '@gakufu/core'
-import { fetchSamples, recordingsHeld, samplesOf } from './samples.ts'
+import { fetchSamples, recordingsHeld } from './samples.ts'
 import { noteSound, soundLog } from './soundLog.ts'
 import { isSampled } from './sounds.ts'
 import { createMaster } from './voices.ts'
@@ -100,21 +100,18 @@ export function audioOutput(): Output {
   return isLost && !turningOn ? replaceOutput(output, state) : output
 }
 
-// Whether these sounds can be played as they are, with nothing to fetch
-// first.
-export function areFetched(sounds: Iterable<Sound>): boolean {
-  return [...sounds].every((sound) => !isSampled(sound) || samplesOf(sound))
-}
+// What recordings are decoded at where nothing has played yet, which is
+// what phones play at.
+const USUAL_SAMPLE_RATE = 48_000
 
 // Fetches the recordings of those of these sounds that are played from
 // recordings, and settles with the ones whose recordings couldn't be
 // fetched, which play as the sounds made here until they can be.
 export async function fetchSounds(sounds: Iterable<Sound>): Promise<Sound[]> {
   const sampled = [...new Set(sounds)].filter(isSampled)
-  if (sampled.length === 0) return []
-  const { context } = audioOutput()
+  const sampleRate = output?.context.sampleRate ?? USUAL_SAMPLE_RATE
   const fetched = await Promise.allSettled(
-    sampled.map((sound) => fetchSamples(sound, context)),
+    sampled.map((sound) => fetchSamples(sound, sampleRate)),
   )
   return sampled.filter((_, index) => fetched[index]?.status === 'rejected')
 }

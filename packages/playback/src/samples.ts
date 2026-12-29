@@ -1,10 +1,11 @@
 // The recordings a sampled sound is played from, fetched and made ready
-// the first time the sound is wanted, and kept for as long as the page is
-// open.
+// when the sound is wanted, and kept until it no longer is.
 
+import type { Sound } from '@gakufu/core'
 import { sampleFilesOf } from './sampleFiles.ts'
 import { held, struck } from './shape.ts'
-import type { SampledSound } from './sounds.ts'
+import { noteSound } from './soundLog.ts'
+import { isSampled, type SampledSound } from './sounds.ts'
 
 // One note of an instrument, recorded.
 export type Sample = {
@@ -20,7 +21,9 @@ export type Sample = {
 const HELD: ReadonlySet<SampledSound> = new Set(['baroque-recorder', 'flute'])
 
 const ready = new Map<SampledSound, Sample[]>()
-const coming = new Map<SampledSound, Promise<void>>()
+// Those under way, each with what calls it off.
+type Coming = { fetched: Promise<void>; calledOff: AbortController }
+const coming = new Map<SampledSound, Coming>()
 
 // A sound's recordings, once they have been fetched.
 export function samplesOf(sound: SampledSound): Sample[] | undefined {
@@ -29,8 +32,7 @@ export function samplesOf(sound: SampledSound): Sample[] | undefined {
 
 // The sounds whose recordings are here or on their way, in words.
 export function recordingsHeld(): string[] {
-  const onTheirWay = [...coming.keys()].filter((sound) => !ready.has(sound))
-  return [...ready.keys(), ...onTheirWay.map((sound) => `${sound} coming`)]
+  return [...ready.keys(), ...[...coming.keys()].map((s) => `${s} coming`)]
 }
 
 // The channels of a recording mixed into one, which is what a phone's
@@ -53,48 +55,126 @@ function bufferOf(samples: Float32Array, sampleRate: number): AudioBuffer {
   return buffer
 }
 
-async function fetchSample(
-  context: BaseAudioContext,
-  sound: SampledSound,
-  file: { midi: number; address: string },
-): Promise<Sample> {
-  const response = await fetch(file.address)
+async function bytesOf(
+  address: string,
+  signal: AbortSignal,
+): Promise<ArrayBuffer> {
+  const response = await fetch(address, { signal })
   if (!response.ok) {
-    throw new Error(`${file.address} was not fetched: ${response.status}`)
+    throw new Error(`${address} was not fetched: ${response.status}`)
   }
-  const decoded = await context.decodeAudioData(await response.arrayBuffer())
+  return response.arrayBuffer()
+}
+
+function sampleOf(
+  sound: SampledSound,
+  midi: number,
+  decoded: AudioBuffer,
+): Sample {
   const recorded = mixed(decoded)
   const rate = decoded.sampleRate
   if (!HELD.has(sound)) {
-    return { midi: file.midi, buffer: bufferOf(struck(recorded, rate), rate) }
+    return { midi, buffer: bufferOf(struck(recorded, rate), rate) }
   }
   const { samples, roundFrom } = held(recorded, rate)
   return {
-    midi: file.midi,
+    midi,
     buffer: bufferOf(samples, rate),
     roundFrom: roundFrom / rate,
   }
 }
 
-// Fetches a sound's recordings, unless they are here or on their way.
-// Rejects when one can't be fetched or read; the next call tries again.
+// Settles as the work does, or rejects as soon as the signal is aborted,
+// for work that can't itself be stopped.
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  const { promise: aborted, reject } = Promise.withResolvers<never>()
+  signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  if (signal.aborted) reject(signal.reason)
+  return Promise.race([work, aborted])
+}
+
+async function samplesFrom(
+  sound: SampledSound,
+  sampleRate: number,
+  signal: AbortSignal,
+): Promise<Sample[]> {
+  const packed = await Promise.all(
+    sampleFilesOf(sound).files.map(async ({ midi, address }) => ({
+      midi,
+      bytes: await bytesOf(address, signal),
+    })),
+  )
+  // It needs no sound output, so one that is dead or not yet allowed holds
+  // up no decoding.
+  const decoder = new OfflineAudioContext(1, 1, sampleRate)
+  const samples: Sample[] = []
+  // One after another: a recording takes many times its room until it is cut
+  // to what is played, and a phone may not have that for all at once.
+  for (const { midi, bytes } of packed) {
+    const decoded = await unlessAborted(decoder.decodeAudioData(bytes), signal)
+    samples.push(sampleOf(sound, midi, decoded))
+  }
+  return samples
+}
+
+// How long a sound's recordings may take to come and be decoded. The
+// largest, 2 MB, takes half of this at a megabit a second.
+const LONGEST_MILLISECONDS = 40_000
+
+async function fetchAll(
+  sound: SampledSound,
+  sampleRate: number,
+  calledOff: AbortController,
+): Promise<void> {
+  const tooLong = setTimeout(
+    () => calledOff.abort(new Error('it took too long')),
+    LONGEST_MILLISECONDS,
+  )
+  try {
+    const samples = await samplesFrom(sound, sampleRate, calledOff.signal)
+    ready.set(sound, samples)
+    noteSound(`${sound} loaded`)
+  } catch (error) {
+    noteSound(`${sound} not loaded: ${String(error)}`)
+    throw error
+  } finally {
+    clearTimeout(tooLong)
+    if (coming.get(sound)?.calledOff === calledOff) coming.delete(sound)
+  }
+}
+
+// Fetches a sound's recordings and decodes them at a sample rate, unless
+// they are here or on their way. Rejects when one can't be fetched or read,
+// or has not come in time; the next call tries again.
 export function fetchSamples(
   sound: SampledSound,
-  context: BaseAudioContext,
+  sampleRate: number,
 ): Promise<void> {
+  if (ready.has(sound)) return Promise.resolve()
   const underWay = coming.get(sound)
-  if (underWay) return underWay
-  const fetching = Promise.all(
-    sampleFilesOf(sound).files.map((file) => fetchSample(context, sound, file)),
-  ).then(
-    (samples) => {
-      ready.set(sound, samples)
-    },
-    (error: unknown) => {
-      coming.delete(sound)
-      throw error
-    },
-  )
-  coming.set(sound, fetching)
-  return fetching
+  if (underWay) return underWay.fetched
+  const calledOff = new AbortController()
+  const fetched = fetchAll(sound, sampleRate, calledOff)
+  coming.set(sound, { fetched, calledOff })
+  return fetched
+}
+
+// Lets go of the recordings of every sound but these, and calls off those
+// on their way: decoded, the piano's thirty notes of up to eight seconds
+// take some 45 MB.
+export function keepSamples(sounds: ReadonlySet<Sound>): void {
+  for (const sound of ready.keys()) {
+    if (!sounds.has(sound)) ready.delete(sound)
+  }
+  for (const [sound, { calledOff }] of coming) {
+    if (sounds.has(sound)) continue
+    coming.delete(sound)
+    calledOff.abort(new Error('another sound was chosen'))
+  }
+}
+
+// Whether these sounds can be played as they are, with nothing to fetch
+// first.
+export function areFetched(sounds: Iterable<Sound>): boolean {
+  return [...sounds].every((sound) => !isSampled(sound) || ready.has(sound))
 }

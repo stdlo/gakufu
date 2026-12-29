@@ -21,6 +21,7 @@ import {
   areFetched,
   expectSound,
   fetchSounds,
+  keepSamples,
   noteSound,
   Player,
   SoundOff,
@@ -34,7 +35,7 @@ import {
   STOPPED,
   TAKEN,
 } from './soundNotices.ts'
-import { instrumentOf, notLoadedNotice } from './sounds.ts'
+import { instrumentOf, loadingNotice, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, update } from './store.ts'
 import type { Told } from './pointer.ts'
 
@@ -48,6 +49,8 @@ const auditions = new Player()
 // together sound together and one struck again starts anew.
 const keyPlayers = new Map<number, Player>()
 let performance: Performance | undefined
+// The sounds of the parts as they were when that was made.
+let performed: Sound[] = []
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
 type Place = Pick<Editor, 'score' | 'selection'>
@@ -89,25 +92,25 @@ async function playOn(on: Player, from?: number): Promise<void> {
   }
 }
 
-// The playing of the score that is waiting for its sounds' recordings.
-// Pressing Play again before they have come calls it off.
-let waiting: object | undefined
+// The last bringing of recordings for the open score. What came of one
+// before it is no longer of interest once they come or fail.
+let asked: object | undefined
 
-// Plays the score once the recordings of its sounds are here. Where some
-// couldn't be fetched, it plays in the app's own sounds and the status
-// line says so.
-async function playScore(sounds: Sound[], from?: number): Promise<void> {
+// Fetches the recordings of those of these sounds that are played from
+// recordings, and says whether they are here and still wanted. Where some
+// can't be fetched, a notice says so. The recordings of sounds that are
+// neither these, nor a part's, nor playing now are let go of.
+async function bring(sounds: Sound[]): Promise<boolean> {
   const mine = {}
-  waiting = mine
-  expectSound()
-  // With nothing to fetch the score is playing before this returns, as
-  // whoever pressed Play is shown at once.
-  const unfetched = areFetched(sounds) ? [] : await fetchSounds(sounds)
-  if (waiting !== mine) return
-  waiting = undefined
-  await playOn(player, from)
-  if (unfetched.length === 0) return
+  asked = mine
+  const parts = getEditor().score.parts.map(soundOf)
+  const heard = player.isPlaying ? performed : []
+  keepSamples(new Set([...sounds, ...parts, ...heard]))
+  const unfetched = await fetchSounds(sounds)
+  if (asked !== mine) return false
+  if (unfetched.length === 0) return true
   update((editor) => refuse(editor, notLoadedNotice(unfetched)))
+  return false
 }
 
 export function isPlaying(): boolean {
@@ -124,16 +127,13 @@ export function usePlaying(): boolean {
 }
 
 // Plays from the first selected note, or pauses. After a pause with nothing
-// changed, it carries on from where it stopped.
+// changed, it carries on from where it stopped. A part whose sound's
+// recordings are not here yet is heard in the app's own sound until they
+// are.
 export function togglePlayback(): void {
   // Why there was no sound the last time is no longer so.
   update((editor) => editor)
-  const editor = getEditor()
-  const { score, selection } = editor
-  if (waiting) {
-    waiting = undefined
-    return
-  }
+  const { score, selection } = getEditor()
   if (player.isPlaying) {
     noteSound('Pause pressed')
     player.pause()
@@ -141,23 +141,23 @@ export function togglePlayback(): void {
     return
   }
   noteSound('Play pressed')
-  const sounds = score.parts.map(soundOf)
   const hasMore = performance && player.position < performance.length
   if (paused?.score === score && paused.selection === selection && hasMore) {
-    void playScore(sounds)
-    return
+    void playOn(player)
+  } else {
+    paused = undefined
+    performance = performScore(score)
+    performed = score.parts.map(soundOf)
+    player.load(performance)
+    const [first] = selected(getEditor())
+    const from = first && timeOfEvent(score, performance, first)
+    void playOn(player, from ?? 0)
   }
-  paused = undefined
-  performance = performScore(score)
-  player.load(performance)
-  const [first] = selected(editor)
-  const from = first && timeOfEvent(score, performance, first)
-  void playScore(sounds, from ?? 0)
+  void bring(performed)
 }
 
 // Stops, and keeps the speed chosen for the score.
 export function stopPlayback(): void {
-  waiting = undefined
   player.stop()
   paused = undefined
 }
@@ -170,6 +170,7 @@ export function closePlayback(): void {
   auditions.stop()
   for (const key of keyPlayers.values()) key.stop()
   player.setTempoScale(1)
+  keepSamples(new Set())
 }
 
 export function setSpeed(scale: number): void {
@@ -328,26 +329,9 @@ const PHRASES: Record<Instrument, PhraseNote[]> = {
   ],
 }
 
-// The last choosing or hearing of a sound in the open score. What came of
-// one before it is no longer of interest once its recordings come or fail.
-let asked: object | undefined
-
-// Fetches the recordings of a sound, when it is played from recordings, and
-// says whether they are here and still wanted. Where they can't be fetched,
-// the notice says so.
-async function broughtFor(sound: Sound, notice: string): Promise<boolean> {
-  const mine = {}
-  asked = mine
-  const unfetched = await fetchSounds([sound])
-  if (asked !== mine) return false
-  if (unfetched.length === 0) return true
-  update((editor) => refuse(editor, notice))
-  return false
-}
-
 // Fetches what the sound that was just chosen for a part is played from.
 export async function fetchSound(sound: Sound): Promise<void> {
-  await broughtFor(sound, notLoadedNotice([sound]))
+  await bring([sound])
 }
 
 // Plays a short phrase in a sound, to hear it before it is chosen, once its
@@ -356,7 +340,10 @@ export async function hearSound(sound: Sound): Promise<void> {
   // Why it was not heard the last time may no longer be so.
   update((editor) => editor)
   expectSound()
-  if (!(await broughtFor(sound, notLoadedNotice([sound])))) return
+  const loading = loadingNotice(sound)
+  if (!areFetched([sound])) update((editor) => refuse(editor, loading))
+  if (!(await bring([sound]))) return
+  if (getEditor().notice === loading) update((editor) => editor)
   const instrument = instrumentOf(sound)
   const phrase = PHRASES[instrument]
   await playAlone(
