@@ -10,6 +10,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
+import { copiesLeft, keepCopy } from './leavingCopy.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
   deletedNow,
@@ -108,6 +109,19 @@ function bringScoresUp(upgrade: IDBTransaction): void {
   }
 }
 
+// What is told when the user changes a score of the library, so that a
+// place that keeps it can be told too.
+const listeners = new Set<() => void>()
+
+export function onLibraryChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function tellOfChange(): void {
+  for (const listener of listeners) listener()
+}
+
 let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
@@ -148,6 +162,32 @@ function open(): Promise<IDBDatabase> {
   return opened
 }
 
+// The library, with every score in it that a page left a copy of as it went
+// away. What is there is looked for before anything is waited for, so that a
+// page that is going away does not come upon the copy it is about to make.
+async function library(): Promise<IDBDatabase> {
+  const copies = copiesLeft()
+  const database = await open()
+  if (copies.length === 0) return database
+  await new Promise<void>((resolve) => {
+    const transaction = database.transaction('scores', 'readwrite')
+    for (const { stored } of copies) {
+      // The page that left it may have been an older Gakufu's.
+      const score = fromOlderVersion(stored.score)
+      transaction.objectStore('scores').put({ ...stored, score })
+    }
+    transaction.commit()
+    transaction.oncomplete = () => {
+      for (const { drop } of copies) drop()
+      resolve()
+    }
+    // Copies the browser refuses are left for the next time.
+    transaction.onabort = () => resolve()
+  })
+  tellOfChange()
+  return database
+}
+
 // Runs one request and resolves with its result once its transaction has
 // completed, which is when a write is really stored. A request the browser
 // refuses aborts its transaction, which then has the reason. The commit is
@@ -159,7 +199,7 @@ async function run<T>(
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
-  const database = await open()
+  const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(name, mode)
     const request = action(transaction.objectStore(name))
@@ -176,7 +216,7 @@ export function listScores(): Promise<Stored[]> {
 
 // Every score with what syncing has noted of it, read at one moment.
 export async function listEntries(): Promise<(Entry & { stored: Stored })[]> {
-  const database = await open()
+  const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(['scores', 'noted'], 'readonly')
     const scores: IDBRequest<Stored[]> = transaction
@@ -204,19 +244,6 @@ export async function loadScore(id: string): Promise<Stored | undefined> {
   return stored?.deleted === undefined ? stored : undefined
 }
 
-// What is told when the user changes a score of the library, so that a
-// place that keeps it can be told too.
-const listeners = new Set<() => void>()
-
-export function onLibraryChange(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-function tellOfChange(): void {
-  for (const listener of listeners) listener()
-}
-
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
 // It is one write that reads nothing, with or without a place: a page that
@@ -230,7 +257,7 @@ export async function storeScore(score: Score): Promise<void> {
 // still be put back is put back as it is stored. The library is read and
 // written in one transaction, so another tab can't store the score in between.
 export async function storeLacking(score: Score): Promise<void> {
-  const database = await open()
+  const database = await library()
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction('scores', 'readwrite')
     const store = transaction.objectStore('scores')
@@ -247,12 +274,28 @@ export async function storeLacking(score: Score): Promise<void> {
   tellOfChange()
 }
 
-// Stores a score of the user's own, which makes the library worth keeping.
-export async function saveScore(score: Score): Promise<void> {
-  await storeScore(score)
+// Stores the record of a score of the user's own, which makes the library
+// worth keeping.
+async function saveRecord(record: Stored): Promise<void> {
+  await run('scores', 'readwrite', (store) => store.put(record))
   tellOfChange()
   // The score is stored whatever the browser answers.
   void askToKeep().catch(() => undefined)
+}
+
+export function saveScore(score: Score): Promise<void> {
+  return saveRecord(storedNew(score))
+}
+
+// Saves the open score for the last time, as it is left or its page goes
+// away. A copy of the same record is there until it is stored, since the
+// page may be gone before that.
+export async function saveLeaving(score: Score): Promise<void> {
+  const record = storedNew(score)
+  const saved = saveRecord(record)
+  const dropCopy = keepCopy(record)
+  await saved
+  dropCopy()
 }
 
 // What tells one score of the library from another.
@@ -282,7 +325,7 @@ export async function keepScore(
   score: Score,
   known: string | undefined,
 ): Promise<{ keptAs?: string; found?: Named }> {
-  const database = await open()
+  const database = await library()
   const kept = await new Promise<{ keptAs?: string; found?: Named }>(
     (resolve, reject) => {
       const transaction = database.transaction('scores', 'readwrite')
@@ -320,7 +363,7 @@ async function changeStored(
   id: string,
   change: (stored: Stored) => Stored | undefined,
 ): Promise<boolean> {
-  const database = await open()
+  const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction('scores', 'readwrite')
     const store = transaction.objectStore('scores')
@@ -355,7 +398,7 @@ export async function writeEntry(
   id: string,
   change: (entry: Entry) => Left | undefined,
 ): Promise<boolean> {
-  const database = await open()
+  const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(['scores', 'noted'], 'readwrite')
     const scores = transaction.objectStore('scores')
@@ -426,7 +469,7 @@ export async function restoreScore(id: string): Promise<boolean> {
 // that is kept with them. One whose deletion a place is still to be told of
 // stays until it has been.
 export async function clearDeleted(): Promise<void> {
-  const database = await open()
+  const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORES, 'readwrite')
     const scores: IDBRequest<Stored[]> = transaction

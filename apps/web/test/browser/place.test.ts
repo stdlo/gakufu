@@ -466,6 +466,52 @@ test('with a place chosen, a note typed is kept when its tab is closed right aft
   assert.equal(firstNoteOf(await storedScore(phone, 'Aria')), 'G5')
 })
 
+test('with a place chosen, a note typed is kept by a reload though another tab is at work on the library’s storage', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await openScore(desk, 'Aria')
+
+  // The second tab keeps the storage at work, as a sync of a large library
+  // does, until it is told to end.
+  const second = await desk.context().newPage()
+  await second.goto(address)
+  await kept(second, 'Aria')
+  await second.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let isEnding = false
+        window.addEventListener('end', () => (isEnding = true), { once: true })
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const scores = request.result
+            .transaction('scores', 'readwrite')
+            .objectStore('scores')
+          const goOn = () => {
+            resolve()
+            if (!isEnding) scores.count().onsuccess = goOn
+          }
+          goOn()
+        }
+      }),
+  )
+  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.reload()
+  await second.evaluate(() => window.dispatchEvent(new Event('end')))
+  await desk.locator('.systems svg').first().waitFor()
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  assert.deepEqual(
+    await desk.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.includes('leaving')),
+    ),
+    [],
+  )
+})
+
 test('a score a newer Gakufu sealed is said to need one: an edit made here stays here and the place keeps the other, while other scores are synced', async () => {
   const desk = await device()
   const words = await startKeeping(desk)

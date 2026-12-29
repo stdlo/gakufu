@@ -2,8 +2,9 @@
 // did not go through.
 
 import { useSyncExternalStore } from 'react'
-import { saveScore } from './db.ts'
+import { saveLeaving, saveScore } from './db.ts'
 import { saveCopy } from './download.ts'
+import { hasPlace } from './place.ts'
 import { getEditor, onChange } from './store.ts'
 import { shownScore } from './verseText.ts'
 
@@ -46,25 +47,37 @@ export function useUnsaved(): boolean {
 // resolves once that save has settled. When the browser refuses that too,
 // the score is handed over as a file.
 export function autosave(): () => Promise<void> {
-  // The score last handed to the library, and how storing it goes. A page
-  // that goes away says so more than once, and hands it over once.
-  let last = { score: getEditor().score, stored: Promise.resolve() }
+  // The score last handed to the library, how storing it goes, and whether
+  // it is kept even if the page goes now. A page that goes away says so more
+  // than once, and hands it over once.
+  let last = {
+    score: getEditor().score,
+    stored: Promise.resolve(),
+    isSafe: true,
+  }
   let timer: number | undefined
   // Once the score is left, how its last save went says nothing of the next.
   let isLeft = false
-  const store = async () => {
+  const store = async (isLeaving = false) => {
     window.clearTimeout(timer)
     const score = shownScore(getEditor())
     // Undoing back to what was handed over last leaves nothing more to hand
-    // over.
-    if (score !== last.score) {
+    // over, unless it is still on its way as the page goes.
+    if (score !== last.score || (isLeaving && !last.isSafe)) {
       const before = last
+      const save = isLeaving ? saveLeaving : saveScore
       const handed = {
         score,
-        stored: saveScore(score).catch((error: unknown) => {
-          if (last === handed) last = before
-          throw error
-        }),
+        stored: save(score).then(
+          () => {
+            handed.isSafe = true
+          },
+          (error: unknown) => {
+            if (last === handed) last = before
+            throw error
+          },
+        ),
+        isSafe: isLeaving,
       }
       last = handed
     }
@@ -83,19 +96,23 @@ export function autosave(): () => Promise<void> {
     window.clearTimeout(timer)
     timer = window.setTimeout(save, SAVE_DELAY)
   })
+  // With a place chosen the library's storage may be at work for a sync, and
+  // the last save may wait for that longer than the page is there.
+  const storeLast = () => store(hasPlace())
+  const saveGoing = () => void storeLast().catch(() => undefined)
   const saveHidden = () => {
-    if (document.visibilityState === 'hidden') save()
+    if (document.visibilityState === 'hidden') saveGoing()
   }
   // Closing the page would lose what is not stored, so the browser asks.
   const ask = (event: BeforeUnloadEvent) => {
     if (unsaved) event.preventDefault()
   }
-  window.addEventListener('pagehide', save)
+  window.addEventListener('pagehide', saveGoing)
   document.addEventListener('visibilitychange', saveHidden)
   window.addEventListener('beforeunload', ask)
   return () => {
     stop()
-    window.removeEventListener('pagehide', save)
+    window.removeEventListener('pagehide', saveGoing)
     document.removeEventListener('visibilitychange', saveHidden)
     window.removeEventListener('beforeunload', ask)
     isLeft = true
@@ -105,9 +122,9 @@ export function autosave(): () => Promise<void> {
     let settled: Promise<void>
     if (unsaved && score !== last.score) {
       saveCopy(score)
-      settled = store().catch(() => undefined)
+      settled = storeLast().catch(() => undefined)
     } else {
-      settled = store().catch(() => saveCopy(score))
+      settled = storeLast().catch(() => saveCopy(score))
     }
     saveOpenScore = undefined
     setUnsaved(false)

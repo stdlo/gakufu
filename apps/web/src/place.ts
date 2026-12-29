@@ -90,6 +90,10 @@ export function usePlace(): State {
   return useSyncExternalStore(subscribe, () => state)
 }
 
+export function hasPlace(): boolean {
+  return state.address !== undefined
+}
+
 export function choosePlace(address: string | undefined): void {
   if (address === undefined) localStorage.removeItem(KEY)
   else localStorage.setItem(KEY, address)
