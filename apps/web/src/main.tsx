@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { Failure } from './Failure.tsx'
 import { closeOnPressOutside } from './leaving.ts'
-import { loadLook } from './looks.ts'
+import { wearLook } from './looks.ts'
 import { getSettings } from './settings.ts'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
@@ -23,7 +23,7 @@ if (!root) throw new Error('The page has no root element')
 // app still works, in the browser's own colours.
 await Promise.all([
   loadFonts(),
-  loadLook(getSettings().look).catch(() => undefined),
+  wearLook(getSettings().look).catch(() => undefined),
 ])
 // A browser offers a service worker only on HTTPS or localhost; without
 // one the app still runs, it just needs its server to open.

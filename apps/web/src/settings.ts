@@ -2,7 +2,7 @@
 // is one choice from a short list, kept in the browser.
 
 import { useSyncExternalStore } from 'react'
-import { loadLook, LOOK_NAMES, LOOKS } from './looks.ts'
+import { LOOK_NAMES, LOOKS, wearLook } from './looks.ts'
 
 export const CHOICES = {
   look: LOOK_NAMES,
@@ -116,13 +116,13 @@ function isDark({ look, theme }: Settings): boolean {
 
 // Puts the settings on the page, where the stylesheets read them. A dark
 // page is marked as such, so the drawn music can be turned over to match.
-// The look is put on once its stylesheet is there, and the page wears the
-// one before it until then; a stylesheet that can't be fetched leaves it
-// so.
+// The look is put on once its stylesheet and its font are there, and the
+// page wears the one before it until then; a stylesheet that can't be
+// fetched leaves it so.
 function apply(): void {
   const root = document.documentElement
   const { look } = current
-  void loadLook(look).then(
+  void wearLook(look).then(
     () => {
       // Another may have been chosen meanwhile.
       if (current.look !== look) return
