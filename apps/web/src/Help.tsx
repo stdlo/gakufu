@@ -36,18 +36,18 @@ const FIRST: [string, string[]][] = [
   ['Select a note: click or tap it, or go to it', ['previous', 'next']],
   ['Change its pitch', ['up', 'down']],
   ['Change its length', LENGTH_IDS],
+  ['Delete it', ['delete']],
+  ['Write notes', ['notes']],
+  ['Take back a mistake', ['undo']],
   ['Select many notes', ['selectOn']],
   [
     'Change the length of many notes at once: select them, then choose a length',
     LENGTH_IDS,
   ],
   [
-    'Make them last through the rests after them: select them, then',
+    'Make many notes last through the rests after them: select them, then',
     ['holdThrough'],
   ],
-  ['Delete it', ['delete']],
-  ['Write notes', ['notes']],
-  ['Take back a mistake', ['undo']],
   ['Select whole measures', ['measures']],
   [
     'Copy notes to another place: select them, copy, select the place, paste',

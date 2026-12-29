@@ -4338,7 +4338,7 @@ test('a note added to a chord goes down through it by the arrow key and leaves i
   const [top] = (await firstLine(page)).leftHand
   assert.ok(top)
   await page.mouse.click(top.x, top.y)
-  await page.getByRole('button', { name: /^Add a note/ }).click()
+  await page.getByRole('button', { name: 'Add note' }).click()
   assert.equal(await firstChord(page), 'C3 E3 G3 B3')
   for (let press = 0; press < 6; press += 1) {
     await page.keyboard.press('ArrowDown')
@@ -4436,7 +4436,7 @@ test('the + adds a measure, and the Measure menu sets the key from the selected 
   const menu = page.getByRole('dialog', { name: 'Measure' })
   await openFrom(page, 'Measure')
   await menu
-    .getByLabel('Key from here')
+    .getByRole('combobox', { name: 'Key from here' })
     .selectOption({ label: 'G major, E minor' })
   // A choice is only one passed by an arrow key until it is set.
   assert.deepEqual(await saved(), { count: 17, sharps: 0 })
@@ -4462,25 +4462,31 @@ test('the Score menu is there while viewing, and what changes the score there wa
   assert.equal((await download).suggestedFilename(), 'Ode to Joy.musicxml')
 
   await openFrom(page, 'Score')
-  assert.equal(await menu.getByLabel('Title').inputValue(), 'Ode to Joy')
-  await menu.getByLabel('Title').fill('Ode')
-  await menu.getByLabel('Title').press('Enter')
+  assert.equal(
+    await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
+    'Ode to Joy',
+  )
+  await menu.getByRole('textbox', { name: 'Title' }).fill('Ode')
+  await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
   await page
     .getByText('Viewing only: press Edit, or E, to change it.')
     .waitFor()
   await page.locator('.status .offer').getByRole('button').click()
   // What was typed waits there, and is taken once editing is on.
   await openFrom(page, 'Score')
-  assert.equal(await menu.getByLabel('Title').inputValue(), 'Ode')
-  await menu.getByLabel('Title').press('Enter')
+  assert.equal(
+    await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
+    'Ode',
+  )
+  await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
   await page
     .getByRole('heading', { name: 'Ode', exact: true })
     .first()
     .waitFor()
   // The composer goes by a button that says so, and not by an empty field.
   await openFrom(page, 'Score')
-  await menu.getByLabel('Composer').fill('')
-  await menu.getByLabel('Composer').press('Enter')
+  await menu.getByRole('textbox', { name: 'Composer' }).fill('')
+  await menu.getByRole('textbox', { name: 'Composer' }).press('Enter')
   assert.ok((await savedScore(page, 'Ode')).composer)
   await menu.getByRole('button', { name: 'Remove the composer’s name' }).click()
   assert.equal((await savedScore(page, 'Ode')).composer, undefined)
