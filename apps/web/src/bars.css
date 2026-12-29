@@ -327,8 +327,15 @@
   display: none;
 }
 
-.status .notice {
+.status:has(.run) :is(.hints, .mode-detail) {
+  display: none;
+}
+
+/* What is said in sentences is in ordinary letters in every look. */
+.status :is(.notice, .run) {
   min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--ink);
 }
 

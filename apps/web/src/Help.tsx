@@ -36,11 +36,23 @@ const FIRST: [string, string[]][] = [
   ['Select a note: click or tap it, or go to it', ['previous', 'next']],
   ['Change its pitch', ['up', 'down']],
   ['Change its length', LENGTH_IDS],
+  ['Select many notes', ['selectOn']],
+  [
+    'Change the length of many notes at once: select them, then choose a length',
+    LENGTH_IDS,
+  ],
+  [
+    'Make them last through the rests after them: select them, then',
+    ['holdThrough'],
+  ],
   ['Delete it', ['delete']],
   ['Write notes', ['notes']],
   ['Take back a mistake', ['undo']],
   ['Select whole measures', ['measures']],
-  ['Copy what is selected to another place', ['copy', 'paste']],
+  [
+    'Copy notes to another place: select them, copy, select the place, paste',
+    ['copy', 'paste'],
+  ],
   ['Add a measure', ['addMeasure']],
   ['Type a key, a time, or a tempo, as “key G”', ['line']],
   ['Hear it', ['play']],
@@ -95,15 +107,17 @@ function Row(props: { line: Line }) {
 // button's name when it is one command's.
 function First(props: { commands: Command[] }) {
   const [first] = props.commands
-  if (!first?.button) return null
+  if (!first) return null
   const isOne = props.commands.length === 1
   return (
     <small>
       <kbd>{keysTold(props.commands)}</kbd>
-      <span className="where">
-        {isOne && `“${first.name ?? first.title}”, `}
-        {PLACE_WORD[first.button]}
-      </span>
+      {first.button && (
+        <span className="where">
+          {isOne && `“${first.name ?? first.title}”, `}
+          {PLACE_WORD[first.button]}
+        </span>
+      )}
     </small>
   )
 }
@@ -118,6 +132,11 @@ export function Help(props: { run?: Run }) {
   const found = linesFound(text)
   // A finger that is drawn up or down a note scrolls the page.
   const canDrag = window.matchMedia('(pointer: fine)').matches
+  const howToSelect = canDrag
+    ? 'drag across them, click the last one with Shift held, or ' +
+      'double-click for a whole measure'
+    : 'draw a finger across them, rest it on the last one, or tap twice for ' +
+      'a whole measure'
   return (
     <Popover id="help" title="Help" isWide>
       <input
@@ -144,6 +163,7 @@ export function Help(props: { run?: Run }) {
                 <span>
                   {what}
                   {canDrag && ids.includes('up') && ', or drag it up or down'}
+                  {ids.includes('selectOn') && `: ${howToSelect}`}
                 </span>
                 <First commands={ids.map(commandById)} />
               </li>
@@ -189,6 +209,9 @@ export function Help(props: { run?: Run }) {
           {KINDS.map((kind) => (
             <details key={kind}>
               <summary>{KIND_WORD[kind]}</summary>
+              {kind === 'moving' && (
+                <p>Many notes at once are selected this way: {howToSelect}.</p>
+              )}
               {kind === 'files' && (
                 <p>
                   Files are opened from the library: “Open a file”, “Import

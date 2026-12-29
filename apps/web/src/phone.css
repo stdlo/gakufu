@@ -76,6 +76,13 @@
     border-color: var(--edge);
   }
 
+  /* A key with words is as wide as its longest. */
+  .bar.under .tool:has(> span) {
+    min-width: min-content;
+    max-width: none;
+    padding: 0 var(--space-4);
+  }
+
   .bar.under .tool + .tool {
     border-left: none;
   }
@@ -364,6 +371,17 @@
     flex-basis: 100%;
     order: 1;
     padding: var(--space-4) var(--space-12);
+  }
+
+  /* What is said of a selected run takes the row, on two lines, so that the
+     page stays where it is under the finger that selects it. */
+  .status .run {
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  .status:has(.run) .place {
+    display: none;
   }
 
   /* What Fingers says takes the row, and the note is in sight. */

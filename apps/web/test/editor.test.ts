@@ -71,6 +71,7 @@ import {
   select,
   selectMeasure,
   restOn,
+  runInWords,
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
@@ -3689,14 +3690,61 @@ test('Add note is refused in words on a recorder’s note and on a guitar chord 
   )
 })
 
+test('a run selected in Normal is given a length whole, and is said with what applies to all of it', () => {
+  const run = select(select(editingOde(), eventOf(0, 0)), eventOf(0, 3), true)
+  assert.equal(
+    runInWords(run),
+    '4 notes are selected: a length, a hold, Copy, or Delete applies to all ' +
+      'of them.',
+  )
+  const eighths = keyed(run, '4')
+  assert.deepEqual(
+    written(eighths.score, 0).filter((name) => !name.startsWith('r')),
+    ['E4:eighth', 'E4:eighth', 'F4:eighth', 'G4:eighth'],
+  )
+  // A length goes over the rests after a note.
+  const quarters = keyed(eighths, '5')
+  assert.deepEqual(written(quarters.score, 0), [
+    'E4:quarter',
+    'E4:quarter',
+    'F4:quarter',
+    'G4:quarter',
+  ])
+  assert.equal(
+    runInWords(remove(run)),
+    '4 rests are selected: Copy or Delete applies to all of them.',
+  )
+  assert.equal(runInWords(select(run, eventOf(0, 1))), undefined)
+})
+
+test('Copy and Cut say what they took and how it is put somewhere, and Paste with nothing copied says why it does nothing', () => {
+  const run = select(select(editingOde(), eventOf(0, 0)), eventOf(0, 1), true)
+  const puts = 'Ctrl+V or “Paste” puts'
+  assert.equal(
+    copy(run).notice,
+    `Copied 2 notes: ${puts} them at the selection.`,
+  )
+  assert.equal(cut(run).notice, `Cut 2 notes: ${puts} them at the selection.`)
+  assert.equal(
+    copy(keyed(run, 'm')).notice,
+    `Copied 1 measure: ${puts} it at the selection.`,
+  )
+  assert.equal(
+    copy(openScore(odeToJoy())).notice,
+    `Copied 1 note: in Normal, ${puts} it at the selection.`,
+  )
+  const nothing = paste(run)
+  assert.equal(nothing.score, run.score)
+  assert.equal(
+    nothing.notice,
+    'Nothing is copied yet: select some notes and press “Copy”.',
+  )
+})
+
 test('a finger that rests on a note selects on to it and says how much that took', () => {
   const rested = restOn(select(editingOde(), eventOf(0, 1)), eventOf(1, 0))
   assert.equal(selected(rested).length, 4)
-  assert.equal(
-    rested.notice,
-    '4 notes and rests are selected, up to the one you rested on. Tap one ' +
-      'to select it alone.',
-  )
+  assert.equal(runInWords(rested)?.startsWith('4 notes are selected: '), true)
   const whole = restOn(keyed(editingOde(), 'm'), eventOf(2, 0))
   assert.equal(
     whole.notice,

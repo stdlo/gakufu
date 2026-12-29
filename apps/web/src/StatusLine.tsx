@@ -6,6 +6,7 @@ import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf } from './lookup.ts'
 import { lengthNotice, measuresDetail } from './measures.ts'
+import { runInWords } from './selection.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
@@ -40,6 +41,7 @@ export function StatusLine(props: { hints: boolean; run: Run }) {
   )
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
+  const run = useEditor(runInWords)
   // The command that would have worked, as a button beside what was said.
   // It is named by all the command does, so that no two buttons on the
   // screen have one name.
@@ -72,6 +74,8 @@ export function StatusLine(props: { hints: boolean; run: Run }) {
           {notice}
         </span>
       )}
+      {/* A drag changes it at every note, so it is no announcement. */}
+      {!notice && run && <span className="run">{run}</span>}
       {offered && (
         <span className="offer">
           <CommandTool

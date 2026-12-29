@@ -83,7 +83,11 @@ function Asked(props: { command: Command; onRun: Run }) {
             onChange={(event) => setTyped(event.target.value)}
           />
         </label>
-        <button type="submit" title={title}>
+        <button
+          type="submit"
+          aria-label={`Set ${nameOf(command)}`}
+          title={title}
+        >
           Set
         </button>
       </form>
@@ -129,7 +133,7 @@ function Choice(props: { name: string; answers: Command[]; onRun: Run }) {
           ))}
         </select>
       </label>
-      <button type="submit" title={name}>
+      <button type="submit" aria-label={`Set ${name}`} title={name}>
         Set
       </button>
     </form>

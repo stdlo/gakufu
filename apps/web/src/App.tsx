@@ -8,7 +8,7 @@ import { Library } from './Library.tsx'
 import { closePlayback } from './playback.ts'
 import { openLink } from './sharing.ts'
 import { closeSource, openSource } from './source.ts'
-import { setEditor, setUnkeptEditor } from './store.ts'
+import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
 
 const IN_LIBRARY = '#/score/'
 
@@ -58,7 +58,7 @@ export function App() {
       }
       await openSource(id)
       if (cancelled) return
-      setEditor(openScore(stored.score))
+      openEditor(openScore(stored.score))
       stopSaving = autosave()
       show({ address: from, id })
     }

@@ -10,6 +10,7 @@ import {
   previousEvent,
   staffMeasureAt,
   voiceAt,
+  type Event,
   type EventRef,
 } from '@gakufu/core'
 import { TEXT_BOXES } from './command.ts'
@@ -173,11 +174,36 @@ export function selectTowards(editor: Editor, ref: EventRef): Editor {
   )
 }
 
+// How many notes and rests there are, in words: '4 notes and 1 rest'. A
+// chord is one of the notes.
+export function countInWords(events: Event[]): string {
+  const notes = events.filter((event) => event.notes.length > 0).length
+  const counted = (count: number, one: string) =>
+    count > 0 ? [`${count} ${one}${count === 1 ? '' : 's'}`] : []
+  return [
+    ...counted(notes, 'note'),
+    ...counted(events.length - notes, 'rest'),
+  ].join(' and ')
+}
+
+// What the status line says of a run selected in Normal: how much it is, and
+// what is done to all of it at once.
+export function runInWords(editor: Editor): string | undefined {
+  if (editor.mode.name !== 'normal') return undefined
+  const events = selected(editor).map((ref) => eventAt(editor.score, ref))
+  if (events.length < 2) return undefined
+  const does = events.some(({ notes }) => notes.length > 0)
+    ? 'a length, a hold, Copy, or Delete'
+    : 'Copy or Delete'
+  return `${countInWords(events)} are selected: ${does} applies to all of them.`
+}
+
 // Selects on to the note a finger rested on, and says how much that took,
 // since a tap that was only slow looks the same.
 export function restOn(editor: Editor, ref: EventRef): Editor {
   const chosen = selectTowards(editor, ref)
-  if (chosen.notice) return chosen
+  // In Normal the status line says of any run how much is selected.
+  if (chosen.notice || chosen.mode.name === 'normal') return chosen
   const measures = chosen.mode.name === 'measures'
   const { first, last } = selectedSpan(chosen)
   const count = measures ? last - first + 1 : selected(chosen).length

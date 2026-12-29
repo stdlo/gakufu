@@ -1,5 +1,6 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
 import { NOTE_CHANGING } from './command.ts'
+import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
 import { MenuOpener } from './CommandMenu.tsx'
 import { whereOf } from './lookup.ts'
 import { useEditor } from './store.ts'
@@ -30,6 +31,21 @@ export function UnderBar(props: { run: Run }) {
     mode === 'measures'
       ? ['previousMeasure', 'nextMeasure']
       : ['previous', 'next']
+  const isSelected = useEditor((editor) => editor.selection !== undefined)
+  const isCopied = useEditor((editor) => editor.clipboard.length > 0)
+  const noSelection = isSelected ? undefined : NOTHING_SELECTED
+  const copying = (
+    <>
+      <Tool id="copy" run={run} text="Copy" idle={noSelection} />
+      <Tool id="cut" run={run} text="Cut" idle={noSelection} />
+      <Tool
+        id="paste"
+        run={run}
+        text="Paste"
+        idle={isCopied ? undefined : NOTHING_COPIED}
+      />
+    </>
+  )
   return (
     <div className="bar under" role="toolbar" aria-label="Notes">
       {mode === 'notes' && (
@@ -40,6 +56,7 @@ export function UnderBar(props: { run: Run }) {
           <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
         </div>
       )}
+      {mode === 'notes' && <div className="keys">{copying}</div>}
       {fingering && (
         <div className="keys">
           {fingersOf(instrument).map((finger) => (
@@ -73,9 +90,7 @@ export function UnderBar(props: { run: Run }) {
             run={run}
             text={mode === 'measures' ? 'All' : 'Measures: all'}
           />
-          <Tool id="copy" run={run} text="Copy" />
-          <Tool id="cut" run={run} text="Cut" />
-          <Tool id="paste" run={run} text="Paste" />
+          {copying}
           {mode === 'normal' && (
             <Tool id="addAbove" run={run} text="Add note" />
           )}

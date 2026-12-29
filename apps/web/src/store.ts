@@ -9,6 +9,11 @@ let held: string | undefined
 // Whether the open score is from a link and not in the library, so that no
 // change of it is saved.
 let unkept = false
+// What was last copied, which goes from one score to the next.
+let copied: Pick<Editor, 'clipboard' | 'copiedFrom'> = {
+  clipboard: [],
+  copiedFrom: undefined,
+}
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -24,8 +29,16 @@ export function getEditor(): Editor {
 export function setEditor(editor: Editor | undefined): void {
   if (editor === current) return
   current = editor
+  if (editor) {
+    copied = { clipboard: editor.clipboard, copiedFrom: editor.copiedFrom }
+  }
   if (!editor) unkept = false
   for (const listener of listeners) listener()
+}
+
+// Opens a score, into which what was copied in the one before can be pasted.
+export function openEditor(editor: Editor): void {
+  setEditor({ ...editor, ...copied })
 }
 
 // Opens a score that is not in the library, for viewing only. What can be
@@ -33,7 +46,7 @@ export function setEditor(editor: Editor | undefined): void {
 // too: it is kept if the score is, and gone with it if not.
 export function setUnkeptEditor(editor: Editor): void {
   unkept = true
-  setEditor({ ...editor, mode: VIEW })
+  openEditor({ ...editor, mode: VIEW })
 }
 
 export function isUnkept(): boolean {

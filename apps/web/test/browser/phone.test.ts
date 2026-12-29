@@ -1115,6 +1115,7 @@ test('a finger that rests on a note selects from the selected note on to it', as
     touchPoints: [],
   })
   assert.equal(await selectedCount(page), 4)
+  await page.getByText('4 notes are selected').waitFor()
   // Lifting the finger is no tap: the four stay selected and unchanged.
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
     'E4 quarter',
@@ -1123,6 +1124,40 @@ test('a finger that rests on a note selects from the selected note on to it', as
     'G4 quarter',
   ])
   assert.deepEqual(errors, [])
+})
+
+test('a finger that rests on a note and then scrolls selects nothing, and neither does one resting while viewing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: by === undefined ? [] : [{ ...fourth, y: fourth.y + by }],
+    })
+  await page.touchscreen.tap(first.x, first.y)
+  await touch('touchStart', 0)
+  await page.waitForTimeout(700)
+  await touch('touchEnd')
+  assert.equal(await selectedCount(page), 1)
+
+  await press(page, 'Edit')
+  await page.touchscreen.tap(first.x, first.y)
+  await touch('touchStart', 0)
+  await page.waitForTimeout(700)
+  for (const by of [-20, -60, -100]) await touch('touchMove', by)
+  await touch('touchEnd')
+  assert.equal(await selectedCount(page), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('Help says to drag a note only where a mouse can', async () => {
+  const { page } = await openApp()
+  await press(page, 'Help')
+  await page.getByText('Change its pitch').waitFor()
+  await page.getByText('Select many notes: draw a finger across').waitFor()
+  assert.equal(await page.getByText('drag it up or down').count(), 0)
 })
 
 test('the keys under the score copy the selected note and paste it over the next', async () => {

@@ -56,12 +56,16 @@ type ToolLook = {
   // For a tool that opens something: whether that is open.
   opened?: boolean
   disabled?: boolean
+  // Why the command does nothing now, though the mode offers it. The button is
+  // dimmed, and the command says the same when it is pressed.
+  idle?: string
 }
 
 // The same button for a command the table has no name to find it by.
 export function CommandTool(props: ToolLook & { command: Command }) {
   const { command } = props
   const offered = useEditor((editor) => isOffered(command, whereOf(editor)))
+  const why = offered ? props.idle : undefined
   return (
     <button
       className={['tool', props.glyph && 'glyph', props.glyphKind]
@@ -70,9 +74,9 @@ export function CommandTool(props: ToolLook & { command: Command }) {
       aria-label={props.label ?? (props.text ? undefined : command.title)}
       aria-pressed={props.pressed && offered}
       aria-expanded={props.opened}
-      aria-disabled={offered ? undefined : true}
+      aria-disabled={offered && !why ? undefined : true}
       disabled={props.disabled}
-      title={hint(command, offered)}
+      title={[hint(command, offered), why].filter(Boolean).join('. ')}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >

@@ -52,6 +52,7 @@ export const NOTE_COMMANDS: Command[] = [
     // offered there.
     in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,
     title: `Length: ${base} note`,
+    words: 'change convert many notes at once',
     key: String(index + 1),
     hint: 'the length',
     edit: (editor: Editor) => setBase(editor, base),
