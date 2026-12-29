@@ -3,12 +3,16 @@
 
 import {
   midiNumber,
+  type Alter,
   type Clef,
   type DurationBase,
   type Event,
+  type Pitch,
+  type TremoloStrokes,
 } from '@gakufu/core'
 import {
   Accidental as AccidentalSign,
+  AlternatingTremolo,
   Articulation,
   Dot,
   Modifier,
@@ -35,6 +39,7 @@ const ARTICULATION = {
   accent: 'a>',
   tenuto: 'a-',
   marcato: 'a^',
+  staccatissimo: 'av',
 } as const
 
 // Where a rest sits: on the middle of the staff, a whole rest hanging from
@@ -53,6 +58,23 @@ function restKey(
   return treble ? 'e/4' : 'g/2'
 }
 
+// A pitch as VexFlow names the place it is drawn at. An octave clef draws
+// its notes an octave from where they sound.
+export function keyOf(pitch: Pitch, clef: Clef): string {
+  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
+  return (
+    pitch.step.toLowerCase() +
+    ACCIDENTAL[pitch.alter] +
+    '/' +
+    (pitch.octave + octaveUp)
+  )
+}
+
+// The sign of an accidental as VexFlow names it.
+export function signOf(alter: Alter): string {
+  return ACCIDENTAL[alter] || 'n'
+}
+
 export function struct(event: Event) {
   return {
     duration: DURATION[event.duration.base],
@@ -60,33 +82,41 @@ export function struct(event: Event) {
   }
 }
 
+// The value each note of a tremolo between two notes is drawn with: the
+// length of both.
+const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
+  half: 'whole',
+  quarter: 'half',
+  eighth: 'quarter',
+}
+
+// `between` is the strokes of the tremolo between two notes that the event
+// is one of. It is then drawn with the length of both, and keeps its own
+// time.
 export function staveNote(
   event: Event,
   clef: Clef,
   voice: number,
   voices: number,
+  between?: TremoloStrokes,
 ): StaveNote {
   const isRest = event.notes.length === 0
-  // An octave clef draws its notes an octave from where they sound.
-  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
   const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
-  const note = new StaveNote({
+  const both = between && LENGTH_OF_BOTH[event.duration.base]
+  const written = {
     ...struct(event),
-    duration: DURATION[event.duration.base] + (isRest ? 'r' : ''),
+    duration: DURATION[both ?? event.duration.base] + (isRest ? 'r' : ''),
     keys: isRest
       ? [restKey(clef, event.duration.base, voice, voices)]
-      : sounding.map(
-          (pitch) =>
-            pitch.step.toLowerCase() +
-            ACCIDENTAL[pitch.alter] +
-            '/' +
-            (pitch.octave + octaveUp),
-        ),
+      : sounding.map((pitch) => keyOf(pitch, clef)),
     clef: vexClef(clef),
     ...(voices > 1
       ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
       : { autoStem: true }),
-  })
+  }
+  const note = new StaveNote(
+    both ? AlternatingTremolo.endpoint(written, between) : written,
+  )
   for (let dot = 0; dot < event.duration.dots; dot += 1) {
     Dot.buildAndAttach([note], { all: true })
   }
@@ -142,7 +172,7 @@ export function addAccidentals(
   event.notes.forEach(({ alter }, index) => {
     const accidental = accidentals[index]
     if (!accidental) return
-    const sign = new AccidentalSign(ACCIDENTAL[alter] || 'n')
+    const sign = new AccidentalSign(signOf(alter))
     if (accidental === 'courtesy') sign.setAsCautionary()
     drawn.addModifier(sign, heads[index])
   })

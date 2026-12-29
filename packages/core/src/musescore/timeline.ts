@@ -49,20 +49,27 @@ const QUARTERS: Record<string, number> = {
   eighth: 1 / 2,
 }
 
-// Notes that lead into another take none of the measure's time.
-const GRACE = [
+// Notes that lead into another take none of the measure's time. MuseScore
+// names each kind of them, and writes those that follow a note ahead of it
+// too.
+const GRACE_BEFORE = [
   'acciaccatura',
   'appoggiatura',
   'grace4',
   'grace16',
   'grace32',
-  'grace8after',
-  'grace16after',
-  'grace32after',
 ]
+const GRACE_AFTER = ['grace8after', 'grace16after', 'grace32after']
 
 function isGrace(chord: XmlElement): boolean {
-  return chord.children.some(({ name }) => GRACE.includes(name))
+  return chord.children.some(
+    ({ name }) => GRACE_BEFORE.includes(name) || GRACE_AFTER.includes(name),
+  )
+}
+
+// Whether a small note is played after the note it is written with.
+export function isGraceAfter(chord: XmlElement): boolean {
+  return chord.children.some(({ name }) => GRACE_AFTER.includes(name))
 }
 
 export function isBefore(a: Point, b: Point): boolean {

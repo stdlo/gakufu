@@ -6,6 +6,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
+- A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
 - The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
 - “Split words” in the verses’ text puts a hyphen at each syllable of the words that have none, and “Hold along slurs” holds a syllable along each slur.
@@ -70,6 +72,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- The dynamics `ppp`, `fff`, `fp`, `sf`, `sfz`, `fz`, and `rfz`, each played as it is meant, and `staccatissimo`, `breath`, and `caesura`, typed on the `:` line or chosen in Marks: drawn and kept through MusicXML and MuseScore files, where an import left them out.
+- An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
+- Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
+- Grace notes before a note or a chord, with a stroke through the stem or without: typed as `grace d` or `appoggiatura c# d slur` on the `:` line or in Marks, drawn, played before the beat or on it, and kept through MusicXML and MuseScore files, where an import left them out.
+- Marks has a “?” that opens Help at how marks are played.
 - Octave lines have a tool on the editing bar, an 8va beside the pedal: it opens 8va, 8vb, 15ma, 15mb, and “Fewer ledger lines here”, which were in Marks. A phone’s “More” lists it too.
 - A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - The `:` line takes a dynamic, as `mf`.

@@ -850,7 +850,7 @@ test('a library stored before syllables said how long they are held has each hel
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.locator('.systems .vf-extender').count(), 1)
   const kept = await savedScore(page, 'Sung')
-  assert.equal(kept.schemaVersion, 3)
+  assert.equal(kept.schemaVersion, 4)
   assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
     { verse: 1, text: 'oh', heldOver: 1 },
   ])

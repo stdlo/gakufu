@@ -4,6 +4,7 @@ import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
@@ -471,7 +472,12 @@ export function EditorScreen(props: {
         <>
           <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu place="marks" title="Marks" run={run} />
+          <CommandMenu
+            place="marks"
+            title="Marks"
+            run={run}
+            help={<HelpAt topic="marks" />}
+          />
           <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>

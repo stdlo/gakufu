@@ -105,7 +105,7 @@ export function octaveLineRows(
   measures.forEach((measure, index) => {
     const meta = metas[index]
     if (!meta) return
-    const shown = accidentalsOf(score, slot, first + index, meta.key)
+    const shown = accidentalsOf(score, slot, first + index, meta.key).notes
     measure.voices.forEach(({ events }, voice) => {
       events.forEach((event, at) => {
         if (shown[voice]?.[at]?.some((sign) => sign !== undefined)) {

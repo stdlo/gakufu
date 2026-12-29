@@ -3,6 +3,7 @@
 // refused.
 
 import {
+  eventAt,
   SCHEMA_VERSION,
   type MeasureMeta,
   type Part,
@@ -11,6 +12,7 @@ import {
 import { namesThatFit } from '../names.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { reportPickup, startsShort } from '../pickup.ts'
+import { looseBetweenNotes } from '../repair.ts'
 import { passesThrough } from '../unfold.ts'
 import { gapRests } from '../fill.ts'
 import {
@@ -116,6 +118,7 @@ export function importScoreElement(
     ),
     reporter,
   )
+  dropLooseBetweenNotes(score, reporter)
   return {
     score: withPedals(
       score,
@@ -300,6 +303,8 @@ function mergeMetas(
     const jump = said.find((one) => one.jump !== undefined)?.jump
     if (tempo !== undefined) meta.tempo = tempo
     if (tempoWords !== undefined) meta.tempoWords = tempoWords
+    const rehearsal = said.find((one) => one.rehearsal)?.rehearsal
+    if (rehearsal) meta.rehearsal = rehearsal
     if (jump) meta.jump = jump
     for (const sign of ['segno', 'coda', 'toCoda', 'fine'] as const) {
       if (said.some((one) => one[sign])) meta[sign] = true
@@ -338,6 +343,21 @@ function reportRepeats(
         )
       }
     }
+  }
+}
+
+// A glissando that the file leads to no note, and a tremolo from a note
+// with no second note of its length after it in its measure, have nothing
+// the model can draw them to.
+function dropLooseBetweenNotes(score: Score, reporter: Reporter): void {
+  for (const { ref, mark } of looseBetweenNotes(score)) {
+    delete eventAt(score, ref)[mark]
+    reporter.dropped(
+      mark === 'glissando'
+        ? 'Glissandos with no note after them'
+        : 'Tremolos between two notes with no second note of their length',
+      ref.measure,
+    )
   }
 }
 

@@ -3,6 +3,7 @@
 
 import { produce } from 'immer'
 import { clefsIn, mapClefs } from './clefs.ts'
+import { dropMarksOfAnother } from './markTable.ts'
 import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
@@ -12,6 +13,7 @@ import {
   LOWEST_OCTAVE,
   type Note,
   type Part,
+  type Pitch,
   type Score,
   type Sound,
   type Staff,
@@ -67,27 +69,13 @@ export function setInstrument(
     const staff = changed?.staves[part.staves.indexOf(music)]
     if (!changed || !staff) return
     moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
-    for (const note of notesOf(staff)) {
-      // A string and fret are a guitar's, and a new guitar part's are
-      // worked out from its tuning.
-      delete note.string
-      delete note.fret
-      // Fingers are the old instrument's too. A piano's five mean nothing
-      // on a recorder, which has a chart for each note, and a guitar
-      // counts its fretting fingers from the index, not the thumb.
-      delete note.finger
-      delete note.fingerSide
-      delete note.pluck
-      delete note.pluckSide
-    }
-    if (instrument !== 'piano') {
-      // The sustain pedal is the piano's. Hairpins, like dynamics, are any
-      // instrument's and stay.
-      for (const event of eventsOf(staff)) {
-        delete event.pedalStart
-        delete event.pedalEnd
-      }
-    }
+    // A string and fret are a guitar's, and a new guitar part's are worked
+    // out from its tuning. Fingers are the old instrument's too: a piano's
+    // five mean nothing on a recorder, which has a chart for each note, and
+    // a guitar counts its fretting fingers from the index, not the thumb.
+    // The sustain pedal is the piano's. Hairpins, like dynamics, are any
+    // instrument's and stay.
+    for (const event of eventsOf(staff)) dropMarksOfAnother(event, instrument)
     changed.instrument = instrument
     delete changed.tuning
     delete changed.capo
@@ -105,6 +93,14 @@ export function setInstrument(
 
 function notesIn({ voices }: StaffMeasure): Note[] {
   return voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes))
+}
+
+// The pitches a measure is written with: its notes, and the small notes
+// before them.
+function pitchesIn({ voices }: StaffMeasure): Pitch[] {
+  return voices.flatMap(({ events }) =>
+    events.flatMap(({ notes, grace }) => [...notes, ...(grace?.pitches ?? [])]),
+  )
 }
 
 function eventsOf(staff: Staff): Event[] {
@@ -160,7 +156,7 @@ function moveOctaves(
   for (const measure of staff.measures) {
     mapClefs(measure, clefFor)
     moveUnchecked(measure, () => {
-      for (const note of notesIn(measure)) note.octave += octaves
+      for (const pitch of pitchesIn(measure)) pitch.octave += octaves
     })
   }
 }

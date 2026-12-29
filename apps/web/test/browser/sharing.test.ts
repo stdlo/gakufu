@@ -170,7 +170,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
   await newRecorderScore(sender.page, 'Shared')
   await sender.page.keyboard.press('n')
   for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
-  const link = await copiedLink(sender.page, 436)
+  const link = await copiedLink(sender.page, 438)
   const sent = await savedScore(sender.page, 'Shared')
   assert.match(new URL(link).hash, /^#\/shared\/1\//)
 

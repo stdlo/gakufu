@@ -20,7 +20,9 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
+import { drawBreaks } from './breaks.ts'
 import { drawSlurs, drawTies } from './curves.ts'
+import { drawGlissandos, drawTremolo } from './figures.ts'
 import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
@@ -369,6 +371,8 @@ export function drawSystem(
     for (const voice of voices) voice.draw(ctx)
     for (const { engraved } of drawn) {
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
+      for (const tremolo of engraved.tremolos) tremolo.setContext(ctx).draw()
+      for (const struck of engraved.struck) drawTremolo(ctx, struck)
     }
     connect(ctx, parts, score, index, offset === 0)
 
@@ -459,6 +463,24 @@ export function drawSystem(
   const slurs = played.map((voices) =>
     voices.flatMap((events) => drawSlurs(ctx, events)),
   )
+  const [firstMeasure, lastMeasure] = [
+    geometry.measures[0],
+    geometry.measures.at(-1),
+  ]
+  if (firstMeasure && lastMeasure) {
+    const edges = { left: firstMeasure.noteStart, right: lastMeasure.noteEnd }
+    played.forEach((voices, k) => {
+      const before = slots[k] && measuresOf(score, slots[k])[plan.first - 1]
+      voices.forEach((events, v) => {
+        // Only a voice that starts with the system has one coming in.
+        const entering =
+          events[0]?.measure === plan.first
+            ? before?.voices[v]?.events.at(-1)?.glissando
+            : undefined
+        drawGlissandos(ctx, events, edges, entering)
+      })
+    })
+  }
   const ties = score.parts.map((part, partIndex) => {
     const own = notes.map((staves) =>
       staves.filter((_, k) => slots[k]?.part === partIndex),
@@ -468,6 +490,7 @@ export function drawSystem(
   slots.forEach(({ part }, k) => {
     const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
     drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
+    drawBreaks(ctx, marked[k] ?? [])
   })
   return geometry
 }

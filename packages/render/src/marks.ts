@@ -1,9 +1,15 @@
 // What is printed over or under a note besides its articulations: a
-// keyboard player's finger numbers, a guitarist's plucking fingers, tuplets,
-// and fermatas. They are placed once the notes, beams, slurs, and ties have
+// keyboard player's finger numbers, a guitarist's plucking fingers,
+// ornaments, tuplets, and fermatas. They are placed once the notes, beams, slurs, and ties have
 // theirs, so each stands clear of them.
 
-import { SIDES, type Event, type Side } from '@gakufu/core'
+import {
+  SIDES,
+  type Alter,
+  type Event,
+  type OrnamentKind,
+  type Side,
+} from '@gakufu/core'
 import {
   Element,
   type RenderContext,
@@ -17,9 +23,12 @@ import {
   FINGER_SIZE,
   MARK_GAP,
   marksOn,
+  ORNAMENT_HEIGHT,
+  ORNAMENT_SIGN_HEIGHT,
   PLUCK_HEIGHT,
   type MarkKind,
   type MarkPlace,
+  type WrittenMark,
 } from './markRoom.ts'
 import { SPACE } from './rows.ts'
 import type { StaffTuplet } from './tuplets.ts'
@@ -82,7 +91,105 @@ function fermataMark(side: Side): Mark {
   }
 }
 
-const MARKS = { finger: fingerMark, pluck: pluckMark }
+// Each ornament's character in the music font, which draws it up from the
+// line it is written on. A mordent's stroke hangs under that line.
+const ORNAMENT_SIGNS: Record<OrnamentKind, string> = {
+  trill: '\uE566',
+  mordent: '\uE56D',
+  invertedMordent: '\uE56C',
+  turn: '\uE567',
+  invertedTurn: '\uE568',
+}
+const MORDENT_STROKE = 0.25 * SPACE
+
+function ornamentMark(kind: OrnamentKind): Mark {
+  const text = new Element('Ornament')
+  text.setText(ORNAMENT_SIGNS[kind])
+  return {
+    text,
+    height: ORNAMENT_HEIGHT[kind] * SPACE,
+    baseline: () => (kind === 'mordent' ? MORDENT_STROKE : 0),
+  }
+}
+
+// The accidentals of the music font, by how far each alters a note, each
+// with how far it hangs under the line it is written on, in spaces, at the
+// size it has over an ornament: two thirds of its size before a note.
+const ACCIDENTAL_SIGNS: Record<Alter, { sign: string; hangs: number }> = {
+  '-2': { sign: '\uE264', hangs: 0.5 },
+  '-1': { sign: '\uE260', hangs: 0.5 },
+  '0': { sign: '\uE261', hangs: 0.95 },
+  '1': { sign: '\uE262', hangs: 0.95 },
+  '2': { sign: '\uE263', hangs: 0.35 },
+}
+const ORNAMENT_SIGN_SIZE = 20
+
+function ornamentSignMark(alter: Alter): Mark {
+  const text = new Element('Accidental')
+  text.setFontSize(ORNAMENT_SIGN_SIZE)
+  const { sign, hangs } = ACCIDENTAL_SIGNS[alter]
+  text.setText(sign)
+  return {
+    text,
+    height: ORNAMENT_SIGN_HEIGHT * SPACE,
+    baseline: () => hangs * SPACE,
+  }
+}
+
+// One wave of a trill's line in the music font, which the line repeats.
+const WAVE = '\uEAA4'
+// The line starts this far after the trill's letters, at this height over
+// the line they are written on, and ends this far before what follows.
+const LINE_GAP = 0.25 * SPACE
+const LINE_RISE = 0.3 * SPACE
+const LINE_END = 0.75 * SPACE
+
+// Where the time of a note ends on the page: at the next note or rest of
+// its voice in its measure, or with none at the measure's end.
+export function endOf(marked: Marked, notes: Marked[]): number {
+  const from = marked.note.getAbsoluteX()
+  const later = notes
+    .filter(
+      (other) =>
+        other.stave === marked.stave &&
+        other.voice === marked.voice &&
+        other.note.getAbsoluteX() > from,
+    )
+    .map((other) => other.note.getAbsoluteX())
+  return Math.min(...later, marked.stave.getX() + marked.stave.getWidth())
+}
+
+// A trill's wavy line, from its letters to the end of its note, in whole
+// waves.
+function drawTrillLine(
+  ctx: RenderContext,
+  from: number,
+  baseline: number,
+  until: number,
+): void {
+  const wave = new Element('Ornament')
+  wave.setText(WAVE)
+  const start = from + LINE_GAP
+  const waves = Math.floor((until - LINE_END - start) / wave.getWidth())
+  if (waves < 1) return
+  wave.setText(WAVE.repeat(waves))
+  wave.renderText(ctx, start, baseline - LINE_RISE)
+}
+
+function markOf(written: WrittenMark, side: Side): Mark {
+  switch (written.kind) {
+    case 'finger':
+      return fingerMark(written.text)
+    case 'pluck':
+      return pluckMark(written.text)
+    case 'ornament':
+      return ornamentMark(written.ornament)
+    case 'ornamentSign':
+      return ornamentSignMark(written.alter)
+    case 'fermata':
+      return fermataMark(side)
+  }
+}
 
 // Where a note's heads and its stem, with its flag or beam, end on a side,
 // or the staff's outer line when they are inside it.
@@ -146,27 +253,32 @@ function stacksOf(marked: Marked): Stack[] {
 }
 
 // Draws the marks of these kinds in a stack, from the nearest to its note
-// outward, and gives back where they stand.
+// outward, and gives back where they stand. `notes` are all the notes of
+// the staff, which say where a trill's wavy line ends.
 function drawStack(
   ctx: RenderContext,
   stack: Stack,
   kinds: MarkKind[],
   inTheWay: Box[],
+  notes: Marked[] = [],
 ): Box[] {
   const { marked, side, marks } = stack
   const { note } = marked
   const x = (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2
   return marks
     .filter(({ kind }) => kinds.includes(kind))
-    .map(({ kind, text: written }) => {
-      const { text, height, baseline } =
-        kind === 'fermata' ? fermataMark(side) : MARKS[kind](written)
+    .map((written) => {
+      const { kind } = written
+      const { text, height, baseline } = markOf(written, side)
       const width = text.getWidth()
       const left = x - width / 2
       const span = { left, right: left + width, height }
       const from = clearOf(inTheWay, side, stack.edge, span)
       ctx.openGroup(kind)
       text.renderText(ctx, left, from + OUTWARD[side] * baseline(side))
+      if (kind === 'ornament' && marked.event.ornament?.line) {
+        drawTrillLine(ctx, left + width, from, endOf(marked, notes))
+      }
       ctx.closeGroup()
       const to = from + OUTWARD[side] * height
       stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
@@ -195,6 +307,14 @@ function clearFingers(
   tuplet.moveBy(clearOf([...fingers, ...inTheWay], side, edge, span) - edge)
 }
 
+// The marks that belong to one note and stand next to it.
+const NEAR_THE_NOTE: MarkKind[] = [
+  'finger',
+  'pluck',
+  'ornament',
+  'ornamentSign',
+]
+
 // Draws the tuplets of one staff's notes across a system, and the notes'
 // marks. A finger belongs to its note and stands next to it, a tuplet's number
 // and bracket go around the fingers, and a fermata is outside them all.
@@ -208,7 +328,7 @@ export function drawMarks(
   const stacks = notes.flatMap(stacksOf)
   const inTheWay = [...curves, ...notes.flatMap(({ note }) => signsOf(note))]
   const fingers = stacks.flatMap((stack) =>
-    drawStack(ctx, stack, ['finger', 'pluck'], inTheWay),
+    drawStack(ctx, stack, NEAR_THE_NOTE, inTheWay, notes),
   )
   for (const tuplet of tuplets) {
     clearFingers(tuplet, fingers, inTheWay)

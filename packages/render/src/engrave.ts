@@ -7,7 +7,9 @@ import {
   measureMetaAt,
   staffMeasureAt,
   tabPositions,
+  tremoloEnds,
   voicesIn,
+  type DurationBase,
   type Event,
   type MeasureMeta,
   type Score,
@@ -23,6 +25,7 @@ import {
   TextDynamics,
   TextNote,
   Voice,
+  type AlternatingTremolo,
   type Note,
   type StaveNote,
 } from 'vexflow/bravura'
@@ -30,7 +33,9 @@ import { accidentalsOf } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
 import { addClefChanges } from './clefs.ts'
+import { addArpeggio, tremolosBetween, type Struck } from './figures.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
+import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
@@ -57,6 +62,9 @@ import { underNotes, type UnderNote } from './underNotes.ts'
 export type TextRows = {
   // A guitar's tuning and capo.
   setup: number
+  // Words at the notes, over the staff and under it.
+  wordsAbove: number
+  wordsBelow: number
   chordSymbols: number
   // The top of tempo marks and ending brackets.
   marks: number
@@ -101,8 +109,20 @@ export type EngravedStaff = {
   syllables: Syllable[][][]
   under: UnderNote[]
   beams: Beam[]
+  // The tremolos between two notes, drawn once their notes are.
+  tremolos: AlternatingTremolo[]
+  // The notes with a tremolo's strokes through their stems.
+  struck: Struck[]
   tuplets: StaffTuplet[]
   isMeasureRest: boolean
+}
+
+// How many flags or beams the stem of a note of each length has.
+const BEAMS: Partial<Record<DurationBase, number>> = {
+  eighth: 1,
+  '16th': 2,
+  '32nd': 3,
+  '64th': 4,
 }
 
 // VexFlow breaks beams at every stretch of this length, longer than any
@@ -162,9 +182,14 @@ function tabVoice(
     const positions = tabPositions(event.notes, tuning, capo)
       .filter((position) => position !== undefined)
       .map((position) => ({ str: position.string, fret: position.fret }))
-    return positions.length > 0
-      ? new TabNote({ ...struct(event), positions })
-      : new GhostNote(struct(event))
+    if (positions.length === 0) return new GhostNote(struct(event))
+    const note = new TabNote({ ...struct(event), positions })
+    const top = positions.at(-1)
+    if (event.grace && top) {
+      addGraceFrets(note, event.grace, top.str, tuning, capo)
+    }
+    addArpeggio(note, event)
+    return note
   })
   tuplets(notes, runs)
   return softVoice(meta, notes)
@@ -186,8 +211,23 @@ function roomVoice(
   return softVoice(meta, notes)
 }
 
-// Adds the text over and under one voice: chord symbols, dynamics, and
-// lyrics.
+// Words at a note start at its left edge, upright over the staff and in
+// italics under it, as expression is printed.
+function wordsNote(event: Event, text: string, rows: TextRows): Note {
+  const note = new TextNote({ ...struct(event), text })
+    .setLine(
+      (event.wordsBelow ? rows.wordsBelow : rows.wordsAbove) + TEXT_LINE_OFFSET,
+    )
+    .setJustification(TextNote.Justification.LEFT)
+  if (event.wordsBelow) {
+    const { family, size, weight } = note.fontInfo
+    note.setFont(family, size, weight, 'italic')
+  }
+  return note
+}
+
+// Adds the text over and under one voice: chord symbols, words, dynamics,
+// and lyrics.
 function addText(
   engraved: EngravedStaff,
   measure: StaffMeasure,
@@ -205,6 +245,9 @@ function addText(
           .setLine(rows.chordSymbols + TEXT_LINE_OFFSET)
           .setJustification(TextNote.Justification.LEFT)
       : undefined,
+  )
+  const words = textVoice(meta, events, (event) =>
+    event.words === undefined ? undefined : wordsNote(event, event.words, rows),
   )
   const dynamics = textVoice(meta, events, (event) =>
     event.dynamic
@@ -249,7 +292,7 @@ function addText(
       }),
     )
   })
-  for (const text of [chordSymbols, dynamics, ...lyrics]) {
+  for (const text of [chordSymbols, words, dynamics, ...lyrics]) {
     if (text) engraved.textVoices.push(text)
   }
 }
@@ -277,6 +320,8 @@ export function engraveStaff(
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
     under: underNotes(score, slot, index),
     beams: [],
+    tremolos: [],
+    struck: [],
     tuplets: [],
     isMeasureRest: isMeasureRest(measure),
   }
@@ -295,13 +340,27 @@ export function engraveStaff(
     if (events.length === 0) return
     const runs = tupletRuns(events)
     const clefs = clefsOfEvents(measure, scoreVoice)
+    const pairs = tremoloEnds(events)
     const notes = events.map((event, e) => {
       const clef = clefs[e] ?? measure.clef
-      const note = staveNote(event, clef, voiceIndex, voices)
-      addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
+      const between =
+        pairs[e] && events[pairs[e] === 'stop' ? e - 1 : e]?.tremoloToNext
+      const note = staveNote(event, clef, voiceIndex, voices, between)
+      addAccidentals(note, event, accidentals.notes[voiceIndex]?.[e] ?? [])
+      if (event.grace) {
+        const signs = accidentals.grace[voiceIndex]?.[e] ?? []
+        const isLower = voices > 1 && voiceIndex > 0
+        addGraceNotes(note, event.grace, clef, isLower, signs)
+      }
       if (instrument === 'guitar') addFrettingFingers(note, event, clef)
+      addArpeggio(note, event)
+      if (event.tremolo) {
+        const beams = BEAMS[event.duration.base] ?? 0
+        engraved.struck.push({ note, strokes: event.tremolo, beams })
+      }
       return note
     })
+    engraved.tremolos.push(...tremolosBetween(events, notes, voices > 1))
     const side = bracketSide(voiceIndex, voices)
     const own = tuplets(notes, runs, side)
     const beamed = beamRuns(scoreVoice, meta.time)

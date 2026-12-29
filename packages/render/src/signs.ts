@@ -1,5 +1,6 @@
 // What stands over a measure for the way through the score and for
-// changes of speed: the segno and the coda sign over its first barline,
+// changes of speed: a rehearsal mark, the segno, and the coda sign over its
+// first barline,
 // "rit.", "accel.", and "a tempo" over its first note, and "To Coda",
 // "Fine", and the words of a jump before its last barline. The words are
 // in italics, as temporary changes of tempo and these directions are
@@ -29,11 +30,23 @@ function words(text: string): Element {
   return written
 }
 
+// A rehearsal mark is bold, in a box that keeps this far from its letters.
+const BOX_GAP = 0.3 * SPACE
+
+function rehearsalMark(text: string): Element {
+  const written = new Element('StaveTempo')
+  written.setFont(undefined, undefined, 'bold')
+  written.setText(text)
+  return written
+}
+
 // What a measure draws on the row, from the left and from the right.
 function signsOf(meta: MeasureMeta) {
   const change = changeWords(meta)
   const end = endWords(meta)
   return {
+    rehearsal:
+      meta.rehearsal === undefined ? undefined : rehearsalMark(meta.rehearsal),
     glyphs: (['segno', 'coda'] as const)
       .filter((name) => meta[name])
       .map((name) => ({ name, glyph: sign(SIGNS[name]) })),
@@ -45,8 +58,8 @@ function signsOf(meta: MeasureMeta) {
 // The width a measure needs so that what stands at its start is clear of
 // what stands at its end.
 export function signsRoom(meta: MeasureMeta): number {
-  const { glyphs, change, end } = signsOf(meta)
-  const all = [...glyphs.map(({ glyph }) => glyph), change, end]
+  const { rehearsal, glyphs, change, end } = signsOf(meta)
+  const all = [rehearsal, ...glyphs.map(({ glyph }) => glyph), change, end]
   return all
     .filter((one) => one !== undefined)
     .reduce((width, one) => width + one.getWidth() + END_GAP, 0)
@@ -61,7 +74,7 @@ export function drawSigns(
   line: number,
   firstNote: number,
 ): void {
-  const { glyphs, change, end } = signsOf(meta)
+  const { rehearsal, glyphs, change, end } = signsOf(meta)
   const y = stave.getYForLine(line)
   const draw = (group: string, element: Element, x: number) => {
     ctx.openGroup(group)
@@ -71,6 +84,17 @@ export function drawSigns(
   // A sign starts at the barline it is at, clear of the words that end
   // before that barline.
   let x = stave.getX()
+  if (rehearsal) {
+    const width = rehearsal.getWidth()
+    const height = rehearsal.getHeight()
+    ctx.openGroup('rehearsal')
+    rehearsal.renderText(ctx, x + BOX_GAP, y)
+    ctx.beginPath()
+    ctx.rect(x, y - height - BOX_GAP, width + 2 * BOX_GAP, height + 2 * BOX_GAP)
+    ctx.stroke()
+    ctx.closeGroup()
+    x += width + 2 * BOX_GAP + GAP
+  }
   for (const { name, glyph } of glyphs) {
     draw(name, glyph, x)
     x += glyph.getWidth() + GAP

@@ -9,6 +9,7 @@ import {
   toggleHairpin,
   type Event,
   type Score,
+  type Step,
 } from '@gakufu/core'
 import type { Page } from 'playwright'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
@@ -1412,6 +1413,32 @@ test('a library with its syllables held as they are now, and no list of its scor
   assert.deepEqual(errors, [])
 })
 
+test('a library with lists, and scores from before grace notes, has the same lists and scores, each brought up to now', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const listed = [
+    { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+  ]
+  const lists = [{ id: 'evening', name: 'Evening', scores: [id] }]
+  const { page, errors } = await pageWithLibrary(6, {
+    listed,
+    lists,
+    reports: [],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 3 } }],
+    sources: [],
+  })
+  await page.goto(address)
+  await page.getByRole('link', { name: /Evening/ }).waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    listed,
+    lists,
+    reports: [],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 4 } }],
+    sources: [],
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('a library that lists its scores, from before scores were put in lists, is as it was, and a list is made in it', async () => {
   const { read, layout } = readFromAPage()
   const { id, title } = read
@@ -1491,9 +1518,9 @@ test('a library that kept a list of its scores, and the measures passed as right
   assert.deepEqual(errors, [])
 })
 
-// Measures of quarter notes for a piano's right hand, which a page 700 wide
-// breaks over several lines.
-function quarters(title: string, count: number): Score {
+// Measures of quarter notes for a piano's right hand, or of chords of these
+// notes, which a page 700 wide breaks over several lines.
+function quarters(title: string, count: number, steps: Step[] = ['C']): Score {
   const empty = newScore({
     id: title.toLowerCase(),
     title,
@@ -1507,7 +1534,7 @@ function quarters(title: string, count: number): Score {
   assert.ok(piano && right && left)
   const quarter = (): Event => ({
     duration: { base: 'quarter', dots: 0 },
-    notes: [{ step: 'C', alter: 0, octave: 5 }],
+    notes: steps.map((step) => ({ step, alter: 0, octave: 5 })),
   })
   const measures = right.measures.map((measure) => ({
     ...measure,
@@ -1842,3 +1869,163 @@ test('the music made larger, and smaller again, leaves every line as the score o
   assert.deepEqual(await drawnAnew(page, 'Sizes'), opened)
   assert.deepEqual(errors, [])
 })
+
+// Marks past pitch and length, each put at a note of the first line and
+// taken off again by what is typed, with the lines it changes. The rows
+// over and under a line make room for its marks, and a line is drawn from
+// the last measure before it too: so a small note at the end of the first
+// line has a natural drawn on the second, and a glissando there comes in
+// on it.
+const MARKS: {
+  name: string
+  on: string[]
+  off: string
+  at: 'inside' | 'last'
+  changes: number[]
+}[] = [
+  {
+    name: 'small notes',
+    on: ['grace d e slur'],
+    off: 'grace',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a small note raised at the end of a line',
+    on: ['grace c#'],
+    off: 'grace',
+    at: 'last',
+    changes: [0, 1],
+  },
+  {
+    name: 'a trill with its line and its accidental',
+    on: ['trill', 'wavy', 'ornament b'],
+    off: 'trill',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a mordent',
+    on: ['mordent'],
+    off: 'mordent',
+    at: 'inside',
+    changes: [0],
+  },
+  { name: 'a turn', on: ['turn'], off: 'turn', at: 'inside', changes: [0] },
+  {
+    name: 'an arpeggio sign',
+    on: ['arpeggio down'],
+    off: 'arpeggio down',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a tremolo',
+    on: ['tremolo 3'],
+    off: 'tremolo',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a tremolo between two notes',
+    on: ['between 2'],
+    off: 'between',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a glissando',
+    on: ['glissando'],
+    off: 'glissando',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a glissando on to the next line',
+    on: ['wavy glissando'],
+    off: 'wavy glissando',
+    at: 'last',
+    changes: [0, 1],
+  },
+  { name: 'a sforzando', on: ['sfz'], off: 'sfz', at: 'inside', changes: [0] },
+  {
+    name: 'a staccatissimo',
+    on: ['staccatissimo'],
+    off: 'staccatissimo',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a breath mark',
+    on: ['breath'],
+    off: 'breath',
+    at: 'last',
+    changes: [0],
+  },
+  {
+    name: 'a caesura',
+    on: ['caesura'],
+    off: 'caesura',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'words over the staff that run past their note',
+    on: ['text poco a poco'],
+    off: 'text',
+    at: 'last',
+    changes: [0],
+  },
+  {
+    name: 'words under the staff',
+    on: ['expression dolce'],
+    off: 'expression',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a rehearsal mark',
+    on: ['rehearsal A'],
+    off: 'rehearsal',
+    at: 'last',
+    changes: [0],
+  },
+]
+
+for (const { name, on, off, at, changes } of MARKS) {
+  test(`${name} put on a drawn score, and taken off, changes the lines it is drawn on and no other, and leaves every line as the score opened anew shows it`, async () => {
+    const { page, errors } = await openApp()
+    await openQuarters(page, quarters('Marks', 12, ['C', 'E']))
+    // Wider than four measures need, so a mark's own room moves none to the
+    // next line.
+    await page.setViewportSize({ width: 860, height: 1000 })
+    await laidOut(page)
+    const lines = page.locator('.systems .system')
+    assert.equal(await lines.count(), 3)
+    const opened = await drawings(page)
+    // The right hand's last chord on the first line, whose measures of the
+    // left hand each have a rest after them, or the second one on it.
+    const select = async () => {
+      await page.keyboard.press('e')
+      const heads = lines.first().locator('.vf-notehead')
+      const index = at === 'last' ? (await heads.count()) - 2 : 1
+      await heads.nth(index).click({ force: true })
+    }
+
+    await select()
+    for (const line of on) await typeLine(page, line)
+    const marked = await drawings(page)
+    const changed = marked.flatMap((line, index) =>
+      line === opened[index] ? [] : [index],
+    )
+    assert.deepEqual(changed, changes)
+    assert.deepEqual(await drawnAnew(page, 'Marks'), marked)
+
+    await select()
+    await typeLine(page, off)
+    assert.deepEqual(await drawings(page), opened)
+    await page.keyboard.press('u')
+    assert.deepEqual(await drawings(page), marked)
+    assert.deepEqual(errors, [])
+  })
+}

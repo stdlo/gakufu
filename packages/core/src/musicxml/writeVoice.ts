@@ -1,15 +1,23 @@
 // The notes of one voice in one measure as MusicXML, with what is
 // attached to them.
 
+import { tremoloEnds, type TremoloEnd } from '../betweenNotes.ts'
 import {
   fermataSide,
   fingerSide,
   pluckSide,
+  type Alter,
+  type Arpeggio,
   type Articulation,
+  type DurationBase,
   type Event,
   type Hairpin,
   type Instrument,
   type Note,
+  type Ornament,
+  type OrnamentKind,
+  type Pitch,
+  type TremoloStrokes,
   type Tuplet,
   type Voice,
 } from '../model.ts'
@@ -34,6 +42,8 @@ export type VoiceLine = {
   // The pedal lifts where the last event written ends. What comes next
   // says how: a retake where the next event takes it again, or a stop.
   pedalLifts: boolean
+  // The last event written has a glissando, which ends on the next.
+  glides: boolean
 }
 
 export function newVoiceLine(): VoiceLine {
@@ -43,6 +53,7 @@ export function newVoiceLine(): VoiceLine {
     held: new Map(),
     before: undefined,
     pedalLifts: false,
+    glides: false,
   }
 }
 
@@ -59,11 +70,49 @@ export type VoicePlace = {
   isPedalledNext: boolean
 }
 
+const ORNAMENT_ELEMENTS: Record<OrnamentKind, string> = {
+  trill: 'trill-mark',
+  mordent: 'mordent',
+  invertedMordent: 'inverted-mordent',
+  turn: 'turn',
+  invertedTurn: 'inverted-turn',
+}
+
+const ACCIDENTAL_MARKS: Record<Alter, string> = {
+  '-2': 'flat-flat',
+  '-1': 'flat',
+  '0': 'natural',
+  '1': 'sharp',
+  '2': 'double-sharp',
+}
+
 const ARTICULATION_ELEMENTS: Record<Articulation, string> = {
   staccato: 'staccato',
   accent: 'accent',
   tenuto: 'tenuto',
   marcato: 'strong-accent',
+  staccatissimo: 'staccatissimo',
+}
+
+// The tremolo between two notes that an event starts or ends.
+type TremoloBetween = { type: 'start' | 'stop'; strokes: TremoloStrokes }
+
+function tremoloBetween(
+  events: Event[],
+  ends: TremoloEnd[],
+  index: number,
+): TremoloBetween | undefined {
+  const type = ends[index]
+  const strokes = events[type === 'stop' ? index - 1 : index]?.tremoloToNext
+  return type && strokes ? { type, strokes } : undefined
+}
+
+// The value each note of a tremolo between two notes is written with: the
+// length of both.
+const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
+  half: 'whole',
+  quarter: 'half',
+  eighth: 'quarter',
 }
 
 export function writeVoice(
@@ -74,13 +123,23 @@ export function writeVoice(
   // A voice that is missing from a measure can't be tied into the next.
   if (voice.events.length === 0) line.tied = []
   const marks = tupletMarks(voice.events)
+  const ends = tremoloEnds(voice.events)
   const written = voice.events.flatMap((event, index) => [
     ...(event.chordSymbol
       ? [writeHarmony(event.chordSymbol, place.staff)]
       : []),
     ...dynamicMark(event, place),
+    ...wordsMark(event, place),
     ...runStarts(event, line, place),
-    ...writeEvent(event, marks[index] ?? [], line, place),
+    ...writeEvent(
+      event,
+      {
+        tuplets: marks[index] ?? [],
+        tremolo: tremoloBetween(voice.events, ends, index),
+      },
+      line,
+      place,
+    ),
     ...(event.hairpinEnd ? [wedge(place, 'stop')] : []),
   ])
   if (place.isPedalledNext || !line.pedalLifts) return written
@@ -127,6 +186,22 @@ function runStarts(
   return starts
 }
 
+// Words under the staff are expression, which is printed in italics.
+function wordsMark(event: Event, place: VoicePlace): XmlElement[] {
+  if (event.words === undefined) return []
+  const placement = event.wordsBelow ? 'below' : 'above'
+  const style: Record<string, string> = event.wordsBelow
+    ? { 'font-style': 'italic' }
+    : {}
+  return [
+    element('direction', { placement }, [
+      element('direction-type', {}, [element('words', style, event.words)]),
+      element('voice', {}, place.number),
+      element('staff', {}, place.staff),
+    ]),
+  ]
+}
+
 function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
   if (!event.dynamic) return []
   return [
@@ -140,14 +215,20 @@ function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
   ]
 }
 
+// What an event's place among the others of its measure gives it: the ends
+// of the tuplets it is in, and the tremolo between it and a note beside it.
+type Among = { tuplets: TupletMark[]; tremolo: TremoloBetween | undefined }
+
 function writeEvent(
   event: Event,
-  tupletTypes: TupletMark[],
+  among: Among,
   line: VoiceLine,
   place: VoicePlace,
 ): XmlElement[] {
   const tiedBefore = line.tied
   line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  const glidesIn = line.glides
+  line.glides = event.glissando !== undefined
   // A rest that is not printed is time the voice moves on by.
   if (event.hidden) {
     return [
@@ -161,12 +242,18 @@ function writeEvent(
   const lyrics = writeLyrics(event, line)
   // A rest is written as a note too, one with no pitch.
   const notes = event.notes.length > 0 ? event.notes : [undefined]
-  return notes.map((note, index) => {
+  // A tremolo's two notes are each written with the length of both, and
+  // as a tuplet of two, which is how MuseScore and Finale write them.
+  const both = among.tremolo && LENGTH_OF_BOTH[event.duration.base]
+  const written = notes.map((note, index) => {
     const isFirst = index === 0
+    const isTop = index === notes.length - 1
     const ties = note ? tieTypes(note, tiedBefore) : []
     const notations = [
       ...ties.map((type) => element('tied', { type })),
-      ...(isFirst ? eventNotations(event, tupletTypes, place) : []),
+      ...(isFirst ? eventNotations(event, among, place) : []),
+      ...(note && event.arpeggio ? [arpeggiate(event.arpeggio)] : []),
+      ...(note && isTop ? glissandos(event, glidesIn, place) : []),
       ...(note ? technical(note, place) : []),
     ]
     return element('note', {}, [
@@ -175,15 +262,50 @@ function writeEvent(
       element('duration', {}, durationTicks(event.duration)),
       ...ties.map((type) => element('tie', { type })),
       element('voice', {}, place.number),
-      element('type', {}, event.duration.base),
+      element('type', {}, both ?? event.duration.base),
       ...Array.from({ length: event.duration.dots }, () => element('dot')),
-      ...timeModification(event.duration.tuplet),
+      ...timeModification(
+        both ? { actual: 2, normal: 1 } : event.duration.tuplet,
+      ),
       ...(note ? stem(event, place) : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
       ...(isFirst ? lyrics : []),
     ])
   })
+  return [...graceNotes(event, place), ...written]
+}
+
+// A voice's own number is its slur's, so the slur from the small notes
+// before a note to that note has another.
+function graceSlurNumber(place: VoicePlace): string {
+  return String(place.number + 8)
+}
+
+// The small notes before an event, each a note of no length ahead of it:
+// an eighth when it is alone, as it is drawn, and sixteenths when they are
+// several.
+function graceNotes(event: Event, place: VoicePlace): XmlElement[] {
+  const { grace } = event
+  if (!grace) return []
+  const type = grace.pitches.length === 1 ? 'eighth' : '16th'
+  const number = graceSlurNumber(place)
+  return grace.pitches.map((pitch, index) =>
+    element('note', {}, [
+      element('grace', grace.slashed ? { slash: 'yes' } : {}),
+      pitchElement(pitch),
+      element('voice', {}, place.number),
+      element('type', {}, type),
+      element('staff', {}, place.staff),
+      ...(grace.slurred && index === 0
+        ? [
+            element('notations', {}, [
+              element('slur', { number, type: 'start' }),
+            ]),
+          ]
+        : []),
+    ]),
+  )
 }
 
 // The stems tell a reader which of two voices is the upper, whatever their
@@ -196,7 +318,7 @@ function stem(event: Event, place: VoicePlace): XmlElement[] {
   return [element('stem', {}, place.voice === 0 ? 'up' : 'down')]
 }
 
-function pitchElement(note: Note): XmlElement {
+function pitchElement(note: Pitch): XmlElement {
   return element('pitch', {}, [
     element('step', {}, note.step),
     ...(note.alter ? [element('alter', {}, note.alter)] : []),
@@ -221,26 +343,100 @@ function timeModification(tuplet: Tuplet | undefined): XmlElement[] {
   ]
 }
 
+// The plain sign is played upwards, and says no direction.
+function arpeggiate(arpeggio: Arpeggio): XmlElement {
+  return element('arpeggiate', arpeggio === 'down' ? { direction: 'down' } : {})
+}
+
+// The end of the glissando into an event's top note, and the start of the
+// one that leaves it. A voice has one at a time, so its own number tells
+// its glissandos from those of the other voices.
+function glissandos(
+  event: Event,
+  glidesIn: boolean,
+  place: VoicePlace,
+): XmlElement[] {
+  const number = String(place.number)
+  const lineType = event.glissando === 'wavy' ? 'wavy' : 'solid'
+  return [
+    ...(glidesIn ? [element('glissando', { number, type: 'stop' })] : []),
+    ...(event.glissando
+      ? [
+          element('glissando', {
+            'line-type': lineType,
+            number,
+            type: 'start',
+          }),
+        ]
+      : []),
+  ]
+}
+
+// A tremolo's strokes, written among the ornaments: through the stem, or
+// between two notes from the one that says `start` to the one that says
+// `stop`.
+function tremolos(event: Event, between: Among['tremolo']): XmlElement[] {
+  const marks = [
+    ...(event.tremolo
+      ? [element('tremolo', { type: 'single' }, event.tremolo)]
+      : []),
+    ...(between
+      ? [element('tremolo', { type: between.type }, between.strokes)]
+      : []),
+  ]
+  return marks.length > 0 ? [element('ornaments', {}, marks)] : []
+}
+
 function eventNotations(
   event: Event,
-  tupletTypes: TupletMark[],
+  { tuplets: tupletTypes, tremolo }: Among,
   place: VoicePlace,
 ): XmlElement[] {
   // A voice has one slur at a time, so its own number tells its slurs
   // from those of the other voices.
   const number = String(place.number)
-  const articulations = (event.articulations ?? []).map((articulation) =>
-    element(ARTICULATION_ELEMENTS[articulation]),
-  )
+  // A breath mark and a caesura are written among the articulations of
+  // the note they come after.
+  const articulations = [
+    ...(event.articulations ?? []).map((articulation) =>
+      element(ARTICULATION_ELEMENTS[articulation]),
+    ),
+    ...(event.breakAfter
+      ? [element(event.breakAfter === 'breath' ? 'breath-mark' : 'caesura')]
+      : []),
+  ]
   return [
+    ...(event.grace?.slurred
+      ? [element('slur', { number: graceSlurNumber(place), type: 'stop' })]
+      : []),
     ...(event.slurEnd ? [element('slur', { number, type: 'stop' })] : []),
     ...(event.slurStart ? [element('slur', { number, type: 'start' })] : []),
     ...tupletTypes.map((type) => element('tuplet', { type })),
     ...(articulations.length > 0
       ? [element('articulations', {}, articulations)]
       : []),
+    ...(event.ornament ? [ornaments(event.ornament)] : []),
+    ...tremolos(event, tremolo),
     ...(event.fermata ? [fermata(event, place)] : []),
   ]
+}
+
+// An ornament with the accidental over it, or under a mordent, whose note
+// it is for, and a trill's wavy line, which ends with its note.
+function ornaments({ kind, alter, line }: Ornament): XmlElement {
+  const placement = kind === 'mordent' ? 'below' : 'above'
+  return element('ornaments', {}, [
+    element(ORNAMENT_ELEMENTS[kind]),
+    ...(alter === undefined
+      ? []
+      : [element('accidental-mark', { placement }, ACCIDENTAL_MARKS[alter])]),
+    ...(line
+      ? [
+          element('wavy-line', { type: 'start' }),
+          element('wavy-line', { type: 'stop' }),
+        ]
+      : []),
+  ])
 }
 
 // A fermata under the staff is the sign turned over.

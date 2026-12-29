@@ -16,6 +16,7 @@ import type {
 import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
+import type { WaitingGrace } from './readGrace.ts'
 import type { Reporter } from './report.ts'
 
 // One note, chord, or rest of the file. Ticks are counted from the start
@@ -43,6 +44,7 @@ export type Marking = {
 } & (
   | { field: 'dynamic'; value: Dynamic }
   | { field: 'chordSymbol'; value: string }
+  | { field: 'words'; value: string; below: boolean }
 )
 
 // Where a pedal or a hairpin starts or stops, which the file places at a
@@ -54,8 +56,11 @@ export type HairpinMark = RunPlace & { number: string } & (
     | { type: 'stop' }
   )
 export type PedalMark = RunPlace & { type: 'start' | 'stop' }
-export type OctaveLineMark = RunPlace & { number: string } & (
-    | { type: 'start'; kind: OctaveLineKind }
+export type OctaveLineMark = RunPlace & { number: string } &
+  // A line the file wrote as a word, with its notes where they are
+  // printed and not where they sound.
+  (
+    | { type: 'start'; kind: OctaveLineKind; isWrittenUnder?: true }
     | { type: 'stop' }
   )
 
@@ -144,6 +149,9 @@ export type MeasureReader = {
   end: number
   // Where the last note that isn't in a chord with another started.
   lastStart: number
+  // Whether the last note that started a chord is one of the two notes of
+  // a tremolo between them, as the rest of its chord then is.
+  chordIsInTremolo: boolean
   changes: Change[]
   // In quarter notes a minute, with the note the page gives each in. One that
   // is not printed is only for how a program plays the file.
@@ -162,6 +170,9 @@ export type MeasureReader = {
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>
+  // The small notes read in each voice, by its number, that wait for the
+  // note they lead to.
+  grace: Map<string, WaitingGrace>
 }
 
 // Moves the time at which the next element applies.

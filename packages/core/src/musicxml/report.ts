@@ -1,6 +1,6 @@
 // What an import could not take over as it was, for the app to show.
 
-import { LONGEST_TEXT } from '../file.ts'
+import { LONGEST_TEXT } from '../fileValues.ts'
 
 export type ImportReportItem = {
   what: string
@@ -88,7 +88,6 @@ export function createReporter(): Reporter {
 
 const ELEMENT_NAMES: Record<string, string> = {
   'accordion-registration': 'Accordion registrations',
-  arpeggiate: 'Arpeggio signs',
   bracket: 'Brackets',
   'breath-mark': 'Breath marks',
   caesura: 'Caesuras',
@@ -97,24 +96,13 @@ const ELEMENT_NAMES: Record<string, string> = {
   dashes: 'Dashed lines',
   falloff: 'Falls, scoops, and other slides off a note',
   'figured-bass': 'Figured bass',
-  glissando: 'Glissandos',
-  'inverted-mordent': 'Inverted mordents',
-  'inverted-turn': 'Inverted turns',
   'let-ring': 'Ties that let a note ring on',
-  mordent: 'Mordents',
   'non-arpeggiate': 'Non-arpeggio brackets',
   'other-dynamics': 'Text written as a dynamic',
-  rehearsal: 'Rehearsal marks',
   segno: 'Segno signs',
-  slide: 'Slides',
   spiccato: 'Spiccato marks',
-  staccatissimo: 'Staccatissimo marks',
   symbol: 'Symbols of other kinds',
-  tremolo: 'Tremolos',
-  'trill-mark': 'Trills',
-  turn: 'Turns',
   'wavy-line': 'Wavy lines',
-  words: 'Text directions',
 }
 
 // What to call a MusicXML element the model has no place for. One not in

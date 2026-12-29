@@ -49,6 +49,7 @@ import {
   showRecorderSystem,
 } from '../src/partChanges.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
+import { graceTyped } from '../src/graceChanges.ts'
 import {
   apply,
   commit,
@@ -2638,6 +2639,43 @@ test('copied notes are pasted with their fingers and fermatas on the same instru
   assert.equal(eventAt(onGuitar.score, first).fermata, true)
 })
 
+test('a guitar’s note pasted on a piano’s staff leaves its string and fret behind', () => {
+  const guitarPart = guitar().score.parts[0]
+  assert.ok(guitarPart)
+  const [staff] = guitarPart.staves
+  assert.ok(staff)
+  const event: Event = {
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 4, string: 2, fret: 1 }],
+  }
+  const measures = staff.measures.map((measure, index) =>
+    index === 0 ? { ...measure, voices: [{ events: [event] }] } : measure,
+  )
+  const frettedPart = { ...guitarPart, staves: [{ ...staff, measures }] }
+  const both = piano().score
+  const fretted = { ...both, parts: [...both.parts, frettedPart] }
+  const first = { ...eventOf(0, 0), part: 1 }
+  const copied = copy(select(keyed(openScore(fretted), 'e'), first))
+  const onPiano = paste(select(copied, eventOf(0, 0)))
+  assert.deepEqual(eventAt(onPiano.score, eventOf(0, 0)).notes, [
+    { step: 'C', alter: 0, octave: 4 },
+  ])
+})
+
+test('a copied note is pasted with the small notes before it and its ornament', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marked = typedLine(typedLine(first, 'grace f slur'), 'trill')
+  const pasted = paste(select(copy(marked), eventOf(0, 1)))
+  const { grace, ornament } = eventAt(pasted.score, eventOf(0, 1))
+  assert.deepEqual(grace, {
+    pitches: [{ step: 'F', alter: 1, octave: 4 }],
+    slashed: true,
+    slurred: true,
+  })
+  assert.deepEqual(ornament, { kind: 'trill' })
+})
+
 test('a note played on a MIDI instrument is written as its letter key writes it', () => {
   const half = setBase(toggleNotes(blank()), 'half')
   const typed = type(half, 'G', 'A')
@@ -3350,7 +3388,9 @@ test('the line takes a dynamic by its letters, and removes it when typed again',
   const start = select(piano(), eventOf(0, 0))
   const dynamicOf = ({ score }: Editor) =>
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.dynamic
-  for (const dynamic of ['pp', 'p', 'mp', 'mf', 'f', 'ff']) {
+  const dynamics = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff']
+  const struck = ['fp', 'sf', 'sfz', 'fz', 'rfz']
+  for (const dynamic of [...dynamics, ...struck]) {
     assert.equal(dynamicOf(typedLine(start, dynamic)), dynamic)
   }
   const loud = typedLine(start, 'FF')
@@ -3458,6 +3498,91 @@ test('the line takes each jump and sign as it is said, with its dots or without'
   assert.deepEqual(typedAs('ds'), { ...none, jump: 'ds' })
   assert.deepEqual(typedAs('ds al fine'), { ...none, jump: 'dsAlFine' })
   assert.deepEqual(typedAs('D.S. al Coda'), { ...none, jump: 'dsAlCoda' })
+})
+
+test('grace notes are typed by letter, each nearest the next, in the key unless a sign says', () => {
+  // G major, where a typed F is F sharp.
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const one = typedLine(note, 'grace f')
+  assert.deepEqual(eventAt(one.score, eventOf(0, 0)).grace, {
+    pitches: [{ step: 'F', alter: 1, octave: 4 }],
+    slashed: true,
+  })
+  const several = typedLine(note, 'appoggiatura B fn a6 slur')
+  assert.deepEqual(eventAt(several.score, eventOf(0, 0)).grace, {
+    pitches: [
+      { step: 'B', alter: 0, octave: 6 },
+      { step: 'F', alter: 0, octave: 6 },
+      { step: 'A', alter: 0, octave: 6 },
+    ],
+    slurred: true,
+  })
+  assert.equal(graceTyped(several, 'plain'), 'b6 fn6 a6 slur')
+  assert.equal(graceTyped(several, 'slashed'), '')
+  assert.equal(undo(several).score, note.score)
+  const gone = typedLine(several, 'appoggiatura')
+  assert.equal(eventAt(gone.score, eventOf(0, 0)).grace, undefined)
+})
+
+test('an ornament is typed by its name, takes a wavy line and an accidental, and goes when it is typed again', () => {
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const ornamentOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).ornament
+  const trilled = typedLine(note, 'trill')
+  assert.deepEqual(ornamentOf(trilled), { kind: 'trill' })
+  const lined = typedLine(typedLine(trilled, 'wavy'), 'ornament b')
+  assert.deepEqual(ornamentOf(lined), { kind: 'trill', alter: -1, line: true })
+  assert.deepEqual(
+    ornamentOf(typedLine(typedLine(lined, 'wavy'), 'ornament')),
+    {
+      kind: 'trill',
+    },
+  )
+  assert.deepEqual(ornamentOf(typedLine(lined, 'Inverted Mordent')), {
+    kind: 'invertedMordent',
+  })
+  assert.equal(ornamentOf(typedLine(lined, 'trill')), undefined)
+  assert.equal(undo(trilled).score, note.score)
+})
+
+test('an ornament that cannot be written says why, and changes nothing', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G'), '0')
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const rest = select(keyed(written, 'Escape'), eventOf(0, 1))
+  assert.equal(said(rest, 'turn'), 'An ornament goes on a note.')
+  const note = select(rest, eventOf(0, 0))
+  assert.equal(said(note, 'wavy'), 'A wavy line goes after a trill.')
+  assert.equal(
+    said(note, 'ornament #'),
+    'The selected notes have no ornament for a sign.',
+  )
+  assert.equal(
+    said(typedLine(note, 'turn'), 'ornament x'),
+    'A sign is “#”, “b”, or “n”.',
+  )
+})
+
+test('grace notes that cannot be written say why, and change nothing', () => {
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(
+    said(note, 'grace h'),
+    'A grace note is a letter, as “d”, “f#”, or “bb4”.',
+  )
+  assert.equal(said(note, 'grace'), 'This note has no grace notes.')
+  assert.equal(
+    said(note, 'grace c d e f g a b c d'),
+    'At most 8 grace notes before a note.',
+  )
+  const rest = select(note, eventOf(0, 1))
+  assert.equal(said(rest, 'grace d'), 'Grace notes go before a note.')
+  assert.equal(
+    said(keyed(note, 'm'), 'grace d'),
+    'Grace notes go on one note: select it in Normal.',
+  )
 })
 
 test('a jump that cannot be followed is said once, where it is made', () => {
@@ -5569,5 +5694,157 @@ test('the list is worked out once for a score, so moving in the score costs noth
   assert.equal(
     toCheck(keyed(editor, 'ArrowRight').score),
     toCheck(editor.score),
+  )
+})
+
+function figuresOf(editor: Editor, event: number) {
+  const { arpeggio, tremolo, tremoloToNext, glissando } = eventAt(
+    editor.score,
+    eventOf(0, event),
+  )
+  return [arpeggio, tremolo, tremoloToNext, glissando]
+}
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando are typed by name, and each goes when it is typed again or with no strokes', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A', 'B')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const up = typedLine(note, 'arpeggio')
+  assert.deepEqual(figuresOf(up, 0), ['up', undefined, undefined, undefined])
+  const down = typedLine(up, 'Arpeggio Down')
+  assert.deepEqual(figuresOf(down, 0), [
+    'down',
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.deepEqual(figuresOf(typedLine(down, 'arpeggio down'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  const struck = typedLine(note, 'tremolo 3')
+  assert.deepEqual(figuresOf(struck, 0), [undefined, 3, undefined, undefined])
+  assert.equal(readLine('tremolo', struck).run?.answer, '')
+  const between = typedLine(struck, 'between 2')
+  assert.deepEqual(figuresOf(between, 0), [undefined, undefined, 2, undefined])
+  assert.deepEqual(figuresOf(typedLine(between, 'between'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.deepEqual(figuresOf(typedLine(struck, 'tremolo'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  const straight = typedLine(note, 'glissando')
+  assert.deepEqual(figuresOf(straight, 0), [
+    undefined,
+    undefined,
+    undefined,
+    'straight',
+  ])
+  const wavy = typedLine(straight, 'wavy glissando')
+  assert.deepEqual(figuresOf(wavy, 0), [
+    undefined,
+    undefined,
+    undefined,
+    'wavy',
+  ])
+  assert.deepEqual(figuresOf(typedLine(wavy, 'wavy glissando'), 0), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ])
+  assert.equal(undo(straight).score, note.score)
+})
+
+test('an arpeggio, a tremolo, or a glissando that cannot be written says why, and changes nothing', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G', 'A'), '0')
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const rest = select(keyed(written, 'Escape'), eventOf(0, 2))
+  assert.equal(said(rest, 'arpeggio'), 'An arpeggio sign goes before a chord.')
+  assert.equal(said(rest, 'tremolo 2'), 'A tremolo goes on a note.')
+  const last = select(rest, eventOf(0, 1))
+  assert.equal(said(last, 'tremolo 4'), 'A tremolo has 1, 2, or 3 strokes.')
+  assert.equal(
+    said(last, 'between 2'),
+    'A tremolo goes between two halves, quarters, or eighths.',
+  )
+  assert.equal(said(last, 'glissando'), 'A glissando leads to the next note.')
+})
+
+test('a copied note is pasted with its arpeggio sign and its tremolo, and keeps them when it is moved up a step', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marked = typedLine(typedLine(first, 'arpeggio down'), 'tremolo 2')
+  const pasted = paste(select(copy(marked), eventOf(0, 1)))
+  assert.deepEqual(figuresOf(pasted, 1), ['down', 2, undefined, undefined])
+  const moved = keyed(pasted, 'Shift+K')
+  assert.notDeepEqual(
+    eventAt(moved.score, eventOf(0, 1)).notes,
+    eventAt(pasted.score, eventOf(0, 1)).notes,
+  )
+  assert.deepEqual(figuresOf(moved, 1), ['down', 2, undefined, undefined])
+})
+
+test('a staccatissimo, a breath mark, and a caesura are typed by name, go when typed again, and a breath mark goes after no rest', () => {
+  const written = keyed(type(toggleNotes(blank()), 'G'), '0')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const marksOf = (editor: Editor) => {
+    const { articulations, breakAfter } = eventAt(editor.score, eventOf(0, 0))
+    return [articulations, breakAfter]
+  }
+  const wedged = typedLine(note, 'staccatissimo')
+  assert.deepEqual(marksOf(wedged), [['staccatissimo'], undefined])
+  assert.deepEqual(marksOf(typedLine(wedged, 'staccatissimo')), [
+    undefined,
+    undefined,
+  ])
+  const breathed = typedLine(note, 'breath')
+  assert.deepEqual(marksOf(breathed), [undefined, 'breath'])
+  const cut = typedLine(breathed, 'caesura')
+  assert.deepEqual(marksOf(cut), [undefined, 'caesura'])
+  assert.deepEqual(marksOf(typedLine(cut, 'caesura')), [undefined, undefined])
+  const rest = select(note, eventOf(0, 1))
+  assert.equal(
+    readLine('breath', rest).says,
+    'A breath mark or a caesura goes after a note.',
+  )
+})
+
+test('words are typed over a note or under it, go with it when it is pasted and moved, and go with nothing typed', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const wordsOf = (editor: Editor, event: number) => {
+    const { words, wordsBelow } = eventAt(editor.score, eventOf(0, event))
+    return [words, wordsBelow]
+  }
+  const over = typedLine(first, 'text pizz.')
+  assert.deepEqual(wordsOf(over, 0), ['pizz.', undefined])
+  const under = typedLine(over, 'expression dolce')
+  assert.deepEqual(wordsOf(under, 0), ['dolce', true])
+  const pasted = paste(select(copy(under), eventOf(0, 1)))
+  assert.deepEqual(wordsOf(pasted, 1), ['dolce', true])
+  assert.deepEqual(wordsOf(keyed(pasted, 'Shift+K'), 1), ['dolce', true])
+  const gone = typedLine(under, 'expression')
+  assert.deepEqual(wordsOf(gone, 0), [undefined, undefined])
+  assert.equal(readLine('text', gone).says, 'No words are at this note.')
+})
+
+test('a rehearsal mark is typed over the selected measure, and goes with nothing typed', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const lettered = typedLine(first, 'rehearsal A')
+  assert.equal(lettered.score.measures[0]?.rehearsal, 'A')
+  const gone = typedLine(lettered, 'rehearsal')
+  assert.equal(gone.score.measures[0]?.rehearsal, undefined)
+  assert.equal(
+    readLine('rehearsal', gone).says,
+    'This measure has no rehearsal mark.',
   )
 })

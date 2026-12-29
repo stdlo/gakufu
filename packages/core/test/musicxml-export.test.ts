@@ -963,3 +963,184 @@ describe('octave lines survive export and import', () => {
     )
   })
 })
+
+test('every ornament survives export and import, with its accidental and its wavy line', () => {
+  const ornaments = [
+    { kind: 'trill', alter: -1, line: true },
+    { kind: 'mordent', alter: 1 },
+    { kind: 'invertedMordent' },
+    { kind: 'turn', alter: 0 },
+    { kind: 'invertedTurn' },
+  ] as const
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const { score } = writeEvents(
+    empty,
+    START,
+    ornaments.map((ornament) => ({
+      duration: { base: 'quarter', dots: 0 },
+      notes: [{ step: 'D', alter: 0, octave: 4 }],
+      ornament,
+    })),
+  )
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.report.items, [])
+  const read = [0, 1].flatMap((measure) =>
+    (
+      staffMeasureAt(again.score, { ...FIRST, measure }).voices[0]?.events ?? []
+    ).flatMap(({ ornament }) => ornament ?? []),
+  )
+  assert.deepEqual(read, ornaments)
+})
+
+test('the small notes before a note survive export and import, on a guitar with tablature too', () => {
+  const grace = {
+    pitches: [
+      { step: 'B', alter: -1, octave: 3 } as const,
+      { step: 'C', alter: 1, octave: 4 } as const,
+    ],
+    slashed: true,
+    slurred: true,
+  }
+  const plain = { pitches: [{ step: 'F', alter: 0, octave: 4 } as const] }
+  for (const instrument of ['piano', 'guitar'] as const) {
+    const empty = newScore({
+      id: 'test',
+      title: 'Test',
+      instrument,
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const shown = produce(empty, (draft) => {
+      const [part] = draft.parts
+      if (part && instrument === 'guitar') part.showTab = true
+    })
+    const { score } = writeEvents(shown, START, [
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [{ step: 'D', alter: 0, octave: 4 }],
+        grace,
+        slurStart: true,
+      },
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [{ step: 'E', alter: 0, octave: 4 }],
+        grace: plain,
+        slurEnd: true,
+      },
+    ])
+    const again = importMusicXml(exportMusicXml(score), 'test')
+    assert.deepEqual(again.report.items, [])
+    const events = staffMeasureAt(again.score, FIRST).voices[0]?.events ?? []
+    assert.deepEqual(
+      events.map((event) => [event.grace, event.slurStart, event.slurEnd]),
+      [
+        [grace, true, undefined],
+        [plain, undefined, true],
+      ],
+    )
+  }
+})
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [
+      { step: 'D', alter: 0, octave: 4 },
+      { step: 'F', alter: 0, octave: 4 },
+    ],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ arpeggio: 'up' }),
+    quarter({ arpeggio: 'down', tremolo: 3 }),
+    quarter({ tremoloToNext: 2 }),
+    quarter({}),
+    quarter({ glissando: 'wavy' }),
+    quarter({ glissando: 'straight' }),
+    quarter({ tremolo: 1 }),
+    quarter({}),
+  ])
+  const xml = exportMusicXml(score)
+  const again = importMusicXml(xml, 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, score.parts)
+  // The two notes of the tremolo are written as MuseScore writes them: each
+  // with the length of both.
+  assert.equal(xml.match(/<type>half<\/type>/g)?.length, 4)
+  assert.equal(xml.match(/<tremolo type="stop">2<\/tremolo>/g)?.length, 1)
+})
+
+test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ dynamic: 'ppp', articulations: ['staccatissimo'] }),
+    quarter({ dynamic: 'fff', breakAfter: 'breath' }),
+    quarter({ dynamic: 'fp', breakAfter: 'caesura' }),
+    quarter({ dynamic: 'sf' }),
+    quarter({ dynamic: 'sfz' }),
+    quarter({ dynamic: 'fz' }),
+    quarter({ dynamic: 'rfz' }),
+    quarter({}),
+  ])
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, score.parts)
+})
+
+test('words over a note and under one, and a rehearsal mark, survive export and import', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const quarter = (marks: Partial<Event>): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    ...marks,
+  })
+  const { score } = writeEvents(empty, START, [
+    quarter({ words: 'pizz.' }),
+    quarter({ words: 'dolce', wordsBelow: true }),
+    quarter({}),
+    quarter({}),
+  ])
+  const marked = setMeasureMeta(score, 1, { rehearsal: 'B' })
+  const again = importMusicXml(exportMusicXml(marked), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score.parts, marked.parts)
+  assert.deepEqual(
+    again.score.measures.map(({ rehearsal }) => rehearsal),
+    [undefined, 'B'],
+  )
+})
