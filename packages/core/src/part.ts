@@ -113,6 +113,18 @@ function notesOf(staff: Staff): Note[] {
   return staff.measures.flatMap(notesIn)
 }
 
+// Whether a part has notes in octaves that they are not written in.
+export function pastOctaves({ staves }: Part): {
+  isTooLow: boolean
+  isTooHigh: boolean
+} {
+  const octaves = staves.flatMap(notesOf).map(({ octave }) => octave)
+  return {
+    isTooLow: octaves.some((octave) => octave < LOWEST_OCTAVE),
+    isTooHigh: octaves.some((octave) => octave > HIGHEST_OCTAVE),
+  }
+}
+
 function staysInRange(staff: Staff, octaves: number): boolean {
   return notesOf(staff).every(
     ({ octave }) =>

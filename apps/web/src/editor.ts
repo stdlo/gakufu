@@ -11,10 +11,9 @@ import {
   eventAtCursor,
   eventsBetween,
   eventStarts,
-  HIGHEST_OCTAVE,
-  LOWEST_OCTAVE,
   nextEvent,
   partAt,
+  pastOctaves,
   previousEvent,
   staffMeasureAt,
   type Cursor,
@@ -24,7 +23,6 @@ import {
   type Instrument,
   type MeasureRef,
   type Note,
-  type Part,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -333,25 +331,11 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
 function pastWriting(before: Score, after: Score): string | undefined {
   for (const [index, part] of after.parts.entries()) {
     if (part.staves === before.parts[index]?.staves) continue
-    const octaves = octavesOf(part)
-    if (octaves.some((octave) => octave < LOWEST_OCTAVE)) {
-      return 'Notes are not written that low.'
-    }
-    if (octaves.some((octave) => octave > HIGHEST_OCTAVE)) {
-      return 'Notes are not written that high.'
-    }
+    const { isTooLow, isTooHigh } = pastOctaves(part)
+    if (isTooLow) return 'Notes are not written that low.'
+    if (isTooHigh) return 'Notes are not written that high.'
   }
   return undefined
-}
-
-function octavesOf(part: Part): number[] {
-  return part.staves.flatMap(({ measures }) =>
-    measures.flatMap(({ voices }) =>
-      voices.flatMap(({ events }) =>
-        events.flatMap(({ notes }) => notes.map(({ octave }) => octave)),
-      ),
-    ),
-  )
 }
 
 // Takes a new score into the editor and remembers the old one for undo.

@@ -1,0 +1,162 @@
+// What is set from a measure on: the key, the time, the clef, and the tempo.
+
+import {
+  FASTEST_TEMPO,
+  measureMetaAt,
+  quartersIn,
+  setClef,
+  setKey,
+  setMeasureMeta,
+  setTime,
+  SLOWEST_TEMPO,
+  tempoBeatOf,
+  type Clef,
+  type Score,
+} from '@gakufu/core'
+import type { Command } from './command.ts'
+import { apply, refuse, selectedSpan, type Editor } from './editor.ts'
+import { setTempoWords } from './markCommands.ts'
+
+const KEY_NAMES = [
+  'C♭ major, A♭ minor',
+  'G♭ major, E♭ minor',
+  'D♭ major, B♭ minor',
+  'A♭ major, F minor',
+  'E♭ major, C minor',
+  'B♭ major, G minor',
+  'F major, D minor',
+  'C major, A minor',
+  'G major, E minor',
+  'D major, B minor',
+  'A major, F♯ minor',
+  'E major, C♯ minor',
+  'B major, G♯ minor',
+  'F♯ major, D♯ minor',
+  'C♯ major, A♯ minor',
+]
+
+const TIMES = [
+  '2/4',
+  '3/4',
+  '4/4',
+  '5/4',
+  '6/4',
+  '2/2',
+  '3/8',
+  '6/8',
+  '9/8',
+  '12/8',
+]
+// Each clef, its name, and the word it is typed by.
+const CLEFS: [Clef, string, string][] = [
+  ['treble', 'treble', 'treble'],
+  ['bass', 'bass', 'bass'],
+  ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
+  ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
+]
+// Changes the score at the first of the selected measures, which is where
+// something set from here on starts.
+export function atMeasure(
+  change: (score: Score, measure: number, editor: Editor) => Score,
+): (editor: Editor) => Editor {
+  return (editor) =>
+    apply(editor, (score) => change(score, selectedSpan(editor).first, editor))
+}
+
+// Sets how many beats a minute are played from the selection on, counted in
+// the beat of the measure, or the words that say how fast. With neither it
+// removes the tempo there, its number and its words.
+function setTempo(editor: Editor, answer: string): Editor {
+  const { first } = selectedSpan(editor)
+  const meta = measureMetaAt(editor.score, first)
+  const typed = answer.trim()
+  if (typed === '') {
+    return meta.tempo === undefined && meta.tempoWords === undefined
+      ? refuse(editor, 'No tempo is set in this measure.')
+      : apply(editor, (score) =>
+          setMeasureMeta(score, first, {
+            tempo: undefined,
+            tempoWords: undefined,
+          }),
+        )
+  }
+  // What starts with a letter is the words of a tempo.
+  if (/^\p{L}/u.test(typed)) return setTempoWords(editor, typed)
+  const quarters = quartersIn(tempoBeatOf(meta))
+  const tempo = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) * quarters : NaN
+  if (!(tempo >= SLOWEST_TEMPO && tempo <= FASTEST_TEMPO)) {
+    const least = Math.ceil(SLOWEST_TEMPO / quarters)
+    const most = Math.floor(FASTEST_TEMPO / quarters)
+    return refuse(
+      editor,
+      `A tempo is a number of beats a minute, from ${least} to ${most}.`,
+    )
+  }
+  return apply(editor, (score) => setMeasureMeta(score, first, { tempo }))
+}
+
+// The tempo set in the first selected measure, in its beat or in words.
+function tempoAt(editor: Editor): string {
+  const meta = measureMetaAt(editor.score, selectedSpan(editor).first)
+  if (meta.tempo === undefined) return meta.tempoWords ?? ''
+  return String(Number((meta.tempo / quartersIn(tempoBeatOf(meta))).toFixed(2)))
+}
+
+export const SIGNATURE_COMMANDS: Command[] = [
+  ...KEY_NAMES.map((name, index) => ({
+    kind: 'signature' as const,
+    button: 'measure' as const,
+    oneOf: 'Key from here',
+    title: `Key from here: ${name}`,
+    words: 'key signature sharps flats',
+    // By its major key, with the letters a keyboard has for the signs.
+    typed: `key ${name.split(' ')[0]?.replace('♭', 'b').replace('♯', '#')}`,
+    edit: atMeasure((score, measure) =>
+      setKey(score, measure, {
+        fifths: index - 7,
+        mode: score.measures[measure]?.key.mode ?? 'major',
+      }),
+    ),
+  })),
+  ...TIMES.map((time) => ({
+    kind: 'signature' as const,
+    button: 'measure' as const,
+    oneOf: 'Time from here',
+    title: `Time from here: ${time}`,
+    words: 'time signature meter metre beats',
+    typed: `time ${time}`,
+    edit: atMeasure((score, measure) => {
+      const [beats, beatType] = time.split('/').map(Number)
+      return beats && beatType
+        ? setTime(score, measure, { beats, beatType })
+        : score
+    }),
+  })),
+  ...CLEFS.map(([clef, name, typed]) => ({
+    kind: 'signature' as const,
+    button: 'measure' as const,
+    oneOf: 'Clef from here',
+    title: `Clef from here: ${name}`,
+    typed: `clef ${typed}`,
+    edit: atMeasure((score, measure, editor) => {
+      const head = editor.selection?.head ?? editor.cursor
+      return setClef(
+        score,
+        { part: head.part, staff: head.staff, measure },
+        clef,
+      )
+    }),
+  })),
+  {
+    kind: 'signature',
+    button: 'measure',
+    name: 'Tempo',
+    title: 'Tempo here',
+    typed: 'tempo',
+    ask: 'Tempo, in beats a minute or in words such as Allegro (empty removes it)',
+    answered: tempoAt,
+    words: 'speed slower faster bpm metronome',
+    unanswered: 'Remove the tempo here',
+    edit: setTempo,
+  },
+]

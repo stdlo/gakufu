@@ -1,12 +1,8 @@
 // The modes: the key into each, and the keys that are a mode's own.
 
-import {
-  FRETTING_FINGERS,
-  KEYBOARD_FINGERS,
-  PLUCKING_FINGERS,
-  STEPS,
-} from '@gakufu/core'
-import { TEXT_BOXES, type Command } from './command.ts'
+import { STEPS } from '@gakufu/core'
+import type { Command } from './command.ts'
+import { FINGER_COMMANDS } from './fingerCommands.ts'
 import {
   enterChords,
   enterLyrics,
@@ -18,14 +14,8 @@ import {
 import { type Editor } from './editor.ts'
 import { moveMeasure, selectMeasure } from './selection.ts'
 import { typeLetter, typeRest } from './entry.ts'
-import {
-  enterFingers,
-  removeFingers,
-  skipFinger,
-  toggleOtherSide,
-  typeFinger,
-  typePluck,
-} from './fingers.ts'
+import { enterFingers } from './fingers.ts'
+import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
 import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
 import {
   enterMeasures,
@@ -177,155 +167,8 @@ export const MODE_COMMANDS: Command[] = [
     hint: 'a rest',
     edit: typeRest,
   },
-  ...KEYBOARD_FINGERS.map((finger): Command => ({
-    kind: 'fingers',
-    button: 'under',
-    id: `finger-${finger}`,
-    in: 'fingers',
-    on: 'piano',
-    title: `Finger ${finger}`,
-    key: String(finger),
-    hint: 'a finger',
-    edit: (editor) => typeFinger(editor, finger),
-  })),
-  {
-    kind: 'fingers',
-    button: 'under',
-    id: 'otherSide',
-    in: 'fingers',
-    on: 'piano',
-    title: 'The next number on the other side of the staff: on or off',
-    key: '~',
-    // On some keyboards ~ waits for a letter to stand on. X is for the
-    // hand that crosses.
-    alsoKey: 'X',
-    hint: 'the other side',
-    edit: toggleOtherSide,
-  },
-  ...FRETTING_FINGERS.map((finger): Command => ({
-    kind: 'fingers',
-    button: 'under',
-    id: `fret-${finger}`,
-    in: 'fingers',
-    on: 'guitar',
-    title: finger === 0 ? 'Open string' : `Fretting finger ${finger}`,
-    key: String(finger),
-    hint: 'a fretting finger',
-    edit: (editor) => typeFinger(editor, finger),
-  })),
-  ...PLUCKING_FINGERS.map((pluck): Command => ({
-    kind: 'fingers',
-    button: 'under',
-    id: `pluck-${pluck}`,
-    in: 'fingers',
-    on: 'guitar',
-    title: `Plucking finger ${pluck}`,
-    key: pluck.toUpperCase(),
-    hint: 'a plucking finger',
-    edit: (editor) => typePluck(editor, pluck),
-  })),
-  {
-    kind: 'fingers',
-    button: 'under',
-    id: 'noFinger',
-    in: 'fingers',
-    on: ['piano', 'guitar'],
-    title: 'No finger for this note',
-    key: '-',
-    hint: 'none',
-    edit: skipFinger,
-  },
-  {
-    kind: 'fingers',
-    button: 'under',
-    id: 'removeFingers',
-    in: 'fingers',
-    on: ['piano', 'guitar'],
-    title: 'Remove the note’s fingers',
-    key: 'Backspace',
-    hint: 'removes them',
-    edit: removeFingers,
-  },
-  {
-    in: 'lyrics',
-    kind: 'lyrics',
-    isForOneWord: true,
-    title: 'Keep the word and go to the next note, unless several are there',
-    key: ' ',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'lyrics',
-    kind: 'lyrics',
-    title: 'Keep the words and go to the next note',
-    key: 'Tab',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'lyrics',
-    kind: 'lyrics',
-    isForOneWord: true,
-    title: 'Carry the word on to the next note with a hyphen',
-    key: '-',
-    hint: 'carries the word on',
-    box: 'hyphen',
-  },
-  {
-    in: 'lyrics',
-    kind: 'lyrics',
-    title: 'Next verse',
-    key: 'ArrowDown',
-    hint: 'the next verse',
-    box: 'verseDown',
-  },
-  {
-    kind: 'lyrics',
-    in: 'lyrics',
-    title: 'Previous verse',
-    key: 'ArrowUp',
-    box: 'verseUp',
-  },
-  {
-    in: 'chords',
-    kind: 'chords',
-    title: 'Keep the symbol and go to the next note',
-    key: 'Tab',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'chords',
-    kind: 'chords',
-    title: 'From an empty box, go to the next note',
-    key: ' ',
-    box: 'next',
-  },
-  {
-    in: TEXT_BOXES,
-    kind: 'lyrics',
-    title: 'Keep the text and go to the note before',
-    key: 'Shift+Tab',
-    box: 'previous',
-  },
-  {
-    in: TEXT_BOXES,
-    kind: 'lyrics',
-    title: 'In an empty box, go back to the note before',
-    key: 'Backspace',
-    box: 'back',
-  },
-  {
-    in: TEXT_BOXES,
-    kind: 'lyrics',
-    title: 'Keep the text and go back to Normal',
-    key: 'Escape',
-    alsoKey: 'Enter',
-    hint: 'keeps it, back to Normal',
-    box: 'keep',
-    edit: toNormal,
-  },
+  ...FINGER_COMMANDS,
+  ...TEXT_BOX_COMMANDS,
   {
     kind: 'measures',
     button: 'edit',

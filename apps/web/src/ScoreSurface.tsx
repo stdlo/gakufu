@@ -22,7 +22,6 @@ export function ScoreSurface() {
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
-  const ghost = useRef<HTMLDivElement>(null)
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   const [width, setWidth] = useState(0)
@@ -37,11 +36,7 @@ export function ScoreSurface() {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  // A ghost note is for Notes, which a key may leave with the pointer still
-  // over the staff.
-  useEffect(() => {
-    if (mode.name !== 'notes' && ghost.current) ghost.current.hidden = true
-  }, [mode.name])
+  const { ghost, handlers } = useScorePointer({ view, systems })
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
@@ -99,7 +94,6 @@ export function ScoreSurface() {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  const pointer = useScorePointer({ view, systems, ghost })
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
 
@@ -112,7 +106,7 @@ export function ScoreSurface() {
         </header>
         <div
           className={mode.name === 'notes' ? 'music entry' : 'music'}
-          {...pointer}
+          {...handlers}
         >
           <div className="systems" ref={systems} />
           <div className="overlay" ref={overlay} />

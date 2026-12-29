@@ -1,4 +1,4 @@
-// Changing the notes that are written, and moving among them.
+// Changing the notes that are written.
 
 import { STEPS, type Articulation, type DurationBase } from '@gakufu/core'
 import {
@@ -14,17 +14,9 @@ import {
 import { copy, cut, paste } from './clipboard.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
-import {
-  goToMeasure,
-  move,
-  BOTH_STAVES,
-  moveMeasure,
-  moveStaff,
-  selectBothStaves,
-  setVoice,
-} from './selection.ts'
+import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
-import { selectAll } from './measures.ts'
+import { MOVING_COMMANDS } from './movingCommands.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
 import { addAbove, pickNext } from './chordNotes.ts'
 import { tie, typeChordNote } from './entry.ts'
@@ -224,152 +216,7 @@ export const NOTE_COMMANDS: Command[] = [
     unanswered: 'Remove the note’s fingers',
     edit: finger,
   },
-  {
-    kind: 'moving',
-    button: 'under',
-    id: 'previous',
-    in: 'any',
-    title: 'Previous note',
-    key: 'ArrowLeft',
-    alsoKey: 'H',
-    hint: 'go from note to note',
-    edit: (e) => move(e, 'left'),
-  },
-  {
-    kind: 'moving',
-    button: 'under',
-    id: 'next',
-    in: 'any',
-    title: 'Next note',
-    key: 'ArrowRight',
-    alsoKey: 'L',
-    hint: 'go from note to note',
-    edit: (e) => move(e, 'right'),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select back to the previous note',
-    key: 'Shift+ArrowLeft',
-    alsoKey: 'Shift+H',
-    edit: (e) => move(e, 'left', true),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select on to the next note',
-    key: 'Shift+ArrowRight',
-    alsoKey: 'Shift+L',
-    edit: (e) => move(e, 'right', true),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Previous measure',
-    key: 'Ctrl+ArrowLeft',
-    alsoKey: '[',
-    edit: (e) => moveMeasure(e, -1),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Next measure',
-    key: 'Ctrl+ArrowRight',
-    alsoKey: ']',
-    edit: (e) => moveMeasure(e, 1),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select back to the previous measure',
-    key: '{',
-    edit: (e) => moveMeasure(e, -1, true),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select on to the next measure',
-    key: '}',
-    edit: (e) => moveMeasure(e, 1, true),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select back to the first measure',
-    key: 'Shift+Home',
-    edit: (e) => goToMeasure(e, 0, true),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Select on to the last measure',
-    key: 'Shift+End',
-    edit: (e) => goToMeasure(e, e.score.measures.length - 1, true),
-  },
-  {
-    kind: 'moving',
-    button: 'under',
-    id: 'selectAll',
-    title: 'Go to Measures with every measure selected, on every staff',
-    name: 'Measures: all',
-    key: 'Ctrl+A',
-    edit: selectAll,
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'First measure',
-    key: '^',
-    // On some keyboards ^ waits for a letter to stand on.
-    alsoKey: 'Home',
-    hint: 'go to the first and the last measure',
-    edit: (e) => goToMeasure(e, 0),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Last measure',
-    key: '$',
-    alsoKey: 'End',
-    hint: 'go to the first and the last measure',
-    edit: (e) => goToMeasure(e, e.score.measures.length - 1),
-  },
-  {
-    kind: 'rests',
-    button: 'edit',
-    id: 'voice1',
-    in: 'any',
-    title: 'Voice 1',
-    key: 'Ctrl+Alt+1',
-    edit: (e) => setVoice(e, 0),
-  },
-  {
-    kind: 'rests',
-    button: 'edit',
-    id: 'voice2',
-    in: 'any',
-    title: 'Voice 2',
-    key: 'Ctrl+Alt+2',
-    edit: (e) => setVoice(e, 1),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Staff below',
-    key: 'Alt+ArrowDown',
-    alsoKey: 'J',
-    hint: 'change staff',
-    edit: (e) => moveStaff(e, 1),
-  },
-  {
-    in: 'any',
-    kind: 'moving',
-    title: 'Staff above',
-    key: 'Alt+ArrowUp',
-    alsoKey: 'K',
-    hint: 'change staff',
-    edit: (e) => moveStaff(e, -1),
-  },
+  ...MOVING_COMMANDS,
   {
     kind: 'notes',
     button: 'under',

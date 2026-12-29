@@ -11,7 +11,7 @@ import { isPrinted, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { linesOf } from './overlay.ts'
 import { restOn, select, selectMeasure, selectTowards } from './selection.ts'
-import { getEditor, update } from './store.ts'
+import { getEditor, update, useEditor } from './store.ts'
 
 // A place on the screen, as a mouse or pointer event gives it.
 type Point = { clientX: number; clientY: number }
@@ -88,18 +88,25 @@ function extendTo(hit: Hit | undefined): void {
   if (to) update((current) => select(current, to, true))
 }
 
-// The handlers for the element that holds the music. `systems` is what the
-// view is drawn in, and `ghost` the mark of the note a click would write.
+// The handlers for the element that holds the music, and the element that
+// marks the note a click would write. `systems` is what the view is drawn in.
 export function useScorePointer(props: {
   view: RefObject<ScoreView | undefined>
   systems: RefObject<HTMLElement | null>
-  ghost: RefObject<HTMLElement | null>
 }) {
-  const { view, systems, ghost } = props
+  const { view, systems } = props
+  const ghost = useRef<HTMLDivElement>(null)
+  const mode = useEditor((editor) => editor.mode.name)
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
   const mouseDrag = useRef<MouseDrag>(undefined)
   const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
+
+  // A ghost note is for Notes, which a key may leave with the pointer still
+  // over the staff.
+  useEffect(() => {
+    if (mode !== 'notes' && ghost.current) ghost.current.hidden = true
+  }, [mode])
 
   // Escape puts the note a drag has moved back, and ends the drag. It is
   // caught before the page's own keys, for which it leaves the mode.
@@ -348,7 +355,7 @@ export function useScorePointer(props: {
     if (mouseDrag.current) onDrag(event, mouseDrag.current)
   }
 
-  return {
+  const handlers = {
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -370,4 +377,5 @@ export function useScorePointer(props: {
       if (ghost.current) ghost.current.hidden = true
     },
   }
+  return { ghost, handlers }
 }
