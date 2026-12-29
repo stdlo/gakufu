@@ -215,6 +215,11 @@ export function guitarStudy(): Score {
   }
 }
 
+// The scores a new library opens with, one for each instrument.
+export function sampleScores(): Score[] {
+  return [odeToJoy(), jingleBells(), guitarStudy()]
+}
+
 // The chorus alone. A soprano recorder plays it on five notes, from G to the
 // D above, with no sharp or flat among them.
 export function jingleBells(): Score {

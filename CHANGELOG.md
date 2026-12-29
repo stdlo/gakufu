@@ -201,6 +201,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - A change “This score” refuses while viewing is told of there with the Edit button beside it, and on a phone the menu no longer covers the only way on.
+- “New score” has each sample score the library lacks, under “Sample scores”: a library begun before the recorder’s sample gets its Jingle Bells there.
 - The top bar has every control in sight on a window or a tablet of any width: where its words do not all fit, those needed least give way to their icons.
 - The status line’s key hints are whole, as many as there is room for, where the last was cut off.
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.

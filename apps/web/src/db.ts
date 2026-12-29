@@ -156,6 +156,29 @@ export async function storeScore(score: Score): Promise<void> {
   await run('scores', 'readwrite', (store) => store.put(storedNow(score)))
 }
 
+// Stores a score the library lacks, as a sample score that is asked for
+// again, and leaves one that is there as it is. One that was deleted and can
+// still be put back is put back as it is stored. The library is read and
+// written in one transaction, so another tab can't store the score in between.
+export async function storeLacking(score: Score): Promise<void> {
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('scores', 'readwrite')
+    const store = transaction.objectStore('scores')
+    const read: IDBRequest<Stored | undefined> = store.get(score.id)
+    read.onsuccess = () => {
+      if (!read.result) {
+        store.add(storedNow(score))
+        return
+      }
+      const { deleted, ...stored } = read.result
+      if (deleted !== undefined) store.put(stored)
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 // Stores a score of the user's own, which makes the library worth keeping.
 export async function saveScore(score: Score): Promise<void> {
   await storeScore(score)

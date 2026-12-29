@@ -1,9 +1,4 @@
-import {
-  guitarStudy,
-  jingleBells,
-  odeToJoy,
-  type ImportReport,
-} from '@gakufu/core'
+import { sampleScores, type ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import {
   clearDeleted,
@@ -109,9 +104,7 @@ export function Library(props: {
         // A library opened for the first time has a sample score for each
         // instrument.
         if (stored.length === 0) {
-          await storeScore(odeToJoy())
-          await storeScore(jingleBells())
-          await storeScore(guitarStudy())
+          for (const sample of sampleScores()) await storeScore(sample)
         }
         chooseSetting('samples', 'given')
         setScores(await listScores())
@@ -193,6 +186,15 @@ export function Library(props: {
       stored.title.toLowerCase().includes(search.trim().toLowerCase()),
   )
 
+  // The sample scores that are not in the library, as in one that was begun
+  // before a sample was added to the app: “New score” has them.
+  const lacking = scores
+    ? sampleScores().filter(
+        ({ id }) =>
+          !sorted.some((stored) => stored.id === id && !stored.deleted),
+      )
+    : []
+
   function deletedRow(stored: Stored, isJustNow: boolean) {
     return (
       <DeletedRow
@@ -270,7 +272,7 @@ export function Library(props: {
       </header>
       <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
-        <NewScore onMade={open} />
+        <NewScore samples={lacking} onMade={open} />
       </Popover>
       <Popover
         id="import-pdf"

@@ -1,6 +1,6 @@
-import { newScore } from '@gakufu/core'
+import { newScore, type Score } from '@gakufu/core'
 import { useRef, useState } from 'react'
-import { newId, saveScore } from './db.ts'
+import { newId, saveScore, storeLacking } from './db.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
 import { tooLongFor } from './names.ts'
 
@@ -23,8 +23,14 @@ const KEYS = [
 ]
 const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
-// The form a score is begun from.
-export function NewScore(props: { onMade: (id: string) => void }) {
+const NOT_STORED = 'The browser refused to store the score. '
+
+// The form a score is begun from, and under it the sample scores that the
+// library lacks, each to be had again.
+export function NewScore(props: {
+  samples: Score[]
+  onMade: (id: string) => void
+}) {
   const [problem, setProblem] = useState<string>()
   const title = useRef<HTMLInputElement>(null)
   const measures = useRef<HTMLInputElement>(null)
@@ -58,75 +64,104 @@ export function NewScore(props: { onMade: (id: string) => void }) {
       await saveScore(score)
     } catch (error) {
       return setProblem(
-        'The browser refused to store the score. ' +
-          (error instanceof Error ? error.message : String(error)),
+        NOT_STORED + (error instanceof Error ? error.message : String(error)),
       )
     }
     props.onMade(score.id)
   }
 
+  async function addSample(sample: Score) {
+    setProblem(undefined)
+    try {
+      await storeLacking(sample)
+    } catch (error) {
+      return setProblem(
+        NOT_STORED + (error instanceof Error ? error.message : String(error)),
+      )
+    }
+    props.onMade(sample.id)
+  }
+
   return (
-    <form
-      className="form"
-      noValidate
-      // Not an action, which would empty the boxes when a score is refused.
-      onSubmit={(event) => {
-        event.preventDefault()
-        void make(new FormData(event.currentTarget))
-      }}
-    >
-      <label className="field">
-        <span>Title</span>
-        <input name="title" ref={title} autoComplete="off" />
-      </label>
-      <div className="fields">
+    <>
+      <form
+        className="form"
+        noValidate
+        // Not an action, which would empty the boxes when a score is refused.
+        onSubmit={(event) => {
+          event.preventDefault()
+          void make(new FormData(event.currentTarget))
+        }}
+      >
         <label className="field">
-          <span>Instrument</span>
-          <select name="instrument" defaultValue="piano">
-            {INSTRUMENTS.map((instrument) => (
-              <option key={instrument} value={instrument}>
-                {INSTRUMENT_NAMES[instrument]}
-              </option>
+          <span>Title</span>
+          <input name="title" ref={title} autoComplete="off" />
+        </label>
+        <div className="fields">
+          <label className="field">
+            <span>Instrument</span>
+            <select name="instrument" defaultValue="piano">
+              {INSTRUMENTS.map((instrument) => (
+                <option key={instrument} value={instrument}>
+                  {INSTRUMENT_NAMES[instrument]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Key</span>
+            <select name="key" defaultValue="0">
+              {KEYS.map((name, index) => (
+                <option key={name} value={index - 7}>
+                  {name} major
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Time</span>
+            <select name="time" defaultValue="4/4">
+              {TIMES.map((time) => (
+                <option key={time}>{time}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Measures</span>
+            <input
+              name="measures"
+              ref={measures}
+              type="number"
+              min="1"
+              defaultValue="16"
+            />
+          </label>
+        </div>
+        {problem && (
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit" className="primary">
+          Make a score
+        </button>
+      </form>
+      {props.samples.length > 0 && (
+        <fieldset>
+          <legend>Sample scores</legend>
+          <div className="choices">
+            {props.samples.map((sample) => (
+              <button
+                key={sample.id}
+                type="button"
+                onClick={() => void addSample(sample)}
+              >
+                {sample.title}
+              </button>
             ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Key</span>
-          <select name="key" defaultValue="0">
-            {KEYS.map((name, index) => (
-              <option key={name} value={index - 7}>
-                {name} major
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Time</span>
-          <select name="time" defaultValue="4/4">
-            {TIMES.map((time) => (
-              <option key={time}>{time}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Measures</span>
-          <input
-            name="measures"
-            ref={measures}
-            type="number"
-            min="1"
-            defaultValue="16"
-          />
-        </label>
-      </div>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
+          </div>
+        </fieldset>
       )}
-      <button type="submit" className="primary">
-        Make a score
-      </button>
-    </form>
+    </>
   )
 }

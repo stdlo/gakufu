@@ -3199,6 +3199,70 @@ test('what another tab saves of a deleted score is kept, whether or not it is pu
   assert.deepEqual(errors, [])
 })
 
+// Takes a score out of the browser's storage for good, as if the library
+// had never had it.
+function forget(page: Page, id: string): Promise<void> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const transaction = request.result.transaction('scores', 'readwrite')
+          transaction.objectStore('scores').delete(wanted)
+          transaction.oncomplete = () => resolve()
+          transaction.onabort = () => reject(transaction.error)
+        }
+      }),
+    id,
+  )
+}
+
+test('“New score” has each sample score the library lacks, and leaves the scores that are there as they are', async () => {
+  const { page, errors } = await openApp()
+  const samples = page
+    .getByRole('dialog', { name: 'New score' })
+    .getByRole('group', { name: 'Sample scores' })
+  const rows = page.locator('.library li')
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'Make a score' }).waitFor()
+  assert.equal(await samples.count(), 0)
+  await page.keyboard.press('Escape')
+
+  // A library from before the recorder's sample, whose owner has changed
+  // the piano's.
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'ArrowUp']) await page.keyboard.press(key)
+  const changed = await savedScore(page, 'Ode to Joy')
+  await forget(page, 'sample-jingle-bells')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  assert.equal(await rows.count(), 2)
+  await page.getByRole('button', { name: 'New score' }).click()
+  assert.deepEqual(await samples.getByRole('button').allTextContents(), [
+    'Jingle Bells',
+  ])
+  await samples.getByRole('button', { name: 'Jingle Bells' }).click()
+  await page.getByRole('heading', { name: 'Jingle Bells' }).first().waitFor()
+  assert.equal((await savedScore(page, 'Jingle Bells')).measures.length, 16)
+  assert.deepEqual(await savedScore(page, 'Ode to Joy'), changed)
+
+  // One that was deleted is put back.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Jingle Bells' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByText('Deleted “Jingle Bells”.').waitFor()
+  await page.getByRole('button', { name: 'New score' }).click()
+  await samples.getByRole('button', { name: 'Jingle Bells' }).click()
+  await page.getByRole('heading', { name: 'Jingle Bells' }).first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Jingle Bells/ }).waitFor()
+  assert.equal(await rows.count(), 3)
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'Make a score' }).waitFor()
+  assert.equal(await samples.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a library that was emptied stays empty, and says how to start', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('searchbox').fill('no such score')
