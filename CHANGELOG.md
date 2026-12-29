@@ -8,6 +8,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
 - `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
+- One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar under the score; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
+- With one note of a chord picked, `Shift` with a letter adds that letter nearest the picked note, so a note goes under the top of a chord. A note the chord has already says so.
 - Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed, from `Ctrl+K`, or in Marks on the editing bar, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files, and copied passages, keep the lines.
 - "Fewer ledger lines here" puts the runs of notes that are written more than three ledger lines from their staff under an 8va over a treble staff or an 8vb under a bass staff.
 - An edit that would put a note under octave 0 or over octave 9 is not made, and says so: a score with such a note could be saved but not opened again.

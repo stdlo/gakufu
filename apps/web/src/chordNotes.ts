@@ -22,9 +22,17 @@ import {
   type Part,
   type Pitch,
 } from '@gakufu/core'
-import { commit, hasEvent, refuse, sameEvent, type Editor } from './editor.ts'
+import {
+  commit,
+  hasEvent,
+  pickedNote,
+  refuse,
+  sameEvent,
+  single,
+  type Editor,
+} from './editor.ts'
 import { addToEvent, middleAt } from './entry.ts'
-import { select } from './selection.ts'
+import { moveStaff, select } from './selection.ts'
 
 // Where the picked note is: its chord, and its place counted from the
 // lowest. Two notes of a guitar's chord may be one pitch on two strings, so
@@ -81,18 +89,60 @@ export function pressOn(
 const PICK_NEEDS_CHORD =
   'One chord is selected first, and this picks one note of it.'
 
-// Picks the next note up of the selected chord, from the lowest, and after
-// the highest the whole chord again.
-export function pickNext(editor: Editor): Editor {
+// The one chord that is selected, with how many notes it has, or nothing
+// where a rest, one note, or several events are.
+function chordSelected(
+  editor: Editor,
+): { head: EventRef; count: number } | undefined {
   const { selection, score } = editor
   const head = selection?.head
   if (!selection || !head || !sameEvent(selection.anchor, head)) {
-    return refuse(editor, PICK_NEEDS_CHORD)
+    return undefined
   }
-  const count = eventAt(score, head).notes.length
-  if (count < 2) return refuse(editor, PICK_NEEDS_CHORD)
-  const next = selection.picked === undefined ? 0 : selection.picked + 1
-  return next < count ? pick(editor, head, next) : select(editor, head)
+  const count = hasEvent(score, head) ? eventAt(score, head).notes.length : 0
+  return count < 2 ? undefined : { head, count }
+}
+
+// Why picking one note does nothing, where no one chord is selected.
+export function pickNeeds(editor: Editor): string | undefined {
+  return chordSelected(editor) ? undefined : PICK_NEEDS_CHORD
+}
+
+// The selected chord with the next of its notes picked, going up or down:
+// from the whole chord the lowest going up and the highest going down, and
+// nothing past either end. The writing cursor stays where it is, so that
+// in Notes the next letter still goes after the chord.
+function withNextPicked(
+  editor: Editor,
+  { head, count }: { head: EventRef; count: number },
+  by: 1 | -1,
+): Editor | undefined {
+  const from = pickedNote(editor)?.place
+  const first = by === 1 ? 0 : count - 1
+  const next = from === undefined ? first : from + by
+  if (next < 0 || next >= count) return undefined
+  return { ...editor, selection: { anchor: head, head, picked: next } }
+}
+
+// Picks the next note of the selected chord, up or down, and past the last
+// of them the whole chord again.
+export function pickStep(editor: Editor, by: 1 | -1): Editor {
+  const chord = chordSelected(editor)
+  if (!chord) return refuse(editor, PICK_NEEDS_CHORD)
+  return (
+    withNextPicked(editor, chord, by) ?? {
+      ...editor,
+      selection: single(chord.head),
+    }
+  )
+}
+
+// Goes up or down through the notes of the selected chord, and past the
+// last of them, or from anything else, on to the staff above or below.
+export function stepThroughChord(editor: Editor, by: 1 | -1): Editor {
+  const chord = chordSelected(editor)
+  const next = chord && withNextPicked(editor, chord, by)
+  return next ?? moveStaff(editor, by === 1 ? -1 : 1)
 }
 
 function othersOf(editor: Editor, { at, place }: Picked): Note[] {

@@ -1383,6 +1383,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Music size',
     'Buttons',
     'Shown',
+    'Keys being tried',
   ])
   assert.deepEqual(errors, [])
 })
@@ -5507,6 +5508,31 @@ test('of one pitch on two strings of a guitar, the note picked is the one delete
   assert.deepEqual(errors, [])
 })
 
+test('the switch in Options has J and K go through a chord’s notes before the next staff, and off they go straight to it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const shown = () =>
+    page.locator('.status :is(.mode, .mode-detail)').allTextContents()
+  // Off, J goes to the left hand's chord and K straight back.
+  for (const key of ['j', 'k', 'j']) await page.keyboard.press(key)
+  assert.deepEqual(await shown(), ['Normal'])
+  await openFrom(page, 'Options')
+  const through = page.getByRole('checkbox', {
+    name: /^J and K go through a chord’s notes one at a time/,
+  })
+  await through.check()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('k')
+  assert.deepEqual(await shown(), ['Normal · One note', 'C3, the lowest of 3'])
+  for (const key of ['k', 'k']) await page.keyboard.press(key)
+  assert.deepEqual(await shown(), ['Normal · One note', 'G3, the highest of 3'])
+  await page.keyboard.press('k')
+  assert.deepEqual(await shown(), ['Normal'])
+  assert.equal(await page.locator('.overlay .picked').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a click on one head of a chord picks that note, and the bar under the score moves and deletes it alone', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -5516,9 +5542,9 @@ test('a click on one head of a chord picks that note, and the bar under the scor
   const [top] = (await firstLine(page)).leftHand
   assert.ok(top)
   await page.mouse.click(top.x, top.y)
-  assert.equal(
-    await page.locator('.status .mode-detail').textContent(),
-    'one note of the chord',
+  assert.deepEqual(
+    await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
+    ['Normal · One note', 'G3, the highest of 3'],
   )
   assert.equal(await page.locator('.overlay .picked').count(), 1)
   const under = page.getByRole('toolbar', { name: 'Notes' })

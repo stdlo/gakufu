@@ -18,7 +18,7 @@ import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { MOVING_COMMANDS } from './movingCommands.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
-import { addAbove, pickNext } from './chordNotes.ts'
+import { addAbove, pickStep } from './chordNotes.ts'
 import { tie, typeChordNote } from './entry.ts'
 
 // The number keys, shortest note first, as notation programs have them.
@@ -240,11 +240,22 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'moving',
-    id: 'pickNote',
-    in: 'normal',
+    in: ['normal', 'notes'],
     title: 'One note of the chord, the next one up, to change alone',
     key: ';',
-    edit: pickNext,
+    hint: 'one note of the chord',
+    edit: (e) => pickStep(e, 1),
+  },
+  {
+    kind: 'moving',
+    button: 'under',
+    id: 'pickDown',
+    in: ['normal', 'notes'],
+    name: 'One note',
+    title: 'One note of the chord, the next one down, to change alone',
+    key: ',',
+    hint: 'one note of the chord',
+    edit: (e) => pickStep(e, -1),
   },
   {
     kind: 'moving',

@@ -64,12 +64,14 @@ export type KeyPress = Pick<
 >
 
 // Where a key is pressed, as far as it decides what the key does: the
-// mode, the instrument of the part the selection is in, and in Lyrics whether
-// the note has several words already, as those of a chord sheet do.
+// mode, the instrument of the part the selection is in, in Lyrics whether
+// the note has several words already, as those of a chord sheet do, and how
+// Options has one note of a chord reached.
 export type Where = {
   mode: ModeName
   instrument: Instrument
   hasSeveralWords?: boolean
+  chordKeys?: 'own' | 'staff'
 }
 
 export function whereOf(editor: Editor): Where {
@@ -136,6 +138,7 @@ export function isOffered(command: Command, where: Where): boolean {
     return false
   }
   if (command.isForOneWord && where.hasSeveralWords) return false
+  if (command.chordKeys && command.chordKeys !== where.chordKeys) return false
   if (command.in === 'any') return true
   if (command.in === undefined) return where.mode !== 'view'
   return [command.in].flat().includes(where.mode)

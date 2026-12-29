@@ -229,6 +229,12 @@ export function EditorScreen(props: {
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
 
+  // Where a key or a command is run: where the editor is, and how Options
+  // has one note of a chord reached.
+  const whereNow = () => ({
+    ...whereOf(getEditor()),
+    chordKeys: settings.chordKeys,
+  })
   function run(command: Command, answer = '') {
     setSharedAs(undefined)
     // The score is the take's until it ends, which `update` says.
@@ -237,7 +243,7 @@ export function EditorScreen(props: {
       return
     }
     // A command the mode doesn't offer says why it did nothing.
-    if (!isOffered(command, whereOf(getEditor()))) {
+    if (!isOffered(command, whereNow())) {
       update((editor) => refuseUnoffered(command, editor))
       return
     }
@@ -286,7 +292,7 @@ export function EditorScreen(props: {
       // the focus is. What stays open while the score is worked on leaves
       // it its keys.
       if (belongsToControl(event) || isCovered()) return
-      const where = whereOf(getEditor())
+      const where = whereNow()
       const command = commandFor(event, where)
       if (!command) {
         // A key that does nothing here says so. Escape, which runs nothing
@@ -359,7 +365,11 @@ export function EditorScreen(props: {
           onClose={() => setTypedLine(false)}
         />
       )}
-      <StatusLine hints={settings.hints === 'shown'} run={run} />
+      <StatusLine
+        hints={settings.hints === 'shown'}
+        chordKeys={settings.chordKeys}
+        run={run}
+      />
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
@@ -375,7 +385,7 @@ export function EditorScreen(props: {
       {palette && (
         <Palette
           listed={palette}
-          where={{ mode, instrument }}
+          where={{ mode, instrument, chordKeys: settings.chordKeys }}
           onRun={run}
           onClose={() => setPalette(undefined)}
         />

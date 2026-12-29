@@ -1,6 +1,7 @@
 // Going from note to note, measure to measure, staff to staff, and voice to
 // voice, and selecting on the way.
 
+import { stepThroughChord } from './chordNotes.ts'
 import type { Command } from './command.ts'
 import { selectAll } from './measures.ts'
 import {
@@ -141,6 +142,30 @@ export const MOVING_COMMANDS: Command[] = [
     title: 'Voice 2',
     key: 'Ctrl+Alt+2',
     edit: (e) => setVoice(e, 1),
+  },
+  {
+    in: ['normal', 'notes'],
+    chordKeys: 'staff',
+    kind: 'moving',
+    title:
+      'The next note down of the chord, then the staff below (a key being ' +
+      'tried, from Options)',
+    key: 'Alt+ArrowDown',
+    alsoKey: 'J',
+    hint: 'one note of the chord, then the next staff',
+    edit: (e) => stepThroughChord(e, -1),
+  },
+  {
+    in: ['normal', 'notes'],
+    chordKeys: 'staff',
+    kind: 'moving',
+    title:
+      'The next note up of the chord, then the staff above (a key being ' +
+      'tried, from Options)',
+    key: 'Alt+ArrowUp',
+    alsoKey: 'K',
+    hint: 'one note of the chord, then the next staff',
+    edit: (e) => stepThroughChord(e, 1),
   },
   {
     in: 'any',

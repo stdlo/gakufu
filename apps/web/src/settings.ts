@@ -23,6 +23,10 @@ export const CHOICES = {
   hints: ['shown', 'hidden'],
   // The app's name over the library, in Latin letters or in kanji.
   wordmark: ['Gakufu', '楽譜'],
+  // How the keys reach one note of a chord: by keys of their own, or by
+  // the keys that go from staff to staff as well. Both are there to be
+  // tried, until one is kept.
+  chordKeys: ['own', 'staff'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
   // Whether the library has been given its sample scores, which it is
@@ -51,6 +55,7 @@ const DEFAULTS: Settings = {
   measureNumbers: 'shown',
   octaveMarks: 'shown',
   hints: 'shown',
+  chordKeys: 'own',
   wordmark: 'Gakufu',
   hands: 'staff',
   samples: 'wanted',
@@ -97,6 +102,7 @@ function validated(stored: Record<string, unknown>): Settings {
       DEFAULTS.octaveMarks,
     ),
     hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
+    chordKeys: pick(CHOICES.chordKeys, stored.chordKeys, DEFAULTS.chordKeys),
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
     hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),

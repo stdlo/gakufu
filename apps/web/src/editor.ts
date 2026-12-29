@@ -39,7 +39,8 @@ import { brokenJump } from './jumps.ts'
 // says that deleting rests, or one note of a chord, left the selection where
 // it is, so that pressing Delete once too often doesn't take a note nobody
 // selected. `picked` is the one note of the head's chord, counted from the
-// lowest, that a change in Normal is made to alone: `pickedNote` reads it.
+// lowest, that a change in Normal or Notes is made to alone: `pickedNote`
+// reads it.
 export type Selection = {
   anchor: EventRef
   head: EventRef
@@ -318,17 +319,16 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
 }
 
 // The one note of the selected chord that is picked, when one is: where the
-// chord is, and which of its notes counted from the lowest. Only Normal has
-// one, and shows it.
+// chord is, and which of its notes counted from the lowest. Normal and Notes
+// have one, and show it.
 export function pickedNote({
   selection,
   score,
   mode,
 }: Selecting): { at: EventRef; place: number; note: Note } | undefined {
   const place = selection?.picked
-  if (!selection || place === undefined || mode.name !== 'normal') {
-    return undefined
-  }
+  const hasOne = mode.name === 'normal' || mode.name === 'notes'
+  if (!selection || place === undefined || !hasOne) return undefined
   const at = selection.head
   const note = hasEvent(score, at) ? eventAt(score, at).notes[place] : undefined
   return note && { at, place, note }

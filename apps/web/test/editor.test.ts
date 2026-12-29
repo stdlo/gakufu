@@ -78,7 +78,14 @@ import {
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
-import { addAbove, pick, pickNext, pressOn } from '../src/chordNotes.ts'
+import {
+  addAbove,
+  pick,
+  pickStep,
+  pressOn,
+  stepThroughChord,
+} from '../src/chordNotes.ts'
+import { statusOf } from '../src/statusWords.ts'
 import {
   insertNotes,
   pickOnNeck,
@@ -811,7 +818,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'M measures',
     'V selects more',
     '1 to 7 the length',
-    '? every key',
+    '; , one note of the chord',
   ])
   assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
   assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
@@ -819,7 +826,7 @@ test('the key hints are made from the same commands as the keys', () => {
     'O stacks notes into a chord',
     '0 a rest',
     '1 to 7 the length',
-    '? every key',
+    '; , one note of the chord',
   ])
 })
 
@@ -4078,19 +4085,102 @@ test('a press on a rest in Normal selects it and offers Notes', () => {
   assert.equal(pressed.offer, 'notes')
 })
 
-test('the pick key goes up a chord a note at a time, and then to the whole chord', () => {
+test('; goes up a chord a note at a time and , down it, each then to the whole chord, and Escape goes back to the whole chord', () => {
   const whole = select(editingOde(), LEFT_HAND)
-  const picks = [1, 2, 3, 4].map(
-    (presses) =>
-      Array.from({ length: presses }).reduce<Editor>(pickNext, whole).selection
-        ?.picked,
+  const picks = (key: string) =>
+    [1, 2, 3, 4].map(
+      (presses) =>
+        keyed(whole, ...Array.from({ length: presses }, () => key)).selection
+          ?.picked,
+    )
+  assert.deepEqual(picks(';'), [0, 1, 2, undefined])
+  assert.deepEqual(picks(','), [2, 1, 0, undefined])
+  const top = keyed(whole, ',')
+  assert.deepEqual(statusOf(top, 'keys'), {
+    word: 'Normal',
+    isSelecting: false,
+    part: 'One note',
+    detail: 'G3, the highest of 3',
+    does: 'A step, an accidental, or Delete changes it alone.',
+    ends: 'Escape takes the whole chord.',
+  })
+  assert.equal(
+    statusOf(keyed(top, ','), 'keys').detail,
+    'E3, note 2 of 3 from the lowest',
   )
-  assert.deepEqual(picks, [0, 1, 2, undefined])
-  const alone = pickNext(select(editingOde(), eventOf(0, 0)))
+  const back = keyed(top, 'Escape')
+  assert.deepEqual(back.selection, single(LEFT_HAND))
+  assert.equal(back.mode.name, 'normal')
+  const alone = pickStep(select(editingOde(), eventOf(0, 0)), 1)
   assert.equal(
     alone.notice,
     'One chord is selected first, and this picks one note of it.',
   )
+})
+
+test('in Notes one note of the chord just typed is picked and moved alone, and the next letter still goes after the chord', () => {
+  const chord = keyed(blank(), 'n', 'c', 'Shift+e', 'Shift+g')
+  assert.deepEqual(written(chord.score, 0)[0], 'C5+E5+G5:quarter')
+  const lowered = keyed(chord, ',', 'ArrowDown')
+  assert.deepEqual(written(lowered.score, 0)[0], 'C5+E5+F#5:quarter')
+  assert.equal(statusOf(lowered, 'keys').part, 'One note')
+  // Escape goes back to the whole chord before it leaves Notes.
+  const whole = keyed(lowered, 'Escape')
+  assert.equal(whole.mode.name, 'notes')
+  assert.equal(whole.selection?.picked, undefined)
+  assert.equal(keyed(whole, 'Escape').mode.name, 'normal')
+  assert.deepEqual(written(keyed(lowered, 'd').score, 0).slice(0, 2), [
+    'C5+E5+F#5:quarter',
+    'D5:quarter',
+  ])
+})
+
+test('with the keys of the staves going through a chord, K and J pick its notes one by one before the next staff', () => {
+  const whole = select(editingOde(), LEFT_HAND)
+  const up = [1, 2, 3].map(
+    (presses) =>
+      Array.from({ length: presses }).reduce<Editor>(
+        (editor) => stepThroughChord(editor, 1),
+        whole,
+      ).selection,
+  )
+  assert.deepEqual(
+    up.map((selection) => selection?.picked),
+    [0, 1, 2],
+  )
+  const above = stepThroughChord({ ...whole, selection: up[2] }, 1)
+  assert.equal(above.selection?.head.staff, 0)
+  assert.equal(stepThroughChord(whole, -1).selection?.picked, 2)
+  // From one note, as the melody's are, they go straight to the staff.
+  const melody = select(editingOde(), eventOf(0, 0))
+  assert.equal(stepThroughChord(melody, -1).selection?.head.staff, 1)
+  // The keys are theirs only where Options has them so.
+  const where = { ...at('normal', 'piano'), chordKeys: 'staff' } as const
+  assert.equal(
+    commandFor(press('k'), where)?.title,
+    'The next note up of the chord, then the staff above (a key being ' +
+      'tried, from Options)',
+  )
+  assert.equal(
+    commandFor(press('k'), at('normal', 'piano'))?.title,
+    'Staff above',
+  )
+  assert.equal(
+    commandFor(press('k'), { ...where, mode: 'measures' })?.title,
+    'Staff above',
+  )
+})
+
+test('Shift with a letter adds the note nearest the picked note of a chord, and says when the chord has it', () => {
+  const lowest = pick(editingOde(), LEFT_HAND, 0)
+  assert.equal(leftHand(keyed(lowest, 'Shift+d')), 'C3+D3+E3+G3')
+  assert.equal(
+    leftHand(keyed(select(lowest, LEFT_HAND), 'Shift+d')),
+    'C3+E3+G3+D4',
+  )
+  const same = keyed(lowest, 'Shift+c')
+  assert.equal(same.score, lowest.score)
+  assert.equal(same.notice, 'C3 is in the chord already.')
 })
 
 test('with Stack on, a letter goes into the chord one of whose notes was picked, and leaves that note', () => {

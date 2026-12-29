@@ -77,6 +77,9 @@ export type Command = {
   // The instruments whose staff the command is for, when it is not for
   // every one: a piano's fingers are not a guitar's.
   on?: Instrument | Instrument[]
+  // It is offered only while Options has the keys that go from staff to
+  // staff go through a chord's notes first.
+  chordKeys?: 'staff'
   // It is not for a lyric of several words, where its key is typed as text.
   isForOneWord?: boolean
   title: string

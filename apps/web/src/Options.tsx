@@ -53,6 +53,20 @@ const SHOWN = [
   { key: 'hints', label: 'Key hints at the bottom' },
 ] as const
 
+// Ways of working that are being tried, each a switch between two: what it
+// does on, and what the keys do with it off.
+const TRIED = [
+  {
+    key: 'chordKeys',
+    on: 'staff',
+    off: 'own',
+    label:
+      'J and K go through a chord’s notes one at a time before they go on ' +
+      'to the next staff. Off, they go straight to the staff. Either way, ' +
+      '; and , pick one note of a chord.',
+  },
+] as const
+
 type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize' | 'density'
 
 // One setting: its name, and a picture of each of its choices to pick
@@ -224,6 +238,23 @@ function Choices() {
                 checked={settings[key] === 'shown'}
                 onChange={(event) =>
                   chooseSetting(key, event.target.checked ? 'shown' : 'hidden')
+                }
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="for-keys">
+        <legend>Keys being tried</legend>
+        <div className="checks">
+          {TRIED.map(({ key, on, off, label }) => (
+            <label key={key} className="check" data-setting={key}>
+              <input
+                type="checkbox"
+                checked={settings[key] === on}
+                onChange={(event) =>
+                  chooseSetting(key, event.target.checked ? on : off)
                 }
               />
               <span>{label}</span>

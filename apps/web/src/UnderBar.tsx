@@ -1,9 +1,10 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
+import { pickNeeds } from './chordNotes.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
 import { MenuOpener } from './CommandMenu.tsx'
 import { whereOf } from './lookup.ts'
-import { holdsSelecting } from './editor.ts'
+import { holdsSelecting, pickedNote } from './editor.ts'
 import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
 import { REST, Tool, type Run } from './Tool.tsx'
@@ -24,6 +25,17 @@ export function UnderBar(props: { run: Run }) {
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const stacking = useEditor(isStacking)
   const selecting = useEditor(holdsSelecting)
+  const isOneNote = useEditor((editor) => pickedNote(editor) !== undefined)
+  const noChord = useEditor(pickNeeds)
+  const oneNote = (
+    <Tool
+      id="pickDown"
+      run={run}
+      text="One note"
+      pressed={isOneNote}
+      idle={noChord}
+    />
+  )
   const otherSide = useEditor(
     (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
   )
@@ -85,12 +97,16 @@ export function UnderBar(props: { run: Run }) {
       )}
       {(mode === 'normal' || mode === 'measures') && (
         <div className="keys">
-          {/* From Normal it changes the mode, so there it says so. */}
-          <Tool
-            id="selectAll"
-            run={run}
-            text={mode === 'measures' ? 'All' : 'Measures: all'}
-          />
+          {/* From Normal it changes the mode, so there it says so, and a
+              finger, which has less room, goes by “Measures” and “All”. */}
+          {mode === 'measures' ? (
+            <Tool id="selectAll" run={run} text="All" />
+          ) : (
+            <div className="for-mouse">
+              <Tool id="selectAll" run={run} text="Measures: all" />
+            </div>
+          )}
+          {mode === 'normal' && oneNote}
           <Tool id="select" run={run} text="Select" pressed={selecting} />
           {copying}
           {mode === 'normal' && (
@@ -112,6 +128,7 @@ export function UnderBar(props: { run: Run }) {
           <>
             <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
             <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
+            {oneNote}
           </>
         )}
         {NOTE_CHANGING.includes(mode) && (

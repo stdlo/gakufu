@@ -1858,6 +1858,37 @@ test('with “Select” on, a tap on a second note takes every note from the fir
   assert.deepEqual(errors, [])
 })
 
+test('“One note” goes down a chord a note at a time, and the arrows under the score then move that note alone', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const shown = () =>
+    page.locator('.status :is(.mode, .mode-detail)').allTextContents()
+  const oneNote = page.getByRole('button', { name: 'One note', exact: true })
+  // On the melody's note it waits for a chord, and says so.
+  assert.equal(await oneNote.getAttribute('aria-disabled'), 'true')
+  // The first four heads are the right hand's, and then come the chord's,
+  // from the lowest. A tap on a head picks that note.
+  const lowest = await notehead(page, 4)
+  await page.touchscreen.tap(lowest.x, lowest.y)
+  assert.deepEqual(await shown(), ['Normal · One note', 'C3, the lowest of 3'])
+  assert.equal(await oneNote.getAttribute('aria-pressed'), 'true')
+  // Past the lowest it takes the whole chord, and then goes from the top.
+  await press(page, 'One note')
+  assert.deepEqual(await shown(), ['Normal'])
+  await press(page, 'One note', 'One note')
+  assert.deepEqual(await shown(), [
+    'Normal · One note',
+    'E3, note 2 of 3 from the lowest',
+  ])
+  await press(page, 'Up a step')
+  assert.deepEqual(await shown(), [
+    'Normal · One note',
+    'F3, note 2 of 3 from the lowest',
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a finger that rests on a note selects from the selected note on to it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

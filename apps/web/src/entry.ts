@@ -41,7 +41,14 @@ import {
   type Step,
   type Tuplet,
 } from '@gakufu/core'
-import { commit, refuse, sameEvent, single, type Editor } from './editor.ts'
+import {
+  commit,
+  pickedNote,
+  refuse,
+  sameEvent,
+  single,
+  type Editor,
+} from './editor.ts'
 import { isStacking } from './modes.ts'
 import { soundingAt } from './octaveLineChanges.ts'
 
@@ -377,16 +384,24 @@ export function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
       ),
     editor.score,
   )
-  return commit(editor, score, { lastPitch: pitch })
+  return score === editor.score
+    ? refuse(editor, `${pitchName(pitch)} is in the chord already.`)
+    : commit(editor, score, { lastPitch: pitch })
 }
 
 // Adds a note by its letter to the selected event, making a chord. It
 // goes above the notes already there, as a chord is spelled upward, so
-// the same letter again is the octave.
+// the same letter again is the octave. With one note of the chord picked,
+// it goes where that letter is nearest to the picked note, which is how a
+// note is put under the top of a chord.
 export function typeChordNote(editor: Editor, step: Step): Editor {
   const head = editor.selection?.head
   if (!head) return editor
   const alter = keyAlter(measureMetaAt(editor.score, head.measure).key, step)
+  const picked = pickedNote(editor)
+  if (picked) {
+    return addToEvent(editor, head, nearestOctave(step, alter, picked.note))
+  }
   const [top] = eventAt(editor.score, head).notes.toSorted(
     (a, b) => midiNumber(b) - midiNumber(a),
   )

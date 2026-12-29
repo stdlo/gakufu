@@ -174,7 +174,8 @@
   screen and (pointer: coarse) and (max-height: 500px) {
   kbd,
   .status .hints,
-  .check[data-setting='hints'] {
+  .check[data-setting='hints'],
+  .for-keys {
     display: none;
   }
 }
