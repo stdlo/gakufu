@@ -52,7 +52,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Tools in the bars
 
 - A tool of the top bar has one place, whatever the length of the score's title.
-- On a phone the top bar is one row, the same while viewing and editing, and what needs more room, as the speed's slider does, opens from its button. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
+- The top bar is one row with every control in sight at every width from 320 pixels up, with something to check too: up to 1,270 pixels its tools keep to their icons, and up to 660 the title is left to the page and the speed's slider opens from its button. On a phone it is the same while viewing and editing. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
 
 - A tool of the editing bar has one place in every mode. One that the mode does not offer is dimmed where it stands.
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.

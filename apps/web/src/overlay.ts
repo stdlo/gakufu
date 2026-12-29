@@ -51,7 +51,7 @@ const TAG_STEP = 18
 // word stands at the foot of its button, which a finger has more of.
 function tag(
   check: Check,
-  box: Box,
+  at: { left: number; top: number },
   level: number,
   isCurrent: boolean,
   onPress: (check: Check) => void,
@@ -67,8 +67,8 @@ function tag(
   // The keys stay with the score, which has its own for going through
   // what is to check.
   element.tabIndex = -1
-  element.style.left = `${box.left}px`
-  element.style.top = `${box.top - TAG_STEP * level}px`
+  element.style.left = `${at.left}px`
+  element.style.top = `${at.top - TAG_STEP * level}px`
   element.addEventListener('pointerdown', (event) => {
     event.preventDefault()
     event.stopPropagation()
@@ -220,7 +220,9 @@ export function drawOverlay(
       measure = at.measure
       const level = tagged.get(measure) ?? 0
       tagged.set(measure, level + 1)
-      marks.push(tag(check, box, level, check === checking, onCheck))
+      const left = view.markLeft(at) ?? box.left
+      const corner = { left, top: box.top }
+      marks.push(tag(check, corner, level, check === checking, onCheck))
     }
   }
   overlay.replaceChildren(...marks)

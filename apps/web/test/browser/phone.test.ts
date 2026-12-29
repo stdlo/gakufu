@@ -1180,6 +1180,47 @@ for (const [width, gap] of [
   })
 }
 
+test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
+  for (const isTouch of [true, false]) {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      hasTouch: isTouch,
+      isMobile: isTouch,
+    })
+    const page = await context.newPage()
+    await page.goto(server.resolvedUrls?.local[0] ?? '')
+    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+    await page.locator('.bar.top .to-check').waitFor()
+    await page.locator('.overlay .check-mark').first().waitFor()
+    const overflowing: number[] = []
+    // Every 20 pixels, and right past each width where the bar changes.
+    const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
+    for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
+      await page.setViewportSize({ width, height: 800 })
+      const isWhole = await page
+        .locator('.bar.top')
+        .evaluate((bar) => bar.scrollWidth <= bar.clientWidth)
+      if (!isWhole) overflowing.push(width)
+    }
+    assert.deepEqual(overflowing, [], isTouch ? 'a finger' : 'a mouse')
+
+    // Its second line starts with a measure to check here, the fourth.
+    await page.setViewportSize({ width: 540, height: 800 })
+    const number = page.locator('.systems text').getByText('4', { exact: true })
+    const tag = page.locator('.overlay .check-tag', { hasText: 'long' })
+    await number.waitFor()
+    await page.waitForFunction(
+      () => document.querySelectorAll('.systems svg').length === 2,
+    )
+    const [printed, over] = await Promise.all([
+      number.boundingBox(),
+      tag.boundingBox(),
+    ])
+    assert.ok(printed && over)
+    assert.ok(over.x >= printed.x + printed.width, 'the tag is past the number')
+  }
+})
+
 test('a narrow phone shows the half of View and Edit that is not on, whose name says both', async () => {
   const { page, errors } = await openApp(320)
   await openSample(page, 'Ode to Joy')

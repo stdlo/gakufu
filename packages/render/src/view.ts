@@ -503,6 +503,18 @@ export class ScoreView {
     )
   }
 
+  // Where a mark that stands over a measure starts: at its barline, or in
+  // the first measure of a line at its notes, past the measure's number and
+  // the clef, which stand over the staff there.
+  markLeft(ref: MeasureRef): number | undefined {
+    const found = this.staffAt(ref)
+    if (!found) return undefined
+    const { system, measure } = found
+    const isFirst = system.geometry?.measures[0] === measure
+    const left = isFirst ? measure.noteStart : measure.left
+    return this.box(system, left, 0, 0, 0).left
+  }
+
   // The y in the view of a place on a staff, counted in half spaces
   // below its top line.
   staffLineY(ref: MeasureRef, staffLine: number): number | undefined {
