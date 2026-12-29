@@ -1,7 +1,12 @@
 // A PDF's pages as pictures, drawn by pdf.js on this thread, which is a
 // worker's: pdf.js is given canvases that need no document.
 
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  InvalidPDFException,
+  PasswordException,
+} from 'pdfjs-dist'
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker'
 import { PDFJS } from './files.ts'
 import type { Word } from './words.ts'
@@ -68,6 +73,13 @@ class NoFilters {
   addSelectionFilter = () => 'none'
   createSelectionStyle = () => null
   destroy = () => undefined
+}
+
+// What of the file itself keeps a PDF from being opened, given what
+// `openPdf` failed with, or nothing when the cause is another.
+export function faultOf(error: unknown): 'locked' | 'damaged' | undefined {
+  if (error instanceof PasswordException) return 'locked'
+  return error instanceof InvalidPDFException ? 'damaged' : undefined
 }
 
 // Opens a PDF. `base` is the address of the app's `reader/`.

@@ -41,6 +41,10 @@ const packages = new Set<string>()
 const asked: string[] = []
 // A file the server refuses for now, as a network that fails would.
 let refused: string | undefined
+// A file the server begins to send and never ends, and each file whose
+// sending was left off by whoever asked for it.
+let unending: string | undefined
+const leftOff: string[] = []
 let server: Server
 let browser: Browser
 let address: string
@@ -91,6 +95,11 @@ before(async () => {
     asked.push(file)
     if (file === refused) {
       response.writeHead(503).end()
+      return
+    }
+    if (file === unending) {
+      response.on('close', () => leftOff.push(file))
+      response.writeHead(200).write(new Uint8Array(100_000))
       return
     }
     readFile(join(served, file)).then(
@@ -321,9 +330,9 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
   // The page it was read from is beside it, with a box for each measure.
   await page.getByRole('img', { name: 'Original page 1' }).waitFor()
   assert.equal(await page.locator('.source-page > div').count(), 30)
-  // Tinted are the four that don't add up: the pickup, the two halves of
-  // the measure a repeat sign divides, and the last.
-  assert.equal(await page.locator('.source-page > .unsure').count(), 4)
+  // Tinted are the two that don't add up, the halves of the measure a
+  // repeat sign divides. The pickup and the last measure make a whole one.
+  assert.equal(await page.locator('.source-page > .unsure').count(), 2)
   // The notation's fonts are still asked of another host when a score
   // opens, and the score opens without them. The reader asks for nothing.
   assert.deepEqual(
@@ -361,6 +370,51 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
   )
   await page.waitForTimeout(700)
   assert.equal(await page.getByRole('link', { name: /Minuet/ }).count(), 0)
+  await page.context().close()
+})
+
+test('“Cancel” leaves off fetching what reads the music', async () => {
+  const page = await openControlled()
+  asked.length = 0
+  leftOff.length = 0
+  unending = 'reader/homr-1.0.0/numbers_v1.zip'
+  await chooseMinuet(page)
+  await pressRead(page)
+  while (!asked.includes(unending)) await page.waitForTimeout(50)
+  await cancelReading(page)
+  const latest = Date.now() + 10_000
+  while (leftOff.length === 0 && Date.now() < latest) {
+    await page.waitForTimeout(50)
+  }
+  assert.deepEqual(leftOff, [unending])
+  unending = undefined
+  await page.context().close()
+})
+
+test('a PDF that is damaged or locked with a password says so, and not that the network failed', async () => {
+  const page = await openControlled()
+  // What a password is asked for is known from the last part of a PDF, and
+  // one that no password fits is as locked as any.
+  const locked =
+    '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n' +
+    '2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n' +
+    '3 0 obj\n<< /Filter /Standard /V 1 /R 2 /P -4 ' +
+    `/O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>\nendobj\n` +
+    'trailer\n<< /Root 1 0 R /Encrypt 3 0 R ' +
+    `/ID [<${'33'.repeat(16)}> <${'33'.repeat(16)}>] /Size 4 >>\n%%EOF\n`
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  for (const [name, content, said] of [
+    ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
+    ['kept.pdf', locked, 'kept.pdf is locked with a password.'],
+  ] as const) {
+    await page.getByLabel('PDF or photos').setInputFiles({
+      name,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(content),
+    })
+    await pressRead(page)
+    await page.getByRole('alert').getByText(said).waitFor()
+  }
   await page.context().close()
 })
 
@@ -438,10 +492,7 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
       const cache = await caches.open('gakufu-kept')
       return (await cache.keys()).map(({ url }) => new URL(url).pathname)
     })
-  await page.waitForFunction(async () => {
-    const cache = await caches.open('gakufu-kept')
-    return (await cache.keys()).length === 12
-  })
+  while ((await kept()).length < 12) await page.waitForTimeout(50)
   // The twelve notes it is recorded at, from F4 to G6.
   assert.deepEqual(
     askedLater(),
@@ -472,7 +523,9 @@ test('a sound first chosen with no network says so, and is fetched once it is ch
   await page.context().setOffline(true)
   const flute = page.getByRole('button', { name: 'Flute, 1.8 MB' })
   await flute.click()
-  const refusal = page.getByText('Check the network, then choose it again.')
+  const refusal = page
+    .getByRole('dialog', { name: 'This score' })
+    .getByText('Check the network, then choose it again.')
   await refusal.waitFor()
   await page.context().setOffline(false)
   await flute.click()
@@ -755,6 +808,37 @@ test('a tab is told when a newer build is published, and reloads into it', async
   await changes.getByText('A newer Gakufu is ready.').waitFor()
   await changes.getByRole('button', { name: 'Reload' }).click()
   await page.getByText('Pressing newer00').waitFor()
+  served = dist
+  await page.context().close()
+})
+
+test('a newer build is taken though a recording that was kept can’t be brought up to it', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  // One recording is no longer kept, as if the newer build had changed it.
+  refused = await page.evaluate(async () => {
+    const kept = await caches.open('gakufu-kept')
+    for (;;) {
+      const [first] = await kept.keys()
+      if (first) {
+        await kept.delete(first)
+        return new URL(first.url).pathname.replace('/gakufu/', '')
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  })
+  asked.length = 0
+  served = newer
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    await registration?.update()
+  })
+  await page.getByText('A newer Gakufu is ready.').waitFor()
+  assert.ok(asked.includes(refused))
+  refused = undefined
   served = dist
   await page.context().close()
 })

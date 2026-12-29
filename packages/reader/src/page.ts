@@ -5,7 +5,14 @@ import { startHomr } from './homr.ts'
 import { isPdf } from './isPdf.ts'
 import type { PageRead } from './layout.ts'
 import { pagesIn } from './pageRange.ts'
-import { contextOf, MOST_PIXELS, openPdf, type PagePicture } from './pdf.ts'
+import {
+  contextOf,
+  faultOf,
+  MOST_PIXELS,
+  openPdf,
+  type Pdf,
+  type PagePicture,
+} from './pdf.ts'
 
 export type ReadProgress =
   // What reads music is being fetched and started: how much of the fetching
@@ -26,6 +33,8 @@ export type ReadPages = {
 export type Refusal =
   | { kind: 'no such pages'; count: number }
   | { kind: 'no picture'; name: string }
+  | { kind: 'locked'; name: string }
+  | { kind: 'damaged'; name: string }
   | { kind: 'no music' }
 
 export class ReadRefused extends Error {
@@ -60,6 +69,14 @@ async function photoPage(file: File): Promise<PagePicture> {
   }
 }
 
+async function pdfIn(file: File, base: string): Promise<Pdf> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  return openPdf(bytes, base).catch((error: unknown) => {
+    const kind = faultOf(error)
+    throw kind ? new ReadRefused({ kind, name: file.name }) : error
+  })
+}
+
 // The pages of what was chosen, one PDF or photos in their order: how
 // many there are, and each as a picture.
 async function pagesOf(
@@ -68,7 +85,7 @@ async function pagesOf(
 ): Promise<{ count: number; draw: (page: number) => Promise<PagePicture> }> {
   const [first] = files
   if (first && isPdf(first)) {
-    const pdf = await openPdf(new Uint8Array(await first.arrayBuffer()), base)
+    const pdf = await pdfIn(first, base)
     return { count: pdf.pages, draw: pdf.draw }
   }
   return {

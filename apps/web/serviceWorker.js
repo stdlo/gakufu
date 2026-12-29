@@ -65,7 +65,9 @@ self.addEventListener('install', (event) => {
           FILES.map((file) => new Request(file, { cache: 'reload' })),
         ),
       )
-      .then(renewKept)
+      // What can't be brought up to this version now is fetched when it is
+      // next used, and keeps nobody from the rest of the version.
+      .then(() => renewKept().catch(() => undefined))
       .then(() => self.skipWaiting()),
   )
 })
@@ -123,15 +125,29 @@ async function withItsFolder(request, kept) {
 }
 
 // Fetches one file and answers with it as it arrives, keeping it too. In a
-// browser that won't keep it, it is fetched each time.
+// browser that won't keep it, it is fetched each time. The keeping would go on
+// reading a file that the page has stopped asking for, so the fetch is ended
+// with the answer, and what had come is not kept.
 async function onItsOwn(event, kept) {
-  const response = await fetch(event.request)
-  if (response.ok) {
-    event.waitUntil(
-      kept.put(event.request, response.clone()).catch(() => undefined),
-    )
-  }
-  return response
+  const fetching = new AbortController()
+  const response = await fetch(event.request, { signal: fetching.signal })
+  if (!response.ok || !response.body) return response
+  const [toAnswer, toKeep] = response.body.tee()
+  event.waitUntil(
+    kept
+      .put(event.request, new Response(toKeep, response))
+      .catch(() => undefined),
+  )
+  const reader = toAnswer.getReader()
+  const answer = new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await reader.read()
+      if (done) controller.close()
+      else controller.enqueue(value)
+    },
+    cancel: () => fetching.abort(),
+  })
+  return new Response(answer, response)
 }
 
 // A file fetched later, from what is kept, or fetched now and kept.

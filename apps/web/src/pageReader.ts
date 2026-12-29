@@ -41,6 +41,18 @@ function refused(refusal: Refusal, files: File[]): string {
       'photos as JPEG or PNG files.'
     )
   }
+  if (refusal.kind === 'locked') {
+    return (
+      `${refusal.name} is locked with a password. Save a copy of it without ` +
+      'one, then choose that.'
+    )
+  }
+  if (refusal.kind === 'damaged') {
+    return (
+      `${refusal.name} couldn’t be opened as a PDF. It may be damaged, or ` +
+      'not all of it here. Choose another copy of it.'
+    )
+  }
   if (refusal.kind === 'no music') {
     return (
       'No staves were found. Check that the pages are of printed music, ' +

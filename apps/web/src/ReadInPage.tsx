@@ -9,7 +9,7 @@ import { layoutOf, measuresIn } from '@gakufu/reader/layout'
 import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
-import { newId, saveScore, saveSource } from './db.ts'
+import { deleteScore, newId, saveScore, saveSource } from './db.ts'
 import { ReadFailed, readInPage } from './pageReader.ts'
 import { tiedToPages } from './source.ts'
 
@@ -86,8 +86,9 @@ export function ReadInPage(props: {
       // The score has its file's name where its pages give no title.
       const title = first.name.replace(/\.[^.]+$/, '')
       const more = await saveRead({ ...score, title }, read.pages)
-      const items = [...report.items, ...more]
-      if (!stopped.signal.aborted) props.onImported(score.id, { items })
+      // Cancelled while it was being saved, it is not to be in the library.
+      if (stopped.signal.aborted) return await deleteScore(score.id)
+      props.onImported(score.id, { items: [...report.items, ...more] })
     } catch (error) {
       if (stopped.signal.aborted) return
       setProblem(
