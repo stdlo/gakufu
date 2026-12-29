@@ -14,6 +14,7 @@ import {
   nextEvent,
   partAt,
   previousEvent,
+  pastWritableOctaves,
   settleOctaveLines,
   staffMeasureAt,
   type Cursor,
@@ -312,6 +313,8 @@ export function commit(
   const next = { ...editor, ...change, score, notice: undefined }
   if (score === editor.score) return next
   if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  const past = pastWritableOctaves(score, editor.score)
+  if (past) return refuse(editor, PAST_OCTAVES[past])
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
   const { score: old, selection, cursor } = editor
@@ -322,6 +325,13 @@ export function commit(
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
+}
+
+// What is said of an edit that is not made, because it would put a note
+// where none can be written or saved.
+const PAST_OCTAVES = {
+  low: 'A note can go no lower than octave 0, so nothing was changed.',
+  high: 'A note can go no higher than octave 9, so nothing was changed.',
 }
 
 // What is said when an edit left octave lines with no note under them.

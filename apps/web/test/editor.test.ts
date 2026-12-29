@@ -3179,6 +3179,33 @@ test('a click under an 8va writes the note an octave over the place clicked, whe
   ])
 })
 
+test('an edit that would put a note under octave 0 is not made, and says so', () => {
+  const lower = { part: 0, staff: 1, measure: 0, voice: 0, tick: 0 }
+  const first = { ...eventOf(0, 0), staff: 1 }
+  const low = 'A note can go no lower than octave 0, so nothing was changed.'
+  // The left hand starts on B0. Under a 15mb, a click six half spaces under
+  // the bass staff's bottom line is for an A two octaves under A1.
+  const lined = typedLine(keyed(select(twoHands(), first), 'm'), '15mb')
+  assert.deepEqual(octaveLinesOf(lined), [[], ['15mb 0:0-1:0']])
+  const clicked = placeNote(keyed(lined, 'Escape', 'n'), lower, 14)
+  assert.equal(clicked.score, lined.score)
+  assert.equal(clicked.notice, low)
+  // A step down from B0 is A0. Neither an octave down from there nor six
+  // more steps, to the B under C0, is taken.
+  const stepped = keyed(select(twoHands(), first), 'ArrowDown')
+  assert.deepEqual(eventAt(stepped.score, first).notes, [
+    { step: 'A', alter: 0, octave: 0 },
+  ])
+  const octave = keyed(stepped, 'Ctrl+ArrowDown')
+  assert.equal(octave.score, stepped.score)
+  assert.equal(octave.notice, low)
+  const steps = keyed(stepped, ...Array<string>(6).fill('ArrowDown'))
+  assert.equal(steps.notice, low)
+  assert.deepEqual(eventAt(steps.score, first).notes, [
+    { step: 'C', alter: 0, octave: 0 },
+  ])
+})
+
 test('on one note under a line its own word takes the whole line off, and on some of its notes takes those out from under it', () => {
   const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   const one = select(lined, eventOf(0, 2))

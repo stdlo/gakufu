@@ -255,6 +255,11 @@ export const JUMP_WORDS: Record<Jump, string> = {
   dsAlCoda: 'D.S. al Coda',
 }
 
+// The octaves a note can be written in: a file with a note in another is
+// refused, so no edit leaves one there.
+export const LOWEST_OCTAVE = 0
+export const HIGHEST_OCTAVE = 9
+
 // The slowest and the fastest tempo a score holds, in quarter notes a
 // minute.
 export const SLOWEST_TEMPO = 1

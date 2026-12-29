@@ -6,7 +6,9 @@ import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
   type Event,
+  HIGHEST_OCTAVE,
   type Instrument,
+  LOWEST_OCTAVE,
   type Note,
   type Part,
   type Score,
@@ -24,10 +26,6 @@ export type InstrumentRefusal =
   | 'clef changes'
   | 'bass clef'
   | 'out of range'
-
-// The octaves a note can be written in.
-const LOWEST_OCTAVE = 0
-const HIGHEST_OCTAVE = 9
 
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
@@ -113,6 +111,27 @@ function eventsOf(staff: Staff): Event[] {
 
 function notesOf(staff: Staff): Note[] {
   return staff.measures.flatMap(notesIn)
+}
+
+// Which way an edit has put a note past the octaves one can be written in.
+// Only the measures the edit changed are looked at: it left the others as
+// they were.
+export function pastWritableOctaves(
+  score: Score,
+  before: Score,
+): 'low' | 'high' | undefined {
+  const octaves = score.parts.flatMap((part, partIndex) =>
+    part.staves.flatMap((staff, staffIndex) => {
+      const old = before.parts[partIndex]?.staves[staffIndex]
+      if (staff === old) return []
+      return staff.measures
+        .filter((measure, index) => measure !== old?.measures[index])
+        .flatMap(notesIn)
+        .map(({ octave }) => octave)
+    }),
+  )
+  if (octaves.some((octave) => octave < LOWEST_OCTAVE)) return 'low'
+  return octaves.some((octave) => octave > HIGHEST_OCTAVE) ? 'high' : undefined
 }
 
 function staysInRange(staff: Staff, octaves: number): boolean {
