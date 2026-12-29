@@ -543,6 +543,137 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
+The recordings the sounds are played from
+========================================================================
+
+A sound with a size beside its name in Options is played from recordings
+of the instrument, which are fetched when the sound is first used. Each
+set is named here with who made it, where it was published, the licence
+it came with, and what was changed.
+
+------------------------------------------------------------------------
+Grand piano
+------------------------------------------------------------------------
+
+Salamander Grand Piano, a Yamaha C5 recorded by Alexander Holm, in the
+MP3 files of https://github.com/Tonejs/audio (folder "salamander"),
+unchanged. The README published with them says:
+
+Licence:
+
+CC-by
+http://creativecommons.org/licenses/by/3.0/
+
+Author: Alexander Holm
+
+------------------------------------------------------------------------
+Nylon-string guitar
+------------------------------------------------------------------------
+
+"ClassicalGuitar-multisampled" by quartertone,
+https://freesound.org/people/quartertone/packs/11573/, "A 1-shot sample
+taken of a Yamaha Eterna classical acoustic guitar, recorded with a CAD
+E100 microphone", each sound of it under the Creative Commons Attribution
+4.0 licence, https://creativecommons.org/licenses/by/4.0/.
+
+Gakufu serves nineteen of its notes, unchanged, as Nicholaus P. Brosowsky
+edited them and published them as MP3 files in
+https://github.com/nbrosowsky/tonejs-instruments (folder
+"samples/guitar-nylon"). His README says of the changes: "All the samples
+have been edited for consistency: trimming silence, on/off ramp,
+volume-matching, normalizing, noise removal, and some pitch-correction
+where necessary." His licence file says:
+
+SAMPLES RELEASED UNDER [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+------------------------------------------------------------------------
+Steel-string guitar
+------------------------------------------------------------------------
+
+The steel-string acoustic guitar of Fluid (R3), a General MIDI SoundFont
+by Frank Wen, each note played and saved as an MP3 file by Benjamin
+Gleitzman in https://github.com/gleitz/midi-js-soundfonts (folder
+"FluidR3_GM/acoustic_guitar_steel-mp3"), unchanged. That project's README
+says of the Fluid SoundFont: "Released under Creative Commons Attribution
+3.0 license", https://creativecommons.org/licenses/by/3.0/us/.
+
+Fluid's own README says "I hereby release Fluid under the MIT license, as
+described in COPYING.", as the Debian package of it records, with:
+
+Copyright © 2000-2002, 2008 Frank Wen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The files of midi-js-soundfonts came with:
+
+Copyright (C) 2012 Benjamin Gleitzman (gleitz@mit.edu)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+Baroque recorder
+------------------------------------------------------------------------
+
+The Baroque Soprano Recorder, and the three lowest notes of the Baroque
+Alto Recorder, of the Versilian Community Sample Library by Versilian
+Studios LLC, https://github.com/sgossner/VCSL. Gakufu serves the first
+1.8 seconds of each held note, mixed to one channel. The library's README
+says:
+
+This collection is under a Creative Commons 0 license. Essentially it's
+Public Domain- you can do whatever you want with these sounds (even make
+commercial software), no royalties, no credit, no special terms.
+
+The licence is at https://creativecommons.org/publicdomain/zero/1.0/.
+
+------------------------------------------------------------------------
+Flute
+------------------------------------------------------------------------
+
+The flute of the VS Chamber Orchestra: Community Edition by Versilian
+Studios, recorded by Sam Gossner and Simon Dalzell,
+https://github.com/sgossner/VSCO-2-CE, which is under the same Creative
+Commons 0 licence, as Nicholaus P. Brosowsky edited it and published it
+as MP3 files in
+https://github.com/nbrosowsky/tonejs-instruments (folder
+"samples/flute"), unchanged, with the changes and under the licence given
+above for the nylon-string guitar:
+
+SAMPLES RELEASED UNDER [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+========================================================================
 vite
 ========================================================================
 

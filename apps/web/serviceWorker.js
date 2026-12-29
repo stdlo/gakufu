@@ -1,29 +1,56 @@
 // Keeps the built app in the browser so it opens with no network. The
 // build puts `VERSION`, `FILES`, `LATER`, and `READER` above this code: a
 // name that changes whenever one of the app's files does, the list of the
-// files every visitor needs, the list of those that only the transcriber
-// needs, and the list of those that only reading a PDF or a photo needs.
-// The last two are large and so are fetched when each is first used.
+// files every visitor needs, the list of those that only the transcriber,
+// one sampled sound, or reading a PDF or a photo needs, which are large and
+// so are fetched when that is first used, and the folder of those that are
+// for reading.
 
 // What was fetched later is kept here, from one version to the next.
 const KEPT = 'gakufu-kept'
 const LATER_ADDRESSES = new Set(LATER.map(addressOf))
-const READER_ADDRESSES = new Set(READER.map(addressOf))
+const READER_ADDRESS = addressOf(READER)
 
 function addressOf(file) {
   return new URL(file, self.location).href
 }
 
+// The reader's files are kept one by one, each as it is first fetched:
+// together they are some 200 MB, which the page shows arriving and which a
+// reading that is cancelled leaves off fetching.
+function isOfReader(address) {
+  return address.startsWith(READER_ADDRESS)
+}
+
+// The other files fetched later that are in one folder go together, since
+// none is of use without the others: the transcriber's, and each sound's.
+function folderOf(address) {
+  return address.slice(0, address.lastIndexOf('/') + 1)
+}
+
+function laterIn(folder) {
+  return LATER.filter((file) => folderOf(addressOf(file)) === folder)
+}
+
 // Brings what is kept up to this version, in a browser that has used the
-// transcriber: once fetched, it goes on working with no network. The
-// reader's files are not renewed here: they are a hundred times the size,
-// and a new one is fetched when a page is next read.
+// transcriber or a sampled sound: once fetched, it goes on working with no
+// network. What has never been used is still not fetched. Nor are the
+// reader's files, which are many times the size: a new one is fetched when
+// a page is next read.
 async function renewKept() {
   const kept = await caches.open(KEPT)
   const have = new Set((await kept.keys()).map((request) => request.url))
-  const missing = LATER.filter((file) => !have.has(addressOf(file)))
-  if (missing.length === LATER.length) return
-  await kept.addAll(missing)
+  const used = new Set([...have].map(folderOf))
+  await kept.addAll(
+    LATER.filter((file) => {
+      const address = addressOf(file)
+      return (
+        !isOfReader(address) &&
+        used.has(folderOf(address)) &&
+        !have.has(address)
+      )
+    }),
+  )
 }
 
 self.addEventListener('install', (event) => {
@@ -46,8 +73,7 @@ self.addEventListener('install', (event) => {
 async function pruneKept() {
   const kept = await caches.open(KEPT)
   const stale = (await kept.keys()).filter(
-    (request) =>
-      !LATER_ADDRESSES.has(request.url) && !READER_ADDRESSES.has(request.url),
+    (request) => !LATER_ADDRESSES.has(request.url),
   )
   await Promise.all(stale.map((request) => kept.delete(request)))
 }
@@ -73,35 +99,31 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-// The one fetch of the later files that is under way, if any.
-let fetchingLater
+// The fetch of each folder of later files that is under way.
+const fetchingLater = new Map()
 
-// A file fetched later, from what is kept. The first time one is asked
-// for, all of them are fetched and kept together, since none is of use
-// without the others. In a browser that won't keep them, as when its
-// storage is full, each is fetched when it is asked for.
-async function later(request) {
-  const kept = await caches.open(KEPT)
-  const cached = await kept.match(request)
-  if (cached) return cached
-  fetchingLater ??= kept
-    .addAll(LATER)
-    .catch(() => undefined)
-    .finally(() => {
-      fetchingLater = undefined
-    })
-  await fetchingLater
+// Fetches and keeps all of a folder, once however many of its files are
+// asked for meanwhile, then answers with the one asked for. In a browser
+// that won't keep them, as when its storage is full, each is fetched when
+// it is asked for.
+async function withItsFolder(request, kept) {
+  const folder = folderOf(request.url)
+  if (!fetchingLater.has(folder)) {
+    fetchingLater.set(
+      folder,
+      kept
+        .addAll(laterIn(folder))
+        .catch(() => undefined)
+        .finally(() => fetchingLater.delete(folder)),
+    )
+  }
+  await fetchingLater.get(folder)
   return (await kept.match(request)) ?? fetch(request)
 }
 
-// A file of the reader, from what is kept. Each is kept as it is first
-// fetched: together they are some 200 MB, which the page shows arriving
-// and which a reading that is cancelled leaves off fetching. In a browser
-// that won't keep one, as when its storage is full, it is fetched each time.
-async function readerFile(event) {
-  const kept = await caches.open(KEPT)
-  const cached = await kept.match(event.request)
-  if (cached) return cached
+// Fetches one file and answers with it as it arrives, keeping it too. In a
+// browser that won't keep it, it is fetched each time.
+async function onItsOwn(event, kept) {
   const response = await fetch(event.request)
   if (response.ok) {
     event.waitUntil(
@@ -109,6 +131,17 @@ async function readerFile(event) {
     )
   }
   return response
+}
+
+// A file fetched later, from what is kept, or fetched now and kept.
+async function later(event) {
+  const { request } = event
+  const kept = await caches.open(KEPT)
+  const cached = await kept.match(request)
+  if (cached) return cached
+  return isOfReader(request.url)
+    ? onItsOwn(event, kept)
+    : withItsFolder(request, kept)
 }
 
 // The app's own files come from the cache; everything else, the import
@@ -119,11 +152,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (LATER_ADDRESSES.has(url.href)) {
-    event.respondWith(later(request))
-    return
-  }
-  if (READER_ADDRESSES.has(url.href)) {
-    event.respondWith(readerFile(event))
+    event.respondWith(later(event))
     return
   }
   // The page is kept as './', whatever address opened it. A link that

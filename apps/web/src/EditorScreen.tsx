@@ -47,6 +47,7 @@ import {
   toggleSourceShown,
   useSource,
 } from './source.ts'
+import { Sounds } from './Sounds.tsx'
 import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { TouchBar } from './TouchBar.tsx'
@@ -364,7 +365,9 @@ export function EditorScreen(props: {
             toggle: () => run(commandById('noteNames')),
           },
         ]}
-      />
+      >
+        <Sounds />
+      </Options>
       {palette && (
         <Palette
           listed={palette}

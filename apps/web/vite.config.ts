@@ -8,14 +8,17 @@ import {
 } from 'node:fs'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
+import { sampledSounds } from '@gakufu/playback/build'
 import { readerFiles } from '@gakufu/reader/fetch'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { sendToGakufu } from './sendToGakufu.ts'
 
 const WORKER = 'sw.js'
-// Where the build puts what only the transcriber needs: its worker, the
-// model, and the model's runtime, which are fetched when it is first used.
+// Where the build puts what is fetched when it is first used: in the
+// folder itself what only the transcriber needs, which is its worker, the
+// model, and the model's runtime, and in a folder for each sampled sound
+// its recordings.
 const LATER = 'later/'
 // Where it puts what only reading a PDF or a photo needs, fetched when one
 // is first read: far more than the rest of the app together.
@@ -30,12 +33,16 @@ function isOfReader(asset: string): boolean {
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
 
+function isFetchedLater(file: string): boolean {
+  return file.startsWith(LATER) || file.startsWith(READER)
+}
+
 // Writes the service worker into the finished build, with the list of
 // the build's files to keep for offline use and a name made from their
 // contents, so an installed app fetches them again whenever any of them
 // has changed: the page and the icon as much as the scripts. The files
-// fetched later are listed apart, to be kept once they have been used, and
-// so are the reader's.
+// fetched later, the reader's among them, are listed apart, to be kept once
+// they have been used.
 function serviceWorker(): Plugin {
   let outDir = ''
   return {
@@ -55,15 +62,9 @@ function serviceWorker(): Plugin {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
       const files = built
-        .filter(
-          (file) =>
-            !file.startsWith(LATER) &&
-            !file.startsWith(READER) &&
-            file !== LICENCES,
-        )
+        .filter((file) => !isFetchedLater(file) && file !== LICENCES)
         .map((file) => (file === 'index.html' ? './' : file))
-      const later = built.filter((file) => file.startsWith(LATER))
-      const reader = built.filter((file) => file.startsWith(READER))
+      const later = built.filter(isFetchedLater)
       const worker = readFileSync(
         new URL('./serviceWorker.js', import.meta.url),
         'utf8',
@@ -73,7 +74,7 @@ function serviceWorker(): Plugin {
         `const VERSION = ${JSON.stringify(`gakufu-${hash.digest('hex').slice(0, 12)}`)}\n` +
           `const FILES = ${JSON.stringify(files)}\n` +
           `const LATER = ${JSON.stringify(later)}\n` +
-          `const READER = ${JSON.stringify(reader)}\n${worker}`,
+          `const READER = ${JSON.stringify(READER)}\n${worker}`,
       )
     },
   }
@@ -138,7 +139,13 @@ export default defineConfig({
   define: {
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
-  plugins: [react(), sendToGakufu(), reader(), serviceWorker()],
+  plugins: [
+    react(),
+    sendToGakufu(),
+    sampledSounds(),
+    reader(),
+    serviceWorker(),
+  ],
   worker: {
     rolldownOptions: {
       output: {

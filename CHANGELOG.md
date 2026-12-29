@@ -162,3 +162,5 @@
 - A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.
 - Bringing a tab or a chord sheet straight from its page on Ultimate Guitar, with a userscript or a bookmark that opens it in "Paste a tab" with its title, artist, tuning, capo, key, and chord shapes.
 - "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.
+- On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
+- Each part has a sound, chosen in Options or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.

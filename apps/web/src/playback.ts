@@ -4,6 +4,7 @@ import {
   measureTicks,
   midiNumber,
   performScore,
+  soundOf,
   ticksPlayed,
   timeOfEvent,
   type Clef,
@@ -11,11 +12,20 @@ import {
   type Instrument,
   type Note,
   type Performance,
+  type PerformedNote,
   type Pitch,
   type Score,
+  type Sound,
 } from '@gakufu/core'
-import { Player, SoundOff } from '@gakufu/playback'
+import {
+  areFetched,
+  expectSound,
+  fetchSounds,
+  Player,
+  SoundOff,
+} from '@gakufu/playback'
 import { refuse, selected, type Selection } from './editor.ts'
+import { instrumentOf, notPlayedNotice } from './sounds.ts'
 import { getEditor, update } from './store.ts'
 
 const player = new Player()
@@ -33,10 +43,11 @@ const NOT_STARTED =
   'No sound: the browser couldn’t start it. If other pages are silent too, ' +
   'check the device’s sound; if not, reload this page.'
 
-// Starts a player, and says on the status line why when there is no sound.
-async function start(started: Player, from?: number): Promise<void> {
+// Does what makes a sound, and says on the status line why when there is
+// none.
+async function sounding(make: () => Promise<void>): Promise<void> {
   try {
-    await started.play(from)
+    await make()
   } catch (error) {
     // Anything else is a fault of ours.
     const isSilence = error instanceof SoundOff || error instanceof DOMException
@@ -46,6 +57,31 @@ async function start(started: Player, from?: number): Promise<void> {
       error.name === 'NotAllowedError'
     update((editor) => refuse(editor, isForbidden ? NOT_TOUCHED : NOT_STARTED))
   }
+}
+
+// The playing of the score that is waiting for its sounds' recordings.
+// Pressing Play again before they have come calls it off.
+let waiting: object | undefined
+
+// Plays the score once the recordings of its sounds are here. Where some
+// couldn't be fetched, it plays in the app's own sounds and the status
+// line says so.
+function playScore(sounds: Sound[], from?: number): Promise<void> {
+  const mine = {}
+  waiting = mine
+  return sounding(async () => {
+    expectSound()
+    // With nothing to fetch the score is playing before this returns, as
+    // whoever pressed Play is shown at once.
+    const unfetched = areFetched(sounds) ? [] : await fetchSounds(sounds)
+    if (waiting !== mine) return
+    waiting = undefined
+    await player.play(from)
+    if (unfetched.length === 0) return
+    update((editor) => refuse(editor, notPlayedNotice(unfetched)))
+  }).finally(() => {
+    if (waiting === mine) waiting = undefined
+  })
 }
 
 export function isPlaying(): boolean {
@@ -59,14 +95,19 @@ export function togglePlayback(): void {
   update((editor) => editor)
   const editor = getEditor()
   const { score, selection } = editor
+  if (waiting) {
+    waiting = undefined
+    return
+  }
   if (player.isPlaying) {
     player.pause()
     paused = { score, selection }
     return
   }
+  const sounds = score.parts.map(soundOf)
   const hasMore = performance && player.position < performance.length
   if (paused?.score === score && paused.selection === selection && hasMore) {
-    void start(player)
+    void playScore(sounds)
     return
   }
   paused = undefined
@@ -74,11 +115,12 @@ export function togglePlayback(): void {
   player.load(performance)
   const [first] = selected(editor)
   const from = first && timeOfEvent(score, performance, first)
-  void start(player, from ?? 0)
+  void playScore(sounds, from ?? 0)
 }
 
 // Stops, and keeps the speed chosen for the score.
 export function stopPlayback(): void {
+  waiting = undefined
   player.stop()
   paused = undefined
 }
@@ -152,21 +194,102 @@ export function soundingEvents(): NoteGroup[] | undefined {
   return [...events.values()]
 }
 
-const AUDITION_SECONDS = 1.5
-
-// Plays a few notes together once, to hear a chord from the chord panel.
-export function audition(notes: Pitch[], instrument: Instrument): void {
+// Plays notes by themselves, without stopping the score.
+function playAlone(notes: Omit<PerformedNote, 'source'>[]): Promise<void> {
   auditions.load({
     notes: notes.map((note) => ({
-      start: 0,
-      length: AUDITION_SECONDS,
-      midi: midiNumber(note),
-      instrument,
+      ...note,
       source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
     })),
     measures: [],
     pedals: [],
-    length: AUDITION_SECONDS,
+    length: Math.max(...notes.map((note) => note.start + note.length)),
   })
-  void start(auditions, 0)
+  return auditions.play(0)
+}
+
+const AUDITION_SECONDS = 1.5
+
+// Plays a few notes together once, to hear a chord from the chord panel in
+// the sound of its part. The recordings of a sampled sound are not fetched
+// for it: until they are here for another reason, the chord is in the
+// app's own sound.
+export function audition(notes: Pitch[], sound: Sound): void {
+  void sounding(() =>
+    playAlone(
+      notes.map((note) => ({
+        start: 0,
+        length: AUDITION_SECONDS,
+        midi: midiNumber(note),
+        instrument: instrumentOf(sound),
+        sound,
+      })),
+    ),
+  )
+}
+
+type PhraseNote = Pick<PerformedNote, 'start' | 'length' | 'midi' | 'slur'>
+
+// A few notes that show each instrument's sounds off: for a piano a broken
+// chord and then the chord, for a guitar its open strings one after
+// another and left to ring, and for a recorder a run of notes, two of
+// them slurred, and one held.
+const PHRASES: Record<Instrument, PhraseNote[]> = {
+  piano: [
+    { start: 0, length: 0.25, midi: 60 },
+    { start: 0.25, length: 0.25, midi: 64 },
+    { start: 0.5, length: 0.25, midi: 67 },
+    { start: 0.75, length: 0.25, midi: 72 },
+    ...[48, 60, 64, 67].map((midi) => ({ start: 1, length: 1.5, midi })),
+  ],
+  guitar: [40, 45, 50, 55, 59, 64].map((midi, string) => ({
+    start: string * 0.2,
+    length: 2.6 - string * 0.2,
+    midi,
+  })),
+  recorder: [
+    { start: 0, length: 0.25, midi: 72 },
+    { start: 0.25, length: 0.25, midi: 74 },
+    {
+      start: 0.5,
+      length: 0.25,
+      midi: 76,
+      slur: { fromBefore: false, toNext: true },
+    },
+    {
+      start: 0.75,
+      length: 0.25,
+      midi: 77,
+      slur: { fromBefore: true, toNext: false },
+    },
+    { start: 1, length: 1.5, midi: 79 },
+  ],
+}
+
+// Fetches a sound's recordings, when it is played from recordings, and
+// says whether they are here.
+export async function fetchSound(sound: Sound): Promise<boolean> {
+  let isHere = false
+  await sounding(async () => {
+    const unfetched = await fetchSounds([sound])
+    isHere = unfetched.length === 0
+  })
+  return isHere
+}
+
+// Plays a short phrase in a sound, to hear it before it is chosen, once its
+// recordings are here. Says whether they are; nothing is played when
+// they couldn't be fetched.
+export async function hearSound(sound: Sound): Promise<boolean> {
+  let isHere = false
+  await sounding(async () => {
+    expectSound()
+    const unfetched = await fetchSounds([sound])
+    isHere = unfetched.length === 0
+    if (!isHere) return
+    const instrument = instrumentOf(sound)
+    const phrase = PHRASES[instrument]
+    await playAlone(phrase.map((note) => ({ ...note, instrument, sound })))
+  })
+  return isHere
 }

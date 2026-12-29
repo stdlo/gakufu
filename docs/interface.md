@@ -80,6 +80,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark.
 - An instrument has a capital as a choice or a heading, and none in a sentence.
+- An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings has its size beside its name wherever it can be chosen, since choosing it fetches them.
 - A distance is a semitone, a tone, or an octave where it has a name.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
 - Build, for which version is running, in Options, where it is looked up. The round label in the library says Pressing for the same thing, as a record's label does, and nothing else does.

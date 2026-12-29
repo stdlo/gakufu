@@ -35,6 +35,7 @@ import {
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import { setTempoWords } from './markCommands.ts'
+import { chooseSound, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
 const KEY_NAMES = [
   'C♭ major, A♭ minor',
@@ -288,6 +289,11 @@ export const SCORE_COMMANDS: Command[] = [
   ...INSTRUMENTS.map((instrument): Command => ({
     title: `Instrument: this part is for ${instrument}`,
     edit: (editor) => changeInstrument(editor, instrument),
+  })),
+  ...SOUND_CHOICES.map((sound): Command => ({
+    in: 'any',
+    title: `Sound: this part is played as ${SOUND_NAMES[sound].toLowerCase()}`,
+    edit: (editor) => chooseSound(editor, sound),
   })),
   ...(['soprano', 'alto'] as const).map((size): Command => ({
     title: `Recorder: this part is for ${size === 'alto' ? 'an alto' : 'a soprano'}`,

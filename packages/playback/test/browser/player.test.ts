@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { sampledSounds } from '../../samples/plugin.ts'
 import type {} from './page.ts'
 
 let server: ViteDevServer
@@ -14,6 +15,7 @@ before(async () => {
     root: fileURLToPath(new URL('../..', import.meta.url)),
     configFile: false,
     logLevel: 'warn',
+    plugins: [sampledSounds()],
   })
   await server.listen()
   browser = await chromium.launch({
@@ -141,24 +143,50 @@ test('recorder notes under a slur run into each other with no breath', async (t)
   assert.ok(slurred.join > slurred.held * 0.7)
 })
 
-for (const instrument of ['piano', 'recorder', 'guitar'] as const) {
-  test(`a ${instrument} note holds and is let go without a click`, async (t) => {
+test('a sampled recorder takes a breath between two notes, and none under a slur', async (t) => {
+  const { page } = await openPage()
+  const tongued = await page.evaluate(() =>
+    window.playback.renderRun('baroque-recorder', 0.5, false),
+  )
+  const slurred = await page.evaluate(() =>
+    window.playback.renderRun('baroque-recorder', 0.5, true),
+  )
+  t.diagnostic(JSON.stringify({ tongued, slurred }))
+  assert.ok(tongued.join < tongued.held * 0.25)
+  assert.ok(slurred.join > slurred.held * 0.7)
+})
+
+// Each sound with a note its instrument plays: middle C for those made
+// here.
+const SOUNDS = [
+  ['piano', 60],
+  ['recorder', 60],
+  ['guitar', 60],
+  ['grand-piano', 60],
+  ['nylon-guitar', 52],
+  ['steel-guitar', 52],
+  ['baroque-recorder', 72],
+  ['flute', 72],
+] as const
+
+for (const [sound, midi] of SOUNDS) {
+  test(`a ${sound} note holds and is let go without a click`, async (t) => {
     const { page } = await openPage()
-    const sound = await page.evaluate(
-      (name) => window.playback.render(name, [60]),
-      instrument,
+    const heard = await page.evaluate(
+      ([name, note]) => window.playback.render(name, [note]),
+      [sound, midi] as const,
     )
-    t.diagnostic(JSON.stringify(sound))
-    assert.equal(sound.before, 0)
-    assert.ok(sound.peak > 0.05)
-    assert.ok(sound.after < 0.0001)
-    assert.ok(sound.holdingJump > 0.0005)
-    assert.ok(sound.releaseJump < sound.holdingJump * 1.5)
+    t.diagnostic(JSON.stringify(heard))
+    assert.equal(heard.before, 0)
+    assert.ok(heard.peak > 0.05)
+    assert.ok(heard.after < 0.0001)
+    assert.ok(heard.holdingJump > 0.0005)
+    assert.ok(heard.releaseJump < heard.holdingJump * 1.5)
   })
 
-  test(`twenty ${instrument} notes at once do not clip`, async (t) => {
+  test(`twenty ${sound} notes at once do not clip`, async (t) => {
     const { page } = await openPage()
-    const sound = await page.evaluate(
+    const heard = await page.evaluate(
       (name) =>
         window.playback.render(
           name,
@@ -167,9 +195,74 @@ for (const instrument of ['piano', 'recorder', 'guitar'] as const) {
             81, 84, 86,
           ],
         ),
-      instrument,
+      sound,
     )
-    t.diagnostic(JSON.stringify(sound))
-    assert.ok(sound.peak < 1)
+    t.diagnostic(JSON.stringify(heard))
+    assert.ok(heard.peak < 1)
   })
 }
+
+for (const sound of [
+  'piano',
+  'guitar',
+  'grand-piano',
+  'nylon-guitar',
+  'steel-guitar',
+] as const) {
+  test(`a ${sound} note dies away while it is held`, async (t) => {
+    const { page } = await openPage()
+    const heard = await page.evaluate(
+      (name) => window.playback.renderHeld(name, 57, 3),
+      sound,
+    )
+    t.diagnostic(JSON.stringify(heard))
+    assert.ok(heard.later < heard.soon * 0.8)
+    assert.ok(heard.last < heard.later * 0.8)
+  })
+}
+
+for (const sound of ['recorder', 'baroque-recorder', 'flute'] as const) {
+  test(`a ${sound} note is as loud after six seconds as after one, with no click where its recording comes round`, async (t) => {
+    const { page } = await openPage()
+    const heard = await page.evaluate(
+      (name) => window.playback.renderHeld(name, 76, 6),
+      sound,
+    )
+    t.diagnostic(JSON.stringify(heard))
+    assert.ok(heard.last > heard.later * 0.7)
+    assert.ok(heard.last < heard.later * 1.4)
+    assert.ok(heard.laterJump < heard.firstJump * 1.5)
+  })
+}
+
+// Each sampled sound with a note that none of its recordings is of.
+const BETWEEN_RECORDINGS = [
+  ['grand-piano', 61],
+  ['nylon-guitar', 53],
+  ['steel-guitar', 80],
+  ['baroque-recorder', 73],
+  ['flute', 73],
+] as const
+
+for (const [sound, midi] of BETWEEN_RECORDINGS) {
+  test(`a ${sound} note between two recordings sounds at its own pitch`, async (t) => {
+    const { page } = await openPage()
+    const heard = await page.evaluate(
+      ([name, note]) => window.playback.renderHeld(name, note, 2),
+      [sound, midi] as const,
+    )
+    t.diagnostic(JSON.stringify(heard))
+    assert.equal(heard.pitch, midi)
+  })
+}
+
+test('a sampled sound whose recordings have not been fetched plays as the sound made here', async () => {
+  const { page } = await openPage()
+  const [made, unfetched, fetched] = await page.evaluate(async () => [
+    await window.playback.render('piano', [60]),
+    await window.playback.render('grand-piano', [60], false),
+    await window.playback.render('grand-piano', [60]),
+  ])
+  assert.deepEqual(unfetched, made)
+  assert.notDeepEqual(fetched, made)
+})

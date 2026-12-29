@@ -187,7 +187,7 @@ function sound(run: Run, note: PerformedNote): void {
   if (end <= start) return
   const { instrument, midi, slur } = note
   const voice = startVoice(context, run.mix, {
-    instrument,
+    sound: note.sound ?? instrument,
     midi,
     start,
     end,
