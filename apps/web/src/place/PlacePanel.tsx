@@ -8,11 +8,12 @@ import {
   phraseOf,
   placeAddress,
   PlaceError,
+  PlaceLies,
   secretOf,
   WrapError,
 } from '@gakufu/place'
 import { useEffect, useState, type FormEvent } from 'react'
-import { onSynced, standingWords, usePlace } from '../place.ts'
+import { onSynced, standingWords, usePlace, wordsOf } from '../place.ts'
 import {
   addPasskey,
   holdsSecret,
@@ -52,14 +53,13 @@ function whyNot(error: unknown): string {
   }
   if (error instanceof WrapError) return 'That passkey is for other scores.'
   if (error instanceof OtherProtocol) {
-    return error.isLater
-      ? 'Reload for a newer Gakufu.'
-      : 'The place is too old for this Gakufu.'
+    return wordsOf(error.isLater ? 'newer' : 'older')
   }
+  if (error instanceof PlaceLies) return wordsOf('wrong')
   if (error instanceof PlaceError) {
     return error.status === undefined
       ? 'The place was not reached.'
-      : 'The place refused.'
+      : wordsOf(error.reason ?? 'refused')
   }
   throw error
 }

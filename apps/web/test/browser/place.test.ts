@@ -48,13 +48,18 @@ async function device(): Promise<Page> {
   return page
 }
 
-// Opens the place's panel from Options and looks the test's place up.
-async function findPlace(page: Page): Promise<void> {
+async function openPanel(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('button', { name: 'Place', exact: true }).click()
-  await page.getByLabel('Address').fill(place.address)
+}
+
+// Opens the place's panel from Options and looks a place up: the test's
+// own, unless another's address is given.
+async function findPlace(page: Page, address = place.address): Promise<void> {
+  await openPanel(page)
+  await page.getByLabel('Address').fill(address)
   await page.getByRole('button', { name: 'Find it' }).click()
-  await page.getByText('The test’s place').waitFor()
+  await page.getByRole('button', { name: 'Keep my scores here' }).waitFor()
 }
 
 async function closePanel(page: Page): Promise<void> {
@@ -64,10 +69,10 @@ async function closePanel(page: Page): Promise<void> {
 const inPanel = (page: Page, words: string) =>
   page.locator('#place').getByText(words)
 
-// Takes the place as a new person, proving the 24 words by typing them
+// Takes a place as a new person, proving the 24 words by typing them
 // back, and resolves with them.
-async function startKeeping(page: Page): Promise<string> {
-  await findPlace(page)
+async function startKeeping(page: Page, address?: string): Promise<string> {
+  await findPlace(page, address)
   await page.getByRole('button', { name: 'Keep my scores here' }).click()
   const words = await page.locator('.words-to-save li').allInnerTexts()
   await page.getByLabel('The words, typed back').fill(words.join(' '))
@@ -140,13 +145,73 @@ async function clearStorage(page: Page): Promise<void> {
 
 // Every request a device's pages make from now on.
 function requestsOf(context: BrowserContext) {
-  const made: { origin: string; path: string; body: string }[] = []
+  const made: { origin: string; path: string; method: string; body: string }[] =
+    []
   context.on('request', (request) => {
     const { origin, pathname } = new URL(request.url())
     const body = request.postDataBuffer()?.toString('latin1') ?? ''
-    made.push({ origin, path: pathname, body })
+    made.push({ origin, path: pathname, method: request.method(), body })
   })
   return made
+}
+
+// Holds every score a device sends to the test's place until `release`,
+// as a slow network does, and resolves `held` once the first is held.
+async function holdSends(context: BrowserContext) {
+  const gate = Promise.withResolvers<void>()
+  const first = Promise.withResolvers<void>()
+  await context.route(`${place.address}/v1/library/*`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      first.resolve()
+      await gate.promise
+    }
+    // A send that was given up meanwhile has nothing to go on with.
+    await route.continue().catch(() => undefined)
+  })
+  return { held: first.promise, release: gate.resolve }
+}
+
+// What the library has stored for a score, besides the score.
+function stored(
+  page: Page,
+  title: string,
+): Promise<{ updated: number; rev?: number }> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () => {
+            const found = all.result.find(({ title }) => title === wanted)
+            if (!found) return reject(new Error(`No score ${wanted}`))
+            resolve({ updated: found.updated, rev: found.rev })
+          }
+        }
+      }),
+    title,
+  )
+}
+
+async function openScore(page: Page, title: string): Promise<void> {
+  await page.getByRole('link', { name: new RegExp(`^${title}`) }).click()
+  await page.locator('.systems svg').first().waitFor()
+}
+
+// Writes one note over the first of the open score, and goes back to the
+// library.
+async function writeFirstNote(page: Page, letter: string): Promise<void> {
+  for (const key of ['e', 'n', letter]) await page.keyboard.press(key)
+  await toLibrary(page)
+}
+
+async function deleteScore(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: `More for ${title}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByText(`Deleted “${title}”.`).waitFor()
 }
 
 test('with no place chosen the app asks no other host for anything, and fetches nothing of what keeps scores at one', async () => {
@@ -179,6 +244,7 @@ test('no place is used until the words shown have been typed back', async () => 
   const page = await device()
   const made = requestsOf(page.context())
   await findPlace(page)
+  await page.getByText('The test’s place').waitFor()
   await page.getByRole('button', { name: 'Keep my scores here' }).click()
   await page.locator('.words-to-save li').first().waitFor()
   const another = `${'abandon '.repeat(23)}art`
@@ -212,6 +278,8 @@ test('a score made on one device is on the other, one edited on both while apart
   await getBack(phone, words)
   await kept(phone, 'Aria')
   assert.equal(await firstNote(phone, 'Aria'), 'C6')
+  // It is dated when it was written, not when it came.
+  assert.deepEqual(await stored(phone, 'Aria'), await stored(desk, 'Aria'))
 
   // Apart: the phone has no network while both change the first note.
   await phone.context().setOffline(true)
@@ -270,19 +338,7 @@ test(
   chromiumOnly('only Chromium gives a test a passkey'),
   async () => {
     const page = await device()
-    const chromium = await page.context().newCDPSession(page)
-    await chromium.send('WebAuthn.enable')
-    await chromium.send('WebAuthn.addVirtualAuthenticator', {
-      options: {
-        protocol: 'ctap2',
-        ctap2Version: 'ctap2_1',
-        transport: 'internal',
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-        hasPrf: true,
-      },
-    })
+    await authenticator(page, { hasPrf: true })
 
     await findPlace(page)
     await page.getByRole('button', { name: 'Keep my scores here' }).click()
@@ -307,5 +363,342 @@ test(
     await closePanel(page)
     await kept(page, 'Aria')
     assert.equal(await firstNote(page, 'Aria'), 'C6')
+  },
+)
+
+test('a sync in another tab leaves a score that is open as it is, and its next edit and another device’s become two scores', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+
+  // The desk has the score open in one tab, and the phone changes it.
+  await openScore(desk, 'Aria')
+  await openScore(phone, 'Aria')
+  await writeFirstNote(phone, 'g')
+  await kept(phone, 'Aria')
+
+  // A second tab of the desk's browser opens, and syncs.
+  const second = await desk.context().newPage()
+  await second.goto(app)
+  await second.getByText('Kept at the place.').waitFor()
+  assert.equal(await firstNote(second, 'Aria'), 'C6')
+
+  await writeFirstNote(desk, 'a')
+  await desk.getByText('A second copy made.').waitFor({ timeout: 60_000 })
+  for (const page of [desk, second]) {
+    await kept(page, 'Aria')
+    await kept(page, 'Aria \\(from another device\\)')
+  }
+  assert.equal(await firstNote(desk, 'Aria'), 'A5')
+  assert.equal(await firstNote(desk, 'Aria (from another device)'), 'G5')
+
+  await phone.reload()
+  await kept(phone, 'Aria \\(from another device\\)')
+  assert.equal(await firstNote(phone, 'Aria'), 'A5')
+  assert.equal(await firstNote(phone, 'Aria (from another device)'), 'G5')
+})
+
+test('a score deleted while it is being sent is deleted at the place too, so another device never has it', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  const sends = await holdSends(desk.context())
+  await makeScore(desk, 'Aria')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await sends.held
+  await deleteScore(desk, 'Aria')
+  sends.release()
+  // The deletion has been sent once the place has the score's second
+  // revision.
+  await desk.waitForFunction(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () =>
+            resolve(
+              all.result.some(({ rev, changed }) => rev === 2 && !changed),
+            )
+        }
+      }),
+  )
+
+  const phone = await device()
+  await getBack(phone, words)
+  assert.equal(await row(phone, 'Aria').count(), 0)
+})
+
+test('leaving a place ends the send another tab has under way, and lets no tab send again', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  const second = await desk.context().newPage()
+  await second.goto(app)
+  await second.getByText('Kept at the place.').waitFor()
+
+  // The second tab is sending the first of two scores when the first
+  // tab leaves.
+  const sends = await holdSends(desk.context())
+  const made = requestsOf(desk.context())
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(second, title)
+    await second.keyboard.press('n')
+    await second.keyboard.press('c')
+    await toLibrary(second)
+  }
+  await sends.held
+  await openPanel(desk)
+  await desk.getByRole('button', { name: 'Leave the place' }).click()
+  await desk.getByLabel('Address').waitFor()
+  const before = made.length
+  sends.release()
+
+  // Left in one tab, the place is left in the other, and a score made or
+  // changed in either goes nowhere.
+  await second.getByRole('button', { name: 'Options' }).click()
+  await second.getByText('This browser', { exact: true }).waitFor()
+  await second.keyboard.press('Escape')
+  await openScore(second, 'Aria')
+  await writeFirstNote(second, 'g')
+  await closePanel(desk)
+  await makeScore(desk, 'Courante')
+  await desk.keyboard.press('n')
+  await desk.keyboard.press('c')
+  await toLibrary(desk)
+  await desk.waitForTimeout(4000)
+
+  const toPlace = made.filter(({ origin }) => origin === place.address)
+  // One score was on its way, and the other was never sent.
+  assert.deepEqual(
+    toPlace.map(({ method }) => method).filter((method) => method !== 'GET'),
+    ['PUT'],
+  )
+  assert.deepEqual(
+    made.slice(before).filter(({ origin }) => origin === place.address),
+    [],
+  )
+  for (const page of [desk, second]) {
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem('gakufu.place')),
+      null,
+    )
+  }
+  assert.equal((await stored(desk, 'Aria')).rev, undefined)
+})
+
+// Holds a page's asking the test's place what changed until `release`, and
+// resolves `held` once it has asked.
+async function holdAsking(page: Page) {
+  const gate = Promise.withResolvers<void>()
+  const first = Promise.withResolvers<void>()
+  await page.route(
+    ({ origin, pathname }) =>
+      origin === place.address && pathname === '/v1/library',
+    async (route) => {
+      first.resolve()
+      await gate.promise
+      await route.continue()
+    },
+  )
+  return { held: first.promise, release: gate.resolve }
+}
+
+test('a tab that changes a score while another tab syncs sends it afterwards, and the place is not taken for one that went back', async () => {
+  const first = await device()
+  await startKeeping(first)
+  await makeScore(first, 'Aria')
+  await first.keyboard.press('n')
+  await first.keyboard.press('c')
+  await toLibrary(first)
+  await kept(first, 'Aria')
+  const second = await first.context().newPage()
+  await second.goto(app)
+  await kept(second, 'Aria')
+
+  const asking = await holdAsking(first)
+  await first.evaluate(() => window.dispatchEvent(new Event('online')))
+  await asking.held
+  await openScore(second, 'Aria')
+  await writeFirstNote(second, 'g')
+  // Long enough for the second tab's own sync to be due.
+  await second.waitForTimeout(4000)
+  assert.equal((await stored(second, 'Aria')).rev, 1)
+  asking.release()
+
+  await kept(second, 'Aria')
+  assert.equal((await stored(second, 'Aria')).rev, 2)
+  await first.getByText('Kept at the place.').waitFor()
+})
+
+test('a place just chosen is named and can be left while it is first asked', async () => {
+  const page = await device()
+  const asking = await holdAsking(page)
+  await findPlace(page)
+  await page.getByRole('button', { name: 'Keep my scores here' }).click()
+  const words = await page.locator('.words-to-save li').allInnerTexts()
+  await page.getByLabel('The words, typed back').fill(words.join(' '))
+  await page.getByRole('button', { name: 'Start keeping' }).click()
+  await asking.held
+  await inPanel(page, 'Asking the place.').waitFor()
+  await inPanel(page, 'The test’s place').waitFor()
+  await page.getByRole('button', { name: 'Leave the place' }).waitFor()
+  asking.release()
+  await inPanel(page, 'Kept at the place.').waitFor()
+})
+
+test('words the place has nothing for bring no scores back and choose no place, and each step leads back to the one before', async () => {
+  const page = await device()
+  await findPlace(page)
+  await page.getByRole('button', { name: 'Get my scores back' }).click()
+  await page.getByLabel('The 24 words').fill(`${'abandon '.repeat(23)}art`)
+  await page.getByRole('button', { name: 'Get my scores back' }).click()
+  await page
+    .getByRole('alert')
+    .getByText('This place has nothing for those words.')
+    .waitFor()
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('gakufu.place')),
+    null,
+  )
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Keep my scores here' }).click()
+  await page.locator('.words-to-save li').nth(23).waitFor()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByLabel('Address').waitFor()
+
+  // Closed with the words on show, the panel opens without them.
+  await page.getByLabel('Address').fill(place.address)
+  await page.getByRole('button', { name: 'Find it' }).click()
+  await page.getByRole('button', { name: 'Keep my scores here' }).click()
+  await page.locator('.words-to-save li').nth(23).waitFor()
+  await closePanel(page)
+  await openPanel(page)
+  await page.getByLabel('Address').waitFor()
+  assert.equal(await page.locator('.words-to-save li').count(), 0)
+})
+
+test('a place that takes no one new says so, and the scores are still said to be only in this browser', async () => {
+  const full = await startOnNode({ PLACE_MOST_KEYS: '1' })
+  try {
+    const first = await device()
+    await startKeeping(first, full.address)
+    await makeScore(first, 'Aria')
+    await first.keyboard.press('n')
+    await first.keyboard.press('c')
+    await toLibrary(first)
+    await kept(first, 'Aria')
+
+    const friend = await device()
+    await startKeeping(friend, full.address)
+    await makeScore(friend, 'Bourrée')
+    await friend.keyboard.press('n')
+    await friend.keyboard.press('c')
+    await toLibrary(friend)
+    await friend.getByText('The place takes no one new.').waitFor()
+    await friend.getByText(/^Only in this browser/).waitFor()
+  } finally {
+    await Promise.all(browser.contexts().map((context) => context.close()))
+    await full.stop()
+  }
+})
+
+// Gives a page a passkey authenticator of Chromium's own, for a test.
+async function authenticator(page: Page, options: { hasPrf: boolean }) {
+  const chromium = await page.context().newCDPSession(page)
+  await chromium.send('WebAuthn.enable')
+  const { authenticatorId } = await chromium.send(
+    'WebAuthn.addVirtualAuthenticator',
+    {
+      options: {
+        protocol: 'ctap2',
+        ctap2Version: 'ctap2_1',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        hasPrf: options.hasPrf,
+      },
+    },
+  )
+  return { chromium, authenticatorId }
+}
+
+test(
+  'a passkey that gives no bytes, and a prompt that is refused, leave no place used and the words to type back',
+  chromiumOnly('only Chromium gives a test a passkey'),
+  async () => {
+    const page = await device()
+    const made = requestsOf(page.context())
+    const { chromium, authenticatorId } = await authenticator(page, {
+      hasPrf: false,
+    })
+    const toPlace = () =>
+      made
+        .filter(({ origin }) => origin === place.address)
+        .map(({ path }) => path)
+    const chosen = () =>
+      page.evaluate(() => localStorage.getItem('gakufu.place'))
+
+    await findPlace(page)
+    await page.getByRole('button', { name: 'Keep my scores here' }).click()
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await page
+      .getByRole('alert')
+      .getByText('This passkey can’t bring scores back. Use the words.')
+      .waitFor()
+    assert.equal(await chosen(), null)
+    assert.deepEqual(toPlace(), ['/v1/place'])
+
+    await chromium.send('WebAuthn.setUserVerified', {
+      authenticatorId,
+      isUserVerified: false,
+    })
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await page.getByRole('alert').getByText('No passkey was used.').waitFor()
+    assert.equal(await chosen(), null)
+    assert.deepEqual(toPlace(), ['/v1/place'])
+
+    const words = await page.locator('.words-to-save li').allInnerTexts()
+    await page.getByLabel('The words, typed back').fill(words.join(' '))
+    await page.getByRole('button', { name: 'Start keeping' }).click()
+    await inPanel(page, 'Kept at the place.').waitFor()
+  },
+)
+
+test(
+  'once its passkey is gone from the keychain, adding one asks for the words',
+  chromiumOnly('only Chromium gives a test a passkey'),
+  async () => {
+    const page = await device()
+    const { chromium, authenticatorId } = await authenticator(page, {
+      hasPrf: true,
+    })
+    await findPlace(page)
+    await page.getByRole('button', { name: 'Keep my scores here' }).click()
+    const words = await page.locator('.words-to-save li').allInnerTexts()
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await inPanel(page, 'Kept at the place.').waitFor()
+
+    await chromium.send('WebAuthn.clearCredentials', { authenticatorId })
+    await page.reload()
+    await openPanel(page)
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await page.getByRole('alert').getByText('No passkey was used.').waitFor()
+    await page.getByLabel('The 24 words').fill(words.join(' '))
+    await page.getByRole('button', { name: 'Add the passkey' }).click()
+    await page.getByText('Passkey added.').waitFor()
   },
 )

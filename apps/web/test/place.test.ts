@@ -395,6 +395,35 @@ test('a place that has lost what it had is given every score again, and none is 
   assert.equal(await held(identity, 'b', there), 'Bourrée @1')
 })
 
+test('a place that went back to an older state of the library takes no score back with it: what it has of one becomes a second score', async (t) => {
+  const identity = await identityOf(newSecret())
+  let address = running.address
+  const phone = device(
+    identity,
+    placeAt(identity, () => address),
+  )
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  phone.save(score('a', 'Aria in G'))
+  await phone.sync()
+  await phone.sync()
+
+  // The same place as it was before the edit, with one change in all.
+  address = await anotherPlace(t)
+  const before = device(identity, placeOf(address, identity))
+  before.save(score('a', 'Aria'))
+  await before.sync()
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1, copies: 1 })
+  assert.deepEqual(phone.scores(), [
+    'Aria (from another device) @1',
+    'Aria in G @2',
+  ])
+  assert.equal(
+    await held(identity, 'a', placeOf(address, identity)),
+    'Aria in G @2',
+  )
+})
+
 test('a place that hands out another score, another key’s score, an earlier revision, a deletion nobody made, or nothing is found out for that score alone: none of it is taken, and the other scores are synced', async () => {
   const identity = await identityOf(newSecret())
   const phone = device(identity)

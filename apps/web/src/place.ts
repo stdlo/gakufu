@@ -47,13 +47,17 @@ type State = {
   wrongFor?: string
 }
 
+export function wordsOf(standing: Standing): string {
+  return STANDING_WORDS[standing]
+}
+
 // Where syncing stands, in words, once it has been tried.
 export function standingWords(state: State): string | undefined {
   if (state.standing === undefined) return undefined
   if (state.standing === 'wrong' && state.wrongFor !== undefined) {
     return `The place gave a wrong answer for “${state.wrongFor}”.`
   }
-  return STANDING_WORDS[state.standing]
+  return wordsOf(state.standing)
 }
 
 function chosen(): string | undefined {
