@@ -155,6 +155,9 @@ function ServiceImport(props: {
     setStatus(undefined)
     setRunning(true)
     try {
+      // Before the job, which takes long: its result is not left on the
+      // service for want of what reads it.
+      const { importMusicXml, readMxl } = await loadReaders()
       const id = await client.start(file, pages.trim() || undefined)
       job.current = { id, service }
       // A cancel that came while the file was still going up.
@@ -169,7 +172,6 @@ function ServiceImport(props: {
       if (latest.state === 'failed') {
         throw new Error(latest.error ?? 'The music could not be read.')
       }
-      const { importMusicXml, readMxl } = await loadReaders()
       const xml = readMxl(await client.result(id))
       const { score, report } = importMusicXml(xml, newId())
       const fallback = file.name.replace(/\.[^.]+$/, '')

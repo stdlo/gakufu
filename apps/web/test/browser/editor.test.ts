@@ -4985,6 +4985,33 @@ test('a file opened when its reader cannot be fetched is refused in words', asyn
   )
 })
 
+test('a PDF is not sent to an import service when what reads its result cannot be fetched', async () => {
+  const page = await openWithout('readers.ts')
+  const asked: string[] = []
+  await page.context().route('**/service/**', (route) => {
+    asked.push(route.request().method())
+    return route.fulfill({ json: { jobId: 'one' } })
+  })
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByText(ANOTHER_WAY).click()
+  await page.getByText('Or an import service').click()
+  const { origin } = new URL(page.url())
+  await page.getByLabel('Address').fill(`${origin}/service`)
+  await page.getByLabel('Token').fill('token')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('PDF or picture').setInputFiles({
+    name: 'Minuet.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF'),
+  })
+  await page.getByRole('button', { name: 'Read it' }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'What reads files didn’t load. Check the network, then open it.',
+  )
+  assert.deepEqual(asked, [])
+})
+
 const TAB = [
   'e|-0---0---1---3---|-3---1---0-------|',
   'B|-----------------|-------------3---|',
