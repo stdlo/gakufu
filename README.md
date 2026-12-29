@@ -21,7 +21,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 ## Using it
 
-A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, the chorus of “Jingle Bells”, by James Lord Pierpont, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes, from 1824 and 1857, are in the public domain. A library that has none of them yet, as one begun before a sample was added, or has deleted one, finds it under “Sample scores” in “New score”, which adds it and opens it, and changes no score that is there.
+A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, the chorus of “Jingle Bells”, by James Lord Pierpont, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes, from 1824 and 1857, are in the public domain. A library that has none of them yet, as one begun before a sample was added, or has deleted one, finds it under “Sample scores” in “New score”, which adds it and opens it, and changes no score that is there. One deleted less than two days before comes back as it was deleted, with whatever was changed in it.
 
 A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `Z`, or the View button, goes back to View.
 
