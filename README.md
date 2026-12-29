@@ -20,7 +20,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 ## Using it
 
-A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, “Amazing Grace”, to the tune New Britain, first printed in the United States in 1829, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes are in the public domain.
+A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, the chorus of “Jingle Bells”, by James Lord Pierpont, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes, from 1824 and 1857, are in the public domain.
 
 A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `V`, or the View button, goes back to View.
 

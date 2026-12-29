@@ -39,15 +39,6 @@ function play(names: string, base: DurationBase, dots: 0 | 1 = 0): Event {
   }
 }
 
-// The same, tied to the same notes after it.
-function held(names: string, base: DurationBase, dots: 0 | 1 = 0): Event {
-  const event = play(names, base, dots)
-  return {
-    ...event,
-    notes: event.notes.map((note) => ({ ...note, tieToNext: true })),
-  }
-}
-
 function measure(clef: StaffMeasure['clef'], events: Event[]): StaffMeasure {
   return { clef, voices: [{ events }] }
 }
@@ -224,55 +215,65 @@ export function guitarStudy(): Score {
   }
 }
 
-function longThenTwo(first: string, second: string, third: string): Event[] {
-  return [play(first, 'half'), play(second, 'eighth'), play(third, 'eighth')]
-}
-
-function longThenShort(first: string, second: string): Event[] {
-  return [play(first, 'half'), play(second, 'quarter')]
-}
-
-// The tune is called New Britain. A soprano recorder plays it from its low
-// D to the D above, with no sharp or flat.
-export function amazingGrace(): Score {
-  const lines: Event[][] = [
-    [play('D5', 'quarter')],
-    longThenTwo('G5', 'B5', 'G5'),
-    longThenShort('B5', 'A5'),
-    longThenShort('G5', 'E5'),
-    longThenShort('D5', 'D5'),
-    longThenTwo('G5', 'B5', 'G5'),
-    longThenShort('B5', 'A5'),
-    [held('D6', 'half', 1)],
-    longThenShort('D6', 'B5'),
-    longThenTwo('D6', 'B5', 'G5'),
-    longThenShort('B5', 'A5'),
-    longThenShort('G5', 'E5'),
-    longThenShort('D5', 'D5'),
-    longThenTwo('G5', 'B5', 'G5'),
-    longThenShort('B5', 'A5'),
-    [held('G5', 'half', 1)],
-    [play('G5', 'half')],
+// The chorus alone. A soprano recorder plays it on five notes, from G to the
+// D above, with no sharp or flat among them.
+export function jingleBells(): Score {
+  const bells = [
+    play('B5', 'quarter'),
+    play('B5', 'quarter'),
+    play('B5', 'half'),
+  ]
+  const opening: Event[][] = [
+    bells,
+    bells,
+    [
+      play('B5', 'quarter'),
+      play('D6', 'quarter'),
+      play('G5', 'quarter', 1),
+      play('A5', 'eighth'),
+    ],
+    [play('B5', 'whole')],
+    [
+      play('C6', 'quarter'),
+      play('C6', 'quarter'),
+      play('C6', 'quarter', 1),
+      play('C6', 'eighth'),
+    ],
+    [
+      play('C6', 'quarter'),
+      play('B5', 'quarter'),
+      play('B5', 'quarter'),
+      play('B5', 'eighth'),
+      play('B5', 'eighth'),
+    ],
+  ]
+  const chorus: Event[][] = [
+    ...opening,
+    quarters('B5 A5 A5 B5'),
+    [play('A5', 'half'), play('D6', 'half')],
+    ...opening,
+    quarters('D6 D6 C6 A5'),
+    [play('G5', 'whole')],
   ]
   return {
-    id: 'sample-amazing-grace',
+    id: 'sample-jingle-bells',
     schemaVersion: SCHEMA_VERSION,
-    title: 'Amazing Grace',
-    composer: 'Traditional',
+    title: 'Jingle Bells',
+    composer: 'James Lord Pierpont',
     parts: [
       {
         instrument: 'recorder',
         staves: [
-          { measures: lines.map((events) => measure('treble8va', events)) },
+          { measures: chorus.map((events) => measure('treble8va', events)) },
         ],
         recorder: { size: 'soprano', system: 'baroque' },
         showFingerings: true,
       },
     ],
-    measures: lines.map((_, index) => ({
-      time: { beats: 3, beatType: 4 },
+    measures: chorus.map((_, index) => ({
+      time: { beats: 4, beatType: 4 },
       key: { fifths: 1, mode: 'major' as const },
-      ...(index === 0 ? { pickup: true, tempo: 88 } : {}),
+      ...(index === 0 ? { tempo: 112 } : {}),
     })),
   }
 }

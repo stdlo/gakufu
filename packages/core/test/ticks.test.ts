@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import {
   durationTicks,
   eventStarts,
-  amazingGrace,
   guitarStudy,
+  jingleBells,
   isSupportedTuplet,
   measureMetaAt,
   measureNumbers,
@@ -135,10 +135,9 @@ test('the sample scores fill every measure of every staff', () => {
   assert.equal(study.measures.length, 8)
   assert.equal(everyVoiceIsFull(study), true)
 
-  // Its pickup and its last measure make a whole one together.
-  const hymn = amazingGrace()
-  assert.equal(hymn.measures.length, 17)
-  assert.deepEqual(unevenMeasures(hymn), [])
+  const chorus = jingleBells()
+  assert.equal(chorus.measures.length, 16)
+  assert.equal(everyVoiceIsFull(chorus), true)
 })
 
 test('a measure is uneven when a voice is long, or short without being a pickup', () => {

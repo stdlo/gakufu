@@ -215,24 +215,22 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
-test('a measure that is too short is said on the status line, and none the pickup makes whole', async () => {
+test('a measure that is too short is said on the status line', async () => {
   const { page, errors } = await openApp()
-  await openSample(page, 'Amazing Grace')
-  const place = page.locator('.status .place')
-  await page.keyboard.press('$')
-  assert.equal(await place.textContent(), 'Measure 16 of 16')
   // The first measure of a score of whole ones, made short.
   const short = odeToJoy()
   const [first] = short.parts[0]?.staves[0]?.measures ?? []
   first?.voices[0]?.events.splice(1)
-  await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'Short.gakufu',
     mimeType: 'application/json',
     buffer: Buffer.from(scoreToFile({ ...short, title: 'Short' })),
   })
   await page.getByRole('heading', { name: 'Short', level: 1 }).waitFor()
-  assert.equal(await place.textContent(), 'Measure 1 has 1 beat of 4')
+  assert.equal(
+    await page.locator('.status .place').textContent(),
+    'Measure 1 has 1 beat of 4',
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -523,7 +521,7 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   await page.getByRole('menu').waitFor()
   await page.keyboard.press('Tab')
   await page.getByRole('menu').waitFor({ state: 'detached' })
-  assert.match((await focusedName(page)) ?? '', /^Amazing Grace/)
+  assert.match((await focusedName(page)) ?? '', /^Jingle Bells/)
   assert.deepEqual(errors, [])
 })
 
@@ -2217,7 +2215,7 @@ test('a library that was emptied stays empty, and says how to start', async () =
   await page.getByRole('searchbox').fill('no such score')
   await page.getByText('No score matches.').waitFor()
   await page.getByRole('searchbox').fill('')
-  for (const title of ['Study in A minor', 'Amazing Grace', 'Ode to Joy']) {
+  for (const title of ['Study in A minor', 'Jingle Bells', 'Ode to Joy']) {
     await page.getByRole('button', { name: `More for ${title}` }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByText(`Deleted “${title}”.`).waitFor()

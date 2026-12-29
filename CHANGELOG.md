@@ -150,9 +150,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - With high contrast on Windows, what is pressed, chosen, or focused is shown in the system's own colours.
 - Letters and buttons grow with the text size set in the browser.
 - A look that could not be fetched is said, with the app in the Label look until then, and a look's font chosen in the first seconds of a first visit is kept for use with no network.
-- A new library also has a tune for the recorder, “Amazing Grace”, with its fingerings.
+- A new library also has a tune for the recorder, the chorus of “Jingle Bells”, with its fingerings.
 - Two more looks in Options. Treatise, after a graphic score of the 1960s: black on one white page, a heavy line under the top, two empty staves at the foot, and the colour kept for the cursor, the mode, and a notice. Riso, after a two-colour print: the colour picks a pair of inks, and the page is always light. Each fetches its font when it is first chosen.
-- Options is the app's alone, and shows each choice as a picture of what it gives: the four looks, light or dark, the colours in one row, three papers with a new dimmer grey, and the music at each size. The choice between roomy and compact buttons is gone from it; a device that chose compact buttons keeps them.
+- Options is the app's alone, and shows each choice as a picture of what it gives: the four looks, light or dark, the colours in one row, three papers with a new dimmer grey, and the music at each size.
 - “This score”, in the top bar of an open score, saves a copy, exports MusicXML, MIDI, or a PDF, changes the instrument, and has the switches for what is shown under the staves, which were in Options. A score's menu in the library offers the same things, and Delete.
 - A press on the build, in Options or on the round label, opens what changed, by the kind of thing and the newest first, with the reload when a newer build is ready. The list is fetched when it is first opened, and then opens with no network.
 - Blue, teal, rose, and amber are a little darker on a light page, where a notice in them was too faint to read on some papers.

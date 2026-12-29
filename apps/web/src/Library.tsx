@@ -1,6 +1,6 @@
 import {
-  amazingGrace,
   guitarStudy,
+  jingleBells,
   odeToJoy,
   type ImportReport,
 } from '@gakufu/core'
@@ -93,7 +93,7 @@ export function Library(props: {
         // instrument.
         if (stored.length === 0) {
           await storeScore(odeToJoy())
-          await storeScore(amazingGrace())
+          await storeScore(jingleBells())
           await storeScore(guitarStudy())
         }
         chooseSetting('samples', 'given')
