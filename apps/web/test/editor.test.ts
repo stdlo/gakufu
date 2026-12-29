@@ -5215,6 +5215,12 @@ test('a pickup that a score read from pages starts with wants a look until it is
   assert.deepEqual(lines(withUnsureOfPages(withPickup, layout, [0])), [])
 })
 
+test('a pickup set by hand on a score read from pages is not a thing to check', () => {
+  const read = withUnsureOfPages(tiedToPages(odeToJoy()), { pages: [] })
+  const shortened = rewritten(read, upper(0), oneLess)
+  assert.deepEqual(lines(setPickup(shortened, 0, true)), [])
+})
+
 // A score with the first voice of one staff's measure written anew.
 function rewritten(
   score: Score,
