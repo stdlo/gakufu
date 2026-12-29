@@ -214,6 +214,19 @@ export const SOUNDS = [
 ] as const
 export type Sound = (typeof SOUNDS)[number]
 
+// A sound of a soundfont that the user has in the browser. The score names it
+// and never holds it, so where the soundfont is missing the part is played in
+// its instrument's own sound.
+export type ImportedSound = {
+  // Tells the soundfont from any other: made from what is in it.
+  font: string
+  fontName: string
+  // Which of its presets it is, and what that is called.
+  bank: number
+  program: number
+  name: string
+}
+
 // The MIDI notes of a guitar's open strings in standard tuning, lowest
 // first.
 export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
@@ -227,8 +240,10 @@ export type Part = {
   tuning?: number[]
   capo?: number
   recorder?: { size: 'soprano' | 'alto'; system: 'baroque' | 'german' }
-  // The sound it is played in, when that is not its instrument's own.
+  // The sound it is played in, when that is not its instrument's own: one of
+  // the app's, or one of a soundfont. A part has one of the two at most.
   sound?: Sound
+  importedSound?: ImportedSound
   // What is shown under the first staff, whatever the instrument: guitar
   // tablature, a recorder fingering for each note, and each note's name.
   showTab?: boolean
