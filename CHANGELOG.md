@@ -12,6 +12,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
 - Guitar tablature is shown and hidden by `tab` on the typed line and from “This score”; `Shift+T` no longer does it, so that Shift with a letter always changes the music.
 - The status line says while a score is playing, and `Esc` stops it; a score opened from a link is named as one there until it is kept.
+- A longer length for one note is refused, with the reason, where it would take the place of the note after it, as it is for several notes; it still goes over rests.
+- A key or a press that changes nothing says why: a length the note has already, which no longer leaves a step for Undo, a dot with several notes selected, `Shift` with up or down, and `Enter` where no measure waits for a look.
+- In Notes the bar under the score has the octave buttons, for a mouse.
 - Stack is named on the status line as a part of Notes, `NOTES · STACK`, and ends when Notes is left.
 - With one note of a chord picked, `Shift` with a letter adds that letter nearest the picked note, so a note goes under the top of a chord. A note the chord has already says so.
 - Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed, from `Ctrl+K`, or in Marks on the editing bar, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files, and copied passages, keep the lines.
@@ -225,6 +228,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.
 - While editing, a finger lifted from a note it rested on selects on to it and says how much it took; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
 - On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.

@@ -53,10 +53,8 @@ const HEAD_REACH = 3
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
-// Two taps this near each other, in milliseconds and CSS pixels, are a
-// double tap.
+// Two taps on one note within this many milliseconds are a double tap.
 const DOUBLE_TAP_MS = 350
-const DOUBLE_TAP_REACH = 30
 
 // The event a pointer is on: in Notes mode the nearest one in the voice
 // being written, and otherwise the nearest one in any voice that is
@@ -100,7 +98,10 @@ export function useScorePointer(props: {
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
   const mouseDrag = useRef<MouseDrag>(undefined)
-  const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
+  const lastTap = useRef<{ on: string | undefined; time: number }>({
+    on: undefined,
+    time: -Infinity,
+  })
 
   // A ghost note is for Notes, which a key may leave with the pointer still
   // over the staff.
@@ -292,17 +293,28 @@ export function useScorePointer(props: {
     update((current) => restOn(current, ref))
   }
 
+  // What a tap is on, so that two taps are known to be on one thing: the
+  // note or rest, and which head of a chord. Two quick taps on two heads
+  // of one chord pick one and then the other.
+  function tappedOn(event: React.MouseEvent): string | undefined {
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    if (!hit || !ref) return undefined
+    const head = headAt(linesOf(getEditor(), ref), hit.staffLine)
+    return JSON.stringify([ref, head])
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
     if (!contact.current || contact.current.isSelecting) return
     // The second of two taps is found here and not left to a double click,
     // since a phone's browser may keep double taps for zooming.
-    const { clientX: x, clientY: y, timeStamp: time } = event
+    const { timeStamp: time } = event
+    const on = tappedOn(event)
     const last = lastTap.current
     const isSecond =
-      time - last.time < DOUBLE_TAP_MS &&
-      Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_REACH
-    lastTap.current = { x, y, time }
+      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
+    lastTap.current = { on, time }
     if (isSecond && getEditor().mode.name !== 'notes') pressTwice(event)
     else press(event)
   }

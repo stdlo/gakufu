@@ -135,12 +135,12 @@ export function UnderBar(props: { run: Run }) {
           <>
             <Tool id="up" run={run} icon="up" />
             <Tool id="down" run={run} icon="down" />
-            {mode !== 'notes' && (
-              <>
-                <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-                <Tool id="octaveDown" run={run} icon="down" symbol="8" />
-              </>
-            )}
+            {/* In Notes a finger has the piano's keys for the octave, and
+                its row is full. */}
+            <div className={mode === 'notes' ? 'octaves for-mouse' : 'octaves'}>
+              <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+              <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+            </div>
             <Tool id="delete" run={run} icon="erase" />
           </>
         )}

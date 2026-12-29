@@ -276,6 +276,22 @@ test('a tap selects a note, a double tap its measure, and a finger drawn sideway
   assert.deepEqual(errors, [])
 })
 
+test('two quick taps on two heads of one chord pick one and then the other, and do not take the measure', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  // The first four heads are the right hand's, and then come the chord's.
+  const [lowest, middle] = [await notehead(page, 4), await notehead(page, 5)]
+  await page.touchscreen.tap(lowest.x, lowest.y)
+  await page.touchscreen.tap(middle.x, middle.y)
+  assert.deepEqual(
+    await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
+    ['Normal · One note', 'E3, note 2 of 3 from the lowest'],
+  )
+  assert.equal(await page.locator('.overlay .picked').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
 test('two fingers spread on the music zoom it and select nothing', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

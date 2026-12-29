@@ -524,3 +524,9 @@
   display: flex;
   gap: var(--space-2);
 }
+
+/* Tools that are grouped so that a finger's bar can leave them out stand
+   in their row as the others do. */
+.bar.under .keys > div {
+  display: contents;
+}

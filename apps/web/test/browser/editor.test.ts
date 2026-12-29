@@ -2086,6 +2086,20 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
+test('Enter says so where no measure waits for a look, and in Notes the bar under the score moves a note an octave', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'Enter']) await page.keyboard.press(key)
+  await page
+    .getByText('No measure of this score is waiting for a look.')
+    .waitFor()
+  await page.keyboard.press('n')
+  const under = page.getByRole('toolbar', { name: 'Notes' })
+  await under.getByRole('button', { name: 'Up an octave' }).click()
+  assert.equal((await melodyIn(page, 0))[0], 'E5')
+  assert.deepEqual(errors, [])
+})
+
 test('the status line says that the score is playing, and Escape stops it and goes no further', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -5793,10 +5807,11 @@ test('Shift and a click on the other staff selects to there on the first staff, 
     .waitFor()
   assert.equal(await page.locator('.overlay .selected').count(), 5)
   await page.locator('.status .offer').getByRole('button').click()
-  assert.equal(await page.locator('.status .mode').textContent(), 'Measures')
+  // The two measures on both staves are a selection of Measures.
+  assert.equal(await page.locator('.status .mode').textContent(), 'Select')
   assert.equal(
     await page.locator('.status .mode-detail').textContent(),
-    '1 to 2 of 16 · both staves',
+    'measures 1 to 2 of 16 · both staves',
   )
   assert.deepEqual(errors, [])
 })

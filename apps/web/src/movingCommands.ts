@@ -148,7 +148,7 @@ export const MOVING_COMMANDS: Command[] = [
     chordKeys: 'staff',
     kind: 'moving',
     title:
-      'The next note down of the chord, then the staff below (a key being ' +
+      'The next note down of the chord, then the staff below (being ' +
       'tried, from Options)',
     key: 'Alt+ArrowDown',
     alsoKey: 'J',
@@ -160,7 +160,7 @@ export const MOVING_COMMANDS: Command[] = [
     chordKeys: 'staff',
     kind: 'moving',
     title:
-      'The next note up of the chord, then the staff above (a key being ' +
+      'The next note up of the chord, then the staff above (being ' +
       'tried, from Options)',
     key: 'Alt+ArrowUp',
     alsoKey: 'K',

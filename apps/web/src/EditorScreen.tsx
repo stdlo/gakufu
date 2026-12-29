@@ -81,11 +81,16 @@ function goToProblem(direction: 1 | -1): void {
     direction === 1
       ? (problems.find((problem) => problem > from) ?? problems[0])
       : (problems.findLast((problem) => problem < from) ?? problems.at(-1))
-  if (measure === undefined) return
+  if (measure === undefined) {
+    update((current) => refuse(current, NO_PROBLEMS))
+    return
+  }
   update((current) =>
     select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
   )
 }
+
+const NO_PROBLEMS = 'No measure of this score is waiting for a look.'
 
 const ALWAYS_PIANO =
   'On a touch screen the piano keys are there whenever notes are written.'

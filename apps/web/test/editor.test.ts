@@ -2703,7 +2703,9 @@ const TAKING_KEYS = ['Backspace', 'Ctrl+X', 'Ctrl+V', 'Ctrl+Backspace']
 const CHORD_KEYS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map(
   (step) => `Shift+${step}`,
 )
-const LENGTH_KEYS = ['1', '2', '3', '4', '6', '7', '.']
+// A longer length would take the place of the note after, so only the
+// shorter ones change the selected note.
+const SHORTER_KEYS = ['1', '2', '3', '4']
 // Halving a note leaves a rest after it. Holding a note changes one only
 // where a rest follows it, and these notes have none.
 const HALVING_KEY = 'Shift+X'
@@ -2712,7 +2714,7 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
     ...PITCH_KEYS,
     ...TAKING_KEYS,
     ...CHORD_KEYS,
-    ...LENGTH_KEYS,
+    ...SHORTER_KEYS,
     HALVING_KEY,
   ],
   notes: [
@@ -4181,7 +4183,7 @@ test('with the keys of the staves going through a chord, K and J pick its notes 
   const where = { ...at('normal', 'piano'), chordKeys: 'staff' } as const
   assert.equal(
     commandFor(press('k'), where)?.title,
-    'The next note up of the chord, then the staff above (a key being ' +
+    'The next note up of the chord, then the staff above (being ' +
       'tried, from Options)',
   )
   assert.equal(
@@ -4557,6 +4559,39 @@ test('the Select button holds selecting on and off as V does, and “Normal” e
   const ended = commandById('normal').edit?.(keyed(held, 'l', 'l'), '')
   assert.deepEqual(ended?.mode, { name: 'normal' })
   assert.deepEqual(ended?.selection, single(eventOf(0, 2)))
+})
+
+test('a longer length for one note is refused where it would take the note after it, as for several, and goes over rests', () => {
+  const first = select(editingOde(), eventOf(0, 0))
+  const longer = keyed(first, '6')
+  assert.equal(longer.score, first.score)
+  assert.equal(
+    longer.notice,
+    'That length doesn’t fit in measure 1: a note there would run into ' +
+      'the next note or the barline.',
+  )
+  // Over the rest that deleting the next note leaves, it fits.
+  const cleared = select(remove(select(first, eventOf(0, 1))), eventOf(0, 0))
+  assert.equal(written(keyed(cleared, '6').score, 0)[0], 'E4:half')
+})
+
+test('a length a note has already, a dot on several notes, and Shift with Up say why they change nothing', () => {
+  const first = select(editingOde(), eventOf(0, 0))
+  const same = keyed(first, '5')
+  assert.equal(same.notice, 'It has that length already.')
+  assert.equal(same.past.length, 0)
+  const dotted = keyed(first, 'Shift+ArrowRight', '.')
+  assert.equal(dotted.score, first.score)
+  assert.equal(
+    dotted.notice,
+    'A dot goes on one note at a time, since the selected notes may differ ' +
+      'in length: select one, or give them all a length.',
+  )
+  assert.equal(
+    keyed(first, 'Shift+ArrowUp').notice,
+    'Shift+Up arrow selects nothing, since a selection stays on one staff. ' +
+      'Without Shift it changes the pitch.',
+  )
 })
 
 test('Copy and Cut say what they took and how it is put somewhere, and Paste with nothing copied says why it does nothing', () => {
