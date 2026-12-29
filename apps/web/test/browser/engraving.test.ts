@@ -2402,7 +2402,10 @@ test('an 8va is drawn over a note whose words are set in rows to fit a phone, an
   // Under the line C6 stands where C5 does, and after it where it sounds.
   assert.deepEqual(
     systems.flatMap((system) =>
-      marksIn(system, 'notehead').map((head) => placeOf(system, head)),
+      marksIn(system, 'notehead')
+        // Each has a natural beside it, drawn in the notehead's group.
+        .filter(({ text }) => isHead(text))
+        .map((head) => placeOf(system, head)),
     ),
     [3, -4],
   )
