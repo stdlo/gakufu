@@ -5200,6 +5200,13 @@ test('everything to check is one list in the order of the music, each line sayin
   assert.deepEqual(lines(quarters(8).score), [])
 })
 
+test('a To Coda that leads nowhere is to check where it stands, with no jump in the score', () => {
+  const { score } = quarters(3)
+  assert.deepEqual(lines(setMeasureMeta(score, 1, { toCoda: true })), [
+    'Measure 2: the To Coda has no coda sign after it.',
+  ])
+})
+
 test('each thing to check offers what can be done about it, and last that it is right', () => {
   assert.deepEqual(fixes(everyKind()), [
     ['Fill with rests', 'Make a pickup', 'Right as written'],

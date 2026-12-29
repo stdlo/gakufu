@@ -139,13 +139,18 @@ export function isInRange(score: Score, measures: MeasureRef[]): boolean {
   })
 }
 
-// Where a score's jump is and why it cannot be followed, when that is so.
+// Where a score's jump is and why it cannot be followed, when that is so. A
+// To Coda, a sign, or a Fine can be what is wrong with no jump in the score.
 function brokenJump(
   score: Score,
 ): { measure: number; why: string } | undefined {
   const why = jumpProblem(score.measures)
-  const measure = score.measures.findIndex((meta) => meta.jump !== undefined)
-  return why && measure !== -1 ? { measure, why } : undefined
+  if (!why) return undefined
+  const jump = score.measures.findIndex((meta) => meta.jump !== undefined)
+  const sign = score.measures.findIndex(
+    ({ toCoda, segno, coda, fine }) => toCoda ?? segno ?? coda ?? fine,
+  )
+  return { measure: jump === -1 ? sign : jump, why }
 }
 
 // Everything the notes of a staff's measure give to check, passed or not.
