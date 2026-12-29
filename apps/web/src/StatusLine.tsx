@@ -1,5 +1,5 @@
 import { measureNumbers } from '@gakufu/core'
-import { Fragment, useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { HelpOpener } from './Help.tsx'
@@ -8,6 +8,7 @@ import { commandById, whereOf, type Where } from './lookup.ts'
 import { pressedBy, type By, type Told } from './pointer.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
+import { useWholeRow } from './wholeRow.ts'
 import { openText } from './verseText.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
@@ -24,7 +25,13 @@ function useStatus<Key extends keyof Status>(key: Key, by: By): Status[Key] {
   return useEditor((editor) => statusOf(editor, by)[key])
 }
 
-// The line at the bottom: the mode, what its keys do, where the selection
+// The key hints from the last to the first, which is the most useful.
+function lastHints(line: HTMLElement): Element[] {
+  return [...line.querySelectorAll('.hint')].toReversed()
+}
+
+// The line at the bottom: the mode, as many of the hints of what its keys do
+// as there is room for, where the selection
 // is, and anything that needs saying. The mode's word stands in a block of
 // the mode's colour and is no key hint, so hiding the hints leaves it.
 export function StatusLine(props: {
@@ -88,8 +95,10 @@ export function StatusLine(props: {
   // What is to check where the selection is, in the words of its line in
   // the list.
   const toCheck = useEditor((editor) => currentCheck(editor)?.says)
+  const line = useRef<HTMLElement>(null)
+  useWholeRow(line, lastHints)
   return (
-    <footer className="status">
+    <footer className="status" ref={line}>
       <strong className={isSelecting ? 'mode selecting' : 'mode'}>
         {word}
         {props.linked && ' · From a link'}
@@ -99,10 +108,10 @@ export function StatusLine(props: {
       {hints && !said && (
         <span className="hints">
           {hints.map(({ keys, does }, index) => (
-            <Fragment key={does}>
+            <span key={does} className="hint">
               {index > 0 && ' · '}
               <kbd>{keys}</kbd> {does}
-            </Fragment>
+            </span>
           ))}
         </span>
       )}

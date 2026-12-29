@@ -187,7 +187,7 @@ export function EditorScreen(props: {
     setSidePanel((shown) => (shown === panel ? undefined : panel))
   const leftToCheck = useEditor((editor) => toCheck(editor.score).length)
   // The import report is a way in to the list until the list is open.
-  const wayInToChecks = sidePanel === 'checks' ? 0 : leftToCheck
+  const isWayIn = sidePanel !== 'checks' && leftToCheck > 0
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -374,11 +374,11 @@ export function EditorScreen(props: {
           onClose={() => setSharedAs(undefined)}
         />
       )}
-      {props.report && (props.report.items.length > 0 || wayInToChecks > 0) && (
+      {props.report && (props.report.items.length > 0 || isWayIn) && (
         <ImportedChanges
           items={props.report.items}
           numbers={numbers}
-          toCheck={wayInToChecks}
+          isWayIn={isWayIn}
           onOpen={() => setSidePanel('checks')}
           onClose={props.onReportClosed}
         />

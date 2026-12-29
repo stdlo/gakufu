@@ -1,11 +1,13 @@
 import { eventAt, type DurationBase } from '@gakufu/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from './icons.tsx'
 import { setSpeed } from './playback.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
+import { toCheck } from './toCheck.ts'
+import { useWholeRow } from './wholeRow.ts'
 import { closingFirst, MenuOpener } from './CommandMenu.tsx'
 import { HelpOpener } from './Help.tsx'
 import { ToCheckCount } from './ToCheck.tsx'
@@ -36,6 +38,27 @@ const CRESCENDO = '\uE53E'
 const DIMINUENDO = '\uE53F'
 const PEDAL = '\uE650'
 
+// What the top bar has words on, the least needed first: the count is told by
+// its number, the slider by its percentage, and Help and the command list by
+// signs that every app has. What is done to the score keeps its words longest.
+const WORDED = [
+  '.to-check',
+  '.speed',
+  '.help-opener',
+  '.commands',
+  '.for-mouse',
+  '.app-options',
+  '.fingering',
+  '.this-score',
+  '.segmented',
+]
+
+function leastNeededWords(bar: HTMLElement): Element[] {
+  return WORDED.map((selector) => bar.querySelector(selector)).filter(
+    (element) => element !== null,
+  )
+}
+
 // The bar every score has: where you are, viewing or editing, playing,
 // and the way to everything else. A phone's has no room for Options and
 // Help, which open from the foot of “This score” and from its status line.
@@ -56,6 +79,9 @@ export function TopBar(props: {
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
+  const left = useEditor((editor) => toCheck(editor.score).length)
+  const bar = useRef<HTMLElement>(null)
+  useWholeRow(bar, leastNeededWords)
   const speedName = `Speed, ${percent(speed)}`
   const changeSpeed = (chosen: number) => {
     setSpeedShown(chosen)
@@ -63,7 +89,7 @@ export function TopBar(props: {
   }
   return (
     <>
-      <header className="bar top">
+      <header className="bar top" ref={bar}>
         <a
           className="tool"
           href="#/"
@@ -132,7 +158,7 @@ export function TopBar(props: {
         </div>
         <Opener
           popover="this-score"
-          className="tool"
+          className="tool this-score"
           title="This score"
           onPointerDown={keepFocus}
         >
@@ -148,13 +174,15 @@ export function TopBar(props: {
           <Icon name="sliders" />
           <span>Options</span>
         </Opener>
-        <Tool
-          id="palette"
-          run={run}
-          icon="search"
-          text="Commands"
-          opened={props.listing}
-        />
+        <div className="commands">
+          <Tool
+            id="palette"
+            run={run}
+            icon="search"
+            text="Commands"
+            opened={props.listing}
+          />
+        </div>
         <div className="for-mouse">
           <Tool
             id="piano"
@@ -166,7 +194,7 @@ export function TopBar(props: {
           />
         </div>
         <HelpOpener />
-        <ToCheckCount run={run} pressed={props.checks} />
+        <ToCheckCount run={run} count={left} pressed={props.checks} />
       </header>
       <Popover id="speed" title={speedName}>
         <SpeedSlider speed={speed} onSpeed={changeSpeed} />

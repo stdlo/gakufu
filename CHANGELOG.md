@@ -141,6 +141,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - Everything that may be wrong in a score is in one list, "To check", opened by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
 - Each mark on the page for something to check is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
+- Verses past the 20th and syllables over 1,000 letters are left out of an import, which says so, where the copy saved of such a score could not be opened.
 - What an import left out or changed is kept with the score, and is read again under the list of what to check.
 - Notes a recorder or a guitar cannot play, and a jump that cannot be followed, are listed to check with the rest.
 - `F8` and `Shift+F8` are "Next to check" and "Previous to check", `Enter` passes the one the selection is in as right, and `!` shows or hides the list.
@@ -197,7 +198,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- The top bar has every control in sight on a window or a tablet of any width: it keeps to icons where its words do not fit.
+- The top bar has every control in sight on a window or a tablet of any width: where its words do not all fit, those needed least give way to their icons.
+- The status line’s key hints are whole, as many as there is room for, where the last was cut off.
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.

@@ -52,7 +52,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Tools in the bars
 
 - A tool of the top bar has one place, whatever the length of the score's title.
-- The top bar is one row with every control in sight at every width from 320 pixels up, with something to check too: up to 1,270 pixels its tools keep to their icons, and up to 660 the title is left to the page and the speed's slider opens from its button. On a phone it is the same while viewing and editing. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
+- The top bar is one row with every control in sight at every width from 320 pixels up, with something to check too. Over 800 pixels it has the words there is room for, by measuring, and drops the rest to icons in one order, the least needed first: the count's, Speed, Help, Commands, Piano, Options, Fingering, “This score”, and last View and Edit. Up to 800 its tools are icons, and up to 660 the title is left to the page and the speed's slider opens from its button. On a phone it is the same while viewing and editing. Under 382 pixels View and Edit show only the one that is not on, whose name says both.
 
 - A tool of the editing bar has one place in every mode. One that the mode does not offer is dimmed where it stands.
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.
@@ -95,7 +95,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 The interface shows a thing and lets it be done. It does not explain itself: the explanation is in Help.
 
 - A label is one to three words, 28 characters at most: the words on a control, a command's title, a heading, a field's name. A tooltip and an accessible name are the label and its key, and nothing more: “This score”, “Copy (Ctrl+C)”. A name that a screen reader needs more of, as a diagram's is, is still a name and never a sentence.
-- The status line says a state in a few words, as `SELECT · 4 notes` does, and what its keys do as keys.
+- The status line says a state in a few words, as `SELECT · 4 notes` does, and what its keys do as keys: as many hints as there is room for, the most useful first, and never a part of one.
 - A notice or a refusal says what stopped it and the way on, in about eight words, 64 characters at most: “Viewing. E to edit.”
 - A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
 - A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.

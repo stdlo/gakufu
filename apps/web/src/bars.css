@@ -100,10 +100,30 @@
 }
 
 /* The title has the same room however long it is, so the controls after it
-   keep their place, and it gives way before they do. */
+   keep their place. It gives way before they do, down to its first word. */
 .bar > .score-name {
   flex: 0 1 34ch;
-  min-width: 0;
+  min-width: 8ch;
+}
+
+/* What the top bar has no room for the words of, which stay for a screen
+   reader: `Bars.tsx` says in what order. */
+.bar.top [data-short] .icon + span,
+.bar.top > .to-check[data-short] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bar.top > .speed[data-short] > span {
+  display: none;
+}
+
+.bar.top > .speed[data-short] input {
+  width: 64px;
 }
 
 .score-name :is(h1, span) {
@@ -412,10 +432,12 @@
 }
 
 .status .hints {
-  flex: 0 1000 auto;
+  flex: none;
   font-size: var(--text-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.status .hint[data-short] {
+  display: none;
 }
 
 /* What the last key or press was told, in ink so that it is read, with

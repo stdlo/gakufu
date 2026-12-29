@@ -2700,18 +2700,120 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ['Chords', 0, 0],
   ])
   await page.keyboard.press('Escape')
-  const lastSeen = await page.locator('.status .hints').evaluate((hints) => {
-    const last = [...hints.childNodes].find(
-      (node) => node.textContent === 'a typed line',
-    )
-    if (!last) throw new Error('The hints have no typed line')
-    const range = document.createRange()
-    range.setStartBefore(hints)
-    range.setEndAfter(last)
-    const { right } = hints.getBoundingClientRect()
-    return range.getBoundingClientRect().right <= right
+  assert.equal(
+    await page
+      .locator('.status .hint', { hasText: 'a typed line' })
+      .isVisible(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
+// Settles once the bars are fitted to a new width, which is in the frame after
+// the one in which it is seen.
+function fitted(page: Page): Promise<void> {
+  return page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise(requestAnimationFrame)
+    }
   })
-  assert.equal(lastSeen, true)
+}
+
+test('the status line shows the first key hints of the mode whole, as many as there is room for, at any width', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const counts: number[] = []
+  for (const width of [820, 900, 1024, 1280, 1900, 900]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fitted(page)
+    const { shown, isWhole } = await page
+      .locator('.status')
+      .evaluate((line) => ({
+        shown: [...line.querySelectorAll('.hint')].map((hint) =>
+          hint.checkVisibility(),
+        ),
+        isWhole: line.scrollWidth <= line.clientWidth,
+      }))
+    assert.equal(isWhole, true, `at ${width}`)
+    const count = shown.filter(Boolean).length
+    assert.deepEqual(shown.slice(0, count), Array(count).fill(true))
+    counts.push(count)
+  }
+  const [narrowest = 0, narrow = 0, wider = 0, , widest = 0, back] = counts
+  assert.ok(narrowest > 0 && narrowest <= narrow, String(counts))
+  assert.ok(narrow < wider && wider < widest, String(counts))
+  assert.equal(back, narrow)
+  assert.deepEqual(errors, [])
+})
+
+// The words that are seen on the top bar, from left to right.
+function topWords(page: Page): Promise<string[]> {
+  return page
+    .locator('.bar.top :is(.icon + span, .speed > span, .to-check > span)')
+    .evaluateAll((words) =>
+      words
+        .filter((word) => word.getBoundingClientRect().width > 1)
+        .map((word) => word.firstChild?.textContent ?? ''),
+    )
+}
+
+// The words the top bar can do without, the least needed first.
+const LEAST_NEEDED = [
+  ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
+  ...['Fingering', 'This score', 'View', 'Edit'],
+]
+
+test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
+  const { page, errors } = await openApp()
+  const bar = page.locator('.bar.top')
+  for (const hasChecks of [false, true]) {
+    if (hasChecks) {
+      await page.getByRole('link', { name: 'Back to the library' }).click()
+      await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+      await bar.getByRole('button', { name: '4 to check' }).waitFor()
+    } else await openSample(page, 'Ode to Joy')
+    const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1)
+    const counts: number[] = []
+    for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      await fitted(page)
+      const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
+      const isWhole = await bar.evaluate(
+        (row) => row.scrollWidth <= row.clientWidth,
+      )
+      assert.equal(isWhole, true, where)
+      const words = await topWords(page)
+      assert.deepEqual(
+        words.toSorted(),
+        all.slice(all.length - words.length).toSorted(),
+        where,
+      )
+      counts.push(words.length)
+      // The last word to go would not have fitted.
+      const lastGone = all.at(-words.length - 1)
+      if (words.length < all.length && lastGone) {
+        const fits = await bar
+          .locator('[data-short]', { hasText: lastGone.trim() })
+          .evaluate((one) => {
+            const row = one.closest('.bar')
+            one.removeAttribute('data-short')
+            const isWithin = row && row.scrollWidth <= row.clientWidth
+            one.setAttribute('data-short', '')
+            return isWithin
+          })
+        assert.equal(fits, false, where)
+      }
+      // Every control has its name, seen or not.
+      for (const name of ['Fingering', 'Options', 'Commands', 'Help']) {
+        await bar.getByRole('button', { name, exact: true }).waitFor()
+      }
+    }
+    assert.deepEqual(
+      counts,
+      counts.toSorted((a, b) => a - b),
+    )
+    assert.equal(counts.at(-1), all.length)
+  }
   assert.deepEqual(errors, [])
 })
 
@@ -6872,7 +6974,9 @@ test('the import report is a way in to the list, and a press on a line goes to i
   await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByRole('button', { name: '4 to check' }).click()
+  // The count is said once, in the top bar.
+  assert.equal(await page.getByText('4 to check').count(), 1)
+  await report.getByRole('button', { name: 'Show what to check' }).click()
   const list = page.getByLabel('To check')
   await list.getByRole('button', { name: /Measure 4: 5 beats where/ }).click()
   assert.equal(

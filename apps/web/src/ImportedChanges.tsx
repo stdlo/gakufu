@@ -11,9 +11,9 @@ export function ImportedChanges(props: {
   items: Item[]
   // Each measure's number as it is printed.
   numbers: number[]
-  // How many things are left to check in the score, for as long as the bar
-  // is a way in to them.
-  toCheck: number
+  // Whether something is left to check and its list is not open, so that the
+  // bar shows the way to it. How much is left, the top bar says.
+  isWayIn: boolean
   onOpen: () => void
   onClose: () => void
 }) {
@@ -22,7 +22,7 @@ export function ImportedChanges(props: {
   return (
     <aside className="report offers" aria-label="Import report">
       <div>
-        {props.toCheck > 0 && <p>Some of what was imported may be wrong.</p>}
+        {props.isWayIn && <p>Some of what was imported may be wrong.</p>}
         {guesses.map(({ what }) => (
           <p key={what}>{what}.</p>
         ))}
@@ -38,8 +38,10 @@ export function ImportedChanges(props: {
       </div>
       <HelpAt topic="checking" />
       <div className="choices">
-        {props.toCheck > 0 && (
-          <button onClick={props.onOpen}>{props.toCheck} to check</button>
+        {props.isWayIn && (
+          <button aria-label="Show what to check" onClick={props.onOpen}>
+            Show
+          </button>
         )}
         <button onClick={props.onClose}>Close</button>
       </div>

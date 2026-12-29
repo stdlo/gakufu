@@ -1197,9 +1197,13 @@ test('with something to check the top bar holds every control, and no tag covers
     const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
     for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
       await page.setViewportSize({ width, height: 800 })
-      const isWhole = await page
-        .locator('.bar.top')
-        .evaluate((bar) => bar.scrollWidth <= bar.clientWidth)
+      // The bar is fitted in the frame after its new width is seen.
+      const isWhole = await page.locator('.bar.top').evaluate(async (bar) => {
+        for (let frame = 0; frame < 3; frame += 1) {
+          await new Promise(requestAnimationFrame)
+        }
+        return bar.scrollWidth <= bar.clientWidth
+      })
       if (!isWhole) overflowing.push(width)
     }
     assert.deepEqual(overflowing, [], isTouch ? 'a finger' : 'a mouse')

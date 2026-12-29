@@ -18,8 +18,12 @@ import { hint, keepFocus, type Run } from './Tool.tsx'
 
 // The way in to what is left to check, which says how many there are and is
 // gone when there are none.
-export function ToCheckCount(props: { run: Run; pressed: boolean }) {
-  const count = useEditor((editor) => toCheck(editor.score).length)
+export function ToCheckCount(props: {
+  run: Run
+  count: number
+  pressed: boolean
+}) {
+  const { count } = props
   if (count === 0) return null
   const command = commandById('toCheck')
   return (
