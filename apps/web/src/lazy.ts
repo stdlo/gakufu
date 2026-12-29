@@ -116,3 +116,13 @@ export async function loadHelpEntries(): Promise<
   )
   return HelpEntries
 }
+
+// The place's panel, with what keeps scores at one. Most visits have no
+// place.
+export async function loadPlacePanel(): Promise<ComponentType> {
+  const { PlacePanel } = await fetched(
+    () => import('./place/PlacePanel.tsx'),
+    'It didn’t load. Check the network.',
+  )
+  return PlacePanel
+}

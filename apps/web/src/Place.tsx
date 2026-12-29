@@ -5,6 +5,7 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, loadEntry, onLibraryChange } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
+import { loadPlacePanel } from './lazy.ts'
 import { onSynced, standingWords, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isInStep } from './stored.ts'
@@ -34,9 +35,10 @@ function Panel() {
   const [Fetched, setFetched] = useState<ComponentType>()
   const [problem, setProblem] = useState<string>()
   useEffect(() => {
-    import('./place/PlacePanel.tsx').then(
-      ({ PlacePanel }) => setFetched(() => PlacePanel),
-      () => setProblem('It didn’t load. Check the network.'),
+    loadPlacePanel().then(
+      (PlacePanel) => setFetched(() => PlacePanel),
+      (error: unknown) =>
+        setProblem(error instanceof Error ? error.message : String(error)),
     )
   }, [])
   if (Fetched) return <Fetched />

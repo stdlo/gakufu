@@ -1124,6 +1124,13 @@ test('a part of the app that the server has no longer, a newer build being there
     await help.getByRole('alert').textContent(),
     'Reload for the new build.',
   )
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'Place', exact: true }).click()
+  assert.equal(
+    await page.locator('#place').getByRole('alert').textContent(),
+    'Reload for the new build.',
+  )
   await page.context().close()
 })
 
