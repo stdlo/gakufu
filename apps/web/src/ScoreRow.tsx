@@ -1,5 +1,5 @@
 import { setInstrument, type Instrument, type Score } from '@gakufu/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   changeScore,
   deleteScore,
@@ -20,6 +20,9 @@ import { SharedNote } from './SharedNote.tsx'
 import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 
 const GONE = 'It is no longer in the library.'
+const UNREAD =
+  'The browser could not read it from its storage. Reload the page, then ' +
+  'try again.'
 
 function withInstrument(score: Score, instrument: Instrument): Score {
   const changed = setInstrument(score, 0, instrument)
@@ -40,12 +43,12 @@ export function ScoreRow(props: {
 }) {
   const { listed, onChanged, onRead, onDeleted } = props
   const { id, title, instruments } = listed
-  // The score as it was stored when the menu was last opened. The library
-  // lists the scores without reading them, and another tab may have changed
-  // this one since. It is read as the menu opens and not at a choice from
-  // it, since a phone may refuse a file that is not saved, and a link that
-  // is not shared, within the tap that asks for it.
-  const [score, setScore] = useState<Score>()
+  // The read of the score that began when the menu last opened. The
+  // library lists the scores without reading them, and another tab may have
+  // changed this one since. It begins as the menu opens and not at a choice
+  // from it, since a phone may refuse a file that is not saved, and a link
+  // that is not shared, within the tap that asks for it.
+  const reading = useRef<Promise<Stored | undefined>>(undefined)
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
   // What came of the last “Share a link” and the score it was for, until
   // something else is done.
@@ -97,18 +100,19 @@ export function ScoreRow(props: {
   }
 
   async function readAgain() {
-    const stored = await loadScore(id)
-    setScore(stored?.score)
-    await onRead(stored)
+    reading.current = loadScore(id)
+    await onRead(await reading.current)
   }
 
-  // Does something with the score: at once when the menu's read of it is
-  // done, and else after reading it here.
+  // Does something with the score as the menu's read finds it: at once when
+  // that is done, and else when it is.
   function withScore(work: (score: Score) => void | Promise<void>) {
     return run(async () => {
-      const from = score ?? (await loadScore(id))?.score
-      if (!from) throw new Error(GONE)
-      await work(from)
+      const stored = await (reading.current ?? loadScore(id)).catch(() => {
+        throw new Error(UNREAD)
+      })
+      if (!stored) throw new Error(GONE)
+      await work(stored.score)
     })
   }
 
@@ -165,7 +169,7 @@ export function ScoreRow(props: {
         label={`More for ${title}`}
         items={items}
         // When the score can't be read, the menu is for it as the row lists
-        // it, and a choice that needs it reads it again.
+        // it, and a choice that needs it says that it could not be read.
         onOpen={() => {
           prepareToShare()
           void readAgain().catch(() => undefined)

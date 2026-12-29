@@ -3049,6 +3049,46 @@ test("a score's menu is for the score as another tab left it", async () => {
   assert.deepEqual(errors, [])
 })
 
+// A browser whose storage fails to read a score from `failReads()` on.
+function storageThatFails(): void {
+  const transaction = IDBDatabase.prototype.transaction
+  let isFailing = false
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (isFailing && names === 'scores') {
+      throw new DOMException('No store', 'UnknownError')
+    }
+    return transaction.call(this, names, ...rest)
+  }
+  Object.assign(window, {
+    failReads: () => {
+      isFailing = true
+    },
+  })
+}
+
+test('an export from a menu whose score could not be read says so, and hands over no older copy', async () => {
+  const { page, errors } = await openApp(storageThatFails)
+  const row = page.getByRole('listitem').filter({ hasText: 'Study in A minor' })
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Change to piano' }).click()
+  await page.getByText('piano · 8 measures').waitFor()
+  await page.evaluate(() => {
+    const { failReads } = window as { failReads?: () => void }
+    failReads?.()
+  })
+  const downloads: Download[] = []
+  page.on('download', (download) => downloads.push(download))
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+  assert.equal(
+    await row.getByRole('alert').innerText(),
+    'The browser could not read it from its storage. Reload the page, then ' +
+      'try again.',
+  )
+  assert.equal(downloads.length, 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a score another tab deleted goes to the deleted ones when its menu is opened', async () => {
   const { page, errors } = await openApp()
   const other = await page.context().newPage()
