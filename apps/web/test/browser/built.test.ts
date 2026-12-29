@@ -11,7 +11,12 @@ import { fileURLToPath } from 'node:url'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { strFromU8, unzipSync } from 'fflate'
-import { launch } from '@gakufu/test-browser'
+import {
+  chromiumOnly,
+  launch,
+  microphoneAllowed,
+  skippedIn,
+} from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { build, type Plugin } from 'vite'
 import { savedScore } from './savedScore.ts'
@@ -129,7 +134,10 @@ after(async () => {
 
 // A page of the built app that its service worker controls.
 async function openControlled(): Promise<Page> {
-  const context = await browser.newContext({ acceptDownloads: true })
+  const context = await browser.newContext({
+    acceptDownloads: true,
+    ...microphoneAllowed,
+  })
   const page = await context.newPage()
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
@@ -230,41 +238,56 @@ test('what hears chords is fetched when a recorded take is first started, and fr
   await page.context().close()
 })
 
-test('a recorded take first started with no network says so, and starts once there is one', async () => {
-  const page = await openControlled()
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await openRecordedTake(page)
-  await page.context().setOffline(true)
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page
-    .getByText('Check the network, or reload the page, then press Start again.')
-    .waitFor()
-  await page.context().setOffline(false)
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
-  await page.context().close()
-})
+test(
+  'a recorded take first started with no network says so, and starts once there is one',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await openRecordedTake(page)
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page
+      .getByText(
+        'Check the network, or reload the page, then press Start again.',
+      )
+      .waitFor()
+    await page.context().setOffline(false)
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Recording. Press Stop').waitFor()
+    await page.context().close()
+  },
+)
 
-test('a recorded take starts in a browser with no room to keep what hears it', async () => {
-  const page = await openControlled()
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await openRecordedTake(page)
-  const browserSide = await page.context().newCDPSession(page)
-  await browserSide.send('Storage.overrideQuotaForOrigin', {
-    origin: new URL(address).origin,
-    quotaSize: 1,
-  })
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Press Stop').waitFor()
-  assert.deepEqual(
-    await page.evaluate(async () => {
-      const kept = await caches.open('gakufu-kept')
-      return (await kept.keys()).length
-    }),
-    0,
-  )
-  await page.context().close()
-})
+test(
+  'a recorded take starts in a browser with no room to keep what hears it',
+  chromiumOnly(
+    'Only Chromium lets a test take away the room a site has to keep things',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    await openRecordedTake(page)
+    const browserSide = await page.context().newCDPSession(page)
+    await browserSide.send('Storage.overrideQuotaForOrigin', {
+      origin: new URL(address).origin,
+      quotaSize: 1,
+    })
+    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Recording. Press Stop').waitFor()
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const kept = await caches.open('gakufu-kept')
+        return (await kept.keys()).length
+      }),
+      0,
+    )
+    await page.context().close()
+  },
+)
 
 const MINUET = fileURLToPath(
   new URL(

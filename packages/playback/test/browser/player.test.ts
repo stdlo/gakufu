@@ -50,9 +50,17 @@ async function openPage(): Promise<{ page: Page; errors: string[] }> {
 
 const observe = (page: Page) => page.evaluate(() => window.playback.observe())
 
+// Presses Play and waits for the sound to be on. The audio clock stands
+// still until the computer's sound output has started, which can take
+// Firefox more than half a second.
+async function play(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Play' }).click()
+  await page.waitForFunction(() => window.playback.observe().contextTime > 0)
+}
+
 test('two seconds of Ode to Joy reach the speakers', async (t) => {
   const { page, errors } = await openPage()
-  await page.getByRole('button', { name: 'Play' }).click()
+  await play(page)
   await wait(2000)
   const seen = await observe(page)
   t.diagnostic(JSON.stringify(seen))
@@ -86,7 +94,7 @@ test('pausing holds the position in silence and playing goes on', async () => {
 
 test('a new tempo scale changes the speed from where it is', async () => {
   const { page } = await openPage()
-  await page.getByRole('button', { name: 'Play' }).click()
+  await play(page)
   await wait(500)
   const atChange = await page.evaluate(() => {
     const { player, observe: look } = window.playback

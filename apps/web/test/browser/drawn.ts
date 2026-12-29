@@ -295,6 +295,10 @@ export type Mark = {
   dashes: string
   // The box around all of it as it is drawn.
   box: { left: number; top: number; right: number; bottom: number }
+  // Where the last letter of a text ends on its line. The box of slanted
+  // letters does not say: Firefox makes it as wide as their ink, which
+  // leans past the end.
+  textEnd: number
 }
 
 // Runs in the page, so it can use nothing from outside itself.
@@ -336,6 +340,10 @@ export function readMarks(svg: Element): Mark[] {
           right: drawn.x + drawn.width,
           bottom: drawn.y + drawn.height,
         },
+        textEnd:
+          element instanceof SVGTextElement
+            ? number('x') + element.getComputedTextLength()
+            : NaN,
       }
     })
 }

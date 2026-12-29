@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
-import { launch } from '@gakufu/test-browser'
+import { chromiumOnly, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { savedScore } from './savedScore.ts'
@@ -223,57 +223,65 @@ test('with Stack on in a written score, a key and a tap on the staff add to a no
   assert.deepEqual(errors, [])
 })
 
-test('while writing, a tap on the staff writes a note there and a scroll writes nothing', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Notes')
-  const [first, third] = [await notehead(page, 0), await notehead(page, 2)]
-  // From another note's line, so that writing where the finger comes down
-  // would show.
-  const from = { x: third.x, y: first.y }
-  await swipe(page, { from, to: { x: from.x, y: from.y - 150 } })
-  assert.notEqual(
-    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTop),
-    0,
-  )
-  assert.deepEqual(await stored(page, 'Ode to Joy'), [
-    'E4 quarter',
-    'E4 quarter',
-    'F4 quarter',
-    'G4 quarter',
-  ])
+test(
+  'while writing, a tap on the staff writes a note there and a scroll writes nothing',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Notes')
+    const [first, third] = [await notehead(page, 0), await notehead(page, 2)]
+    // From another note's line, so that writing where the finger comes down
+    // would show.
+    const from = { x: third.x, y: first.y }
+    await swipe(page, { from, to: { x: from.x, y: from.y - 150 } })
+    assert.notEqual(
+      await page.locator('.sheet').evaluate((sheet) => sheet.scrollTop),
+      0,
+    )
+    assert.deepEqual(await stored(page, 'Ode to Joy'), [
+      'E4 quarter',
+      'E4 quarter',
+      'F4 quarter',
+      'G4 quarter',
+    ])
 
-  // On the first note's line, where the third note is.
-  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
-  await page.touchscreen.tap(third.x, first.y)
-  assert.deepEqual(await stored(page, 'Ode to Joy'), [
-    'E4 quarter',
-    'E4 quarter',
-    'E4 quarter',
-    'G4 quarter',
-  ])
-  assert.deepEqual(errors, [])
-})
+    // On the first note's line, where the third note is.
+    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+    await page.touchscreen.tap(third.x, first.y)
+    assert.deepEqual(await stored(page, 'Ode to Joy'), [
+      'E4 quarter',
+      'E4 quarter',
+      'E4 quarter',
+      'G4 quarter',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
 
-test('a tap selects a note, a double tap its measure, and a finger drawn sideways a run', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  const second = await notehead(page, 1)
-  const fourth = await notehead(page, 3)
-  // A score opens with its first note selected.
-  const opened = await selectionPlaces(page)
-  await page.touchscreen.tap(fourth.x, fourth.y)
-  assert.equal(await selectedCount(page), 1)
-  assert.notDeepEqual(await selectionPlaces(page), opened)
-  // Nothing is asked of the page between the two, which have to be close
-  // together in time.
-  await page.touchscreen.tap(second.x, second.y)
-  await page.touchscreen.tap(second.x, second.y)
-  assert.equal(await selectedCount(page), 4)
-  await swipe(page, { from: second, to: fourth })
-  assert.equal(await selectedCount(page), 3)
-  assert.deepEqual(errors, [])
-})
+test(
+  'a tap selects a note, a double tap its measure, and a finger drawn sideways a run',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    const second = await notehead(page, 1)
+    const fourth = await notehead(page, 3)
+    // A score opens with its first note selected.
+    const opened = await selectionPlaces(page)
+    await page.touchscreen.tap(fourth.x, fourth.y)
+    assert.equal(await selectedCount(page), 1)
+    assert.notDeepEqual(await selectionPlaces(page), opened)
+    // Nothing is asked of the page between the two, which have to be close
+    // together in time.
+    await page.touchscreen.tap(second.x, second.y)
+    await page.touchscreen.tap(second.x, second.y)
+    assert.equal(await selectedCount(page), 4)
+    await swipe(page, { from: second, to: fourth })
+    assert.equal(await selectedCount(page), 3)
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('two quick taps on two heads of one chord pick one and then the other, and do not take the measure', async () => {
   const { page, errors } = await openApp()
@@ -291,24 +299,28 @@ test('two quick taps on two heads of one chord pick one and then the other, and 
   assert.deepEqual(errors, [])
 })
 
-test('two fingers spread on the music zoom it and select nothing', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  const third = await notehead(page, 2)
-  const opened = await selectionPlaces(page)
-  await swipe(
-    page,
-    { from: third, to: { x: third.x - 80, y: third.y } },
-    {
-      from: { x: third.x + 40, y: third.y },
-      to: { x: third.x + 120, y: third.y },
-    },
-  )
-  const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1)
-  assert.ok(scale > 1.5, `zoomed ${scale} times`)
-  assert.deepEqual(await selectionPlaces(page), opened)
-  assert.deepEqual(errors, [])
-})
+test(
+  'two fingers spread on the music zoom it and select nothing',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    const third = await notehead(page, 2)
+    const opened = await selectionPlaces(page)
+    await swipe(
+      page,
+      { from: third, to: { x: third.x - 80, y: third.y } },
+      {
+        from: { x: third.x + 40, y: third.y },
+        to: { x: third.x + 120, y: third.y },
+      },
+    )
+    const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1)
+    assert.ok(scale > 1.5, `zoomed ${scale} times`)
+    assert.deepEqual(await selectionPlaces(page), opened)
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('a pen that scrolls the music selects nothing, and one that taps selects', async () => {
   const { page, errors } = await openApp()
@@ -1148,39 +1160,45 @@ test('words are typed under the last note of a line without the page sliding', a
   assert.deepEqual(errors, [])
 })
 
-test('lyrics move from note to note with a keyboard that names no key', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Lyrics')
-  // An Android keyboard puts text in without saying which key was pressed:
-  // a letter or a sign at a time, or the word being made with what ends it.
-  await page.keyboard.insertText('Joy')
-  await page.keyboard.insertText('-')
-  await page.keyboard.insertText('ful')
-  await page.keyboard.insertText(' ')
-  const session = await page.context().newCDPSession(page)
-  for (const text of ['jo', 'joy', 'joy ']) {
-    await session.send('Input.imeSetComposition', {
-      text,
-      selectionStart: text.length,
-      selectionEnd: text.length,
-    })
-  }
-  await page.keyboard.insertText('ful')
-  await page.keyboard.press('Enter')
-  const score = await savedScore(page, 'Ode to Joy')
-  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
-  assert.deepEqual(
-    events?.map(({ lyrics }) => lyrics),
-    [
-      [{ verse: 1, text: 'Joy', hyphenAfter: true }],
-      [{ verse: 1, text: 'ful' }],
-      [{ verse: 1, text: 'joy' }],
-      [{ verse: 1, text: 'ful' }],
-    ],
-  )
-  assert.deepEqual(errors, [])
-})
+test(
+  'lyrics move from note to note with a keyboard that names no key',
+  chromiumOnly(
+    'Only Chromium lets a test type as a keyboard that composes a word',
+  ),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Lyrics')
+    // An Android keyboard puts text in without saying which key was pressed:
+    // a letter or a sign at a time, or the word being made with what ends it.
+    await page.keyboard.insertText('Joy')
+    await page.keyboard.insertText('-')
+    await page.keyboard.insertText('ful')
+    await page.keyboard.insertText(' ')
+    const session = await page.context().newCDPSession(page)
+    for (const text of ['jo', 'joy', 'joy ']) {
+      await session.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      })
+    }
+    await page.keyboard.insertText('ful')
+    await page.keyboard.press('Enter')
+    const score = await savedScore(page, 'Ode to Joy')
+    const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+    assert.deepEqual(
+      events?.map(({ lyrics }) => lyrics),
+      [
+        [{ verse: 1, text: 'Joy', hyphenAfter: true }],
+        [{ verse: 1, text: 'ful' }],
+        [{ verse: 1, text: 'joy' }],
+        [{ verse: 1, text: 'ful' }],
+      ],
+    )
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('keys are named in the command list on a tablet, and not on a phone', async () => {
   const { page, errors } = await openApp()

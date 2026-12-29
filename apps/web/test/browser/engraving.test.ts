@@ -37,7 +37,7 @@ import {
   type Step,
 } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
-import { launch } from '@gakufu/test-browser'
+import { engine, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { isHead, readMarks, type Mark } from './drawn.ts'
@@ -1678,14 +1678,21 @@ test("the pedal's line runs three spaces under a piano's lower staff, with a hoo
     lower.bottom,
   )
   // The notch is a space wide and a space high, with its point under the
-  // middle of the third note's head, which is 12 wide.
+  // middle of the third note's head, which is 12 wide. WebKit does not
+  // round the width of a letter to whole units, and has the head 11.8 wide.
   assert.deepEqual(
     [lift, retake, again],
-    [
-      [1, 30],
-      [6, 20],
-      [11, 30],
-    ],
+    engine === 'webkit'
+      ? [
+          [0.9, 30],
+          [5.9, 20],
+          [10.9, 30],
+        ]
+      : [
+          [1, 30],
+          [6, 20],
+          [11, 30],
+        ],
   )
   // It ends with a hook after the last note and before the barline, where
   // the last note ends.
@@ -1911,20 +1918,22 @@ test('a segno and a coda sign start at the barline before their measure, and Fin
     [SEGNO, 'Fine', 'To Coda', 'D.S. al Coda', CODA],
   )
   // How far the sign or the words at a barline are from it: a sign starts
-  // on it, and words end eleven units before it, or five before the first
+  // on it, and words end twelve units before it, or seven before the first
   // stroke of a final barline. The staff has no line at its start, so the
-  // first barline is the one after the first measure.
+  // first barline is the one after the first measure. Firefox draws
+  // “D.S. al Coda” two units narrower than it measures it for the app, so
+  // there its end is two units further from the barline.
   const fromBarline = (line: number, x = NaN) =>
     Math.round(x - (lines[line]?.x ?? NaN)) + 0
   assert.deepEqual(
     [
       fromBarline(0, segno?.x),
-      fromBarline(2, fine?.box.right),
-      fromBarline(3, toCoda?.box.right),
-      fromBarline(4, jump?.box.right),
+      fromBarline(2, fine?.textEnd),
+      fromBarline(3, toCoda?.textEnd),
+      fromBarline(4, jump?.textEnd),
       fromBarline(4, coda?.x),
     ],
-    [0, -5, -11, -11, 0],
+    [0, -7, -12, engine === 'firefox' ? -14 : -12, 0],
   )
   // All are written on one line, 2.3 spaces over the staff.
   const [staff] = staffLines(system).map(edgesOf)

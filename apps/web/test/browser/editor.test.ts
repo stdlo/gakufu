@@ -13,7 +13,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import { engine, launch } from '@gakufu/test-browser'
+import { clipboardPermissions, engine, launch } from '@gakufu/test-browser'
 import type {
   Browser,
   BrowserContextOptions,
@@ -54,7 +54,9 @@ afterEach(async () => {
 
 // A fresh browser profile, so each test starts with an empty library.
 // `standIn` runs in the page before the app does, to put something in
-// the place of a device the test browser doesn't have.
+// the place of a device the test browser doesn't have. What stands in for
+// a part of `navigator` is put on its class: WebKit forgets within seconds
+// what a script puts on the object itself.
 async function openApp(
   standIn?: () => void,
 ): Promise<{ page: Page; errors: string[] }> {
@@ -1587,14 +1589,18 @@ test('five notes are fingered with five keys, and the numbers are drawn over the
     const system = document.querySelector('.systems svg')
     const block = document.querySelector('.status .mode')
     if (!system || !block) throw new Error('The page has no score')
-    const numbers = [...system.querySelectorAll('.vf-finger text')]
-    const heads = [...system.querySelectorAll('.vf-notehead text')]
+    const numbers = [
+      ...system.querySelectorAll<SVGTextElement>('.vf-finger text'),
+    ]
+    const heads = [
+      ...system.querySelectorAll<SVGTextElement>('.vf-notehead text'),
+    ]
     const [line] = system.querySelectorAll('.vf-stave path')
     const top = Number(line?.getAttribute('d')?.split(/[ L]/)[1])
-    const middle = (text: Element) => {
-      const { left, width } = text.getBoundingClientRect()
-      return left + width / 2
-    }
+    // The middle of what a text takes of its line. The middle of its box
+    // is another place in Firefox, whose box is as wide as the ink.
+    const middle = (text: SVGTextElement) =>
+      Number(text.getAttribute('x')) + text.getComputedTextLength() / 2
     return {
       numbers: numbers.map((number) => number.textContent),
       // From the line's upper edge, in whole pixels.
@@ -2338,12 +2344,6 @@ test('a library that was emptied stays empty, and says how to start', async () =
   assert.deepEqual(errors, [])
 })
 
-test('the browser is asked to keep the library once it has a score of its own', async () => {
-  const context = await browser.newContext()
-  // Stands in for a browser that agrees, and counts how often it is asked.
-  await context.addInitScript(() => {
-    navigator.storage.persist = async () => {
-      const asked = Number(localStorage.getItem('asked') ?? 0) + 1
 // What each browser says of a record whose key is taken.
 const KEY_TAKEN = {
   chromium: 'Key already exists in the object store.',
@@ -2368,10 +2368,16 @@ test('a library the browser refuses to store says the browser’s reason', async
   assert.deepEqual(errors, [])
 })
 
+test('the browser is asked to keep the library once it has a score of its own', async () => {
+  const context = await browser.newContext()
+  // Stands in for a browser that agrees, and counts how often it is asked.
+  await context.addInitScript(() => {
+    StorageManager.prototype.persist = async () => {
+      const asked = Number(localStorage.getItem('asked') ?? 0) + 1
       localStorage.setItem('asked', String(asked))
       return true
     }
-    navigator.storage.persisted = async () =>
+    StorageManager.prototype.persisted = async () =>
       localStorage.getItem('asked') !== null
   })
   const page = await context.newPage()
@@ -2905,7 +2911,7 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
 
 // The link that “Share a link” copies, from the command list of the open score.
 async function copiedLink(page: Page, length: number): Promise<string> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.context().grantPermissions(clipboardPermissions)
   await runCommand(page, 'share a link')
   await page
     .getByText(
@@ -3367,14 +3373,16 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   assert.deepEqual(errors, [])
 })
 
-// Pastes a text on the page itself, outside any text box.
+// Pastes a text on the page itself, outside any text box. The event is
+// handed its text once made, as Firefox makes one with none whatever a
+// script gives it.
 function pasteOnPage(page: Page, text: string): Promise<void> {
   return page.evaluate((pasted) => {
     const clipboardData = new DataTransfer()
     clipboardData.setData('text/plain', pasted)
-    document.body.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData, bubbles: true }),
-    )
+    const paste = new ClipboardEvent('paste', { bubbles: true })
+    Object.defineProperty(paste, 'clipboardData', { value: clipboardData })
+    document.body.dispatchEvent(paste)
   }, text)
 }
 
@@ -3796,13 +3804,13 @@ function midiKeyboard(): void {
     },
   })
   // The owner has not yet been asked about anything.
-  Object.defineProperty(navigator.permissions, 'query', {
+  Object.defineProperty(Permissions.prototype, 'query', {
     value: () => Promise.resolve({ state: 'prompt' }),
   })
   const getUserMedia = navigator.mediaDevices.getUserMedia.bind(
     navigator.mediaDevices,
   )
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: (constraints: MediaStreamConstraints) => {
       standIn.asked.push('microphone')
       return getUserMedia(constraints)
@@ -4312,38 +4320,6 @@ test('with no MIDI instrument connected, Start says so and can be pressed again'
   assert.deepEqual(errors, [])
 })
 
-test('playing in is found, started, and stopped with the keys alone', async () => {
-  const { page, errors } = await openApp(midiKeyboard)
-  await newRecorderScore(page, 'Keys')
-  await page.keyboard.press('e')
-  await page.keyboard.press('Control+k')
-  await page.keyboard.type('play in')
-  await page.keyboard.press('Enter')
-  await page.getByRole('heading', { name: 'Play in' }).waitFor()
-  const focused = () =>
-    page.evaluate(() => document.activeElement?.textContent ?? '')
-  assert.match(await focused(), /Every MIDI instrument connected/)
-  // Tab goes through the panel's choices to its Start.
-  for (let tabs = 0; tabs < 10 && (await focused()) !== 'Start'; tabs += 1) {
-    await page.keyboard.press('Tab')
-  }
-  assert.equal(await focused(), 'Start')
-  await page.keyboard.press('Enter')
-  await page.getByText('Counting in').waitFor()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Start' }).waitFor()
-  await page.keyboard.press('Escape')
-  await page.getByRole('heading', { name: 'Play in' }).waitFor({
-    state: 'hidden',
-  })
-  assert.deepEqual(errors, [])
-})
-
-// Stands a tone in for the microphone: an A, with the harmonics a real
-// instrument has, sounding from the moment the microphone is opened.
-function tonePlayingA5(): void {
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-    value: async () => {
 test('a take whose sound never starts says so, and Start can be pressed again', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await page.evaluate(() => {
@@ -4375,6 +4351,38 @@ test('sound the browser refuses is no fault of a take that has no instrument', a
   assert.deepEqual(errors, [])
 })
 
+test('playing in is found, started, and stopped with the keys alone', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newRecorderScore(page, 'Keys')
+  await page.keyboard.press('e')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('play in')
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { name: 'Play in' }).waitFor()
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.textContent ?? '')
+  assert.match(await focused(), /Every MIDI instrument connected/)
+  // Tab goes through the panel's choices to its Start.
+  for (let tabs = 0; tabs < 10 && (await focused()) !== 'Start'; tabs += 1) {
+    await page.keyboard.press('Tab')
+  }
+  assert.equal(await focused(), 'Start')
+  await page.keyboard.press('Enter')
+  await page.getByText('Counting in').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { name: 'Play in' }).waitFor({
+    state: 'hidden',
+  })
+  assert.deepEqual(errors, [])
+})
+
+// Stands a tone in for the microphone: an A, with the harmonics a real
+// instrument has, sounding from the moment the microphone is opened.
+function tonePlayingA5(): void {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+    value: async () => {
       const room = new AudioContext()
       await room.resume()
       const tone = new OscillatorNode(room, {
@@ -4577,7 +4585,7 @@ function microphoneByTheSpeakers(): void {
     standIn.clicks.push({ rate: this.playbackRate.value, time: when })
     start.call(this, when)
   }
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: async () => {
       standIn.asked.push('microphone')
       await isAllowed
@@ -4587,11 +4595,18 @@ function microphoneByTheSpeakers(): void {
       if (!heard) throw new Error('The page has no sound to hear')
       const track = heard.clone()
       track.getSettings = () => ({ deviceId: 'desk-microphone' })
+      // Firefox hands an event a script makes on a track to no listener,
+      // so this one listens, and is told, through a target that does.
+      const told = new EventTarget()
+      Object.defineProperties(track, {
+        addEventListener: { value: told.addEventListener.bind(told) },
+        dispatchEvent: { value: told.dispatchEvent.bind(told) },
+      })
       standIn.tracks.push(track)
       return new MediaStream([track])
     },
   })
-  Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+  Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', {
     value: () =>
       Promise.resolve(
         [
@@ -4732,7 +4747,7 @@ for (const [name, message] of [
   test(`a microphone refused with ${name} is told in its own words`, async () => {
     const { page, errors } = await openApp()
     await page.evaluate((refusal) => {
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
         value: () => Promise.reject(new DOMException('', refusal)),
       })
     }, name)
