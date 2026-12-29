@@ -258,14 +258,15 @@ export class Column {
 
   // Breaks lines out of the measures as they are now, measuring those that
   // are not measured, from system `from` on, or past the last system where
-  // `from` is how many there are. It stops where `isEnough` says so, or at
-  // a line that is already checked, but only where a line started before,
-  // so the new lines meet the old ones.
+  // `from` is how many there are. It stops where `isEnough` says so of the
+  // measures before the one it is given, or at a line that is already
+  // checked, but only where a line started before, so the new lines meet
+  // the old ones.
   //
   // A system whose drawing is up to date may be on the screen, so it is
   // left as it is: a line that is being filled ends before its first
   // measure.
-  private check(from: number, isEnough: () => boolean): void {
+  private check(from: number, isEnough: (end: number) => boolean): void {
     const { measures } = this
     if (!measures) return
     const old = this.systems
@@ -288,7 +289,9 @@ export class Column {
       while (startOf(old[at]) < first) at += 1
       const here = startOf(old[at]) === first ? old[at] : undefined
       const meets = here !== undefined || at >= old.length
-      if (meets && made.length > 0 && (here?.isChecked || isEnough())) break
+      if (meets && made.length > 0 && (here?.isChecked || isEnough(first))) {
+        break
+      }
       const before = here && this.countToKeep(here, total)
       const count = fillLine(
         first,
@@ -504,7 +507,7 @@ export class Column {
       this.check(this.systems.indexOf(system), () => true)
       system = find()
     } else if (!system && measure >= 0 && measure < total) {
-      this.check(this.systems.length, () => find() !== undefined)
+      this.check(this.systems.length, (end) => end > measure)
       system = find()
     }
     if (system && this.draw(system)) this.tellPlaced()

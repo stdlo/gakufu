@@ -1100,6 +1100,36 @@ test('changing a pitch draws one system again, and no other', async () => {
   await page.context().close()
 })
 
+// The lines after the first screen are laid out while the page is idle.
+// With that held off, only what a key asks for is laid out.
+test('moving to a measure past the lines laid out so far lays out the lines up to it, and not the rest of 1,000 measures', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+  })
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    window.requestIdleCallback = () => 0
+  })
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(await pieceOf(1000))),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('e')
+  const lines = page.locator('.systems .system')
+  const atFirst = await lines.count()
+  assert.ok(atFirst < 20, `${atFirst} lines at first`)
+  for (let measure = 0; measure < 60; measure += 1) {
+    await page.keyboard.press(']')
+  }
+  const asked = await lines.count()
+  assert.ok(asked > atFirst, `${asked} lines after ${atFirst}`)
+  assert.ok(asked < 40, `${asked} lines`)
+  await context.close()
+})
+
 // One thing a browser's trace says happened: a task run on a thread, or a
 // thread's name.
 type Traced = {
