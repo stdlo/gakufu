@@ -3474,7 +3474,7 @@ test('“New score” has each sample score the library lacks, and leaves the sc
   assert.equal(await samples.count(), 0)
   await page.keyboard.press('Escape')
 
-  // A library from before the recorder's sample, whose owner has changed
+  // A library from before the recorder's sample, whose user has changed
   // the piano's.
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'ArrowUp']) await page.keyboard.press(key)
@@ -4961,7 +4961,7 @@ declare global {
       // opened.
       plug: (name: string, isInUse?: boolean) => void
       // The microphone: lets the page have it, when the browser is still
-      // asking the owner; plays a tone in the room between two times on the
+      // asking the user; plays a tone in the room between two times on the
       // page's audio clock, blown or struck; the sound opened for the page;
       // and the name of the speakers the system plays through.
       allow: () => void
@@ -5039,7 +5039,7 @@ function midiKeyboard(): void {
       return Promise.resolve(access)
     },
   })
-  // The owner has not yet been asked about anything.
+  // The user has not yet been asked about anything.
   Object.defineProperty(Permissions.prototype, 'query', {
     value: () => Promise.resolve({ state: 'prompt' }),
   })
@@ -5635,7 +5635,7 @@ function microphoneAskedTwice(): void {
       new Promise((_, reject) => {
         if (!isFirst) return
         isFirst = false
-        window.addEventListener('owner-refuses', () =>
+        window.addEventListener('user-refuses', () =>
           reject(new DOMException('Refused', 'NotAllowedError')),
         )
       }),
@@ -5657,7 +5657,7 @@ test('a microphone refused after another start asked for it leaves the page reco
   await stop.click()
   await start.click()
   await stop.waitFor()
-  await page.evaluate(() => window.dispatchEvent(new Event('owner-refuses')))
+  await page.evaluate(() => window.dispatchEvent(new Event('user-refuses')))
   await page.waitForTimeout(100)
   assert.equal(await session(), 'play-and-record')
   assert.deepEqual(errors, [])
@@ -5710,12 +5710,12 @@ test('a reading cancelled while its score is being saved leaves none in the libr
 })
 
 // Stands in for a microphone in a quiet room, beside the speakers: it hears
-// what the app plays. The browser asks the owner first, until the test
+// what the app plays. The browser asks the user first, until the test
 // lets the page have it.
 function microphoneByTheSpeakers(): void {
-  let ownerAllows = (): void => undefined
+  let userAllows = (): void => undefined
   const isAllowed = new Promise<void>((resolve) => {
-    ownerAllows = resolve
+    userAllows = resolve
   })
   const rooms = new Map<BaseAudioContext, MediaStreamAudioDestinationNode>()
   const standIn: Window['standIn'] = {
@@ -5725,7 +5725,7 @@ function microphoneByTheSpeakers(): void {
     send: () => undefined,
     unplug: () => undefined,
     plug: () => undefined,
-    allow: () => ownerAllows(),
+    allow: () => userAllows(),
     play(hertz, from, to) {
       const { audio } = standIn
       const room = audio && rooms.get(audio)

@@ -44,7 +44,7 @@ const STORES = ['scores', 'sources', 'reports'] as const
 type StoreName = (typeof STORES)[number]
 
 // Where, before the measures to check were marked in the score itself, the
-// recognized measures were kept that the owner had passed as right.
+// recognized measures were kept that the user had passed as right.
 const CHECKED = 'checked'
 
 // Marks, in every stored score that was read from pages, the measures the

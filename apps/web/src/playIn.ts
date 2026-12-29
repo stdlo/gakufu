@@ -90,7 +90,7 @@ let running: AbortController | undefined
 let recording: AbortController | undefined
 const SCORE_CLOSED = 'The score was closed'
 
-// Lists the MIDI instruments when that takes no question to the owner.
+// Lists the MIDI instruments when that takes no question to the user.
 export async function findInstruments(): Promise<void> {
   setPlayIn({ instruments: await knownInstruments() })
 }
@@ -126,7 +126,7 @@ export function dropPlayIn(): void {
 }
 
 // Starts what the panel has chosen, and settles when it has ended. It is
-// called from Start being pressed, which is when the browser asks the owner
+// called from Start being pressed, which is when the browser asks the user
 // for the instrument or the microphone.
 export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   if (running) return
@@ -154,7 +154,7 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   holdEditor(inWords(TAKING))
   stopPlayback()
   try {
-    // The owner may stop it while the browser is still asking, which
+    // The user may stop it while the browser is still asking, which
     // nothing can call off. Whatever is opened after that sees the signal
     // and lets go at once.
     await Promise.race([begin(choices, signal), ended(signal)])
@@ -257,7 +257,7 @@ async function takeFromMidi(
 ): Promise<void> {
   const { context } = audioOutput()
   // Sound is turned on while the press of Start still counts as the
-  // owner's, before the browser asks about the instrument. Why it can't
+  // user's, before the browser asks about the instrument. Why it can't
   // be is said when the click starts.
   expectSound()
   const notes: { midi: number; start: number; end: number | undefined }[] = []

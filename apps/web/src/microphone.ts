@@ -34,8 +34,8 @@ export function hasMicrophone(): boolean {
 // Until when the microphone that was last asked for is wanted.
 let lastWanted: AbortSignal | undefined
 
-// Opens the microphone, which the browser asks the owner about, until the
-// signal is aborted. Rejects when the owner or the browser refuses, or when
+// Opens the microphone, which the browser asks the user about, until the
+// signal is aborted. Rejects when the user or the browser refuses, or when
 // it is opened too late. `onGone` is called when it is unplugged.
 export async function openMicrophone(
   context: AudioContext,
