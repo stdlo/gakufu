@@ -191,7 +191,8 @@
   background: none;
 }
 
-.lengths {
+.lengths,
+.entering {
   display: flex;
   gap: var(--space-2);
 }
@@ -225,7 +226,7 @@
     padding: 0 var(--space-2);
   }
 
-  .bar.edit .lengths {
+  .bar.edit :is(.lengths, .entering) {
     gap: 0;
   }
 

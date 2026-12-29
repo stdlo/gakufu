@@ -33,6 +33,10 @@ export function toggleNotes(editor: Editor): Editor {
   }
 }
 
+export function isStacking({ mode }: Pick<Editor, 'mode'>): boolean {
+  return mode.name === 'notes' && mode.stacking
+}
+
 // Turns stacking on or off in Notes mode.
 export function toggleStacking(editor: Editor): Editor {
   const { mode } = editor

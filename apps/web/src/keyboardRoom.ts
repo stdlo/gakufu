@@ -22,11 +22,8 @@ export function keepOffKeyboard(): (() => void) | undefined {
     if (isZoomed || root.clientHeight - seen.height < KEYBOARD_HEIGHT) {
       return clear()
     }
-    const height = `${seen.height}px`
-    const isNew = root.style.getPropertyValue('--seen-height') !== height
-    root.style.setProperty('--seen-height', height)
+    root.style.setProperty('--seen-height', `${seen.height}px`)
     root.style.setProperty('--seen-top', `${seen.offsetTop}px`)
-    if (isNew) document.activeElement?.scrollIntoView({ block: 'nearest' })
   }
   seen.addEventListener('resize', fit)
   seen.addEventListener('scroll', fit)

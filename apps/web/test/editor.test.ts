@@ -78,6 +78,7 @@ import {
   tie,
   typeChordNote,
   typeLetter,
+  typePitch,
   typeRest,
 } from '../src/entry.ts'
 import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
@@ -259,6 +260,26 @@ test('while stacking, a chord moved by a step or an octave takes the next letter
   assert.equal(written(step.score, 0)[0], 'D5+F#5+A5:quarter')
   const octave = type(pitchOctave(stacked(2, 'C', 'E'), 1), 'G')
   assert.equal(written(octave.score, 0)[0], 'C6+E6+G6:quarter')
+})
+
+test('a piano key writes its own pitch, spelled in the key, and stacking adds it where a letter would go', () => {
+  const one = typePitch(toggleNotes(blank()), 66)
+  assert.deepEqual(written(typePitch(one, 82).score, 0), [
+    'F#4:quarter',
+    'A#5:quarter',
+    'r:half',
+  ])
+  const chord = typePitch(typePitch(toggleStacking(one), 57), 62)
+  assert.deepEqual(written(chord.score, 0), [
+    'A3+D4+F#4:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  const again = typePitch(chord, 62)
+  assert.equal(again.score, chord.score)
+  assert.equal(again.notice, 'D4 is in the chord already.')
+  const viewing = blank()
+  assert.equal(typePitch(viewing, 60).score, viewing.score)
 })
 
 test('with stacking off again, each letter is the next note', () => {

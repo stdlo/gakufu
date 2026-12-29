@@ -5,6 +5,7 @@ import { setSpeed } from './playback.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
+import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
 import { hint, keepFocus, REST, Tool, type Run } from './Tool.tsx'
 
@@ -39,6 +40,8 @@ export function TopBar(props: {
   run: Run
   playing: boolean
   sidePanel: boolean
+  // Whether the piano keys are shown for a mouse.
+  piano: boolean
   // Whether the command list is open.
   listing: boolean
 }) {
@@ -136,6 +139,9 @@ export function TopBar(props: {
           text="Commands"
           opened={props.listing}
         />
+        <div className="for-mouse">
+          <Tool id="piano" run={run} icon="piano" pressed={props.piano} />
+        </div>
       </header>
       <Popover id="speed" title={speedName}>
         <SpeedSlider speed={speed} onSpeed={changeSpeed} />
@@ -186,9 +192,7 @@ export function EditBar(props: {
 }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
-  const stacking = useEditor(
-    ({ mode }) => mode.name === 'notes' && mode.stacking,
-  )
+  const stacking = useEditor(isStacking)
   // The length shown pressed: the selected note's own, or in Notes mode
   // the one the next note gets.
   const duration = useEditor((editor) => {
@@ -282,10 +286,11 @@ export function EditBar(props: {
           glyphKind="small"
           pressed={duration.tuplet !== undefined}
         />
-        <div className="rest">
+        {/* On a touch screen these are in the bar under the score. */}
+        <div className="entering">
           <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
+          <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
         </div>
-        <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />

@@ -234,8 +234,22 @@ export function ScoreSurface() {
       }
     })
     view.current = created
-    const observer = new ResizeObserver(() => setWidth(root.clientWidth))
+    let height = scroller.clientHeight
+    const observer = new ResizeObserver(() => {
+      setWidth(root.clientWidth)
+      // Where something else takes room from the score, such as a panel or a
+      // phone's keyboard, what is worked on stays in sight.
+      const isLower = scroller.clientHeight < height
+      height = scroller.clientHeight
+      if (!isLower || !overlay.current) return
+      drawOverlay(created, overlay.current, getEditor(), true)
+      const { activeElement } = document
+      if (activeElement?.matches('.text-entry')) {
+        activeElement.scrollIntoView({ block: 'nearest' })
+      }
+    })
     observer.observe(root)
+    observer.observe(scroller)
     return () => {
       observer.disconnect()
       created.destroy()

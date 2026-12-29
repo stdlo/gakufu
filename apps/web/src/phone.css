@@ -80,8 +80,11 @@
     max-width: 72px;
     gap: 0;
     padding: 0;
-    background: var(--paper);
     border-color: var(--edge);
+  }
+
+  .bar.touch .tool:not([aria-pressed='true']) {
+    background: var(--paper);
   }
 
   .bar.touch .tool + .tool {
@@ -92,8 +95,13 @@
     padding-top: var(--space-16);
   }
 
-  /* The bar under the score has it. */
-  .bar.edit .rest {
+  /* A finger has the piano keys without asking. */
+  .bar.top .for-mouse {
+    display: none;
+  }
+
+  /* The bar under the score has them. */
+  .bar.edit .entering {
     display: none;
   }
 
@@ -188,6 +196,33 @@
     min-width: var(--control);
   }
 
+  /* The piano's keys take the width that the tools of Notes leave. */
+  .under-score:has(.entry-piano) {
+    display: flex;
+    align-items: stretch;
+    border-top: 1px solid var(--edge);
+  }
+
+  .under-score .entry-piano {
+    flex: 1;
+    min-width: 0;
+    border-top: none;
+  }
+
+  .under-score:has(.entry-piano) .bar.touch {
+    border: none;
+  }
+
+  .under-score:has(.entry-piano) .keys {
+    display: grid;
+    grid-template-columns: repeat(4, var(--control));
+    gap: var(--space-2);
+  }
+
+  .under-score:has(.entry-piano) .keys .tool {
+    border-left: 1px solid var(--edge);
+  }
+
   .update {
     bottom: calc(var(--control) + 48px);
   }
@@ -209,7 +244,7 @@
     clip-path: inset(50%);
   }
 
-  .bar.top > .speed {
+  .bar.top > :is(.speed, .for-mouse) {
     display: none;
   }
 
@@ -278,7 +313,7 @@
   }
 
   .bar.edit > :not(.modes) .tool,
-  .bar.edit :is(.lengths, .rest),
+  .bar.edit :is(.lengths, .entering),
   .bar.edit > .segmented {
     grid-row: 2;
     order: 3;
@@ -309,7 +344,7 @@
   }
 
   .bar.edit > :not(.modes) .tool[aria-disabled='true'],
-  .bar.edit :is(.lengths, .rest):has([aria-disabled='true']) {
+  .bar.edit :is(.lengths, .entering):has([aria-disabled='true']) {
     order: 5;
   }
 

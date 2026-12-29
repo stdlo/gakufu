@@ -1,6 +1,7 @@
-import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
+import { fingersOf, PLUCKING_FINGERS } from '@gakufu/core'
 import { NOTE_CHANGING } from './command.ts'
 import { whereOf } from './lookup.ts'
+import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
 import { REST, Tool, type Run } from './Tool.tsx'
 
@@ -10,12 +11,13 @@ const REPEAT_SIGNS = '\uE040 \uE041'
 // The bar under the score that stands in for a keyboard while editing on
 // a touch screen; the stylesheet shows it only there. It holds what a
 // keyboard's arrows and Backspace do, where they do it, and a mode's own
-// keys: the letters in Notes, the fingers in Fingers, and the repeat signs
-// and endings in Measures.
+// keys: a rest and Stack in Notes, whose letters are the piano's keys above
+// it, the fingers in Fingers, and the repeat signs and endings in Measures.
 export function TouchBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
+  const stacking = useEditor(isStacking)
   const otherSide = useEditor(
     (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
   )
@@ -27,14 +29,6 @@ export function TouchBar(props: { run: Run }) {
       : ['previous', 'next']
   return (
     <div className="bar touch" role="toolbar" aria-label="Notes">
-      {mode === 'notes' && (
-        <div className="keys">
-          {STEPS.map((step) => (
-            <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
-          ))}
-          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-        </div>
-      )}
       {fingering && (
         <div className="keys">
           {fingersOf(instrument).map((finger) => (
@@ -68,12 +62,22 @@ export function TouchBar(props: { run: Run }) {
         <Tool id={back} run={run} icon="left" />
         <Tool id={on} run={run} icon="right" />
         {fingering && <Tool id="removeFingers" run={run} icon="erase" />}
+        {mode === 'notes' && (
+          <>
+            <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
+            <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
+          </>
+        )}
         {NOTE_CHANGING.includes(mode) && (
           <>
             <Tool id="up" run={run} icon="up" />
             <Tool id="down" run={run} icon="down" />
-            <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-            <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+            {mode !== 'notes' && (
+              <>
+                <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+                <Tool id="octaveDown" run={run} icon="down" symbol="8" />
+              </>
+            )}
             <Tool id="delete" run={run} icon="erase" />
           </>
         )}

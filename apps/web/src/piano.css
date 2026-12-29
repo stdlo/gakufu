@@ -1,0 +1,110 @@
+/* The piano keyboard under the score, which writes notes in Notes mode. A
+   white key is as wide as a finger. The upper part of the keyboard is the
+   black keys' and the lower part the white keys': a black key is drawn
+   narrower than the place that presses it, which takes the slivers of white
+   beside it, too thin to be meant. */
+.entry-piano {
+  --key-white: var(--paper);
+  --key-black: var(--ink);
+  --key-width: 30px;
+  --black-height: 58px;
+  --white-height: 40px;
+  flex: none;
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  /* The key says itself that it is down. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Ink is light on a dark page, and a piano's black keys stay black. */
+:root[data-dark] .entry-piano {
+  --key-white: var(--ink);
+  --key-black: var(--paper);
+}
+
+.entry-piano > div {
+  display: grid;
+  grid-auto-columns: calc(var(--key-width) / 2);
+  grid-template-rows: var(--black-height) var(--white-height);
+  width: max-content;
+  margin: 0 auto;
+}
+
+.entry-piano button {
+  touch-action: pan-x;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+.entry-piano button > span {
+  display: grid;
+  place-content: end center;
+  height: 100%;
+  padding-bottom: var(--space-4);
+  border: 1px solid var(--soft);
+  border-radius: 0 0 var(--round-small) var(--round-small);
+  font-size: var(--text-small);
+}
+
+/* Its place is the lower part, whose middle is no black key's, for what
+   presses a button in its middle. It is drawn up to the top and pressed there
+   too, where no black key lies over it. */
+.entry-piano .white {
+  position: relative;
+  grid-row: 2;
+}
+
+.entry-piano .white > span {
+  position: absolute;
+  inset: calc(-1 * var(--black-height)) 0 0;
+  height: auto;
+  color: var(--key-black);
+  background: var(--key-white);
+}
+
+.entry-piano .black {
+  z-index: 1;
+  grid-row: 1;
+}
+
+.entry-piano .black > span {
+  width: 64%;
+  margin: 0 auto;
+  background: var(--key-black);
+}
+
+/* What is at the cursor, or sounds, has the mode's colour, as the cursor on
+   the page has. */
+.entry-piano button[data-lit] > span {
+  color: var(--on-accent);
+  background: var(--mode);
+}
+
+.entry-piano button:active > span {
+  background: color-mix(in srgb, var(--mode) 50%, var(--key-white));
+}
+
+@media (pointer: coarse) {
+  .entry-piano {
+    --key-width: var(--control);
+    --black-height: 64px;
+    --white-height: 48px;
+  }
+}
+
+/* A phone on its side has the keyboard beside the tools that go with it. */
+@media (pointer: coarse) and (max-height: 500px) {
+  .entry-piano {
+    --black-height: 46px;
+    --white-height: 46px;
+  }
+}

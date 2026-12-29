@@ -156,3 +156,4 @@
 - A score's menu opened at the foot of a phone's screen comes into sight whole.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
+- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.

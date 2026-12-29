@@ -128,6 +128,12 @@ export const MODE_COMMANDS: Command[] = [
     edit: toggleStacking,
   },
   {
+    id: 'piano',
+    in: 'notes',
+    title: 'Piano keys under the score: show or hide',
+    act: (shell) => shell.togglePiano(),
+  },
+  {
     id: 'rest',
     in: 'notes',
     title: 'Rest',
