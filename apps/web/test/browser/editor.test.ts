@@ -1693,6 +1693,137 @@ test('a browser with no sound output says so', async () => {
   assert.deepEqual(errors, [])
 })
 
+// Counts the notes the page starts, apart by how each is made.
+function notesCounted(): void {
+  const started = { recorded: 0, made: 0 }
+  window.started = started
+  const play = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function startCounted(...when) {
+    // The noise in a recorder note made here goes round and is no
+    // recording; a recording of a piano is played once.
+    if (!this.loop) started.recorded += 1
+    play.apply(this, when)
+  }
+  const sound = OscillatorNode.prototype.start
+  OscillatorNode.prototype.start = function startCounted(when) {
+    started.made += 1
+    sound.call(this, when)
+  }
+}
+
+// The recordings the page has asked the server for, by their sound.
+function recordingsAsked(page: Page): string[] {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    const [, sound] = /\/later\/sounds\/([\w-]+)\//.exec(request.url()) ?? []
+    if (sound) asked.push(sound)
+  })
+  return asked
+}
+
+function chosenSound(page: Page): Promise<string | null> {
+  return page
+    .locator('.sounds button[aria-pressed="true"]')
+    .getAttribute('aria-label')
+}
+
+test('a sound is heard and then chosen in Options, its recordings fetched only then, and the part plays from them after a reload', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  const asked = recordingsAsked(page)
+  await openSample(page, 'Ode to Joy')
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await play.click()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  assert.deepEqual(asked, [])
+  assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(await chosenSound(page), 'Piano, Made here')
+  const grand = page.getByRole('button', { name: 'Grand piano, 2.0 MB' })
+  assert.equal(await grand.getAttribute('aria-pressed'), 'false')
+  await page.getByRole('button', { name: 'Hear Grand piano' }).click()
+  // The broken chord and the chord, from the recordings.
+  await page.waitForFunction(() => window.started?.recorded === 8)
+  assert.deepEqual([...new Set(asked)], ['grand-piano'])
+  assert.equal(asked.length, 30)
+  assert.equal(await chosenSound(page), 'Piano, Made here')
+
+  await grand.click()
+  assert.equal(await chosenSound(page), 'Grand piano, 2.0 MB')
+  assert.equal(
+    (await savedScore(page, 'Ode to Joy')).parts[0]?.sound,
+    'grand-piano',
+  )
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(await chosenSound(page), 'Grand piano, 2.0 MB')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await play.click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  assert.equal(await page.evaluate(() => window.started?.made), 0)
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test("a part's sound is chosen from the command list while viewing, and its instrument's own is no choice", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const choose = async (sound: string) => {
+    await page.keyboard.press('Control+k')
+    await page
+      .getByRole('combobox', { name: 'Search commands' })
+      .fill(`played as ${sound}`)
+    await page.keyboard.press('Enter')
+    return (await savedScore(page, 'Ode to Joy')).parts[0]
+  }
+  assert.equal((await choose('flute'))?.sound, 'flute')
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(await chosenSound(page), 'Flute, 1.8 MB')
+  await page.getByRole('button', { name: 'Close' }).click()
+  const own = await choose('piano')
+  assert.ok(own)
+  assert.equal('sound' in own, false)
+  assert.deepEqual(errors, [])
+})
+
+test('a sound whose recordings cannot be fetched says so where it was chosen and where it is played, and plays as the sound made here', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  await page.route('**/later/sounds/**', (route) => route.abort())
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'Hear Flute' }).click()
+  await page
+    .getByRole('alert')
+    .getByText(
+      '“Flute” couldn’t be fetched. Check the network, then press “Hear” ' +
+        'again.',
+    )
+    .waitFor()
+  assert.deepEqual(await page.evaluate(() => window.started), {
+    recorded: 0,
+    made: 0,
+  })
+  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  await page
+    .getByRole('alert')
+    .getByText(
+      '“Flute” couldn’t be fetched, so this part plays in the app’s own ' +
+        'sound for now. Check the network, then choose it again.',
+    )
+    .waitFor()
+  assert.equal(await chosenSound(page), 'Flute, 1.8 MB')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    '“Flute” couldn’t be fetched, so it plays in the app’s own sound for ' +
+      'now. Check the network, then press Play again.',
+  )
+  assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the speed slider says how fast the score will play', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -2302,6 +2433,9 @@ declare global {
       tracks: MediaStreamTrack[]
       speakers: string
     }
+    // How many notes the page has started from recordings, and how many
+    // it has made itself, where a test counts them.
+    started?: { recorded: number; made: number }
   }
 }
 

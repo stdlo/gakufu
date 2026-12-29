@@ -1033,6 +1033,42 @@ test('small buttons, chosen on a computer, change nothing under a finger', async
   assert.deepEqual(errors, [])
 })
 
+test("a part's sounds fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Options')
+  const rows = await page.locator('.sounds > div').evaluateAll((all) =>
+    all.map((row) => {
+      const [choose, hear] = [...row.querySelectorAll('button')].map((button) =>
+        button.getBoundingClientRect(),
+      )
+      return {
+        height: Math.min(choose?.height ?? 0, hear?.height ?? 0),
+        left: choose?.left ?? -1,
+        right: hear?.right ?? Infinity,
+        isOneRow: choose?.top === hear?.top,
+      }
+    }),
+  )
+  assert.equal(rows.length, 8)
+  for (const row of rows) {
+    assert.ok(row.height >= 44)
+    assert.ok(row.left >= 0 && row.right <= 390)
+    assert.equal(row.isOneRow, true)
+  }
+  const body = page.locator('#options .popover-body')
+  assert.equal(
+    await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
+    true,
+  )
+  await page.getByRole('button', { name: 'Steel-string guitar, 0.8 MB' }).tap()
+  assert.equal(
+    (await savedScore(page, 'Ode to Joy')).parts[0]?.sound,
+    'steel-guitar',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('Options says which build is running', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')

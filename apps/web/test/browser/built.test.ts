@@ -21,6 +21,8 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
   // A browser compiles the model's runtime only when it is served as this.
   '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
 }
 
 // Two builds of the app, and the one the server hands out now.
@@ -128,8 +130,8 @@ test('the built app opens again with no network', async () => {
   await page.context().close()
 })
 
-// The files only the transcriber needs that the server was asked for,
-// without the part of each name that changes with its contents.
+// The files fetched when they are first used that the server was asked
+// for, without the part of each name that changes with its contents.
 function askedLater(): string[] {
   return asked
     .filter((file) => file.startsWith('later/'))
@@ -208,6 +210,62 @@ test('a recorded take starts in a browser with no room to keep what hears it', a
   await page.context().close()
 })
 
+test('a sound is fetched when it is first chosen, its recordings alone, and from then on plays with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.deepEqual(askedLater(), [])
+
+  await page.getByRole('button', { name: 'Baroque recorder, 2.1 MB' }).click()
+  const kept = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('gakufu-kept')
+      return (await cache.keys()).map(({ url }) => new URL(url).pathname)
+    })
+  await page.waitForFunction(async () => {
+    const cache = await caches.open('gakufu-kept')
+    return (await cache.keys()).length === 12
+  })
+  // The twelve notes it is recorded at, from F4 to G6.
+  assert.deepEqual(
+    askedLater(),
+    [65, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 91].map(
+      (note) => `later/sounds/baroque-recorder/${note}.wav`,
+    ),
+  )
+  for (const path of await kept()) {
+    assert.match(path, /^\/gakufu\/later\/sounds\/baroque-recorder\//)
+  }
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  // The page reloads into the score it was showing.
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  await page.context().close()
+})
+
+test('a sound first chosen with no network says so, and is fetched once it is chosen with one', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.context().setOffline(true)
+  const flute = page.getByRole('button', { name: 'Flute, 1.8 MB' })
+  await flute.click()
+  const refusal = page.getByText('Check the network, then choose it again.')
+  await refusal.waitFor()
+  await page.context().setOffline(false)
+  await flute.click()
+  await refusal.waitFor({ state: 'hidden' })
+  await page.context().close()
+})
+
 function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
@@ -239,8 +297,15 @@ test('the licences, opened from Options, name every package in the app with the 
       assert.ok(licences.includes(licence), `${name}'s licence is not there`)
     }
   }
-  // The model, the runtime's parts, and the fonts are no packages.
+  // The model, the runtime's parts, the fonts, and the recordings are no
+  // packages.
   for (const notice of [
+    'Author: Alexander Holm',
+    '"ClassicalGuitar-multisampled" by quartertone',
+    'SAMPLES RELEASED UNDER [CC-BY 3.0]',
+    'Copyright © 2000-2002, 2008 Frank Wen',
+    'Copyright (C) 2012 Benjamin Gleitzman (gleitz@mit.edu)',
+    'Versilian Community Sample Library by Versilian Studios LLC',
     'Copyright 2022 Spotify AB',
     'For XNNPACK software Copyright (c) Facebook, Inc. and its affiliates.',
     'with Reserved Font Name "Bravura".',

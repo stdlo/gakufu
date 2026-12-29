@@ -156,6 +156,29 @@
   border-top: 1px solid var(--edge);
 }
 
+/* A part's sounds: each on a row of its own, the button that chooses it
+   with its name at one end and its size at the other, and beside it the
+   button that plays it. */
+.sounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.sounds > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-8);
+}
+
+.sounds > div > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  text-align: start;
+}
+
 /* A pair of opposites takes the width between them. */
 #transpose .segmented {
   display: flex;

@@ -3,6 +3,7 @@ import {
   measureMetaAt,
   midiNumber,
   pitchFromMidi,
+  soundOf,
   staffMeasureAt,
   STANDARD_GUITAR_TUNING,
   tabPositions,
@@ -175,7 +176,15 @@ export function SidePanel() {
         guitar={guitar}
         recorder={recorder}
         instrument={shownPart?.instrument ?? 'piano'}
-        onPlay={audition}
+        onPlay={(notes, instrument) =>
+          // A chord shown for another instrument is heard as that one.
+          audition(
+            notes,
+            shownPart?.instrument === instrument
+              ? soundOf(shownPart)
+              : instrument,
+          )
+        }
         onInsert={
           editing
             ? (inserted: Note[], instrument: Instrument) =>

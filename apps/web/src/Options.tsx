@@ -72,6 +72,8 @@ export function Options(props: {
   // With a score open, what can be shown under the staff of the part the
   // selection is in.
   rows?: { label: string; shown: boolean; toggle: () => void }[]
+  // The score's other settings, which come after those.
+  children?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void
   onClose?: () => void
@@ -96,6 +98,7 @@ export function Options(props: {
           ))}
         </fieldset>
       )}
+      {props.children}
       {APPEARANCE.map((setting) => (
         <Choice key={setting.key} setting={setting} settings={settings} />
       ))}
