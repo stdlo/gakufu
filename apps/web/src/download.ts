@@ -1,4 +1,9 @@
-import { scoreToFile, type Score } from '@gakufu/core'
+import {
+  exportMidi,
+  exportMusicXml,
+  scoreToFile,
+  type Score,
+} from '@gakufu/core'
 
 // The name a score's file gets, from its title.
 export function fileName(title: string): string {
@@ -36,4 +41,18 @@ export function saveCopy(score: Score): void {
     scoreToFile(score),
     'application/json',
   )
+}
+
+// Saves a score as MusicXML, for another program.
+export function saveMusicXml(score: Score): void {
+  download(
+    `${fileName(score.title)}.musicxml`,
+    exportMusicXml(score),
+    'application/xml',
+  )
+}
+
+// Saves a score as a MIDI file, as it is played.
+export function saveMidi(score: Score): void {
+  download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
 }

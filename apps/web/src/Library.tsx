@@ -1,34 +1,21 @@
 import {
   guitarStudy,
-  importMidi,
-  importMuseScore,
-  importMusicXml,
-  isMidi,
-  isMscx,
-  isMscz,
-  LARGEST_SCORE_FILE,
+  jingleBells,
   odeToJoy,
-  readMscz,
-  readMxl,
-  scoreFromFile,
   type ImportReport,
-  type Score,
 } from '@gakufu/core'
-import { readPages } from '@gakufu/omr-file'
 import { useEffect, useRef, useState } from 'react'
 import {
   clearDeleted,
   listScores,
-  newId,
   restoreScore,
   storeScore,
-  saveScore,
-  saveSource,
   type Stored,
 } from './db.ts'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
+import { isProjectFile, saveOpened } from './openedFile.ts'
 import { Options } from './Options.tsx'
 import {
   PasteTab,
@@ -38,86 +25,13 @@ import {
 } from './PasteTab.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
+import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
-import { tiedToPages } from './source.ts'
 
 function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
-}
-
-const MEGABYTE = 1024 * 1024
-// The most of an .omr file that is opened. A page's image in one is somewhat
-// over a megabyte at most.
-const MOST_PAGES_BYTES = 500 * MEGABYTE
-
-async function readBytes(file: File, most: number): Promise<Uint8Array> {
-  if (file.size > most) throw new Error('The file is too large.')
-  return new Uint8Array(await file.arrayBuffer())
-}
-
-// What a chosen file holds: a Gakufu file is JSON, a MIDI file starts
-// with "MThd", and MusicXML and MuseScore's files are XML, or a zip
-// archive with the XML inside, which starts with "PK".
-function readScore(bytes: Uint8Array): {
-  score: Score
-  // Only a score from another program has this.
-  report?: ImportReport
-  // Only a score from MusicXML has this.
-  musicXml?: string
-} {
-  if (isMidi(bytes)) return importMidi(bytes, newId())
-  const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b
-  if (zipped && isMscz(bytes)) return importMuseScore(readMscz(bytes), newId())
-  const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
-  const start = text.trimStart()
-  if (!zipped && start.startsWith('{')) {
-    return { score: scoreFromFile(text, newId()) }
-  }
-  if (start.startsWith('%PDF')) {
-    throw new Error('Press “Import PDF” to see how to turn it into a score.')
-  }
-  if (!start.startsWith('<')) {
-    throw new Error('It is not a Gakufu, MusicXML, MuseScore, or MIDI file.')
-  }
-  if (isMscx(text)) return importMuseScore({ mscx: text }, newId())
-  return { ...importMusicXml(text, newId()), musicXml: text }
-}
-
-// Audiveris's project file, which holds the pages a score was read from.
-function isProjectFile(file: File): boolean {
-  return /\.omr$/i.test(file.name)
-}
-
-// Saves the score in `file`, and with a project file the pages beside it.
-async function saveOpened(file: File, project: File | undefined) {
-  const { score, report, musicXml } = readScore(
-    await readBytes(file, LARGEST_SCORE_FILE),
-  )
-  const fallback = file.name.replace(/\.[^.]+$/, '')
-  const titled = score.title.trim() ? score : { ...score, title: fallback }
-  if (!project) {
-    await saveScore(titled)
-    return { id: titled.id, report }
-  }
-  if (!musicXml) {
-    throw new Error('An .omr file goes with the .mxl file made with it.')
-  }
-  const { images, layout } = await readPages(
-    await readBytes(project, MOST_PAGES_BYTES),
-    musicXml,
-  )
-  // The pages first: they are what may not fit in the browser's storage.
-  await saveSource({
-    id: titled.id,
-    pages: images.map(
-      (image) => new Blob([new Uint8Array(image)], { type: 'image/png' }),
-    ),
-    layout,
-  })
-  await saveScore(tiedToPages(titled))
-  return { id: titled.id, report }
 }
 
 export function Library(props: {
@@ -190,9 +104,11 @@ export function Library(props: {
       .then(listScores)
       .then(async (stored) => {
         if (getSettings().samples === 'given') return setScores(stored)
-        // A library opened for the first time has the two sample scores.
+        // A library opened for the first time has a sample score for each
+        // instrument.
         if (stored.length === 0) {
           await storeScore(odeToJoy())
+          await storeScore(jingleBells())
           await storeScore(guitarStudy())
         }
         chooseSetting('samples', 'given')
@@ -351,14 +267,7 @@ export function Library(props: {
         <Opener popover="paste-tab">Paste a tab</Opener>
         <Opener popover="options">Options</Opener>
       </header>
-      <aside className="sticker" aria-label="This copy of Gakufu">
-        <svg viewBox={KANJI_BOX} aria-hidden="true">
-          <path d={KANJI_PATH} />
-        </svg>
-        <span>Gakufu sheet music</span>
-        <span>Piano, recorder, guitar</span>
-        <span>Pressing {__BUILD__}</span>
-      </aside>
+      <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore onMade={open} />
       </Popover>
@@ -402,7 +311,7 @@ export function Library(props: {
         )}
       </ul>
       {scores && shown.length === 0 && (
-        <p>
+        <p className="empty">
           {search.trim()
             ? 'No score matches.'
             : 'No scores yet. Start one with “New score”, or open a file.'}

@@ -1,15 +1,9 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  measureNumbers,
-  passUnsure,
-  type ImportReport,
-} from '@gakufu/core'
+import { measureNumbers, passUnsure, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
 import type { Named } from './db.ts'
-import { download, fileName, saveCopy } from './download.ts'
+import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import { SidePanel } from './SidePanel.tsx'
@@ -23,7 +17,7 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { commit, partAtSelection, refuse } from './editor.ts'
+import { commit, refuse } from './editor.ts'
 import { select } from './selection.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
@@ -49,9 +43,9 @@ import {
   toggleSourceShown,
   useSource,
 } from './source.ts'
-import { Sounds } from './Sounds.tsx'
 import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
+import { ThisScore } from './ThisScore.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
@@ -138,9 +132,6 @@ export function EditorScreen(props: {
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
-  const part = useEditor(
-    (editor) => editor.score.parts[partAtSelection(editor)],
-  )
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -216,19 +207,13 @@ export function EditorScreen(props: {
     },
     toggleSource: toggleSourceShown,
     detachSource: () => void detachSource(),
-    exportMusicXml: () => {
-      const { score } = getEditor()
-      download(
-        `${fileName(score.title)}.musicxml`,
-        exportMusicXml(score),
-        'application/xml',
-      )
+    exportMusicXml: () => saveMusicXml(getEditor().score),
+    exportMidi: () => saveMidi(getEditor().score),
+    shareLink: () => {
+      // What came of it is said over the score, where the menu would cover it.
+      document.getElementById('this-score')?.hidePopover()
+      void shareLink(getEditor().score).then(setSharedAs)
     },
-    exportMidi: () => {
-      const { score } = getEditor()
-      download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
-    },
-    shareLink: () => void shareLink(getEditor().score).then(setSharedAs),
     saveCopy: () => saveCopy(getEditor().score),
     closeScore: () => {
       location.hash = '#/'
@@ -372,27 +357,8 @@ export function EditorScreen(props: {
       <StatusLine hints={settings.hints === 'shown'} />
       {mode !== 'view' && <TransposePanel run={run} />}
       <PlayIn />
-      <Options
-        rows={[
-          {
-            label: 'Guitar tablature under the staff',
-            shown: part?.showTab === true,
-            toggle: () => run(commandById('tablature')),
-          },
-          {
-            label: 'Recorder fingerings under the notes',
-            shown: part?.showFingerings === true,
-            toggle: () => run(commandById('fingerings')),
-          },
-          {
-            label: 'Note names under the notes',
-            shown: part?.showNoteNames === true,
-            toggle: () => run(commandById('noteNames')),
-          },
-        ]}
-      >
-        <Sounds />
-      </Options>
+      <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <Options standsUnder="this-score" />
       {palette && (
         <Palette
           listed={palette}

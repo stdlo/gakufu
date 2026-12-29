@@ -14,6 +14,7 @@ const PATHS = {
   redo: 'M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   panel: 'M3 5h18v14H3zM15 5v14',
+  sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',

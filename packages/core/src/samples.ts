@@ -1,5 +1,5 @@
-// Two short scores written for Gakufu, used by its tests and as the
-// scores a new library opens with.
+// Three short scores written for Gakufu, one for each instrument, used by
+// its tests and as the scores a new library opens with.
 
 import {
   SCHEMA_VERSION,
@@ -211,6 +211,69 @@ export function guitarStudy(): Score {
       time: { beats: 4, beatType: 4 },
       key: { fifths: 0, mode: 'minor' as const },
       ...(index === 0 ? { tempo: 80 } : {}),
+    })),
+  }
+}
+
+// The chorus alone. A soprano recorder plays it on five notes, from G to the
+// D above, with no sharp or flat among them.
+export function jingleBells(): Score {
+  const bells = [
+    play('B5', 'quarter'),
+    play('B5', 'quarter'),
+    play('B5', 'half'),
+  ]
+  const opening: Event[][] = [
+    bells,
+    bells,
+    [
+      play('B5', 'quarter'),
+      play('D6', 'quarter'),
+      play('G5', 'quarter', 1),
+      play('A5', 'eighth'),
+    ],
+    [play('B5', 'whole')],
+    [
+      play('C6', 'quarter'),
+      play('C6', 'quarter'),
+      play('C6', 'quarter', 1),
+      play('C6', 'eighth'),
+    ],
+    [
+      play('C6', 'quarter'),
+      play('B5', 'quarter'),
+      play('B5', 'quarter'),
+      play('B5', 'eighth'),
+      play('B5', 'eighth'),
+    ],
+  ]
+  const chorus: Event[][] = [
+    ...opening,
+    quarters('B5 A5 A5 B5'),
+    [play('A5', 'half'), play('D6', 'half')],
+    ...opening,
+    quarters('D6 D6 C6 A5'),
+    [play('G5', 'whole')],
+  ]
+  return {
+    id: 'sample-jingle-bells',
+    schemaVersion: SCHEMA_VERSION,
+    title: 'Jingle Bells',
+    composer: 'James Lord Pierpont',
+    parts: [
+      {
+        instrument: 'recorder',
+        staves: [
+          { measures: chorus.map((events) => measure('treble8va', events)) },
+        ],
+        recorder: { size: 'soprano', system: 'baroque' },
+        showFingerings: true,
+      },
+    ],
+    measures: chorus.map((_, index) => ({
+      time: { beats: 4, beatType: 4 },
+      key: { fifths: 1, mode: 'major' as const },
+      ...(index === 0 ? { tempo: 112 } : {}),
     })),
   }
 }

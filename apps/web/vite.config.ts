@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { copyFile, mkdir } from 'node:fs/promises'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, parse, resolve, sep } from 'node:path'
 import { sampledSounds } from '@gakufu/playback/build'
 import { readerFiles } from '@gakufu/reader/fetch'
 import react from '@vitejs/plugin-react'
@@ -17,8 +17,8 @@ import { sendToGakufu } from './sendToGakufu.ts'
 const WORKER = 'sw.js'
 // Where the build puts what is fetched when it is first used: in the
 // folder itself what only the transcriber needs, which is its worker, the
-// model, and the model's runtime, and in a folder for each sampled sound
-// its recordings.
+// model, and the model's runtime, in a folder for each sampled sound its
+// recordings, and in one of its own each file that is used by itself.
 const LATER = 'later/'
 // Where it puts what only reading a PDF or a photo needs, fetched when one
 // is first read: far more than the rest of the app together.
@@ -32,6 +32,17 @@ function isOfReader(asset: string): boolean {
 
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
+
+// Where the build puts a file that the app's own code or stylesheets name.
+// A look's font and the list of what changed are each used by themselves,
+// so each has its own folder among what is fetched later.
+function folderOf(sources: string[]): string {
+  const alone = sources.find(
+    (source) =>
+      source.includes('src/looks/fonts/') || source.endsWith('CHANGELOG.md'),
+  )
+  return alone ? `${LATER}${parse(alone).name.toLowerCase()}/` : 'assets/'
+}
 
 function isFetchedLater(file: string): boolean {
   return file.startsWith(LATER) || file.startsWith(READER)
@@ -146,6 +157,14 @@ export default defineConfig({
     reader(),
     serviceWorker(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        assetFileNames: ({ originalFileNames }) =>
+          `${folderOf(originalFileNames)}[name]-[hash][extname]`,
+      },
+    },
+  },
   worker: {
     rolldownOptions: {
       output: {

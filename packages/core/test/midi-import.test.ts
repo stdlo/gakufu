@@ -412,6 +412,34 @@ describe('what the measures say', () => {
     )
     assert.deepEqual(written(score), [[['rest half']], [['C4 half.']]])
   })
+
+  test('a first measure with notes and a shorter time than the next is a pickup', () => {
+    const file = fileOf([
+      '00 ff5804 01021808',
+      C_MAJOR,
+      '00 903c50',
+      '60 803c00',
+      '00 ff5804 04021808',
+      '00 903c50',
+      '8300 803c00',
+    ])
+    const { score, report } = importMidi(file, 'score')
+    assert.deepEqual(
+      score.measures.map(({ time, pickup }) => ({ ...time, pickup })),
+      [
+        { beats: 4, beatType: 4, pickup: true },
+        { beats: 4, beatType: 4, pickup: undefined },
+      ],
+    )
+    assert.deepEqual(written(score), [[['C4 quarter']], [['C4 whole']]])
+    assert.deepEqual(
+      report.items.map(({ what }) => what),
+      [
+        'The part without a name, now a piano part',
+        'A short first measure, read as a pickup',
+      ],
+    )
+  })
 })
 
 describe('tracks become parts', () => {

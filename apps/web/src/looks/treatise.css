@@ -1,0 +1,367 @@
+/* The treatise look, after a graphic score of the 1960s: one white page
+   with black on it and nothing in a box. A heavy line runs under the top
+   of every page, what is pressed or chosen is a black shape on it, the
+   foot of the editor is two empty staves, and the one colour is kept for
+   what a pencil would mark: the cursor, the mode, and a notice. */
+@import './treatise/library.css';
+
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/jost-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
+    U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+[data-look='treatise'] {
+  --paper: #fbfaf5;
+  /* The page is the ground: there is no desk under it. */
+  --desk: var(--paper);
+  --ink: #111110;
+  --chrome: var(--paper);
+  --edge: var(--ink);
+  --field-edge: var(--ink);
+  --soft: #55554f;
+  /* Far from every colour a notice can have, so that neither is taken for
+     the other. */
+  --warn: #7d0f5c;
+  --on-pressed: var(--paper);
+  --round-small: 0;
+  --round: 0;
+  --round-large: 0;
+  --small-font: Jost, system-ui, sans-serif;
+  --text-label: 0.8rem;
+  --small-case: lowercase;
+  --small-spacing: 0.14em;
+  /* Nothing here casts a shadow. */
+  --shadow-near: transparent;
+  --shadow-far: transparent;
+  --shadow-over: transparent;
+  /* The heavy line, and the bar that says pressed. */
+  --treatise-line: 5px;
+  font-family: Jost, system-ui, sans-serif;
+}
+
+[data-look='treatise'][data-paper='cream'] {
+  --paper: #f4edda;
+}
+
+[data-look='treatise'][data-paper='grey'] {
+  --paper: #e8e7e1;
+}
+
+@media screen {
+  /* A dark page is the negative of the light one. */
+  [data-look='treatise'][data-dark] {
+    --paper: #0d0d0c;
+    --ink: #f3f2ec;
+    --soft: #a9a8a1;
+    --warn: #ff5fd0;
+  }
+
+  [data-look='treatise'][data-dark][data-paper='cream'] {
+    --paper: #14120d;
+  }
+
+  [data-look='treatise'][data-dark][data-paper='grey'] {
+    --paper: #232322;
+  }
+
+  /* A button is a word on a line, and a field a line to write on. */
+  [data-look='treatise'] :is(button, .button, .tool) {
+    border: none;
+    border-bottom: 2px solid var(--ink);
+    background: none;
+    text-transform: lowercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* A note's letter, a chord's name, and a finger's are music, and keep
+     their capitals. */
+  [data-look='treatise']
+    :is(.bar.touch, .side, .entry-piano)
+    :is(button, .tool) {
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  /* The keys under the score that have a word on them. */
+  [data-look='treatise'] .bar.touch .tool > span {
+    text-transform: lowercase;
+  }
+
+  [data-look='treatise'] :is(input, select, textarea):not(.text-entry) {
+    border: none;
+    border-bottom: 2px solid var(--ink);
+    background: none;
+  }
+
+  [data-look='treatise'] textarea {
+    border: 1px solid var(--ink);
+    border-bottom-width: 2px;
+  }
+
+  [data-look='treatise'] :is(input[type='checkbox'], input[type='range']) {
+    accent-color: var(--ink);
+    border: none;
+  }
+
+  /* A tool of the bars has no line until it is pressed, nor has the quiet
+     button at the end of a score's row. */
+  [data-look='treatise'] :is(.tool, .menu > button, .wordmark) {
+    border-bottom-color: transparent;
+  }
+
+  [data-look='treatise'] .actions .tool {
+    border-bottom-color: var(--ink);
+  }
+
+  /* The primary button, and what is pressed or chosen, is a black shape
+     with its word cut out of it. */
+  [data-look='treatise']
+    :is(
+      button.primary,
+      button:is([aria-pressed='true'], [aria-expanded='true']),
+      .segmented > button[aria-pressed='true'],
+      .segmented > label > input:checked + span,
+      .palette li[aria-selected='true']
+    ) {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--on-pressed);
+  }
+
+  /* In the fingering panel, which stands beside the music, it is the heavy
+     line alone, so that the notes stay the blackest thing on the page. */
+  [data-look='treatise'] .side button[aria-pressed='true'] {
+    background: none;
+    border-bottom-width: var(--treatise-line);
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  [data-look='treatise'] kbd {
+    color: inherit;
+  }
+
+  /* Under the pointer a word's line grows heavy. */
+  @media (hover: hover) {
+    [data-look='treatise']
+      :is(button, a.tool):hover:not(
+        :disabled,
+        .primary,
+        .wordmark,
+        .entry-piano *,
+        [aria-pressed='true'],
+        [aria-expanded='true']
+      ) {
+      background: none;
+      box-shadow: inset 0 calc(0px - var(--treatise-line)) 0 var(--ink);
+    }
+  }
+
+  [data-look='treatise'] .segmented {
+    border: none;
+    overflow: visible;
+  }
+
+  [data-look='treatise'] .segmented > * + *,
+  [data-look='treatise'] .segmented > button + button {
+    border-left: none;
+  }
+
+  [data-look='treatise'] .segmented > button,
+  [data-look='treatise'] .segmented > label > span {
+    border-bottom: 2px solid var(--ink);
+    background: none;
+    text-transform: lowercase;
+    letter-spacing: 0.04em;
+  }
+
+  [data-look='treatise'] .bar.edit > .segmented {
+    border: none;
+  }
+
+  /* The heavy line under the top of the page. */
+  [data-look='treatise'] .bar {
+    border-bottom: 1px solid var(--ink);
+  }
+
+  [data-look='treatise'] .bar.top {
+    border-bottom: var(--treatise-line) solid var(--ink);
+  }
+
+  [data-look='treatise'] .bar.touch .tool {
+    border: 1px solid var(--ink);
+  }
+
+  /* Beside the piano's keys the tools stand apart, each with its own edge. */
+  [data-look='treatise'] :not(:has(> .entry-piano)) > .bar.touch .tool + .tool {
+    border-left: none;
+  }
+
+  /* A piano's key is drawn as one, and is no word on a line. */
+  [data-look='treatise'] .entry-piano button {
+    border: none;
+  }
+
+  [data-look='treatise'] .heading :is(h2, p) {
+    font-family: Jost, system-ui, sans-serif;
+    font-style: normal;
+  }
+
+  [data-look='treatise'] .heading h2 {
+    font-weight: 200;
+    font-size: 2.6rem;
+  }
+
+  [data-look='treatise'] .heading p {
+    letter-spacing: 0.08em;
+  }
+
+  /* The paper has no edge. Beside it, where a wide window leaves room and
+     no panel stands, two arcs of great circles rise, whose centre is far off
+     the window, so that they stay in the margin and clear of the page. */
+  [data-look='treatise'] .page {
+    box-shadow: none;
+  }
+
+  @media (min-width: 1400px) {
+    [data-look='treatise'] .work:not(:has(.side, .source)) .sheet {
+      --treatise-reach: calc(50vw - 550px + 300px);
+      background: radial-gradient(
+          circle at calc(100% + 300px) 100%,
+          transparent calc(var(--treatise-reach) - 81px),
+          var(--ink) calc(var(--treatise-reach) - 80px)
+            calc(var(--treatise-reach) - 79px),
+          transparent calc(var(--treatise-reach) - 78px)
+            calc(var(--treatise-reach) - 6px),
+          var(--ink) calc(var(--treatise-reach) - 5px)
+            calc(var(--treatise-reach) - 1px),
+          transparent var(--treatise-reach)
+        )
+        no-repeat;
+    }
+  }
+
+  /* The foot of the editor is empty staves, two where the window is large
+     and one where it is not, with the mode's block standing on them and what
+     is said written over them. */
+  [data-look='treatise'] .status {
+    --treatise-staff: repeating-linear-gradient(
+      to bottom,
+      var(--ink) 0 1px,
+      transparent 1px 5px
+    );
+    border-top: none;
+    color: var(--ink);
+    background:
+      var(--treatise-staff) 0 4px / 100% 21px no-repeat,
+      var(--paper);
+  }
+
+  @media (min-width: 801px) and (min-height: 700px) {
+    [data-look='treatise'] .status {
+      min-height: 58px;
+      background:
+        var(--treatise-staff) 0 6px / 100% 21px no-repeat,
+        var(--treatise-staff) 0 33px / 100% 21px no-repeat,
+        var(--paper);
+    }
+
+    [data-look='treatise'] .status .mode {
+      min-width: 104px;
+    }
+  }
+
+  [data-look='treatise'] .status > :not(.mode, .gap) {
+    padding: 0 var(--space-8);
+    background: var(--paper);
+  }
+
+  [data-look='treatise'] .status .mode {
+    display: grid;
+    place-items: center;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: lowercase;
+  }
+
+  [data-look='treatise'] :is(.typed-line, .report) {
+    border-color: var(--ink);
+  }
+
+  /* What opens over the page is a frame with a heavy left side. */
+  [data-look='treatise'] :is(.popover, .palette, .menu [role='menu'], .update) {
+    border: 2px solid var(--ink);
+    border-left-width: 14px;
+  }
+
+  [data-look='treatise'] .popover-heading h2 {
+    font-weight: 300;
+    font-size: 1.5rem;
+    letter-spacing: 0.04em;
+    text-transform: lowercase;
+  }
+
+  [data-look='treatise'] .menu [role='menuitem'] {
+    border-bottom-color: transparent;
+  }
+
+  [data-look='treatise'] :is(.source, .side) {
+    border-color: var(--ink);
+  }
+
+  /* Its picture in Options. */
+  .miniature[data-look='treatise'] .mini-bar {
+    border-bottom-width: 2px;
+  }
+
+  .miniature[data-look='treatise'] .mini-bar .pressed {
+    background: var(--ink);
+    border: none;
+  }
+
+  [data-look='treatise'] .tools-of {
+    height: 32px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  [data-look='treatise'] .tools-of i {
+    border: none;
+  }
+
+  [data-look='treatise'] .tools-of .pressed {
+    background: var(--ink);
+  }
+
+  .miniature[data-look='treatise'] .mini-paper {
+    box-shadow: none;
+  }
+
+  .miniature[data-look='treatise'] .mini-foot {
+    border-top: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--ink) 0 1px,
+      transparent 1px 2px
+    );
+  }
+}
+
+/* What opens over the page unrolls from its heavy side. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-look='treatise'] .popover:popover-open {
+    animation: treatise-unroll 120ms ease-out;
+  }
+}
+
+@keyframes treatise-unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}

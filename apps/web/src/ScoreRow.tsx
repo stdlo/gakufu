@@ -1,13 +1,6 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  setInstrument,
-  type Instrument,
-  type Score,
-} from '@gakufu/core'
+import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import { useState } from 'react'
 import { changeScore, deleteScore, type Change, type Stored } from './db.ts'
-import { download, fileName, saveCopy } from './download.ts'
 import {
   INSTRUMENT_NAMES,
   INSTRUMENT_REFUSALS,
@@ -95,33 +88,9 @@ export function ScoreRow(props: {
           label,
           run: () => run(async () => setSharedAs(await shareLink(score))),
         }
-      case 'saveCopy':
-        return { label, run: () => run(() => saveCopy(score)) }
-      case 'exportMusicXml':
-        return {
-          label,
-          run: () =>
-            run(() =>
-              download(
-                `${fileName(title)}.musicxml`,
-                exportMusicXml(score),
-                'application/xml',
-              ),
-            ),
-        }
-      case 'exportMidi':
-        return {
-          label,
-          run: () =>
-            run(() =>
-              download(
-                `${fileName(title)}.mid`,
-                exportMidi(score),
-                'audio/midi',
-              ),
-            ),
-        }
-      case 'exportPdf':
+      case 'save':
+        return { label, run: () => run(() => action.save(score)) }
+      case 'print':
         return { label, run: () => printWhenOpen(id) }
       case 'changeTo':
         return { label, run: () => run(() => changeTo(action.instrument)) }

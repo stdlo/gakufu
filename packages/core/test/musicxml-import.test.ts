@@ -10,6 +10,7 @@ import {
   importMusicXml,
   performScore,
   staffMeasureAt,
+  unevenMeasures,
   type Score,
 } from '../src/index.ts'
 
@@ -748,7 +749,14 @@ test('a clef change among the notes is kept where it stands', () => {
     { at: 6720, clef: 'bass' },
   ])
   assert.deepEqual(clefsOf(score), ['treble', 'bass'])
-  assert.deepEqual(report.items, [])
+  assert.deepEqual(report.items, [
+    {
+      what: 'A short first measure, read as a pickup',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
 })
 
 test('a clef change among the notes of a lower voice reaches the upper one', () => {
@@ -776,6 +784,74 @@ test('a clef change among the notes of a lower voice reaches the upper one', () 
     clefOf(score, { part: 0, staff: 0, measure: 0, voice: 0, event: 2 }),
     'bass',
   )
+})
+
+describe('a first measure shorter than its time signature', () => {
+  const TWO_STAVES = PLAIN_ATTRIBUTES.replace(
+    '</attributes>',
+    '<staves>2</staves></attributes>',
+  )
+  const low = (notes: string) =>
+    `<backup><duration>4</duration></backup>${notes}`
+  const pickupIn = (...measures: string[]) => {
+    const { score, report } = importMusicXml(
+      document('Piano', ...measures),
+      'id',
+    )
+    return {
+      isPickup: score.measures[0]?.pickup ?? false,
+      voices: voicesAt(score, 0),
+      uneven: unevenMeasures(score),
+      said: report.items.map(({ what }) => what),
+    }
+  }
+
+  test('is read as a pickup where its staves stop together, and the report says so', () => {
+    assert.deepEqual(
+      pickupIn(
+        TWO_STAVES +
+          quarter('G', '<staff>1</staff>') +
+          low(quarter('C', '<staff>2</staff>', '5')),
+        FOUR_NOTES,
+      ),
+      {
+        isPickup: true,
+        voices: [['G4']],
+        uneven: [],
+        said: ['A short first measure, read as a pickup'],
+      },
+    )
+  })
+
+  test('is left as a mistake where its staves stop at different places', () => {
+    const { isPickup, uneven } = pickupIn(
+      TWO_STAVES +
+        quarter('G', '<staff>1</staff>') +
+        quarter('A', '<staff>1</staff>') +
+        '<backup><duration>8</duration></backup>' +
+        quarter('C', '<staff>2</staff>', '5'),
+      FOUR_NOTES,
+    )
+    assert.deepEqual({ isPickup, uneven }, { isPickup: false, uneven: [0] })
+  })
+
+  test('is left as a mistake where a second voice goes on past the first', () => {
+    const { isPickup, uneven } = pickupIn(
+      PLAIN_ATTRIBUTES +
+        quarter('G') +
+        low(quarter('C', '', '2')) +
+        quarter('D', '', '2'),
+      FOUR_NOTES,
+    )
+    assert.deepEqual({ isPickup, uneven }, { isPickup: false, uneven: [0] })
+  })
+
+  test('is no pickup where it is the only measure, or has no note', () => {
+    const rest =
+      '<note><rest/><duration>4</duration><type>quarter</type></note>'
+    assert.equal(pickupIn(PLAIN_ATTRIBUTES + quarter('G')).isPickup, false)
+    assert.equal(pickupIn(PLAIN_ATTRIBUTES + rest, FOUR_NOTES).isPickup, false)
+  })
 })
 
 test('a clef change at the barline loses nothing', () => {

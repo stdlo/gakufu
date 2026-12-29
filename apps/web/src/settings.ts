@@ -1,16 +1,23 @@
-// How the app looks and works, as the owner has set it on this device. Each setting
-// is one choice from a short list, kept in the browser.
+// How the app looks and works, as the user has set it on this device. Each
+// setting is one choice from a short list, kept in the browser.
 
 import { useSyncExternalStore } from 'react'
+import {
+  FALLBACK,
+  LOOK_NAMES,
+  LOOKS,
+  wearLook,
+  type LookName,
+} from './looks.ts'
 
 export const CHOICES = {
-  // The whole look: a printed label's, or the plain one.
-  look: ['label', 'plain'],
+  look: LOOK_NAMES,
   theme: ['system', 'light', 'dark'],
-  accent: ['vermilion', 'blue', 'teal', 'violet', 'rose', 'amber'],
-  paper: ['white', 'cream'],
+  // In the order of the colour wheel.
+  accent: ['vermilion', 'amber', 'teal', 'blue', 'violet', 'rose'],
+  paper: ['white', 'cream', 'grey'],
   scoreSize: ['small', 'medium', 'large'],
-  density: ['comfortable', 'compact'],
+  density: ['roomy', 'compact'],
   measureNumbers: ['shown', 'hidden'],
   octaveMarks: ['shown', 'hidden'],
   hints: ['shown', 'hidden'],
@@ -18,7 +25,7 @@ export const CHOICES = {
   wordmark: ['Gakufu', '楽譜'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
-  // Whether the library has been given its two sample scores, which it is
+  // Whether the library has been given its sample scores, which it is
   // once, so that a library emptied later stays empty.
   samples: ['wanted', 'given'],
 } as const
@@ -27,13 +34,20 @@ export type Settings = {
   [Key in keyof typeof CHOICES]: (typeof CHOICES)[Key][number]
 }
 
+// A phone, upright or on its side.
+const phone = window.matchMedia(
+  '(pointer: coarse) and (max-width: 520px), ' +
+    '(pointer: coarse) and (max-height: 500px)',
+)
+
 const DEFAULTS: Settings = {
-  look: 'label',
+  look: FALLBACK,
   theme: 'system',
   accent: 'vermilion',
   paper: 'white',
   scoreSize: 'medium',
-  density: 'comfortable',
+  // A phone has little room, and a wide screen has plenty.
+  density: phone.matches ? 'compact' : 'roomy',
   measureNumbers: 'shown',
   octaveMarks: 'shown',
   hints: 'shown',
@@ -89,46 +103,98 @@ function validated(stored: Record<string, unknown>): Settings {
   }
 }
 
-function load(): Settings {
+// What was chosen, as it is stored: only that, so that what was never
+// chosen follows the default of the device.
+function load(): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return validated(parsed && typeof parsed === 'object' ? { ...parsed } : {})
+    return parsed && typeof parsed === 'object' ? { ...parsed } : {}
   } catch {
     // Stored text that isn't JSON is as good as nothing stored.
-    return DEFAULTS
+    return {}
   }
 }
 
-let current = load()
+let chosen = load()
+let current = validated(chosen)
 // Whether the browser keeps what is chosen. One that blocks a site's data
 // refuses, and a choice then lasts until the page is closed.
 let isKept = true
 
-// Puts the settings on the page, where the stylesheet reads them. A dark
-// page is marked as such, whether chosen or taken from the system, so
-// the drawn music can be turned over to match.
-function apply(): void {
+// The look that was to be worn and could not be fetched, if any.
+let unfetched: LookName | undefined
+
+// Whether the page is dark: as chosen, or as the system is. A look with a
+// ground of its own has that one.
+function isDark({ look, theme }: Settings): boolean {
+  if (LOOKS[look].ground === 'light') return false
+  return theme === 'dark' || (theme === 'system' && prefersDark.matches)
+}
+
+// Puts a look on the page with the other settings, where the stylesheets
+// read them. A dark page is marked as such, so the drawn music can be
+// turned over to match, and the bars of a phone's browser take the colour
+// of the app's own.
+function dress(look: LookName): void {
   const root = document.documentElement
-  const dark =
-    current.theme === 'dark' ||
-    (current.theme === 'system' && prefersDark.matches)
+  const dark = isDark({ ...current, look })
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.toggleAttribute('data-dark', dark)
-  root.dataset.look = current.look
+  root.dataset.look = look
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute(
+      'content',
+      getComputedStyle(root).getPropertyValue('--chrome').trim(),
+    )
+}
+
+// Puts the settings on the page. The look is put on once its stylesheet
+// and its font are there, and the page wears the one before it until then.
+// One that can't be fetched leaves it so, or a page that wears none yet in
+// the first look, and `useUnfetchedLook` says it.
+async function apply(): Promise<void> {
+  const root = document.documentElement
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
   root.dataset.density = current.density
+  const { look } = current
+  // The browser's own ground is the right one from the start.
+  if (!root.dataset.look) {
+    root.style.colorScheme = isDark(current) ? 'dark' : 'light'
+  }
+  let worn: LookName | undefined = look
+  try {
+    await wearLook(look)
+  } catch {
+    worn = root.dataset.look
+      ? LOOK_NAMES.find((name) => name === root.dataset.look)
+      : await wearLook(FALLBACK).then(
+          () => FALLBACK,
+          () => undefined,
+        )
+  }
+  // Another may have been chosen meanwhile.
+  if (current.look !== look) return
+  if (worn) dress(worn)
+  const missing = worn === look ? undefined : look
+  if (missing === unfetched) return
+  unfetched = missing
+  for (const listener of listeners) listener()
 }
 
-prefersDark.addEventListener('change', apply)
-apply()
+prefersDark.addEventListener('change', () => void apply())
 
-// Sets one setting to one of its choices; anything else leaves it be.
+// Resolves once the page first wears a look, or can't be given one.
+export const dressed = apply()
+
+// Sets one setting to one of its choices; anything else sets its default.
 export function chooseSetting(key: keyof Settings, choice: string): void {
   // Read again first, so a choice made in another tab is kept.
-  current = validated({ ...(isKept ? load() : current), [key]: choice })
+  chosen = { ...(isKept ? load() : chosen), [key]: choice }
+  current = validated(chosen)
   try {
-    localStorage.setItem(KEY, JSON.stringify(current))
+    localStorage.setItem(KEY, JSON.stringify(chosen))
   } catch {
     isKept = false
   }
@@ -136,14 +202,15 @@ export function chooseSetting(key: keyof Settings, choice: string): void {
 }
 
 function changed(): void {
-  apply()
+  void apply()
   for (const listener of listeners) listener()
 }
 
 // A choice made in another tab shows in this one too.
 window.addEventListener('storage', (event) => {
   if (event.key !== KEY) return
-  current = load()
+  chosen = load()
+  current = validated(chosen)
   changed()
 })
 
@@ -151,12 +218,33 @@ export function getSettings(): Settings {
   return current
 }
 
+// The attributes that dress an element as the page is dressed, with some
+// of the settings changed: a picture of a choice in Options has them.
+export function dressedAs(settings: Settings): Record<
+  `data-${'look' | 'accent' | 'paper'}`,
+  string
+> & {
+  'data-dark': true | undefined
+} {
+  return {
+    'data-look': settings.look,
+    'data-accent': settings.accent,
+    'data-paper': settings.paper,
+    'data-dark': isDark(settings) || undefined,
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function useSettings(): Settings {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => current,
-  )
+  return useSyncExternalStore(subscribe, () => current)
+}
+
+// The look that was chosen and could not be fetched, while the page wears
+// another.
+export function useUnfetchedLook(): LookName | undefined {
+  return useSyncExternalStore(subscribe, () => unfetched)
 }

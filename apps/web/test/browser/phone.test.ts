@@ -31,10 +31,14 @@ afterEach(async () => {
   await Promise.all(browser.contexts().map((context) => context.close()))
 })
 
-// The app on a phone, in pixels as wide as most iPhones unless said.
+type Density = 'roomy' | 'compact'
+
+// The app on a phone, in pixels as wide as most iPhones unless said, with
+// the buttons as a phone has them unless others are chosen.
 async function openApp(
   width = 390,
   height = 844,
+  density?: Density,
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -42,6 +46,12 @@ async function openApp(
     isMobile: true,
   })
   const page = await context.newPage()
+  if (density) {
+    await page.addInitScript(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify({ density }),
+    )
+  }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(server.resolvedUrls?.local[0] ?? '')
@@ -480,11 +490,13 @@ test('the command list outlives the keyboard being put away, and closes at a tap
   assert.deepEqual(errors, [])
 })
 
-test('Options and Transpose have a button that closes them', async () => {
+test('“This score”, Options, and Transpose have a button that closes them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
-  for (const name of ['Options', 'Transpose']) {
+  for (const name of ['This score', 'Options', 'Transpose']) {
+    // The app's options open from the foot of the score's menu.
+    if (name === 'Options') await press(page, 'This score')
     await press(page, name)
     await page.getByRole('heading', { name, exact: true }).waitFor()
     await press(page, 'Close')
@@ -501,12 +513,13 @@ test('a button turned on looks turned on right after the tap', async () => {
   await press(page, 'Edit')
   const write = page.getByRole('button', { name: 'Notes', exact: true })
   await write.tap()
-  const quarter = page.getByRole('button', { name: 'Length: quarter note' })
   const ground = (button: typeof write) =>
     button.evaluate((element) => getComputedStyle(element).backgroundColor)
-  // The quarter is on too, and was not the button tapped last.
-  assert.equal(await ground(write), await ground(quarter))
-  // And one in the bar under the score.
+  // It has the mode's colour, as the mode's block on the status line has.
+  assert.equal(await ground(write), await ground(page.locator('.status .mode')))
+  // One in the bar under the score has the colour of any that is on, as the
+  // quarter is, which was not the button tapped last.
+  const quarter = page.getByRole('button', { name: 'Length: quarter note' })
   const stack = page.getByRole('button', { name: 'Stack', exact: true })
   assert.notEqual(await ground(stack), await ground(quarter))
   await stack.tap()
@@ -522,8 +535,8 @@ test('an option is applied where the browser refuses to store it', async () => {
     }
   })
   await press(page, 'Options')
-  await page.getByText('Dark', { exact: true }).tap()
-  await page.getByText('Teal', { exact: true }).tap()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => ({
       accent: document.documentElement.dataset.accent,
@@ -587,9 +600,14 @@ async function assertUsable(page: Page, shown: string): Promise<void> {
   assert.deepEqual(await sliding(page), [], shown)
 }
 
-for (const width of [390, 360]) {
-  test(`on the library every control is named, large enough, and on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+// Each width that is tried, with the buttons of each kind.
+const PHONES = [390, 360].flatMap((width) =>
+  (['roomy', 'compact'] as const).map((density) => ({ width, density })),
+)
+
+for (const { width, density } of PHONES) {
+  test(`on the library every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, 844, density)
     await assertUsable(page, 'The library')
     for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
       await press(page, panel)
@@ -601,8 +619,8 @@ for (const width of [390, 360]) {
     assert.deepEqual(errors, [])
   })
 
-  test(`in the editor every control is named, large enough, and on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+  test(`in the editor every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, 844, density)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
     await press(page, 'Speed, 100%')
@@ -615,8 +633,13 @@ for (const width of [390, 360]) {
     await assertUsable(page, 'Play in')
     await page.getByLabel('From').selectOption('microphone')
     await assertUsable(page, 'Play in from the microphone')
-    await press(page, 'Close', 'Options')
+    await press(page, 'Close', 'This score')
+    await assertUsable(page, 'This score')
+    await press(page, 'Options')
     await assertUsable(page, 'Options')
+    await press(page, 'Pressing dev')
+    await page.getByRole('heading', { name: 'On a phone' }).waitFor()
+    await assertUsable(page, 'What changed')
     assert.deepEqual(errors, [])
   })
 }
@@ -636,9 +659,9 @@ async function modeOn(page: Page, button: string) {
   }
 }
 
-for (const width of [390, 360]) {
-  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
+for (const { width, density } of PHONES) {
+  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide, ${density}`, async () => {
+    const { page, errors } = await openApp(width, 844, density)
     await openSample(page, 'Ode to Joy')
     assert.equal(await page.locator('.status .mode').textContent(), 'View')
     await press(page, 'Edit')
@@ -963,20 +986,22 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(errors, [])
 })
 
-test('on the narrowest phones nothing slides sideways, and the keys are as wide as a finger', async () => {
-  const { page, errors } = await openApp(320)
-  assert.deepEqual(await sliding(page), [])
-  await openSample(page, 'Study in A minor')
-  assert.deepEqual(await sliding(page), [])
-  await press(page, 'Edit')
-  for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
-    await press(page, mode)
-    await assertUsable(page, mode)
-  }
-  await press(page, 'Notes')
-  assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
-  assert.deepEqual(errors, [])
-})
+for (const density of ['roomy', 'compact'] as const) {
+  test(`on the narrowest phones nothing slides sideways, and the keys are as wide as a finger, ${density}`, async () => {
+    const { page, errors } = await openApp(320, 844, density)
+    assert.deepEqual(await sliding(page), [])
+    await openSample(page, 'Study in A minor')
+    assert.deepEqual(await sliding(page), [])
+    await press(page, 'Edit')
+    for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
+      await press(page, mode)
+      await assertUsable(page, mode)
+    }
+    await press(page, 'Notes')
+    assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
+    assert.deepEqual(errors, [])
+  })
+}
 
 // Where the controls of the top bar start and end, View and Edit as one.
 function topBar(page: Page): Promise<{ left: number; right: number }[]> {
@@ -1006,7 +1031,7 @@ for (const [width, gap] of [
       // Half a pixel forgives where the browser rounds.
       assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
     }
-    await press(page, 'Options', 'Close')
+    await press(page, 'This score', 'Close')
     await assertUsable(page, 'Viewing')
     await press(page, 'Edit')
     assert.deepEqual(await topBar(page), viewing)
@@ -1118,28 +1143,163 @@ test('keys are named in the command list on a tablet, and not on a phone', async
   assert.deepEqual(errors, [])
 })
 
-test('small buttons, chosen on a computer, change nothing under a finger', async () => {
-  const { page, errors } = await openApp()
-  const sizes = () =>
-    page.evaluate(() => {
-      const { fontSize } = getComputedStyle(document.documentElement)
-      const search = document.querySelector('input[type=search]')
-      return { fontSize, height: search?.getBoundingClientRect().height }
-    })
-  const roomy = await sizes()
-  await page.evaluate(() =>
-    localStorage.setItem('gakufu.settings', '{"density":"compact"}'),
+// What can be slid in what is open over the page: sideways never, and up
+// and down only when it is taller than the screen leaves it.
+function slides(page: Page, id: string) {
+  return page.locator(`#${id} .popover-body`).evaluate((body) => ({
+    sideways: body.scrollWidth > body.clientWidth,
+    upAndDown: body.scrollHeight > body.clientHeight,
+  }))
+}
+
+test('the colours stand in one row on the narrowest phone, each large enough for a finger', async () => {
+  const { page, errors } = await openApp(320)
+  await press(page, 'Options')
+  const swatches = await page
+    .getByRole('group', { name: 'Colour' })
+    .locator('label')
+    .evaluateAll((labels) =>
+      labels.map((label) => {
+        const { top, width, height } = label.getBoundingClientRect()
+        return { top, isLarge: width >= 44 && height >= 44 }
+      }),
+    )
+  assert.equal(swatches.length, 6)
+  assert.deepEqual(
+    swatches.map(({ isLarge }) => isLarge),
+    [true, true, true, true, true, true],
   )
+  assert.equal(new Set(swatches.map(({ top }) => top)).size, 1)
+  assert.equal((await slides(page, 'options')).sideways, false)
+  assert.deepEqual(await sliding(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('Options is whole on a phone’s screen, with nothing to slide, and “This score”, which has the sounds too, slides up and down alone', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Options')
+  assert.deepEqual(await slides(page, 'options'), {
+    sideways: false,
+    upAndDown: false,
+  })
+  await press(page, 'Close')
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'This score')
+  assert.deepEqual(await slides(page, 'this-score'), {
+    sideways: false,
+    upAndDown: true,
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('an open score is saved and exported from its own menu, each file within the tap', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // Safari may refuse a file saved after the tap. The print window can't
+  // be driven, so the page notes that it was asked for, and when.
+  await page.evaluate(() => {
+    const saved: string[] = []
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function save() {
+      saved.push(`${window.event?.type} ${this.href}`)
+      document.body.dataset.saved = saved.join('\n')
+      click.call(this)
+    }
+    window.print = () => {
+      document.body.dataset.printed = window.event?.type
+    }
+  })
+  await press(page, 'This score')
+  for (const [item, name] of [
+    ['Save a copy', 'Ode to Joy.gakufu'],
+    ['Export MusicXML', 'Ode to Joy.musicxml'],
+    ['Export MIDI', 'Ode to Joy.mid'],
+  ] as const) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      press(page, item),
+    ])
+    assert.equal(download.suggestedFilename(), name)
+  }
+  await press(page, 'Export PDF')
+  assert.deepEqual(
+    await page.evaluate(async () => ({
+      printed: document.body.dataset.printed,
+      saved: await Promise.all(
+        (document.body.dataset.saved ?? '').split('\n').map(async (line) => {
+          const [during, address = ''] = line.split(' ')
+          const text = await (await fetch(address)).text()
+          return { during, starts: text.trimStart().slice(0, 5) }
+        }),
+      ),
+    })),
+    {
+      printed: 'click',
+      saved: [
+        { during: 'click', starts: '{"for' },
+        { during: 'click', starts: '<?xml' },
+        { during: 'click', starts: 'MThd\0' },
+      ],
+    },
+  )
+  // The menu is still open, for the next thing done with the score.
+  await page.getByRole('heading', { name: 'This score' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// How large the letters and the search box are, and how high the bar of a
+// score with its two rows of keys leaves the music.
+function sizes(page: Page) {
+  return page.evaluate(() => {
+    const search = document.querySelector('input[type=search]')
+    const row = document.querySelector('.library .rows > li')
+    return {
+      density: document.documentElement.dataset.density,
+      letters: Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      ),
+      control: search?.getBoundingClientRect().height,
+      row: row?.getBoundingClientRect().height ?? 0,
+    }
+  })
+}
+
+test('a phone starts compact, with smaller letters and closer rows than roomy and controls as high for a finger', async () => {
+  const { page: phone, errors } = await openApp()
+  const { page: roomyPhone } = await openApp(390, 844, 'roomy')
+  const compact = await sizes(phone)
+  const roomy = await sizes(roomyPhone)
+  assert.deepEqual(
+    [compact.density, compact.letters, compact.control],
+    ['compact', 14, 44],
+  )
+  assert.deepEqual(
+    [roomy.density, roomy.letters, roomy.control],
+    ['roomy', 15, 44],
+  )
+  assert.ok(compact.row < roomy.row - 4)
+  assert.deepEqual(errors, [])
+})
+
+test('what is chosen besides leaves the buttons as the device has them, and roomy is kept once chosen', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Options')
+  await page.getByRole('radio', { name: 'Teal' }).check()
+  assert.deepEqual(
+    await page.evaluate(() => localStorage.getItem('gakufu.settings')),
+    JSON.stringify({ samples: 'given', accent: 'teal' }),
+  )
+  await page.getByRole('radio', { name: 'Roomy' }).check()
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  assert.deepEqual(await sizes(), roomy)
+  assert.equal((await sizes(page)).density, 'roomy')
   assert.deepEqual(errors, [])
 })
 
 test("a part's sounds fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options')
+  await press(page, 'This score')
   const rows = await page.locator('.sounds > div').evaluateAll((all) =>
     all.map((row) => {
       const [choose, hear] = [...row.querySelectorAll('button')].map((button) =>
@@ -1159,7 +1319,7 @@ test("a part's sounds fit a phone: each on a row of its own, as high as a finger
     assert.ok(row.left >= 0 && row.right <= 390)
     assert.equal(row.isOneRow, true)
   }
-  const body = page.locator('#options .popover-body')
+  const body = page.locator('#this-score .popover-body')
   assert.equal(
     await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
     true,
@@ -1172,10 +1332,23 @@ test("a part's sounds fit a phone: each on a row of its own, as high as a finger
   assert.deepEqual(errors, [])
 })
 
-test('Options says which build is running', async () => {
+test('Options on a phone has the round label, in the form each look gives it, which opens what changed', async () => {
   const { page, errors } = await openApp()
-  await press(page, 'Options')
-  await page.getByText('Gakufu, build dev').waitFor()
+  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+    await press(page, 'Options')
+    await page.getByRole('radio', { name: look }).check()
+    await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
+    const label = page.locator('#options .sticker')
+    // Its own size, since a look may turn it a little.
+    const size = await label.evaluate((disc) =>
+      disc instanceof HTMLElement ? [disc.offsetWidth, disc.offsetHeight] : [],
+    )
+    assert.deepEqual(size, [92, 92], look)
+    await label.getByRole('button', { name: 'Pressing dev' }).tap()
+    const changes = page.getByRole('dialog', { name: 'What changed' })
+    await changes.getByText('This is build dev.').waitFor()
+    await press(page, 'Close')
+  }
   assert.deepEqual(errors, [])
 })
 
@@ -1551,4 +1724,31 @@ test("a recorder's piano keys are its own notes, and a guitar's give way to its 
   await press(page, 'Fingering')
   assert.notEqual(await keys.count(), 0)
   assert.deepEqual(errors, [])
+})
+
+test("no look's status line is higher than another's on a phone, nor its controls smaller than a finger", async () => {
+  for (const width of [390, 320]) {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Measures')
+    const heights: (number | undefined)[] = []
+    for (const look of ['label', 'plain', 'treatise', 'riso']) {
+      await page.evaluate((chosen) => {
+        localStorage.setItem(
+          'gakufu.settings',
+          JSON.stringify({ look: chosen }),
+        )
+        // As a choice made in another tab is heard.
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: 'gakufu.settings' }),
+        )
+      }, look)
+      await page.locator(`:root[data-look=${look}]`).waitFor()
+      await assertUsable(page, `${look} at ${width}`)
+      heights.push((await page.locator('.status').boundingBox())?.height)
+    }
+    assert.equal(new Set(heights).size, 1, heights.join())
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
 })

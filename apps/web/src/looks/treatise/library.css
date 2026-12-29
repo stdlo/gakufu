@@ -1,0 +1,125 @@
+/* The treatise look in the library: the name drawn light and large over a
+   heavy line, the scores numbered like the pages of one, and the round
+   label. */
+@media screen {
+  [data-look='treatise'] .library > header {
+    padding-bottom: var(--space-12);
+    border-bottom: var(--treatise-line) solid var(--ink);
+  }
+
+  [data-look='treatise'] .wordmark {
+    font-family: Jost, system-ui, sans-serif;
+    font-weight: 200;
+    font-size: 3.2rem;
+    line-height: 1;
+  }
+
+  [data-look='treatise'] .wordmark svg {
+    height: 2.4rem;
+  }
+
+  /* The scores are numbered like the pages of one, with a hairline between
+     them. */
+  [data-look='treatise'] .library {
+    counter-reset: score;
+  }
+
+  [data-look='treatise'] .library .rows {
+    gap: 0;
+  }
+
+  [data-look='treatise'] .library .rows > li {
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  [data-look='treatise'] .library .rows > li:has(> a) {
+    counter-increment: score;
+  }
+
+  [data-look='treatise'] .library .rows > li > a {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    padding-left: 0;
+  }
+
+  [data-look='treatise'] .library .rows > li > a::before {
+    content: counter(score);
+    grid-row: span 2;
+    font-weight: 200;
+    font-size: 3rem;
+    line-height: 1;
+  }
+
+  [data-look='treatise'] .library .rows > li .title {
+    font-weight: 400;
+    font-size: 1.5rem;
+  }
+
+  /* An empty library is an empty staff, with what to do written under
+     it. */
+  [data-look='treatise'] .library .empty::before {
+    content: '';
+    display: block;
+    height: 57px;
+    margin: var(--space-24) 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--ink) 0 1px,
+      transparent 1px 14px
+    );
+  }
+
+  /* The round label is a circle with the foot of it filled in, and a staff
+     cut out of the black. */
+  [data-look='treatise'] .sticker {
+    --sticker-most: 216px;
+    border: 1px solid var(--ink);
+    background:
+      repeating-linear-gradient(
+          to bottom,
+          var(--paper) 0 1px,
+          transparent 1px 5px
+        )
+        0 88% / 100% 21px no-repeat,
+      linear-gradient(to bottom, transparent 66%, var(--ink) 66%);
+  }
+
+  /* The print stands clear of the black. */
+  [data-look='treatise'] .sticker button {
+    align-content: start;
+    background: none;
+    border: none;
+    color: var(--ink);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+  }
+
+  [data-look='treatise'] .sticker button::before {
+    content: '';
+    height: calc(var(--sticker) * 0.09);
+  }
+
+  @media (min-width: 1180px) {
+    [data-look='treatise'] .library > .sticker {
+      top: 132px;
+    }
+
+    [data-look='treatise'] .library > .sticker button {
+      font-size: 0.68rem;
+      line-height: 1.6;
+    }
+
+    [data-look='treatise'] .library > .sticker button::before {
+      height: calc(var(--sticker) * 0.15);
+    }
+  }
+
+  /* On a narrow phone the name leaves room for the buttons beside it. */
+  @media (max-width: 400px) {
+    [data-look='treatise'] .wordmark {
+      font-size: 2.4rem;
+    }
+  }
+}

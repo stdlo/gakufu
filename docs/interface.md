@@ -1,34 +1,50 @@
 # The interface
 
-The rules a change to how the app looks or what it says keeps to. The stylesheets hold the values, as variables in `apps/web/src/styles.css`.
+The rules a change to how the app looks or what it says keeps to. The stylesheets hold the values, as variables: those every look shares in `apps/web/src/styles.css`, and those a look decides in its own stylesheet in `apps/web/src/looks`.
 
 ## Spacing
 
-- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
+- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. Compact, in Options, draws the four widest a quarter narrower, and every letter a little smaller, from the same rules. A phone starts compact and every other screen roomy. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
 - 8 between controls in a row, 4 between a field's name and the field, 12 between the rows of a form, 16 inside what opens over the page, and 24 around a page.
 - Nothing is lined up with a negative margin: the box that is off is put right.
 
 ## Type
 
-- What is read or typed is 1rem, the headings of popovers and panels too, which are bold.
+- Sizes follow the browser's own text size: the page is 15 pixels where that is 16, or 14 where compact is chosen, and a size in pixels is only a least one.
+- What is read or typed is 1rem, the headings of popovers and panels too, which are bold unless the look sets them otherwise.
 - What explains is `--text-small`.
-- A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print.
+- A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
 - The serif is for the app's name and a score's title and composer. The print of the round label, and the letters inside a drawing, belong to the drawing.
 - Anything that is music, such as a length, a rest, or an accidental, is in the music font at `--text-music`, and larger only when the sign is small beside a note. It is never a letter that looks like it.
 
 ## Controls
 
-- Every button, field, and tool is `--control` high, which is 44 under a finger, and one with only an icon is square.
+- Every button, field, and tool is `--control` high, which is 44 under a finger, roomy or compact, and one with only an icon is square.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
-- The primary button, filled with the colour, finishes a form or begins a score. A form has one.
-- What is pressed or chosen, and a button while what it opens is open, has the tint, with its words in ink.
+- The primary button finishes a form or begins a score. A form has one. It is filled as the look fills it: with the colour in Label and Plain.
+- What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Label and Plain with the tint, its words in ink. Words and a focus ring that stand on it have `--on-pressed`.
+- With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
+- A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
 
 ## Colour
 
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
-- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button's line, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import was unsure of.
+- Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button while it is on, which has no other colour, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import was unsure of.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
+
+## Looks
+
+- A look is one stylesheet in `looks`, named in `looks.ts` with whether it has a dark page, put on the page as `data-look`, and fetched when it is first worn. A look with a ground of its own has no dark page, and Options then offers no choice of light or dark.
+- Every look gives a value to each variable the shared stylesheets leave to a look: the grounds and inks, the corners, and the small print. A variable that one look alone reads begins with that look's name. A test reads the stylesheets for both.
+- A look may set the grounds and the ink; the face, weight, case, and spacing of the app's own words; the size of the app's name, of a popover's heading, and of a score's title on the screen; the shape and the edge of a control; how the primary button, the pressed, and the chosen show; the rules between things; what frames the paper; the shape of the mode's block; what stands in place of the round label; a texture or an ornament that no word stands on; and how what opens over the page opens.
+- The round label is small in the library from a tablet up, under the scores or beside them, and large where a window has room for all of its print. On a phone it stands at the foot of Options in place of the build's name. Each look draws its own, and Plain has one in Options alone.
+- A look never changes the music, which is engraved as it is, in black on a light page and turned over on a dark one; nor what a control does, where it stands, or how large it is, nor how high a bar is, but for Treatise's status line, which on a large window is two staves high; nor the steps of spacing; nor what `--warn` and the modes' colours are for; nor the letters of a score's title and composer, which stay as they were typed.
+- In every look, on each of its grounds, with each paper and each colour, words are 4.5 to 1 against what they stand on, and a field's edge, the focus ring, and the cursor on the page 3 to 1. The modes' colours are told apart, and in Treatise and Riso a problem's from a notice's. A test computes every pair from the stylesheets' own values.
+- All of a look but its variables is for the screen, inside `@media screen`: on paper a score is ink on white, whatever look is worn.
+- A look that can't be fetched leaves the page in the one it wears, or in Label where it wears none yet, and the app says so. A font is waited for no longer than a second and a half.
+- A look's font is a file the app serves, with its licence beside it and in `licences.txt`. It is fetched when the look is first worn, kept for use with no network, and never fetched for a look that is not worn.
+- The picture of a look in Options is drawn by the look's own stylesheet.
 
 ## Tools in the bars
 
@@ -50,12 +66,13 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## What opens over the page
 
-- It is a `Popover`, opened by an `Opener`: a heading that is the opener's own word, Close at the right, under its opener and no further left than the page's column, one at a time. One in which work goes on, as a take does in Play in, stays when another opens: Stop, Escape, or closing it ends the work, and keeps what was done. What would be lost by ending it, as a recording that is being written down, only Cancel drops, and it goes on with the popover closed.
+- It is a `Popover`, opened by an `Opener`: a heading that is the opener's own word, Close at the right, under its opener and no further left than the page's column, one at a time. It stands under the opener that was pressed, and one opened from inside another, as Options is from “This score” on a phone, stands where that one stood and gives the keyboard back to where that one would. One in which work goes on, as a take does in Play in, stays when another opens: Stop, Escape, or closing it ends the work, and keeps what was done. What would be lost by ending it, as a recording that is being written down, only Cancel drops, and it goes on with the popover closed.
 - The keyboard goes to its first control, and back to the opener once it closes, or to the score when a pointer opened it.
 - Escape closes it, and so does a press outside. That press does nothing else, wherever it falls, unless it is on the button of something else that opens, which opens in its place. `closeOnPressOutside` holds this for the whole page. What was typed in it is still there when it is opened again.
 - Tab goes round inside a popover, as in any dialog that covers the page, since the page's keys do nothing until it closes. In the two that leave the score its keys, Tab goes out and on. In a menu, Tab closes it and goes on from its button. The command list and the typed line have one place for the keyboard, where Tab stays. These are the patterns for a dialog and a menu in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), which say of Tab in a dialog: “If focus is on the last tabbable element inside the dialog, moves focus to the first tabbable element inside the dialog”, and in a menu: “move focus out of the menu or menubar, and close all menus and submenus”.
 - How to do something outside the app, such as adding a bookmark, is numbered steps in the popover it is for, behind a line that opens them when they are not its main way. What was typed stays beside them.
 - Two stay open while the score is worked on, and leave it its keys: Transpose and Play in.
+- The app's own settings and a score's are two popovers with two openers, never one with two parts. Options holds what is the same for every score. “This score” is there only with a score open, and holds what is done with that score, sharing, saving, and exporting first, and what is set for it, its sound included. What is done with a score is one list, in `scoreActions.ts`, which the library's menu for a score reads too. For a score from a link both the list and the menu stop at what works without keeping it.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
 ## Messages
@@ -74,6 +91,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Motion
 
 - Nothing moves by itself, slides, or fades: what a key or a press does is there at once.
+- A look may give what opens over the page an opening of its own, no longer than 150 milliseconds. It takes the keyboard at once all the same, and opens with no movement where the system asks for less motion.
 
 ## Words
 
@@ -91,4 +109,5 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings has its size beside its name wherever it can be chosen, since choosing it fetches them.
 - A distance is a semitone, a tone, or an octave where it has a name.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
-- Build, for which version is running, in Options, where it is looked up. The round label in the library says Pressing for the same thing, as a record's label does, and nothing else does.
+- Options for the app's own settings, and “This score” for the open score's menu. Never settings or preferences.
+- Build, for which version is running, in Options, where it is looked up. The round label says Pressing for the same thing, as a record's label does, and nothing else does. A press on either opens “What changed”.

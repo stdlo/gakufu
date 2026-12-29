@@ -9,6 +9,7 @@ import {
   type Score,
 } from '../model.ts'
 import { placePedals } from '../pedalPlaces.ts'
+import { reportPickup, startsShort } from '../pickup.ts'
 import { passesThrough } from '../unfold.ts'
 import { gapRests } from '../fill.ts'
 import {
@@ -98,6 +99,11 @@ export function importScoreElement(
     ...readHeader(root, reporter),
     parts: read.map(({ part }) => part),
     measures,
+  }
+  const [first] = measures
+  if (first && startsShort(score)) {
+    first.pickup = true
+    reportPickup(reporter)
   }
   fillShortVoices(
     score,

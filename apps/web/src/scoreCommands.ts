@@ -301,6 +301,7 @@ export const SCORE_COMMANDS: Command[] = [
     },
   })),
   ...INSTRUMENTS.map((instrument): Command => ({
+    id: `instrument-${instrument}`,
     title: `Instrument: this part is for ${instrument}`,
     edit: (editor) => changeInstrument(editor, instrument),
   })),
@@ -338,6 +339,7 @@ export const SCORE_COMMANDS: Command[] = [
     edit: nameComposer,
   },
   {
+    id: 'print',
     in: 'any',
     title: 'Print, or export PDF',
     key: 'Ctrl+P',
@@ -370,6 +372,7 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.detachSource(),
   },
   {
+    id: 'shareLink',
     in: 'any',
     title: 'Share a link that holds the score',
     act: (shell) => shell.shareLink(),
@@ -382,11 +385,13 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.saveCopy(),
   },
   {
+    id: 'exportMusicXml',
     in: 'any',
     title: 'Export MusicXML',
     act: (shell) => shell.exportMusicXml(),
   },
   {
+    id: 'exportMidi',
     in: 'any',
     title: 'Export MIDI',
     act: (shell) => shell.exportMidi(),

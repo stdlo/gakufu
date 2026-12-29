@@ -4,6 +4,7 @@ import {
   durationTicks,
   eventStarts,
   guitarStudy,
+  jingleBells,
   isSupportedTuplet,
   measureMetaAt,
   measureNumbers,
@@ -124,7 +125,7 @@ function everyVoiceIsFull(score: Score): boolean {
   )
 }
 
-test('both sample scores fill every measure of every staff', () => {
+test('the sample scores fill every measure of every staff', () => {
   const ode = odeToJoy()
   assert.equal(ode.measures.length, 16)
   assert.equal(ode.parts[0]?.staves.length, 2)
@@ -133,6 +134,10 @@ test('both sample scores fill every measure of every staff', () => {
   const study = guitarStudy()
   assert.equal(study.measures.length, 8)
   assert.equal(everyVoiceIsFull(study), true)
+
+  const chorus = jingleBells()
+  assert.equal(chorus.measures.length, 16)
+  assert.equal(everyVoiceIsFull(chorus), true)
 })
 
 test('a measure is uneven when a voice is long, or short without being a pickup', () => {

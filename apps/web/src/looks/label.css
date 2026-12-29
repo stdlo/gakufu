@@ -1,0 +1,80 @@
+/* The label look, after a record's printed label: a black or a pale
+   ground with one colour on it, square corners, and small print set in
+   capitals of one width, like the numbers on a pressing. */
+[data-look='label'] {
+  --paper: #f6f4ee;
+  --desk: #dddbd0;
+  --ink: #151514;
+  --chrome: #eceae1;
+  --edge: #b4b1a3;
+  --field-edge: #7d7a6e;
+  --soft: #5a584f;
+  /* Far from the look's own vermilion, so a warning is never taken for
+     the selection. */
+  --warn: #9c1458;
+  --on-pressed: var(--ink);
+  --round-small: 1px;
+  --round: 2px;
+  --round-large: 2px;
+  --small-font:
+    ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas,
+    monospace;
+  /* Capitals of one width run wider and look larger than the same words in
+     the plain face. */
+  --text-label: 0.72rem;
+  --small-case: uppercase;
+  --small-spacing: 0.06em;
+  /* The round label: any of the colours, darkened on a pale ground until the
+     small print on it reads. */
+  --label-ground: color-mix(in srgb, var(--accent) 78%, black);
+}
+
+[data-look='label'][data-paper='cream'] {
+  --paper: #f1e6cc;
+}
+
+[data-look='label'][data-paper='grey'] {
+  --paper: #e7e6df;
+}
+
+@media screen {
+  [data-look='label'][data-dark] {
+    --paper: #161514;
+    --desk: #090909;
+    --ink: #ebe8e1;
+    --chrome: #0f0f0e;
+    --edge: #3b3936;
+    --field-edge: #7d7a72;
+    --soft: #9d998f;
+    --warn: #ff7ab0;
+    --label-ground: var(--accent);
+  }
+
+  [data-look='label'][data-dark][data-paper='cream'] {
+    --paper: #1b1916;
+  }
+
+  [data-look='label'][data-dark][data-paper='grey'] {
+    --paper: #242322;
+  }
+
+  /* The ground has the grain of paper that went through a copier. It is
+     one small tile drawn once. */
+  [data-look='label'] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+}
+
+/* The round label, as a record has. */
+@media screen {
+  [data-look='label'] .sticker {
+    color: var(--paper);
+    background: var(--label-ground);
+  }
+
+  [data-look='label'] .sticker button {
+    color: inherit;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+}

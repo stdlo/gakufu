@@ -1,49 +1,67 @@
-// What is done with a whole score: one list, for its row in the library and
-// for any menu of an open score.
+// What is done with a whole score: one list, which its row in the library
+// and its own menu while it is open both read, so the two never offer
+// different things.
 
 import type { Instrument, Score } from '@gakufu/core'
+import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { INSTRUMENTS } from './instrument.ts'
 
-// What is done with a score as it is, wherever it is from. A score opened from
-// a link is offered these and no others.
 export type ScoreAction = {
-  does: 'shareLink' | 'saveCopy' | 'exportMusicXml' | 'exportMidi' | 'exportPdf'
   label: string
-}
+  // The command that does it to the open score.
+  command: string
+} & (
+  | { does: 'shareLink' }
+  // How it makes a file of a score, open or not.
+  | { does: 'save'; save: (score: Score) => void }
+  | { does: 'print' }
+  | { does: 'changeTo'; instrument: Instrument }
+)
 
-export const SCORE_ACTIONS: ScoreAction[] = [
-  { does: 'shareLink', label: 'Share a link' },
-  { does: 'saveCopy', label: 'Save a copy' },
-  { does: 'exportMusicXml', label: 'Export MusicXML' },
-  { does: 'exportMidi', label: 'Export MIDI' },
-  { does: 'exportPdf', label: 'Export PDF' },
+// What is done with a score as it is, wherever it is from. A score opened from
+// a link is offered these and no others: its id can be that of one of the
+// visitor's own, which what changes a score of the library would then change.
+export const UNCHANGING_ACTIONS: ScoreAction[] = [
+  { label: 'Share a link', command: 'shareLink', does: 'shareLink' },
+  { label: 'Save a copy', command: 'saveCopy', does: 'save', save: saveCopy },
+  {
+    label: 'Export MusicXML',
+    command: 'exportMusicXml',
+    does: 'save',
+    save: saveMusicXml,
+  },
+  {
+    label: 'Export MIDI',
+    command: 'exportMidi',
+    does: 'save',
+    save: saveMidi,
+  },
+  { label: 'Export PDF', command: 'print', does: 'print' },
 ]
 
-// What changes the score that the library has under an id. The id of a score
-// from a link can be that of one of the visitor's own, so these are never for
-// a score that is not from the library.
-export type StoredAction =
-  | { does: 'changeTo'; instrument: Instrument; label: string }
-  | { does: 'delete'; label: string }
-
-// A score of several parts is changed part by part, in the editor.
-export function changesOf(score: Score): StoredAction[] {
+// The actions for a score of the library, in the order the library offers
+// them. A score of several parts is changed part by part, with the commands.
+export function scoreActions(score: Score): ScoreAction[] {
   const [only, ...others] = score.parts
-  if (!only || others.length > 0) return []
-  return INSTRUMENTS.filter((name) => name !== only.instrument).map(
-    (instrument) => ({
+  const instruments =
+    only && others.length === 0
+      ? INSTRUMENTS.filter((instrument) => instrument !== only.instrument)
+      : []
+  return [
+    ...instruments.map((instrument): ScoreAction => ({
+      label: `Change to ${instrument}`,
+      command: `instrument-${instrument}`,
       does: 'changeTo',
       instrument,
-      label: `Change to ${instrument}`,
-    }),
-  )
+    })),
+    ...UNCHANGING_ACTIONS,
+  ]
 }
 
-// Everything the library offers for one of its scores, in its order.
-export function libraryActions(score: Score): (ScoreAction | StoredAction)[] {
-  return [
-    ...changesOf(score),
-    ...SCORE_ACTIONS,
-    { does: 'delete', label: 'Delete' },
-  ]
+// Everything the library offers for one of its scores. Deleting is the
+// library's alone, since an open score is not deleted from under its editor.
+export function libraryActions(
+  score: Score,
+): (ScoreAction | { label: string; does: 'delete' })[] {
+  return [...scoreActions(score), { label: 'Delete', does: 'delete' }]
 }

@@ -53,6 +53,11 @@
   text-decoration: none;
 }
 
+/* One of two joined is as high as the edge round them leaves. */
+.segmented > .tool {
+  height: auto;
+}
+
 /* A sign from the music font. A note stands on its line of text, low in the
    button, and a sign that is centred on the line stands higher. */
 .tool.glyph {
@@ -76,7 +81,7 @@
 
 .tool.glyph.small {
   padding-top: var(--space-6);
-  font-size: 36px;
+  font-size: var(--text-music-small);
 }
 
 /* A tool that does nothing in the mode that is on keeps its place. */
@@ -202,12 +207,22 @@
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-8);
+}
+
+.bar.edit .group:not(.segmented) {
   border: none;
   border-radius: 0;
 }
 
-.bar.edit .group + .group {
+.bar.edit .group + .group:where(:not(.segmented)) {
   border-left: 1px solid var(--edge);
+}
+
+/* The two voices are one control, and not a group of tools. */
+.bar.edit > .segmented {
+  gap: 0;
+  margin-left: var(--space-8);
+  padding: 0;
 }
 
 .bar.edit .group:first-child {
@@ -226,13 +241,18 @@
     padding: 0 var(--space-2);
   }
 
+  .bar.edit > .segmented {
+    margin-left: var(--space-2);
+    padding: 0;
+  }
+
   .bar.edit :is(.lengths, .entering) {
     gap: 0;
   }
 
   .bar.edit .tool {
     gap: var(--space-2);
-    min-width: 26px;
+    min-width: max(26px, 1.6rem);
     padding-inline: var(--space-4);
     font-size: var(--text-small);
   }
@@ -242,25 +262,30 @@
   }
 
   .bar.edit .tool.glyph {
-    min-width: 24px;
+    min-width: max(24px, 1.6rem);
     padding-inline: 0;
     font-size: var(--text-music);
   }
 
   .bar.edit .tool.glyph.small {
-    font-size: 36px;
+    font-size: var(--text-music-small);
   }
 }
 
-/* The mode that is on has its colour under its word. */
+/* The mode that is on has its own colour and no other, as its block on the
+   status line has. */
 .bar.edit .modes .tool[aria-pressed='true'] {
-  box-shadow: inset 0 -3px var(--mode);
+  background: var(--mode);
+  border-color: var(--mode);
+  color: var(--on-accent);
 }
 
+/* As high as a sentence in it, whatever is said. */
 .status {
   display: flex;
   align-items: center;
   gap: var(--space-12);
+  min-height: 1.8rem;
   padding-right: var(--space-12);
   background: var(--chrome);
   border-top: 1px solid var(--edge);
@@ -268,6 +293,22 @@
   white-space: nowrap;
   overflow: hidden;
   flex: none;
+}
+
+/* What names the mode, what is on in it, and the place is a label. What is
+   said in a sentence is read, and is set as such. */
+.status :is(.mode, .mode-detail, .place:not(.problem)) {
+  font-family: var(--small-font);
+  text-transform: var(--small-case);
+  letter-spacing: var(--small-spacing);
+  font-size: var(--text-label);
+}
+
+/* The hints give way to it, and only a long one has a second line. */
+.status :is(.notice, .problem) {
+  flex: none;
+  max-width: 70%;
+  white-space: normal;
 }
 
 /* The typed line, over the status line: what is typed, and what Enter
@@ -306,6 +347,8 @@
 
 .status .mode {
   flex: none;
+  align-self: stretch;
+  align-content: center;
   padding: var(--space-4) var(--space-12);
   background: var(--mode);
   color: var(--on-accent);
@@ -318,6 +361,8 @@
 }
 
 .status .hints {
+  flex: 0 1000 auto;
+  font-size: var(--text-small);
   overflow: hidden;
   text-overflow: ellipsis;
 }

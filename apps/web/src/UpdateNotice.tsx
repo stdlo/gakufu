@@ -1,8 +1,17 @@
 import { useState, useSyncExternalStore } from 'react'
 import { saveNow } from './autosave.ts'
+import { keepFont } from './looks.ts'
+import { getSettings } from './settings.ts'
 
 let isReady = false
+// Whether the reload was asked for and the open score could not be stored
+// first.
+let isRefused = false
 const listeners = new Set<() => void>()
+
+function changed(): void {
+  for (const listener of listeners) listener()
+}
 
 // Keeps the built app in the browser through its service worker, and
 // notices when a newer build has taken over from the one this page was
@@ -15,7 +24,9 @@ export function watchForUpdates(): void {
   serviceWorker.addEventListener('controllerchange', () => {
     if (hadWorker) {
       isReady = true
-      for (const listener of listeners) listener()
+      changed()
+    } else {
+      keepFont(getSettings().look)
     }
     hadWorker = true
   })
@@ -36,29 +47,44 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-// Says that a newer Gakufu is ready, with the reload that shows it. The
-// open score's last changes are stored first, and when they can't be the
-// page stays as it is and says so.
+// Shows the newer build. The open score's last changes are stored first,
+// and when they can't be the page stays as it is.
+function reload(): void {
+  saveNow().then(
+    () => location.reload(),
+    () => {
+      isRefused = true
+      changed()
+    },
+  )
+}
+
+// Whether a newer Gakufu is ready, the reload that shows it, and whether
+// that reload was refused.
+export function useUpdate(): {
+  isReady: boolean
+  isRefused: boolean
+  reload: () => void
+} {
+  return {
+    isReady: useSyncExternalStore(subscribe, () => isReady),
+    isRefused: useSyncExternalStore(subscribe, () => isRefused),
+    reload,
+  }
+}
+
+// Says that a newer Gakufu is ready, with the reload that shows it, and
+// when the open score can't be stored first, says so.
 export function UpdateNotice() {
-  const ready = useSyncExternalStore(subscribe, () => isReady)
-  const [isRefused, setRefused] = useState(false)
+  const update = useUpdate()
   const [isPutOff, setPutOff] = useState(false)
-  if (!ready || isPutOff) return null
+  if (!update.isReady || isPutOff) return null
   return (
     <p className="update" role="status">
-      {isRefused
+      {update.isRefused
         ? 'The score could not be saved, so the page was not reloaded.'
         : 'A newer Gakufu is ready.'}{' '}
-      <button
-        onClick={() =>
-          saveNow().then(
-            () => location.reload(),
-            () => setRefused(true),
-          )
-        }
-      >
-        Reload
-      </button>
+      <button onClick={update.reload}>Reload</button>
       <button onClick={() => setPutOff(true)}>Later</button>
     </p>
   )

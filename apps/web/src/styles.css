@@ -1,27 +1,32 @@
-/* Every colour and size comes from the variables here. `settings.ts`
-   puts the owner's choices on the page as attributes, and `data-dark`
-   when the page is dark, whether by choice or by the system. The colours
-   follow that attribute and not `light-dark()`, which the build rewrites
-   into rules that follow the system alone. No colour is set before the
-   attributes are, so a page still loading has the browser's own ground,
-   light or dark as the system is. */
+/* Every colour and size comes from variables: those of every look are
+   here, and each look gives its own in a stylesheet of its own in `looks`,
+   which is fetched when the look is chosen. `settings.ts` puts the user's
+   choices on the page as attributes, and `data-dark` when the page is
+   dark, whether by choice or by the system. The colours follow that
+   attribute and not `light-dark()`, which the build rewrites into rules
+   that follow the system alone. No colour is set before the attributes
+   are, so a page still loading has the browser's own ground, light or
+   dark as the system is. A picture of a choice in Options carries the
+   same attributes, so the rules that set variables name no element. */
 :root {
   color-scheme: light dark;
-  /* Every gap, padding, and margin is one of these steps. */
+  /* Every gap, padding, and margin is one of these steps, in pixels as wide
+     as its name says where there is full room, and the wider ones less where
+     compact is chosen. */
+  --room: 1;
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --space-24: 24px;
+  --space-8: calc(8px * var(--room));
+  --space-12: calc(12px * var(--room));
+  --space-16: calc(16px * var(--room));
+  --space-24: calc(24px * var(--room));
   /* What is read or typed is 1rem, and explains it is small. A label of a
      few words is set in the look's small print. Music is in its own font. */
   --text-small: 0.85rem;
-  --text-label: var(--text-small);
   --text-title: 1.9rem;
-  --text-music: 22px;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --text-music: max(22px, 1.4rem);
+  --text-music-small: max(36px, 2.3rem);
   /* The shadows of the page on its desk, near and far, and of what opens over
      the page. */
   --shadow-near: rgb(0 0 0 / 0.12);
@@ -31,164 +36,79 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
-  /* The round label: any of the colours, darkened on a pale ground until the
-     small print on it reads. */
-  --label: color-mix(in srgb, var(--accent) 78%, black);
-  --control: 34px;
-  --round-small: 6px;
-  --round: 8px;
-  --round-large: 12px;
-  /* Small print: what a score is, the status line, a setting's name. */
-  --small-font: inherit;
-  --small-case: none;
-  --small-spacing: normal;
+  --control: max(34px, 2.25rem);
   font-family: system-ui, sans-serif;
-  font-size: 15px;
+  /* 15 pixels in a browser whose letters are as large as they come, and more
+     where its user has asked for larger ones. Every other size follows. */
+  font-size: 93.75%;
 }
 
-:root[data-look='plain'] {
-  --paper: #ffffff;
-  --desk: #ecece8;
-  --ink: #1b1b1a;
-  --chrome: #fafaf8;
-  --edge: #dcdcd6;
-  --field-edge: #83837c;
-  --soft: #6b6b66;
-  --warn: #c4321c;
+:root[data-density='compact'] {
+  --room: 0.75;
+  --control: max(28px, 2rem);
+  font-size: 87.5%;
 }
 
-/* The label look, after a record's printed label: a black or a pale
-   ground with one colour on it, square corners, and small print set in
-   capitals of one width, like the numbers on a pressing. */
-:root[data-look='label'] {
-  --paper: #f6f4ee;
-  --desk: #dddbd0;
-  --ink: #151514;
-  --chrome: #eceae1;
-  --edge: #b4b1a3;
-  --field-edge: #7d7a6e;
-  --soft: #5a584f;
-  /* Far from the look's own vermilion, so a warning is never taken for
-     the selection. */
-  --warn: #9c1458;
-  --round-small: 1px;
-  --round: 2px;
-  --round-large: 2px;
-  --small-font:
-    ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas,
-    monospace;
-  /* Capitals of one width run wider and look larger than the same words in
-     the plain face. */
-  --text-label: 0.72rem;
-  --small-case: uppercase;
-  --small-spacing: 0.06em;
-}
-
-:root[data-look='plain'][data-paper='cream'] {
-  --paper: #fbf5e6;
-}
-
-:root[data-look='label'][data-paper='cream'] {
-  --paper: #f1e6cc;
-}
-
-/* The one colour, and what is written on it. */
-:root[data-accent] {
+/* The one colour, and what is written on it. A look with inks of its own
+   gives them in its stylesheet. */
+[data-accent] {
   --on-accent: #fff;
+  /* The tint of what is pressed or chosen. */
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-:root[data-accent='vermilion'] {
+[data-accent='vermilion'] {
   --accent: #a83a22;
 }
 
-:root[data-accent='blue'] {
-  --accent: #1f6feb;
+[data-accent='amber'] {
+  --accent: #8f5300;
 }
 
-:root[data-accent='teal'] {
-  --accent: #0c7f74;
+[data-accent='teal'] {
+  --accent: #076e65;
 }
 
-:root[data-accent='violet'] {
+[data-accent='blue'] {
+  --accent: #185bc8;
+}
+
+[data-accent='violet'] {
   --accent: #6a45d1;
 }
 
-:root[data-accent='rose'] {
-  --accent: #c92f66;
-}
-
-:root[data-accent='amber'] {
-  --accent: #a86200;
+[data-accent='rose'] {
+  --accent: #b6265b;
 }
 
 /* A dark page, on a screen: paper is always printed light. */
 @media screen {
-  :root[data-dark][data-look='plain'] {
-    --paper: #1c1d20;
-    --desk: #101113;
-    --ink: #e9e9e6;
-    --chrome: #202226;
-    --edge: #35373c;
-    --field-edge: #74777e;
-    --soft: #9c9c98;
-    --warn: #ff8a75;
-  }
-
-  /* The plain look has no cream of its own on a dark page. */
-  :root[data-dark][data-look='plain'][data-paper='cream'] {
-    --paper: #1c1d20;
-  }
-
-  :root[data-dark][data-look='label'] {
-    --paper: #161514;
-    --desk: #090909;
-    --ink: #ebe8e1;
-    --chrome: #0f0f0e;
-    --edge: #3b3936;
-    --field-edge: #68655f;
-    --soft: #9d998f;
-    --warn: #ff7ab0;
-  }
-
-  :root[data-dark][data-look='label'][data-paper='cream'] {
-    --paper: #1b1916;
-  }
-
-  :root[data-dark][data-accent] {
-    --label: var(--accent);
+  [data-dark][data-accent] {
     --on-accent: #111;
   }
 
-  :root[data-dark][data-accent='vermilion'] {
+  [data-dark][data-accent='vermilion'] {
     --accent: #e5623d;
   }
 
-  :root[data-dark][data-accent='blue'] {
-    --accent: #6ea8fe;
+  [data-dark][data-accent='amber'] {
+    --accent: #f5b94a;
   }
 
-  :root[data-dark][data-accent='teal'] {
+  [data-dark][data-accent='teal'] {
     --accent: #4fd1c5;
   }
 
-  :root[data-dark][data-accent='violet'] {
+  [data-dark][data-accent='blue'] {
+    --accent: #6ea8fe;
+  }
+
+  [data-dark][data-accent='violet'] {
     --accent: #b39dfc;
   }
 
-  :root[data-dark][data-accent='rose'] {
+  [data-dark][data-accent='rose'] {
     --accent: #ff8fb3;
-  }
-
-  :root[data-dark][data-accent='amber'] {
-    --accent: #f5b94a;
-  }
-}
-
-/* Small buttons are for a mouse. */
-@media not (pointer: coarse) {
-  :root[data-density='compact'] {
-    --control: 28px;
-    font-size: 14px;
   }
 }
 
@@ -280,11 +200,12 @@ button.primary {
 }
 
 /* What is pressed, or has what it opens open. The colour on its own tint is
-   too faint to read, so it is said by the tint and the edge. */
+   too faint to read, so it is said by the tint and the edge. What stands on
+   a pressed shape, words or a focus ring, has `--on-pressed`. */
 button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--ink);
+  color: var(--on-pressed);
 }
 
 :focus-visible {
@@ -294,6 +215,8 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 
 .icon {
   flex: none;
+  width: max(18px, 1.2rem);
+  height: max(18px, 1.2rem);
 }
 
 .gap {
@@ -305,55 +228,20 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 }
 
 .detail,
-.status,
 .popover-body legend,
 .field > span,
-.speed span {
+.speed span,
+#changelog h4 {
   font-family: var(--small-font);
   text-transform: var(--small-case);
   letter-spacing: var(--small-spacing);
   font-size: var(--text-label);
 }
 
-/* The label look's ground has the grain of paper that went through a
-   copier. It is one small tile drawn once. */
-:root[data-look='label'] body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
-}
-
-/* A round label on the library, as a record's sleeve has: what this is
-   and which build of it. It is there only in the label look, and only
-   where there is room beside the list. */
-.sticker {
-  display: none;
-}
-
-@media (min-width: 1180px) {
-  :root[data-look='label'] .sticker {
-    position: absolute;
-    top: 16px;
-    right: -168px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: var(--space-4);
-    width: 148px;
-    aspect-ratio: 1;
-    padding: var(--space-12);
-    color: var(--paper);
-    background: var(--label);
-    border-radius: 50%;
-    font: 600 0.56rem/1.5 var(--small-font);
-    letter-spacing: 0.07em;
-    text-align: center;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .sticker svg {
-    width: 44px;
-    fill: currentColor;
-  }
+/* What the user typed, as a score's title, is shown as it was typed, in
+   small print too. */
+.typed {
+  text-transform: none;
 }
 
 .problem {
@@ -411,7 +299,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .segmented > button[aria-pressed='true'],
 .segmented > label > input:checked + span {
   background: var(--accent-soft);
-  color: var(--ink);
+  color: var(--on-pressed);
 }
 
 /* Drawn inside the choice, where the control's clipped edge can't cut it. */
@@ -419,6 +307,11 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .segmented > label > input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.segmented > button[aria-pressed='true']:focus-visible,
+.segmented > label > input:checked:focus-visible + span {
+  outline-color: var(--on-pressed);
 }
 
 /* What is shown in place of the app when drawing it has failed. */

@@ -11,7 +11,7 @@ import {
 import { placePedals } from '../pedalPlaces.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
-import { emptyStaffMeasure } from '../fill.ts'
+import { restsFor } from '../fill.ts'
 import {
   barAt,
   barKeys,
@@ -182,7 +182,10 @@ function emptyScore(
     parts: parts.map(({ part, staves }) => ({
       ...part,
       staves: staves.map(({ clef }) => ({
-        measures: bars.map(({ time }) => emptyStaffMeasure(clef, time)),
+        measures: bars.map(({ start, end, time }) => ({
+          clef,
+          voices: [{ events: restsFor(0, end - start, time) }],
+        })),
       })),
     })),
     measures: barMetas(
@@ -242,7 +245,13 @@ export function importMidi(
   // than a quarter.
   const laid = layBars(
     file.times,
-    lastEnd(played) + TICKS_PER_QUARTER,
+    {
+      from: played.reduce(
+        (first, { start }) => Math.min(first, start),
+        Infinity,
+      ),
+      to: lastEnd(played) + TICKS_PER_QUARTER,
+    },
     reporter,
   )
   for (const { what, outcome, count, tick } of file.remarks) {

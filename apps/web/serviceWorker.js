@@ -1,10 +1,10 @@
 // Keeps the built app in the browser so it opens with no network. The
 // build puts `VERSION`, `FILES`, `LATER`, and `READER` above this code: a
 // name that changes whenever one of the app's files does, the list of the
-// files every visitor needs, the list of those that only the transcriber,
-// one sampled sound, or reading a PDF or a photo needs, which are large and
-// so are fetched when that is first used, and the folder of those that are
-// for reading.
+// files every visitor needs, the list of those fetched when they are first
+// used, which are what only the transcriber, one sampled sound, or reading a
+// PDF or a photo needs, a look's font, and the list of what changed, and the
+// folder of those that are for reading.
 
 // What was fetched later is kept here, from one version to the next.
 const KEPT = 'gakufu-kept'
@@ -23,7 +23,8 @@ function isOfReader(address) {
 }
 
 // The other files fetched later that are in one folder go together, since
-// none is of use without the others: the transcriber's, and each sound's.
+// none is of use without the others: the transcriber's, and each sound's. A
+// file that is used by itself has a folder of its own.
 function folderOf(address) {
   return address.slice(0, address.lastIndexOf('/') + 1)
 }
@@ -33,10 +34,10 @@ function laterIn(folder) {
 }
 
 // Brings what is kept up to this version, in a browser that has used the
-// transcriber or a sampled sound: once fetched, it goes on working with no
-// network. What has never been used is still not fetched. Nor are the
-// reader's files, which are many times the size: a new one is fetched when
-// a page is next read.
+// transcriber, a sampled sound, a look's font, or the list of what changed:
+// once fetched, it goes on working with no network. What has never been used
+// is still not fetched. Nor are the reader's files, which are many times the
+// size: a new one is fetched when a page is next read.
 async function renewKept() {
   const kept = await caches.open(KEPT)
   const have = new Set((await kept.keys()).map((request) => request.url))

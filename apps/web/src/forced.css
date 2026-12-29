@@ -1,0 +1,73 @@
+/* Where the system gives its own few colours in place of the app's, as
+   high contrast on Windows does: a ground, a tint, and a shadow are not
+   drawn there, so what they said is said with the system's colours and an
+   outline. It outranks every look, whose own marks are of those kinds. */
+@media (forced-colors: active) {
+  :focus-visible,
+  .pictures > label:has(> input:focus-visible) {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Pressed, or chosen. */
+  button:is([aria-pressed='true'], [aria-expanded='true']),
+  .segmented > label > input:checked + span,
+  .palette li[aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  /* On that the ring stands inside, in the colour of its words. */
+  button:is([aria-pressed='true'], [aria-expanded='true']):focus-visible,
+  .segmented > label > input:checked:focus-visible + span {
+    outline-color: HighlightText !important;
+    outline-offset: -5px !important;
+  }
+
+  .palette li[aria-selected='true'] :is(small, kbd) {
+    color: inherit !important;
+  }
+
+  button.primary {
+    border: 2px solid ButtonText !important;
+  }
+
+  button:is(:disabled, [aria-disabled='true']) {
+    border-color: GrayText !important;
+    color: GrayText !important;
+    opacity: 1;
+  }
+
+  .status .mode {
+    border: 2px solid CanvasText;
+  }
+
+  /* A picture of a colour, a paper, or a look is of its own colours. */
+  .pictures > label > .name + * {
+    forced-color-adjust: none;
+  }
+
+  .pictures > label > input:checked + .name + * {
+    outline: 3px solid Highlight !important;
+  }
+
+  .pictures > label > input:checked + .name {
+    text-decoration: underline;
+  }
+
+  [data-setting='scoreSize'] .pictures .measure {
+    color: CanvasText;
+  }
+
+  /* The score is ink on its own paper, with the cursors in their colours, as
+     it is printed, and the piano's keys are black and white, with the one at
+     the cursor in its colour. */
+  .page,
+  .entry-piano,
+  .source-page,
+  .side svg {
+    forced-color-adjust: none;
+  }
+}
