@@ -83,14 +83,14 @@
   /* A note's letter, a chord's name, and a finger's are music, and keep
      their capitals. */
   [data-look='treatise']
-    :is(.bar.touch, .side, .entry-piano)
+    :is(.bar.under, .side, .entry-piano)
     :is(button, .tool) {
     letter-spacing: normal;
     text-transform: none;
   }
 
   /* The keys under the score that have a word on them. */
-  [data-look='treatise'] .bar.touch .tool > span {
+  [data-look='treatise'] .bar.under .tool > span {
     text-transform: lowercase;
   }
 
@@ -116,7 +116,7 @@
     border-bottom-color: transparent;
   }
 
-  [data-look='treatise'] .actions .tool {
+  [data-look='treatise'] :is(.actions, .choices) .tool {
     border-bottom-color: var(--ink);
   }
 
@@ -195,13 +195,20 @@
     border-bottom: var(--treatise-line) solid var(--ink);
   }
 
-  [data-look='treatise'] .bar.touch .tool {
-    border: 1px solid var(--ink);
-  }
+  @media (pointer: coarse) {
+    [data-look='treatise'] .bar.under .tool {
+      border: 1px solid var(--ink);
+    }
 
-  /* Beside the piano's keys the tools stand apart, each with its own edge. */
-  [data-look='treatise'] :not(:has(> .entry-piano)) > .bar.touch .tool + .tool {
-    border-left: none;
+    /* Beside the piano's keys the tools stand apart, each with its own
+       edge. */
+    [data-look='treatise']
+      :not(:has(> .entry-piano))
+      > .bar.under
+      .tool
+      + .tool {
+      border-left: none;
+    }
   }
 
   /* A piano's key is drawn as one, and is no word on a line. */

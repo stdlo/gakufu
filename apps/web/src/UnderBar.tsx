@@ -1,5 +1,7 @@
-import { fingersOf, PLUCKING_FINGERS } from '@gakufu/core'
+import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
 import { NOTE_CHANGING } from './command.ts'
+import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
+import { MenuOpener } from './CommandMenu.tsx'
 import { whereOf } from './lookup.ts'
 import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
@@ -8,13 +10,14 @@ import { REST, Tool, type Run } from './Tool.tsx'
 // The music font's repeat signs at the start and the end.
 const REPEAT_SIGNS = '\uE040 \uE041'
 
-// The bar under the score that stands in for a keyboard while editing on
-// a touch screen; the stylesheet shows it only there. It holds what a
-// keyboard's arrows and Backspace do, where they do it, and a mode's own
-// keys: a rest and Stack in Notes, whose letters are the piano's keys above
-// it, the fingers in Fingers, and in Measures a chord held longer or
-// shorter, the repeat signs, and the endings.
-export function TouchBar(props: { run: Run }) {
+// The bar under the score, which does to the selection what a keyboard's
+// keys do, for a finger or a mouse: it goes from note to note, moves the
+// selected notes, deletes, copies, and pastes them, where the mode does,
+// opens what can be done to their rests, and holds a mode's own keys: the
+// letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
+// a chord held longer or shorter, the repeat signs, and the endings. The
+// letters are for a mouse: a finger has the piano's keys above the bar.
+export function UnderBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
@@ -28,8 +31,31 @@ export function TouchBar(props: { run: Run }) {
     mode === 'measures'
       ? ['previousMeasure', 'nextMeasure']
       : ['previous', 'next']
+  const isSelected = useEditor((editor) => editor.selection !== undefined)
+  const isCopied = useEditor((editor) => editor.clipboard.length > 0)
+  const noSelection = isSelected ? undefined : NOTHING_SELECTED
+  const copying = (
+    <>
+      <Tool id="copy" run={run} text="Copy" idle={noSelection} />
+      <Tool id="cut" run={run} text="Cut" idle={noSelection} />
+      <Tool
+        id="paste"
+        run={run}
+        text="Paste"
+        idle={isCopied ? undefined : NOTHING_COPIED}
+      />
+    </>
+  )
   return (
-    <div className="bar touch" role="toolbar" aria-label="Notes">
+    <div className="bar under" role="toolbar" aria-label="Notes">
+      {mode === 'notes' && (
+        <div className="keys for-mouse">
+          {STEPS.map((step) => (
+            <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
+          ))}
+        </div>
+      )}
+      {mode === 'notes' && <div className="keys">{copying}</div>}
       {fingering && (
         <div className="keys">
           {fingersOf(instrument).map((finger) => (
@@ -53,7 +79,21 @@ export function TouchBar(props: { run: Run }) {
           <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
           <Tool id="firstEnding" run={run} symbol="1." />
           <Tool id="secondEnding" run={run} symbol="2." />
-          <Tool id="selectAll" run={run} text="All" />
+        </div>
+      )}
+      {(mode === 'normal' || mode === 'measures') && (
+        <div className="keys">
+          {/* From Normal it changes the mode, so there it says so. */}
+          <Tool
+            id="selectAll"
+            run={run}
+            text={mode === 'measures' ? 'All' : 'Measures: all'}
+          />
+          {copying}
+          {mode === 'normal' && (
+            <Tool id="addAbove" run={run} text="Add note" />
+          )}
+          <MenuOpener place="rests">Rests</MenuOpener>
         </div>
       )}
       <div className="keys">

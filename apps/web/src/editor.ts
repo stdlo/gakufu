@@ -13,6 +13,7 @@ import {
   eventStarts,
   nextEvent,
   partAt,
+  pastOctaves,
   previousEvent,
   staffMeasureAt,
   type Cursor,
@@ -21,6 +22,7 @@ import {
   type EventRef,
   type Instrument,
   type MeasureRef,
+  type Note,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -32,13 +34,16 @@ import { brokenJump } from './jumps.ts'
 // lowest, the next finger is for, or how many it has once the last note of
 // the staff is done. It is held here, so that it goes when the selection
 // does, and undo brings back the one that belongs to the score. `landed`
-// says that deleting rests left the selection where it is, so that pressing
-// Delete once too often doesn't take a note nobody selected.
+// says that deleting rests, or one note of a chord, left the selection where
+// it is, so that pressing Delete once too often doesn't take a note nobody
+// selected. `picked` is the one note of the head's chord, counted from the
+// lowest, that a change in Normal is made to alone: `pickedNote` reads it.
 export type Selection = {
   anchor: EventRef
   head: EventRef
   note?: number
-  landed?: true
+  landed?: 'rest' | 'note'
+  picked?: number
 }
 
 type Snapshot = {
@@ -105,6 +110,9 @@ export type Editor = Snapshot & {
   copiedFrom: Instrument | undefined
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
+  // The command that would have worked, named for the button the notice
+  // has beside it.
+  offer?: string
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -291,27 +299,80 @@ function nearest(score: Score, ref: EventRef): EventRef | undefined {
   return firstEvent(score)
 }
 
+// The one note of the selected chord that is picked, when one is: where the
+// chord is, and which of its notes counted from the lowest. Only Normal has
+// one, and shows it.
+export function pickedNote({
+  selection,
+  score,
+  mode,
+}: Selecting): { at: EventRef; place: number; note: Note } | undefined {
+  const place = selection?.picked
+  if (!selection || place === undefined || mode.name !== 'normal') {
+    return undefined
+  }
+  const at = selection.head
+  const note = hasEvent(score, at) ? eventAt(score, at).notes[place] : undefined
+  return note && { at, place, note }
+}
+
+// Whether the selected chord has as many notes after a change as before it,
+// as with a new length, so that the note picked in it still is.
+function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
+  const before = editor.selection?.head
+  return (
+    before !== undefined &&
+    eventAt(editor.score, before).notes.length ===
+      eventAt(score, head).notes.length
+  )
+}
+
+// Why a change of the score is not made: it would write a note in an octave
+// that a Gakufu file has no room for.
+function pastWriting(before: Score, after: Score): string | undefined {
+  for (const [index, part] of after.parts.entries()) {
+    if (part.staves === before.parts[index]?.staves) continue
+    const { isTooLow, isTooHigh } = pastOctaves(part)
+    if (isTooLow) return 'Notes are not written that low.'
+    if (isTooHigh) return 'Notes are not written that high.'
+  }
+  return undefined
+}
+
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure a take was unsure of is no longer
 // marked once its notes are changed. An edit that leaves a jump that cannot
-// be followed, such as by deleting its coda, says so.
+// be followed, such as by deleting its coda, says so. One that would write
+// a note that cannot be kept is not made.
 export function commit(
   editor: Editor,
   changed: Score,
   change: Partial<Editor>,
 ): Editor {
   const score = changed === editor.score ? changed : dropStaleMarks(changed)
-  const next = { ...editor, ...change, score, notice: undefined }
+  const next = {
+    ...editor,
+    ...change,
+    score,
+    notice: undefined,
+    offer: undefined,
+  }
   if (score === editor.score) return next
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
+  const tooFar = pastWriting(editor.score, score)
+  if (tooFar) return refuse(editor, tooFar)
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
+  const picked = next.selection?.picked
+  const isStillPicked =
+    picked !== undefined && head && hasSameChord(editor, score, head)
   const { score: old, selection, cursor } = editor
   return {
     ...next,
-    selection: head && anchor && { anchor, head },
+    selection: head &&
+      anchor && { anchor, head, ...(isStillPicked && { picked }) },
     notice: brokenJump(old, score),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
@@ -326,18 +387,19 @@ export const KEEP_FIRST =
 
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {
-  return refuse(editor, VIEW_ONLY)
+  return refuse(editor, VIEW_ONLY, 'edit')
 }
 
-// The editor unchanged but for saying why a key press did nothing.
-export function refuse(editor: Editor, notice: string): Editor {
-  return { ...editor, notice }
+// The editor unchanged but for saying why a key press did nothing, and
+// offering the command that would have done it when there is one.
+export function refuse(editor: Editor, notice: string, offer?: string): Editor {
+  return { ...editor, notice, offer }
 }
 
 export function undo(editor: Editor): Editor {
   const snapshot = editor.past.at(-1)
   if (!snapshot) return editor
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -356,7 +418,7 @@ function restored(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   const snapshot = editor.future.at(-1)
   if (!snapshot) return editor
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -402,7 +464,7 @@ export function lastEventOf(
 // The printed event of a voice at a tick of its measure, or the last before
 // it, or else the first after it. It is one of the first voice when that
 // voice has none.
-function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
+export function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
   const { part, staff, measure } = at
   const { voices } = staffMeasureAt(score, at)
   for (const voice of [at.voice, 0]) {
@@ -431,6 +493,7 @@ export function commitInPlace(editor: Editor, changed: Score): Editor {
     selection: selection && {
       anchor: moved(selection.anchor),
       head: moved(selection.head),
+      picked: selection.picked,
     },
   })
 }

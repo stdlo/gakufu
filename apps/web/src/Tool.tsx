@@ -12,7 +12,8 @@ import { useEditor } from './store.ts'
 // The music font's quarter rest.
 export const REST = '\uE4E5'
 
-export type Run = (command: Command) => void
+// Runs a command, with the answer of one that asks.
+export type Run = (command: Command, answer?: string) => void
 
 // A tool's tooltip: what it does, its key, and where it works when that is
 // not here.
@@ -33,8 +34,11 @@ export function keepFocus(event: React.PointerEvent): void {
 // command, so the bar and the command list never disagree. Where the mode
 // does not offer the command the button keeps its place and is dimmed, and
 // a press says where it works.
-export function Tool(props: {
-  id: string
+export function Tool(props: ToolLook & { id: string }) {
+  return <CommandTool {...props} command={commandById(props.id)} />
+}
+
+type ToolLook = {
   run: Run
   icon?: IconName
   // A character of the music font to show. A note stands on its line of
@@ -43,7 +47,7 @@ export function Tool(props: {
   // note, so it is drawn larger.
   glyph?: string
   glyphKind?: 'centred' | 'low' | 'small'
-  // Words on the button, which are then its name.
+  // Words on the button, which are then its name unless `label` names it.
   text?: string
   // A symbol on the button, which is named by its command or by `label`.
   symbol?: string
@@ -52,20 +56,27 @@ export function Tool(props: {
   // For a tool that opens something: whether that is open.
   opened?: boolean
   disabled?: boolean
-}) {
-  const command = commandById(props.id)
+  // Why the command does nothing now, though the mode offers it. The button is
+  // dimmed, and the command says the same when it is pressed.
+  idle?: string
+}
+
+// The same button for a command the table has no name to find it by.
+export function CommandTool(props: ToolLook & { command: Command }) {
+  const { command } = props
   const offered = useEditor((editor) => isOffered(command, whereOf(editor)))
+  const why = offered ? props.idle : undefined
   return (
     <button
       className={['tool', props.glyph && 'glyph', props.glyphKind]
         .filter(Boolean)
         .join(' ')}
-      aria-label={props.text ? undefined : (props.label ?? command.title)}
+      aria-label={props.label ?? (props.text ? undefined : command.title)}
       aria-pressed={props.pressed && offered}
       aria-expanded={props.opened}
-      aria-disabled={offered ? undefined : true}
+      aria-disabled={offered && !why ? undefined : true}
       disabled={props.disabled}
-      title={hint(command, offered)}
+      title={[hint(command, offered), why].filter(Boolean).join('. ')}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >

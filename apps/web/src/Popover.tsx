@@ -30,6 +30,8 @@ export function Opener(props: {
   // Its name, when it has no words on it.
   label?: string
   title?: string
+  // Whether nothing it opens works where the editor is. It still opens.
+  dimmed?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
   children: ReactNode
 }) {
@@ -45,6 +47,7 @@ export function Opener(props: {
       popoverTarget={props.popover}
       aria-expanded={isOpen}
       aria-label={props.label}
+      aria-disabled={props.dimmed ? true : undefined}
       title={props.title}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
@@ -86,11 +89,11 @@ function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
   return { opener, ...(wasOnOpener && { before: focused }) }
 }
 
-// Puts a popover under its opener: from the opener's left edge, or up to
-// its right edge when the opener is in the right half of the window. The
-// stylesheet keeps it on the screen.
+// Puts a popover under its opener, or over one that is in the lower half of
+// the window: from the opener's left edge, or up to its right edge when the
+// opener is in the right half. The stylesheet keeps it on the screen.
 function placeUnder(box: HTMLElement, opener: HTMLElement): void {
-  const { left, right, bottom } = opener.getBoundingClientRect()
+  const { left, right, top, bottom } = opener.getBoundingClientRect()
   const isOnRight = left + right > window.innerWidth
   // It does not hang out of the column its opener is in, as in the library.
   const column = opener.closest('header')?.getBoundingClientRect().left ?? 0
@@ -100,6 +103,8 @@ function placeUnder(box: HTMLElement, opener: HTMLElement): void {
       ? `max(${column}px, ${right}px - var(--popover-width))`
       : `${left}px`,
   )
+  box.toggleAttribute('data-over', top + bottom > window.innerHeight)
+  box.style.setProperty('--opener-top', `${top}px`)
   box.style.setProperty('--opener-bottom', `${bottom}px`)
 }
 

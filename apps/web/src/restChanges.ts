@@ -99,7 +99,7 @@ export function removeRests(editor: Editor, refs: EventRef[]): Editor {
   return saying(
     {
       ...changed,
-      selection: changed.selection && { ...changed.selection, landed: true },
+      selection: changed.selection && { ...changed.selection, landed: 'rest' },
     },
     heldNotice(held),
     unprintedNotice(unprinted),

@@ -11,6 +11,7 @@ import {
   nextEvent,
   odeToJoy,
   previousEvent,
+  repitchNote,
   setChordSymbol,
   setDuration,
   setDurations,
@@ -262,6 +263,21 @@ test('two notes of a chord moved onto one pitch become one note', () => {
   assert.deepEqual(pitches(cluster, 0), ['C4+C#4+D4', 'E4', 'A4', 'A4'])
   const score = shiftSteps(cluster, [FIRST], 1)
   assert.deepEqual(pitches(score, 0), ['D4+E4', 'E4', 'A4', 'A4'])
+})
+
+test('one note of a chord is moved alone, and the others stay whatever it lands on', () => {
+  const fSharp4 = { step: 'F', alter: 1, octave: 4 } as const
+  const b4 = { step: 'B', alter: 0, octave: 4 } as const
+  const chord = addNote(addNote(melody(), FIRST, fSharp4), FIRST, b4)
+  assert.deepEqual(pitches(chord, 0), ['D4+F#4+B4', 'E4', 'A4', 'A4'])
+  const moved = repitchNote(chord, FIRST, 1, {
+    step: 'G',
+    alter: 0,
+    octave: 4,
+  })
+  assert.deepEqual(pitches(moved, 0), ['D4+G4+B4', 'E4', 'A4', 'A4'])
+  const beside = repitchNote(chord, FIRST, 1, b4)
+  assert.deepEqual(pitches(beside, 0), ['D4+B4+B4', 'E4', 'A4', 'A4'])
 })
 
 test('a score with keys far apart is transposed key by key', () => {

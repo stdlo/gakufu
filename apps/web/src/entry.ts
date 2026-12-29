@@ -47,7 +47,7 @@ const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 
 // A pitch in the middle of each clef's staff, to place the first typed
 // note near.
-const MIDDLE: Record<Clef, Pitch> = {
+export const MIDDLE: Record<Clef, Pitch> = {
   treble: { step: 'B', alter: 0, octave: 4 },
   bass: { step: 'D', alter: 0, octave: 3 },
   treble8vb: { step: 'B', alter: 0, octave: 3 },
@@ -117,7 +117,11 @@ export function attempt<T>(run: () => T): T | undefined {
 
 // Writes an event at the cursor. A write the score refuses, such as a
 // length that doesn't fit the tuplet under the cursor, changes nothing.
-function write(editor: Editor, event: Event): Editor {
+function write(
+  editor: Editor,
+  event: Event,
+  change: Pick<Partial<Editor>, 'lastPitch'> = {},
+): Editor {
   const events = eventsToWrite(editor, event)
   const written = attempt(() =>
     writeEvents(editor.score, editor.cursor, events),
@@ -126,6 +130,7 @@ function write(editor: Editor, event: Event): Editor {
   const at = writtenAt(written.score, editor.cursor)
   const after = at && nextEvent(written.score, at)
   return commit(editor, written.score, {
+    ...change,
     selection: single(at),
     // After a group, the cursor waits on its second note.
     cursor:
@@ -162,10 +167,11 @@ export function nearPitch(editor: Editor): Pitch {
 }
 
 function writePitch(editor: Editor, pitch: Pitch): Editor {
-  return {
-    ...write(editor, { duration: editor.duration, notes: [pitch] }),
-    lastPitch: pitch,
-  }
+  return write(
+    editor,
+    { duration: editor.duration, notes: [pitch] },
+    { lastPitch: pitch },
+  )
 }
 
 // Types a note by its letter, at the octave nearest the note before.
@@ -340,7 +346,7 @@ export function playNote(
 
 // Adds a note to an event, making a chord. A note cut by a barline is
 // several tied events, and each gets it.
-function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
+export function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
   const chain = tiedChain(editor.score, at)
   const score = chain.reduce(
     (added, ref, index) =>
@@ -351,7 +357,7 @@ function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
       ),
     editor.score,
   )
-  return { ...commit(editor, score, {}), lastPitch: pitch }
+  return commit(editor, score, { lastPitch: pitch })
 }
 
 // Adds a note by its letter to the selected event, making a chord. It

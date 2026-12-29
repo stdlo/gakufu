@@ -1,6 +1,8 @@
 import { measureNumbers, passUnsure, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
+import { CommandMenu } from './CommandMenu.tsx'
+import { Help } from './Help.tsx'
 import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
 import type { Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
@@ -24,7 +26,7 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
-import { unboundNotice } from './keys.ts'
+import { unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { Palette, type Listed } from './Palette.tsx'
@@ -46,7 +48,7 @@ import {
 import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
-import { TouchBar } from './TouchBar.tsx'
+import { UnderBar } from './UnderBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 
@@ -218,6 +220,7 @@ export function EditorScreen(props: {
     closeScore: () => {
       location.hash = '#/'
     },
+    openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
   useEffect(keepOffKeyboard, [])
@@ -288,7 +291,8 @@ export function EditorScreen(props: {
         // A key that does nothing here says so. Escape, which runs nothing
         // while viewing, still clears what was said before it.
         const notice = unboundNotice(event, where)
-        if (notice) update((editor) => refuse(editor, notice))
+        const offer = unboundOffer(event, where)
+        if (notice) update((editor) => refuse(editor, notice, offer))
         else if (event.key === 'Escape') update((editor) => editor)
         return
       }
@@ -344,7 +348,7 @@ export function EditorScreen(props: {
       {mode !== 'view' && (
         <div className="under-score">
           {showsPiano && <EntryPiano />}
-          <TouchBar run={run} />
+          <UnderBar run={run} />
         </div>
       )}
       {typedLine && (
@@ -354,8 +358,16 @@ export function EditorScreen(props: {
           onClose={() => setTypedLine(false)}
         />
       )}
-      <StatusLine hints={settings.hints === 'shown'} />
+      <StatusLine hints={settings.hints === 'shown'} run={run} />
       {mode !== 'view' && <TransposePanel run={run} />}
+      {mode !== 'view' && (
+        <>
+          <CommandMenu place="measure" title="Measure" run={run} />
+          <CommandMenu place="marks" title="Marks" run={run} />
+          <CommandMenu place="rests" title="Rests" run={run} />
+        </>
+      )}
+      <Help run={run} />
       <PlayIn />
       <ThisScore run={run} isLinked={props.linked !== undefined} />
       <Options standsUnder="this-score" />

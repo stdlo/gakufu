@@ -1,0 +1,381 @@
+// What a mouse, a finger, and a pen do on the music: a press selects or
+// writes, a drag selects a run or moves the note it started on, and a finger
+// that rests selects on to a note.
+
+import { cursorAt, type EventRef } from '@gakufu/core'
+import type { Hit, ScoreView } from '@gakufu/render'
+import { useEffect, useRef, type RefObject } from 'react'
+import { pitchSteps } from './changes.ts'
+import { headAt, pressOn } from './chordNotes.ts'
+import { isPrinted, sameEvent, type Editor } from './editor.ts'
+import { placeNote } from './entry.ts'
+import { linesOf } from './overlay.ts'
+import { restOn, select, selectMeasure, selectTowards } from './selection.ts'
+import { getEditor, update, useEditor } from './store.ts'
+
+// A place on the screen, as a mouse or pointer event gives it.
+type Point = { clientX: number; clientY: number }
+
+// A finger or a pen on the score, from when it comes down.
+type Contact = {
+  pointerId: number
+  x: number
+  y: number
+  time: number
+  hasMoved: boolean
+  isSelecting: boolean
+}
+
+// A mouse that is down on the music: where it went down, and what its drag
+// does, which is undecided while it is on a note's head and has gone nowhere
+// yet. A drag up or down from a head moves the note by steps, each from
+// `start`, the editor as the press left it, so the whole drag is one step
+// for Undo. `last` is the editor as the drag left it: once something else
+// has changed that, the drag is over.
+type MouseDrag = {
+  x: number
+  y: number
+  kind: 'undecided' | 'pitch' | 'run'
+  stepHeight: number
+  start: Editor
+  last: Editor
+  steps: number
+}
+
+// How far, in CSS pixels, a finger or a mouse goes sideways before it is
+// selecting notes and not pressing one.
+const DRAG_START = 10
+// How far a mouse goes up or down, besides a whole step of the staff, before
+// it is moving the note it is on, so that a click that wobbles moves none.
+const PITCH_DRAG_START = 8
+// How far beside a note's drawing a press is still on its head.
+const HEAD_REACH = 3
+// How long, in milliseconds, a finger rests on a note to select on to it, as
+// a click with Shift does.
+const REST_MS = 500
+// Two taps this near each other, in milliseconds and CSS pixels, are a
+// double tap.
+const DOUBLE_TAP_MS = 350
+const DOUBLE_TAP_REACH = 30
+
+// The event a pointer is on: in Notes mode the nearest one in the voice
+// being written, and otherwise the nearest one in any voice that is
+// printed.
+function refAt(hit: Hit, inVoice: number | undefined): EventRef | undefined {
+  const { score, mode } = getEditor()
+  const { part, staff, measure } = hit
+  const found = hit.events
+    .map((nearest, voice) => nearest && { ...nearest, voice })
+    .filter((nearest) => nearest !== undefined)
+    .filter((nearest) => inVoice === undefined || nearest.voice === inVoice)
+    .filter(
+      ({ voice, event }) =>
+        mode.name === 'notes' ||
+        isPrinted(score, { part, staff, measure, voice, event }),
+    )
+    .toSorted((a, b) => a.distance - b.distance)[0]
+  if (!found) return undefined
+  return { part, staff, measure, voice: found.voice, event: found.event }
+}
+
+// Selects from what is selected to what the pointer has been drawn to.
+function extendTo(hit: Hit | undefined): void {
+  const { selection, mode } = getEditor()
+  const anchor = selection?.anchor
+  // Whole measures are selected whatever voices they have.
+  const voice = mode.name === 'measures' ? undefined : anchor?.voice
+  const to = hit && anchor && refAt(hit, voice)
+  if (to) update((current) => select(current, to, true))
+}
+
+// The handlers for the element that holds the music, and the element that
+// marks the note a click would write. `systems` is what the view is drawn in.
+export function useScorePointer(props: {
+  view: RefObject<ScoreView | undefined>
+  systems: RefObject<HTMLElement | null>
+}) {
+  const { view, systems } = props
+  const ghost = useRef<HTMLDivElement>(null)
+  const mode = useEditor((editor) => editor.mode.name)
+  // Undefined while a mouse is used, and once two fingers are down.
+  const contact = useRef<Contact>(undefined)
+  const mouseDrag = useRef<MouseDrag>(undefined)
+  const lastTap = useRef({ x: 0, y: 0, time: -Infinity })
+
+  // A ghost note is for Notes, which a key may leave with the pointer still
+  // over the staff.
+  useEffect(() => {
+    if (mode !== 'notes' && ghost.current) ghost.current.hidden = true
+  }, [mode])
+
+  // Escape puts the note a drag has moved back, and ends the drag. It is
+  // caught before the page's own keys, for which it leaves the mode.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const drag = mouseDrag.current
+      if (event.key !== 'Escape' || drag?.kind !== 'pitch') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      mouseDrag.current = undefined
+      if (getEditor() === drag.last) update(() => drag.start)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+
+  function pointIn(point: Point): { x: number; y: number } | undefined {
+    const rect = systems.current?.getBoundingClientRect()
+    return rect && { x: point.clientX - rect.left, y: point.clientY - rect.top }
+  }
+
+  function hitAt(point: Point): Hit | undefined {
+    const at = pointIn(point)
+    return at && view.current?.hit(at.x, at.y)
+  }
+
+  // Selects the note at a click or a tap, or in Notes mode writes one.
+  function press(event: React.MouseEvent) {
+    const hit = hitAt(event)
+    const editor = getEditor()
+    const typing = document.activeElement
+    if (typing instanceof HTMLInputElement) {
+      // A click on the note a lyric or chord symbol is being typed at
+      // leaves its box be. One anywhere else keeps what was typed before
+      // the selection moves from the note; the mode stays, so the box
+      // opens again on the note clicked.
+      const at = hit && refAt(hit, undefined)
+      const head = editor.selection?.head
+      if (at && head && sameEvent(at, head)) return
+      typing.blur()
+    }
+    if (!hit) return
+    if (editor.mode.name === 'notes') {
+      const ref = refAt(hit, editor.cursor.voice)
+      const { part, staff, measure } = hit
+      const at = ref
+        ? cursorAt(editor.score, ref)
+        : { part, staff, measure, voice: editor.cursor.voice, tick: 0 }
+      update((current) => placeNote(current, at, hit.staffLine))
+      return
+    }
+    const ref = refAt(hit, undefined)
+    if (!ref) return
+    // With Shift the selection goes on to the press, along its own staff.
+    if (event.shiftKey) return update((current) => selectTowards(current, ref))
+    update((current) =>
+      pressOn(current, ref, linesOf(current, ref), hit.staffLine),
+    )
+  }
+
+  // Selects the whole measure of the note at a double click or tap.
+  function pressTwice(event: React.MouseEvent) {
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    if (!ref || getEditor().mode.name === 'notes') return
+    update((current) => selectMeasure(select(current, ref)))
+  }
+
+  // Whether a mouse is on the head of a note, and not only nearest to it.
+  function isOnHead(event: React.MouseEvent): boolean {
+    const at = pointIn(event)
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    const box = ref && view.current?.eventBox(ref, true)
+    if (!at || !box) return false
+    const isBeside =
+      at.x < box.left - HEAD_REACH || at.x > box.left + box.width + HEAD_REACH
+    const lines = linesOf(getEditor(), ref)
+    return !isBeside && headAt(lines, hit.staffLine) !== undefined
+  }
+
+  // How far one step of the selected note's staff is on the screen.
+  function stepHeightAt(ref: EventRef): number {
+    const top = view.current?.staffLineY(ref, 0)
+    const next = view.current?.staffLineY(ref, 1)
+    return top === undefined || next === undefined ? 0 : next - top
+  }
+
+  // What a drag of the mouse does: from a note's head in Normal, up or down
+  // moves the note, and anything else selects a run.
+  function dragFrom(event: React.MouseEvent): MouseDrag {
+    const editor = getEditor()
+    const head = editor.selection?.head
+    const stepHeight =
+      editor.mode.name === 'normal' &&
+      !event.shiftKey &&
+      head &&
+      isOnHead(event)
+        ? stepHeightAt(head)
+        : 0
+    return {
+      x: event.clientX,
+      y: event.clientY,
+      kind: stepHeight > 0 ? 'undecided' : 'run',
+      stepHeight,
+      start: editor,
+      last: editor,
+      steps: 0,
+    }
+  }
+
+  // Moves the note a mouse went down on by as many steps as the mouse has
+  // gone up or down, or selects a run once the mouse has gone sideways.
+  function onDrag(event: React.PointerEvent, drag: MouseDrag) {
+    if (drag.kind !== 'run' && getEditor() !== drag.last) {
+      mouseDrag.current = undefined
+      return
+    }
+    const across = Math.abs(event.clientX - drag.x)
+    const along = Math.abs(event.clientY - drag.y)
+    const steps = Math.trunc((drag.y - event.clientY) / drag.stepHeight)
+    if (drag.kind === 'undecided') {
+      const isUpOrDown = along >= PITCH_DRAG_START && along > across
+      if (isUpOrDown && steps !== 0) drag.kind = 'pitch'
+      else if (across >= DRAG_START) drag.kind = 'run'
+    }
+    if (drag.kind === 'run') return extendTo(hitAt(event))
+    if (drag.kind === 'undecided' || steps === drag.steps) return
+    drag.steps = steps
+    update(() => (steps === 0 ? drag.start : pitchSteps(drag.start, steps)))
+    drag.last = getEditor()
+  }
+
+  function onPointerDown(event: React.PointerEvent) {
+    contact.current = undefined
+    mouseDrag.current = undefined
+    const { name } = getEditor().mode
+    // A lyric or chord box keeps the keyboard through a press on the
+    // music, which only moves it.
+    if (name === 'lyrics' || name === 'chords') event.preventDefault()
+    // A second finger zooms, and the first then does nothing more.
+    if (event.button !== 0 || !event.isPrimary) return
+    if (event.pointerType === 'mouse') {
+      press(event)
+      // A drag in a text box selects its letters.
+      if (name === 'notes' || event.target instanceof HTMLInputElement) return
+      mouseDrag.current = dragFrom(event)
+      // The drag goes on, and is seen to end, outside the music too.
+      event.currentTarget.setPointerCapture(event.pointerId)
+      return
+    }
+    // A finger or a pen that comes down may be about to scroll, so it does
+    // nothing until the browser calls it a click, or until it is lifted
+    // where it rested.
+    contact.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+      hasMoved: false,
+      isSelecting: false,
+    }
+  }
+
+  // A finger lifted from a note it rested on, while editing, selects on to
+  // it from what is selected.
+  function onPointerUp(event: React.PointerEvent) {
+    const from = contact.current
+    if (from?.pointerId !== event.pointerId) return
+    const { name } = getEditor().mode
+    const isResting =
+      !from.hasMoved &&
+      !from.isSelecting &&
+      event.timeStamp - from.time >= REST_MS
+    if (!isResting || name === 'view' || name === 'notes') return
+    const hit = hitAt({ clientX: from.x, clientY: from.y })
+    const ref = hit && refAt(hit, undefined)
+    if (!ref) return
+    from.isSelecting = true
+    update((current) => restOn(current, ref))
+  }
+
+  function onClick(event: React.MouseEvent) {
+    // A mouse has already pressed, and a drag has selected.
+    if (!contact.current || contact.current.isSelecting) return
+    // The second of two taps is found here and not left to a double click,
+    // since a phone's browser may keep double taps for zooming.
+    const { clientX: x, clientY: y, timeStamp: time } = event
+    const last = lastTap.current
+    const isSecond =
+      time - last.time < DOUBLE_TAP_MS &&
+      Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_REACH
+    lastTap.current = { x, y, time }
+    if (isSecond && getEditor().mode.name !== 'notes') pressTwice(event)
+    else press(event)
+  }
+
+  function onDoubleClick(event: React.MouseEvent) {
+    // A double tap was already found by its clicks.
+    if (!contact.current) pressTwice(event)
+  }
+
+  // A finger drawn sideways selects from the note it came down on to the
+  // one it is over. Up and down, it scrolls the page.
+  function onContactMove(event: React.PointerEvent, from: Contact) {
+    const across = Math.abs(event.clientX - from.x)
+    const along = Math.abs(event.clientY - from.y)
+    if (Math.max(across, along) >= DRAG_START) from.hasMoved = true
+    if (getEditor().mode.name === 'notes') return
+    if (!from.isSelecting) {
+      if (across < DRAG_START || across < along) return
+      const start = hitAt({ clientX: from.x, clientY: from.y })
+      const ref = start && refAt(start, undefined)
+      if (!ref) return
+      from.isSelecting = true
+      update((current) => select(current, ref))
+    }
+    extendTo(hitAt(event))
+  }
+
+  // In Notes mode, a ghost note shows where a click would put one.
+  function showGhost(event: React.PointerEvent) {
+    const editor = getEditor()
+    const mark = ghost.current
+    if (!mark) return
+    const hit = editor.mode.name === 'notes' ? hitAt(event) : undefined
+    const ref = hit && refAt(hit, editor.cursor.voice)
+    const box = ref && view.current?.eventBox(ref)
+    const y = hit && view.current?.staffLineY(hit, hit.staffLine)
+    mark.hidden = !box || y === undefined
+    if (box && y !== undefined) {
+      mark.style.left = `${box.left + box.width / 2}px`
+      mark.style.top = `${y}px`
+    }
+  }
+
+  function onPointerMove(event: React.PointerEvent) {
+    // A pen held over the screen moves as a mouse does.
+    if (event.pointerType !== 'mouse' && event.buttons !== 0) {
+      if (contact.current?.pointerId === event.pointerId) {
+        onContactMove(event, contact.current)
+      }
+      return
+    }
+    showGhost(event)
+    if (mouseDrag.current) onDrag(event, mouseDrag.current)
+  }
+
+  const handlers = {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onClick,
+    onDoubleClick,
+    // However a mouse's drag ends, its capture is lost.
+    onLostPointerCapture: () => {
+      mouseDrag.current = undefined
+    },
+    onPointerCancel: () => {
+      contact.current = undefined
+    },
+    // A finger resting on a note selects, and opens no menu of the
+    // browser's.
+    onContextMenu: (event: React.MouseEvent) => {
+      if (contact.current) event.preventDefault()
+    },
+    onPointerLeave: () => {
+      if (ghost.current) ghost.current.hidden = true
+    },
+  }
+  return { ghost, handlers }
+}

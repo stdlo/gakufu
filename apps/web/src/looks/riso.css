@@ -160,7 +160,7 @@
         .segmented > *,
         .side :has(svg:not(.icon))
       ),
-      .actions .tool
+      :is(.actions, .choices) .tool
     ) {
     background: var(--riso-slab);
     box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
@@ -171,7 +171,7 @@
     }
   }
 
-  [data-look='riso'] .actions .tool {
+  [data-look='riso'] :is(.actions, .choices) .tool {
     background: var(--riso-slab);
   }
 
@@ -241,14 +241,14 @@
   }
 
   [data-look='riso']
-    :is(.status, .typed-line, .bar.touch, .under-score:has(> .entry-piano)) {
+    :is(.status, .typed-line, .bar.under, .under-score:has(> .entry-piano)) {
     border-top: 3px solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 -3px 0 var(--riso-first);
   }
 
   /* One rule goes over the piano's keys and the tools beside them. */
-  [data-look='riso'] .entry-piano + .bar.touch {
+  [data-look='riso'] .entry-piano + .bar.under {
     box-shadow: none;
   }
 
@@ -257,14 +257,17 @@
     border-left-color: var(--riso-second);
   }
 
-  [data-look='riso'] .bar.touch .tool {
-    border: 2px solid var(--ink);
-    border-radius: 0;
-  }
+  @media (pointer: coarse) {
+    [data-look='riso'] .bar.under .tool {
+      border: 2px solid var(--ink);
+      border-radius: 0;
+    }
 
-  /* Beside the piano's keys the tools stand apart, each with its own edge. */
-  [data-look='riso'] :not(:has(> .entry-piano)) > .bar.touch .tool + .tool {
-    border-left: none;
+    /* Beside the piano's keys the tools stand apart, each with its own
+       edge. */
+    [data-look='riso'] :not(:has(> .entry-piano)) > .bar.under .tool + .tool {
+      border-left: none;
+    }
   }
 
   /* A piano's key is square, so that all of its place presses it. */

@@ -27,9 +27,9 @@ export type InstrumentRefusal =
   | 'bass clef'
   | 'out of range'
 
-// The octaves a note can be written in.
-const LOWEST_OCTAVE = 0
-const HIGHEST_OCTAVE = 9
+// The octaves a note can be written in, which are those a file may have.
+export const LOWEST_OCTAVE = 0
+export const HIGHEST_OCTAVE = 9
 
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
@@ -120,6 +120,18 @@ function clefsOf(staff: Staff): Clef[] {
 
 function notesOf(staff: Staff): Note[] {
   return staff.measures.flatMap(notesIn)
+}
+
+// Whether a part has notes in octaves that they are not written in.
+export function pastOctaves({ staves }: Part): {
+  isTooLow: boolean
+  isTooHigh: boolean
+} {
+  const octaves = staves.flatMap(notesOf).map(({ octave }) => octave)
+  return {
+    isTooLow: octaves.some((octave) => octave < LOWEST_OCTAVE),
+    isTooHigh: octaves.some((octave) => octave > HIGHEST_OCTAVE),
+  }
 }
 
 function staysInRange(staff: Staff, octaves: number): boolean {

@@ -10,17 +10,22 @@ import {
   previousEvent,
   staffMeasureAt,
   voiceAt,
+  type Event,
   type EventRef,
 } from '@gakufu/core'
 import { TEXT_BOXES } from './command.ts'
 import {
+  eventAtTick,
   firstEvent,
   hasEvent,
   here,
   isPrinted,
   lastEventOf,
   printedAt,
+  refuse,
   sameEvent,
+  selected,
+  selectedSpan,
   single,
   type Editor,
   type Mode,
@@ -103,11 +108,19 @@ function extended(editor: Editor, ref: EventRef): Selection | undefined {
 }
 
 // What selecting on to another staff says. In Measures mode one more M takes
-// both.
-function oneStaff(mode: Mode): string {
-  const presses = mode.name === 'measures' ? 'M' : 'M twice'
+// both. A text box has the keyboard for its text, and while viewing nothing
+// selects both.
+function oneStaff({ name }: Mode): string {
+  if (name === 'view') return 'A selection stays on one staff while viewing.'
+  if (TEXT_BOXES.includes(name)) {
+    return `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
+  }
+  const presses = name === 'measures' ? 'M' : 'M twice'
   return `A selection stays on one staff: press ${presses} for both.`
 }
+
+// What the button is called that goes to Measures with both staves selected.
+export const BOTH_STAVES = 'Measures: both staves'
 
 // Selects an event, as a click does; with `extend`, selects from the
 // current selection's anchor to it when both are in one voice, and says when
@@ -134,6 +147,95 @@ export function select(
     // The next typed note is placed near the one selected, or near the
     // middle of its staff when a rest is.
     lastPitch: eventAt(editor.score, ref).notes.at(-1),
+  }
+}
+
+// Selects on from the anchor to what a pointer chose. On another staff of
+// the anchor's part, where `select` would leave the run for that one event,
+// the run goes as far along its own staff, and what is said offers the
+// measures on both.
+export function selectTowards(editor: Editor, ref: EventRef): Editor {
+  const { mode, score, selection } = editor
+  const anchor = selection?.anchor
+  const isOnEveryStaff = mode.name === 'measures' && mode.staves === 'part'
+  const isOtherStaff = anchor?.part === ref.part && anchor.staff !== ref.staff
+  if (!anchor || !isOtherStaff || isOnEveryStaff) {
+    return select(editor, ref, true)
+  }
+  const { tick } = cursorAt(score, ref)
+  const { part, staff, voice } = anchor
+  const to = eventAtTick(score, {
+    part,
+    staff,
+    voice,
+    measure: ref.measure,
+    tick,
+  })
+  const run = to?.voice === voice ? select(editor, to, true) : editor
+  return refuse(
+    run,
+    oneStaff(mode),
+    mode.name === 'view' ? undefined : 'bothStaves',
+  )
+}
+
+// How many notes and rests there are, in words: '4 notes and 1 rest'. A
+// chord is one of the notes.
+export function countInWords(events: Event[]): string {
+  const notes = events.filter((event) => event.notes.length > 0).length
+  const counted = (count: number, one: string) =>
+    count > 0 ? [`${count} ${one}${count === 1 ? '' : 's'}`] : []
+  return [
+    ...counted(notes, 'note'),
+    ...counted(events.length - notes, 'rest'),
+  ].join(' and ')
+}
+
+// What the status line says of a run selected in Normal: how much it is, and
+// what is done to all of it at once.
+export function runInWords(editor: Editor): string | undefined {
+  if (editor.mode.name !== 'normal') return undefined
+  const events = selected(editor).map((ref) => eventAt(editor.score, ref))
+  if (events.length < 2) return undefined
+  const does = events.some(({ notes }) => notes.length > 0)
+    ? 'a length, a hold, Copy, or Delete'
+    : 'Copy or Delete'
+  return `${countInWords(events)} are selected: ${does} applies to all of them.`
+}
+
+// Selects on to the note a finger rested on, and says how much that took,
+// since a tap that was only slow looks the same.
+export function restOn(editor: Editor, ref: EventRef): Editor {
+  const chosen = selectTowards(editor, ref)
+  // In Normal the status line says of any run how much is selected.
+  if (chosen.notice || chosen.mode.name === 'normal') return chosen
+  const measures = chosen.mode.name === 'measures'
+  const { first, last } = selectedSpan(chosen)
+  const count = measures ? last - first + 1 : selected(chosen).length
+  if (count < 2) return chosen
+  const what = measures ? 'measures' : 'notes and rests'
+  return refuse(
+    chosen,
+    `${count} ${what} are selected, up to the one you rested on. Tap one to ` +
+      'select it alone.',
+  )
+}
+
+// Takes the measures the selection is in on every staff of its part, in
+// Measures mode.
+export function selectBothStaves(editor: Editor): Editor {
+  const { selection } = editor
+  if (!selection) return editor
+  const whole = { voice: 0, event: 0 }
+  const anchor = { ...selection.anchor, ...whole }
+  const head = { ...selection.head, ...whole }
+  if (!hasEvent(editor.score, anchor) || !hasEvent(editor.score, head)) {
+    return editor
+  }
+  return {
+    ...editor,
+    selection: { anchor, head },
+    mode: { name: 'measures', staves: 'part' },
   }
 }
 

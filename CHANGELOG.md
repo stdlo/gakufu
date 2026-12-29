@@ -6,6 +6,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A note dragged up or down by its head with the mouse moves by steps, as one step for Undo; Escape during the drag puts it back.
+- Steps, octaves, and accidentals stop at the range of the part’s instrument, and nothing writes a note that a Gakufu file has no room for.
+- A click or a tap on one note of a chord picks it, to move, sharpen, flatten, finger, cut, or delete it alone, over the chord’s other notes; `;` picks from the keyboard.
+- The bar under the score is there with a mouse too, and has Copy, Cut, Paste, select everything, and “Add note”, which adds a note to a chord or puts one on a rest.
+- The status line says how many notes are selected and what applies to all of them, and what Copy took; Copy, Cut, and Paste are in Notes too, and what was copied can be pasted into the next score opened.
+- Menus for what was only in the command list or on the typed line: Measure and Marks on the editing bar, and Rests on the bar under the score. Transpose has every distance.
 - "Clef from here", in `Ctrl+K` and on the typed line, changes the clef at the selected note, and in Measures at the first selected measure. Setting the clef from before a change removes it. A typed or clicked note, a guitar's finger slot, and the fingering panel go by the clef where the note is.
 - Notes mode begun on a note picks that note's length, where a pitch typed over it had the length last chosen and could run over the notes after it.
 - With Stack on, a note goes into the selected note or chord, whether it was just written or gone back to, where it replaced that note or went after it. The cursor with the plus stands at the chord it goes into.
@@ -158,6 +164,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
+- Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
+- A key or button that does nothing where it is pressed has the button that would have worked beside what it says.
 - Options has the choice of roomy or compact buttons again. On a phone compact now has smaller letters and less room between things, with every button as large as a finger, and a phone starts with it.
 - The round label shows in the library from a tablet up, small where there is little room, and at the foot of Options on a phone, in each look's own form.
 - With high contrast on Windows, what is pressed, chosen, or focused is shown in the system's own colours.
@@ -203,6 +212,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- While editing, a finger lifted from a note it rested on selects on to it and says how much it took; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
 - On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.

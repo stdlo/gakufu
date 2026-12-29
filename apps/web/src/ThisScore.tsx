@@ -1,9 +1,16 @@
+import { partAt } from '@gakufu/core'
 import { useState } from 'react'
+import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import { Icon } from './icons.tsx'
+import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { scoreActions, UNCHANGING_ACTIONS } from './scoreActions.ts'
+import {
+  instrumentActions,
+  UNCHANGING_ACTIONS,
+  type ScoreAction,
+} from './scoreActions.ts'
 import { prepareToShare } from './sharing.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
@@ -28,12 +35,33 @@ const ROWS = [
   },
 ] as const
 
+// The commands of the menu that it draws in a way of their own.
+function hasOwnControl({ id, oneOf }: Command): boolean {
+  return (
+    oneOf === 'Instrument' ||
+    oneOf === 'Sound of this part' ||
+    ROWS.some((row) => row.id === id) ||
+    UNCHANGING_ACTIONS.some(({ command }) => command === id)
+  )
+}
+
+// The rest of them, each group of a kind with its name.
+const OTHERS = commandsAt('score').filter((command) => !hasOwnControl(command))
+const GROUPS: [string, Command[]][] = [
+  ['Title and composer', OTHERS.filter(({ ask }) => ask)],
+  ['Recorder', OTHERS.filter(({ oneOf }) => oneOf)],
+  ['What was imported', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
+]
+
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, and exporting it, changing its instrument, and
-// for the part the selection is in what is shown under its staves and the
-// sound it is played in. What a choice did, or why it did nothing, is said
-// under the heading, since the status line may be under the popover. On a phone, whose top bar has no room for
-// it, the way to the app's own options is at its foot, set apart.
+// it is, sharing, saving, and exporting it, its title and composer, what an
+// import was unsure of, and for the part the selection is in its instrument,
+// what is shown under its staves, and the sound it is played in. A field or a
+// list that sets something closes the menu, as in every menu of commands.
+// What another choice did, or why it did nothing, is said under the heading,
+// since the status line may be under the popover. On a phone, whose top bar
+// has no room for it, the way to the app's own options is at its foot, set
+// apart.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
@@ -41,24 +69,26 @@ export function ThisScore(props: {
 }) {
   const { run } = props
   const score = useEditor((editor) => editor.score)
-  const part = useEditor(
-    (editor) => editor.score.parts[partAtSelection(editor)],
+  const part = useEditor((editor) =>
+    partAt(editor.score, partAtSelection(editor)),
   )
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const measures = score.measures.length
-  const actions = props.isLinked ? UNCHANGING_ACTIONS : scoreActions(score)
-  const tools = (wanted: boolean) =>
-    actions
-      .filter((action) => (action.does === 'changeTo') === wanted)
-      .map((action) => (
-        <Tool
-          key={action.label}
-          id={action.command}
-          run={run}
-          text={action.label}
-        />
-      ))
+  const tools = (actions: ScoreAction[]) => (
+    <div className="actions">
+      {actions.map(({ label, command }) => (
+        <Tool key={label} id={command} run={run} text={label} />
+      ))}
+    </div>
+  )
+  // Of a score that is not kept, only what works while viewing.
+  const groups = GROUPS.map(([legend, commands]) => ({
+    legend,
+    commands: commands.filter(
+      (command) => !props.isLinked || command.in === 'any',
+    ),
+  })).filter(({ commands }) => commands.length > 0)
   return (
     <Popover
       id="this-score"
@@ -89,21 +119,28 @@ export function ThisScore(props: {
       </p>
       <fieldset>
         <legend>Share, save, or export</legend>
-        <div className="actions">{tools(false)}</div>
+        {tools(UNCHANGING_ACTIONS)}
       </fieldset>
-      {tools(true).length > 0 && (
+      {!props.isLinked && (
         <fieldset>
           <legend>Instrument</legend>
-          <div className="actions">{tools(true)}</div>
+          {tools(instrumentActions(part))}
         </fieldset>
       )}
+      {groups.map((group) => (
+        <CommandGroup
+          key={group.legend}
+          {...group}
+          onRun={closingFirst('this-score', run)}
+        />
+      ))}
       <fieldset>
         <legend>Under the staves</legend>
         {ROWS.map(({ id, label, key }) => (
           <label key={id} className="check">
             <input
               type="checkbox"
-              checked={part?.[key] === true}
+              checked={part[key] === true}
               onChange={() => run(commandById(id))}
             />
             <span>{label}</span>

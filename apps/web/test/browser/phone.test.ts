@@ -588,7 +588,7 @@ function troubles(page: Page): Promise<string[]> {
 // What is wider than the screen, and so slides sideways.
 function sliding(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    ['html', '.sheet', '.bar.top', '.bar.touch'].filter((selector) => {
+    ['html', '.sheet', '.bar.top', '.bar.under'].filter((selector) => {
       const box = document.querySelector(selector)
       return box && box.scrollWidth > box.clientWidth
     }),
@@ -704,11 +704,15 @@ test('the tools that work in a mode come first in the editing bar, in one order 
     ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
     ...['Length: 32nd note', 'Length: 64th note'],
     ...['Dot: on or off', 'Triplet: on or off'],
-    ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Voice 1', 'Voice 2'],
+    ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Marks'],
+    ...['Voice 1', 'Voice 2', 'Add a measure after this one'],
     ...['Measure', 'Line', 'Transpose', 'Play in'],
   ]
-  const marks = ['Slur', 'Voice 1', 'Voice 2']
-  const always = ['Measure', 'Line', 'Transpose', 'Play in']
+  const marks = ['Slur', 'Marks', 'Voice 1', 'Voice 2']
+  const always = [
+    ...['Add a measure after this one', 'Measure', 'Line'],
+    ...['Transpose', 'Play in'],
+  ]
   const working = {
     Normal: whole,
     Notes: whole.filter((name) => !spans.includes(name)),
@@ -717,7 +721,7 @@ test('the tools that work in a mode come first in the editing bar, in one order 
     Chords: ['Undo', 'Redo', ...marks, ...always],
     Measures: [
       ...whole.slice(0, whole.indexOf('Length: 32nd note')),
-      ...['Sharpen', 'Flatten', 'Slur', ...spans],
+      ...['Sharpen', 'Flatten', 'Slur', ...spans, 'Marks'],
       ...['Voice 1', 'Voice 2', ...always],
     ],
   }
@@ -879,7 +883,7 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
       .evaluate((box, side) => box.getBoundingClientRect()[side], edge)
   assert.equal(
     await edgeOf('.side', 'bottom'),
-    await edgeOf('.bar.touch', 'top'),
+    await edgeOf('.bar.under', 'top'),
   )
   const place = (name: string) => page.locator('.pick', { hasText: name })
   // The sample starts on the open A string. A finger's middle is up to 21
@@ -1412,10 +1416,10 @@ for (const [width, height] of [
     const start = await places(page)
     const undo = '.bar.edit [aria-label="Undo"]'
     for (const [box, way] of [
-      ...[undo, '.bar.edit .modes', '.bar.top', '.bar.touch', '.status'].map(
+      ...[undo, '.bar.edit .modes', '.bar.top', '.bar.under', '.status'].map(
         (bar) => [bar, UP] as const,
       ),
-      ...['.bar.edit .modes', '.bar.top', '.bar.touch', '.heading'].map(
+      ...['.bar.edit .modes', '.bar.top', '.bar.under', '.heading'].map(
         (bar) => [bar, LEFT] as const,
       ),
       ['.entry-piano', UP] as const,
@@ -1542,7 +1546,10 @@ test("the keys, the status line, and the box for words stay over a phone's keybo
   await keyboard(460, 30)
   assert.equal((await edgesOf('.bar.top')).top, 30)
   assert.equal((await edgesOf('.status')).bottom, 490)
-  const [words, keys] = [await edgesOf('.text-entry'), await edgesOf('.touch')]
+  const [words, keys] = [
+    await edgesOf('.text-entry'),
+    await edgesOf('.bar.under'),
+  ]
   assert.ok(words.bottom <= keys.top)
   await keyboard(844, 0)
   assert.equal((await edgesOf('.bar.top')).top, 0)
@@ -1755,7 +1762,7 @@ test("no look's status line is higher than another's on a phone, nor its control
 
 test('on the narrowest phone Options stands beside New score in every look, roomy and compact', async () => {
   for (const density of ['roomy', 'compact'] as const) {
-    const { page, errors } = await openApp(320, density)
+    const { page, errors } = await openApp(320, 844, density)
     for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
       await press(page, 'Options')
       await page.getByRole('radio', { name: look }).check()
@@ -1770,4 +1777,113 @@ test('on the narrowest phone Options stands beside New score in every look, room
     }
     assert.deepEqual(errors, [])
   }
+})
+
+test('a finger that rests on a note selects from the selected note on to it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+  await page.touchscreen.tap(first.x, first.y)
+  assert.equal(await selectedCount(page), 1)
+  const session = await page.context().newCDPSession(page)
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [fourth],
+  })
+  await page.waitForTimeout(700)
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
+  assert.equal(await selectedCount(page), 4)
+  await page.getByText('4 notes are selected').waitFor()
+  // Lifting the finger is no tap: the four stay selected and unchanged.
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 quarter',
+    'E4 quarter',
+    'F4 quarter',
+    'G4 quarter',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a finger that rests on a note and then scrolls selects nothing, and neither does one resting while viewing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: by === undefined ? [] : [{ ...fourth, y: fourth.y + by }],
+    })
+  await page.touchscreen.tap(first.x, first.y)
+  await touch('touchStart', 0)
+  await page.waitForTimeout(700)
+  await touch('touchEnd')
+  assert.equal(await selectedCount(page), 1)
+
+  await press(page, 'Edit')
+  await page.touchscreen.tap(first.x, first.y)
+  await touch('touchStart', 0)
+  await page.waitForTimeout(700)
+  for (const by of [-20, -60, -100]) await touch('touchMove', by)
+  await touch('touchEnd')
+  assert.equal(await selectedCount(page), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('Help says to drag a note only where a mouse can', async () => {
+  const { page } = await openApp()
+  await press(page, 'Help')
+  await page.getByText('Change its pitch').waitFor()
+  await page.getByText('Select many notes: draw a finger across').waitFor()
+  assert.equal(await page.getByText('drag it up or down').count(), 0)
+})
+
+test('the keys under the score copy the selected note and paste it over the next', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  const third = await notehead(page, 2)
+  await page.touchscreen.tap(third.x, third.y)
+  await press(page, 'Copy', 'Next note', 'Paste')
+  assert.deepEqual(await stored(page, 'Ode to Joy'), [
+    'E4 quarter',
+    'E4 quarter',
+    'F4 quarter',
+    'F4 quarter',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
+  const { page, errors } = await openApp(360)
+  await press(page, 'Help')
+  await assertUsable(page, 'Help on the library')
+  await press(page, 'Close')
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Help')
+  await page.getByRole('searchbox', { name: 'Search Help' }).fill('rest')
+  await assertUsable(page, 'Help, searched')
+  await press(page, 'Close', 'Edit')
+  for (const menu of ['Measure', 'This score', 'Marks', 'Rests']) {
+    await press(page, menu)
+    await assertUsable(page, menu)
+    await press(page, 'Close')
+  }
+  // A tap on a rest says how a note is written there, and offers Notes.
+  // Another note is tapped between, so the tap on the rest is no second tap.
+  const [first, second] = [await notehead(page, 0), await notehead(page, 1)]
+  await page.touchscreen.tap(second.x, second.y)
+  await press(page, 'Delete')
+  await page.touchscreen.tap(first.x, first.y)
+  await page.touchscreen.tap(second.x, second.y)
+  const offer = page.locator('.status .offer').getByRole('button')
+  assert.equal(await offer.textContent(), 'Notes')
+  await assertUsable(page, 'A notice with its button')
+  await offer.tap()
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  assert.deepEqual(errors, [])
 })

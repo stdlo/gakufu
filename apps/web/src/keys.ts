@@ -14,6 +14,7 @@ import {
   keyOf,
   keysOf,
   offeredWhen,
+  wayTo,
   type KeyPress,
   type Where,
 } from './lookup.ts'
@@ -89,6 +90,31 @@ export function hintsIn(where: Where): Hint[] {
   }))
 }
 
+// The command a key runs somewhere else. Of several meanings, the one in
+// Normal is the one to be told, or else one that this staff has.
+function meaningElsewhere(key: string, where: Where): Command | undefined {
+  const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
+  return (
+    meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??
+    meanings.find((one) => wayTo(one, where)) ??
+    meanings[0]
+  )
+}
+
+// The command to offer beside what a key that runs nothing is told: Edit
+// while viewing, and otherwise the mode where the key does its work.
+export function unboundOffer(
+  event: KeyPress,
+  where: Where,
+): string | undefined {
+  const elsewhere = meaningElsewhere(keyOf(event), where)
+  if (!elsewhere) return undefined
+  if (where.mode === 'view') return 'edit'
+  return where.mode === 'fingers' && isFingerKey(keyOf(event))
+    ? undefined
+    : wayTo(elsewhere, where)
+}
+
 // What a key press that runs no command is told: where its key does work,
 // or that it does nothing in this mode. Nothing for Escape, which is
 // pressed to be sure of the mode, for Tab, which goes from button to button
@@ -100,11 +126,7 @@ export function unboundNotice(
 ): string | undefined {
   const key = keyOf(event)
   if (key === 'Escape' || event.key === 'Tab') return undefined
-  // Of several meanings, the one in Normal is the one to be told.
-  const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
-  const elsewhere =
-    meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??
-    meanings[0]
+  const elsewhere = meaningElsewhere(key, where)
   if (where.mode === 'view' && elsewhere) return VIEW_ONLY
   const mode = MODE_WORD[where.mode]
   // A key that is a finger elsewhere is told which fingers this staff has.

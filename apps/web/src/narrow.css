@@ -20,9 +20,18 @@
   }
 
   /* The bar has no room for the app's options, which open from the foot
-     of "This score". */
-  .bar.top > .app-options {
+     of "This score", nor for Help, which opens from the end of the status
+     line, as high there as a finger. */
+  .bar.top > :is(.app-options, .help-opener) {
     display: none;
+  }
+
+  .status {
+    padding-right: 0;
+  }
+
+  .status .help-opener {
+    display: inline-flex;
   }
 
   .popover-body .of-the-app {
@@ -107,7 +116,7 @@
   }
 
   .bar.edit > :not(.modes) .tool,
-  .bar.edit :is(.lengths, .entering),
+  .bar.edit .lengths,
   .bar.edit > .segmented {
     grid-row: 2;
     order: 3;
@@ -138,7 +147,7 @@
   }
 
   .bar.edit > :not(.modes) .tool[aria-disabled='true'],
-  .bar.edit :is(.lengths, .entering):has([aria-disabled='true']) {
+  .bar.edit .lengths:has([aria-disabled='true']) {
     order: 5;
   }
 
@@ -167,14 +176,16 @@
     margin-left: auto;
   }
 
-  /* The row is one line: what is said of the mode is cut short before its
-     word is. */
+  /* The row is as high as Help's button, so what is said of the mode has two
+     lines there, and is cut short after them before the mode's word is. */
   .status .mode-detail {
+    display: -webkit-box;
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .status .notice {
@@ -182,6 +193,17 @@
     max-width: none;
     order: 1;
     padding: var(--space-4) var(--space-12);
+  }
+
+  /* What is said of a selected run takes the row, in lines that fit it, so
+     that the page stays where it is under the finger that selects it. */
+  .status .run {
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  .status:has(.run) .place {
+    display: none;
   }
 
   /* What Fingers says takes the row, and the note is in sight. */

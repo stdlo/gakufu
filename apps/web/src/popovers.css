@@ -10,8 +10,8 @@
   box-shadow: 0 12px 40px var(--shadow-over);
 }
 
-/* A popover stands under the button that opens it, which `Popover` says the
-   place of, and stays on the screen. Its heading and Close stay in sight
+/* A popover stands under the button that opens it, or over one at the foot of
+   the page, which `Popover` says the place of, and stays on the screen. Its heading and Close stay in sight
    while what is under them scrolls. */
 .popover {
   --popover-width: min(380px, 100% - 16px);
@@ -28,6 +28,12 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
+}
+
+.popover[data-over] {
+  top: auto;
+  bottom: calc(100dvh - var(--opener-top) + 4px);
+  max-height: calc(var(--opener-top) - 12px);
 }
 
 .popover:popover-open {
@@ -145,11 +151,6 @@
 
 /* What changed: under each kind of thing, a line a change. The kind's name
    stays in sight while its lines scroll. */
-#changelog h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
 #changelog h4 {
   position: sticky;
   top: 0;
@@ -288,4 +289,71 @@ kbd {
   margin: 0;
   padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
   border-color: var(--accent);
+}
+
+/* One kind of command in a menu: its lists, fields, and buttons stand
+   apart, so a field's name reads with its own field and not the one over
+   it. */
+.popover-body .kind > :not(legend) + * {
+  margin-top: var(--space-8);
+}
+
+/* A menu's buttons stand side by side, on as many lines as they need, each
+   with an edge since no bar is round them. */
+.popover-body .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.popover-body .choices .tool {
+  border: 1px solid var(--edge);
+}
+
+/* A command that asks: its field, and at the field's foot the button that
+   sets it. */
+.popover-body .asked {
+  display: flex;
+  align-items: end;
+  gap: var(--space-8);
+}
+
+.popover-body .asked .field {
+  flex: 1;
+}
+
+/* Help: each thing that is done, and under it in small print its key,
+   where its button stands, and its typed word. */
+.popover-body h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.help-rows {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+ol.help-rows {
+  padding-left: var(--space-24);
+  list-style: decimal;
+}
+
+.help-rows li > small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-12);
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.help-rows code {
+  font-family: ui-monospace, monospace;
+}
+
+.popover-body details > .help-rows {
+  padding-bottom: var(--space-12);
 }

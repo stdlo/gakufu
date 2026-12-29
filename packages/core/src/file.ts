@@ -24,6 +24,7 @@ import {
   type StaffMeasure,
 } from './model.ts'
 import { dropUnknownFields } from './knownFields.ts'
+import { HIGHEST_OCTAVE, LOWEST_OCTAVE } from './part.ts'
 import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
 import {
@@ -165,7 +166,7 @@ function isNote(value: unknown, instrument: Instrument): value is Note {
     isObject(value) &&
     isOneOf(value.step, STEPS) &&
     isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
-    isWithin(value.octave, 0, 9) &&
+    isWithin(value.octave, LOWEST_OCTAVE, HIGHEST_OCTAVE) &&
     isOptional(value.tieToNext, 'boolean') &&
     (value.string === undefined || isWithin(value.string, 1, MOST.strings)) &&
     (value.fret === undefined || isWithin(value.fret, 0, MOST.fret)) &&

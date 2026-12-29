@@ -22,9 +22,11 @@ import {
   type Score,
 } from '@gakufu/core'
 import { editSelected, selectedByVoice } from './changes.ts'
+import { NOTE_GONE, removePicked } from './chordNotes.ts'
 import {
   commit,
   partAtSelection,
+  pickedNote,
   refuse,
   selected,
   selectedMeasures,
@@ -33,6 +35,9 @@ import {
   type Editor,
 } from './editor.ts'
 import { attempt, DOES_NOT_FIT, writtenAt } from './entry.ts'
+import { NOTE_CHANGING } from './command.ts'
+import { keyInWords } from './keyNames.ts'
+import { countInWords } from './selection.ts'
 
 // Copied tuplet notes that are not a whole group, with the rests that
 // make them one, since only a whole group can be written where there is
@@ -73,7 +78,8 @@ function pasteStart(editor: Editor): Cursor | undefined {
 export function paste(editor: Editor): Editor {
   const { score, clipboard, copiedFrom } = editor
   const at = pasteStart(editor)
-  if (!at || clipboard.length === 0) return editor
+  if (clipboard.length === 0) return refuse(editor, NOTHING_COPIED)
+  if (!at) return editor
   const part = partAt(score, at.part)
   const hasTwoStaves = new Set(clipboard.map(({ staff }) => staff)).size > 1
   if (hasTwoStaves && part.staves.length === 1) {
@@ -169,10 +175,19 @@ function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
   return all.slice(from.event)
 }
 
-// What copying takes: the selected run, or of whole measures every voice
-// of every selected staff.
+// What copying takes: the one picked note of a chord, without the marks and
+// the words, which are the chord's; the selected run; or of whole measures
+// every voice of every selected staff.
 function copiedLines(editor: Editor): CopiedLine[] {
   const { score, mode } = editor
+  const one = pickedNote(editor)
+  if (one) {
+    const { duration } = eventAt(score, one.at)
+    const note = { ...one.note }
+    delete note.tieToNext
+    const { staff, voice } = one.at
+    return [{ staff, voice, events: [{ duration, notes: [note] }] }]
+  }
   const refs = selected(editor)
   if (mode.name !== 'measures') {
     const [first] = refs
@@ -190,7 +205,35 @@ function copiedLines(editor: Editor): CopiedLine[] {
   })
 }
 
-export function copy(editor: Editor): Editor {
+// Why Copy and Cut do nothing with nothing selected, and Paste with nothing
+// copied, which their buttons say too.
+export const NOTHING_SELECTED = 'Nothing is selected: select a note first.'
+export const NOTHING_COPIED =
+  'Nothing is copied yet: select some notes and press “Copy”.'
+
+// What was taken, and how it is put somewhere else.
+function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
+  const { clipboard, mode, score } = editor
+  const measures = new Set(
+    selectedMeasures(editor).map(({ measure }) => measure),
+  ).size
+  const one = pickedNote(editor)
+  const events = one
+    ? clipboard.flatMap((line) => line.events)
+    : selected(editor).map((ref) => eventAt(score, ref))
+  const what =
+    measures > 0
+      ? `${measures} ${measures === 1 ? 'measure' : 'measures'}`
+      : countInWords(events)
+  const where = NOTE_CHANGING.includes(mode.name) ? '' : 'in Normal, '
+  const place = mode.name === 'notes' ? 'cursor' : 'selection'
+  return (
+    `${did} ${what}: ${where}${keyInWords('Ctrl+V')} or “Paste” puts ` +
+    `${/^1 \w+$/.test(what) ? 'it' : 'them'} at the ${place}.`
+  )
+}
+
+function taken(editor: Editor): Editor {
   return {
     ...editor,
     clipboard: copiedLines(editor),
@@ -198,11 +241,24 @@ export function copy(editor: Editor): Editor {
   }
 }
 
+export function copy(editor: Editor): Editor {
+  const copied = taken(editor)
+  return copied.clipboard.length === 0
+    ? refuse(editor, NOTHING_SELECTED)
+    : refuse(copied, takenInWords(copied, 'Copied'))
+}
+
 // Copies, and turns what was copied into rests. While viewing it only
-// copies.
+// copies. Like Delete, it takes one picked note alone, and after it not the
+// rest of its chord.
 export function cut(editor: Editor): Editor {
-  const copied = copy(editor)
-  return editor.mode.name === 'view'
-    ? copied
+  if (editor.mode.name === 'view') return copy(editor)
+  if (editor.selection?.landed === 'note') return refuse(editor, NOTE_GONE)
+  const copied = taken(editor)
+  if (copied.clipboard.length === 0) return refuse(editor, NOTHING_SELECTED)
+  const one = pickedNote(copied)
+  const left = one
+    ? removePicked(copied, one)
     : editSelected(copied, deleteEvents)
+  return left.notice ? left : refuse(left, takenInWords(copied, 'Cut'))
 }

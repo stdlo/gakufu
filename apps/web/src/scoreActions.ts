@@ -2,7 +2,7 @@
 // and its own menu while it is open both read, so the two never offer
 // different things.
 
-import type { Instrument, Score } from '@gakufu/core'
+import type { Instrument, Part, Score } from '@gakufu/core'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { INSTRUMENTS } from './instrument.ts'
 
@@ -39,29 +39,28 @@ export const UNCHANGING_ACTIONS: ScoreAction[] = [
   { label: 'Export PDF', command: 'print', does: 'print' },
 ]
 
-// The actions for a score of the library, in the order the library offers
-// them. A score of several parts is changed part by part, with the commands.
-export function scoreActions(score: Score): ScoreAction[] {
-  const [only, ...others] = score.parts
-  const instruments =
-    only && others.length === 0
-      ? INSTRUMENTS.filter((instrument) => instrument !== only.instrument)
-      : []
-  return [
-    ...instruments.map((instrument): ScoreAction => ({
+// What makes a part one for each of the other instruments.
+export function instrumentActions(part: Part): ScoreAction[] {
+  return INSTRUMENTS.filter((instrument) => instrument !== part.instrument).map(
+    (instrument) => ({
       label: `Change to ${instrument}`,
       command: `instrument-${instrument}`,
       does: 'changeTo',
       instrument,
-    })),
-    ...UNCHANGING_ACTIONS,
-  ]
+    }),
+  )
 }
 
-// Everything the library offers for one of its scores. Deleting is the
+// Everything the library offers for one of its scores, in its order. A score
+// of several parts is changed part by part, in its own menu. Deleting is the
 // library's alone, since an open score is not deleted from under its editor.
 export function libraryActions(
   score: Score,
 ): (ScoreAction | { label: string; does: 'delete' })[] {
-  return [...scoreActions(score), { label: 'Delete', does: 'delete' }]
+  const [only, ...others] = score.parts
+  return [
+    ...(only && others.length === 0 ? instrumentActions(only) : []),
+    ...UNCHANGING_ACTIONS,
+    { label: 'Delete', does: 'delete' },
+  ]
 }

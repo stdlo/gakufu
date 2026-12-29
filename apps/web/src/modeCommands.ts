@@ -1,12 +1,8 @@
 // The modes: the key into each, and the keys that are a mode's own.
 
-import {
-  FRETTING_FINGERS,
-  KEYBOARD_FINGERS,
-  PLUCKING_FINGERS,
-  STEPS,
-} from '@gakufu/core'
-import { TEXT_BOXES, type Command } from './command.ts'
+import { STEPS } from '@gakufu/core'
+import type { Command } from './command.ts'
+import { FINGER_COMMANDS } from './fingerCommands.ts'
 import {
   enterChords,
   enterLyrics,
@@ -18,14 +14,8 @@ import {
 import { type Editor } from './editor.ts'
 import { moveMeasure, selectMeasure } from './selection.ts'
 import { typeLetter, typeRest } from './entry.ts'
-import {
-  enterFingers,
-  removeFingers,
-  skipFinger,
-  toggleOtherSide,
-  typeFinger,
-  typePluck,
-} from './fingers.ts'
+import { enterFingers } from './fingers.ts'
+import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
 import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
 import {
   enterMeasures,
@@ -36,6 +26,9 @@ import {
 
 export const MODE_COMMANDS: Command[] = [
   {
+    kind: 'app',
+    button: 'help',
+    name: 'Keys of this mode',
     id: 'keys',
     in: 'any',
     title: 'Every key of this mode',
@@ -44,6 +37,9 @@ export const MODE_COMMANDS: Command[] = [
     act: (shell) => shell.openKeys(),
   },
   {
+    kind: 'app',
+    button: 'edit',
+    name: 'Line',
     id: 'line',
     title: 'Type a line: a key, a time, a clef, a tempo, a mark, or a name',
     key: ':',
@@ -51,6 +47,9 @@ export const MODE_COMMANDS: Command[] = [
     act: (shell) => shell.openLine(),
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Notes',
     id: 'notes',
     title: 'Notes mode, where letters write notes: on or off',
     key: 'N',
@@ -59,6 +58,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: toggleNotes,
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Fingers',
     id: 'fingers',
     title: 'Fingers mode, where a key fingers a note and goes on',
     key: '#',
@@ -66,6 +68,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: enterFingers,
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Lyrics',
     id: 'lyrics',
     title: 'Lyrics mode, for the words under the notes',
     key: 'W',
@@ -73,6 +78,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: enterLyrics,
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Chords',
     id: 'chords',
     title: 'Chords mode, for a chord symbol over the note',
     key: 'Q',
@@ -80,6 +88,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: enterChords,
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Measures',
     id: 'measures',
     title: 'Measures mode, where whole measures are selected',
     key: 'M',
@@ -87,6 +98,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: enterMeasures,
   },
   {
+    kind: 'modes',
+    button: 'edit',
+    name: 'Normal',
     id: 'normal',
     title: 'Normal mode, keeping what was written',
     key: 'Escape',
@@ -94,6 +108,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: toNormal,
   },
   {
+    kind: 'modes',
+    button: 'top',
+    name: 'Edit',
     id: 'edit',
     in: 'view',
     title: 'Edit the score',
@@ -102,6 +119,9 @@ export const MODE_COMMANDS: Command[] = [
     edit: (editor) => setEditing(editor, true),
   },
   {
+    kind: 'modes',
+    button: 'top',
+    name: 'View',
     id: 'view',
     in: 'any',
     title: 'View mode, where nothing can change the score',
@@ -110,6 +130,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     in: 'view',
+    kind: 'moving',
     title: 'Select this measure',
     key: 'M',
     hint: 'selects the measure',
@@ -117,6 +138,8 @@ export const MODE_COMMANDS: Command[] = [
   },
   // In the alphabet's order, as the list and the hints read them.
   ...STEPS.toSorted().map((step): Command => ({
+    kind: 'notes',
+    button: 'under',
     id: `note-${step}`,
     in: 'notes',
     title: `Note ${step}`,
@@ -125,6 +148,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: (editor: Editor) => typeLetter(editor, step),
   })),
   {
+    kind: 'chords',
+    button: 'under',
     id: 'stacking',
     in: 'notes',
     title: 'Stacking, where notes go into one chord: on or off',
@@ -133,12 +158,16 @@ export const MODE_COMMANDS: Command[] = [
     edit: toggleStacking,
   },
   {
+    kind: 'notes',
+    button: 'top',
     id: 'piano',
     in: 'notes',
     title: 'Piano keys under the score: show or hide',
     act: (shell) => shell.togglePiano(),
   },
   {
+    kind: 'rests',
+    button: 'under',
     id: 'rest',
     in: 'notes',
     title: 'Rest',
@@ -146,129 +175,11 @@ export const MODE_COMMANDS: Command[] = [
     hint: 'a rest',
     edit: typeRest,
   },
-  ...KEYBOARD_FINGERS.map((finger): Command => ({
-    id: `finger-${finger}`,
-    in: 'fingers',
-    on: 'piano',
-    title: `Finger ${finger}`,
-    key: String(finger),
-    hint: 'a finger',
-    edit: (editor) => typeFinger(editor, finger),
-  })),
+  ...FINGER_COMMANDS,
+  ...TEXT_BOX_COMMANDS,
   {
-    id: 'otherSide',
-    in: 'fingers',
-    on: 'piano',
-    title: 'The next number on the other side of the staff: on or off',
-    key: '~',
-    // On some keyboards ~ waits for a letter to stand on. X is for the
-    // hand that crosses.
-    alsoKey: 'X',
-    hint: 'the other side',
-    edit: toggleOtherSide,
-  },
-  ...FRETTING_FINGERS.map((finger): Command => ({
-    id: `fret-${finger}`,
-    in: 'fingers',
-    on: 'guitar',
-    title: finger === 0 ? 'Open string' : `Fretting finger ${finger}`,
-    key: String(finger),
-    hint: 'a fretting finger',
-    edit: (editor) => typeFinger(editor, finger),
-  })),
-  ...PLUCKING_FINGERS.map((pluck): Command => ({
-    id: `pluck-${pluck}`,
-    in: 'fingers',
-    on: 'guitar',
-    title: `Plucking finger ${pluck}`,
-    key: pluck.toUpperCase(),
-    hint: 'a plucking finger',
-    edit: (editor) => typePluck(editor, pluck),
-  })),
-  {
-    id: 'noFinger',
-    in: 'fingers',
-    on: ['piano', 'guitar'],
-    title: 'No finger for this note',
-    key: '-',
-    hint: 'none',
-    edit: skipFinger,
-  },
-  {
-    id: 'removeFingers',
-    in: 'fingers',
-    on: ['piano', 'guitar'],
-    title: 'Remove the note’s fingers',
-    key: 'Backspace',
-    hint: 'removes them',
-    edit: removeFingers,
-  },
-  {
-    in: 'lyrics',
-    isForOneWord: true,
-    title: 'Keep the word and go to the next note, unless several are there',
-    key: ' ',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'lyrics',
-    title: 'Keep the words and go to the next note',
-    key: 'Tab',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'lyrics',
-    isForOneWord: true,
-    title: 'Carry the word on to the next note with a hyphen',
-    key: '-',
-    hint: 'carries the word on',
-    box: 'hyphen',
-  },
-  {
-    in: 'lyrics',
-    title: 'Next verse',
-    key: 'ArrowDown',
-    hint: 'the next verse',
-    box: 'verseDown',
-  },
-  { in: 'lyrics', title: 'Previous verse', key: 'ArrowUp', box: 'verseUp' },
-  {
-    in: 'chords',
-    title: 'Keep the symbol and go to the next note',
-    key: 'Tab',
-    hint: 'the next note',
-    box: 'next',
-  },
-  {
-    in: 'chords',
-    title: 'From an empty box, go to the next note',
-    key: ' ',
-    box: 'next',
-  },
-  {
-    in: TEXT_BOXES,
-    title: 'Keep the text and go to the note before',
-    key: 'Shift+Tab',
-    box: 'previous',
-  },
-  {
-    in: TEXT_BOXES,
-    title: 'In an empty box, go back to the note before',
-    key: 'Backspace',
-    box: 'back',
-  },
-  {
-    in: TEXT_BOXES,
-    title: 'Keep the text and go back to Normal',
-    key: 'Escape',
-    alsoKey: 'Enter',
-    hint: 'keeps it, back to Normal',
-    box: 'keep',
-    edit: toNormal,
-  },
-  {
+    kind: 'measures',
+    button: 'edit',
     id: 'staves',
     in: 'measures',
     title: 'Both staves of the part, or one',
@@ -277,6 +188,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: toggleStaves,
   },
   {
+    kind: 'measures',
+    button: 'under',
     id: 'previousMeasure',
     in: 'measures',
     title: 'Previous measure',
@@ -286,6 +199,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: (e) => moveMeasure(e, -1),
   },
   {
+    kind: 'measures',
+    button: 'under',
     id: 'nextMeasure',
     in: 'measures',
     title: 'Next measure',
@@ -296,6 +211,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     in: 'measures',
+    kind: 'moving',
     title: 'Select back to the previous measure',
     key: 'Shift+ArrowLeft',
     alsoKey: 'Shift+H',
@@ -303,12 +219,15 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     in: 'measures',
+    kind: 'moving',
     title: 'Select on to the next measure',
     key: 'Shift+ArrowRight',
     alsoKey: 'Shift+L',
     edit: (e) => moveMeasure(e, 1, true),
   },
   {
+    kind: 'chords',
+    button: 'under',
     id: 'holdLonger',
     in: 'measures',
     title: 'Hold this measure’s chord for one measure more',
@@ -318,6 +237,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: holdLonger,
   },
   {
+    kind: 'chords',
+    button: 'under',
     id: 'holdShorter',
     in: 'measures',
     title: 'Hold this measure’s chord for one measure less',
@@ -327,6 +248,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: holdShorter,
   },
   {
+    kind: 'repeats',
+    button: 'under',
     id: 'repeats',
     in: 'measures',
     title: 'Repeat signs around the selected measures: on or off',
@@ -335,6 +258,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: repeatMeasures,
   },
   {
+    kind: 'repeats',
+    button: 'under',
     id: 'firstEnding',
     in: 'measures',
     title:
@@ -345,6 +270,8 @@ export const MODE_COMMANDS: Command[] = [
     edit: firstEnding,
   },
   {
+    kind: 'repeats',
+    button: 'under',
     id: 'secondEnding',
     in: 'measures',
     title: 'Second ending on the selected measures: on or off',

@@ -19,6 +19,7 @@ import {
   setPluck,
   shiftSteps,
   slurOver,
+  stepInKey,
   tiedChain,
   toggleArticulation,
   toggleFermata,
@@ -44,6 +45,7 @@ import {
   firstEvent,
   hasEvent,
   lastEventOf,
+  pickedNote,
   refuse,
   selected,
   selectedSpan,
@@ -52,6 +54,14 @@ import {
 } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
 import { removeRests } from './restChanges.ts'
+import {
+  octavePicked,
+  pastRange,
+  alterPicked,
+  NOTE_GONE,
+  removePicked,
+  stepPicked,
+} from './chordNotes.ts'
 import { atCursor } from './selection.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
@@ -96,19 +106,56 @@ export function selectedByVoice(editor: Editor): EventRef[][] {
 }
 
 // Changes the pitch of the selected notes, and of the pieces each is
-// tied into, so a note cut by a barline moves whole.
+// tied into, so a note cut by a barline moves whole. None goes past the
+// range of the instrument.
 function repitchSelected(
   editor: Editor,
   edit: (score: Score, refs: EventRef[]) => Score,
 ): Editor {
-  return editSelected(editor, (score, refs) =>
-    edit(score, distinct(refs.flatMap((ref) => tiedChain(score, ref)))),
+  const { score } = editor
+  const refs = distinct(
+    selected(editor).flatMap((ref) => tiedChain(score, ref)),
   )
+  const [first] = refs
+  if (!first) return editor
+  const moved = edit(score, refs)
+  const notes = refs.flatMap((ref) => eventAt(moved, ref).notes)
+  const past = pastRange(partAt(score, first.part), notes)
+  return past ? refuse(editor, past) : editEvents(editor, refs, () => moved)
 }
 
+// As many of these steps as the selected notes can all go before one is past
+// the instrument's range, or the first of them where none can, which is
+// refused.
+function fittingSteps(editor: Editor, steps: number): number {
+  const { score } = editor
+  const refs = selected(editor)
+  const [first] = refs
+  if (!first) return steps
+  const part = partAt(score, first.part)
+  const notes = refs.flatMap((ref) => {
+    const { key } = measureMetaAt(score, ref.measure)
+    return eventAt(score, ref).notes.map((note) => ({ note, key }))
+  })
+  const fits = (by: number) =>
+    !pastRange(
+      part,
+      notes.map(({ note, key }) => stepInKey(note, by, key)),
+    )
+  const direction = Math.sign(steps)
+  let left = Math.abs(steps)
+  while (left > 1 && !fits(left * direction)) left -= 1
+  return left * direction
+}
+
+// Moves the selected notes up or down the staff, as far as the instrument
+// goes.
 export function pitchSteps(editor: Editor, steps: number): Editor {
+  const one = pickedNote(editor)
+  if (one) return stepPicked(editor, one, steps)
+  const fitting = fittingSteps(editor, steps)
   return repitchSelected(editor, (score, refs) =>
-    shiftSteps(score, refs, steps),
+    shiftSteps(score, refs, fitting),
   )
 }
 
@@ -117,6 +164,8 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
     steps: OCTAVE.steps * by,
     semitones: OCTAVE.semitones * by,
   }
+  const one = pickedNote(editor)
+  if (one) return octavePicked(editor, one, by)
   return repitchSelected(editor, (score, refs) =>
     transposeEvents(score, refs, interval),
   )
@@ -125,6 +174,8 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
 // Sharpens or flattens the selected notes by a semitone, keeping each on
 // its staff line.
 export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
+  const one = pickedNote(editor)
+  if (one) return alterPicked(editor, one, by)
   return repitchSelected(editor, (score, refs) => alterNotes(score, refs, by))
 }
 
@@ -190,7 +241,8 @@ function fingersTyped(
 // Says anew which fingers play the selected note: of a chord, one answer
 // for each note from the lowest up, with spaces between. A note with no
 // answer is left with none, so an empty answer clears them all. A note cut
-// by a barline has its fingers where it is struck, on its first piece.
+// by a barline has its fingers where it is struck, on its first piece. With
+// one note of a chord picked, the answer is that note's alone.
 export function finger(editor: Editor, answer: string): Editor {
   if (editor.mode.name === 'measures') {
     return refuse(editor, 'Fingers go on one note: select it in Normal.')
@@ -206,14 +258,16 @@ export function finger(editor: Editor, answer: string): Editor {
     .toLowerCase()
     .split(/[\s,]+/)
     .filter(Boolean)
-  if (typed.length > notes.length) {
+  const picked = pickedNote(editor)
+  const places = picked ? [picked.place] : [...notes.keys()]
+  if (typed.length > places.length) {
     return refuse(editor, 'There are more fingers than notes here.')
   }
   const fingers = typed.map((one) => fingersTyped(one, instrument))
   if (fingers.includes(undefined)) return refuse(editor, FINGERS_OF[instrument])
   return apply(editor, (score) =>
-    notes.reduce((fingered, _, note) => {
-      const { finger: number, pluck } = fingers[note] ?? {}
+    places.reduce((fingered, note, index) => {
+      const { finger: number, pluck } = fingers[index] ?? {}
       const numbered = setFinger(fingered, head, note, number)
       return instrument === 'guitar'
         ? setPluck(numbered, head, note, pluck)
@@ -299,9 +353,14 @@ function stretches(voices: EventRef[][]): Stretch[] {
   })
 }
 
+const REST_GONE =
+  'The rest is gone already. To delete this note, click it, or go off it ' +
+  'and back.'
+
 // Turns the selected notes into rests, or deletes the rests when rests are
-// all that is selected. Where that left the selection on a note, the note is
-// kept until it is selected. In Notes mode it takes back the event before the
+// all that is selected. With one note of a chord picked, only it goes. Where
+// that left the selection on a note, the note is kept until it is selected.
+// In Notes mode it takes back the event before the
 // cursor instead, and the cursor returns to it.
 export function remove(editor: Editor): Editor {
   if (editor.mode.name === 'notes') {
@@ -316,18 +375,16 @@ export function remove(editor: Editor): Editor {
       selection,
     })
   }
+  const one = pickedNote(editor)
+  if (one) return removePicked(editor, one)
   const refs = selected(editor)
   const areRests =
     refs.length > 0 &&
     refs.every((ref) => eventAt(editor.score, ref).notes.length === 0)
   if (areRests) return removeRests(editor, refs)
-  return editor.selection?.landed
-    ? refuse(
-        editor,
-        'The rest is gone already. To delete this note, click it, or go ' +
-          'off it and back.',
-      )
-    : editSelected(editor, deleteEvents)
+  const landed = editor.selection?.landed
+  if (landed) return refuse(editor, landed === 'rest' ? REST_GONE : NOTE_GONE)
+  return editSelected(editor, deleteEvents)
 }
 
 // Adds an empty measure before the selected ones, or after them. What was
@@ -343,6 +400,7 @@ export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
     selection: selection && {
       anchor: moved(selection.anchor),
       head: moved(selection.head),
+      picked: selection.picked,
     },
   })
 }

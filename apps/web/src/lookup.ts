@@ -106,16 +106,28 @@ export function offeredWhen(command: Command): string | undefined {
   return `in ${listed('or', modes)}${staff}`
 }
 
-// The editor saying why a command its mode doesn't offer did nothing.
+// The mode to go to for a command that the mode that is on doesn't offer,
+// by the name of the command that goes there: the first it works in, on the
+// staff at hand. None where it works in no mode there, and none for a
+// command of viewing, which is left by editing.
+export function wayTo(command: Command, where: Where): string | undefined {
+  if (command.in === undefined || command.in === 'any') return undefined
+  return [command.in]
+    .flat()
+    .find((mode) => mode !== 'view' && isOffered(command, { ...where, mode }))
+}
+
+// The editor saying why a command its mode doesn't offer did nothing, and
+// offering the mode where it works.
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
-  const mode = editor.mode.name
-  return mode === 'view'
-    ? refuseWhileViewing(editor)
-    : refuse(
-        editor,
-        `Not in ${MODE_WORD[mode]}: “${command.title}” works ` +
-          `${offeredWhen(command)}.`,
-      )
+  const where = whereOf(editor)
+  if (where.mode === 'view') return refuseWhileViewing(editor)
+  return refuse(
+    editor,
+    `Not in ${MODE_WORD[where.mode]}: “${command.title}” works ` +
+      `${offeredWhen(command)}.`,
+    wayTo(command, where),
+  )
 }
 
 // Whether a command is offered where the editor is.

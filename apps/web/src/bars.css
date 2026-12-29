@@ -196,8 +196,7 @@
   background: none;
 }
 
-.lengths,
-.entering {
+.lengths {
   display: flex;
   gap: var(--space-2);
 }
@@ -246,7 +245,7 @@
     padding: 0;
   }
 
-  .bar.edit :is(.lengths, .entering) {
+  .bar.edit .lengths {
     gap: 0;
   }
 
@@ -304,7 +303,7 @@
   font-size: var(--text-label);
 }
 
-/* The hints give way to it, and only a long one has a second line. */
+/* Only a long one has a second line. */
 .status :is(.notice, .problem) {
   flex: none;
   max-width: 70%;
@@ -365,6 +364,47 @@
   font-size: var(--text-small);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* What the last key or press was told, in ink so that it is read, with
+   the button that would have worked beside it. The key hints give it their
+   room, and where it is too long for the line it goes onto its own. */
+.status:has(.notice) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+  white-space: normal;
+}
+
+.status:has(.notice) .hints {
+  display: none;
+}
+
+.status:has(.run) :is(.hints, .mode-detail) {
+  display: none;
+}
+
+.status :is(.notice, .run) {
+  min-width: 0;
+  color: var(--ink);
+}
+
+/* Help's button at the end of the line, which only a phone has there:
+   narrow.css shows it. */
+.status .help-opener {
+  display: none;
+}
+
+/* With a mouse it is as high as the line leaves it, so that a notice takes
+   no room from the score. */
+.status .offer .tool {
+  background: var(--paper);
+  border: 1px solid var(--field-edge);
+}
+
+@media (pointer: fine) {
+  .status .offer .tool {
+    height: 1.6rem;
+  }
 }
 
 /* The key stands out from what it does. */
@@ -457,18 +497,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* What is on, for a narrow phone's switch to say: phone.css shows it. */
+/* What is on, for a narrow phone's switch to say: narrow.css shows it. */
 .bar .now {
   display: none;
 }
 
-/* A phone's button for it, which phone.css shows in its place. */
+/* A phone's button for it, which narrow.css shows in its place. */
 .speed-opener {
   display: none;
 }
 
-/* The keys under the score, which only a touch screen has: phone.css
-   shows them. */
-.bar.touch {
-  display: none;
+/* The bar under the score, which does to the selection what a keyboard's
+   keys do, for a pointer. With a mouse its groups stand in a row; phone.css
+   gives a finger rows of keys. */
+.bar.under {
+  gap: var(--space-12);
+  padding: var(--space-4) var(--space-12);
+  border-top: 1px solid var(--edge);
+  border-bottom: none;
+}
+
+.bar.under .keys {
+  display: flex;
+  gap: var(--space-2);
 }

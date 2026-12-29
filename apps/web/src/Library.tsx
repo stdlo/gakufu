@@ -12,6 +12,7 @@ import {
   storeScore,
   type Stored,
 } from './db.ts'
+import { Help } from './Help.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
@@ -266,6 +267,7 @@ export function Library(props: {
         <Opener popover="import-pdf">Import PDF</Opener>
         <Opener popover="paste-tab">Paste a tab</Opener>
         <Opener popover="options">Options</Opener>
+        <Opener popover="help">Help</Opener>
       </header>
       <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
@@ -291,6 +293,7 @@ export function Library(props: {
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
+      <Help />
       {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((stored) =>

@@ -2,6 +2,7 @@ import { soundOf, type Sound } from '@gakufu/core'
 import { isSampled } from '@gakufu/playback'
 import { useState } from 'react'
 import { partAtSelection } from './editor.ts'
+import { commandById } from './lookup.ts'
 import { fetchSound, hearSound } from './playback.ts'
 import {
   chooseSound,
@@ -51,6 +52,7 @@ export function Sounds() {
               type="button"
               aria-label={`${name}, ${detail}`}
               aria-pressed={sound === chosen}
+              title={commandById(`sound-${sound}`).title}
               onClick={() => void choose(sound)}
             >
               <span>{name}</span>
