@@ -34,6 +34,12 @@ export async function openApp(
   return { page, errors }
 }
 
+// A phone and a tablet, each held upright.
+export const UPRIGHT = [
+  [390, 844],
+  [820, 1180],
+] as const
+
 // A narrow phone's View and Edit say too which of them is on.
 export const SWITCH: Record<string, RegExp> = {
   View: /^View(, now editing)?$/,

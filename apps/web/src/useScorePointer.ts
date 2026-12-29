@@ -6,9 +6,10 @@ import { cursorAt, type EventRef } from '@gakufu/core'
 import type { Hit, ScoreView } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
-import { headAt, pressOn } from './chordNotes.ts'
+import { headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
 import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
+import { isStacking } from './modes.ts'
 import { linesOf } from './overlay.ts'
 import {
   restOn,
@@ -56,6 +57,8 @@ const DRAG_START = 10
 const PITCH_DRAG_START = 8
 // How far beside a note's drawing a press is still on its head.
 const HEAD_REACH = 3
+// How far from a note's head a finger is still on it while writing.
+const FINGER_REACH = 12
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
@@ -146,7 +149,47 @@ export function useScorePointer(props: {
     return at && view.current?.hit(at.x, at.y)
   }
 
-  // Selects the note at a click or a tap, or in Notes mode writes one.
+  // The note whose head a press while writing is on. A mouse is on it nearly
+  // as far as it is drawn, so that a click on the next line or space writes
+  // there. A finger has more, but for one that stacks notes close together.
+  function headUnder(
+    event: React.MouseEvent,
+    hit: Hit,
+  ): { ref: EventRef; note: number } | undefined {
+    const editor = getEditor()
+    const at = pointIn(event)
+    const { part, staff, measure } = hit
+    const isFinger = contact.current !== undefined && !isStacking(editor)
+    // The voice being written comes first where two have a note there.
+    const voices = hit.events
+      .map((_, voice) => voice)
+      .toSorted(
+        (a, b) =>
+          Number(b === editor.cursor.voice) - Number(a === editor.cursor.voice),
+      )
+    for (const voice of voices) {
+      const event = hit.events[voice]?.event
+      if (event === undefined || !at) continue
+      const ref = { part, staff, measure, voice, event }
+      const box = view.current?.eventBox(ref, true)
+      if (!box || !isPrinted(editor.score, ref)) continue
+      const across = isFinger ? FINGER_REACH : HEAD_REACH
+      const step = stepHeightAt(ref)
+      const up = isFinger ? Math.max(FINGER_REACH, step) : step * 0.75
+      const isBeside =
+        at.x < box.left - across || at.x > box.left + box.width + across
+      if (isBeside) continue
+      const away = linesOf(editor, ref).map((line) =>
+        Math.abs((view.current?.staffLineY(ref, line) ?? Infinity) - at.y),
+      )
+      const nearest = Math.min(...away)
+      if (nearest <= up) return { ref, note: away.indexOf(nearest) }
+    }
+    return undefined
+  }
+
+  // Selects the note at a click or a tap, or in Notes mode writes one where
+  // there is no head under it.
   function press(event: React.MouseEvent) {
     const hit = hitAt(event)
     const editor = getEditor()
@@ -163,6 +206,11 @@ export function useScorePointer(props: {
     }
     if (!hit) return
     if (editor.mode.name === 'notes') {
+      const head = headUnder(event, hit)
+      if (head) {
+        update((current) => pickToWriteOver(current, head.ref, head.note))
+        return
+      }
       const ref = refAt(hit, editor.cursor.voice)
       const { part, staff, measure } = hit
       const at = ref
@@ -364,13 +412,15 @@ export function useScorePointer(props: {
     extendTo(hitAt(event))
   }
 
-  // In Notes mode, a ghost note shows where a click would put one.
+  // In Notes mode, a ghost note shows where a click would put one. On a head
+  // that is there, a click selects it and there is none.
   function showGhost(event: React.PointerEvent) {
     const editor = getEditor()
     const mark = ghost.current
     if (!mark) return
     const hit = editor.mode.name === 'notes' ? hitAt(event) : undefined
-    const ref = hit && refAt(hit, editor.cursor.voice)
+    const isWriting = hit !== undefined && !headUnder(event, hit)
+    const ref = isWriting ? refAt(hit, editor.cursor.voice) : undefined
     const box = ref && view.current?.eventBox(ref)
     const y = hit && view.current?.staffLineY(hit, hit.staffLine)
     mark.hidden = !box || y === undefined

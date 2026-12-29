@@ -696,6 +696,32 @@ test('a click on one head of a chord picks that note, and the bar under the scor
   assert.deepEqual(errors, [])
 })
 
+test('in Notes a click on the head of a note selects it, one letter writes over it, and a click beside the heads still writes', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  const { melody } = await firstLine(page)
+  const [, second, third] = melody
+  assert.ok(second && third)
+  const before = await melodyIn(page, 0)
+  await page.mouse.move(second.x, second.y)
+  assert.equal(await page.locator('.ghost').isVisible(), false)
+  await page.mouse.click(second.x, second.y)
+  assert.deepEqual(await melodyIn(page, 0), before)
+  assert.equal(await page.locator('.overlay .selected').count(), 1)
+  await page.keyboard.press('a')
+  assert.deepEqual(await melodyIn(page, 0), ['E4', 'A4', 'F4', 'G4'])
+  // Four steps over the third note, on its beat.
+  const step = await staffStep(page)
+  await page.mouse.move(third.x, third.y - 4 * step)
+  await page.locator('.ghost').waitFor()
+  await page.mouse.click(third.x, third.y - 4 * step)
+  assert.deepEqual(await melodyIn(page, 0), ['E4', 'A4', 'C5', 'G4'])
+  assert.deepEqual(errors, [])
+})
+
 test('a key that does nothing where it is pressed says so with the button that makes it work', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

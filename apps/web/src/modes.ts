@@ -1,6 +1,6 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { cursorAt, eventAt } from '@gakufu/core'
+import { cursorAt, eventAt, type EventRef } from '@gakufu/core'
 import {
   NORMAL,
   READING,
@@ -47,19 +47,25 @@ export function toNormal(editor: Editor): Editor {
     : { ...withSelection(editor), mode: NORMAL }
 }
 
-// Notes mode starts at the selected event; leaving it keeps the
-// selection. On a note, the next one gets that note's length, so that writing
+// The editor with the length of a note as the next one's, so that writing
 // another in its place changes the pitch and nothing after it.
+export function withLengthOf(
+  editor: Editor,
+  ref: EventRef | undefined,
+): Editor {
+  const there = ref && eventAt(editor.score, ref)
+  if (!there || there.notes.length === 0) return editor
+  const { base, dots } = there.duration
+  return { ...editor, duration: { base, dots } }
+}
+
+// Notes mode starts at the selected event; leaving it keeps the
+// selection.
 export function toggleNotes(editor: Editor): Editor {
   if (editor.mode.name === 'notes') return toNormal(editor)
   const head = editor.selection?.head
-  const there = head && eventAt(editor.score, head)
-  const isOnNote = there !== undefined && there.notes.length > 0
   return {
-    ...editor,
-    duration: isOnNote
-      ? { base: there.duration.base, dots: there.duration.dots }
-      : editor.duration,
+    ...withLengthOf(editor, head),
     mode: { name: 'notes', stacking: false },
     cursor: head ? cursorAt(editor.score, head) : editor.cursor,
     selection: single(head),

@@ -14,6 +14,7 @@ import { savedScore } from './savedScore.ts'
 import {
   type Point,
   SWITCH,
+  UPRIGHT,
   assertUsable,
   moved,
   newScore,
@@ -1066,6 +1067,44 @@ test('a change “This score” refuses while viewing has the Edit button beside
   assert.equal(parts[0]?.instrument, 'piano')
   assert.deepEqual(errors, [])
 })
+
+for (const [width, height] of UPRIGHT) {
+  test(`“This score” has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'This score')
+    const menu = page.getByRole('dialog', { name: 'This score' })
+    await menu.getByRole('slider', { name: 'Speed' }).fill('0.7')
+    await menu.getByText('Speed 70%').waitFor()
+    await assertUsable(page, 'This score')
+    await menu.getByRole('textbox', { name: 'Tempo' }).fill('84')
+    await menu.getByRole('button', { name: 'Set Tempo' }).tap()
+    const { measures } = await savedScore(page, 'Ode to Joy')
+    assert.equal(measures[0]?.tempo, 84)
+    assert.deepEqual(errors, [])
+  })
+
+  test(`a tap near a note's head in Notes selects it, for a key of the piano to write over, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Notes')
+    const { x, y } = await notehead(page, 1)
+    await page.touchscreen.tap(x + 7, y + 7)
+    assert.equal(await selectedCount(page), 1)
+    const quarter = (note: string) => `${note} quarter`
+    assert.deepEqual(
+      await stored(page, 'Ode to Joy'),
+      ['E4', 'E4', 'F4', 'G4'].map(quarter),
+    )
+    const { x: across, y: down } = await pianoKey(page, 'C5')
+    await page.touchscreen.tap(across, down)
+    assert.deepEqual(
+      await stored(page, 'Ode to Joy'),
+      ['E4', 'C5', 'F4', 'G4'].map(quarter),
+    )
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)

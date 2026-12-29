@@ -25,7 +25,10 @@ import { pressedBy } from './pointer.ts'
 const MODE_USE: [ModeName, string][] = [
   ['view', 'Reading and playing. Nothing you press or click changes it.'],
   ['normal', 'Keys and the pointer move, select, and change what is selected.'],
-  ['notes', 'Letters write notes, and a click on a staff puts one there.'],
+  [
+    'notes',
+    'Letters write notes, and so does a click on a staff. One on a head selects it.',
+  ],
   ['measures', 'Whole measures are selected, to copy, delete, or repeat.'],
   ['fingers', 'A digit fingers the selected note and goes on to the next.'],
   ['lyrics', 'Words are typed under the notes.'],

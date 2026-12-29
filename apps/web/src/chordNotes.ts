@@ -34,6 +34,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { addToEvent, middleAt } from './entry.ts'
+import { withLengthOf } from './modes.ts'
 import { moveStaff, select } from './selection.ts'
 import { inWords, type Told } from './pointer.ts'
 
@@ -66,6 +67,16 @@ export function headAt(lines: number[], staffLine: number): number | undefined {
   const away = lines.map((line) => Math.abs(line - staffLine))
   const nearest = away.indexOf(Math.min(...away))
   return (away[nearest] ?? Infinity) <= 1 ? nearest : undefined
+}
+
+// Selects a note by its head while writing, for the next letter to be written
+// over it.
+export function pickToWriteOver(
+  editor: Editor,
+  ref: EventRef,
+  note: number,
+): Editor {
+  return pick(withLengthOf(editor, ref), ref, note)
 }
 
 // Selects what a press on the music is on. In Normal a press on the head
