@@ -463,9 +463,9 @@
   display: none;
 }
 
-/* With a mouse it is as high as the line leaves it, so that a notice takes
-   no room from the score. */
-.status .offer .tool {
+/* The button a notice offers. With a mouse the status line's is as high as
+   the line leaves it, so that a notice takes no room from the score. */
+.offer .tool {
   background: var(--paper);
   border: 1px solid var(--field-edge);
 }

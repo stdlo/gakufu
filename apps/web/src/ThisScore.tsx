@@ -5,6 +5,7 @@ import { Icon } from './icons.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
+import { Offer } from './Offer.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
   instrumentActions,
@@ -60,7 +61,8 @@ const GROUPS: [string | undefined, Command[]][] = [
 // what is shown under its staves, and the sound it is played in. A field or a
 // list that sets something closes the menu, as in every menu of commands.
 // What another choice did, or why it did nothing, is said under the heading,
-// since the status line may be under the popover. On a phone, whose top bar
+// since the status line may be under the popover, with the button the status
+// line offers beside it. On a phone, whose top bar
 // has no room for it, the way to the app's own options is at its foot, set
 // apart.
 export function ThisScore(props: {
@@ -101,6 +103,7 @@ export function ThisScore(props: {
             <p className="notice" role="status">
               {notice}
             </p>
+            <Offer run={run} />
           </div>
         )
       }

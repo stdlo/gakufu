@@ -4,13 +4,14 @@ import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
-import { commandById, whereOf, type Where } from './lookup.ts'
+import { whereOf, type Where } from './lookup.ts'
+import { Offer } from './Offer.tsx'
 import { pressedBy, type By, type Told } from './pointer.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { openText } from './verseText.ts'
-import { CommandTool, type Run } from './Tool.tsx'
+import type { Run } from './Tool.tsx'
 
 const PLAYING: Told = {
   keys: 'Playing. Space pauses, Esc stops.',
@@ -81,11 +82,6 @@ export function StatusLine(props: {
   const ofScore = props.linked ? NOT_KEPT : undefined
   const unlessTold = props.playing ? PLAYING[by] : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
-  // The command that would have worked, as a button beside what was said.
-  // It is named by all the command does, so that no two buttons on the
-  // screen have one name.
-  const offer = useEditor((editor) => editor.offer)
-  const offered = notice && offer ? commandById(offer) : undefined
   // Measures says its measures beside its word.
   const measure = useEditor(({ mode, cursor, selection }) => {
     if (mode.name === 'measures') return undefined
@@ -123,16 +119,7 @@ export function StatusLine(props: {
       )}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
-      {offered && (
-        <span className="offer">
-          <CommandTool
-            command={offered}
-            run={props.run}
-            text={offered.name ?? offered.title}
-            label={offered.title}
-          />
-        </span>
-      )}
+      <Offer run={props.run} />
       {toCheck && <span className="checking problem">{toCheck}</span>}
       {measure !== undefined && (
         <span className="place">

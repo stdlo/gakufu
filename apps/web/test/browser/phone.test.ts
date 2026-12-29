@@ -2268,6 +2268,28 @@ test('the keys under the score copy the selected note and paste it over the next
   assert.deepEqual(errors, [])
 })
 
+test('a change “This score” refuses while viewing has the Edit button beside it in the menu, which stays open for the change', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await press(page, 'This score')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  const change = menu.getByRole('button', { name: 'Change to piano' })
+  // A dimmed tool is still pressed, to be told why.
+  await change.tap({ force: true })
+  await menu.getByRole('status').getByText('Viewing. “Edit” to edit.').waitFor()
+  const offer = menu.locator('.offer').getByRole('button')
+  assert.equal(await offer.textContent(), 'Edit')
+  await assertUsable(page, 'This score, with what it refused')
+  await offer.tap()
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  assert.equal(await menu.isVisible(), true)
+  assert.equal(await menu.getByRole('status').count(), 0)
+  await change.tap()
+  const { parts } = await savedScore(page, 'Jingle Bells')
+  assert.equal(parts[0]?.instrument, 'piano')
+  assert.deepEqual(errors, [])
+})
+
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)
   await press(page, 'Help')
