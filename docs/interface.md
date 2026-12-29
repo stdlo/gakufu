@@ -86,9 +86,23 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Help is a popover: a search, what is done first, the modes, and each kind of thing folded under its heading, every line read from the table of commands, which has a newcomer’s words for the search. Its button is always in sight: on the top bar, in the library, and on a phone, whose top bar is full, at the end of the status line, which is as high as a finger there and has two lines for what is said of the mode.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
+## How much is said
+
+The interface shows a thing and lets it be done. It does not explain itself: the explanation is in Help.
+
+- A label is one to three words, 28 characters at most: the words on a control, a command's title, a heading, a field's name. A tooltip and an accessible name are the label and its key, and nothing more: “This score”, “Copy (Ctrl+C)”. A name that a screen reader needs more of, as a diagram's is, is still a name and never a sentence.
+- The status line says a state in a few words, as `SELECT · 4 notes` does, and what its keys do as keys.
+- A notice or a refusal says what stopped it and the way on, in about eight words, 64 characters at most: “Viewing. E to edit.”
+- A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
+- A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.
+- Nothing is said twice on one screen, and nothing says what the control beside it shows.
+- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most. What a panel leaves to Help is reached by the “?” beside the panel's heading, which opens Help at that entry. The README has the full account.
+- The voice is a maker's, as on a record sleeve or a piece of hardware: nouns and verbs, no “which”, “whatever”, or “where it is”, and no sentence built to cover every case.
+- A test reads every command's title, every label and name, and every notice for these lengths. One that needs more is named in the test with its reason.
+
 ## Messages
 
-- What happened, then what to do, in one or two sentences, each with a full stop. After a colon comes a small letter.
+- What stopped it, then the way on, each with a full stop. After a colon comes a small letter.
 - The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
 - A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice, and only where a press on it does what the notice says, in the mode and on the instrument at hand; a test presses each.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
