@@ -327,63 +327,71 @@ async function cancelReading(page: Page): Promise<void> {
   await workersEnded(page)
 }
 
-test('a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent', async () => {
-  asked.length = 0
-  const page = await openControlled()
-  const elsewhere: string[] = []
-  const sent: string[] = []
-  await page.context().route('**', (route) => {
-    const request = route.request()
-    if (request.url().startsWith(address)) {
-      if (request.method() !== 'GET') sent.push(request.url())
-      return route.continue()
-    }
-    elsewhere.push(request.url())
-    return route.abort()
-  })
-  await chooseMinuet(page)
-  await page.getByText('Downloads 200 MB, once.').waitFor()
-  assert.deepEqual(askedOfReader(), [])
+// A page of music is read in minutes on a busy machine, where every
+// other test has two.
+const TIME_TO_READ = { timeout: 600_000 }
 
-  await pressRead(page)
-  await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
-  // Its title and its composer are the words the PDF holds over the music.
-  const score = await savedScore(page, 'Minuet in A minor')
-  assert.equal(score.composer, 'Johann Sebastian Bach')
-  assert.deepEqual(
-    score.parts.map((part) => part.instrument),
-    ['piano'],
-  )
-  assert.equal(score.measures.length, 30)
-  const heads = score.parts
-    .flatMap((part) => part.staves)
-    .flatMap((staff) => staff.measures)
-    .flatMap((measure) => measure.voices)
-    .flatMap((voice) => voice.events)
-    .reduce((sum, event) => sum + event.notes.length, 0)
-  assert.equal(heads, 173)
-  // The page it was read from is beside it, with a box for each measure.
-  await page.getByRole('img', { name: 'Original page 1' }).waitFor()
-  assert.equal(await page.locator('.source-page > div').count(), 30)
-  // Tinted are the two that don't add up, the halves of the measure a
-  // repeat sign divides, and the pickup, which may be a measure misread as
-  // short. The last measure makes a whole one with it.
-  assert.equal(await page.locator('.source-page > .unsure').count(), 3)
-  assert.deepEqual(elsewhere, [])
-  assert.deepEqual(sent, [])
+test(
+  'a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
+  TIME_TO_READ,
+  async () => {
+    asked.length = 0
+    const page = await openControlled()
+    const elsewhere: string[] = []
+    const sent: string[] = []
+    await page.context().route('**', (route) => {
+      const request = route.request()
+      if (request.url().startsWith(address)) {
+        if (request.method() !== 'GET') sent.push(request.url())
+        return route.continue()
+      }
+      elsewhere.push(request.url())
+      return route.abort()
+    })
+    await chooseMinuet(page)
+    await page.getByText('Downloads 200 MB, once.').waitFor()
+    assert.deepEqual(askedOfReader(), [])
 
-  // What it fetched is kept: a second reading begins with no network.
-  // The watching ends first: while its requests are watched, a browser
-  // doesn't open the app with no network.
-  await page.context().unrouteAll()
-  await page.context().setOffline(true)
-  await page.goto(address)
-  await chooseMinuet(page)
-  await pressRead(page)
-  await readingBegun(page)
-  await cancelReading(page)
-  await page.context().close()
-})
+    await pressRead(page)
+    await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
+    // Its title and its composer are the words the PDF holds over the music.
+    const score = await savedScore(page, 'Minuet in A minor')
+    assert.equal(score.composer, 'Johann Sebastian Bach')
+    assert.deepEqual(
+      score.parts.map((part) => part.instrument),
+      ['piano'],
+    )
+    assert.equal(score.measures.length, 30)
+    const heads = score.parts
+      .flatMap((part) => part.staves)
+      .flatMap((staff) => staff.measures)
+      .flatMap((measure) => measure.voices)
+      .flatMap((voice) => voice.events)
+      .reduce((sum, event) => sum + event.notes.length, 0)
+    assert.equal(heads, 173)
+    // The page it was read from is beside it, with a box for each measure.
+    await page.getByRole('img', { name: 'Original page 1' }).waitFor()
+    assert.equal(await page.locator('.source-page > div').count(), 30)
+    // Tinted are the two that don't add up, the halves of the measure a
+    // repeat sign divides, and the pickup, which may be a measure misread as
+    // short. The last measure makes a whole one with it.
+    assert.equal(await page.locator('.source-page > .unsure').count(), 3)
+    assert.deepEqual(elsewhere, [])
+    assert.deepEqual(sent, [])
+
+    // What it fetched is kept: a second reading begins with no network.
+    // The watching ends first: while its requests are watched, a browser
+    // doesn't open the app with no network.
+    await page.context().unrouteAll()
+    await page.context().setOffline(true)
+    await page.goto(address)
+    await chooseMinuet(page)
+    await pressRead(page)
+    await readingBegun(page)
+    await cancelReading(page)
+    await page.context().close()
+  },
+)
 
 test('“Cancel” ends the reader’s workers, and “Read” is there again with the file still chosen', async () => {
   const page = await openControlled()

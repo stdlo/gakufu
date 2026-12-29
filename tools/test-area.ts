@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BUILT_APP = 'apps/web/test/browser/builtApp.ts'
+// The time `pnpm test:browser` gives each test, and how many files it runs
+// at once.
+const AS_TEST_BROWSER = ['--test-timeout=120000', '--test-concurrency=3']
 
 const [area] = process.argv.slice(2)
 if (!area) {
@@ -154,6 +157,6 @@ const unit = run(
 )
 const browser = run(
   chosen.filter((file) => browserFiles.includes(file)),
-  [`--test-global-setup=${BUILT_APP}`, ...options],
+  [`--test-global-setup=${BUILT_APP}`, ...AS_TEST_BROWSER, ...options],
 )
 process.exit(unit && browser ? 0 : 1)
