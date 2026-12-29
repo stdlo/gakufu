@@ -65,8 +65,8 @@ export type RawMeasure = {
   pedals: PedalMark[]
   // The notes of the part's tablature staves.
   fretted: FrettedNote[]
-  // Each staff's clef, where it is set.
-  clefs: (Clef | undefined)[]
+  // The clefs its staves are given, each from a tick on.
+  clefs: { staff: number; tick: number; clef: Clef }[]
   // What this part says about the measure for every part.
   meta: Partial<MeasureMeta>
   // The latest time the file reaches in it, in empty time or in notes.
@@ -104,13 +104,13 @@ export type PartReader = RawPart & {
   ending: number[] | undefined
 }
 
-// A clef, key, or time that takes effect at the start of a measure.
+// A clef, key, or time, which takes effect in a measure from a tick on.
 type Change = {
   tick: number
-  apply: (measure: RawMeasure) => void
-  // Reports a change the model can't hold: one with notes before and
-  // after it in its measure.
-  reportInside: () => void
+  apply: (measure: RawMeasure, tick: number) => void
+  // For a key or a time, which the model holds only at a barline: reports
+  // one with notes before and after it in its measure.
+  reportInside?: () => void
 }
 
 // Where reading stands in a measure.

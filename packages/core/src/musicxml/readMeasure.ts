@@ -191,28 +191,28 @@ function readClefs(reader: MeasureReader, attributes: XmlElement): void {
     }
     changes.push({
       tick,
-      apply: ({ clefs }) => {
-        clefs[staff] = clef
+      apply: ({ clefs }, from) => {
+        clefs.push({ staff, tick: from, clef })
       },
-      reportInside: () =>
-        part.reporter.dropped('Clef changes inside a measure', index),
     })
   }
 }
 
-// A change at the start of the measure applies to it. A later one applies
-// from the next measure on, which loses nothing when it stands at the
-// barline and is reported when notes come after it.
+// A change at the start of the measure applies to it, and one at its end
+// to the next measure, which is where it stands in print. A clef among the
+// notes applies from where it stands. A key or a time there applies from the
+// next measure on, and is reported.
 function applyChanges(reader: MeasureReader): void {
   const { part, index, changes, end } = reader
   const next = part.measures[index + 1]
   for (const change of changes.toSorted((a, b) => a.tick - b.tick)) {
-    if (change.tick < 1) {
-      change.apply(reader.raw)
+    const isInside = change.tick >= 1 && change.tick < end - 1
+    if (change.tick < 1 || (isInside && !change.reportInside)) {
+      change.apply(reader.raw, isInside ? change.tick : 0)
       continue
     }
-    if (change.tick < end - 1) change.reportInside()
-    if (next) change.apply(next)
+    if (isInside) change.reportInside?.()
+    if (next) change.apply(next, 0)
   }
 }
 
@@ -333,7 +333,7 @@ export function emptyRawMeasure(staves: number): RawMeasure {
     hairpins: [],
     pedals: [],
     fretted: [],
-    clefs: Array.from({ length: staves }, () => undefined),
+    clefs: [],
     meta: {},
     end: 0,
     repeatTimes: undefined,

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  clefOf,
   eventAt,
   exportMusicXml,
   importMusicXml,
@@ -734,7 +735,7 @@ function clefsOf(score: Score) {
   return score.parts[0]?.staves[0]?.measures.map((measure) => measure.clef)
 }
 
-test('a clef change among the notes waits for the next measure', () => {
+test('a clef change among the notes is kept where it stands', () => {
   const { score, report } = importMusicXml(
     document(
       'Recorder',
@@ -743,15 +744,38 @@ test('a clef change among the notes waits for the next measure', () => {
     ),
     'id',
   )
-  assert.deepEqual(clefsOf(score), ['treble', 'bass'])
-  assert.deepEqual(report.items, [
-    {
-      what: 'Clef changes inside a measure',
-      outcome: 'dropped',
-      count: 1,
-      firstMeasure: 0,
-    },
+  assert.deepEqual(score.parts[0]?.staves[0]?.measures[0]?.clefChanges, [
+    { at: 6720, clef: 'bass' },
   ])
+  assert.deepEqual(clefsOf(score), ['treble', 'bass'])
+  assert.deepEqual(report.items, [])
+})
+
+test('a clef change among the notes of a lower voice reaches the upper one', () => {
+  const { score } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        FOUR_NOTES +
+        '<backup><duration>16</duration></backup>' +
+        quarter('C', '', '2') +
+        quarter('D', '', '2') +
+        BASS_CLEF +
+        quarter('E', '', '2') +
+        quarter('F', '', '2'),
+    ),
+    'id',
+  )
+  const measure = staffMeasureAt(score, { part: 0, staff: 0, measure: 0 })
+  assert.deepEqual(measure.clefChanges, [{ at: 13440, clef: 'bass' }])
+  assert.equal(
+    clefOf(score, { part: 0, staff: 0, measure: 0, voice: 0, event: 1 }),
+    'treble',
+  )
+  assert.equal(
+    clefOf(score, { part: 0, staff: 0, measure: 0, voice: 0, event: 2 }),
+    'bass',
+  )
 })
 
 test('a clef change at the barline loses nothing', () => {

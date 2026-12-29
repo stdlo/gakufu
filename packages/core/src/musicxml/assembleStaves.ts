@@ -16,6 +16,7 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { durationTicks } from '../ticks.ts'
+import { endClef, setClefChanges } from '../clefs.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
 import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
@@ -50,15 +51,24 @@ export function assembleStaves(
     let clef = startClef
     let time: TimeSignature = { beats: 4, beatType: 4 }
     const measures = part.measures.map((measure, index): StaffMeasure => {
-      clef = measure.clefs[staff] ?? clef
+      const clefs = measure.clefs
+        .filter((given) => given.staff === staff)
+        .map(({ tick, clef }) => ({ at: Math.round(tick), clef }))
+        .toSorted((a, b) => a.at - b.at)
+      clef = clefs.findLast(({ at }) => at === 0)?.clef ?? clef
       time = measure.meta.time ?? time
       const written = (voices[index] ?? []).map((events, voice) => ({
         events: writeVoice(events, index, time, voice > 0, reporter),
       }))
-      const assembled = {
+      const assembled: StaffMeasure = {
         clef,
         voices: written.length > 0 ? written : [{ events: [] }],
       }
+      setClefChanges(
+        assembled,
+        clefs.filter(({ at }) => at > 0),
+      )
+      clef = endClef(assembled)
       keepOtherSides(assembled, staff)
       return assembled
     })

@@ -14,6 +14,7 @@ import {
   type Staff,
   type TimeSignature,
 } from '../model.ts'
+import { clefsIn, endClef } from '../clefs.ts'
 import { tabPositions } from '../staff.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
@@ -156,8 +157,30 @@ function writeStaves(
       )
       position += voiceTicks(voice)
     })
+    // A clef inside the measure is the staff's and not a voice's, so it is
+    // written after the voices, at its own time.
+    const end = position
+    for (const { at, clef } of staffMeasure?.clefChanges ?? []) {
+      written.push(
+        ...moveBy(at - position),
+        element('attributes', {}, [clefElement(clef, staffIndex + 1)]),
+      )
+      position = at
+    }
+    written.push(...moveBy(end - position))
+    position = end
   })
   return written
+}
+
+// Moves the time at which the next thing of a measure is written.
+function moveBy(ticks: number): XmlElement[] {
+  if (ticks === 0) return []
+  return [
+    element(ticks > 0 ? 'forward' : 'backup', {}, [
+      element('duration', {}, Math.abs(ticks)),
+    ]),
+  ]
 }
 
 function sameTime(a: TimeSignature, b: TimeSignature | undefined): boolean {
@@ -201,7 +224,8 @@ function measureAttributes(
   }
   part.staves.forEach((staff, index) => {
     const clef = staff.measures[measure]?.clef
-    if (clef && clef !== staff.measures[measure - 1]?.clef) {
+    const before = staff.measures[measure - 1]
+    if (clef && clef !== (before && endClef(before))) {
       content.push(clefElement(clef, index + 1))
     }
   })
@@ -269,7 +293,7 @@ function guitarAttributes(part: Part, staff: number): XmlElement[] {
     written.push(element('staff-details', { number }, details))
   }
   const hasOctaveClef = part.staves.some((staff) =>
-    staff.measures.some((measure) => measure.clef === 'treble8vb'),
+    staff.measures.some((measure) => clefsIn(measure).includes('treble8vb')),
   )
   if (!hasOctaveClef) {
     // Guitar notes under a plain clef are taken to sound an octave lower,

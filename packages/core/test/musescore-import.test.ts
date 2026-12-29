@@ -124,7 +124,6 @@ test('the report lists every kind of mark that was left out', () => {
       'than a 64th, or with three dots, now written another way',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
-    'dropped 1 from measure 8: Clef changes inside a measure',
     'dropped 1 from measure 9: Text directions',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [

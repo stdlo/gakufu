@@ -203,6 +203,37 @@ test("a soprano recorder's octave clef survives export and import", () => {
   assert.deepEqual(again.parts[0]?.staves, score.parts[0]?.staves)
 })
 
+test('a clef that changes inside a measure is exported at its time, and imports the same', () => {
+  const quarters = (octave: number): Event[] =>
+    (['C', 'D', 'E', 'F'] as const).map((step) => ({
+      duration: { base: 'quarter', dots: 0 },
+      notes: [{ step, alter: 0, octave }],
+    }))
+  const piano = newScore({
+    id: 'id',
+    title: 'Clefs',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const lower = { part: 0, staff: 1, measure: 0 }
+  const noted = writeEvents(
+    writeEvents(piano, START, quarters(5)).score,
+    { ...lower, voice: 0, tick: 0 },
+    quarters(3),
+  ).score
+  const score = setClef(noted, lower, 'treble', 13440)
+  const xml = exportMusicXml(score)
+  assert.match(
+    xml,
+    /<backup>\s*<duration>13440<\/duration>\s*<\/backup>\s*<attributes>\s*<clef number="2">\s*<sign>G<\/sign>\s*<line>2<\/line>\s*<\/clef>\s*<\/attributes>\s*<forward>\s*<duration>13440<\/duration>/,
+  )
+  const again = importMusicXml(xml, score.id)
+  assert.deepEqual(again.score.parts[0]?.staves, score.parts[0]?.staves)
+  assert.deepEqual(again.report.items, [])
+})
+
 test('two voices of whole notes keep their places, though the second is the higher', () => {
   const whole = (step: 'C' | 'G'): Event => ({
     duration: { base: 'whole', dots: 0 },
