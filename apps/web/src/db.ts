@@ -5,20 +5,15 @@ import type { ImportReport, Score } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
 import { withUnsureOfPages } from './pages.ts'
+import {
+  deletedNow,
+  putBack,
+  savedOver,
+  storedNew,
+  type Stored,
+} from './stored.ts'
 
-export type Stored = {
-  id: string
-  title: string
-  updated: number
-  score: Score
-  // When it was deleted, for one that can still be put back.
-  deleted?: number
-  // The revision a place has that this was last in step with, for a score
-  // that a place has kept.
-  rev?: number
-  // Whether it has changed since, so that the place is still to be told.
-  changed?: boolean
-}
+export type { Stored }
 
 // How long a deleted score can be put back: until the evening after the next,
 // for whoever misses it at the same hour as they deleted it. Its pages, which
@@ -151,10 +146,6 @@ export async function loadScore(id: string): Promise<Stored | undefined> {
   return stored?.deleted === undefined ? stored : undefined
 }
 
-function storedNow(score: Score): Stored {
-  return { id: score.id, title: score.title, updated: Date.now(), score }
-}
-
 // What is told when the user changes a score of the library, so that a
 // place that keeps it can be told too.
 const listeners = new Set<() => void>()
@@ -168,19 +159,10 @@ function tellOfChange(): void {
   for (const listener of listeners) listener()
 }
 
-// What a record that is written again says of the place: one a place has
-// kept has changed since.
-function sinceKept({ rev }: Stored): Pick<Stored, 'rev' | 'changed'> {
-  return rev === undefined ? {} : { rev, changed: true }
-}
-
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
 export async function storeScore(score: Score): Promise<void> {
-  await writeStored(score.id, (stored) => ({
-    ...storedNow(score),
-    ...(stored && sinceKept(stored)),
-  }))
+  await writeStored(score.id, (stored) => savedOver(stored, score))
 }
 
 // Stores a score the library lacks, as a sample score that is asked for
@@ -194,12 +176,10 @@ export async function storeLacking(score: Score): Promise<void> {
     const store = transaction.objectStore('scores')
     const read: IDBRequest<Stored | undefined> = store.get(score.id)
     read.onsuccess = () => {
-      if (!read.result) {
-        store.add(storedNow(score))
-        return
+      if (!read.result) store.add(storedNew(score))
+      else if (read.result.deleted !== undefined) {
+        store.put(putBack(read.result))
       }
-      const { deleted, ...stored } = read.result
-      if (deleted !== undefined) store.put({ ...stored, ...sinceKept(stored) })
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
@@ -257,7 +237,7 @@ export async function keepScore(
         }
         const isTaken = read.result.some(({ id }) => id === score.id)
         const id = isTaken ? newId() : score.id
-        store.add(storedNow({ ...score, id }))
+        store.add(storedNew({ ...score, id }))
         result = { keptAs: id }
       }
       transaction.oncomplete = () => resolve(result)
@@ -325,7 +305,7 @@ export async function changeScore(
     if (stored.deleted !== undefined) return undefined
     const after = change(stored.score)
     made = { before: stored.score, after }
-    return { ...storedNow(after), ...sinceKept(stored) }
+    return savedOver(stored, after)
   })
   if (made) tellOfChange()
   return made
@@ -334,21 +314,14 @@ export async function changeScore(
 // Takes a score out of the library. It is kept with its pages, to be put
 // back, until `clearDeleted` finds it was deleted long enough ago.
 export async function deleteScore(id: string): Promise<void> {
-  await changeStored(id, (stored) => ({
-    ...stored,
-    ...sinceKept(stored),
-    deleted: Date.now(),
-  }))
+  await changeStored(id, deletedNow)
   tellOfChange()
 }
 
 // Puts a deleted score back as it is stored, which is how another tab may
 // have saved it since. It resolves with whether it was still there.
 export async function restoreScore(id: string): Promise<boolean> {
-  const isThere = await changeStored(id, ({ deleted: _, ...stored }) => ({
-    ...stored,
-    ...sinceKept(stored),
-  }))
+  const isThere = await changeStored(id, putBack)
   tellOfChange()
   return isThere
 }

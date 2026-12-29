@@ -16,7 +16,7 @@ import {
 import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
-import { setOpenScore } from './place.ts'
+import { holdOpen } from './place.ts'
 import { closePlayback } from './playback.ts'
 import { openLink } from './sharing.ts'
 import { closeSource, openSource } from './source.ts'
@@ -68,14 +68,16 @@ export function App() {
 
   useEffect(() => {
     if (!address) return
-    let stopSaving: (() => void) | undefined
+    let stopSaving: (() => Promise<void>) | undefined
+    let letGo: (() => void) | undefined
     let cancelled = false
 
     async function openFromLibrary(from: string) {
       const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
-      // Said before the score is read, so that a place's change to it is
+      // Held before the score is read, so that a place's change to it is
       // either read here or left until the score is closed.
-      setOpenScore(id)
+      letGo = await holdOpen(id)
+      if (cancelled) return letGo()
       const stored = await loadScore(id)
       if (!stored) {
         location.hash = '#/'
@@ -113,8 +115,9 @@ export function App() {
     return () => {
       cancelled = true
       closePlayback()
-      stopSaving?.()
-      setOpenScore(undefined)
+      // The score stays held until its last save is stored, so that no
+      // place's change comes between the two.
+      void (stopSaving?.() ?? Promise.resolve()).then(letGo)
       closeSource()
       setOpened(undefined)
       setEditor(undefined)

@@ -5,12 +5,14 @@ import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import {
   authorization,
+  conditionOf,
   identityOf,
   MovedOn,
   newSecret,
   PlaceError,
   placeOf,
   readWrapped,
+  type Asked,
   type Identity,
 } from '@gakufu/place'
 import { startOnNode, startOnWorker, type TestPlace } from './testPlace.ts'
@@ -19,7 +21,7 @@ import { startOnNode, startOnWorker, type TestPlace } from './testPlace.ts'
 const SETTINGS = {
   PLACE_NAME: 'A test place',
   PLACE_CONTACT: 'whoever runs it',
-  PLACE_MOST_KEYS: '10',
+  PLACE_MOST_KEYS: '12',
   PLACE_MOST_SCORES: '4',
   PLACE_SCORE_BYTES: '2000',
   PLACE_KEY_BYTES: '5000',
@@ -40,30 +42,35 @@ for (const [runtime, start] of [
     after(() => place.stop())
 
     // A request signed as `identity`, as written here and not as the
-    // client would write it.
+    // client would write it: a new score's, unless `sent` gives other
+    // headers. `signedAs` changes what is signed from what is sent.
     async function signed(
       identity: Identity,
       method: string,
       path: string,
       options: {
         body?: Uint8Array<ArrayBuffer>
-        signedPath?: string
+        sent?: Record<string, string>
+        signedAs?: Partial<Asked>
         at?: number
       } = {},
     ): Promise<Response> {
-      const { body = new Uint8Array(), signedPath = path } = options
+      const { body = new Uint8Array() } = options
+      const sent = options.sent ?? { 'If-None-Match': '*' }
+      const asked = {
+        address: place.address,
+        method,
+        path,
+        condition: conditionOf(new Headers(sent)),
+        body,
+        ...options.signedAs,
+      }
       const at = options.at ?? Math.floor(Date.now() / 1000)
       return fetch(place.address + path, {
         method,
         headers: {
-          Authorization: await authorization(
-            identity,
-            method,
-            signedPath,
-            body,
-            at,
-          ),
-          'If-None-Match': '*',
+          ...sent,
+          Authorization: await authorization(identity, asked, at),
         },
         body: method === 'GET' ? undefined : body,
       })
@@ -72,7 +79,8 @@ for (const [runtime, start] of [
     test('says what it is and what it takes to a page of any site', async () => {
       const asked = await fetch(`${place.address}/v1/place`)
       assert.deepEqual(await asked.json(), {
-        protocol: 'gakufu-1',
+        protocol: 1,
+        address: place.address,
         name: 'A test place',
         publishing: 'off',
         limits: { scores: 4, scoreBytes: 2000, bytes: 5000 },
@@ -106,6 +114,8 @@ for (const [runtime, start] of [
       const stranger = placeOf(place.address, await someone())
       assert.equal(await stranger.read('a score'), undefined)
       assert.deepEqual(await stranger.changes(0), { changes: [], seq: 0 })
+      // The number of her last change, whatever number is asked from.
+      assert.deepEqual(await hers.changes(7), { changes: [], seq: 1 })
       const unsigned = await fetch(`${place.address}/v1/library/a%20score`)
       assert.equal(unsigned.status, 401)
     })
@@ -159,36 +169,68 @@ for (const [runtime, start] of [
       assert.equal(first.status, 404)
     })
 
-    test('refuses a request signed too long ago, signed for another address, or whose body is not the one signed', async () => {
+    test('refuses a request signed for another path, another place, another condition, or another body, and stores nothing', async () => {
       const identity = await someone()
       const body = bytes(1)
-      const now = Math.floor(Date.now() / 1000)
-      const old = await signed(identity, 'PUT', '/v1/library/a', {
-        body,
-        at: now - 301,
-      })
-      assert.equal(old.status, 401)
-      const elsewhere = await signed(identity, 'PUT', '/v1/library/a', {
-        body,
-        signedPath: '/v1/library/b',
-      })
-      assert.equal(elsewhere.status, 401)
-      const changed = await fetch(`${place.address}/v1/library/a`, {
-        method: 'PUT',
-        headers: {
-          Authorization: await authorization(
-            identity,
-            'PUT',
-            '/v1/library/a',
-            body,
-            now,
-          ),
-          'If-None-Match': '*',
-        },
-        body: bytes(2),
-      })
-      assert.equal(changed.status, 401)
+      const signedAs: Partial<Asked>[] = [
+        { path: '/v1/library/b' },
+        { address: 'https://another.example' },
+        { condition: '3' },
+        { body: bytes(2) },
+        { method: 'DELETE' },
+      ]
+      for (const other of signedAs) {
+        const answered = await signed(identity, 'PUT', '/v1/library/a', {
+          body,
+          signedAs: other,
+        })
+        assert.equal(answered.status, 401)
+        assert.deepEqual(await answered.json(), {
+          error: 'Not signed for this request, here and now',
+          protocol: 1,
+        })
+      }
       assert.equal(await placeOf(place.address, identity).read('a'), undefined)
+    })
+
+    test('refuses a request signed more than five minutes from its clock, and says that the clock is why', async () => {
+      const identity = await someone()
+      const now = Math.floor(Date.now() / 1000)
+      for (const at of [now - 301, now + 301]) {
+        const answered = await signed(identity, 'PUT', '/v1/library/a', {
+          body: bytes(1),
+          at,
+        })
+        assert.equal(answered.status, 401)
+        assert.equal((await answered.json()).reason, 'clock')
+      }
+      assert.equal(await placeOf(place.address, identity).read('a'), undefined)
+    })
+
+    test('takes a signed write once: sent again as it was, or on another revision, it is refused and the later score stays', async () => {
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
+      await hers.write('a', bytes(1), undefined, false)
+      const at = Math.floor(Date.now() / 1000)
+      const second = { body: bytes(2), sent: { 'If-Match': '"1"' }, at }
+      const first = await signed(identity, 'PUT', '/v1/library/a', second)
+      assert.equal(first.status, 200)
+      await hers.write('a', bytes(3), 2, false)
+
+      const again = await signed(identity, 'PUT', '/v1/library/a', second)
+      assert.equal(again.status, 412)
+      // The same signature under the condition that would now be taken.
+      const moved = await signed(identity, 'PUT', '/v1/library/a', {
+        ...second,
+        sent: { 'If-Match': '"3"' },
+        signedAs: { condition: '1' },
+      })
+      assert.equal(moved.status, 401)
+      assert.deepEqual(await hers.read('a'), {
+        rev: 3,
+        isDeleted: false,
+        body: bytes(3),
+      })
     })
 
     test('refuses a score larger than it takes, and a write past the room one key has', async () => {
@@ -207,6 +249,37 @@ for (const [runtime, start] of [
       // A deletion is taken all the same, and makes room.
       await hers.write('b', bytes(0), 1, true)
       await hers.write('a', new Uint8Array(1500), 1, false)
+    })
+
+    test('a refusal can be read by a page of any site, one for a body too large to read and one for an address that is not written right included', async () => {
+      const identity = await someone()
+      const large = await signed(identity, 'PUT', '/v1/library/a', {
+        body: new Uint8Array(2001),
+      })
+      assert.equal(large.status, 413)
+      assert.equal(large.headers.get('Access-Control-Allow-Origin'), '*')
+      assert.equal((await large.json()).protocol, 1)
+      const misspelt = await fetch(`${place.address}/v1/keys/%E0%A4%A`)
+      assert.equal(misspelt.status, 400)
+      assert.equal(misspelt.headers.get('Access-Control-Allow-Origin'), '*')
+    })
+
+    test('holds the word that a score was deleted to its size, and one key to twice its scores with the deleted ones counted', async () => {
+      const hers = placeOf(place.address, await someone())
+      await hers.write('a', bytes(1), undefined, false)
+      await assert.rejects(
+        hers.write('a', new Uint8Array(129), 1, true),
+        (error) => error instanceof PlaceError && error.status === 413,
+      )
+      await hers.write('a', new Uint8Array(128), 1, true)
+      for (const id of ['b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+        await hers.write(id, bytes(1), undefined, false)
+        await hers.write(id, bytes(0), 1, true)
+      }
+      await assert.rejects(
+        hers.write('i', bytes(1), undefined, false),
+        (error) => error instanceof PlaceError && error.status === 507,
+      )
     })
 
     test('refuses one score more than one key may have', async () => {
@@ -251,7 +324,10 @@ for (const [runtime, start] of [
       const oneMore = placeOf(place.address, await someone())
       await assert.rejects(
         oneMore.write('a', bytes(1), undefined, false),
-        (error) => error instanceof PlaceError && error.status === 403,
+        (error) =>
+          error instanceof PlaceError &&
+          error.status === 403 &&
+          error.reason === 'noNewKeys',
       )
       await last.write('a', bytes(2), 1, false)
     })

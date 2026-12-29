@@ -3,8 +3,10 @@ export {
   AddressError,
   describePlace,
   MovedOn,
+  OtherProtocol,
   placeAddress,
   PlaceError,
+  PlaceLies,
   placeOf,
   readWrapped,
   type Held,
@@ -15,11 +17,12 @@ export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export { seal, SealError, unseal, type Bound } from './sealing.ts'
 export * from './protocol.ts'
 export {
-  PlaceLies,
   sync,
+  type KeptScore,
   type Local,
   type LocalLibrary,
   type Refusal,
+  type Sending,
   type Synced,
 } from './sync.ts'
 export {

@@ -3,6 +3,7 @@ import {
   describePlace,
   identityOf,
   newSecret,
+  OtherProtocol,
   PhraseError,
   phraseOf,
   placeAddress,
@@ -11,14 +12,15 @@ import {
   WrapError,
 } from '@gakufu/place'
 import { useEffect, useState, type FormEvent } from 'react'
-import { STANDING_WORDS, usePlace } from '../place.ts'
+import { onSynced, standingWords, usePlace } from '../place.ts'
 import {
   addPasskey,
   holdsSecret,
   PasskeyError,
   secretByPasskey,
 } from './passkey.ts'
-import { joinPlace, keptNow, leavePlace, notePasskey } from './syncing.ts'
+import { loadKept, type Kept } from './identity.ts'
+import { hasAnythingOf, joinPlace, leavePlace, notePasskey } from './syncing.ts'
 
 type Found = { address: string; name: string }
 
@@ -49,6 +51,11 @@ function whyNot(error: unknown): string {
     return error.message
   }
   if (error instanceof WrapError) return 'That passkey is for other scores.'
+  if (error instanceof OtherProtocol) {
+    return error.isLater
+      ? 'Reload for a newer Gakufu.'
+      : 'The place is too old for this Gakufu.'
+  }
   if (error instanceof PlaceError) {
     return error.status === undefined
       ? 'The place was not reached.'
@@ -88,11 +95,14 @@ function WordsField(props: { label: string }) {
   )
 }
 
+// A place by its own name, once that is known, and its host.
 function Naming(props: { place: Found }) {
+  const { name, address } = props.place
   return (
     <p className="detail">
-      <span className="typed">{props.place.name}</span>
-      {` · ${new URL(props.place.address).host}`}
+      {name !== '' && <span className="typed">{name}</span>}
+      {name !== '' && ' · '}
+      {new URL(address).host}
     </p>
   )
 }
@@ -184,6 +194,7 @@ function Choosing() {
   }
 
   const { place } = step
+  const toFound = () => setStep({ at: 'found', place })
   if (step.at === 'found') {
     return (
       <>
@@ -204,6 +215,7 @@ function Choosing() {
           <button onClick={() => setStep({ at: 'back', place })}>
             Get my scores back
           </button>
+          <button onClick={() => setStep({ at: 'address' })}>Back</button>
         </div>
         {refusal}
       </>
@@ -214,7 +226,7 @@ function Choosing() {
     const { secret, words } = step
     return (
       <>
-        <p>Write these down. They bring your scores back.</p>
+        <p>Write these down. Without them your scores can’t be opened.</p>
         <Words words={words} />
         {hasPasskeys && (
           <button
@@ -247,6 +259,7 @@ function Choosing() {
             Start keeping
           </button>
         </form>
+        <button onClick={toFound}>Back</button>
         {refusal}
       </>
     )
@@ -271,7 +284,15 @@ function Choosing() {
       <form
         onSubmit={(event) => {
           const typed = typedIn(event, 'words')
-          void run(async () => join(place, await secretOf(typed), false))
+          void run(async () => {
+            const secret = await secretOf(typed)
+            // Words that are not this person's, or another place's, would
+            // start an empty library here, which reads as the scores gone.
+            if (!(await hasAnythingOf(place.address, secret))) {
+              throw new PhraseError('This place has nothing for those words.')
+            }
+            await join(place, secret, false)
+          })
         }}
       >
         <WordsField label="The 24 words" />
@@ -279,37 +300,66 @@ function Choosing() {
           Get my scores back
         </button>
       </form>
+      <button onClick={toFound}>Back</button>
       {refusal}
     </>
   )
 }
 
-function Chosen(props: { standing: string | undefined }) {
-  const kept = keptNow()
+// What this browser keeps of its place, read again whenever syncing has
+// gone on.
+function useKept(): Kept | undefined {
+  const [kept, setKept] = useState<Kept>()
+  useEffect(() => {
+    const read = () => void loadKept().then(setKept, () => undefined)
+    read()
+    return onSynced(read)
+  }, [])
+  return kept
+}
+
+function Chosen(props: { address: string; standing: string | undefined }) {
+  const kept = useKept()
   const { run, isBusy, refusal } = useWork()
   const hasPasskeys = usePasskeys()
   // Whether the words are asked for, to add a passkey with.
   const [isAsking, setAsking] = useState(false)
   const [words, setWords] = useState<string[]>()
   const [note, setNote] = useState<string>()
-  if (!kept) return null
-  const place = kept
+  // The place is named, and can be left, before its keys are read.
+  const place = kept ?? { address: props.address, name: '' }
 
   // The secret, checked to be this person's: a passkey or the words of
   // another person's scores would wrap or show the wrong one.
   async function own(
+    { key }: Kept,
     secret: Uint8Array<ArrayBuffer>,
   ): Promise<Uint8Array<ArrayBuffer>> {
-    const { key } = await identityOf(secret)
-    if (key !== place.key) throw new WrapError()
+    const identity = await identityOf(secret)
+    if (identity.key !== key) throw new WrapError()
     return secret
   }
 
-  async function add(secret: Uint8Array<ArrayBuffer>): Promise<void> {
-    await addPasskey(place.address, place, await own(secret))
-    await notePasskey()
+  async function add(
+    person: Kept,
+    secret: Uint8Array<ArrayBuffer>,
+  ): Promise<void> {
+    await addPasskey(person.address, person, await own(person, secret))
+    await notePasskey(person.address)
     setAsking(false)
     setNote('Passkey added.')
+  }
+
+  // The secret from the passkey made on this device. When that passkey
+  // gives nothing, as one deleted from the keychain, the words are asked
+  // for instead.
+  async function addByPasskey(person: Kept): Promise<void> {
+    try {
+      await add(person, await secretByPasskey(person.address))
+    } catch (error) {
+      if (error instanceof PasskeyError) setAsking(true)
+      throw error
+    }
   }
 
   return (
@@ -317,16 +367,14 @@ function Chosen(props: { standing: string | undefined }) {
       <Naming place={place} />
       {props.standing && <p role="status">{props.standing}</p>}
       <div className="actions">
-        {hasPasskeys && (
+        {kept && hasPasskeys && (
           <button
             disabled={isBusy}
             onClick={() =>
               run(async () => {
                 setNote(undefined)
-                if (inHand) return add(inHand)
-                if (place.hasPasskey) {
-                  return add(await secretByPasskey(place.address))
-                }
+                if (inHand) return add(kept, inHand)
+                if (kept.hasPasskey) return addByPasskey(kept)
                 setAsking(true)
               })
             }
@@ -334,13 +382,14 @@ function Chosen(props: { standing: string | undefined }) {
             Add a passkey
           </button>
         )}
-        {place.hasPasskey && (
+        {kept?.hasPasskey && (
           <button
             disabled={isBusy}
             onClick={() =>
               run(async () => {
                 const secret =
-                  inHand ?? (await own(await secretByPasskey(place.address)))
+                  inHand ??
+                  (await own(kept, await secretByPasskey(kept.address)))
                 setWords(await phraseOf(secret))
               })
             }
@@ -360,11 +409,11 @@ function Chosen(props: { standing: string | undefined }) {
           Leave the place
         </button>
       </div>
-      {isAsking && (
+      {kept && isAsking && (
         <form
           onSubmit={(event) => {
             const typed = typedIn(event, 'words')
-            void run(async () => add(await secretOf(typed)))
+            void run(async () => add(kept, await secretOf(typed)))
           }}
         >
           <WordsField label="The 24 words" />
@@ -383,13 +432,13 @@ function Chosen(props: { standing: string | undefined }) {
 // Choosing a place and making the secret, or for a place in use where it
 // stands and the ways back to the secret.
 export function PlacePanel() {
-  const { address, standing } = usePlace()
+  const place = usePlace()
   // Web Crypto is there only on HTTPS, or on this computer itself.
   if (!window.isSecureContext) {
     return <p className="problem">A place needs Gakufu over HTTPS.</p>
   }
-  return address ? (
-    <Chosen standing={standing && STANDING_WORDS[standing]} />
+  return place.address ? (
+    <Chosen address={place.address} standing={standingWords(place)} />
   ) : (
     <Choosing />
   )

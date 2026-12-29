@@ -16,7 +16,7 @@ import {
 // Why a passkey was not made or not used. Its message is for the person.
 export class PasskeyError extends Error {}
 
-const CANNOT_HOLD = 'This passkey can’t hold the secret. Use the words.'
+const CANNOT_HOLD = 'This passkey can’t bring scores back. Use the words.'
 
 // Whether this browser can make a passkey that holds the secret. One that
 // has passkeys and does not say whether they give the bytes is tried: the

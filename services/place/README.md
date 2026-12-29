@@ -12,15 +12,29 @@ The same code runs two ways: as a Cloudflare Worker over a D1 database, which ne
 
 | Request | Signed | What it does |
 |---|---|---|
-| `GET /v1/place` | no | Its name, its limits, and its contact. |
-| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted. 500 at most. |
+| `GET /v1/place` | no | The version of the protocol it speaks, the address it takes itself to be at, its name, its limits, and its contact. |
+| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most, and the number of the key's last change. |
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes. |
 | `PUT /v1/library/<id>` | yes | Stores a sealed score: `If-None-Match: *` for a new one, `If-Match: "<rev>"` in the place of that revision. `412` when the score is at another. |
-| `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted. What it held before is then dropped. |
+| `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted, of 128 bytes at most. What it held before is then dropped. |
 | `PUT /v1/keys/<name>` | yes | Stores the person's secret wrapped by a passkey, under a hash of the passkey's id. Only the key that stored it replaces it. |
 | `GET /v1/keys/<name>` | no | The wrapped secret, which opens only with the passkey. |
 
-A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`: an Ed25519 signature over five lines, `gakufu-1`, the method, the path with its query, the seconds, and the SHA-256 of the body in hex. It is good for five minutes either side of the place's clock. A key is known from its first write.
+A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`. The signature is the key's own, Ed25519, over seven lines joined by a line feed:
+
+1. `gakufu-1`: the protocol and its version.
+2. The place's address, as its description states it: `https://place.example.org`.
+3. The method.
+4. The path, with its query.
+5. The seconds of the signer's clock.
+6. The condition the write is made on: the revision of `If-Match` without its quotes, `*` for `If-None-Match: *`, and an empty line for a request with neither.
+7. The SHA-256 of the body, in hex.
+
+A place checks them against the request as it arrived and against its own address, and takes a signature for five minutes either side of its own clock. So a request made for one place is refused by another, and a write is taken once: it is taken only while the score is at the revision it names, which the write itself ends. A read, and a passkey's wrapped secret, can be asked again within the five minutes, which gives out or stores only what was there. `signedLines` in `packages/place/src/signing.ts` builds the lines for both sides.
+
+The protocol's version is `protocol` in the description and in every refusal, and the app uses no place that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`); and `rev`, the revision a score is at when a write named another.
+
+A key is known from its first write. One key may have twice as many scores as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
 
 ## Settings
 
@@ -28,6 +42,7 @@ Environment variables for the Node program, and `[vars]` in `wrangler.toml` for 
 
 | Name | Default | |
 |---|---|---|
+| `PLACE_ADDRESS` | the address a request arrives with | The address people reach the place at, as `https://place.example.org`. Needed behind a proxy: every request is signed for the place's address. |
 | `PLACE_NAME` | A Gakufu place | What the app shows before a person takes the place as theirs. |
 | `PLACE_CONTACT` | | How to reach whoever runs it. |
 | `PLACE_MOST_KEYS` | 25 | How many keys it keeps scores for. A key costs nothing to make, so this is what bounds the room a stranger can take. |
@@ -62,7 +77,7 @@ podman compose -f services/place/compose.yaml up --build -d
 
 The place then listens on port 8718, with its scores in the volume `place`. Without a container, `PLACE_DB=place.sqlite pnpm --filter @gakufu/place-service start` runs the same program under Node 26.
 
-**A browser reaches a place only over HTTPS**, unless the app and the place are on the same computer: a page served over HTTPS may not ask an `http://` address. So the port needs a reverse proxy or a tunnel with a certificate in front of it, and the app is given that `https://` address.
+**A browser reaches a place only over HTTPS**, unless the app and the place are on the same computer: a page served over HTTPS may not ask an `http://` address. So the port needs a reverse proxy or a tunnel with a certificate in front of it, the app is given that `https://` address, and the place is told it as `PLACE_ADDRESS`.
 
 ## Looking after it
 
@@ -76,4 +91,4 @@ Nobody can give a person their scores back without their passkey or their 24 wor
 
 ## Tests
 
-`pnpm test` runs `test/place.test.ts` against both: the Node program with a database in memory, and the Worker started by `wrangler dev` with the tables made by `wrangler d1 migrations apply --local`. `packages/place/test` proves the rules of syncing against the Node program.
+`pnpm test` runs `test/place.test.ts` against both: the Node program with a database in memory, and the Worker started by `wrangler dev` with the tables made by `wrangler d1 migrations apply --local`. `apps/web/test/place.test.ts` proves the rules of syncing against the Node program.

@@ -1,6 +1,10 @@
 import type { Limits } from '@gakufu/place/protocol'
 
 export type Settings = {
+  // The address people reach the place at, where that is not the address a
+  // request arrives with: behind a proxy that takes HTTPS, or another name.
+  // Every request is signed for the place's address.
+  address: string | undefined
   // What the app shows a person before they take the place as theirs.
   name: string
   // How to reach whoever runs it.
@@ -17,6 +21,7 @@ export type Environment = Record<string, unknown>
 // The defaults fit Cloudflare's free database of 500 MB: 25 keys of 20 MB.
 export function readSettings(env: Environment): Settings {
   return {
+    address: address(env),
     name: text(env, 'PLACE_NAME') ?? 'A Gakufu place',
     contact: text(env, 'PLACE_CONTACT') ?? '',
     mostKeys: wholeNumber(env, 'PLACE_MOST_KEYS', 25),
@@ -31,6 +36,14 @@ export function readSettings(env: Environment): Settings {
 function text(env: Environment, name: string): string | undefined {
   const value = env[name]
   return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+function address(env: Environment): string | undefined {
+  const value = text(env, 'PLACE_ADDRESS')
+  if (value !== undefined && URL.parse(value)?.origin !== value) {
+    throw new Error('PLACE_ADDRESS must be an address with no path')
+  }
+  return value
 }
 
 function wholeNumber(env: Environment, name: string, fallback: number): number {

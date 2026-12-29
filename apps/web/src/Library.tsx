@@ -13,7 +13,7 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
-import { onSynced, STANDING_WORDS, usePlace } from './place.ts'
+import { onSynced, standingWords, usePlace } from './place.ts'
 import { Options } from './Options.tsx'
 import {
   PasteTab,
@@ -57,6 +57,11 @@ export function Library(props: {
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   const place = usePlace()
+  const standing = place.address !== undefined && standingWords(place)
+  // Until a place has kept a score, the library is this browser's alone.
+  const isAtPlace =
+    place.address !== undefined &&
+    (scores ?? []).some(({ rev }) => rev !== undefined)
   // What syncing with a place brought is listed as it comes.
   useEffect(() => onSynced(() => void listScores().then(setScores)), [])
   // A score that was to be printed and never opened is not printed the
@@ -334,17 +339,16 @@ export function Library(props: {
           </ul>
         </section>
       )}
-      {place.address === undefined
-        ? isAtRisk && (
-            <p className="at-risk">
-              Only in this browser. Save a copy. <HelpAt topic="keeping" />
-            </p>
-          )
-        : place.standing && (
-            <p className="at-risk" role="status">
-              {STANDING_WORDS[place.standing]} <HelpAt topic="place" />
-            </p>
-          )}
+      {isAtRisk && !isAtPlace && (
+        <p className="at-risk">
+          Only in this browser. Save a copy. <HelpAt topic="keeping" />
+        </p>
+      )}
+      {standing && (
+        <p className="at-risk" role="status">
+          {standing} <HelpAt topic="place" />
+        </p>
+      )}
     </main>
   )
 }

@@ -4,6 +4,7 @@ import { odeToJoy, scoreToFile } from '@gakufu/core'
 import {
   AddressError,
   authorization,
+  conditionOf,
   identityOf,
   newSecret,
   passkeyName,
@@ -18,6 +19,7 @@ import {
   unwrapSecret,
   WrapError,
   wrapSecret,
+  type Asked,
 } from '../src/index.ts'
 
 const filled = (byte: number) => new Uint8Array(32).fill(byte)
@@ -120,42 +122,44 @@ test('a sealed score holds none of its words in the clear', async () => {
   assert.equal(read.includes('gakufu'), false)
 })
 
-test('a signature is good for its key, its request, and its body, within five minutes', async () => {
+test('a signature is good for its key, its place, its request, its condition, and its body, within five minutes', async () => {
   const identity = await identityOf(filled(1))
-  const body = Uint8Array.from([1, 2, 3])
-  const header = await authorization(
-    identity,
-    'PUT',
-    '/v1/library/a',
-    body,
-    1000,
-  )
-  const signer = (
-    method: string,
-    path: string,
-    sent: Uint8Array<ArrayBuffer>,
-    now: number,
-  ) => signerOf(header, method, path, sent, now)
-  assert.equal(await signer('PUT', '/v1/library/a', body, 1300), identity.key)
-  assert.equal(await signer('PUT', '/v1/library/a', body, 1301), undefined)
-  assert.equal(await signer('PUT', '/v1/library/a', body, 699), undefined)
-  assert.equal(await signer('DELETE', '/v1/library/a', body, 1000), undefined)
-  assert.equal(await signer('PUT', '/v1/library/b', body, 1000), undefined)
-  assert.equal(
-    await signer('PUT', '/v1/library/a', Uint8Array.from([1, 2, 4]), 1000),
-    undefined,
-  )
+  const asked: Asked = {
+    address: 'https://place.example',
+    method: 'PUT',
+    path: '/v1/library/a',
+    condition: '3',
+    body: Uint8Array.from([1, 2, 3]),
+  }
+  const header = await authorization(identity, asked, 1000)
+  assert.deepEqual(await signerOf(header, asked, 1300), { key: identity.key })
+  assert.deepEqual(await signerOf(header, asked, 1301), { refused: 'clock' })
+  assert.deepEqual(await signerOf(header, asked, 699), { refused: 'clock' })
+  const others: Partial<Asked>[] = [
+    { address: 'https://another.example' },
+    { method: 'DELETE' },
+    { path: '/v1/library/b' },
+    { condition: '4' },
+    { condition: '*' },
+    { condition: '' },
+    { body: Uint8Array.from([1, 2, 4]) },
+  ]
+  for (const other of others) {
+    assert.deepEqual(await signerOf(header, { ...asked, ...other }, 1000), {
+      refused: 'unsigned',
+    })
+  }
   const other = await identityOf(filled(2))
   const forged = header.replace(identity.key, other.key)
-  assert.equal(
-    await signerOf(forged, 'PUT', '/v1/library/a', body, 1000),
-    undefined,
-  )
-  assert.equal(
-    await signerOf('Gakufu a.b.c', 'GET', '/', body, 1000),
-    undefined,
-  )
-  assert.equal(await signerOf(null, 'GET', '/', body, 1000), undefined)
+  for (const bad of [forged, 'Gakufu a.b.c', null]) {
+    assert.deepEqual(await signerOf(bad, asked, 1000), { refused: 'unsigned' })
+  }
+})
+
+test('the condition that is signed is the revision a write replaces, a star for a new score, and nothing for a request with neither', () => {
+  assert.equal(conditionOf(new Headers({ 'If-Match': '"3"' })), '3')
+  assert.equal(conditionOf(new Headers({ 'If-None-Match': '*' })), '*')
+  assert.equal(conditionOf(new Headers()), '')
 })
 
 test('a secret wrapped by a passkey opens with what that passkey gives, and with nothing else', async () => {

@@ -1,9 +1,8 @@
-// A signed request: `Authorization: Gakufu <key>.<seconds>.<signature>`,
-// where the signature is the key's own over five lines: `gakufu-1`, the
-// method, the path with its query, the seconds, and the SHA-256 of the body.
+// A signed request: `Authorization: Gakufu <key>.<seconds>.<signature>`.
 // There is no sign-up and no session: the key that signs is who asks.
 
 import { fromBase64Url, sha256Hex, toBase64Url, utf8 } from './bytes.ts'
+import { PROTOCOL } from './contract.ts'
 import type { Identity } from './identity.ts'
 
 // How long a place takes a signature for, in seconds either side of its own
@@ -12,47 +11,91 @@ export const SIGNED_FOR = 300
 
 const SCHEME = 'Gakufu'
 
+// What of a request is signed, besides the time.
+export type Asked = {
+  // The address of the place it is made to, as that place states it.
+  address: string
+  method: string
+  // The path, with its query.
+  path: string
+  // The condition a write is made on, as `conditionOf` gives it.
+  condition: string
+  body: Uint8Array<ArrayBuffer>
+}
+
+// The condition a write is made on: the revision it replaces, `*` for a
+// score the place is not to have yet, and nothing for a request with none.
+export function conditionOf(headers: Headers): string {
+  if (headers.get('If-None-Match') === '*') return '*'
+  return headers.get('If-Match')?.replaceAll('"', '') ?? ''
+}
+
+// The bytes a signature is made over and checked against, which this one
+// function builds for both: seven lines, joined by a line feed.
+//
+//   gakufu-1              the protocol and its version
+//   https://place.example the place's address, as its description states it
+//   PUT                   the method
+//   /v1/library/abc       the path, with its query
+//   1798502400            the seconds of the signer's clock
+//   3                     the condition, as `conditionOf` gives it
+//   9f86d0…               the SHA-256 of the body, in hex
+//
+// The address makes a request for one place worth nothing at another. The
+// condition makes a write worth nothing twice: it is taken only while the
+// score is at the revision it names, which the write itself ends. A read,
+// and a passkey's wrapped secret, can be asked again within `SIGNED_FOR`,
+// which gives out or stores only what was there.
 async function signedLines(
-  method: string,
-  path: string,
+  asked: Asked,
   seconds: string,
-  body: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const lines = ['gakufu-1', method, path, seconds, await sha256Hex(body)]
+  const lines = [
+    `gakufu-${PROTOCOL}`,
+    asked.address,
+    asked.method,
+    asked.path,
+    seconds,
+    asked.condition,
+    await sha256Hex(asked.body),
+  ]
   return utf8(lines.join('\n'))
 }
 
 // The header that signs a request as `identity`, at `seconds` of the clock.
+// What it signs is what `signedLines` says.
 export async function authorization(
   identity: Identity,
-  method: string,
-  path: string,
-  body: Uint8Array<ArrayBuffer>,
+  asked: Asked,
   seconds: number,
 ): Promise<string> {
   const signature = await crypto.subtle.sign(
     'Ed25519',
     identity.signing,
-    await signedLines(method, path, String(seconds), body),
+    await signedLines(asked, String(seconds)),
   )
   const signed = toBase64Url(new Uint8Array(signature))
   return `${SCHEME} ${identity.key}.${seconds}.${signed}`
 }
 
-// The key that signed a request, or nothing when the header is not a good
-// signature of it made within `SIGNED_FOR` of `now`, in seconds.
+// Who signed a request, or why its signature is not taken.
+export type Signer = { key: string } | { refused: 'unsigned' | 'clock' }
+
+// Checks a request's header against what `signedLines` says of the request
+// as the place received it: the place's own address, and the method, path,
+// condition, and body that arrived. A good signature made further than
+// `SIGNED_FOR` from `now`, in seconds, is refused for its clock.
 export async function signerOf(
   header: string | null,
-  method: string,
-  path: string,
-  body: Uint8Array<ArrayBuffer>,
+  asked: Asked,
   now: number,
-): Promise<string | undefined> {
+): Promise<Signer> {
   const [scheme, token = ''] = (header ?? '').split(' ')
   const [key, seconds, signature] = token.split('.')
-  if (scheme !== SCHEME || !key || !seconds || !signature) return undefined
-  if (!/^\d+$/.test(seconds)) return undefined
-  if (Math.abs(now - Number(seconds)) > SIGNED_FOR) return undefined
+  if (scheme !== SCHEME || !key || !seconds || !signature) {
+    return { refused: 'unsigned' }
+  }
+  if (!/^\d+$/.test(seconds)) return { refused: 'unsigned' }
   try {
     const signedBy = await crypto.subtle.importKey(
       'raw',
@@ -65,11 +108,13 @@ export async function signerOf(
       'Ed25519',
       signedBy,
       fromBase64Url(signature),
-      await signedLines(method, path, seconds, body),
+      await signedLines(asked, seconds),
     )
-    return isGood ? key : undefined
+    if (!isGood) return { refused: 'unsigned' }
   } catch {
     // What is not a key or a signature at all.
-    return undefined
+    return { refused: 'unsigned' }
   }
+  if (Math.abs(now - Number(seconds)) > SIGNED_FOR) return { refused: 'clock' }
+  return { key }
 }

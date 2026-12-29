@@ -6,51 +6,83 @@
 //
 // A place is not trusted: what it hands out must open with the person's own
 // key as the score, the revision, and the kind it is said to be, and a
-// score is never taken back to a revision before the one last seen.
+// score is never taken back to a revision before the one last seen. A
+// score the place answers wrongly for is left as it is, and the others
+// are synced all the same.
 
-import { scoreFromFile, scoreToFile, type Score } from '@gakufu/core'
-import { MovedOn, PlaceError, type Held, type Place } from './client.ts'
+import {
+  NewerFileError,
+  ScoreFileError,
+  scoreFromFile,
+  scoreToFile,
+  type Score,
+} from '@gakufu/core'
+import { sha256, toBase64Url, utf8 } from './bytes.ts'
+import {
+  MovedOn,
+  PlaceError,
+  PlaceLies,
+  type Held,
+  type Place,
+} from './client.ts'
 import { MOST_CHANGES, type Change } from './contract.ts'
 import { seal, SealError, unseal } from './sealing.ts'
+
+// A write to the place whose answer has not come: the revision it makes,
+// the hash of what was sent, and how many times the score had been written
+// here when it was sealed. When the answer never comes, these tell the
+// device's own write from another device's.
+export type Sending = { rev: number; hash: string; writes: number }
 
 // A score of the browser's library, as syncing sees it.
 export type Local = {
   id: string
   score: Score
   isDeleted: boolean
+  // When its owner last changed it, on whichever device.
+  updated: number
   // The place's revision it was last in step with, if it ever was.
   rev: number | undefined
   // Whether the place is still to be told of it as it is.
   isChanged: boolean
-  // When it was last stored, which tells whether it has been since.
-  updated: number
+  // How many times it has been written here: edited, deleted, put back, or
+  // replaced by what a place had. It tells whether it has been since.
+  writes: number
+  sending: Sending | undefined
 }
+
+// A score as a place keeps it: the score, and when its owner last changed
+// it.
+export type KeptScore = { score: Score; updated: number }
 
 // The browser's library, as syncing reads and writes it. Each write is made
 // only where the score is still as `seen` had it, and resolves with whether
 // it was: an edit made in between is never written over.
 export type LocalLibrary = {
   list(): Promise<Local[]>
-  // Whether a score is open in the editor, which saves over what is stored.
-  isOpen(id: string): boolean
+  // Whether a score is open in an editor, which saves over what is stored.
+  isOpen(id: string): Promise<boolean>
   // Stores what the place has as revision `rev`: a score, or none for one
-  // that was deleted, where `seen` is the score it replaces, if there is one.
+  // that was deleted, where `seen` is the score it replaces, if there is
+  // one. A score that is open is left.
   take(
     id: string,
-    score: Score | undefined,
+    kept: KeptScore | undefined,
     rev: number,
     seen: Local | undefined,
   ): Promise<boolean>
   // Notes that a score stands on the place's revision `rev`: in step with
-  // it when `isSent`, or still to be sent in its place.
+  // it when `isSent`, or still to be sent in its place. No write to the
+  // place is under way for it any longer.
   standOn(seen: Local, rev: number, isSent: boolean): Promise<boolean>
+  // Notes the write that is about to be sent for a score.
+  noteSending(seen: Local, sending: Sending): Promise<boolean>
   // Adds a score that is to be sent as a new one, unless its id is there.
-  add(score: Score): Promise<void>
+  add(id: string, kept: KeptScore): Promise<void>
+  // Unties every score from the place's revisions, so that each is met
+  // anew.
+  forget(): Promise<void>
 }
-
-// Thrown when a place hands out what the person never sealed, or takes a
-// score back to an earlier revision. Nothing of the library is changed.
-export class PlaceLies extends Error {}
 
 // Why a place took nothing of a score, of those it may refuse one for:
 // the score is too large for it, or the person's room there is full.
@@ -63,6 +95,10 @@ export type Synced = {
   copies: number
   // How many of the place's changes wait for a score to be closed.
   waiting: number
+  // The scores the place answered wrongly for, and those a newer Gakufu
+  // wrote that this one can't open, by id. Each is left as it is here.
+  wrong: string[]
+  newer: string[]
   refused?: Refusal
 }
 
@@ -79,6 +115,33 @@ function written(score: Score): string {
   return scoreToFile(scoreFromFile(scoreToFile(score), score.id))
 }
 
+async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  return toBase64Url(await sha256(bytes))
+}
+
+// The id of the second score that another device's version of a score
+// becomes: the same for the same version, so that making it twice makes
+// one, and another for any other, at whichever place it was met.
+async function copyId(id: string, theirs: Score): Promise<string> {
+  const hash = await hashOf(utf8(`${id}\n${written(theirs)}`))
+  return hash.slice(0, 24)
+}
+
+// What is sealed of a score: when it was last changed, on a line of its
+// own, and then its file.
+function sealedText({ score, updated }: KeptScore): string {
+  return `${updated}\n${scoreToFile(score)}`
+}
+
+function keptOf(text: string, id: string): KeptScore {
+  const lineEnd = text.indexOf('\n')
+  const updated = Number(text.slice(0, Math.max(lineEnd, 0)))
+  if (lineEnd < 1 || !Number.isSafeInteger(updated)) {
+    throw new PlaceLies('What was sealed is not a score')
+  }
+  return { updated, score: scoreFromFile(text.slice(lineEnd + 1), id) }
+}
+
 export async function sync(
   place: Place,
   library: LocalLibrary,
@@ -87,13 +150,18 @@ export async function sync(
 ): Promise<Synced> {
   let copies = 0
   let refused: Refusal | undefined
+  const wrong = new Set<string>()
+  const newer = new Set<string>()
 
   // The score a place holds, or none for one that was deleted.
-  async function opened(id: string, held: Held): Promise<Score | undefined> {
+  async function opened(
+    id: string,
+    held: Held,
+  ): Promise<KeptScore | undefined> {
     const kind = held.isDeleted ? 'deleted' : 'score'
     try {
-      const file = await unseal(sealing, { id, rev: held.rev, kind }, held.body)
-      return held.isDeleted ? undefined : scoreFromFile(file, id)
+      const text = await unseal(sealing, { id, rev: held.rev, kind }, held.body)
+      return held.isDeleted ? undefined : keptOf(text, id)
     } catch (error) {
       if (error instanceof SealError) throw new PlaceLies(error.message)
       throw error
@@ -107,6 +175,21 @@ export async function sync(
     if (!held || (local?.rev !== undefined && held.rev < local.rev)) {
       throw new PlaceLies('The place no longer has what it had')
     }
+    if (local?.sending) {
+      // A write of this device's own whose answer never came: it arrived,
+      // and the score stands on it, or it did not, and is sent again.
+      const { sending } = local
+      const isOwn =
+        held.rev === sending.rev && (await hashOf(held.body)) === sending.hash
+      if (isOwn) {
+        return library.standOn(
+          { ...local, writes: sending.writes },
+          held.rev,
+          true,
+        )
+      }
+      if (held.rev === local.rev) return library.standOn(local, held.rev, false)
+    }
     const theirs = await opened(id, held)
     if (!local) {
       return theirs ? library.take(id, theirs, held.rev, undefined) : true
@@ -119,74 +202,133 @@ export async function sync(
       // An edit made here outlives a deletion made elsewhere.
       return library.standOn(local, held.rev, local.isDeleted)
     }
-    if (written(theirs) === written(local.score)) {
+    if (written(theirs.score) === written(local.score)) {
       return library.standOn(local, held.rev, true)
     }
-    await library.add({
+    const { score } = theirs
+    await library.add(await copyId(id, score), {
       ...theirs,
-      id: `${id}-from-${held.rev}`,
-      title: copyTitle(theirs.title),
+      score: { ...score, title: copyTitle(score.title) },
     })
     copies += 1
     return library.standOn(local, held.rev, false)
   }
 
-  async function send(local: Local): Promise<void> {
+  // Does one score's part of syncing, and resolves with whether it was
+  // done. A score the place answers wrongly for, or that this Gakufu can't
+  // open, is left as it is, so that it holds no other score up.
+  async function unlessWrong(
+    id: string,
+    part: () => Promise<boolean>,
+  ): Promise<boolean> {
+    try {
+      return await part()
+    } catch (error) {
+      if (error instanceof NewerFileError) newer.add(id)
+      else if (error instanceof PlaceLies || error instanceof ScoreFileError) {
+        wrong.add(id)
+      } else throw error
+      return false
+    }
+  }
+
+  async function send(local: Local): Promise<boolean> {
+    // What the place has is found out first, where the last write's answer
+    // never came, and the score is sent in the next round.
+    if (local.sending) return meet(local.id, local)
     const rev = (local.rev ?? 0) + 1
-    const kind = local.isDeleted ? 'deleted' : 'score'
-    const file = local.isDeleted ? '' : scoreToFile(local.score)
-    const body = await seal(sealing, { id: local.id, rev, kind }, file)
+    const body = local.isDeleted
+      ? await seal(sealing, { id: local.id, rev, kind: 'deleted' }, '')
+      : await seal(
+          sealing,
+          { id: local.id, rev, kind: 'score' },
+          sealedText(local),
+        )
+    const sending = { rev, hash: await hashOf(body), writes: local.writes }
+    if (!(await library.noteSending(local, sending))) return false
     try {
       await place.write(local.id, body, local.rev, local.isDeleted)
     } catch (error) {
-      if (error instanceof MovedOn) {
-        // Another device was first: it is sent again once the two have met.
-        await meet(local.id, local)
-        return
-      }
+      // Another device was first: it is sent again once the two have met.
+      if (error instanceof MovedOn) return meet(local.id, local)
       const reason = error instanceof PlaceError && REFUSALS[error.status ?? 0]
       if (!reason) throw error
       refused ??= reason
-      return
+      return false
     }
-    await library.standOn(local, rev, true)
+    return library.standOn(local, rev, true)
   }
 
-  const changes: Change[] = []
-  let reached = since
-  for (;;) {
-    const page = await place.changes(reached)
-    changes.push(...page.changes)
-    reached = Math.max(reached, page.seq)
-    if (page.changes.length < MOST_CHANGES) break
+  // Every change the place lists after change number `from`, or nothing
+  // for a place that has fewer changes than that: it no longer has what
+  // it had.
+  async function changesAfter(from: number): Promise<Change[] | undefined> {
+    const changes: Change[] = []
+    let reached = from
+    for (;;) {
+      const page = await place.changes(reached)
+      if (page.seq < from) return undefined
+      for (const change of page.changes) {
+        // A list that does not go on would be asked for without end.
+        if (change.seq <= reached) throw new PlaceLies('Not a list in order')
+        reached = change.seq
+      }
+      changes.push(...page.changes)
+      if (page.changes.length < MOST_CHANGES) return changes
+    }
+  }
+
+  let from = since
+  let changes = await changesAfter(from)
+  if (!changes) {
+    // Nothing here is in step with a place that lost what it had: every
+    // score is met anew, as at a place just chosen.
+    await library.forget()
+    from = 0
+    changes = (await changesAfter(from)) ?? []
   }
 
   const locals = new Map((await library.list()).map((one) => [one.id, one]))
-  const waiting: number[] = []
+  // The changes that are still to be met, by their numbers.
+  const unmet: number[] = []
+  let waiting = 0
   for (const change of changes) {
     const local = locals.get(change.id)
-    if (local?.rev !== undefined && change.rev < local.rev) {
-      throw new PlaceLies('The place went back to an earlier revision')
-    }
     if (local?.rev === change.rev) continue
-    const isMet = !library.isOpen(change.id) && (await meet(change.id, local))
-    if (!isMet) waiting.push(change.seq)
+    if (local && (await library.isOpen(change.id))) {
+      waiting += 1
+      unmet.push(change.seq)
+      continue
+    }
+    const isMet = await unlessWrong(change.id, async () => {
+      if (local?.rev !== undefined && change.rev < local.rev) {
+        throw new PlaceLies('The place went back to an earlier revision')
+      }
+      return meet(change.id, local)
+    })
+    if (!isMet) unmet.push(change.seq)
   }
 
   // What met another device's change in the first round is sent in the
   // second, on the revision it met.
   for (const _round of [1, 2]) {
     for (const local of await library.list()) {
-      if (local.isChanged) await send(local)
+      const isLeft = wrong.has(local.id) || newer.has(local.id)
+      if (local.isChanged && !isLeft) {
+        await unlessWrong(local.id, () => send(local))
+      }
     }
     if (refused) break
   }
 
-  const [firstWaiting] = waiting
+  const [firstUnmet] = unmet
+  const last = changes.at(-1)?.seq ?? from
   return {
-    since: firstWaiting === undefined ? reached : firstWaiting - 1,
+    since: firstUnmet === undefined ? last : firstUnmet - 1,
     copies,
-    waiting: waiting.length,
+    waiting,
+    wrong: [...wrong],
+    newer: [...newer],
     ...(refused && { refused }),
   }
 }

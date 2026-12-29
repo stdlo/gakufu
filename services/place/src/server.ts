@@ -1,9 +1,13 @@
 // The place as a Node program, over one SQLite file.
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { createServer, type IncomingMessage } from 'node:http'
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { createPlace } from './place.ts'
+import { createPlace, refused } from './place.ts'
 import type { Settings } from './settings.ts'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
@@ -60,12 +64,24 @@ export async function startPlace(
     },
     settings,
   )
+  // Sends an answer as the handler made it, with the headers that let a
+  // page of another site read it.
+  async function send(
+    outgoing: ServerResponse,
+    response: Response,
+  ): Promise<void> {
+    outgoing
+      .writeHead(response.status, Object.fromEntries(response.headers))
+      .end(new Uint8Array(await response.arrayBuffer()))
+  }
   const server = createServer((incoming, outgoing) => {
     const respond = async () => {
       const { method = 'GET', url = '/' } = incoming
       const body = await bodyOf(incoming, settings.limits.scoreBytes)
       if (!body) {
-        outgoing.writeHead(413, { Connection: 'close' }).end()
+        // The rest of the body is not read, so the connection ends here.
+        outgoing.setHeader('Connection', 'close')
+        await send(outgoing, refused(413, 'Too large for this place'))
         return
       }
       const headers = new Headers()
@@ -79,14 +95,12 @@ export async function startPlace(
           body: method === 'GET' || method === 'HEAD' ? undefined : body,
         }),
       )
-      outgoing
-        .writeHead(response.status, Object.fromEntries(response.headers))
-        .end(new Uint8Array(await response.arrayBuffer()))
+      await send(outgoing, response)
     }
     respond().catch((error: unknown) => {
       console.error(error instanceof Error ? error.message : String(error))
-      if (!outgoing.headersSent) outgoing.writeHead(500)
-      outgoing.end()
+      if (outgoing.headersSent) outgoing.end()
+      else void send(outgoing, refused(500, 'The place failed'))
     })
   })
   await new Promise<void>((resolve) => server.listen(port, resolve))

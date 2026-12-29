@@ -5,19 +5,20 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { loadScore, onLibraryChange, type Stored } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
-import { onSynced, STANDING_WORDS, usePlace } from './place.ts'
+import { onSynced, standingWords, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 
 // Where the library is kept: this browser alone, or a place as well. It
 // is a line of Options and not one of its settings, which are each a choice.
 export function KeptAt() {
-  const { address, standing } = usePlace()
+  const place = usePlace()
+  const { address } = place
   return (
     <div className="detail" data-setting="place">
       <span>Kept at</span>
       <span>
         {address
-          ? [new URL(address).host, standing && STANDING_WORDS[standing]]
+          ? [new URL(address).host, standingWords(place)]
               .filter(Boolean)
               .join(' · ')
           : 'This browser'}
@@ -48,14 +49,18 @@ function Panel() {
 }
 
 export function Place(props: { standsUnder?: string }) {
+  // The panel is made anew each time it opens: a step taken by mistake, or
+  // the 24 words once shown, are not there the next time.
+  const [timesClosed, setTimesClosed] = useState(0)
   return (
     <Popover
       id="place"
       title="Place"
       standsUnder={props.standsUnder}
       help={<HelpAt topic="place" />}
+      onClose={() => setTimesClosed((times) => times + 1)}
     >
-      <Panel />
+      <Panel key={timesClosed} />
     </Popover>
   )
 }

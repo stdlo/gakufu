@@ -1,0 +1,494 @@
+// The rules of syncing, between devices that share one secret and a real
+// place, and against a place that does not keep to the protocol. A device
+// here keeps its scores in memory, and every record in it is made by the
+// same rules as in the browser's library.
+
+import assert from 'node:assert/strict'
+import { after, before, test, type TestContext } from 'node:test'
+import { odeToJoy, scoreFromFile, type Score } from '@gakufu/core'
+import {
+  identityOf,
+  newSecret,
+  PlaceError,
+  PlaceLies,
+  placeOf,
+  sync,
+  unseal,
+  type Identity,
+  type LocalLibrary,
+  type Place,
+  type Synced,
+} from '@gakufu/place'
+import {
+  startOnNode,
+  type TestPlace,
+} from '../../../services/place/test/testPlace.ts'
+import {
+  added,
+  forgotten,
+  localOf,
+  sendingNoted,
+  stoodOn,
+  taken,
+} from '../src/place/records.ts'
+import { deletedNow, putBack, savedOver, type Stored } from '../src/stored.ts'
+
+let running: TestPlace
+before(async () => {
+  running = await startOnNode({ PLACE_MOST_KEYS: '100' })
+})
+after(() => running.stop())
+
+function score(id: string, title: string): Score {
+  return { ...odeToJoy(), id, title }
+}
+
+// A device: a library in memory, and what its owner does on it.
+function device(
+  identity: Identity,
+  place: Place = placeOf(running.address, identity),
+) {
+  const stored = new Map<string, Stored>()
+  const open = new Set<string>()
+  let since = 0
+  // Changes a record as the browser's storage does: only where the change
+  // gives one.
+  function write(
+    id: string,
+    change: (now: Stored | undefined) => Stored | undefined,
+  ): boolean {
+    const changed = change(stored.get(id))
+    if (changed) stored.set(id, changed)
+    return changed !== undefined
+  }
+  const library: LocalLibrary = {
+    list: async () => [...stored.values()].map(localOf),
+    isOpen: async (id) => open.has(id),
+    take: async (id, kept, rev, seen) =>
+      !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
+    standOn: async (seen, rev, isSent) =>
+      write(seen.id, (now) => stoodOn(now, seen, rev, isSent)),
+    noteSending: async (seen, sending) =>
+      write(seen.id, (now) => sendingNoted(now, seen, sending)),
+    async add(id, kept) {
+      write(id, (now) => added(now, id, kept))
+    },
+    async forget() {
+      for (const [id, now] of stored) stored.set(id, forgotten(now))
+    },
+  }
+  return {
+    open,
+    save: (saved: Score) => write(saved.id, (now) => savedOver(now, saved)),
+    delete: (id: string) => write(id, (now) => now && deletedNow(now)),
+    putBack: (id: string) => write(id, (now) => now && putBack(now)),
+    // What leaving a place does here: no score is tied to it any longer.
+    async leave(): Promise<void> {
+      await library.forget()
+      since = 0
+    },
+    async sync(): Promise<Synced> {
+      const synced = await sync(place, library, identity.sealing, since)
+      since = synced.since
+      return synced
+    },
+    // Each score's title and the revision it stands on, in order, with a
+    // star on one the place is still to be told of.
+    scores: () =>
+      [...stored.values()]
+        .filter(({ deleted }) => deleted === undefined)
+        .map(
+          ({ title, rev, changed }) => `${title} @${rev}${changed ? '*' : ''}`,
+        )
+        .toSorted(),
+    deleted: () =>
+      [...stored.values()]
+        .filter(({ deleted }) => deleted !== undefined)
+        .map(({ title }) => title),
+  }
+}
+
+// What a place holds of a score, opened with its owner's key.
+async function held(
+  identity: Identity,
+  id: string,
+  place = placeOf(running.address, identity),
+): Promise<string> {
+  const latest = await place.read(id)
+  if (!latest) return 'nothing'
+  const { rev, isDeleted, body } = latest
+  if (isDeleted) return `deleted @${rev}`
+  const text = await unseal(identity.sealing, { id, rev, kind: 'score' }, body)
+  const file = text.slice(text.indexOf('\n') + 1)
+  return `${scoreFromFile(file, id).title} @${rev}`
+}
+
+// What a sync that had nothing to say of resolves with, but for `since`.
+const QUIET = { copies: 0, waiting: 0, wrong: [], newer: [] }
+
+async function twoDevices() {
+  const identity = await identityOf(newSecret())
+  return { identity, phone: device(identity), desk: device(identity) }
+}
+
+test('a score made on one device is on the other once each has synced, and an edit follows it', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scores(), ['Aria @1'])
+
+  desk.save(score('a', 'Aria in G'))
+  await desk.sync()
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Aria in G @2'])
+})
+
+test('a score edited on two devices while apart becomes two scores on both, with neither edit lost', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+
+  phone.save(score('a', 'Aria, on the phone'))
+  desk.save(score('a', 'Aria, at the desk'))
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 2, copies: 1 })
+  assert.deepEqual(desk.scores(), [
+    'Aria, at the desk @3',
+    'Aria, on the phone (from another device) @1',
+  ])
+  await phone.sync()
+  assert.deepEqual(phone.scores(), desk.scores())
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 4 })
+})
+
+test('the same score brought to two devices before either synced stays one score', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  desk.save(score('a', 'Aria'))
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scores(), ['Aria @1'])
+})
+
+test('a score deleted on one device is deleted on the other', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  phone.delete('a')
+  await phone.sync()
+  await desk.sync()
+  assert.deepEqual(desk.scores(), [])
+  assert.deepEqual(desk.deleted(), ['Aria'])
+})
+
+test('a deleted score that is put back is on the other device again', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  phone.delete('a')
+  await phone.sync()
+  await desk.sync()
+  phone.putBack('a')
+  await phone.sync()
+  await desk.sync()
+  assert.deepEqual(phone.scores(), ['Aria @3'])
+  assert.deepEqual(desk.scores(), ['Aria @3'])
+  assert.deepEqual(desk.deleted(), [])
+})
+
+test('an edit outlives a deletion made on another device meanwhile, whichever syncs first', async () => {
+  // The edit is revision 2 where it reaches the place first, and 3 where it
+  // is written over the deletion.
+  for (const [order, kept] of [
+    [['phone', 'desk'], 'Aria, edited @3'],
+    [['desk', 'phone'], 'Aria, edited @2'],
+  ] as const) {
+    const devices = await twoDevices()
+    const { phone, desk } = devices
+    phone.save(score('a', 'Aria'))
+    await phone.sync()
+    await desk.sync()
+    phone.delete('a')
+    desk.save(score('a', 'Aria, edited'))
+    for (const name of [...order, ...order]) await devices[name].sync()
+    assert.deepEqual(phone.scores(), [kept])
+    assert.deepEqual(desk.scores(), [kept])
+  }
+})
+
+test('a score that is open is left as it is, and the place’s change waits until it is closed', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  await desk.sync()
+  phone.save(score('a', 'Aria in G'))
+  phone.save(score('b', 'Bourrée in E'))
+  await phone.sync()
+
+  desk.open.add('a')
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 2, waiting: 1 })
+  assert.deepEqual(desk.scores(), ['Aria @1', 'Bourrée in E @2'])
+  desk.open.delete('a')
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 4 })
+  assert.deepEqual(desk.scores(), ['Aria in G @2', 'Bourrée in E @2'])
+})
+
+test('a place with no room for a score leaves the library as it is and says why', async (t) => {
+  const small = await startOnNode({ PLACE_SCORE_BYTES: '100' })
+  t.after(() => small.stop())
+  const identity = await identityOf(newSecret())
+  const phone = device(identity, placeOf(small.address, identity))
+  phone.save(score('a', 'Aria'))
+  assert.deepEqual(await phone.sync(), {
+    ...QUIET,
+    since: 0,
+    refused: 'tooLarge',
+  })
+  assert.deepEqual(phone.scores(), ['Aria @undefined'])
+})
+
+// A place that keeps to the protocol but for what `other` puts in its place.
+function otherwise(
+  identity: Identity,
+  other: (honest: Place) => Partial<Place>,
+): Place {
+  const honest = placeOf(running.address, identity)
+  return { ...honest, ...other(honest) }
+}
+
+// A place where each of `then` happens while a write is on its way, in
+// order: the place has taken the write, and the device has not had the
+// answer.
+function whileSending(identity: Identity, then: (() => void)[]): Place {
+  return otherwise(identity, ({ write }) => ({
+    async write(...sent) {
+      await write(...sent)
+      then.shift()?.()
+    },
+  }))
+}
+
+test('a score deleted while it is being sent is deleted at the place too, and a deleted one put back while its deletion is being sent is there again', async () => {
+  const identity = await identityOf(newSecret())
+  const phone = device(
+    identity,
+    whileSending(identity, [() => phone.delete('a'), () => phone.putBack('a')]),
+  )
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  // Put back, it is not said to be kept while the place has its deletion.
+  assert.deepEqual(phone.scores(), ['Aria @2*'])
+  assert.equal(await held(identity, 'a'), 'deleted @2')
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Aria @3'])
+  assert.equal(await held(identity, 'a'), 'Aria @3')
+
+  const tablet = device(
+    identity,
+    whileSending(identity, [() => tablet.delete('b')]),
+  )
+  tablet.save(score('b', 'Bourrée'))
+  await tablet.sync()
+  assert.deepEqual(tablet.deleted(), ['Bourrée'])
+  assert.equal(await held(identity, 'b'), 'deleted @2')
+})
+
+test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {
+  const identity = await identityOf(newSecret())
+  let isLosing = false
+  const phone = device(
+    identity,
+    otherwise(identity, ({ write }) => ({
+      async write(...sent) {
+        await write(...sent)
+        if (isLosing) throw new PlaceError('The place was not reached')
+      },
+    })),
+  )
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+
+  isLosing = true
+  phone.save(score('a', 'Aria in G'))
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(phone.scores(), ['Aria in G @1*', 'Bourrée @1'])
+  phone.save(score('b', 'Bourrée in E'))
+  await assert.rejects(phone.sync(), PlaceError)
+  assert.deepEqual(phone.scores(), ['Aria in G @2', 'Bourrée in E @1*'])
+
+  isLosing = false
+  phone.save(score('b', 'Bourrée in A'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 4 })
+  assert.deepEqual(phone.scores(), ['Aria in G @2', 'Bourrée in A @3'])
+  assert.equal(await held(identity, 'a'), 'Aria in G @2')
+  assert.equal(await held(identity, 'b'), 'Bourrée in A @3')
+})
+
+// A place for one test, with nothing in it.
+async function anotherPlace(t: TestContext): Promise<string> {
+  const place = await startOnNode()
+  t.after(() => place.stop())
+  return place.address
+}
+
+// A place that is whichever `address` gives when it is asked.
+function placeAt(identity: Identity, address: () => string): Place {
+  const now = () => placeOf(address(), identity)
+  return {
+    changes: (since) => now().changes(since),
+    read: (id) => now().read(id),
+    write: (...sent) => now().write(...sent),
+  }
+}
+
+test('a second copy is made at a second place too, where the revisions begin again', async (t) => {
+  const identity = await identityOf(newSecret())
+  let address = running.address
+  const desk = device(
+    identity,
+    placeAt(identity, () => address),
+  )
+  const phone = device(identity)
+  phone.save(score('a', 'Aria, on the phone'))
+  await phone.sync()
+  desk.save(score('a', 'Aria, at the desk'))
+  await desk.sync()
+
+  await desk.leave()
+  address = await anotherPlace(t)
+  const tablet = device(identity, placeOf(address, identity))
+  tablet.save(score('a', 'Aria, on the tablet'))
+  await tablet.sync()
+  desk.save(score('a', 'Aria, at home'))
+  await desk.sync()
+  assert.deepEqual(desk.scores(), [
+    'Aria, at home @2',
+    'Aria, on the phone (from another device) @1',
+    'Aria, on the tablet (from another device) @1',
+  ])
+})
+
+test('a place that has lost what it had is given every score again, and none is said to be kept that it does not have', async (t) => {
+  const identity = await identityOf(newSecret())
+  let address = running.address
+  const phone = device(
+    identity,
+    placeAt(identity, () => address),
+  )
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  phone.save(score('a', 'Aria in G'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 2 })
+
+  address = await anotherPlace(t)
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+  assert.deepEqual(phone.scores(), ['Aria in G @1', 'Bourrée @1'])
+  const there = placeOf(address, identity)
+  assert.equal(await held(identity, 'a', there), 'Aria in G @1')
+  assert.equal(await held(identity, 'b', there), 'Bourrée @1')
+})
+
+test('a place that hands out another score, another key’s score, an earlier revision, a deletion nobody made, or nothing is found out for that score alone: none of it is taken, and the other scores are synced', async () => {
+  const identity = await identityOf(newSecret())
+  const phone = device(identity)
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  const honest = placeOf(running.address, identity)
+  const first = await honest.read('a')
+  assert.ok(first)
+  phone.save(score('a', 'Aria in G'))
+  phone.save(score('c', 'Courante'))
+  await phone.sync()
+  const stranger = await identityOf(newSecret())
+  const theirs = device(stranger)
+  theirs.save(score('a', 'A stranger’s'))
+  await theirs.sync()
+  const strangers = await placeOf(running.address, stranger).read('a')
+  assert.ok(strangers)
+
+  const lies: ((honest: Place) => Partial<Place>)[] = [
+    // Another score's bytes under this one's name.
+    ({ read }) => ({ read: (id) => read(id === 'a' ? 'b' : id) }),
+    // What another key sealed, at the same revision.
+    ({ read }) => ({
+      read: async (id) => (id === 'a' ? { ...strangers, rev: 2 } : read(id)),
+    }),
+    // What the score held a revision ago, as its latest.
+    ({ read }) => ({
+      read: async (id) => (id === 'a' ? { ...first, rev: 2 } : read(id)),
+    }),
+    // A deletion, made of a score's bytes.
+    ({ read }) => ({
+      read: async (id) =>
+        id === 'a' ? { ...first, rev: 2, isDeleted: true } : read(id),
+    }),
+    // A score that the place says it never had.
+    ({ read }) => ({
+      read: async (id) => (id === 'a' ? undefined : read(id)),
+    }),
+  ]
+  for (const lie of lies) {
+    const desk = device(identity, otherwise(identity, lie))
+    const synced = await desk.sync()
+    assert.deepEqual(synced.wrong, ['a'])
+    assert.deepEqual(desk.scores(), ['Bourrée @1', 'Courante @1'])
+    assert.deepEqual(desk.deleted(), [])
+  }
+})
+
+test('a place that goes back to an earlier revision of a score is found out: the score stays as it is here, and an edit made after it is still to be sent', async () => {
+  const identity = await identityOf(newSecret())
+  let isLying = false
+  const earlier = { id: 'a', rev: 1, seq: 9, deleted: false }
+  const phone = device(
+    identity,
+    otherwise(identity, ({ changes }) => ({
+      changes: async (since) =>
+        isLying ? { changes: [earlier], seq: 9 } : changes(since),
+    })),
+  )
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  phone.save(score('a', 'Aria in G'))
+  await phone.sync()
+  assert.equal(await held(identity, 'a'), 'Aria in G @2')
+
+  isLying = true
+  assert.deepEqual((await phone.sync()).wrong, ['a'])
+  assert.deepEqual(phone.scores(), ['Aria in G @2'])
+  phone.save(score('a', 'Aria in A'))
+  assert.deepEqual((await phone.sync()).wrong, ['a'])
+  assert.deepEqual(phone.scores(), ['Aria in A @2*'])
+})
+
+test('a place whose list of changes does not go on is asked no further, and nothing is changed', async () => {
+  const identity = await identityOf(newSecret())
+  let asked = 0
+  const same = Array.from({ length: 500 }, (_, index) => ({
+    id: `score ${index}`,
+    rev: 1,
+    seq: index + 1,
+    deleted: false,
+  }))
+  const phone = device(
+    identity,
+    otherwise(identity, () => ({
+      async changes() {
+        asked += 1
+        return { changes: same, seq: 500 }
+      },
+    })),
+  )
+  phone.save(score('a', 'Aria'))
+  await assert.rejects(phone.sync(), PlaceLies)
+  assert.equal(asked, 2)
+  assert.deepEqual(phone.scores(), ['Aria @undefined'])
+})

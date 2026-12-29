@@ -41,9 +41,10 @@ export function useUnsaved(): boolean {
 // Starts saving the open score as it changes, and at once when the page
 // is hidden. It is saved as it is shown, with the words of an open text on
 // it, so that a page that goes away before they are kept loses none. A save that fails is tried again with the next change.
-// Returns the function that stops it, after one last save. When the browser
-// refuses that too, the score is handed over as a file.
-export function autosave(): () => void {
+// Returns the function that stops it, after one last save, and resolves
+// once that save has settled. When the browser refuses that too, the score
+// is handed over as a file.
+export function autosave(): () => Promise<void> {
   let saved: Score = getEditor().score
   let timer: number | undefined
   // Once the score is left, how its last save went says nothing of the next.
@@ -86,13 +87,15 @@ export function autosave(): () => void {
     const score = shownScore(getEditor())
     // A phone saves a file only within the press that asked for it, so one
     // known to be needed is not left until the last save has failed.
+    let last: Promise<void>
     if (unsaved && score !== saved) {
       saveCopy(score)
-      save()
+      last = store().catch(() => undefined)
     } else {
-      void store().catch(() => saveCopy(score))
+      last = store().catch(() => saveCopy(score))
     }
     saveOpenScore = undefined
     setUnsaved(false)
+    return last
   }
 }

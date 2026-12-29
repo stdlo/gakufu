@@ -8,11 +8,13 @@
 // revision it replaces, so of two devices writing at once one is refused.
 
 import {
+  conditionOf,
   MOST_CHANGES,
   PROTOCOL,
   signerOf,
   type Changes,
   type Description,
+  type Reason,
   type Refused,
 } from '@gakufu/place/protocol'
 import type { Database, Value } from './database.ts'
@@ -25,6 +27,12 @@ const KEPT_VERSIONS = 10
 const MOST_PASSKEYS = 20
 const MOST_WRAPPED_BYTES = 128
 const LONGEST_ID = 128
+// The most bytes of the sealed word that a score was deleted, which is
+// about 30. That word is kept for good, so it is held to its size.
+const MOST_DELETED_BYTES = 128
+// How many scores a key may have, the deleted ones counted, for each score
+// it may have that is not: a deleted score's entry is kept for good too.
+const ENTRIES_A_SCORE = 2
 
 // Any page may ask: nothing here is allowed by a cookie, only by a
 // signature, which a page of another site cannot make.
@@ -41,12 +49,26 @@ const HEADERS = {
 // An answer of no, with why.
 class Refusal extends Error {
   readonly status: number
-  readonly rev: number | undefined
-  constructor(status: number, why: string, rev?: number) {
+  readonly more: Pick<Refused, 'reason' | 'rev'>
+  constructor(
+    status: number,
+    why: string,
+    more: Pick<Refused, 'reason' | 'rev'> = {},
+  ) {
     super(why)
     this.status = status
-    this.rev = rev
+    this.more = more
   }
+}
+
+// The answer that refuses a request, which a page of any site can read.
+export function refused(
+  status: number,
+  why: string,
+  more: Pick<Refused, 'reason' | 'rev'> = {},
+): Response {
+  const body: Refused = { error: why, protocol: PROTOCOL, ...more }
+  return json(body, status)
 }
 
 function json(body: unknown, status = 200): Response {
@@ -80,6 +102,15 @@ function bytesOf(blob: unknown): Uint8Array<ArrayBuffer> {
   throw new Error('A stored body is not bytes')
 }
 
+// The name in an address, as it was before it was written there.
+function nameOf(written: string): string {
+  try {
+    return decodeURIComponent(written)
+  } catch {
+    throw new Refusal(400, 'Not a name')
+  }
+}
+
 // The revision a write's condition names: `"3"` is 3.
 function revOf(header: string | null): number {
   const rev = Number(header?.replaceAll('"', ''))
@@ -101,25 +132,41 @@ export function createPlace(
     return Number(row?.count ?? 0)
   }
 
-  // The key that signed a request, which is who asks.
+  // The key that signed a request, which is who asks. The request is
+  // checked as it arrived, and as made to this place's own address.
   async function signer(
     request: Request,
     url: URL,
     body: Uint8Array<ArrayBuffer>,
   ): Promise<string> {
-    const key = await signerOf(
+    const signed = await signerOf(
       request.headers.get('Authorization'),
-      request.method,
-      url.pathname + url.search,
-      body,
+      {
+        address: settings.address ?? url.origin,
+        method: request.method,
+        path: url.pathname + url.search,
+        condition: conditionOf(request.headers),
+        body,
+      },
       now(),
     )
-    if (!key) throw new Refusal(401, 'Not signed, or not signed just now')
+    if ('refused' in signed) {
+      const reasons: Record<typeof signed.refused, Reason | undefined> = {
+        clock: 'clock',
+        unsigned: undefined,
+      }
+      throw new Refusal(401, 'Not signed for this request, here and now', {
+        reason: reasons[signed.refused],
+      })
+    }
+    const { key } = signed
     const blocked = await count(
       'SELECT blocked AS count FROM owners WHERE key = ?',
       key,
     )
-    if (blocked) throw new Refusal(403, 'This key is blocked here')
+    if (blocked) {
+      throw new Refusal(403, 'This key is blocked here', { reason: 'blocked' })
+    }
     return key
   }
 
@@ -132,7 +179,9 @@ export function createPlace(
     if (isKnown) return
     const keys = await count('SELECT COUNT(*) AS count FROM owners')
     if (keys >= settings.mostKeys) {
-      throw new Refusal(403, 'This place takes no more keys')
+      throw new Refusal(403, 'This place takes no more keys', {
+        reason: 'noNewKeys',
+      })
     }
     await database.run(
       'INSERT OR IGNORE INTO owners (key, first_seen) VALUES (?, ?)',
@@ -159,7 +208,10 @@ export function createPlace(
         seq: Number(row.seq),
         deleted: row.deleted === 1,
       })),
-      seq: Number(rows.at(-1)?.seq ?? since),
+      seq: await count(
+        'SELECT COALESCE(MAX(seq), 0) AS count FROM library WHERE owner = ?',
+        key,
+      ),
     }
     return json(listed)
   }
@@ -194,6 +246,9 @@ export function createPlace(
     const isDelete = request.method === 'DELETE'
     const isNew = request.headers.get('If-None-Match') === '*'
     if (isNew && isDelete) throw new Refusal(400, 'Nothing to delete')
+    if (isDelete && body.length > MOST_DELETED_BYTES) {
+      throw new Refusal(413, 'Too large for the word that a score is deleted')
+    }
     const base = isNew ? 0 : revOf(request.headers.get('If-Match'))
     await admit(key)
     if (!isDelete) {
@@ -218,7 +273,14 @@ export function createPlace(
          WHERE owner = ? AND deleted = 0`,
         key,
       )
-      if (scores >= limits.scores) {
+      const entries = await count(
+        'SELECT COUNT(*) AS count FROM library WHERE owner = ?',
+        key,
+      )
+      if (
+        scores >= limits.scores ||
+        entries >= limits.scores * ENTRIES_A_SCORE
+      ) {
         throw new Refusal(507, 'This key has no room for another score here')
       }
       changed = await database.run(
@@ -260,7 +322,9 @@ export function createPlace(
         key,
         id,
       )
-      throw new Refusal(412, 'The score is at another revision', current)
+      throw new Refusal(412, 'The score is at another revision', {
+        rev: current,
+      })
     }
     // Nothing is kept of a deleted score but the word that it was, so that
     // deleting makes room.
@@ -332,12 +396,13 @@ export function createPlace(
     const { method } = request
     const [, version, kind, rest, ...more] = url.pathname.split('/')
     if (version !== 'v1' || more.length > 0) throw new Refusal(404, 'No such')
-    const name = decodeURIComponent(rest ?? '')
+    const name = nameOf(rest ?? '')
     if (name.length > LONGEST_ID) throw new Refusal(400, 'Too long a name')
 
     if (kind === 'place' && !name && method === 'GET') {
       const description: Description = {
         protocol: PROTOCOL,
+        address: settings.address ?? url.origin,
         name: settings.name,
         publishing: 'off',
         limits,
@@ -372,12 +437,13 @@ export function createPlace(
     try {
       return await answer(request)
     } catch (error) {
-      if (!(error instanceof Refusal)) throw error
-      const refused: Refused = {
-        error: error.message,
-        ...(error.rev !== undefined && { rev: error.rev }),
+      if (error instanceof Refusal) {
+        return refused(error.status, error.message, error.more)
       }
-      return json(refused, error.status)
+      // The reason goes to the place's own log, and the page that asked is
+      // still given an answer it can read.
+      console.error(error instanceof Error ? error.message : String(error))
+      return refused(500, 'The place failed')
     }
   }
 }
