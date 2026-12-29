@@ -11,19 +11,21 @@ import {
   type Clef,
   type Event,
   type Hairpin,
-  type OctaveLine,
-  type OctaveLineKind,
   type Staff,
   type StaffMeasure,
-  type StaffTime,
   type TimeSignature,
 } from '../model.ts'
-import { isEarlier } from '../octaveLines.ts'
-import { octaveLineOverNotes, octaveLinesApart } from '../settleOctaveLines.ts'
 import { durationTicks } from '../ticks.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
-import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
+import { octaveLinesOf } from './assembleOctaveLines.ts'
+import {
+  inOrder,
+  type Marking,
+  type RawEvent,
+  type RawMeasure,
+  type RawPart,
+} from './rawPart.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'
 
@@ -276,71 +278,6 @@ function attachHairpins(
   }
   // One with no stop has no length to give it.
   for (const { measure } of open.values()) dropped(measure, 'miss an end')
-}
-
-// The octave lines of each staff, each from the time the file starts it at
-// the first note after the file starts it up to the end of the last note
-// before the file stops it, which is how the model holds one. A stop
-// ends the line of its number, on its own staff where two staves have one
-// open under the same number, as files that number every line 1 do. One the
-// file never stops has no length, and one that starts while its staff has
-// another has no place.
-function octaveLinesOf(
-  part: RawPart,
-  staves: Staff[],
-  reporter: Reporter,
-): OctaveLine[][] {
-  const lines: OctaveLine[][] = staves.map(() => [])
-  const open: {
-    kind: OctaveLineKind
-    from: StaffTime
-    staff: number
-    number: string
-  }[] = []
-  const dropped = (measure: number, why: string) => {
-    reporter.dropped(`Octave lines that ${why}`, measure)
-  }
-  for (const mark of inOrder(part, 'octaveLines')) {
-    const time = { measure: mark.measure, tick: Math.round(mark.tick) }
-    const { staff, number } = mark
-    if (mark.type === 'start') {
-      if (open.some((line) => line.staff === staff)) {
-        dropped(time.measure, 'overlap another')
-      } else {
-        open.push({ kind: mark.kind, from: time, staff, number })
-      }
-      continue
-    }
-    const numbered = open.filter((line) => line.number === number)
-    const stopped = numbered.find((line) => line.staff === staff) ?? numbered[0]
-    const held = stopped && staves[stopped.staff]
-    if (!stopped || !held) continue
-    open.splice(open.indexOf(stopped), 1)
-    const { kind, from } = stopped
-    if (!isEarlier(from, time)) {
-      dropped(time.measure, 'end before they start')
-      continue
-    }
-    const line = octaveLineOverNotes(held, { kind, from, to: time })
-    if (line) lines[stopped.staff]?.push(line)
-    else dropped(from.measure, 'have no note under them')
-  }
-  for (const { from } of open) dropped(from.measure, 'miss an end')
-  return lines.map(octaveLinesApart)
-}
-
-// The marks of one kind in the order of their time, and one that stops before
-// one that starts where it does: a file writes its voices one after another.
-function inOrder<Kind extends 'hairpins' | 'pedals' | 'octaveLines'>(
-  part: RawPart,
-  kind: Kind,
-): (RawMeasure[Kind][number] & { measure: number })[] {
-  const isStart = ({ type }: { type: string }) => Number(type === 'start')
-  return part.measures.flatMap((raw, measure) =>
-    raw[kind]
-      .map((mark) => ({ ...mark, measure }))
-      .toSorted((a, b) => a.tick - b.tick || isStart(a) - isStart(b)),
-  )
 }
 
 // A pedal from one place of the file to another, or to the end when it has no

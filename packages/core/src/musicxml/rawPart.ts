@@ -166,3 +166,17 @@ export function staffIndex(
   const index = reader.staffNumbers.indexOf(number ?? 1)
   return index >= 0 ? index : undefined
 }
+
+// The marks of one kind in the order of their time, and one that stops before
+// one that starts where it does: a file writes its voices one after another.
+export function inOrder<Kind extends 'hairpins' | 'pedals' | 'octaveLines'>(
+  part: RawPart,
+  kind: Kind,
+): (RawMeasure[Kind][number] & { measure: number })[] {
+  const isStart = ({ type }: { type: string }) => Number(type === 'start')
+  return part.measures.flatMap((raw, measure) =>
+    raw[kind]
+      .map((mark) => ({ ...mark, measure }))
+      .toSorted((a, b) => a.tick - b.tick || isStart(a) - isStart(b)),
+  )
+}
