@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { glob, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { COMMANDS } from '../src/commands.ts'
+import { shownWords, type Shown } from './shownWords.ts'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -21,4 +23,51 @@ test('every apostrophe the app shows is a curly one', async () => {
     }
   }
   assert.deepEqual(straight, [])
+})
+
+// The most letters each kind of words has.
+const LONGEST = { label: 28, notice: 64, explanation: 120 }
+
+// Where the app explains: Help, and the numbered steps of how to do
+// something outside the app.
+const EXPLAINS = /\/(Help\.tsx|helpTopics\.ts|BringTab\.tsx)$/
+
+function longerThan(shown: Shown[], most: (file: string) => number): string[] {
+  return shown
+    .filter(({ file, text }) => text.length > most(file))
+    .map(({ file, text }) => `${file}: ${text}`)
+}
+
+test('a command’s title, its button’s name, and its key hint are no longer than a label', () => {
+  const long = COMMANDS.flatMap(({ title, oneOf, name = '', hint = '' }) => {
+    // An answer of a choice is said as the choice and the answer.
+    const said = oneOf ? [oneOf, title.slice(title.indexOf(': ') + 2)] : [title]
+    return [...said, name, hint].filter((words) => words.length > LONGEST.label)
+  })
+  assert.deepEqual(long, [])
+})
+
+test('what a command asks for is no longer than a notice', () => {
+  const long = COMMANDS.flatMap(({ ask = '', unanswered = '' }) =>
+    [ask, unanswered].filter((words) => words.length > LONGEST.notice),
+  )
+  assert.deepEqual(long, [])
+})
+
+test('no label, tooltip, or accessible name is longer than a label', async () => {
+  const { labels } = await shownWords()
+  assert.deepEqual(
+    longerThan(labels, () => LONGEST.label),
+    [],
+  )
+})
+
+test('no sentence is longer than a notice, or where the app explains than an explanation', async () => {
+  const { sentences } = await shownWords()
+  assert.deepEqual(
+    longerThan(sentences, (file) =>
+      EXPLAINS.test(file) ? LONGEST.explanation : LONGEST.notice,
+    ),
+    [],
+  )
 })

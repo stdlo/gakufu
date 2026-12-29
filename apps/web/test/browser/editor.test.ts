@@ -202,7 +202,7 @@ test('an imported file opens with a report of what the import left out', async (
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByText('3 things left out or changed on import.').click()
+  await report.getByText('3 things left out or changed.').click()
   assert.deepEqual(await report.locator('h2, li').allTextContents(), [
     'Left out',
     'Credits other than the composer',
@@ -249,7 +249,7 @@ test('the import report names every measure whose voices it tidied', async () =>
   })
   await page.locator('.systems svg').first().waitFor()
   const report = page.getByLabel('Import report')
-  await report.getByText('left out or changed on import.').click()
+  await report.getByText('left out or changed.').click()
   await report.getByRole('heading', { name: 'Tidied' }).waitFor()
   await report
     .getByText('Voices that take turns, now one voice, in measures 1 to 3')

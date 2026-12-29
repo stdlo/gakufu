@@ -80,7 +80,7 @@ export function sheetIn(data: string | undefined, path: string): SheetOnPage {
   const tab = at(page, 'tab')
   if (isKeptBack(tab)) {
     throw new NoSheetError(
-      'For those who pay or sign in, so nothing is taken. Open a free tab.',
+      'For those who pay or sign in: nothing taken. Open a free tab.',
     )
   }
   // The site may show another tab without loading the page anew, and the data

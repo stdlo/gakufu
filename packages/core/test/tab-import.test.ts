@@ -616,7 +616,7 @@ describe('text that is no tab is refused in words', () => {
     assert.match(refusal(rows('0-'.repeat(1500))), /^A line of the tab is too/)
     assert.match(
       refusal(`${rows('0---')}\n\n`.repeat(1001)),
-      /^The tab is too long: it has 1001 rows/,
+      /^The tab is too long: 1001 rows/,
     )
     const crowded = STRINGS.map(
       (name) => `${name}|${'0-'.repeat(70)}|0---|`,

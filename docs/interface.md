@@ -96,9 +96,9 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
 - A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.
 - Nothing is said twice on one screen, and nothing says what the control beside it shows.
-- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most. What a panel leaves to Help is reached by the “?” beside the panel's heading, which opens Help at that entry. The README has the full account.
+- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most, as is a numbered step of how to do something outside the app. What a panel leaves to Help is reached by the “?” beside the panel's heading, which opens Help at that entry. The README has the full account.
 - The voice is a maker's, as on a record sleeve or a piece of hardware: nouns and verbs, no “which”, “whatever”, or “where it is”, and no sentence built to cover every case.
-- A test reads every command's title, every label and name, and every notice for these lengths. One that needs more is named in the test with its reason.
+- A test reads every command's title, every label and name, and every sentence in the source for these lengths, a value in one counting as one letter.
 
 ## Messages
 

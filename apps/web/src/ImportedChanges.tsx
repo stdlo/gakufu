@@ -1,4 +1,5 @@
 import type { ImportReport } from '@gakufu/core'
+import { HelpAt } from './HelpAt.tsx'
 import { measureList } from './measures.ts'
 import { keyName } from './keyNames.ts'
 
@@ -40,15 +41,14 @@ export function ImportedChanges(props: {
       <div>
         {guesses.map(({ what }) => (
           <p key={what}>
-            {what}. What was added is tinted, and “Next problem”,{' '}
-            {keyName('F8')}, goes from one to the next.
+            {what}. Tinted: {keyName('F8')} goes to the next.
           </p>
         ))}
         {items.length > 0 && (
           <details>
             <summary>
               {items.length === 1 ? '1 thing' : `${items.length} things`} left
-              out or changed on import.
+              out or changed.
             </summary>
             {OUTCOMES.map(({ outcome, heading }) => {
               const these = items.filter((item) => item.outcome === outcome)
@@ -70,6 +70,7 @@ export function ImportedChanges(props: {
           </details>
         )}
       </div>
+      <HelpAt topic="checking" />
       <button onClick={props.onClose}>Close</button>
     </aside>
   )

@@ -210,7 +210,7 @@ export function findSystems(text: string): TabText {
   }
   if (systems.length > MOST.systems) {
     throw new TabError(
-      `The tab is too long: it has ${systems.length} rows of strings, and ` +
+      `The tab is too long: ${systems.length} rows of strings, and ` +
         `${MOST.systems} is the most.`,
     )
   }
@@ -219,7 +219,7 @@ export function findSystems(text: string): TabText {
     .reduce((most, { body }) => Math.max(most, body.length), 0)
   if (columns > MOST.columns) {
     throw new TabError(
-      `A line of the tab is too long: it has ${columns} characters, and ` +
+      `A line of the tab is too long: ${columns} characters, and ` +
         `${MOST.columns} is the most.`,
     )
   }

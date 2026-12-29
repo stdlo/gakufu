@@ -50,23 +50,14 @@ const FIRST: [string, string[]][] = [
   ['Take back a mistake', ['undo']],
   ['Put back what was taken back', ['redo']],
   [SELECT_SEVERAL, []],
-  [
-    'Change the length of many notes at once: select them, then choose a length',
-    LENGTH_IDS,
-  ],
-  [
-    'Make many notes last through the rests after them: select them, then',
-    ['holdThrough'],
-  ],
+  ['Change many lengths at once: select, then a length', LENGTH_IDS],
+  ['Hold notes through their rests: select them, then', ['holdThrough']],
   ['Select whole measures', ['measures']],
-  [
-    'Copy notes to another place: select them, copy, select the place, paste',
-    ['copy', 'paste'],
-  ],
+  ['Copy notes: select, copy, select the place, paste', ['copy', 'paste']],
   ['Add a measure', ['addMeasure']],
   ['Type a key, a time, or a tempo, as “key G”', ['line']],
   [
-    'Change the clef at a note: select the note, then choose “Clef from here”',
+    'Change the clef at a note: select it, then “Clef from here”',
     idsOf('clef-'),
   ],
   ['Write a passage an octave away, under an 8va line', ['octave-line-8va']],
@@ -77,7 +68,7 @@ const FIRST: [string, string[]][] = [
 
 // What is begun in the library, each with the button there that opens it.
 const IN_LIBRARY: [string, string][] = [
-  ['Bring a tab straight from its page on Ultimate Guitar', 'Paste a tab'],
+  ['Bring a tab from its page on Ultimate Guitar', 'Paste a tab'],
   ['Read the music of a PDF, or of photos of its pages', 'Import PDF'],
 ]
 
@@ -171,7 +162,7 @@ function WaysToSelect() {
         <kbd>{letters}</kbd>
       </span>
       <span className="where">
-        Touch: “{select.name}”, {PLACE_WORD.under}, then tap the last one
+        Touch: “{select.title}”, {PLACE_WORD.under}, then tap the last one
       </span>
     </small>
   )
@@ -210,7 +201,7 @@ export function Help(props: { run?: Run }) {
       <input
         type="search"
         aria-label="Search Help"
-        placeholder="Search: a note, a rest, a key…"
+        placeholder="A note, a rest, a key…"
         autoComplete="off"
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -270,19 +261,20 @@ export function Help(props: { run?: Run }) {
             })}
             <li>
               <span>
-                Esc goes back a step and keeps what was written: from one note
-                of a chord to the chord, or else out of selecting, or else from
-                a mode to Normal, where it stops. A key or a button that does
-                nothing where you are says where it works, and offers the way
-                there.
+                Esc goes back a step: from one note to its chord, out of
+                selecting, then to Normal.
               </span>
             </li>
             <li>
+              <span>A key that does nothing here says where it works.</span>
+            </li>
+            <li>
+              <span>Shift with a letter always changes the music.</span>
+            </li>
+            <li>
               <span>
-                Shift with a letter always changes the music. A plain letter
-                moves, switches a mode, or is one of S for a slur, T for a tie,
-                and U for undo, and in its mode does the mode’s own work, as A
-                to G write notes in Notes.
+                A plain letter moves or switches a mode. S slurs, T ties, and U
+                undoes.
               </span>
             </li>
           </ul>
@@ -301,14 +293,18 @@ export function Help(props: { run?: Run }) {
             <details key={kind}>
               <summary>{KIND_WORD[kind]}</summary>
               {kind === 'moving' && (
-                <p>
-                  While several notes are selected the status line says Select,
-                  and a change is made to all of them and leaves them selected,
-                  so that another can follow. A selection made with Shift or a
-                  drag ends at the next plain move, and one held on with “
-                  {commandById('select').name}” grows until Esc. A double click,
-                  or two taps, selects a note’s measure.
-                </p>
+                <>
+                  <p>
+                    With several notes selected the status line says Select, and
+                    a change is made to all of them.
+                  </p>
+                  <p>
+                    A selection made with Shift or a drag ends at the next plain
+                    move. One held with “{commandById('select').title}” grows
+                    until Esc.
+                  </p>
+                  <p>A double click, or two taps, selects a note’s measure.</p>
+                </>
               )}
               {kind === 'files' && (
                 <p>

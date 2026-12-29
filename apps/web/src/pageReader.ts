@@ -21,7 +21,7 @@ const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
 
 const STOPPED =
-  'The reader stopped. It needs 2 GB: close tabs, or use the script.'
+  'The reader stopped. It needs 2 GB: close tabs or use the script.'
 
 // What went wrong, in words for whoever pressed Read.
 export class ReadFailed extends Error {}

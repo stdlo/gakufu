@@ -51,7 +51,7 @@ function emptyText({ chord, pitches }: Reading): string {
   if (chord) return `No shape for ${chord.name} fits a hand in this tuning.`
   return pitches.length === 1
     ? 'This note is off the end of the neck.'
-    : 'No chord name fits these notes, so there is no shape to show.'
+    : 'No chord name fits these notes.'
 }
 
 // "finger 1 on strings 6 2 1", for each finger a voicing uses, and which

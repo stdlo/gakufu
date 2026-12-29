@@ -106,8 +106,7 @@ test('a page with no sheet says so', () => {
 
 test('a tab the site keeps for those who pay or sign in is left alone, even with a text beside it', () => {
   const view = { wiki_tab: { content: 'G' } }
-  const kept =
-    'For those who pay or sign in, so nothing is taken. Open a free tab.'
+  const kept = 'For those who pay or sign in: nothing taken. Open a free tab.'
   assert.equal(refusalOf(pageWith({ type: 'Official' }, view)), kept)
   assert.equal(refusalOf(pageWith({ type: 'Pro' }, view)), kept)
   assert.equal(refusalOf(pageWith({ tab_access_type: 'private' }, view)), kept)

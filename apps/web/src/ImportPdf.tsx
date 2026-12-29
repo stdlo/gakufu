@@ -65,7 +65,7 @@ function ScriptImport(props: { onChooseFiles: () => void }) {
           .
         </li>
         <li>
-          Run it on your PDF. With both in Downloads, and a PDF named song.pdf:
+          Run it on song.pdf, with both in Downloads:
           <dl>
             <dt>Windows, in PowerShell</dt>
             <dd>
@@ -80,7 +80,7 @@ function ScriptImport(props: { onChooseFiles: () => void }) {
               <code>sh convert.sh song.pdf</code>
             </dd>
           </dl>
-          100 to 165 MB, once, for Audiveris.
+          <p className="detail">100 to 165 MB, once, for Audiveris.</p>
         </li>
         <li>
           It leaves song.mxl and song.omr.{' '}
