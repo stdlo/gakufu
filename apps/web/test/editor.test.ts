@@ -280,6 +280,22 @@ test('a stacked letter goes above the chord, and the same letter is its octave',
   ])
 })
 
+test('Stack is named as a part of Notes on the status line, and leaving Notes ends it', () => {
+  const stacking = keyed(blank(), 'n', 'o')
+  assert.deepEqual(statusOf(stacking, 'keys'), {
+    word: 'Notes',
+    isSelecting: false,
+    part: 'Stack',
+    detail: 'notes go into one chord',
+  })
+  assert.equal(statusOf(keyed(stacking, 'o'), 'keys').part, undefined)
+  const back = keyed(stacking, 'Escape', 'n')
+  assert.deepEqual(back.mode, { name: 'notes', stacking: false })
+  // One note of the chord being stacked is named beside it.
+  const picked = keyed(stacking, 'c', 'e', ',')
+  assert.equal(statusOf(picked, 'keys').part, 'Stack · One note')
+})
+
 test('stacking turned on after a note stacks onto it, whether it was just written or gone back to', () => {
   const chord = ['C5+E5+G5:quarter', 'r:quarter', 'r:half']
   const one = type(toggleNotes(blank()), 'C')

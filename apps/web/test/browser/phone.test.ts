@@ -525,6 +525,11 @@ test('a button turned on looks turned on right after the tap', async () => {
   assert.notEqual(await ground(stack), await ground(quarter))
   await stack.tap()
   assert.equal(await ground(stack), await ground(quarter))
+  // Stack is named in the mode's block, as a part of Notes.
+  assert.equal(
+    await page.locator('.status .mode').textContent(),
+    'Notes · Stack',
+  )
   assert.deepEqual(errors, [])
 })
 

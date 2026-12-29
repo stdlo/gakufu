@@ -13,7 +13,7 @@ export type Status = {
   // The mode's word, or Select while selecting.
   word: string
   isSelecting: boolean
-  // What of the mode is on, after its word in the block: One note.
+  // What of the mode is on, after its word in the block: Stack, One note.
   part?: string
   // What of the state can differ while it holds, as a label.
   detail?: string
@@ -55,7 +55,7 @@ function pickedInWords(editor: Editor, by: By): Partial<Status> | undefined {
 // What a mode says of itself beside its word.
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
-  if (isStacking(editor)) return 'stack'
+  if (isStacking(editor)) return 'notes go into one chord'
   if (mode.name === 'lyrics') return `verse ${mode.verse}`
   if (mode.name === 'fingers') return fingersDetail(editor)
   if (mode.name === 'measures') return measuresDetail(editor)
@@ -68,10 +68,13 @@ export function statusOf(editor: Editor, by: By): Status {
     const { count, does, ends } = selecting
     return { word: 'Select', isSelecting: true, detail: count, does, ends }
   }
+  const picked = pickedInWords(editor, by)
+  const parts = [isStacking(editor) ? 'Stack' : undefined, picked?.part]
   return {
     word: MODE_WORD[editor.mode.name],
     isSelecting: false,
     detail: modeDetail(editor),
-    ...pickedInWords(editor, by),
+    ...picked,
+    part: parts.filter(Boolean).join(' · ') || undefined,
   }
 }
