@@ -108,3 +108,12 @@
     --white-height: 46px;
   }
 }
+
+/* On a short phone held upright the score has little room over the keys,
+   which are as high as a finger there and no higher. */
+@media (pointer: coarse) and (max-width: 520px) and (max-height: 600px) {
+  .entry-piano {
+    --black-height: 44px;
+    --white-height: 44px;
+  }
+}

@@ -288,6 +288,39 @@
   }
 }
 
+/* A short phone, as one 320 by 568: between the bars and the piano's keys
+   the score has room for little more than a line of music. The row of modes
+   gives its own, and the modes are first in the list that “More” opens, the
+   mode that is on being said on the status line as ever. `piano.css` has
+   the keys no higher there than a finger needs. */
+@media screen and (max-width: 520px) and (max-height: 600px) {
+  .bar.edit {
+    grid-template-rows: auto;
+    background-position-y: 0;
+    background-size:
+      40px 100%,
+      40px 100%,
+      24px 100%,
+      24px 100%,
+      auto;
+  }
+
+  .bar.edit .group.modes {
+    display: none;
+  }
+
+  .bar.edit > :not(.modes) .tool,
+  .bar.edit .lengths,
+  .bar.edit > .segmented,
+  .bar.edit .more-opener {
+    grid-row: 1;
+  }
+
+  #more .modes {
+    display: flex;
+  }
+}
+
 /* The whole switch leaves no space between the tools here, so it shows the
    half that is not on, whose name for a screen reader says which is. */
 @media screen and (pointer: coarse) and (max-width: 381px) {

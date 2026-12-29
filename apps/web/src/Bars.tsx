@@ -236,6 +236,33 @@ function SpeedSlider(props: {
   )
 }
 
+// A button for each mode of editing, the one that is on pressed.
+function ModeTools(props: { run: Run }) {
+  const { run } = props
+  const mode = useEditor((editor) => editor.mode.name)
+  return (
+    <>
+      <Tool id="normal" run={run} text="Normal" pressed={mode === 'normal'} />
+      <Tool id="notes" run={run} text="Notes" pressed={mode === 'notes'} />
+      <Tool
+        id="fingers"
+        run={run}
+        text="Fingers"
+        pressed={mode === 'fingers'}
+      />
+      <Tool id="lyrics" run={run} text="Lyrics" pressed={mode === 'lyrics'} />
+      <Tool id="chords" run={run} text="Chords" pressed={mode === 'chords'} />
+      {/* In Measures the button is the M key: both staves, or one. */}
+      <Tool
+        id={mode === 'measures' ? 'staves' : 'measures'}
+        run={run}
+        text="Measures"
+        pressed={mode === 'measures'}
+      />
+    </>
+  )
+}
+
 // The bar for changing the score, shown only while editing. Every tool has
 // one place, whatever the mode: first those that work in every mode, then
 // the length of the next note and the marks a note can carry, which some
@@ -246,7 +273,6 @@ export function EditBar(props: {
   lining: boolean
 }) {
   const { run } = props
-  const mode = useEditor((editor) => editor.mode.name)
   // The length shown pressed: the selected note's own, or in Notes mode
   // the one the next note gets.
   const duration = useEditor((editor) => {
@@ -271,23 +297,7 @@ export function EditBar(props: {
         <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
       </div>
       <div className="group modes" role="group" aria-label="Mode">
-        <Tool id="normal" run={run} text="Normal" pressed={mode === 'normal'} />
-        <Tool id="notes" run={run} text="Notes" pressed={mode === 'notes'} />
-        <Tool
-          id="fingers"
-          run={run}
-          text="Fingers"
-          pressed={mode === 'fingers'}
-        />
-        <Tool id="lyrics" run={run} text="Lyrics" pressed={mode === 'lyrics'} />
-        <Tool id="chords" run={run} text="Chords" pressed={mode === 'chords'} />
-        {/* In Measures the button is the M key: both staves, or one. */}
-        <Tool
-          id={mode === 'measures' ? 'staves' : 'measures'}
-          run={run}
-          text="Measures"
-          pressed={mode === 'measures'}
-        />
+        <ModeTools run={run} />
       </div>
       <div className="group always">
         <Tool id="addMeasure" run={run} icon="plus" />
@@ -358,11 +368,16 @@ export function EditBar(props: {
 }
 
 // What stands furthest along a phone's editing bar, as a list that its “More”
-// button opens: what each button there opens, or does.
+// button opens: what each button there opens, or does. On a short phone,
+// whose score has no room to spare for the row of modes, they are first in
+// the list.
 export function MorePanel(props: { run: Run }) {
   const run = closingFirst('more', props.run)
   return (
     <Popover id="more" title="More">
+      <div className="choices modes" role="group" aria-label="Mode">
+        <ModeTools run={run} />
+      </div>
       <div className="choices">
         <Tool id="addMeasure" run={run} text="Add a measure" />
         <MenuOpener place="measure">Measure</MenuOpener>

@@ -74,6 +74,21 @@ async function press(page: Page, ...names: string[]): Promise<void> {
   }
 }
 
+// Goes to a mode of editing: by its button on the editing bar, or on a short
+// phone, whose bar has no row of modes, from the list that “More” opens.
+async function toMode(page: Page, mode: string): Promise<void> {
+  const row = page.locator('.bar.edit .modes')
+  if (!(await row.isVisible())) {
+    // “More” is tapped where it stands, as a finger taps it: the test
+    // browser, asked to bring it into sight first, slides the bar under it.
+    const more = page.getByRole('button', { name: 'More', exact: true })
+    const box = await more.boundingBox()
+    if (!box) throw new Error('The editing bar has no “More”')
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  await press(page, mode)
+}
+
 async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).tap()
   await page.locator('.systems svg').first().waitFor()
@@ -1681,14 +1696,17 @@ for (const [width, height] of [
     async () => {
       const { page, errors } = await openApp(width, height)
       await openSample(page, 'Ode to Joy')
-      await press(page, 'Edit', 'Notes')
+      await press(page, 'Edit')
+      await toMode(page, 'Notes')
       const start = await places(page)
       const undo = '.bar.edit [aria-label="Undo"]'
+      // A short phone has no row of modes.
+      const modes = height > 600 ? ['.bar.edit .modes'] : []
       for (const [box, way] of [
-        ...[undo, '.bar.edit .modes', '.bar.top', '.bar.under', '.status'].map(
+        ...[undo, ...modes, '.bar.top', '.bar.under', '.status'].map(
           (bar) => [bar, UP] as const,
         ),
-        ...['.bar.edit .modes', '.bar.top', '.bar.under', '.heading'].map(
+        ...[...modes, '.bar.top', '.bar.under', '.heading'].map(
           (bar) => [bar, LEFT] as const,
         ),
         ['.entry-piano', UP] as const,
@@ -1768,7 +1786,7 @@ for (const [width, height] of [
     await press(page, 'Edit', 'Fingering')
     const modes = ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures', 'Normal']
     for (const mode of modes) {
-      await press(page, mode)
+      await toMode(page, mode)
       assert.deepEqual(await wrong(), [], mode)
     }
     for (const name of ['Transpose', 'Play in']) {
@@ -2010,7 +2028,8 @@ for (const [width, height] of [
   test(`the note at the cursor is never behind the piano keys on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await press(page, 'Edit', 'Notes')
+    await press(page, 'Edit')
+    await toMode(page, 'Notes')
     for (let count = 0; count < 24; count += 1) {
       await press(page, 'G4')
       const { cursor, room } = await page.evaluate(() => {
@@ -2030,6 +2049,62 @@ for (const [width, height] of [
     assert.deepEqual(errors, [])
   })
 }
+
+// How high the score's room is, and the piano's black and white keys.
+function roomInNotes(page: Page) {
+  return page.evaluate(() => {
+    const heightOf = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().height
+    return {
+      score: heightOf('.sheet'),
+      black: heightOf('.entry-piano .black'),
+      white: heightOf('.entry-piano .white'),
+    }
+  })
+}
+
+test('on a phone 320 by 568 the modes are in “More” and the piano keys a finger high, which leaves the score 223 pixels in Notes', async () => {
+  const { page, errors } = await openApp(320, 568)
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit')
+  assert.equal(await page.locator('.bar.edit .modes').isVisible(), false)
+  await press(page, 'More')
+  const list = page.getByRole('dialog', { name: 'More', exact: true })
+  assert.deepEqual(
+    await list
+      .getByRole('group', { name: 'Mode' })
+      .getByRole('button')
+      .allTextContents(),
+    ['Normal', 'Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures'],
+  )
+  await assertUsable(page, 'More, with the modes')
+  await press(page, 'Notes')
+  assert.equal(await list.isVisible(), false)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  await assertUsable(page, 'Notes')
+  assert.deepEqual(await roomInNotes(page), {
+    score: 223,
+    black: 44,
+    white: 44,
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('on a phone 390 by 664 the modes keep their row over the tools, and the score has 245 pixels in Notes', async () => {
+  const { page, errors } = await openApp(390, 664)
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Notes')
+  await press(page, 'More')
+  const list = page.getByRole('dialog', { name: 'More', exact: true })
+  assert.equal(await list.getByRole('group', { name: 'Mode' }).count(), 0)
+  await press(page, 'Close')
+  assert.deepEqual(await roomInNotes(page), {
+    score: 245,
+    black: 64,
+    white: 48,
+  })
+  assert.deepEqual(errors, [])
+})
 
 test('on a phone the piano keys are asked for from the command list in any mode, and stay in Notes', async () => {
   const { page, errors } = await openApp()

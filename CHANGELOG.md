@@ -265,6 +265,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On a short phone, 600 pixels high or less, the score has half as much room again while notes are written: the modes are in “More”, first in its list, and the piano keys are a finger high.
 - Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.
 - While editing, a finger lifted from a note it rested on selects on to it and says how much it took; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
 - On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
