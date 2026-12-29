@@ -1851,6 +1851,58 @@ describe('octave lines', () => {
   const linesAt = (score: Score, staff = 0) =>
     score.parts[0]?.staves[staff]?.octaveLines
 
+  test('a file from Sibelius stops a line before its last note, so there a line takes in the notes that start where it stops', () => {
+    const fromSibelius = (software: string, ...measures: string[]) =>
+      importMusicXml(
+        document('Recorder', ...measures).replace(
+          '<part-list>',
+          '<identification><encoding>' +
+            `<software>${software}</software>` +
+            '</encoding></identification><part-list>',
+        ),
+        'test',
+      )
+    const notes =
+      PLAIN_ATTRIBUTES +
+      shift('type="down" size="8"') +
+      quarter('C') +
+      quarter('D') +
+      shift('type="stop" size="8"') +
+      quarter('E') +
+      quarter('F')
+    for (const software of ['Sibelius 2023.5', 'Dolet 6.6 for Sibelius']) {
+      const imported = fromSibelius(software, notes)
+      assert.deepEqual(linesAt(imported.score), [
+        { kind: '8va', from: at(0, 0), to: at(0, 3) },
+      ])
+      assert.deepEqual(imported.report.items, [])
+    }
+    // Another program's file stops it after the last note.
+    assert.deepEqual(linesAt(fromSibelius('Finale 27', notes).score), [
+      { kind: '8va', from: at(0, 0), to: at(0, 2) },
+    ])
+    // A line over one note starts and stops before it, and one whose last
+    // note is the first of a measure may stop at the barline before it.
+    const one = fromSibelius(
+      'Sibelius 2023.5',
+      PLAIN_ATTRIBUTES +
+        quarter('C') +
+        shift('type="down" size="8"') +
+        shift('type="stop" size="8"') +
+        quarter('D') +
+        quarter('E') +
+        shift('type="up" size="8"') +
+        quarter('F') +
+        shift('type="stop" size="8"'),
+      quarter('C') + quarter('D') + quarter('E') + quarter('F'),
+    )
+    assert.deepEqual(linesAt(one.score), [
+      { kind: '8va', from: at(0, 1), to: at(0, 2) },
+      { kind: '8vb', from: at(0, 3), to: at(1, 1) },
+    ])
+    assert.deepEqual(one.report.items, [])
+  })
+
   test('a shift down is an 8va, a line over notes written lower than they sound, and the notes keep the pitch the file gives', () => {
     const imported = importMusicXml(
       document(

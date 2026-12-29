@@ -92,6 +92,9 @@ export type RawSlur = {
 export type RawPart = {
   measures: RawMeasure[]
   slurs: RawSlur[]
+  // Whether the file is from a program that stops an octave line before the
+  // last note under it and not after it.
+  octaveLinesStopEarly: boolean
 }
 
 // Where reading stands in a part.
