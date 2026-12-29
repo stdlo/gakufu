@@ -1,5 +1,6 @@
 /* The app on a phone held upright: what gives way, moves, or stands
-   elsewhere on a screen this narrow. It comes after phone.css. */
+   elsewhere on a screen this narrow, and the editing bar of a tablet held
+   upright, which is as a phone's. It comes after phone.css. */
 
 /* The bar is one row, the same while viewing and editing, so its buttons
    stay put and share the room there is. The speed is a button that opens the
@@ -89,7 +90,13 @@
   #options .build {
     display: none;
   }
+}
 
+/* A tablet upright has the editing bar a phone has: in one row its modes, and
+   what works in all of them, leave no room for the notes' lengths. A phone on
+   its side has no height for a second row. */
+@media screen and (max-width: 520px),
+  screen and (pointer: coarse) and (max-width: 1100px) and (min-height: 501px) {
   /* The modes have a row of their own, which stays where it is while the
      tools under it slide sideways: a mode is one tap away wherever the
      bar has been slid to. The row is set across more columns than the
@@ -195,7 +202,9 @@
   .bar.edit .lengths:has([aria-disabled='true']) {
     order: 5;
   }
+}
 
+@media screen and (max-width: 520px) {
   .sheet {
     padding: var(--space-8) var(--space-4) 0;
   }

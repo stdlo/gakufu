@@ -685,6 +685,27 @@ test('the verses are typed as text with a button for each mark, which leaves the
   assert.deepEqual(errors, [])
 })
 
+test('on a tablet held upright every length is in sight on the editing bar in Notes, and the bar is not slid to choose one', async () => {
+  const { page, errors } = await openApp(820, 1180)
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Notes')
+  const bar = page.getByRole('toolbar', { name: 'Editing' })
+  const lengths = bar.getByRole('button', { name: /^Length: / })
+  assert.equal(await lengths.count(), 7)
+  // The end of the row is under “More”.
+  const more = await bar.getByRole('button', { name: 'More' }).boundingBox()
+  assert.ok(more)
+  for (const length of await lengths.all()) {
+    const box = await length.boundingBox()
+    assert.ok(box && box.x >= 0 && box.x + box.width <= more.x)
+  }
+  const whole = bar.getByRole('button', { name: 'Length: whole note' })
+  await whole.tap()
+  assert.equal(await whole.getAttribute('aria-pressed'), 'true')
+  assert.equal(await bar.evaluate((row) => row.scrollLeft), 0)
+  assert.deepEqual(errors, [])
+})
+
 for (const [width, height] of [
   [820, 1180],
   [1180, 820],
