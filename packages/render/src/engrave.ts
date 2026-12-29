@@ -34,6 +34,7 @@ import { addFrettingFingers } from './frettingFingers.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
+import { SpacedText } from './spacedText.ts'
 import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
   addAccidentals,
@@ -197,7 +198,7 @@ function addText(
   const events = measure.voices[voice]?.events ?? []
   const chordSymbols = textVoice(meta, events, (event) =>
     event.chordSymbol
-      ? new TextNote({
+      ? new SpacedText({
           ...struct(event),
           text: withAccidentalSigns(event.chordSymbol),
         })
@@ -229,7 +230,7 @@ function addText(
         const text = texts[row]
         if (!lyric || text === undefined) return undefined
         const line = lyricLine(rows, verse, row)
-        const note = new TextNote({ ...struct(event), text })
+        const note = new SpacedText({ ...struct(event), text })
           .setLine(line + TEXT_LINE_OFFSET)
           .setJustification(TextNote.Justification.CENTER)
         const first = firsts.get(index) ?? { note, line }

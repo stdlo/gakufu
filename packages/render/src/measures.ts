@@ -214,8 +214,9 @@ export class Measures {
   // that has it alone, or in the shortest there are.
   private inRows(index: number, room: number): StaffMeasure[] {
     const own = this.staves.flatMap((measures) => measures[index] ?? [])
-    // One event alone may be as close as its words allow. Several need the
-    // ease that keeps the words of each apart.
+    // One event alone may be as close as its words allow. Several keep the
+    // ease, which the notes share by their lengths: it parts the words of
+    // long notes by more than the least gap.
     const fits = (staves: StaffMeasure[]) => {
       const isOne = staves.every(({ voices }) =>
         voices.every(({ events }) => events.length <= 1),
@@ -243,7 +244,8 @@ export class Measures {
     if (!isSung) return 'own'
     const width = this.ownWidth(index, mayMeasure)
     if (width === undefined) return undefined
-    const room = this.lineWidth - this.startWidth(index)
+    const room =
+      this.lineWidth - this.startWidth(index) - this.warningWidth(index + 1)
     if (width <= room) return 'own'
     const inputs = [room, ...this.ownInputsOf(index)]
     const first = this.staves[0]?.[index]

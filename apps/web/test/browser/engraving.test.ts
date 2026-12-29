@@ -2124,7 +2124,33 @@ function wordsOutOfPlace(page: Page): Promise<string[]> {
   )
 }
 
-test('the words of a chord sheet stay on the page of a phone, strummed and over rests, with one chord to a measure and with two', async () => {
+// Every second width from 300 to 480 pixels at which words of a score are
+// out of place, each with those words.
+async function narrowWidthsWithWordsOutOfPlace(
+  score: Score,
+): Promise<string[]> {
+  const page = await openDrawn(score, 300)
+  const found: string[] = []
+  for (let width = 300; width <= 480; width += 2) {
+    await page.setViewportSize({ width, height: 10_000 })
+    // The score is drawn again once its new width is seen.
+    await page.waitForFunction(() => {
+      const root = document.querySelector('.systems')
+      const systems = [...document.querySelectorAll('.system')]
+      return systems.every(
+        (system) =>
+          Number(system.querySelector('svg')?.getAttribute('width')) ===
+          root?.clientWidth,
+      )
+    })
+    const words = await wordsOutOfPlace(page)
+    if (words.length > 0) found.push(`${width}: ${words.join(', ')}`)
+  }
+  await page.context().close()
+  return found
+}
+
+test('the words of a chord sheet stay on the page and clear of each other at every second width from 300 to 480 pixels, strummed and over rests, with one chord to a measure and with two', async () => {
   const sheet = [
     'Tom Dooley',
     'Key: E',
@@ -2139,12 +2165,15 @@ test('the words of a chord sheet stay on the page of a phone, strummed and over 
       shapes,
     })
     assert.equal(score.measures.length, 2)
-    for (const width of [390, 320]) {
-      const page = await openDrawn(score, width)
-      assert.deepEqual(await wordsOutOfPlace(page), [])
-      await page.context().close()
-    }
+    assert.deepEqual(await narrowWidthsWithWordsOutOfPlace(score), [])
   }
+})
+
+test('the names of two chords over one measure of rests stand clear of each other at every second width from 300 to 480 pixels', async () => {
+  const sheet = ['| Emaj7 F#sus4 |', '| Dbmaj9 Gbmaj7#11 |']
+  const { score } = importGuitarText(sheet.join('\n'), 'sheet', chordTones)
+  assert.equal(score.measures.length, 2)
+  assert.deepEqual(await narrowWidthsWithWordsOutOfPlace(score), [])
 })
 
 test('ten words under one note stand in rows inside the page of a phone, over the next verse', async () => {
@@ -2174,6 +2203,24 @@ test('ten words under one note stand in rows inside the page of a phone, over th
     assert.deepEqual(await wordsOutOfPlace(page), [])
     await page.context().close()
   }
+})
+
+test('the words of a measure before a change of key on a phone end before the warning of it', async () => {
+  const words = 'Met her on the mountain and there I took her'
+  let score = written([['C4/w', 'C4/w']], { fifths: 4 })
+  score = setLyric(score, at(0, 0, 0), 1, words)
+  score = setKey(score, 1, { fifths: -5, mode: 'major' })
+  const [first = []] = await draw(score, 390)
+  const sung = first.filter(({ text }) => /[a-z]{2}/.test(text))
+  const warning = marksIn(first, 'warning')
+  // Rows of 12 letters: those of 15 would fit the line without the warning.
+  assert.deepEqual(
+    sung.map(({ text }) => text),
+    ['Met her on', 'the mountain', 'and there I', 'took her'],
+  )
+  assert.equal(warning.filter(({ text }) => text === FLAT).length, 5)
+  const end = Math.max(...sung.map(({ box }) => box.right))
+  assert.ok(end < Math.min(...warning.map(({ box }) => box.left)))
 })
 
 const QUARTER_TICKS = 6720
