@@ -5,12 +5,13 @@ import {
   isSheetLink,
   sheetFromLink,
   LinkError,
+  LONGEST_TEXT,
   type ChordSheetOptions,
   type ImportReport,
   type SentSheet,
 } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
 
@@ -46,23 +47,24 @@ export function useSentSheet(
   onSheet: (sheet: SentSheet) => void,
   onProblem: (why: string) => void,
 ): void {
-  useEffect(() => {
-    const take = () => {
-      const { hash } = location
-      if (!isSheetLink(hash)) return
-      history.replaceState(null, '', '#/')
-      try {
-        onSheet(sheetFromLink(hash))
-      } catch (error) {
-        if (!(error instanceof LinkError)) throw error
-        onProblem(error.message)
-      }
+  const take = useEffectEvent(() => {
+    const { hash } = location
+    if (!isSheetLink(hash)) return
+    history.replaceState(null, '', '#/')
+    try {
+      onSheet(sheetFromLink(hash))
+    } catch (error) {
+      if (!(error instanceof LinkError)) throw error
+      onProblem(error.message)
     }
-    // A popover can be filled and opened only once React has finished.
-    queueMicrotask(take)
-    window.addEventListener('hashchange', take)
-    return () => window.removeEventListener('hashchange', take)
   })
+  useEffect(() => {
+    const listener = () => take()
+    // A popover can be filled and opened only once React has finished.
+    queueMicrotask(listener)
+    window.addEventListener('hashchange', listener)
+    return () => window.removeEventListener('hashchange', listener)
+  }, [])
 }
 
 // A text that was pasted, with what a tab's page says of it if it came from
@@ -98,10 +100,14 @@ export function PasteTab(props: {
         chordTones,
         options,
       )
+      // Cut to what a file of the score can hold.
       const titled = {
         ...score,
-        title: typed.title || score.title,
-        composer: typed.composer || score.composer,
+        title: (typed.title || score.title).slice(0, LONGEST_TEXT.title),
+        composer: (typed.composer || score.composer)?.slice(
+          0,
+          LONGEST_TEXT.composer,
+        ),
       }
       if (!titled.title) {
         setProblem('The text gives no title. Type one above.')

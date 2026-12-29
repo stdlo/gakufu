@@ -9,6 +9,7 @@ import {
   ExpandsTooFarError,
   fromBase64Url,
 } from './fragment.ts'
+import { LONGEST_TEXT } from './file.ts'
 import { LinkError } from './linkText.ts'
 import {
   SHEET_START,
@@ -20,6 +21,8 @@ export type SentSheet = Omit<SheetOnPage, 'shapes'> & { shapes: GivenShape[] }
 
 // In bytes: far more than any one song takes.
 const LARGEST_SHEET = 1024 * 1024
+// In characters: a sheet of that size that nothing makes smaller.
+const LONGEST_DATA = Math.ceil((LARGEST_SHEET * 4) / 3)
 const MOST = { capo: 12, shapes: 500, strings: 8, fret: 36 }
 
 const NOT_WHOLE =
@@ -56,7 +59,11 @@ function isShape(value: unknown): value is SheetOnPage['shapes'][number] {
   )
 }
 
-function isSheet(value: unknown): value is SheetOnPage {
+// Whether it is a sheet but for its shapes, each of which is looked at by
+// itself.
+function isSheet(
+  value: unknown,
+): value is Omit<SheetOnPage, 'shapes'> & { shapes: unknown[] } {
   return (
     isObject(value) &&
     ['text', 'title', 'artist', 'tuning', 'key'].every(
@@ -64,8 +71,7 @@ function isSheet(value: unknown): value is SheetOnPage {
     ) &&
     isWithin(value.capo, 0, MOST.capo) &&
     Array.isArray(value.shapes) &&
-    value.shapes.length <= MOST.shapes &&
-    value.shapes.every(isShape)
+    value.shapes.length <= MOST.shapes
   )
 }
 
@@ -89,6 +95,7 @@ export function sheetFromLink(fragment: string): SentSheet {
   if (/^\d+$/.test(version) && Number(version) > SHEET_VERSION) {
     throw new LinkError(NEWER)
   }
+  if (data.length > LONGEST_DATA) throw new LinkError(TOO_LARGE)
   if (
     version !== String(SHEET_VERSION) ||
     check.length !== CHECK_LENGTH ||
@@ -100,7 +107,11 @@ export function sheetFromLink(fragment: string): SentSheet {
   if (!isSheet(sheet)) throw new LinkError(NOT_WHOLE)
   return {
     ...sheet,
-    shapes: sheet.shapes.map(({ name, frets: given }) => {
+    // Cut to what a file of the score made of it can hold.
+    title: sheet.title.slice(0, LONGEST_TEXT.title),
+    artist: sheet.artist.slice(0, LONGEST_TEXT.composer),
+    // A shape that no guitar here has is left out, and the tab is still whole.
+    shapes: sheet.shapes.filter(isShape).map(({ name, frets: given }) => {
       const frets = given.map((fret) => fret ?? undefined)
       return { name, written: writtenShape(frets), frets }
     }),

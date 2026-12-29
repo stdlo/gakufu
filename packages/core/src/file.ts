@@ -117,7 +117,12 @@ const MOST = {
 
 // The longest texts, in characters. A lyric can be a whole line of a chord
 // sheet. Tempo words have a limit of their own.
-const LONGEST = { title: 1000, composer: 1000, lyric: 1000, chordSymbol: 200 }
+export const LONGEST_TEXT = {
+  title: 1000,
+  composer: 1000,
+  lyric: 1000,
+  chordSymbol: 200,
+}
 
 function isText(value: unknown, longest: number): value is string {
   return typeof value === 'string' && value.length <= longest
@@ -192,7 +197,7 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
         articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&
     (value.dynamic === undefined || isOneOf(value.dynamic, DYNAMICS)) &&
     (value.chordSymbol === undefined ||
-      isText(value.chordSymbol, LONGEST.chordSymbol)) &&
+      isText(value.chordSymbol, LONGEST_TEXT.chordSymbol)) &&
     (lyrics === undefined ||
       (Array.isArray(lyrics) &&
         lyrics.length <= MOST.verse &&
@@ -200,7 +205,7 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
           (lyric) =>
             isObject(lyric) &&
             isWithin(lyric.verse, 1, MOST.verse) &&
-            isText(lyric.text, LONGEST.lyric) &&
+            isText(lyric.text, LONGEST_TEXT.lyric) &&
             isOptional(lyric.hyphenAfter, 'boolean'),
         ))) &&
     isOptional(value.slurStart, 'boolean') &&
@@ -336,9 +341,9 @@ function isScore(value: unknown): value is Score {
   const { measures, parts } = value
   return (
     typeof value.id === 'string' &&
-    isText(value.title, LONGEST.title) &&
+    isText(value.title, LONGEST_TEXT.title) &&
     (value.composer === undefined ||
-      isText(value.composer, LONGEST.composer)) &&
+      isText(value.composer, LONGEST_TEXT.composer)) &&
     Array.isArray(measures) &&
     isWithin(measures.length, 1, MOST.measures) &&
     measures.every(isMeasureMeta) &&

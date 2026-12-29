@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { deflateRawSync } from 'node:zlib'
 import {
   isSheetLink,
+  odeToJoy,
+  scoreFromFile,
+  scoreToFile,
   sheetFragment,
   sheetFromLink,
   LinkError,
@@ -106,6 +109,41 @@ test('a small fragment that expands without end is refused', () => {
   )
 })
 
+test('a title and an artist too long for a file of the score are cut to what one holds', () => {
+  const long = { ...SHEET, title: 'a'.repeat(1001), artist: 'b'.repeat(1001) }
+  const { title, artist } = sheetFromLink(linkTo(JSON.stringify(long)))
+  const score = scoreFromFile(
+    scoreToFile({ ...odeToJoy(), title, composer: artist }),
+    'sent',
+  )
+  assert.equal(score.title, 'a'.repeat(1000))
+  assert.equal(score.composer, 'b'.repeat(1000))
+})
+
+test('a fragment longer than any sheet is refused by its length alone', () => {
+  assert.equal(
+    refusalOf(`#/sheet/1/${'A'.repeat(1_500_000)}/00000000`),
+    'The tab that was sent is too long to be one song.',
+  )
+})
+
+test('a shape that is none, or is past the frets or the strings there are, is left out alone', () => {
+  const shapes = [
+    null,
+    { name: 'none', frets: [] },
+    { name: 'half a fret', frets: [1.5] },
+    { name: 'under the nut', frets: [-1] },
+    { name: 'too high', frets: [3, 0, 0, 0, 2, 37] },
+    { name: 'nine strings', frets: [0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { name: 'Em', frets: [0, 2, 2, 0, 0, 0] },
+  ]
+  const sheet = sheetFromLink(linkTo(JSON.stringify({ ...SHEET, shapes })))
+  assert.equal(sheet.text, 'G     C\nLa la ♪')
+  assert.deepEqual(sheet.shapes, [
+    { name: 'Em', written: '022000', frets: [0, 2, 2, 0, 0, 0] },
+  ])
+})
+
 test('a whole fragment that holds something else than a sheet is refused', () => {
   const others = [
     'no JSON',
@@ -116,10 +154,6 @@ test('a whole fragment that holds something else than a sheet is refused', () =>
     JSON.stringify({ ...SHEET, capo: 40 }),
     JSON.stringify({ ...SHEET, capo: '2' }),
     JSON.stringify({ ...SHEET, shapes: {} }),
-    JSON.stringify({ ...SHEET, shapes: [null] }),
-    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [] }] }),
-    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [1.5] }] }),
-    JSON.stringify({ ...SHEET, shapes: [{ name: 'C', frets: [-1] }] }),
   ]
   for (const other of others) {
     assert.equal(refusalOf(linkTo(other)), NOT_WHOLE, other)
