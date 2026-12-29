@@ -1798,8 +1798,14 @@ type Box = Mark['box']
 // The box a mark takes on the page. A character of the music font is
 // drawn from its left end on its y, and is given the two spaces over that
 // and the one under it, which none of those here goes past; the box the
-// page gives it is its font's, far taller than the sign.
+// page gives it is its font's, far taller than the sign. The 8 and the 15
+// of an octave line stand on their y and are 16 units high, as their ink
+// measures in the page, and a line runs nearer its notes than the wider
+// box would allow.
 function inkOf(mark: Mark): Box {
+  if (/^e51[04]$/.test(mark.text)) {
+    return { ...mark.box, top: mark.y - 16, bottom: mark.y + 1 }
+  }
   const isMusic = /^[ef][0-9a-f]{3}/.test(mark.text)
   return isMusic
     ? { ...mark.box, top: mark.y - 20, bottom: mark.y + 10 }
@@ -2233,4 +2239,142 @@ test('under an octave clef a line adds to the clef: a soprano recorder’s notes
   const { number, line, hook } = octaveLineOf(system, '8va')
   assert.ok(number && line && hook)
   assert.equal(number.text, OTTAVA)
+})
+
+test('an octave line made longer over a line break loses its hook on the line it leaves, and made shorter has it there again', async () => {
+  const bar = 'C6/q D6/q E6/q G6/q'
+  const score = toggleOctaveLine(
+    written([Array.from({ length: 12 }, () => bar)]),
+    UPPER_STAFF,
+    quarters([0, 0], [5, 0]),
+    '8va',
+  )
+  // Three lines of music: measures 1 to 5, 6 to 10, and 11 and 12.
+  const page = await openDrawn(score, 700)
+  // What each line of music has of the octave line: nothing, its number and
+  // dashes, or those with the hook that ends it.
+  const drawn = async () => {
+    const parts: string[] = []
+    for (const svg of await page.locator('.systems svg').all()) {
+      const marks = marksIn(await svg.evaluate(readMarks), 'octave-line-8va')
+      parts.push(['none', '', 'open', 'hooked'][marks.length] ?? '')
+    }
+    return parts
+  }
+  const typed = async (keys: string[], line: string) => {
+    for (const key of [...keys, ':']) await page.keyboard.press(key)
+    await page.keyboard.type(line)
+    await page.keyboard.press('Enter')
+    await page.locator('.typed-line').waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(await drawn(), ['hooked', 'none', 'none'])
+  // The first six measures selected, the line goes on into the sixth.
+  await typed(['e', 'm', '}', '}', '}', '}', '}'], '8va')
+  assert.deepEqual(await drawn(), ['open', 'hooked', 'none'])
+  // The sixth measure alone comes out from under it.
+  await typed(['Escape', '^', ']', ']', ']', ']', ']', 'm'], '8va')
+  assert.deepEqual(await drawn(), ['hooked', 'none', 'none'])
+  await page.context().close()
+})
+
+test('an 8va runs as near its notes as their slurs and fingers let it, by quarters and by beamed eighths', async () => {
+  const quarters4 = ['C6', 'D6', 'E6', 'F6'].map((name) => `${name}/q`)
+  const eighths = ['C6', 'D6', 'E6', 'F6', 'G6', 'F6', 'E6', 'D6'].map(
+    (name) => `${name}/e`,
+  )
+  // How many spaces over the staff the line runs over these notes of a
+  // piano's right hand.
+  const heightOver = async (
+    notes: string[],
+    isSlurred: boolean,
+    fingers: boolean,
+  ) => {
+    const tokens = isSlurred
+      ? notes.map((note, index) =>
+          index === 0
+            ? `(${note}`
+            : index === notes.length - 1
+              ? `${note})`
+              : note,
+        )
+      : notes
+    const piano = written([[tokens.join(' ')], ['r/w']], {
+      instrument: 'piano',
+    })
+    const fingeredOrNot = fingers
+      ? fingered(
+          piano,
+          UPPER,
+          notes.map((_, index) => [String((index % 5) + 1)]),
+        )
+      : piano
+    const score = toggleOctaveLine(
+      fingeredOrNot,
+      UPPER_STAFF,
+      quarters([0, 0], [1, 0]),
+      '8va',
+    )
+    const [system = []] = await draw(score)
+    const [staff] = staffLines(system).map(edgesOf)
+    const { line } = octaveLineOf(system, '8va')
+    assert.ok(staff && line)
+    return (staff.top - line.y) / 10
+  }
+  const heights: Record<string, number> = {}
+  for (const [name, notes] of [
+    ['quarters', quarters4],
+    ['eighths', eighths],
+  ] as const) {
+    heights[`${name}, plain`] = await heightOver(notes, false, false)
+    heights[`${name}, slurred`] = await heightOver(notes, true, false)
+    heights[`${name}, fingered`] = await heightOver(notes, false, true)
+    heights[`${name}, slurred and fingered`] = await heightOver(
+      notes,
+      true,
+      true,
+    )
+  }
+  // The highest quarter is on the top line and the highest eighth half a
+  // space over it. A line is 2.2 spaces from the notes' own shapes: 0.7
+  // clear, and the number a space and a half. A slur may rise two spaces
+  // over the heads, which are half a space high, and a finger takes a
+  // space and a half over them or over the slur.
+  assert.deepEqual(heights, {
+    'quarters, plain': 2.2,
+    'quarters, slurred': 4.7,
+    'quarters, fingered': 4.2,
+    'quarters, slurred and fingered': 6.2,
+    'eighths, plain': 2.7,
+    'eighths, slurred': 5.2,
+    'eighths, fingered': 4.7,
+    'eighths, slurred and fingered': 6.7,
+  })
+})
+
+test('an 8vb runs as near the notes under it as it would alone, whatever stands lower elsewhere on its line of music', async () => {
+  const low = 'B0/q D1/q F1/q A1/q'
+  const heightUnder = async (later: string) => {
+    const piano = written(
+      [
+        ['C5/w', 'C5/w', 'C5/w', 'C5/w'],
+        [low, 'C3/q C3/q C3/q C3/q', 'C3/q C3/q C3/q C3/q', later],
+      ],
+      { instrument: 'piano' },
+    )
+    const score = toggleOctaveLine(
+      piano,
+      LOWER_STAFF,
+      quarters([0, 0], [1, 0]),
+      '8vb',
+    )
+    const [system = []] = await draw(score)
+    const [, lower] = staffLines(system).map(edgesOf)
+    const { line } = octaveLineOf(system, '8vb')
+    assert.ok(lower && line)
+    return (line.y - lower.bottom) / 10
+  }
+  // The B is written two and a half spaces under the staff, and an A0 with
+  // no line of its own six and a half.
+  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 4.7)
+  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 4.7)
 })

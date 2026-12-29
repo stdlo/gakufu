@@ -65,9 +65,6 @@ export type TextRows = {
   dynamics: number
   // The pedal's line.
   pedal: number
-  // An octave line over the staff, and one under it.
-  octaveLineAbove: number
-  octaveLineBelow: number
   // The line of the first row of words, and how many rows are over each
   // verse.
   lyrics: number

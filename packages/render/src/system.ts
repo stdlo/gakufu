@@ -27,9 +27,9 @@ import {
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
-import { curvesReach, marksReach, tupletsReach } from './markRoom.ts'
+import { marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
-import { drawOctaveLines, octaveLineSides } from './octaveLines.ts'
+import { drawOctaveLines, octaveLineRows } from './octaveLines.ts'
 import { drawSigns, signsRoom } from './signs.ts'
 import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
 import {
@@ -124,8 +124,6 @@ export function planSystem(
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
     const at = { instrument: part.instrument, staff: slot.staff }
-    const sides = octaveLineSides(score, slot, first, widths.length)
-    const curves = sides.length > 0 ? curvesReach(measures, at) : undefined
     return staffRows(
       measures,
       metas,
@@ -138,9 +136,9 @@ export function planSystem(
         hasHairpin: hasHairpin(score, slot, first, widths.length),
         hasPedal: hasPedalUnder(score, slot, first, widths.length),
       },
-      marksReach(measures, at),
+      marksReach(measures, metas, at),
       tupletsReach(measures, metas, at),
-      Object.fromEntries(sides.map((side) => [side, curves?.[side] ?? 0])),
+      octaveLineRows(score, slot, first, widths.length),
     )
   })
   const heldVerses = slots.map((slot, index) =>

@@ -66,11 +66,18 @@ export function octavesAboveWritten(staff: Staff, at: StaffTime): number {
 }
 
 // A line's part in one measure, from one tick up to another, which is
-// infinite where the line goes on into the next measure, and whether it
-// comes from the measure before.
-type Under = { kind: OctaveLineKind; from: number; to: number; isOpen: boolean }
+// infinite where the line reaches the barline, whether it comes from the
+// measure before, and whether it goes on into the next.
+type Under = {
+  kind: OctaveLineKind
+  from: number
+  to: number
+  isOpen: boolean
+  goesOn: boolean
+}
 
 function underIn(lines: OctaveLine[], measure: number): Under[] {
+  const next = { measure: measure + 1, tick: 0 }
   return lines
     .filter(
       ({ from, to }) =>
@@ -82,15 +89,21 @@ function underIn(lines: OctaveLine[], measure: number): Under[] {
       from: from.measure === measure ? from.tick : 0,
       to: to.measure === measure ? to.tick : Infinity,
       isOpen: from.measure < measure,
+      goesOn: isEarlier(next, to),
     }))
 }
 
 // What decides how a measure is written and drawn under a staff's octave
-// lines, as text: the same text is the same drawing.
+// lines, as text: the same text is the same drawing. A line that ends at
+// the measure's barline has its hook there and one that goes on has none,
+// so the text says which.
 export function octaveLinesKey(staff: Staff, measure: number): string {
   if (!staff.octaveLines) return ''
   return underIn(staff.octaveLines, measure)
-    .map(({ kind, from, to, isOpen }) => `${kind} ${isOpen} ${from} ${to}`)
+    .map(
+      ({ kind, from, to, isOpen, goesOn }) =>
+        `${kind} ${isOpen} ${from} ${to} ${goesOn}`,
+    )
     .join()
 }
 
