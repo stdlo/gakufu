@@ -8,12 +8,14 @@ import type {
   ClefChange,
   Duration,
   Event,
+  GraceNotes,
   KeySignature,
   Lyric,
   MeasureMeta,
   Note,
   OctaveLine,
   Part,
+  Pitch,
   Score,
   Staff,
   StaffMeasure,
@@ -102,10 +104,12 @@ const LYRIC: Fields<Lyric> = {
   hyphenAfter: true,
   heldOver: true,
 }
-const NOTE: Fields<Omit<Note, NoteMarkField>> = {
-  step: true,
-  alter: true,
-  octave: true,
+const PITCH: Fields<Pitch> = { step: true, alter: true, octave: true }
+const NOTE: Fields<Omit<Note, NoteMarkField>> = PITCH
+const GRACE: Fields<GraceNotes> = {
+  pitches: true,
+  slashed: true,
+  slurred: true,
 }
 
 function dropOthers(value: object, ...known: object[]): void {
@@ -125,6 +129,10 @@ function dropFromEvent(event: Event): void {
   dropFromDuration(event.duration)
   for (const note of event.notes) dropOthers(note, NOTE, NOTE_MARKS)
   for (const lyric of event.lyrics ?? []) dropOthers(lyric, LYRIC)
+  if (event.grace) {
+    dropOthers(event.grace, GRACE)
+    for (const pitch of event.grace.pitches) dropOthers(pitch, PITCH)
+  }
 }
 
 // Takes every field that the model does not have out of a score that was just

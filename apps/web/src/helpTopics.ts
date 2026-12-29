@@ -11,6 +11,7 @@ export const TOPIC_NAMES = [
   'playIn',
   'line',
   'words',
+  'marks',
   'checking',
 ] as const
 
@@ -101,10 +102,19 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
   line: {
     title: 'The typed line',
     lines: [
-      'A key, a time, a clef, a tempo, a title, a composer, or a finger, each with its value: “key G”.',
+      'A key, a time, a clef, a tempo, a title, a composer, a finger, or grace notes, each with its value: “key G”.',
       'A mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line as “8va”, or a jump as “dc al fine”.',
       '“tab” shows or hides a guitar’s tablature.',
       'Fingers for a chord: one for each note from the lowest, with spaces between.',
+    ],
+  },
+  marks: {
+    title: 'How marks are played',
+    lines: [
+      'Grace notes, with a stroke through the stem: before the beat, a 32nd each.',
+      'An appoggiatura, with no stroke: on the beat, for half of its note, or two thirds of a dotted one.',
+      'Several small notes with no stroke: on the beat, a 32nd each.',
+      'Typed: “grace d” or “appoggiatura c# d slur”, and with nothing after the word they go.',
     ],
   },
   words: {

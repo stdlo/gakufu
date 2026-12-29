@@ -24,6 +24,7 @@ import {
   setDurations,
   setFinger,
   setFingerSide,
+  setGraceNotes,
   setInstrument,
   setLyric,
   setPickup,
@@ -500,6 +501,28 @@ test('a fermata that comes off takes the side it was printed on with it', () => 
   assert.deepEqual(eventAt(toggleFermata(under, [FIRST]), FIRST), {
     duration: { base: 'half', dots: 0 },
     notes: C_AND_E,
+  })
+})
+
+test('the small notes before a note are transposed with it, and stay when it moves a step', () => {
+  const graced = setGraceNotes(
+    chord('piano', [{ step: 'C', alter: 0, octave: 4 }]),
+    FIRST,
+    { pitches: [{ step: 'B', alter: 0, octave: 3 }], slashed: true },
+  )
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeEvents(graced, [FIRST], tone), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    grace: { pitches: [{ step: 'C', alter: 1, octave: 4 }], slashed: true },
+  })
+  assert.deepEqual(eventAt(transposeScore(graced, tone), FIRST).grace, {
+    pitches: [{ step: 'C', alter: 1, octave: 4 }],
+    slashed: true,
+  })
+  assert.deepEqual(eventAt(shiftSteps(graced, [FIRST], 1), FIRST).grace, {
+    pitches: [{ step: 'B', alter: 0, octave: 3 }],
+    slashed: true,
   })
 })
 

@@ -10,6 +10,7 @@ import {
   type Hairpin,
   type Instrument,
   type Note,
+  type Pitch,
   type Tuplet,
   type Voice,
 } from '../model.ts'
@@ -161,7 +162,7 @@ function writeEvent(
   const lyrics = writeLyrics(event, line)
   // A rest is written as a note too, one with no pitch.
   const notes = event.notes.length > 0 ? event.notes : [undefined]
-  return notes.map((note, index) => {
+  const written = notes.map((note, index) => {
     const isFirst = index === 0
     const ties = note ? tieTypes(note, tiedBefore) : []
     const notations = [
@@ -184,6 +185,39 @@ function writeEvent(
       ...(isFirst ? lyrics : []),
     ])
   })
+  return [...graceNotes(event, place), ...written]
+}
+
+// A voice's own number is its slur's, so the slur from the small notes
+// before a note to that note has another.
+function graceSlurNumber(place: VoicePlace): string {
+  return String(place.number + 8)
+}
+
+// The small notes before an event, each a note of no length ahead of it:
+// an eighth when it is alone, as it is drawn, and sixteenths when they are
+// several.
+function graceNotes(event: Event, place: VoicePlace): XmlElement[] {
+  const { grace } = event
+  if (!grace) return []
+  const type = grace.pitches.length === 1 ? 'eighth' : '16th'
+  const number = graceSlurNumber(place)
+  return grace.pitches.map((pitch, index) =>
+    element('note', {}, [
+      element('grace', grace.slashed ? { slash: 'yes' } : {}),
+      pitchElement(pitch),
+      element('voice', {}, place.number),
+      element('type', {}, type),
+      element('staff', {}, place.staff),
+      ...(grace.slurred && index === 0
+        ? [
+            element('notations', {}, [
+              element('slur', { number, type: 'start' }),
+            ]),
+          ]
+        : []),
+    ]),
+  )
 }
 
 // The stems tell a reader which of two voices is the upper, whatever their
@@ -196,7 +230,7 @@ function stem(event: Event, place: VoicePlace): XmlElement[] {
   return [element('stem', {}, place.voice === 0 ? 'up' : 'down')]
 }
 
-function pitchElement(note: Note): XmlElement {
+function pitchElement(note: Pitch): XmlElement {
   return element('pitch', {}, [
     element('step', {}, note.step),
     ...(note.alter ? [element('alter', {}, note.alter)] : []),
@@ -233,6 +267,9 @@ function eventNotations(
     element(ARTICULATION_ELEMENTS[articulation]),
   )
   return [
+    ...(event.grace?.slurred
+      ? [element('slur', { number: graceSlurNumber(place), type: 'stop' })]
+      : []),
     ...(event.slurEnd ? [element('slur', { number, type: 'stop' })] : []),
     ...(event.slurStart ? [element('slur', { number, type: 'start' })] : []),
     ...tupletTypes.map((type) => element('tuplet', { type })),

@@ -49,6 +49,7 @@ import {
   showRecorderSystem,
 } from '../src/partChanges.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
+import { graceTyped } from '../src/graceChanges.ts'
 import {
   apply,
   commit,
@@ -3443,6 +3444,52 @@ test('the line takes each jump and sign as it is said, with its dots or without'
   assert.deepEqual(typedAs('ds'), { ...none, jump: 'ds' })
   assert.deepEqual(typedAs('ds al fine'), { ...none, jump: 'dsAlFine' })
   assert.deepEqual(typedAs('D.S. al Coda'), { ...none, jump: 'dsAlCoda' })
+})
+
+test('grace notes are typed by letter, each nearest the next, in the key unless a sign says', () => {
+  // G major, where a typed F is F sharp.
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const one = typedLine(note, 'grace f')
+  assert.deepEqual(eventAt(one.score, eventOf(0, 0)).grace, {
+    pitches: [{ step: 'F', alter: 1, octave: 4 }],
+    slashed: true,
+  })
+  const several = typedLine(note, 'appoggiatura B fn a6 slur')
+  assert.deepEqual(eventAt(several.score, eventOf(0, 0)).grace, {
+    pitches: [
+      { step: 'B', alter: 0, octave: 6 },
+      { step: 'F', alter: 0, octave: 6 },
+      { step: 'A', alter: 0, octave: 6 },
+    ],
+    slurred: true,
+  })
+  assert.equal(graceTyped(several, 'plain'), 'b6 fn6 a6 slur')
+  assert.equal(graceTyped(several, 'slashed'), '')
+  assert.equal(undo(several).score, note.score)
+  const gone = typedLine(several, 'appoggiatura')
+  assert.equal(eventAt(gone.score, eventOf(0, 0)).grace, undefined)
+})
+
+test('grace notes that cannot be written say why, and change nothing', () => {
+  const written = type(toggleNotes(blank()), 'G')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 0))
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(
+    said(note, 'grace h'),
+    'A grace note is a letter, as “d”, “f#”, or “bb4”.',
+  )
+  assert.equal(said(note, 'grace'), 'This note has no grace notes.')
+  assert.equal(
+    said(note, 'grace c d e f g a b c d'),
+    'At most 8 grace notes before a note.',
+  )
+  const rest = select(note, eventOf(0, 1))
+  assert.equal(said(rest, 'grace d'), 'Grace notes go before a note.')
+  assert.equal(
+    said(keyed(note, 'm'), 'grace d'),
+    'Grace notes go on one note: select it in Normal.',
+  )
 })
 
 test('a jump that cannot be followed is said once, where it is made', () => {

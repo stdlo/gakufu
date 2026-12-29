@@ -10,6 +10,7 @@ import {
   isObject,
   isOneOf,
   isOptional,
+  isPitch,
   isText,
   isWithin,
   LONGEST_TEXT,
@@ -21,6 +22,7 @@ import {
   DYNAMICS,
   fingersOf,
   HAIRPINS,
+  MOST_GRACE_NOTES,
   PLUCKING_FINGERS,
   SIDES,
   type Event,
@@ -110,6 +112,19 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
   },
   slurStart: { fits: isFlag, piece: 'first', counted: 'slur' },
   slurEnd: { fits: isFlag, piece: 'last' },
+  // Small notes are played before the note is struck, and a rest has none.
+  grace: {
+    fits: (value, event) =>
+      Array.isArray(event.notes) &&
+      event.notes.length > 0 &&
+      isObject(value) &&
+      Array.isArray(value.pitches) &&
+      isWithin(value.pitches.length, 1, MOST_GRACE_NOTES) &&
+      value.pitches.every(isPitch) &&
+      isOptional(value.slashed, 'boolean') &&
+      isOptional(value.slurred, 'boolean'),
+    piece: 'first',
+  },
   // A note is held where it ends.
   fermata: { fits: isFlag, piece: 'last', written: true, counted: 'fermata' },
   fermataSide: {

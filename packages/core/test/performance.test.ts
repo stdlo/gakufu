@@ -1047,3 +1047,77 @@ test('a score plays the same with octave lines over its notes as without them', 
   lined = toggleOctaveLine(lined, { part: 0, staff: 1 }, stretch(6720), '15mb')
   assert.deepEqual(performScore(lined), performScore(score))
 })
+
+// A quarter note with small notes before it.
+function graced(step: Step, grace: Event['grace'], dots: 0 | 1 = 0): Event {
+  return {
+    ...note(step, 'quarter'),
+    duration: { base: 'quarter', dots },
+    grace,
+  }
+}
+
+test('an acciaccatura is played before the beat, a 32nd for each small note', () => {
+  const score = melody(1, [
+    note('C', 'quarter'),
+    graced('E', {
+      pitches: [{ step: 'D', alter: 0, octave: 4 }],
+      slashed: true,
+    }),
+    graced('G', {
+      pitches: [
+        { step: 'E', alter: 0, octave: 4 },
+        { step: 'F', alter: 1, octave: 4 },
+      ],
+      slashed: true,
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.5],
+    [62, 0.4375, 0.0625],
+    [64, 0.5, 0.5],
+    [64, 0.875, 0.0625],
+    [66, 0.9375, 0.0625],
+    [67, 1, 0.5],
+  ])
+})
+
+test('an acciaccatura before the first note of the score takes its time from that note', () => {
+  const score = melody(1, [
+    graced('E', {
+      pitches: [{ step: 'D', alter: 0, octave: 4 }],
+      slashed: true,
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)).slice(0, 2), [
+    [62, 0, 0.0625],
+    [64, 0.0625, 0.4375],
+  ])
+})
+
+test('an appoggiatura takes half of its note on the beat, and two thirds of a dotted one', () => {
+  const small = { pitches: [{ step: 'D', alter: 0, octave: 4 } as const] }
+  const score = melody(1, [graced('C', small), graced('C', small, 1)])
+  assert.deepEqual(heard(performScore(score)), [
+    [62, 0, 0.25],
+    [60, 0.25, 0.25],
+    [62, 0.5, 0.5],
+    [60, 1, 0.25],
+  ])
+})
+
+test('several small notes with no stroke are played quickly on the beat', () => {
+  const score = melody(1, [
+    graced('G', {
+      pitches: [
+        { step: 'E', alter: 0, octave: 4 },
+        { step: 'F', alter: 0, octave: 4 },
+      ],
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.0625],
+    [65, 0.0625, 0.0625],
+    [67, 0.125, 0.375],
+  ])
+})

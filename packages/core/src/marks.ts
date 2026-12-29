@@ -1,5 +1,6 @@
 // Marks put on events that are already in the score, and taken off: ties,
-// articulations, fingers, fermatas, dynamics, chord symbols, and lyrics.
+// articulations, fingers, grace notes, fermatas, dynamics, chord symbols,
+// and lyrics.
 
 import type { Draft } from 'immer'
 import { editEvents } from './edit.ts'
@@ -13,6 +14,7 @@ import {
   type Event,
   type EventRef,
   type Finger,
+  type GraceNotes,
   type Note,
   type PluckingFinger,
   type Score,
@@ -148,6 +150,21 @@ export function setPluck(
       delete played.pluck
       delete played.pluckSide
     }
+  })
+}
+
+// Puts small notes before a note or a chord, or with none takes them off.
+export function setGraceNotes(
+  score: Score,
+  ref: EventRef,
+  grace: GraceNotes | undefined,
+): Score {
+  if (grace && eventAt(score, ref).notes.length === 0) {
+    throw new RangeError('A rest has no grace notes')
+  }
+  return editEvents(score, [ref], (event) => {
+    if (grace) event.grace = grace
+    else delete event.grace
   })
 }
 

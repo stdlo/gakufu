@@ -45,6 +45,18 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+const TRILL_ENDING = [
+  change('parts.0.staves.0.measures.17.voices.0.events.1.grace', {
+    file: undefined,
+    musicXml: {
+      pitches: [
+        { step: 'A', alter: 1, octave: 4 },
+        { step: 'B', alter: 0, octave: 4 },
+      ],
+    },
+  }),
+]
+
 // Where the two are not the same, and why, by a file's name, or by its
 // folder and name where only one folder's file differs. What the MuseScore
 // file gives is right in each but the last.
@@ -61,6 +73,12 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: 'Csus4add7',
     }),
   ],
+  // Two small notes end a trill, after its note. MuseScore keeps them with
+  // that note, where the model has no place for them and the report says
+  // so. In the MusicXML nothing says they follow it, so they are read as
+  // leading to the next note.
+  'version-3/puget-adieu-cousine': TRILL_ENDING,
+  'version-4/puget-adieu-cousine': TRILL_ENDING,
   // The name of an Italian sixth chord is left out of the MusicXML.
   '71b-Chordnames-Kinds': [
     change('parts.0.staves.0.measures.2.voices.0.events.3.chordSymbol', {

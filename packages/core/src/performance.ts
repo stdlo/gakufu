@@ -21,6 +21,7 @@ import {
   swellsOf,
   type PedalSpan,
 } from './playedSpans.ts'
+import { graceOffsets } from './playedGrace.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -222,6 +223,9 @@ export type Played = {
   source: EventRef
   start: number
   end: number
+  // The playing of its measure that it is in, and its tick there.
+  measure: PerformedMeasure
+  tick: number
 }
 
 // A part's events through the whole performance, in the order they start.
@@ -246,6 +250,8 @@ function playedEvents(
             },
             start: secondsAt(played, starts[index] ?? 0),
             end: secondsAt(played, starts[index + 1] ?? 0),
+            measure: played,
+            tick: starts[index] ?? 0,
           }))
         }),
       ),
@@ -296,15 +302,61 @@ function slursOver(events: Played[]): Map<Played, PerformedNote['slur']> {
   )
 }
 
-// A part's notes in the order they start, each with those tied to it joined
-// into it.
+// When the small notes before an event are played, and when its own notes
+// then start, in seconds. Those before the first beat of a measure are
+// played at the measure's tempo, in the end of the measure before. Nothing
+// comes before the start of the performance, so there they take their time
+// from the note.
+function graceTimes(
+  played: Played,
+): { starts: number[]; note: number } | undefined {
+  const { event, measure, tick } = played
+  if (!event.grace) return undefined
+  const offsets = graceOffsets(event.grace, event.duration)
+  const before = (ticks: number) =>
+    measure.start - ticksToSeconds(ticks, measure.tempo)
+  const earliest = tick + (offsets.starts[0] ?? 0)
+  const late = earliest < 0 && before(-earliest) < 0 ? -earliest : 0
+  const at = (offset: number) => {
+    const from = tick + offset + late
+    return from >= 0 ? secondsAt(measure, from) : before(-from)
+  }
+  return { starts: offsets.starts.map(at), note: at(offsets.note) }
+}
+
+// The small notes before an event as they are played, each until the next
+// starts.
+function graceNotes(
+  played: Played,
+  times: { starts: number[]; note: number },
+  instrument: Instrument,
+): PerformedNote[] {
+  const pitches = played.event.grace?.pitches ?? []
+  return pitches.map((pitch, index) => {
+    const start = times.starts[index] ?? times.note
+    const end = times.starts[index + 1] ?? times.note
+    return {
+      start,
+      length: end - start,
+      midi: midiNumber(pitch),
+      instrument,
+      source: played.source,
+    }
+  })
+}
+
+// A part's notes in the order they are written, each with those tied to it
+// joined into it, and the small notes before a note ahead of it.
 function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
   const performed: PerformedNote[] = []
   const slurs = slursOver(events)
   let tied: Tie[] = []
   for (const played of events) {
-    const { event, source, start, end } = played
+    const { event, source, end } = played
     const slur = slurs.get(played)
+    const grace = graceTimes(played)
+    if (grace) performed.push(...graceNotes(played, grace, instrument))
+    const start = grace?.note ?? played.start
     for (const written of event.notes) {
       const midi = midiNumber(written)
       // A tie goes to the note of the same sound that starts as it ends:
@@ -341,7 +393,7 @@ function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
       }
       if (written.tieToNext) tied.push({ note, from: played })
     }
-    tied = tied.filter(({ from }) => from.end > start - SAME_TIME)
+    tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
   return performed
 }

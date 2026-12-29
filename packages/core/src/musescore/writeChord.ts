@@ -16,7 +16,7 @@ import {
   type MuseScorePart,
   type PartStaff,
 } from './part.ts'
-import { otherEnd, type Placed, type Point } from './timeline.ts'
+import { isGraceAfter, otherEnd, type Placed, type Point } from './timeline.ts'
 import { plainText, writePitch } from './values.ts'
 
 // Where a chord is, and what it belongs to.
@@ -89,7 +89,20 @@ export function writeChord(
 ): XmlElement[] {
   const { element: chord, tick } = placed
   const { part, staff } = place
-  const lead = placed.grace === undefined ? [] : [element('grace')]
+  if (isGraceAfter(chord)) {
+    place.reporter.dropped(
+      'Grace notes with no note after them in their measure',
+      place.measure,
+      childrenNamed(chord, 'Note').length,
+    )
+    return []
+  }
+  // Only an acciaccatura has the stroke through its stem.
+  const isSlashed = child(chord, 'acciaccatura') !== undefined
+  const lead =
+    placed.grace === undefined
+      ? []
+      : [element('grace', isSlashed ? { slash: 'yes' } : {})]
   const written = writeLength(place, placed)
   const marks = writeMarks(place, placed, fermata)
   if (chord.name !== 'Chord') {

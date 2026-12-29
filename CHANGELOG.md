@@ -71,6 +71,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- Grace notes before a note or a chord, with a stroke through the stem or without: typed as `grace d` or `appoggiatura c# d slur` on the `:` line or in Marks, drawn, played before the beat or on it, and kept through MusicXML and MuseScore files, where an import left them out.
+- Marks has a “?” that opens Help at how marks are played.
 - Octave lines have a tool on the editing bar, an 8va beside the pedal: it opens 8va, 8vb, 15ma, 15mb, and “Fewer ledger lines here”, which were in Marks. A phone’s “More” lists it too.
 - A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - The `:` line takes a dynamic, as `mf`.

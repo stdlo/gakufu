@@ -15,6 +15,7 @@ import {
   setClef,
   setDynamic,
   setFinger,
+  setGraceNotes,
   setKey,
   setLyric,
   setPluck,
@@ -2633,4 +2634,143 @@ test('an octave line over the last note of a second voice that ends early runs u
   assert.ok(hook && d)
   // The hook is a space before the D.
   assert.equal(hook.path[0], d.x - 10)
+})
+
+// The marks of the small notes before a note: VexFlow draws them inside the
+// group of the note's own heads.
+function smallNotes(system: Mark[]): Mark[] {
+  return system.filter(
+    (mark) => mark.in.filter((kind) => kind === 'stavenote').length === 2,
+  )
+}
+
+test('a small note before a note is small, left of it with its accidental, its stem up, with its stroke and its slur', async () => {
+  const score = setGraceNotes(written([['C5/q E5/q G5/h']]), at(0, 0, 1), {
+    pitches: [{ step: 'D', alter: 1, octave: 5 }],
+    slashed: true,
+    slurred: true,
+  })
+  const [system = []] = await draw(score)
+  const small = smallNotes(system)
+  const [, note] = headsOn(system, 'e0a4', staffLines(system)[0] ?? []).filter(
+    (mark) => !small.includes(mark),
+  )
+  const [head] = small.filter(({ text }) => text === 'e0a4')
+  const [sharp] = small.filter(({ text }) => text === 'e262')
+  const [flag] = small.filter(({ text }) => text === 'e240')
+  const [stem] = small.filter(({ in: kinds }) => kinds.at(-1) === 'stem')
+  assert.ok(note && head && sharp && flag && stem)
+  // Two thirds of a note's size, on the space between C and E.
+  assert.deepEqual([note.size, head.size, sharp.size], [30, 20, 20])
+  assert.deepEqual([note.y, head.y], [35, 40])
+  assert.ok(sharp.x < head.x && head.box.right < note.x)
+  const [, bottom = 0, , top = 0] = stem.path
+  assert.deepEqual([bottom, Math.round(top)], [40, 20])
+  // The stroke crosses the stem from the lower left to the upper right.
+  const [stroke] = system.filter(
+    ({ in: kinds, path }) =>
+      kinds.join() === 'stavenote,notehead' && path.length === 4,
+  )
+  assert.ok(stroke)
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = stroke.path
+  const stemX = stem.path[0] ?? 0
+  assert.ok(x1 < stemX && stemX < x2 && y1 > y2)
+  // The slur starts under the small note and ends under the note.
+  const [slur] = marksIn(system, 'stavetie')
+  assert.ok(slur)
+  const ends = [slur.path[0] ?? 0, slur.path[4] ?? 0].toSorted((a, b) => a - b)
+  assert.ok(ends[0] === head.x && (ends[1] ?? 0) > note.x)
+  assert.ok(slur.box.top > head.y)
+})
+
+test('several small notes before a note share a beam, and one in a lower voice has its stem down', async () => {
+  const pair = setGraceNotes(written([['C5/q E5/q G5/h']]), at(0, 0, 1), {
+    pitches: [
+      { step: 'C', alter: 0, octave: 5 },
+      { step: 'D', alter: 0, octave: 5 },
+    ],
+  })
+  const [beamed = []] = await draw(pair)
+  const heads = smallNotes(beamed).filter(({ text }) => text === 'e0a4')
+  assert.deepEqual(
+    heads.map(({ y, size }) => [y, size]),
+    [
+      [45, 20],
+      [40, 20],
+    ],
+  )
+  assert.equal(
+    smallNotes(beamed).filter(({ text }) => text === 'e240').length,
+    0,
+  )
+  // Two beams, as sixteenths have, inside the note's own group.
+  const beams = beamed.filter(
+    ({ in: kinds }) => kinds.join() === 'stavenote,notehead,beam',
+  )
+  assert.equal(beams.length, 2)
+  const lower = setGraceNotes(
+    written([['C5/h G5/h | E4/h G4/h']]),
+    { ...at(0, 0, 1), voice: 1 },
+    { pitches: [{ step: 'F', alter: 0, octave: 4 }] },
+  )
+  const [voices = []] = await draw(lower)
+  const [stem] = smallNotes(voices).filter(
+    ({ in: kinds }) => kinds.at(-1) === 'stem',
+  )
+  const [, from = 0, , to = 0] = stem?.path ?? []
+  assert.ok(to > from)
+})
+
+test('a small note before a guitar’s note is a small fret on the tablature, on the string of its note', async () => {
+  const score = setGraceNotes(
+    written([['E4/q G4/q B3/h']], { instrument: 'guitar' }),
+    at(0, 0, 1),
+    { pitches: [{ step: 'F', alter: 1, octave: 4 }], slashed: true },
+  )
+  const [system = []] = await draw(showing(score, { showTab: true }))
+  const frets = marksIn(system, 'tabnote').filter(({ text }) => text)
+  const [open, third, small] = frets
+  assert.ok(open && third && small)
+  assert.deepEqual([open.text, third.text, small.text], ['0', '3', '2'])
+  // It is drawn inside its note, two thirds of a fret's size, on the same
+  // string and to the left.
+  assert.deepEqual(small.in, ['tabnote', 'tabnote'])
+  assert.deepEqual([third.size, Math.round(small.size * 100) / 100], [11, 7.33])
+  assert.ok(Math.abs(small.y - third.y) < 2)
+  assert.ok(open.x < small.x && small.x < third.x)
+})
+
+// What is drawn once a mark is typed on the line at an event of a score that
+// was drawn without it, which keeps what it can of that drawing.
+async function drawnAfterTyping(
+  score: Score,
+  eventsOn: number,
+  line: string,
+): Promise<Mark[][]> {
+  const page = await openDrawn(score, 1200)
+  await page.keyboard.press('e')
+  for (let moved = 0; moved < eventsOn; moved += 1) {
+    await page.keyboard.press('l')
+  }
+  await page.keyboard.press(':')
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+  const systems: Mark[][] = []
+  for (const svg of await page.locator('.systems svg').all()) {
+    systems.push(await svg.evaluate(readMarks))
+  }
+  await page.context().close()
+  return systems
+}
+
+test('small notes typed before a note of a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written([['C5/q E5/q G5/h', 'C5/w']])
+  const graced = setGraceNotes(score, at(0, 0, 1), {
+    pitches: [{ step: 'D', alter: 1, octave: 5 }],
+    slashed: true,
+    slurred: true,
+  })
+  const kept = await drawnAfterTyping(score, 1, 'grace d# slur')
+  assert.equal(smallNotes(kept[0] ?? []).length, 4)
+  assert.deepEqual(kept, await draw(graced))
 })

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { Help } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
@@ -428,7 +429,12 @@ export function EditorScreen(props: {
         <>
           <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu place="marks" title="Marks" run={run} />
+          <CommandMenu
+            place="marks"
+            title="Marks"
+            run={run}
+            help={<HelpAt topic="marks" />}
+          />
           <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>

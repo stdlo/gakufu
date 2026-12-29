@@ -194,6 +194,19 @@ test('a note that runs past the barline carries on in the next measure, tied', (
   assert.deepEqual(cursor, { ...START, measure: 1, tick: 6720 })
 })
 
+test('a note cut by the barline keeps the small notes before it on its first piece', () => {
+  const at = { ...START, tick: 20160 }
+  const grace = { pitches: [{ step: 'D', alter: 0, octave: 4 } as const] }
+  const { score } = writeEvents(emptyScore(2), at, [{ ...note('half'), grace }])
+  const pieces = [0, 1].map((measure) =>
+    voiceAt(score, { ...START, measure }).events.map((event) => event.grace),
+  )
+  assert.deepEqual(pieces, [
+    [undefined, undefined, grace],
+    [undefined, undefined, undefined],
+  ])
+})
+
 test('writing past the last measure adds a measure with the same time', () => {
   const at = { ...START, tick: 13440 }
   const { score } = writeEvents(emptyScore(1, 3), at, [note('half')])

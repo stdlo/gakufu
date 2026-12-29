@@ -31,6 +31,7 @@ import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
 import { addClefChanges } from './clefs.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
+import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
@@ -161,9 +162,13 @@ function tabVoice(
     const positions = tabPositions(event.notes, tuning, capo)
       .filter((position) => position !== undefined)
       .map((position) => ({ str: position.string, fret: position.fret }))
-    return positions.length > 0
-      ? new TabNote({ ...struct(event), positions })
-      : new GhostNote(struct(event))
+    if (positions.length === 0) return new GhostNote(struct(event))
+    const note = new TabNote({ ...struct(event), positions })
+    const top = positions.at(-1)
+    if (event.grace && top) {
+      addGraceFrets(note, event.grace, top.str, tuning, capo)
+    }
+    return note
   })
   tuplets(notes, runs)
   return softVoice(meta, notes)
@@ -297,7 +302,12 @@ export function engraveStaff(
     const notes = events.map((event, e) => {
       const clef = clefs[e] ?? measure.clef
       const note = staveNote(event, clef, voiceIndex, voices)
-      addAccidentals(note, event, accidentals[voiceIndex]?.[e] ?? [])
+      addAccidentals(note, event, accidentals.notes[voiceIndex]?.[e] ?? [])
+      if (event.grace) {
+        const signs = accidentals.grace[voiceIndex]?.[e] ?? []
+        const isLower = voices > 1 && voiceIndex > 0
+        addGraceNotes(note, event.grace, clef, isLower, signs)
+      }
       if (instrument === 'guitar') addFrettingFingers(note, event, clef)
       return note
     })

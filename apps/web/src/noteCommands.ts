@@ -12,6 +12,7 @@ import {
   slur,
 } from './changes.ts'
 import { copy, cut, paste } from './clipboard.ts'
+import { grace, graceTyped } from './graceChanges.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
@@ -207,6 +208,28 @@ export const NOTE_COMMANDS: Command[] = [
     words: 'pause hold',
     key: 'Shift+Y',
     edit: hold,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Grace notes',
+    words: 'small acciaccatura crushed ornament before the beat',
+    typed: 'grace',
+    ask: 'Small notes before the beat, as “d” or “c# d slur”.',
+    answered: (editor) => graceTyped(editor, 'slashed'),
+    unanswered: 'Remove the grace notes',
+    edit: (editor, answer) => grace(editor, answer, 'slashed'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Appoggiatura',
+    words: 'small grace notes leaning ornament on the beat',
+    typed: 'appoggiatura',
+    ask: 'Small notes on the beat, as “d” or “c# d slur”.',
+    answered: (editor) => graceTyped(editor, 'plain'),
+    unanswered: 'Remove the appoggiatura',
+    edit: (editor, answer) => grace(editor, answer, 'plain'),
   },
   {
     kind: 'fingers',

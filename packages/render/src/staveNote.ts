@@ -3,9 +3,11 @@
 
 import {
   midiNumber,
+  type Alter,
   type Clef,
   type DurationBase,
   type Event,
+  type Pitch,
 } from '@gakufu/core'
 import {
   Accidental as AccidentalSign,
@@ -53,6 +55,23 @@ function restKey(
   return treble ? 'e/4' : 'g/2'
 }
 
+// A pitch as VexFlow names the place it is drawn at. An octave clef draws
+// its notes an octave from where they sound.
+export function keyOf(pitch: Pitch, clef: Clef): string {
+  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
+  return (
+    pitch.step.toLowerCase() +
+    ACCIDENTAL[pitch.alter] +
+    '/' +
+    (pitch.octave + octaveUp)
+  )
+}
+
+// The sign of an accidental as VexFlow names it.
+export function signOf(alter: Alter): string {
+  return ACCIDENTAL[alter] || 'n'
+}
+
 export function struct(event: Event) {
   return {
     duration: DURATION[event.duration.base],
@@ -67,21 +86,13 @@ export function staveNote(
   voices: number,
 ): StaveNote {
   const isRest = event.notes.length === 0
-  // An octave clef draws its notes an octave from where they sound.
-  const octaveUp = clef === 'treble8vb' ? 1 : clef === 'treble8va' ? -1 : 0
   const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
   const note = new StaveNote({
     ...struct(event),
     duration: DURATION[event.duration.base] + (isRest ? 'r' : ''),
     keys: isRest
       ? [restKey(clef, event.duration.base, voice, voices)]
-      : sounding.map(
-          (pitch) =>
-            pitch.step.toLowerCase() +
-            ACCIDENTAL[pitch.alter] +
-            '/' +
-            (pitch.octave + octaveUp),
-        ),
+      : sounding.map((pitch) => keyOf(pitch, clef)),
     clef: vexClef(clef),
     ...(voices > 1
       ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
@@ -142,7 +153,7 @@ export function addAccidentals(
   event.notes.forEach(({ alter }, index) => {
     const accidental = accidentals[index]
     if (!accidental) return
-    const sign = new AccidentalSign(ACCIDENTAL[alter] || 'n')
+    const sign = new AccidentalSign(signOf(alter))
     if (accidental === 'courtesy') sign.setAsCautionary()
     drawn.addModifier(sign, heads[index])
   })

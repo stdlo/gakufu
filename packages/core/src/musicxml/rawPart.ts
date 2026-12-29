@@ -16,6 +16,7 @@ import type {
 import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
+import type { WaitingGrace } from './readGrace.ts'
 import type { Reporter } from './report.ts'
 
 // One note, chord, or rest of the file. Ticks are counted from the start
@@ -162,6 +163,9 @@ export type MeasureReader = {
   // Slurs that stop in this measure on a staff the file writes before the
   // one they start on, by number.
   earlySlurStops: Map<string, RawSlur>
+  // The small notes read in each voice, by its number, that wait for the
+  // note they lead to.
+  grace: Map<string, WaitingGrace>
 }
 
 // Moves the time at which the next element applies.

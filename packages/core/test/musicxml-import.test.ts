@@ -2327,3 +2327,125 @@ describe('octave lines', () => {
     ])
   })
 })
+
+// A small note before the next note, with what its `grace` element says.
+function small(step: string, grace: string, after = ''): string {
+  return (
+    `<note>${grace}<pitch><step>${step}</step><octave>4</octave></pitch>` +
+    `<voice>1</voice><type>eighth</type>${after}</note>`
+  )
+}
+
+function slurMark(type: string, number: string): string {
+  return `<notations><slur type="${type}" number="${number}"/></notations>`
+}
+
+test('small notes are read onto the note they lead to, with their stroke and their slur', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        small('D', '<grace slash="yes"/>', slurMark('start', '2')) +
+        quarter('E', slurMark('stop', '2')) +
+        small('F', '<grace/>') +
+        small('G', '<grace/>') +
+        quarter('A') +
+        quarter('B') +
+        quarter('C'),
+    ),
+    'id',
+  )
+  const events = staffMeasureAt(score, FIRST).voices[0]?.events ?? []
+  assert.deepEqual(
+    events.map(({ grace }) => grace),
+    [
+      {
+        pitches: [{ step: 'D', alter: 0, octave: 4 }],
+        slashed: true,
+        slurred: true,
+      },
+      {
+        pitches: [
+          { step: 'F', alter: 0, octave: 4 },
+          { step: 'G', alter: 0, octave: 4 },
+        ],
+      },
+      undefined,
+      undefined,
+    ],
+  )
+  assert.deepEqual(
+    events.map(({ slurStart, slurEnd }) => [slurStart, slurEnd]),
+    [
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
+  )
+  assert.deepEqual(report.items, [])
+})
+
+test('a slur from a small note that goes on past its note starts on that note', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        small('D', '<grace/>', slurMark('start', '1')) +
+        quarter('E') +
+        quarter('F', slurMark('stop', '1')) +
+        quarter('G') +
+        quarter('A'),
+    ),
+    'id',
+  )
+  const events = staffMeasureAt(score, FIRST).voices[0]?.events ?? []
+  assert.deepEqual(
+    events.map(({ slurStart, slurEnd }) => [slurStart, slurEnd]),
+    [
+      [true, undefined],
+      [undefined, true],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
+  )
+  assert.deepEqual(eventAt(score, FIRST).grace, {
+    pitches: [{ step: 'D', alter: 0, octave: 4 }],
+  })
+  assert.deepEqual(report.items, [])
+})
+
+test('small notes with no note after them, or before a rest, are reported', () => {
+  const rest =
+    '<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>'
+  const { score, report } = importMusicXml(
+    document(
+      'Recorder',
+      PLAIN_ATTRIBUTES +
+        small('D', '<grace/>') +
+        rest +
+        quarter('E') +
+        quarter('F') +
+        quarter('G') +
+        small('A', '<grace/>') +
+        small('B', '<grace/>'),
+    ),
+    'id',
+  )
+  const events = staffMeasureAt(score, FIRST).voices[0]?.events ?? []
+  assert.deepEqual(
+    events.map(({ grace }) => grace),
+    [undefined, undefined, undefined, undefined],
+  )
+  assert.deepEqual(
+    report.items.map(({ what, outcome, count }) => [what, outcome, count]),
+    [
+      [
+        'Grace notes before a rest, or before a note that was left out',
+        'dropped',
+        1,
+      ],
+      ['Grace notes with no note after them in their measure', 'dropped', 2],
+    ],
+  )
+})

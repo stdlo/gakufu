@@ -4,9 +4,7 @@
 
 import {
   FASTEST_TEMPO,
-  HIGHEST_OCTAVE,
   JUMP_WORDS,
-  LOWEST_OCTAVE,
   OCTAVE_LINE_KINDS,
   SCHEMA_VERSION,
   SLOWEST_TEMPO,
@@ -27,6 +25,7 @@ import {
   isObject,
   isOneOf,
   isOptional,
+  isPitch,
   isText,
   isWithin,
   LONGEST_TEXT,
@@ -37,7 +36,6 @@ import { dropUnknownFields } from './knownFields.ts'
 import { fitsEventMarks, fitsNoteMarks } from './markTable.ts'
 import { areOctaveLines } from './octaveLines.ts'
 import { fromOlderVersion } from './olderScores.ts'
-import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 
@@ -101,13 +99,7 @@ function isDuration(value: unknown): value is Duration {
 }
 
 function isNote(value: unknown, instrument: Instrument): value is Note {
-  return (
-    isObject(value) &&
-    isOneOf(value.step, STEPS) &&
-    isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
-    isWithin(value.octave, LOWEST_OCTAVE, HIGHEST_OCTAVE) &&
-    fitsNoteMarks(value, instrument)
-  )
+  return isPitch(value) && fitsNoteMarks(value, instrument)
 }
 
 function isEvent(value: unknown, instrument: Instrument): value is Event {

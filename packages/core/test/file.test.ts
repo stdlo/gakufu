@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { produce } from 'immer'
 import {
+  eventAt,
   guitarStudy,
   importGuitarText,
   importMidi,
@@ -14,6 +15,7 @@ import {
   scoreToFile,
   staffMeasureAt,
   setClef,
+  setGraceNotes,
   setLyric,
   setMeasureMeta,
   setSound,
@@ -26,6 +28,7 @@ import {
   writeTake,
   type Event,
   type Instrument,
+  type Pitch,
   type Score,
 } from '../src/index.ts'
 
@@ -130,7 +133,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 4 },
+    score: { ...odeToJoy(), schemaVersion: 5 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -248,8 +251,10 @@ function savedIn(version: number): string {
   )
 }
 
-test('a file saved in the first version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(3))
+test('a file saved in an earlier version opens, and saves the same in this one', () => {
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(4))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(4))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(4))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all
@@ -296,6 +301,26 @@ test('how long a syllable is held is kept in a file, and a hold over no whole nu
       message: 'This Gakufu file is damaged.',
     })
   }
+})
+
+test('the small notes before a note are kept in a file, and a rest has none', () => {
+  const pitch: Pitch = { step: 'D', alter: 1, octave: 5 }
+  const grace = { pitches: [pitch], slashed: true, slurred: true }
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const graced = setGraceNotes(odeToJoy(), first, grace)
+  const opened = scoreFromFile(scoreToFile(graced), graced.id)
+  assert.deepEqual(eventAt(opened, first).grace, grace)
+  assert.deepEqual(opened, graced)
+  const beforeRest = scoreToFile(graced).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}]',
+    '"notes":[]',
+  )
+  assert.notEqual(beforeRest, scoreToFile(graced))
+  assert.throws(() => scoreFromFile(beforeRest, 'id'), ScoreFileError)
+  const tooMany = setGraceNotes(odeToJoy(), first, {
+    pitches: Array.from({ length: 9 }, () => pitch),
+  })
+  assert.throws(() => scoreFromFile(scoreToFile(tooMany), 'id'), ScoreFileError)
 })
 
 test('a clef that changes inside a measure is kept in a file', () => {

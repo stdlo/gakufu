@@ -13,6 +13,7 @@ import {
   LOWEST_OCTAVE,
   type Note,
   type Part,
+  type Pitch,
   type Score,
   type Sound,
   type Staff,
@@ -94,6 +95,14 @@ function notesIn({ voices }: StaffMeasure): Note[] {
   return voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes))
 }
 
+// The pitches a measure is written with: its notes, and the small notes
+// before them.
+function pitchesIn({ voices }: StaffMeasure): Pitch[] {
+  return voices.flatMap(({ events }) =>
+    events.flatMap(({ notes, grace }) => [...notes, ...(grace?.pitches ?? [])]),
+  )
+}
+
 function eventsOf(staff: Staff): Event[] {
   return staff.measures.flatMap((measure) =>
     measure.voices.flatMap((voice) => voice.events),
@@ -147,7 +156,7 @@ function moveOctaves(
   for (const measure of staff.measures) {
     mapClefs(measure, clefFor)
     moveUnchecked(measure, () => {
-      for (const note of notesIn(measure)) note.octave += octaves
+      for (const pitch of pitchesIn(measure)) pitch.octave += octaves
     })
   }
 }

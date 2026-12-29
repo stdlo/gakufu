@@ -2,6 +2,8 @@
 // is read with, and the limits, which are far past any real score and keep a
 // file from asking the editor to draw or play something that would hang it.
 
+import { HIGHEST_OCTAVE, LOWEST_OCTAVE } from './model.ts'
+import { STEPS } from './pitch.ts'
 import { TICKS_PER_QUARTER } from './ticks.ts'
 
 export type Json = Record<string, unknown>
@@ -77,4 +79,14 @@ export const LONGEST_TEXT = {
 
 export function isText(value: unknown, longest: number): value is string {
   return typeof value === 'string' && value.length <= longest
+}
+
+// A pitch in an octave a note can be written in.
+export function isPitch(value: unknown): value is Json {
+  return (
+    isObject(value) &&
+    isOneOf(value.step, STEPS) &&
+    isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
+    isWithin(value.octave, LOWEST_OCTAVE, HIGHEST_OCTAVE)
+  )
 }

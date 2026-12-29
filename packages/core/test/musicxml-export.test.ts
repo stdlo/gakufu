@@ -963,3 +963,53 @@ describe('octave lines survive export and import', () => {
     )
   })
 })
+
+test('the small notes before a note survive export and import, on a guitar with tablature too', () => {
+  const grace = {
+    pitches: [
+      { step: 'B', alter: -1, octave: 3 } as const,
+      { step: 'C', alter: 1, octave: 4 } as const,
+    ],
+    slashed: true,
+    slurred: true,
+  }
+  const plain = { pitches: [{ step: 'F', alter: 0, octave: 4 } as const] }
+  for (const instrument of ['piano', 'guitar'] as const) {
+    const empty = newScore({
+      id: 'test',
+      title: 'Test',
+      instrument,
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const shown = produce(empty, (draft) => {
+      const [part] = draft.parts
+      if (part && instrument === 'guitar') part.showTab = true
+    })
+    const { score } = writeEvents(shown, START, [
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [{ step: 'D', alter: 0, octave: 4 }],
+        grace,
+        slurStart: true,
+      },
+      {
+        duration: { base: 'half', dots: 0 },
+        notes: [{ step: 'E', alter: 0, octave: 4 }],
+        grace: plain,
+        slurEnd: true,
+      },
+    ])
+    const again = importMusicXml(exportMusicXml(score), 'test')
+    assert.deepEqual(again.report.items, [])
+    const events = staffMeasureAt(again.score, FIRST).voices[0]?.events ?? []
+    assert.deepEqual(
+      events.map((event) => [event.grace, event.slurStart, event.slurEnd]),
+      [
+        [grace, true, undefined],
+        [plain, undefined, true],
+      ],
+    )
+  }
+})

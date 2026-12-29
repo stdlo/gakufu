@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { KIND_WORD } from './kinds.ts'
@@ -199,11 +199,17 @@ export function closingFirst(popover: string, run: Run): Run {
 // read from the table of commands and sorted by what each is for, so one
 // added to the table is here with nothing else written. Choosing one does it
 // and closes the menu.
-export function CommandMenu(props: { place: Place; title: string; run: Run }) {
+export function CommandMenu(props: {
+  place: Place
+  title: string
+  run: Run
+  // The “?” of what the menu leaves to Help.
+  help?: ReactNode
+}) {
   const { place, run } = props
   const kinds = [...Map.groupBy(commandsAt(place), ({ kind }) => kind)]
   return (
-    <Popover id={menuId(place)} title={props.title}>
+    <Popover id={menuId(place)} title={props.title} help={props.help}>
       {kinds.map(([kind, commands]) => (
         <CommandGroup
           key={kind}

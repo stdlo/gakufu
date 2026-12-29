@@ -197,8 +197,8 @@ export function alterNotes(score: Score, refs: EventRef[], by: number): Score {
   })
 }
 
-// Moves notes by an interval, keeping its spelling. Chord symbols on the
-// events move too.
+// Moves notes by an interval, keeping its spelling. The small notes before
+// them and the chord symbols on the events move too.
 export function transposeEvents(
   score: Score,
   refs: EventRef[],
@@ -217,6 +217,11 @@ function transposeEvent(
   event.notes = event.notes.map((note) =>
     repitched(note, transposePitch(note, interval), instrument),
   )
+  if (event.grace) {
+    event.grace.pitches = event.grace.pitches.map((pitch) =>
+      transposePitch(pitch, interval),
+    )
+  }
   if (event.chordSymbol) {
     event.chordSymbol = transposeChordSymbol(event.chordSymbol, interval)
   }

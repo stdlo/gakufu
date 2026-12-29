@@ -3,8 +3,9 @@
 
 // Version 2 added the clef changes inside a measure and the octave lines of a
 // staff. Version 3 added how long a syllable is held: before it, one was held
-// along the notes a slur or tie joined to its own.
-export const SCHEMA_VERSION = 3
+// along the notes a slur or tie joined to its own. Version 4 added grace
+// notes.
+export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -71,6 +72,21 @@ export const DYNAMICS: readonly Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
 export type Hairpin = 'crescendo' | 'diminuendo'
 export const HAIRPINS: readonly Hairpin[] = ['crescendo', 'diminuendo']
 
+// The small notes played before a note or a chord, each of one pitch, in
+// the order they are played.
+export type GraceNotes = {
+  pitches: Pitch[]
+  // With a stroke through the stem they are an acciaccatura, played before
+  // the beat. Without it they are an appoggiatura, played on the beat in
+  // time taken from the note.
+  slashed?: boolean
+  // A slur leads from the first of them to the note.
+  slurred?: boolean
+}
+
+// How many small notes one note can have before it.
+export const MOST_GRACE_NOTES = 8
+
 export type Lyric = {
   verse: number
   text: string
@@ -96,6 +112,8 @@ export type Event = {
   lyrics?: Lyric[]
   slurStart?: boolean
   slurEnd?: boolean
+  // Only a note or a chord has small notes before it.
+  grace?: GraceNotes
   // A hold: the note or rest lasts as long as the player likes.
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.
