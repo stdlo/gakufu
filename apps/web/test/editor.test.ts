@@ -170,6 +170,20 @@ test('a typed letter takes the sharp its key signature gives it', () => {
   ])
 })
 
+test('Notes begun on a note keeps its length, so a pitch put right changes no other note', () => {
+  const wrong = keyed(blank(), 'n', 'g', 'a', 'b', 'c', '7', 'g', 'Escape')
+  const editor = keyed(select(wrong, eventOf(0, 1)), 'n', 'f')
+  assert.deepEqual(written(editor.score, 0), [
+    'G4:quarter',
+    'F#4:quarter',
+    'B4:quarter',
+    'C5:quarter',
+  ])
+  // An empty measure's rest says nothing of the next note's length.
+  const half = keyed(blank(), '6', 'Escape')
+  assert.equal(keyed(half, 'n').duration.base, 'half')
+})
+
 test('letters do nothing outside Notes', () => {
   const before = blank()
   assert.equal(typeLetter(before, 'G').score, before.score)
@@ -2619,16 +2633,17 @@ function markingKeys(mode: ModeName, instrument: Instrument): string[] {
 
 test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
   for (const instrument of INSTRUMENTS) {
-    // The next note's length is another's, so that any letter changes one.
-    const typed = keyed(scoreOf(instrument, 2), 'n', 'g', 'a', 'b', 'c', '4')
+    const typed = keyed(scoreOf(instrument, 2), 'n', 'g', 'a', 'b', 'c')
     const normal = select(toNormal(typed), eventOf(0, 1))
     // Nothing to undo, so that undo is not among the keys that change.
     const ready = { ...copy(select(normal, eventOf(0, 2))), past: [] }
     const editing = select(ready, eventOf(0, 1))
     for (const mode of MODES) {
       const way = { ...WAY_IN, normal: 'Escape', view: 'v' }[mode]
-      const there = keyed(editing, way)
-      assert.equal(there.mode.name, mode)
+      const entered = keyed(editing, way)
+      assert.equal(entered.mode.name, mode)
+      // The next note's length is another's, so that any letter changes one.
+      const there = mode === 'notes' ? keyed(entered, '4') : entered
       const keys = new Set(COMMANDS.flatMap(keysOf))
       const changing = [...keys].filter(
         (key) =>

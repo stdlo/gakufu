@@ -1,6 +1,6 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { cursorAt } from '@gakufu/core'
+import { cursorAt, eventAt } from '@gakufu/core'
 import { NORMAL, single, VIEW, withSelection, type Editor } from './editor.ts'
 
 // Goes between viewing and editing. The selection stays.
@@ -21,12 +21,18 @@ export function toNormal(editor: Editor): Editor {
 }
 
 // Notes mode starts at the selected event; leaving it keeps the
-// selection.
+// selection. On a note, the next one gets that note's length, so that writing
+// another in its place changes the pitch and nothing after it.
 export function toggleNotes(editor: Editor): Editor {
   if (editor.mode.name === 'notes') return toNormal(editor)
   const head = editor.selection?.head
+  const there = head && eventAt(editor.score, head)
+  const isOnNote = there !== undefined && there.notes.length > 0
   return {
     ...editor,
+    duration: isOnNote
+      ? { base: there.duration.base, dots: there.duration.dots }
+      : editor.duration,
     mode: { name: 'notes', stacking: false },
     cursor: head ? cursorAt(editor.score, head) : editor.cursor,
     selection: single(head),
