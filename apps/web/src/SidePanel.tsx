@@ -19,6 +19,7 @@ import { partAtSelection, selected, type Editor } from './editor.ts'
 import { insertNotes, pickOnNeck } from './entry.ts'
 import { HandOnKeys } from './HandOnKeys.tsx'
 import { HandOnNeck } from './HandOnNeck.tsx'
+import { HandOnRecorder } from './HandOnRecorder.tsx'
 import { HandSection } from './HandSection.tsx'
 import { timeOf, type Looking } from './hands.ts'
 import { audition, type NoteGroup } from './playback.ts'
@@ -57,8 +58,8 @@ function noteAt(editor: Editor, guitar: Guitar, place: TabPosition): Note {
 }
 
 // The panel beside the score that shows how to play what is selected:
-// the hand there and where it goes next, on a guitar's neck or a
-// piano's keys, and then the chord or note on each of three instruments.
+// the hand there and where it goes next, on a guitar's neck, a piano's keys,
+// or a recorder, and then the chord or note on each of the three.
 // While the score plays it follows the notes that are sounding.
 export function SidePanel() {
   const score = useEditor((editor) => editor.score)
@@ -184,6 +185,9 @@ export function SidePanel() {
             .filter(({ at }) => at.part === watchedIndex && at.staff === staff)
             .flatMap(({ notes }) => notes)}
         />
+      )}
+      {watched?.instrument === 'recorder' && (
+        <HandOnRecorder looking={looking} part={watchedIndex} />
       )}
       <ChordPanel
         shown={shown}

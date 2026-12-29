@@ -173,6 +173,26 @@ test('while the score plays the shapes go on with the music', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('the last measure is deleted while it sounds, and the fingering panel goes on with what is left', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  await page.keyboard.press('e')
+  await page.keyboard.press('$')
+  // Slowed down, the measure is still heard when it is gone.
+  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.4')
+  await page.keyboard.press('Space')
+  const playing = page.getByText(/^Playing/)
+  await playing.waitFor()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('delete measure')
+  await page.keyboard.press('Enter')
+  await page.getByText('Measure 15 of 15').waitFor()
+  assert.ok(await playing.isVisible())
+  await page.getByRole('heading', { name: 'Now and next' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a piano’s hand is shown on its keys with its fingers, the right for the upper staff and the left for the lower', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -191,6 +211,19 @@ test('a piano’s hand is shown on its keys with its fingers, the right for the 
   await panel
     .locator('.hand-keys .mark.now >> nth=2')
     .waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a recorder’s fingering is beside the next one, with the holes that change marked', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  const fingerings = page.locator('.now-and-next li')
+  await fingerings.last().waitFor()
+  assert.deepEqual(await fingerings.allInnerTexts(), ['B5', 'D6'])
+  // From B to D the thumb and the first finger lift, and the second goes down.
+  assert.equal(await fingerings.first().locator('.change').count(), 0)
+  assert.equal(await fingerings.last().locator('.change').count(), 3)
   assert.deepEqual(errors, [])
 })
 

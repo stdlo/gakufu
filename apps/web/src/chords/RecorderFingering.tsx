@@ -14,6 +14,9 @@ function holeY(index: number): number {
   return FIRST_HOLE + HOLE_GAP * index + (index >= 3 ? HAND_GAP : 0)
 }
 
+// Beside each hole that changes.
+const MARK_X = 49
+
 function describe({ thumb, holes, bellClosed }: Fingering): string {
   const numbered = holes.map((hole, i) => `${i + 1} ${hole}`)
   const end = bellClosed ? ', end of the recorder closed' : ''
@@ -64,15 +67,40 @@ function PairedHole({ hole, y }: { hole: Hole; y: number }) {
   )
 }
 
+// Points at a hole that changes: from the right, and at the thumb's from
+// under it.
+function ChangeMark({
+  x,
+  y,
+  turn = 0,
+}: {
+  x: number
+  y: number
+  turn?: number
+}) {
+  return (
+    <path
+      className="change"
+      d="M 0 0 L 6 -4 V 4 Z"
+      transform={`translate(${x} ${y}) rotate(${turn})`}
+    />
+  )
+}
+
 // A recorder seen from the front, mouthpiece at the top, with the thumb
-// hole from the back drawn beside it. A filled hole is covered.
-export function RecorderFingering({ fingering }: { fingering: Fingering }) {
+// hole from the back drawn beside it. A filled hole is covered. With the
+// fingering before it, the holes that are not as they were there are marked.
+export function RecorderFingering(props: {
+  fingering: Fingering
+  before?: Fingering
+}) {
+  const { fingering, before = fingering } = props
   return (
     <svg
       className="recorder-fingering"
       role="img"
       aria-label={describe(fingering)}
-      width={52}
+      width={56}
       height={HEIGHT}
     >
       <path className="body" d={`M 20 1 V ${HEIGHT - 8} H 46 V 1`} />
@@ -99,6 +127,18 @@ export function RecorderFingering({ fingering }: { fingering: Fingering }) {
           height={5}
           rx={1}
         />
+      )}
+      {fingering.thumb !== before.thumb && (
+        <ChangeMark x={9} y={FIRST_HOLE + HOLE + 3} turn={90} />
+      )}
+      {fingering.holes.map(
+        (hole, i) =>
+          hole !== before.holes[i] && (
+            <ChangeMark key={i} x={MARK_X} y={holeY(i)} />
+          ),
+      )}
+      {fingering.bellClosed !== before.bellClosed && (
+        <ChangeMark x={MARK_X} y={HEIGHT - 5} />
       )}
     </svg>
   )

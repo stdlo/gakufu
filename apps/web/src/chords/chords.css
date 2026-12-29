@@ -369,3 +369,31 @@
   text-anchor: middle;
   dominant-baseline: central;
 }
+
+/* A recorder's fingering beside the one after it. */
+.now-and-next {
+  display: flex;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.now-and-next li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-12);
+  border: 2px solid var(--accent);
+  border-radius: var(--round);
+}
+
+.now-and-next .next {
+  border: 1px dashed var(--soft);
+  color: var(--soft);
+}
+
+.recorder-fingering .change {
+  fill: var(--accent);
+}
