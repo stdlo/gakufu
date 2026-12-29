@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
+import { breakableSound, type Breakage } from './breakableSound.ts'
 import { savedScore } from './savedScore.ts'
 import {
   audioSession,
@@ -32,9 +33,19 @@ test('sound the browser keeps off until a touch is told of, and Play can be pres
   assert.deepEqual(errors, [])
 })
 
+// Moves the page's clock on past how long the app waits for sound to
+// start: from the output it has, and then from another one.
+async function waitedOut(page: Page): Promise<void> {
+  await page.clock.runFor(1000)
+  await settled(page)
+  await page.clock.runFor(2200)
+}
+
 test('sound that never starts is told of, but not when it was paused meanwhile', async () => {
-  const { page, errors } = await openApp(() => {
-    AudioContext.prototype.resume = () => new Promise(() => undefined)
+  const { page, errors } = await openApp(breakableSound)
+  await page.evaluate(() => {
+    window.sound.breaksAll = true
+    window.sound.breakAs('unanswering')
   })
   // The test moves the page's clock on, past how long the app waits for
   // sound to start.
@@ -42,14 +53,14 @@ test('sound that never starts is told of, but not when it was paused meanwhile',
   await openSample(page, 'Ode to Joy')
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await play.click()
-  const reason = page.getByText('the browser couldn’t start it')
-  await page.clock.fastForward(3200)
+  const reason = page.getByText('The sound didn’t start. Press Play again.')
+  await waitedOut(page)
   await reason.waitFor()
   await play.waitFor()
   await page.keyboard.press('Space')
   await reason.waitFor({ state: 'hidden' })
   await page.keyboard.press('Space')
-  await page.clock.fastForward(3200)
+  await waitedOut(page)
   await settled(page)
   assert.equal(await reason.count(), 0)
   assert.deepEqual(errors, [])
@@ -64,7 +75,7 @@ test('a browser with no sound output says so', async () => {
       }
     }
   })
-  await page.getByText('the browser couldn’t start it').waitFor()
+  await page.getByText('The sound didn’t start. Press Play again.').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -269,6 +280,71 @@ test('a browser with an audio session is told the sound is for listening to once
     'auto',
   )
   assert.deepEqual([...errors, ...untouched.errors], [])
+})
+
+// Waits until the line that follows the sound moves, which is only there
+// while the score plays.
+async function lineMoves(page: Page): Promise<void> {
+  await page.locator('.playhead').waitFor()
+  const from = await lineAt(page)
+  await page.waitForFunction((before) => {
+    const line = document.querySelector('.playhead:not([hidden])')
+    return line !== null && line.getBoundingClientRect().left !== before
+  }, from)
+}
+
+function lineAt(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document.querySelector('.playhead')?.getBoundingClientRect().left ?? 0,
+  )
+}
+
+const BREAKAGES: [Breakage, string][] = [
+  ['unanswering', 'that never answers when it is asked to run'],
+  ['still', 'that says it runs while its clock stands still'],
+  ['interrupted', 'that another app took and never gave back'],
+  ['closed', 'that the browser closed'],
+]
+
+for (const [breakage, told] of BREAKAGES) {
+  test(`Play goes on where it was paused after an output ${told}`, async (t) => {
+    const { page, errors, play } = await playWith(breakableSound)
+    await lineMoves(page)
+    await page.getByRole('button', { name: 'Pause' }).click()
+    await page.evaluate((as) => window.sound.breakAs(as), breakage)
+    const pressed = performance.now()
+    await play.click()
+    await lineMoves(page)
+    t.diagnostic(`${Math.round(performance.now() - pressed)} ms`)
+    assert.deepEqual(
+      await page.evaluate(() => [window.sound.opened, window.sound.open]),
+      [2, 1],
+    )
+    assert.equal(await page.locator('.status .notice').count(), 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a score whose sound is taken while it plays is paused and says so, and Play goes on from there, given back or not', async () => {
+  const { page, errors, play } = await playWith(breakableSound)
+  const stopped = page.getByText('The sound stopped. Press Play to go on.')
+  await page.waitForFunction(() => window.sound.opened === 1)
+  await lineMoves(page)
+  const from = await lineAt(page)
+  await page.evaluate(() => window.sound.breakAs('interrupted'))
+  await stopped.waitFor()
+  await play.click()
+  await lineMoves(page)
+  assert.ok((await lineAt(page)) > from)
+  await page.evaluate(() => window.sound.breakAs('interrupted'))
+  await stopped.waitFor()
+  await page.evaluate(() => window.sound.giveBack())
+  await play.click()
+  await lineMoves(page)
+  assert.equal(await page.evaluate(() => window.sound.open), 1)
+  assert.equal(await stopped.count(), 0)
+  assert.deepEqual(errors, [])
 })
 
 test('the speed slider says how fast the score will play', async () => {

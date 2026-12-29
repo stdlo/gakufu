@@ -145,7 +145,12 @@ export function pianoNotes(page: Page): Promise<PianoNote[]> {
 // Gives the browser the audio session an iPhone's has, which is for
 // whatever the page turns out to play until the page says.
 export function audioSession(): void {
-  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+  Object.defineProperty(navigator, 'audioSession', {
+    value: Object.assign(new EventTarget(), {
+      type: 'auto',
+      state: 'inactive',
+    }),
+  })
 }
 
 // A browser that has never had Gakufu open, at a link.

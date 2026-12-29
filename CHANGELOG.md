@@ -118,6 +118,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
 - Each part has a sound, chosen in “This score” or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.
 - On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
@@ -129,6 +130,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- A take whose sound stops under it ends and says so, with what was played kept, and the next one starts on a sound that works.
 - On a busy or slow device the delay of the speakers is measured as it is, and notes played into the microphone are written at their time: sound the device skipped was left out of the count, so the delay came out short, or the clicks were said not to be heard.
 - In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
 - Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.

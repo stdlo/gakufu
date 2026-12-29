@@ -10,7 +10,7 @@ import {
   type Cursor,
   type Take,
 } from '@gakufu/core'
-import { Click } from '@gakufu/playback'
+import { Click, whenStill, type Output } from '@gakufu/playback'
 import { useSyncExternalStore } from 'react'
 import type { Editor } from './editor.ts'
 import {
@@ -22,7 +22,7 @@ import {
   type Microphone,
 } from './microphone.ts'
 import type { PlayInChoices } from './playIn.ts'
-import { NOT_HEARD, TAKING } from './playInRefusal.ts'
+import { NOT_HEARD, SOUND_STOPPED, TAKING } from './playInRefusal.ts'
 import { setPlayIn } from './playInState.ts'
 import { getEditor, setEditor } from './store.ts'
 import { takeStart, withTake, type TakeOf } from './take.ts'
@@ -64,20 +64,35 @@ export function ended(signal: AbortSignal): Promise<void> {
   })
 }
 
+// Ends a take whose sound dies under it, and says so.
+export function endWhenStill(
+  output: Output,
+  stop: () => void,
+  signal: AbortSignal,
+): void {
+  whenStill(
+    output,
+    () => {
+      setPlayIn({ message: SOUND_STOPPED })
+      stop()
+    },
+    signal,
+  )
+}
+
 // How late the microphone hears the speakers, in seconds: as it was
 // measured for these devices, or measured now with four clicks.
 export async function delayThrough(
-  context: AudioContext,
   microphone: Microphone,
   signal: AbortSignal,
 ): Promise<number> {
-  const { devices } = microphone
+  const { devices, output } = microphone
   if (delayOf(devices) === undefined) {
     setPlayIn({ phase: 'measuring' })
-    const measured = await measureDelay(context, microphone, signal)
+    const measured = await measureDelay(microphone, signal)
     if (measured === undefined) {
       // A browser without that figure is taken to be on time.
-      assumeDelay(devices, context.outputLatency ?? 0)
+      assumeDelay(devices, output.context.outputLatency ?? 0)
       setPlayIn({ message: NOT_HEARD })
     } else {
       keepDelay(devices, measured)
@@ -98,19 +113,21 @@ export function showTake(base: Editor, take: Take, takeOf: TakeOf): void {
 
 // Counts in to a take that starts in the editor's measure, and clicks on
 // through it, until the signal is aborted. The panel is told when the
-// count is over, and the page where the take is. Settles with the time
-// on the audio clock of the take's first downbeat.
-export async function countIn(
+// count is over, and the page where the take is. Returns the time on the
+// audio clock of the take's first downbeat.
+export function countIn(
+  output: Output,
   choices: PlayInChoices,
   base: Editor,
   after: 'playing' | 'recording',
   signal: AbortSignal,
-): Promise<number> {
+): number {
   const at = takeStart(base)
   const { tempo, clickThrough } = choices
   const { start, between } = takeClick(base.score, at.measure, choices)
   const click = new Click()
-  const downbeat = await click.start(
+  const downbeat = click.start(
+    output,
     (from, to) =>
       between(from, to).filter(({ time }) => clickThrough || time < 0),
     start,

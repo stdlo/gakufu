@@ -3,7 +3,7 @@ import {
   type Performance,
   type PerformedNote,
 } from '@gakufu/core'
-import { audioOutput, turnOn, type Output } from './output.ts'
+import { audioOutput, turnOn, whenStill, type Output } from './output.ts'
 import {
   notesStarting,
   notesUnderWay,
@@ -38,6 +38,8 @@ type Run = {
   scheduledTo: number
   voices: { note: PerformedNote; voice: Voice }[]
   timer: ReturnType<typeof setInterval>
+  // Aborted when the run ends.
+  over: AbortController
 }
 
 // Plays a performance. Positions are seconds into the performance as it
@@ -50,6 +52,13 @@ export class Player {
   // Where playback goes on from when nothing is playing.
   #restingPosition = 0
   #listeners = new Set<() => void>()
+  readonly #onStill: () => void
+
+  // `onStill` is called when the sound dies while something plays. It is
+  // paused then, and the next play goes on from there on another output.
+  constructor(onStill: () => void = () => undefined) {
+    this.#onStill = onStill
+  }
 
   // Stops, and goes back to the start.
   load(performance: Performance): void {
@@ -90,7 +99,33 @@ export class Player {
   // is playing then, and the next call goes on from the same position.
   async play(from = this.position): Promise<void> {
     this.#silence()
-    const output = audioOutput()
+    const run = this.#start(audioOutput(), from)
+    let output: Output
+    try {
+      output = await turnOn(run.output)
+    } catch (error) {
+      // Paused, or played from elsewhere, while the browser took its time.
+      if (this.#run !== run) return
+      this.#silence()
+      this.#restingPosition = from
+      throw error
+    }
+    if (this.#run !== run) return
+    // Turning the sound on may have taken another output, which has none of
+    // the notes given to the first.
+    if (output !== run.output) this.#silence()
+    const { over } = output === run.output ? run : this.#start(output, from)
+    whenStill(
+      output,
+      () => {
+        this.pause()
+        this.#onStill()
+      },
+      over.signal,
+    )
+  }
+
+  #start(output: Output, from: number): Run {
     const { context, master } = output
     const mix = new GainNode(context)
     mix.connect(master)
@@ -105,19 +140,12 @@ export class Player {
       scheduledTo: from,
       voices: [],
       timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
+      over: new AbortController(),
     }
     this.#setRun(run)
     for (const note of notesUnderWay(this.#performance, from)) sound(run, note)
     this.#tick(run)
-    try {
-      await turnOn(context)
-    } catch (error) {
-      // Paused, or played from elsewhere, while the browser took its time.
-      if (this.#run !== run) return
-      this.#silence()
-      this.#restingPosition = from
-      throw error
-    }
+    return run
   }
 
   pause(): void {
@@ -158,9 +186,8 @@ export class Player {
     const position = positionAt(run.anchor, now)
     if (position >= this.#performance.length) {
       // The last notes are left to ring.
-      clearInterval(run.timer)
       this.#restingPosition = 0
-      this.#setRun(undefined)
+      this.#end(run)
       return
     }
     run.voices = run.voices.filter(({ note }) => soundingEnd(note) > position)
@@ -173,13 +200,18 @@ export class Player {
 
   #silence(): void {
     if (!this.#run) return
-    const { timer, mix, voices, output } = this.#run
-    clearInterval(timer)
+    const { mix, voices, output } = this.#run
     const fadeStart = output.context.currentTime + FADE_SECONDS
     const fadeEnd = fadeStart + FADE_SECONDS
     mix.gain.setValueAtTime(1, fadeStart)
     mix.gain.linearRampToValueAtTime(0, fadeEnd)
     for (const { voice } of voices) voice.releaseAt(fadeEnd)
+    this.#end(this.#run)
+  }
+
+  #end({ timer, over }: Run): void {
+    clearInterval(timer)
+    over.abort()
     this.#setRun(undefined)
   }
 }

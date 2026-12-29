@@ -15,23 +15,33 @@ import {
   type Performance,
   type PerformedNote,
   type Pitch,
-  type Score,
   type Sound,
 } from '@gakufu/core'
 import {
   areFetched,
   expectSound,
   fetchSounds,
+  noteSound,
   Player,
   SoundOff,
 } from '@gakufu/playback'
 import { useSyncExternalStore } from 'react'
-import { refuse, selected, type Selection } from './editor.ts'
+import { refuse, selected, type Editor } from './editor.ts'
+import {
+  NOT_STARTED,
+  NOT_TOUCHED,
+  SLOW,
+  STOPPED,
+  TAKEN,
+} from './soundNotices.ts'
 import { instrumentOf, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, update } from './store.ts'
 import type { Told } from './pointer.ts'
 
-const player = new Player()
+const player = new Player(() => {
+  paused = whereItIs()
+  update((editor) => refuse(editor, STOPPED))
+})
 // Chords heard from the panel, which don't stop the score.
 const auditions = new Player()
 // The piano's keys, each with a player of its own, so that keys pressed
@@ -40,28 +50,42 @@ const keyPlayers = new Map<number, Player>()
 let performance: Performance | undefined
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
-let paused: { score: Score; selection: Selection | undefined } | undefined
+type Place = Pick<Editor, 'score' | 'selection'>
+let paused: Place | undefined
 
-const NOT_TOUCHED: Told = {
-  keys: 'No sound yet. Click the page, then Play.',
-  touch: 'No sound yet. Tap the page, then Play.',
+function whereItIs(): Place {
+  const { score, selection } = getEditor()
+  return { score, selection }
 }
-// Said of a take's click too, which is the same sound.
-export const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
 
-// Does what makes a sound, and says on the status line why when there is
-// none.
-async function sounding(make: () => Promise<void>): Promise<void> {
+// Why the sound did not come. An error that is not the browser's refusal is
+// a fault of ours, and is thrown on.
+function whyNoSound(error: unknown): Told | string {
+  if (error instanceof SoundOff && error.isInterrupted) return TAKEN
+  const isSilence = error instanceof SoundOff || error instanceof DOMException
+  if (!isSilence) throw error
+  const isForbidden =
+    !navigator.userActivation.hasBeenActive || error.name === 'NotAllowedError'
+  return isForbidden ? NOT_TOUCHED : NOT_STARTED
+}
+
+// By now a sound has started, or it is said that it is waited for.
+const SLOW_MILLISECONDS = 1000
+
+// Plays with a player, and says on the status line why when no sound comes,
+// or that one is slow to.
+async function playOn(on: Player, from?: number): Promise<void> {
+  const slow = setTimeout(() => {
+    if (on.isPlaying) update((editor) => refuse(editor, SLOW))
+  }, SLOW_MILLISECONDS)
   try {
-    await make()
+    await on.play(from)
+    if (on.isPlaying && getEditor().notice === SLOW) update((editor) => editor)
   } catch (error) {
-    // Anything else is a fault of ours.
-    const isSilence = error instanceof SoundOff || error instanceof DOMException
-    if (!isSilence) throw error
-    const isForbidden =
-      !navigator.userActivation.hasBeenActive ||
-      error.name === 'NotAllowedError'
-    update((editor) => refuse(editor, isForbidden ? NOT_TOUCHED : NOT_STARTED))
+    const why = whyNoSound(error)
+    update((editor) => refuse(editor, why))
+  } finally {
+    clearTimeout(slow)
   }
 }
 
@@ -72,22 +96,18 @@ let waiting: object | undefined
 // Plays the score once the recordings of its sounds are here. Where some
 // couldn't be fetched, it plays in the app's own sounds and the status
 // line says so.
-function playScore(sounds: Sound[], from?: number): Promise<void> {
+async function playScore(sounds: Sound[], from?: number): Promise<void> {
   const mine = {}
   waiting = mine
-  return sounding(async () => {
-    expectSound()
-    // With nothing to fetch the score is playing before this returns, as
-    // whoever pressed Play is shown at once.
-    const unfetched = areFetched(sounds) ? [] : await fetchSounds(sounds)
-    if (waiting !== mine) return
-    waiting = undefined
-    await player.play(from)
-    if (unfetched.length === 0) return
-    update((editor) => refuse(editor, notLoadedNotice(unfetched)))
-  }).finally(() => {
-    if (waiting === mine) waiting = undefined
-  })
+  expectSound()
+  // With nothing to fetch the score is playing before this returns, as
+  // whoever pressed Play is shown at once.
+  const unfetched = areFetched(sounds) ? [] : await fetchSounds(sounds)
+  if (waiting !== mine) return
+  waiting = undefined
+  await playOn(player, from)
+  if (unfetched.length === 0) return
+  update((editor) => refuse(editor, notLoadedNotice(unfetched)))
 }
 
 export function isPlaying(): boolean {
@@ -115,10 +135,12 @@ export function togglePlayback(): void {
     return
   }
   if (player.isPlaying) {
+    noteSound('Pause pressed')
     player.pause()
     paused = { score, selection }
     return
   }
+  noteSound('Play pressed')
   const sounds = score.parts.map(soundOf)
   const hasMore = performance && player.position < performance.length
   if (paused?.score === score && paused.selection === selection && hasMore) {
@@ -233,7 +255,7 @@ async function playAlone(
     pedals: [],
     length: Math.max(...notes.map((note) => note.start + note.length)),
   })
-  await alone.play(0)
+  await playOn(alone, 0)
 }
 
 const AUDITION_SECONDS = 1.5
@@ -242,17 +264,15 @@ const AUDITION_SECONDS = 1.5
 // fetched for it: until they are here for another reason, the notes are in the
 // app's own sound.
 function playOnce(alone: Player, notes: Pitch[], sound: Sound): void {
-  void sounding(() =>
-    playAlone(
-      alone,
-      notes.map((note) => ({
-        start: 0,
-        length: AUDITION_SECONDS,
-        midi: midiNumber(note),
-        instrument: instrumentOf(sound),
-        sound,
-      })),
-    ),
+  void playAlone(
+    alone,
+    notes.map((note) => ({
+      start: 0,
+      length: AUDITION_SECONDS,
+      midi: midiNumber(note),
+      instrument: instrumentOf(sound),
+      sound,
+    })),
   )
 }
 
@@ -326,25 +346,21 @@ async function broughtFor(sound: Sound, notice: string): Promise<boolean> {
 }
 
 // Fetches what the sound that was just chosen for a part is played from.
-export function fetchSound(sound: Sound): Promise<void> {
-  return sounding(async () => {
-    await broughtFor(sound, notLoadedNotice([sound]))
-  })
+export async function fetchSound(sound: Sound): Promise<void> {
+  await broughtFor(sound, notLoadedNotice([sound]))
 }
 
 // Plays a short phrase in a sound, to hear it before it is chosen, once its
 // recordings are here.
-export function hearSound(sound: Sound): Promise<void> {
+export async function hearSound(sound: Sound): Promise<void> {
   // Why it was not heard the last time may no longer be so.
   update((editor) => editor)
-  return sounding(async () => {
-    expectSound()
-    if (!(await broughtFor(sound, notLoadedNotice([sound])))) return
-    const instrument = instrumentOf(sound)
-    const phrase = PHRASES[instrument]
-    await playAlone(
-      auditions,
-      phrase.map((note) => ({ ...note, instrument, sound })),
-    )
-  })
+  expectSound()
+  if (!(await broughtFor(sound, notLoadedNotice([sound])))) return
+  const instrument = instrumentOf(sound)
+  const phrase = PHRASES[instrument]
+  await playAlone(
+    auditions,
+    phrase.map((note) => ({ ...note, instrument, sound })),
+  )
 }

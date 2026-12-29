@@ -1,9 +1,17 @@
-// Where the page's sound goes. Everything that plays shares one, and so
-// one audio clock: a click, the notes played to it, and what a microphone
-// hears can be timed against each other.
+// Where the page's sound goes. Everything that plays shares one output,
+// and so one audio clock: a click, the notes played to it, and what a
+// microphone hears can be timed against each other.
+//
+// An output can die while its page lives on. Safari on an iPhone may leave
+// a context "running" with a clock that stands still once the page has been
+// in the background, resolve `resume` on it all the same, or never settle
+// `resume` at all (WebKit's bugs 276687, 263627, and 291892). So what says
+// that the sound is on is the clock, seen to move, and never the context's
+// word, and a press that finds a dead output opens another.
 
 import type { Sound } from '@gakufu/core'
 import { fetchSamples, samplesOf } from './samples.ts'
+import { noteSound } from './soundLog.ts'
 import { isSampled } from './sounds.ts'
 import { createMaster } from './voices.ts'
 
@@ -11,32 +19,20 @@ export type Output = { context: AudioContext; master: AudioNode }
 
 let output: Output | undefined
 
-// The browser keeps the sound off until the context is resumed from a
-// click or a key press.
-export function audioOutput(): Output {
-  if (!output) {
-    const context = new AudioContext()
-    output = { context, master: createMaster(context) }
-    setAudioSession('playback')
-  }
-  return output
-}
+type SessionType = 'playback' | 'play-and-record'
 
 // The Audio Session API, which only Safari has so far, so TypeScript's
 // own types leave it out.
 declare global {
   interface Navigator {
-    readonly audioSession?: {
-      type:
-        | 'auto'
-        | 'playback'
-        | 'transient'
-        | 'transient-solo'
-        | 'ambient'
-        | 'play-and-record'
+    readonly audioSession?: EventTarget & {
+      type: SessionType | 'auto' | 'transient' | 'transient-solo' | 'ambient'
+      readonly state: 'inactive' | 'active' | 'interrupted'
     }
   }
 }
+
+let sessionType: SessionType = 'playback'
 
 // Says what the page's sound is for, where the browser asks. An iPhone or
 // iPad takes sound from the Web Audio API for sound that goes with
@@ -45,18 +41,63 @@ declare global {
 // that it both plays and records, or it is given no microphone. The cost
 // is the same as for any music app: other apps' sound stops while this
 // page plays.
-export function setAudioSession(type: 'playback' | 'play-and-record'): void {
-  if (navigator.audioSession) navigator.audioSession.type = type
+export function setAudioSession(type: SessionType): void {
+  sessionType = type
+  if (!navigator.audioSession || navigator.audioSession.type === type) return
+  navigator.audioSession.type = type
+  noteSound(`session set to ${type}`)
 }
 
-// Asks the browser for sound now, for what will be played once its
-// recordings have come: a browser lets only a click or a key press turn
-// its sound on, and by then the press is over. Whether the sound came on
-// is for `Player.play` to say.
-export function expectSound(): void {
-  audioOutput()
-    .context.resume()
-    .catch(() => undefined)
+// Notes what an iPhone does to the page that may cost it its sound.
+function noteSurroundings(): void {
+  document.addEventListener('visibilitychange', () =>
+    noteSound(`page ${document.visibilityState}`),
+  )
+  const session = navigator.audioSession
+  session?.addEventListener('statechange', () =>
+    noteSound(`session ${session.state}`),
+  )
+}
+
+let opened = 0
+
+function openOutput(): Output {
+  if (opened === 0) noteSurroundings()
+  const context = new AudioContext()
+  opened += 1
+  const name = `output ${opened}`
+  noteSound(`${name} opened, ${context.state}`)
+  context.addEventListener('statechange', () =>
+    noteSound(`${name} ${context.state}`),
+  )
+  const made = { context, master: createMaster(context) }
+  output = made
+  setAudioSession(sessionType)
+  return made
+}
+
+// The old output is closed before the new one is opened: WebKit plays all
+// of a page's contexts through one shared output, which it starts again
+// only once none of them is left on it.
+function replaceOutput(old: Output, why: string): Output {
+  noteSound(`output ${opened} given up: ${why}`)
+  if (old.context.state !== 'closed') {
+    old.context.close().catch(() => undefined)
+  }
+  return openOutput()
+}
+
+let turningOn: Promise<Output> | undefined
+
+// The output as a press of the user's finds it: another one where the last
+// was closed by the browser, or taken for something else and maybe never
+// given back. The browser keeps the sound off until `turnOn`.
+export function audioOutput(): Output {
+  if (!output) return openOutput()
+  const { state } = output.context
+  const isLost = state === 'closed' || state === 'interrupted'
+  // One that is being turned on is given its time first.
+  return isLost && !turningOn ? replaceOutput(output, state) : output
 }
 
 // Whether these sounds can be played as they are, with nothing to fetch
@@ -78,25 +119,133 @@ export async function fetchSounds(sounds: Iterable<Sound>): Promise<Sound[]> {
   return sampled.filter((_, index) => fetched[index]?.status === 'rejected')
 }
 
-// Longer than a slow output, such as headphones without a wire, takes to
-// start.
-const PATIENCE_MILLISECONDS = 3000
-
 // Said of a sound that the browser neither starts nor refuses.
-export class SoundOff extends Error {}
+export class SoundOff extends Error {
+  // Whether a call, or another app, has the sound.
+  readonly isInterrupted: boolean
 
-// Turns the sound on. A browser that waits for the page to be touched first,
-// or whose sound output has failed, may leave the context asleep and say
-// nothing, so waiting for it ends in a `SoundOff`.
-export async function turnOn(context: AudioContext): Promise<void> {
-  const { promise: asleep, reject } = Promise.withResolvers<never>()
-  const timer = setTimeout(
-    () => reject(new SoundOff('The audio context did not start')),
-    PATIENCE_MILLISECONDS,
-  )
-  try {
-    await Promise.race([context.resume(), asleep])
-  } finally {
-    clearTimeout(timer)
+  constructor(state: AudioContextState) {
+    super(`The audio clock stands still, and the context is ${state}`)
+    this.isInterrupted = state === 'interrupted'
   }
+}
+
+const LOOK_MILLISECONDS = 20
+
+// How long an output has to move its clock: from when it says it runs, and
+// from when it was asked to.
+type Patience = { running: number; starting: number }
+
+// One that says it runs moves its clock within a tenth of a second, and one
+// that is starting says so within half a second on most devices.
+const FIRST: Patience = { running: 300, starting: 700 }
+// Nothing better comes after the second, so it is waited for longer than a
+// slow output, such as headphones without a wire, takes to start.
+const SECOND: Patience = { running: 2000, starting: 2000 }
+
+// Asks an output to run, and settles with whether its clock moved in time.
+// Rejects when the browser refuses.
+async function startsMoving(
+  context: AudioContext,
+  patience: Patience,
+): Promise<boolean> {
+  const { promise, resolve, reject } = Promise.withResolvers<boolean>()
+  const stoodAt = context.currentTime
+  const asked = performance.now()
+  let runningFrom: number | undefined
+  context.resume().catch(reject)
+  const looking = setInterval(() => {
+    const now = performance.now()
+    if (context.currentTime > stoodAt) resolve(true)
+    else if (context.state === 'running') {
+      runningFrom ??= now
+      if (now - runningFrom >= patience.running) resolve(false)
+    } else if (now - asked >= patience.starting) resolve(false)
+  }, LOOK_MILLISECONDS)
+  try {
+    return await promise
+  } finally {
+    clearInterval(looking)
+  }
+}
+
+function isForbidden(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotAllowedError'
+}
+
+async function liveOutput(first: Output): Promise<Output> {
+  let why = 'its clock stood still'
+  try {
+    if (await startsMoving(first.context, FIRST)) return first
+  } catch (error) {
+    // Another output would be refused too.
+    if (isForbidden(error)) throw error
+    why = String(error)
+  }
+  const { state } = first.context
+  // It was not when it was found, so whatever took it has it still.
+  if (state === 'interrupted') throw new SoundOff(state)
+  const second = replaceOutput(first, `${state}, ${why}`)
+  try {
+    if (await startsMoving(second.context, SECOND)) return second
+  } catch (error) {
+    if (isForbidden(error)) throw error
+  }
+  throw new SoundOff(second.context.state)
+}
+
+// Turns the sound on, and settles with the output whose clock moves, which
+// is another one than `first` where that was dead. It has to be called from
+// a click or a key press the first time, or the browser keeps the sound
+// off. Rejects with a `SoundOff`, or with the browser's own refusal.
+export async function turnOn(first = audioOutput()): Promise<Output> {
+  if (turningOn) {
+    // This press may be allowed to start what an earlier one was not.
+    output?.context.resume().catch(() => undefined)
+    return turningOn
+  }
+  turningOn = liveOutput(first)
+  try {
+    return await turningOn
+  } catch (error) {
+    noteSound(`no sound: ${String(error)}`)
+    throw error
+  } finally {
+    turningOn = undefined
+  }
+}
+
+// Asks the browser for sound now, for what will be played once its
+// recordings have come: a browser lets only a click or a key press turn
+// its sound on, and by then the press is over. Whether the sound came on
+// is for `Player.play` to say.
+export function expectSound(): void {
+  turnOn().catch(() => undefined)
+}
+
+const WATCH_MILLISECONDS = 100
+// Three seconds: an output may stand still for up to two just after it has
+// started, while the device behind it wakes.
+const STILL_LOOKS = 30
+
+// Calls back once an output that was on has stood still for three seconds,
+// unless the signal is aborted first. What is counted is looks at the clock
+// and not time, so that a page the phone had put to sleep finds its sound
+// where it left it.
+export function whenStill(
+  { context }: Output,
+  callback: () => void,
+  signal: AbortSignal,
+): void {
+  let stoodAt = context.currentTime
+  let looks = 0
+  const watching = setInterval(() => {
+    looks = context.currentTime === stoodAt ? looks + 1 : 0
+    stoodAt = context.currentTime
+    if (looks < STILL_LOOKS) return
+    clearInterval(watching)
+    noteSound(`output ${opened} stood still while playing, ${context.state}`)
+    callback()
+  }, WATCH_MILLISECONDS)
+  signal.addEventListener('abort', () => clearInterval(watching))
 }
