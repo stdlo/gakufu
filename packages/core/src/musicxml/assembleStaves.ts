@@ -18,7 +18,8 @@ import {
   type StaffTime,
   type TimeSignature,
 } from '../model.ts'
-import { isEarlier, octaveLineOverNotes } from '../octaveLines.ts'
+import { isEarlier } from '../octaveLines.ts'
+import { octaveLineOverNotes } from '../settleOctaveLines.ts'
 import { durationTicks } from '../ticks.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
