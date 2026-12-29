@@ -27,6 +27,7 @@ import {
   setPickup,
   setPluck,
   setTime,
+  octavesAboveWritten,
   settleOctaveLines,
   shiftSteps,
   scoreFromFile,
@@ -1150,6 +1151,46 @@ test('a line ends with its last note, and before a note of the other voice that 
   assert.deepEqual(octaveLines(settleOctaveLines(later).score), ['8va 0:2-0:3'])
 })
 
+test('an octave line takes in both notes of a tie, so that no tie goes from a note under it to one that is not', () => {
+  const rests = 'r r r r | r r r r'
+  const plain = hands('C6 F6 F6 D6 | D6 E6 r r', rests)
+  const second = { ...FIRST, event: 1 }
+  const fourth = { ...FIRST, event: 3 }
+  const score = toggleTie(toggleTie(plain, second), fourth)
+  const over = (from: [number, number], to: [number, number]) =>
+    toggleOctaveLine(score, UPPER, stretch(from, to), '8va')
+  // Put over the first of two tied notes, it runs over the second too.
+  assert.deepEqual(octaveLines(over([0, 0], [0, 2])), ['8va 0:0-0:3'])
+  // Over the second, it starts with the first.
+  assert.deepEqual(octaveLines(over([0, 2], [0, 3])), ['8va 0:1-0:3'])
+  // And across the barline.
+  assert.deepEqual(octaveLines(over([0, 3], [1, 0])), ['8va 0:3-1:1'])
+  // Taken off one of the two, it comes off both.
+  const all = over([0, 0], [1, 2])
+  const off = toggleOctaveLine(all, UPPER, stretch([0, 2], [0, 3]), '8va')
+  assert.deepEqual(octaveLines(off), ['8va 0:0-0:1', '8va 0:3-1:2'])
+  // A tie made from the last note under a line takes the line on with it.
+  const short = toggleOctaveLine(plain, UPPER, stretch([0, 0], [0, 2]), '8va')
+  const tied = settleOctaveLines(toggleTie(short, second))
+  assert.deepEqual(octaveLines(tied.score), ['8va 0:0-0:3'])
+  assert.equal(settleOctaveLines(tied.score).score, tied.score)
+  assert.equal(written(tied.score), 'C5 F5 F5 D6 | D6 E6 r r')
+})
+
+test('a tie from the last note under one line to the first under the next puts both notes under the later line', () => {
+  const plain = hands('C6 F6 F6 D6', 'r r r r')
+  const two = toggleOctaveLine(
+    toggleOctaveLine(plain, UPPER, stretch([0, 0], [0, 2]), '8va'),
+    UPPER,
+    stretch([0, 2], [1, 0]),
+    '15ma',
+  )
+  assert.deepEqual(octaveLines(two), ['8va 0:0-0:2', '15ma 0:2-1:0'])
+  const tied = settleOctaveLines(toggleTie(two, { ...FIRST, event: 1 }))
+  assert.deepEqual(octaveLines(tied.score), ['8va 0:0-0:1', '15ma 0:1-1:0'])
+  assert.equal(tied.removed, 0)
+})
+
 test('a pickup that cuts a measure back leaves no line over the time that is gone, and a line up to the new barline ends at it', () => {
   const rests = 'r r r r | r r r r'
   const score = hands('C6 D6 E6 r | C6 D6 E6 F6', rests)
@@ -1255,7 +1296,29 @@ test('no edit leaves a staff with an octave line that has one end, runs backward
           )
           assert.ok(starts.includes(from.tick), where)
         }
+        // Both notes of a tie are written at one height.
+        staff.measures.forEach((measure, index) => {
+          for (const voice of measure.voices) {
+            const starts = eventStarts(voice)
+            voice.events.forEach((held, at) => {
+              if (!held.notes.some((note) => note.tieToNext)) return
+              const isLast = at === voice.events.length - 1
+              const next = isLast
+                ? { measure: index + 1, tick: 0 }
+                : { measure: index, tick: starts[at + 1] ?? 0 }
+              assert.equal(
+                octavesAboveWritten(staff, next),
+                octavesAboveWritten(staff, {
+                  measure: index,
+                  tick: starts[at] ?? 0,
+                }),
+                where,
+              )
+            })
+          }
+        })
       }
+      assert.equal(settleOctaveLines(score).score, score, where)
       assert.deepEqual(scoreFromFile(scoreToFile(score), score.id), score)
       const again = importMusicXml(exportMusicXml(score), score.id)
       assert.deepEqual(

@@ -14,6 +14,7 @@ import type {
   StaffTime,
 } from './model.ts'
 import { eventStarts, voiceTicks } from './ticks.ts'
+import { MAX_VOICES } from './write.ts'
 
 // How many octaves above where it is written a note under a line sounds.
 export const OCTAVES_ABOVE_WRITTEN: Record<OctaveLineKind, number> = {
@@ -189,7 +190,7 @@ function outside(line: OctaveLine, { from, to }: StaffStretch): OctaveLine[] {
 }
 
 // Lines in their order, two of a kind that meet made one.
-function joined(lines: OctaveLine[]): OctaveLine[] {
+export function joined(lines: OctaveLine[]): OctaveLine[] {
   const inOrder = lines.toSorted((a, b) => (isEarlier(a.from, b.from) ? -1 : 1))
   const whole: OctaveLine[] = []
   for (const line of inOrder) {
@@ -246,10 +247,63 @@ export function areOctaveLines(lines: OctaveLine[], measures: number): boolean {
   })
 }
 
+// One voice's notes and rests in some measures of a staff, in their order,
+// each with when it starts.
+function timed(staff: Staff, voice: number, first: number, last: number) {
+  return staff.measures.slice(first, last + 1).flatMap((measure, index) => {
+    const events = measure.voices[voice]?.events ?? []
+    const starts = eventStarts({ events })
+    return events.map((event, at) => ({
+      event,
+      start: { measure: first + index, tick: starts[at] ?? 0 },
+      end: { measure: first + index, tick: starts[at + 1] ?? 0 },
+    }))
+  })
+}
+
+// A stretch made longer at either end until no tie goes from a note inside
+// it to one outside. Two tied notes are one held note, and with one of them
+// under an octave line they would be written at two heights with a tie from
+// one to the other, so print ends a line where no tie crosses its end.
+export function overTies(staff: Staff, stretch: StaffStretch): StaffStretch {
+  const isInside = (time: StaffTime, { from, to }: StaffStretch) =>
+    !isEarlier(time, from) && isEarlier(time, to)
+  let whole = stretch
+  for (;;) {
+    let { from, to } = whole
+    // Only a tie by one of the two ends can cross it, so a long stretch is
+    // looked at there and not all the way along.
+    const before = Math.max(0, from.measure - 1)
+    const ends =
+      to.measure - from.measure > 2
+        ? [
+            [before, from.measure],
+            [to.measure - 1, to.measure],
+          ]
+        : [[before, to.measure]]
+    for (const [first = 0, last = 0] of ends) {
+      for (let voice = 0; voice < MAX_VOICES; voice += 1) {
+        const events = timed(staff, voice, first, last)
+        events.forEach(({ event, start }, index) => {
+          const next = events[index + 1]
+          if (!next || !event.notes.some((note) => note.tieToNext)) return
+          const startsInside = isInside(start, whole)
+          if (startsInside === isInside(next.start, whole)) return
+          if (startsInside) to = next.end
+          else from = start
+        })
+      }
+    }
+    if (isSame(from, whole.from) && isSame(to, whole.to)) return whole
+    whole = { from, to }
+  }
+}
+
 // Puts an octave line of a kind over a stretch of a staff, in place of
 // whatever part of another line was there. A stretch that is already under
 // a line of that kind comes out from under it instead: the whole line goes
-// when the stretch is all of it.
+// when the stretch is all of it. Either way the stretch takes in both notes
+// of a tie.
 export function toggleOctaveLine(
   score: Score,
   ref: StaffRef,
@@ -257,7 +311,8 @@ export function toggleOctaveLine(
   kind: OctaveLineKind,
 ): Score {
   const staff = staffAt(score, ref)
-  const over = { from: stretch.from, to: settledTime(staff, stretch.to) }
+  const { from, to } = overTies(staff, stretch)
+  const over = { from, to: settledTime(staff, to) }
   if (!isEarlier(over.from, over.to)) return score
   const lines = staff.octaveLines ?? []
   const isUnder = lines.some(

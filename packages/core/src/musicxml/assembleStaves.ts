@@ -19,7 +19,7 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { isEarlier } from '../octaveLines.ts'
-import { octaveLineOverNotes } from '../settleOctaveLines.ts'
+import { octaveLineOverNotes, octaveLinesApart } from '../settleOctaveLines.ts'
 import { durationTicks } from '../ticks.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
@@ -326,7 +326,7 @@ function octaveLinesOf(
     else dropped(from.measure, 'have no note under them')
   }
   for (const { from } of open) dropped(from.measure, 'miss an end')
-  return lines
+  return lines.map(octaveLinesApart)
 }
 
 // The marks of one kind in the order of their time, and one that stops before
