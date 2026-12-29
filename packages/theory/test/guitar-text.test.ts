@@ -746,13 +746,13 @@ describe('what is known of a song besides its text', () => {
   test('is refused where it can’t be read, with how to write it', () => {
     assert.throws(() => readWith({ known: { tuning: 'G C E A' } }, 'G'), {
       message:
-        'The tuning “G C E A” can’t be read. Write the names of the 6 ' +
+        'The tuning can’t be read. Write the names of the 6 ' +
         'strings, the lowest first, such as “D A D G B E” for six, or leave ' +
         'it empty.',
     })
     assert.throws(() => readWith({ known: { key: 'H' } }, 'G'), {
       message:
-        'The key “H” can’t be read. Write it as “G” or “F#m”, or leave it ' +
+        'The key can’t be read. Write it as “G” or “F#m”, or leave it ' +
         'empty.',
     })
   })

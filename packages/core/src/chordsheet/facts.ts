@@ -208,15 +208,13 @@ function knownFacts(known: KnownFacts, strings: number): Partial<Facts> {
   }
   if (tuning && !facts.tuning) {
     throw new TabError(
-      `The tuning “${tuning}” can’t be read. Write the names of the ` +
-        `${strings} strings, the lowest first, such as “D A D G B E” for six, ` +
-        'or leave it empty.',
+      `The tuning can’t be read. Write the names of the ${strings} strings, the ` +
+        'lowest first, such as “D A D G B E” for six, or leave it empty.',
     )
   }
   if (key && !facts.key) {
     throw new TabError(
-      `The key “${key}” can’t be read. Write it as “G” or “F#m”, or leave it ` +
-        'empty.',
+      'The key can’t be read. Write it as “G” or “F#m”, or leave it empty.',
     )
   }
   return facts

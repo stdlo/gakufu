@@ -30,7 +30,12 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
 import { Options } from './Options.tsx'
-import { PasteTab, usePastedTab } from './PasteTab.tsx'
+import {
+  PasteTab,
+  usePastedTab,
+  useSentSheet,
+  type Pasted,
+} from './PasteTab.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
@@ -124,8 +129,12 @@ export function Library(props: {
   // The scores deleted since the library was opened.
   const [justDeleted, setJustDeleted] = useState<string[]>([])
   const [search, setSearch] = useState('')
-  // The tab last pasted on the page, which its form opens with.
-  const [pasted, setPasted] = useState('')
+  // The tab last pasted on the page or sent to it, which its form opens with.
+  // Each has a number, so that the form is made anew for it.
+  const [{ pasted, number }, setPasted] = useState<{
+    pasted: Pasted
+    number: number
+  }>({ pasted: { text: '' }, number: 0 })
   // Why something was not done, and the popover that was open then, if one
   // was: that is where it is said, as the page is under it.
   const [problem, setProblem] = useState<
@@ -138,10 +147,12 @@ export function Library(props: {
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])
-  usePastedTab((text) => {
-    setPasted(text)
+  function openPasted(pasted: Pasted) {
+    setPasted((last) => ({ pasted, number: last.number + 1 }))
     document.getElementById('paste-tab')?.showPopover()
-  })
+  }
+  usePastedTab((text) => openPasted({ text }))
+  useSentSheet(openPasted, refuse)
   // Why a file was not opened is no longer news once something else is done.
   const forgetProblem = () => setProblem(undefined)
 
@@ -368,7 +379,7 @@ export function Library(props: {
         isWide
         {...refusing('paste-tab')}
       >
-        <PasteTab key={pasted} text={pasted} onImported={props.onImported} />
+        <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
       {refusalIn(undefined)}

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { sendToGakufu } from './sendToGakufu.ts'
 
 const WORKER = 'sw.js'
 // Where the build puts what only the transcriber needs: its worker, the
@@ -63,7 +64,7 @@ export default defineConfig({
   define: {
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), sendToGakufu(), serviceWorker()],
   worker: {
     rolldownOptions: {
       output: {

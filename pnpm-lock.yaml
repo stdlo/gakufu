@@ -209,6 +209,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@gakufu/send-to-gakufu':
+        specifier: workspace:*
+        version: link:../../packages/send-to-gakufu
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -275,6 +278,12 @@ importers:
       vexflow:
         specifier: ^5.12.0
         version: 5.12.0
+
+  packages/send-to-gakufu:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/theory:
     dependencies:

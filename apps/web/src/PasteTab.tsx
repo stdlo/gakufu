@@ -2,12 +2,20 @@ import {
   holdsChordSheet,
   holdsTab,
   importGuitarText,
+  isSheetLink,
+  sheetFromLink,
+  LinkError,
   type ChordSheetOptions,
   type ImportReport,
+  type SentSheet,
 } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
 import { useEffect, useRef, useState } from 'react'
+import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
+
+// What a box says that is left for the text to fill.
+const FROM_TEXT = 'From the text'
 
 function isTextBox(target: EventTarget | null): boolean {
   return (
@@ -31,18 +39,55 @@ export function usePastedTab(onTab: (text: string) => void): void {
   })
 }
 
+// Calls back with the sheet that the address was opened with, as a tab's page
+// sends it, or with why it can't be read. The address is then the library's
+// again, so that a reload does not bring the sheet back.
+export function useSentSheet(
+  onSheet: (sheet: SentSheet) => void,
+  onProblem: (why: string) => void,
+): void {
+  useEffect(() => {
+    const take = () => {
+      const { hash } = location
+      if (!isSheetLink(hash)) return
+      history.replaceState(null, '', '#/')
+      try {
+        onSheet(sheetFromLink(hash))
+      } catch (error) {
+        if (!(error instanceof LinkError)) throw error
+        onProblem(error.message)
+      }
+    }
+    // A popover can be filled and opened only once React has finished.
+    queueMicrotask(take)
+    window.addEventListener('hashchange', take)
+    return () => window.removeEventListener('hashchange', take)
+  })
+}
+
+// A text that was pasted, with what a tab's page says of it if it came from
+// one.
+export type Pasted = Pick<SentSheet, 'text'> & Partial<SentSheet>
+
+function typedIn(form: FormData, name: string): string {
+  return String(form.get(name)).trim()
+}
+
 // Makes a score of a guitar tab or a chord sheet in plain text, as tab
 // sites have them.
 export function PasteTab(props: {
-  text: string
+  pasted: Pasted
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [problem, setProblem] = useState<string>()
+  const { pasted } = props
+  // The names are from outside, so what is no chord's name is not shown as one.
+  const shapes = (pasted.shapes ?? []).filter(({ name }) => chordTones(name))
   const title = useRef<HTMLInputElement>(null)
 
   async function make(
     text: string,
-    typedTitle: string,
+    typed: { title: string; composer: string },
     options: ChordSheetOptions,
   ) {
     setProblem(undefined)
@@ -53,7 +98,11 @@ export function PasteTab(props: {
         chordTones,
         options,
       )
-      const titled = { ...score, title: typedTitle || score.title }
+      const titled = {
+        ...score,
+        title: typed.title || score.title,
+        composer: typed.composer || score.composer,
+      }
       if (!titled.title) {
         setProblem('The text gives no title. Type one above.')
         title.current?.focus()
@@ -73,10 +122,24 @@ export function PasteTab(props: {
       onSubmit={(event) => {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
-        void make(String(form.get('tab')), String(form.get('title')).trim(), {
-          shapes: form.get('chords') === 'strummed' ? chordShapes : undefined,
-          fillsPhrases: form.get('held') === 'two',
-        })
+        const capo = typedIn(form, 'capo')
+        void make(
+          String(form.get('tab')),
+          {
+            title: typedIn(form, 'title'),
+            composer: typedIn(form, 'composer'),
+          },
+          {
+            shapes: form.get('chords') === 'strummed' ? chordShapes : undefined,
+            fillsPhrases: form.get('held') === 'two',
+            known: {
+              capo: capo ? Number(capo) : undefined,
+              tuning: typedIn(form, 'tuning'),
+              key: typedIn(form, 'key'),
+            },
+            shownShapes: shapes,
+          },
+        )
       }}
     >
       <p>
@@ -94,13 +157,58 @@ export function PasteTab(props: {
           rows={11}
           wrap="off"
           spellCheck={false}
-          defaultValue={props.text}
+          defaultValue={pasted.text}
         />
       </label>
-      <label className="field">
-        <span>Title</span>
-        <input name="title" ref={title} placeholder="From the text" />
-      </label>
+      <BringTab />
+      {shapes.length > 0 && (
+        <p>
+          The page’s chord shapes come with it:{' '}
+          {shapes.map(({ name, written }) => `${name} ${written}`).join(', ')}.
+        </p>
+      )}
+      <div className="fields">
+        <label className="field">
+          <span>Title</span>
+          <input
+            name="title"
+            ref={title}
+            placeholder={FROM_TEXT}
+            defaultValue={pasted.title}
+          />
+        </label>
+        <label className="field">
+          <span>Composer</span>
+          <input
+            name="composer"
+            placeholder={FROM_TEXT}
+            defaultValue={pasted.artist}
+          />
+        </label>
+        <label className="field">
+          <span>Tuning</span>
+          <input
+            name="tuning"
+            placeholder={FROM_TEXT}
+            defaultValue={pasted.tuning}
+          />
+        </label>
+        <label className="field">
+          <span>Capo</span>
+          <input
+            name="capo"
+            type="number"
+            min={0}
+            max={12}
+            placeholder={FROM_TEXT}
+            defaultValue={pasted.capo || undefined}
+          />
+        </label>
+        <label className="field">
+          <span>Key</span>
+          <input name="key" placeholder={FROM_TEXT} defaultValue={pasted.key} />
+        </label>
+      </div>
       <fieldset>
         <legend>A chord sheet’s chords</legend>
         <div className="segmented">

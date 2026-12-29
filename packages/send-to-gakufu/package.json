@@ -1,0 +1,13 @@
+{
+  "name": "@gakufu/send-to-gakufu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/metadata.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*"
+  }
+}

@@ -159,3 +159,5 @@
 - Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
 - Sharing a score as a link that holds the whole of it, with nothing uploaded: whoever opens it sees the score at once and can keep it in their library.
 - A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.
+- Bringing a tab or a chord sheet straight from its page on Ultimate Guitar, with a userscript or a bookmark that opens it in "Paste a tab" with its title, artist, tuning, capo, key, and chord shapes.
+- "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.

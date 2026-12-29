@@ -33,7 +33,7 @@ export function ImportPdf(props: {
   onChooseFiles: () => void
 }) {
   return (
-    <div className="import-pdf">
+    <div className="import-pdf how-to">
       <p>
         Your own computer turns the PDF into a score, with a script that runs
         Audiveris, a free program that reads printed music. The PDF isn’t sent

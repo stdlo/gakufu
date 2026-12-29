@@ -196,26 +196,26 @@
   font-size: var(--text-small);
 }
 
-/* How to import a PDF. */
-.import-pdf ol {
+/* The steps to do something outside the app. */
+.how-to ol {
   margin: var(--space-12) 0;
   padding-left: var(--space-24);
 }
 
-.import-pdf li {
+.how-to li {
   margin-bottom: var(--space-12);
 }
 
-.import-pdf dl {
+.how-to dl {
   margin: var(--space-8) 0;
 }
 
-.import-pdf dt {
+.how-to dt {
   color: var(--soft);
   font-size: var(--text-small);
 }
 
-.import-pdf dd {
+.how-to dd {
   margin: var(--space-2) 0 var(--space-8);
   padding: var(--space-6) var(--space-12);
   overflow-x: auto;
@@ -223,14 +223,24 @@
   border-radius: var(--round);
 }
 
-.import-pdf code {
+.how-to code {
   display: block;
   white-space: nowrap;
 }
 
-.import-pdf summary {
+.how-to summary {
   color: var(--soft);
   cursor: pointer;
+}
+
+.how-to h3,
+.how-to h4 {
+  margin: var(--space-16) 0 var(--space-4);
+  font-size: 1rem;
+}
+
+.how-to .aside {
+  margin: var(--space-8) 0;
 }
 
 /* On the desk's grey the tint alone would be muddy. */

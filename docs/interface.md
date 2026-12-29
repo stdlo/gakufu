@@ -46,6 +46,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The keyboard goes to its first control, and back to the opener once it closes, or to the score when a pointer opened it.
 - Escape closes it, and so does a press outside. That press does nothing else, wherever it falls, unless it is on the button of something else that opens, which opens in its place. `closeOnPressOutside` holds this for the whole page. What was typed in it is still there when it is opened again.
 - Tab goes round inside a popover, as in any dialog that covers the page, since the page's keys do nothing until it closes. In the two that leave the score its keys, Tab goes out and on. In a menu, Tab closes it and goes on from its button. The command list and the typed line have one place for the keyboard, where Tab stays. These are the patterns for a dialog and a menu in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), which say of Tab in a dialog: “If focus is on the last tabbable element inside the dialog, moves focus to the first tabbable element inside the dialog”, and in a menu: “move focus out of the menu or menubar, and close all menus and submenus”.
+- How to do something outside the app, such as adding a bookmark, is numbered steps in the popover it is for, behind a line that opens them when they are not its main way. What was typed stays beside them.
 - Two stay open while the score is worked on, and leave it its keys: Transpose and Play in.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
@@ -57,6 +58,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
+- A sheet that arrives by an address opens in the form a paste opens in, filled, and nothing is made of it until that is asked for. One that can't be read is a refusal in the library.
 - Nothing asks “Really?”. What was taken away can be put back.
 - An edit that can change nothing says why.
 - What names what can be done instead names it first, and what was wrong after it.
