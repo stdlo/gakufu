@@ -26,13 +26,9 @@ import {
   SoundOff,
 } from '@gakufu/playback'
 import { refuse, selected, type Selection } from './editor.ts'
-import {
-  instrumentOf,
-  notFetchedNotice,
-  notHeardNotice,
-  notPlayedNotice,
-} from './sounds.ts'
+import { instrumentOf, notLoadedNotice } from './sounds.ts'
 import { getEditor, update } from './store.ts'
+import type { Told } from './pointer.ts'
 
 const player = new Player()
 // Chords heard from the panel, which don't stop the score.
@@ -42,7 +38,10 @@ let performance: Performance | undefined
 // there; anything else starts again from the selected note.
 let paused: { score: Score; selection: Selection | undefined } | undefined
 
-const NOT_TOUCHED = 'No sound yet. Click the page, then Play.'
+const NOT_TOUCHED: Told = {
+  keys: 'No sound yet. Click the page, then Play.',
+  touch: 'No sound yet. Tap the page, then Play.',
+}
 const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
 
 // Does what makes a sound, and says on the status line why when there is
@@ -80,7 +79,7 @@ function playScore(sounds: Sound[], from?: number): Promise<void> {
     waiting = undefined
     await player.play(from)
     if (unfetched.length === 0) return
-    update((editor) => refuse(editor, notPlayedNotice(unfetched)))
+    update((editor) => refuse(editor, notLoadedNotice(unfetched)))
   }).finally(() => {
     if (waiting === mine) waiting = undefined
   })
@@ -291,7 +290,7 @@ async function broughtFor(sound: Sound, notice: string): Promise<boolean> {
 // Fetches what the sound that was just chosen for a part is played from.
 export function fetchSound(sound: Sound): Promise<void> {
   return sounding(async () => {
-    await broughtFor(sound, notFetchedNotice(sound))
+    await broughtFor(sound, notLoadedNotice([sound]))
   })
 }
 
@@ -302,7 +301,7 @@ export function hearSound(sound: Sound): Promise<void> {
   update((editor) => editor)
   return sounding(async () => {
     expectSound()
-    if (!(await broughtFor(sound, notHeardNotice(sound)))) return
+    if (!(await broughtFor(sound, notLoadedNotice([sound])))) return
     const instrument = instrumentOf(sound)
     const phrase = PHRASES[instrument]
     await playAlone(phrase.map((note) => ({ ...note, instrument, sound })))

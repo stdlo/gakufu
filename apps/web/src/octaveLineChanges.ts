@@ -21,6 +21,7 @@ import {
   type StaffStretch,
 } from '@gakufu/core'
 import { commit, here, refuse, selected, type Editor } from './editor.ts'
+import type { Told } from './pointer.ts'
 
 // The stretch of each staff that the selected notes take, from where the
 // first of them starts to where the last ends, or with `withRests` that
@@ -60,6 +61,11 @@ function selectedStretches(
   })
 }
 
+const ONE_STAFF: Told = {
+  keys: 'An octave line is for one staff. M selects one.',
+  touch: 'An octave line is for one staff. “Measures” selects one.',
+}
+
 const NEEDS_A_NOTE = 'An octave line needs a note to go over.'
 
 // Puts an octave line of a kind over the selected notes of a staff, in
@@ -76,7 +82,7 @@ export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
     : selectedStretches(editor, true)
   if (!own) return refuse(editor, NEEDS_A_NOTE)
   if (others.length > 0) {
-    return refuse(editor, 'An octave line is for one staff. M selects one.')
+    return refuse(editor, ONE_STAFF)
   }
   const staff = partAt(score, own.ref.part).staves[own.ref.staff]
   const over = staff && octaveLineAt(staff, own.stretch.from)
@@ -109,6 +115,13 @@ const UNSUITED: Record<OctaveLineKind, string> = {
   '15mb': 'No 15mb on a treble staff: try a bass clef.',
 }
 
+function noneNeeded(where: string): Told {
+  return {
+    keys: `No notes ${where} need an octave line. “:8va” puts one.`,
+    touch: `No notes ${where} need an octave line. “Marks” has 8va.`,
+  }
+}
+
 // Puts the notes that are written far outside their staff under octave
 // lines: those of the selection, or with one note or none selected those of
 // its whole staff, and in Measures those of every selected staff. Notes
@@ -131,8 +144,9 @@ export function fewerLedgers(editor: Editor): Editor {
   if (put.length === 0) {
     return refuse(
       editor,
-      [...unsuited].join(' ') ||
-        `No notes ${isWhole ? 'on this staff' : 'in the selection'} need one. “:8va” puts a line anyway.`,
+      unsuited.size > 0
+        ? [...unsuited].join(' ')
+        : noneNeeded(isWhole ? 'on this staff' : 'in the selection'),
     )
   }
   const said = [`Now under an octave line: ${put.join(', ')}.`, ...unsuited]

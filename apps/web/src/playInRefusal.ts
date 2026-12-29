@@ -1,8 +1,13 @@
 // Why playing in could not start, or has ended, and what is said during
 // a take, in plain words.
 
+import type { Told } from './pointer.ts'
+
 // What anything that would change the score is told during a take,
-export const TAKING = 'Playing in. Stop or Esc ends the take.'
+export const TAKING: Told = {
+  keys: 'Playing in. Stop or Esc ends the take.',
+  touch: 'Playing in. “Stop” ends the take.',
+}
 // and while a recorded one is written down, when the panel may be closed.
 export const WRITING_DOWN =
   'Writing the take down. Cancel in “Play in” drops it.'
@@ -10,7 +15,8 @@ export const WRITING_DOWN =
 // Playing in that can't go on, with a message for the owner.
 export class PlayInRefused extends Error {}
 
-export const NO_MIDI = 'No Web MIDI in this browser. The microphone works.'
+export const NO_MIDI =
+  'No Web MIDI here. Use Chrome or Edge, or the microphone.'
 export const NO_INSTRUMENT = 'No MIDI instrument is connected.'
 export const ANOTHER_INSTRUMENT =
   'That MIDI instrument is gone. Choose another, then Start.'

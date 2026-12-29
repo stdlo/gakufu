@@ -56,6 +56,7 @@ import { ThisScore } from './ThisScore.tsx'
 import { UnderBar } from './UnderBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
+import { pressedBy } from './pointer.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
 // not at every playing.
@@ -159,7 +160,7 @@ export function EditorScreen(props: {
   // whenever notes are written, but where the guitar's neck, which writes
   // them too, is open.
   const [piano, setPiano] = useState(false)
-  const isTouch = window.matchMedia('(pointer: coarse)').matches
+  const isTouch = pressedBy() === 'touch'
   const showsPiano =
     mode === 'notes' &&
     (isTouch ? !(sidePanel && instrument === 'guitar') : piano)
@@ -298,7 +299,9 @@ export function EditorScreen(props: {
       // the score.
       if (event.key === 'Escape') {
         if (isBusy()) return stopPlayIn()
-        const over = event.defaultPrevented ? null : staysOver()
+        // The browser closes what covers the score, and only that.
+        const isTaken = event.defaultPrevented || isCovered()
+        const over = isTaken ? null : staysOver()
         if (over) return over.hidePopover()
       }
       // No key reaches the score behind something that covers it, wherever

@@ -301,7 +301,7 @@ test('a PDF is read in the page once “Read” is pressed, with nothing fetched
     return route.abort()
   })
   await chooseMinuet(page)
-  await page.getByText('200 MB, once.').waitFor()
+  await page.getByText('Downloads 200 MB, once.').waitFor()
   assert.deepEqual(askedOfReader(), [])
 
   await pressRead(page)
@@ -463,7 +463,7 @@ test('a device that says it has 2 GB of memory is told to use the script, and no
   await pressRead(page)
   await page
     .getByRole('alert')
-    .getByText('Too little memory here: it takes 2 GB. Use the script below.')
+    .getByText('Too little memory here. Use the script below, on a computer.')
     .waitFor()
   assert.deepEqual(askedOfReader(), [])
   await context.close()
@@ -477,7 +477,9 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
   await page.getByRole('button', { name: 'This score' }).click()
   assert.deepEqual(askedLater(), [])
 
-  await page.getByRole('button', { name: 'Baroque recorder, 2.1 MB' }).click()
+  await page
+    .getByRole('button', { name: 'Baroque recorder, Loads 2.1 MB' })
+    .click()
   const kept = () =>
     page.evaluate(async () => {
       const cache = await caches.open('gakufu-kept')
@@ -512,11 +514,11 @@ test('a sound first chosen with no network says so, and is fetched once it is ch
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('button', { name: 'This score' }).click()
   await page.context().setOffline(true)
-  const flute = page.getByRole('button', { name: 'Flute, 1.8 MB' })
+  const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
   await flute.click()
   const refusal = page
     .getByRole('dialog', { name: 'This score' })
-    .getByText('Playing the app’s own sound.')
+    .getByText('didn’t load. Check the network, then try again.')
   await refusal.waitFor()
   await page.context().setOffline(false)
   await flute.click()
@@ -805,7 +807,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('button', { name: 'This score' }).click()
-  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   // One recording is no longer kept, as if the newer build had changed it.
   refused = await page.evaluate(async () => {
     const kept = await caches.open('gakufu-kept')

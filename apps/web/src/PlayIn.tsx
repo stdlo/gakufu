@@ -24,6 +24,7 @@ import { Popover } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 import { takeStart } from './take.ts'
+import { inWords, type Told } from './pointer.ts'
 
 const GRID_NAMES: Record<TakeGrid, string> = {
   eighth: 'Eighths',
@@ -31,15 +32,21 @@ const GRID_NAMES: Record<TakeGrid, string> = {
   triplet: 'Triplets',
 }
 
-const STATUS: Record<string, string> = {
+const STATUS: Record<string, Told | string> = {
   starting: 'Starting…',
   fetching: 'Getting ready to hear chords…',
   measuring: 'Measuring the microphone’s delay: four clicks.',
   counting: 'Counting in…',
   playing: TAKING,
-  recording: 'Recording. Stop or Esc writes it down. Cancel drops it.',
+  recording: {
+    keys: 'Recording. Stop or Esc writes it down. Cancel drops it.',
+    touch: 'Recording. “Stop” writes it down. “Cancel” drops it.',
+  },
   transcribing: 'Writing it down. Cancel drops it.',
-  steps: 'Each key writes a note. Stop or Esc ends.',
+  steps: {
+    keys: 'Each key writes a note. Stop or Esc ends.',
+    touch: 'Each key writes a note. “Stop” ends.',
+  },
 }
 
 const MEASURED_AT = new Intl.DateTimeFormat(undefined, {
@@ -248,7 +255,7 @@ export function PlayIn() {
           <p>A measure you play in is replaced whole.</p>
         </div>
         {!inTime && (
-          <p>Each goes in at the cursor, with the editing bar’s length.</p>
+          <p>Each note goes in at the cursor, with the editing bar’s length.</p>
         )}
       </div>
       {message && (
@@ -256,7 +263,7 @@ export function PlayIn() {
           {message}
         </p>
       )}
-      <p role="status">{STATUS[phase]}</p>
+      <p role="status">{inWords(STATUS[phase] ?? '')}</p>
       {phase === 'transcribing' && (
         <progress aria-label="How much is written down" value={progress} />
       )}

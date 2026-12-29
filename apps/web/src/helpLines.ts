@@ -1,9 +1,10 @@
-// The lines Help tells the table of commands in, and which of them a search
-// finds.
+// The lines Help tells the table of commands in, and which of them, and of
+// the entries of how things work, a search finds.
 
 import type { Command, Kind } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { keyName } from './keyNames.ts'
+import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS } from './kinds.ts'
 import { isOwn, keysNow, offeredWhen, type Where } from './lookup.ts'
 
@@ -137,6 +138,16 @@ function matchIn(words: string[], searched: string[]): number | undefined {
   return searched.every((word) => words.some((one) => one.startsWith(word)))
     ? 1
     : undefined
+}
+
+// The entries of how things work that a search finds.
+export function topicsFound(text: string): Topic[] {
+  const searched = wordsOf(text)
+  if (searched.length === 0) return []
+  return TOPIC_NAMES.filter((topic) => {
+    const { title, lines } = TOPICS[topic]
+    return matchIn(wordsOf([title, ...lines].join(' ')), searched) !== undefined
+  })
 }
 
 // The lines a search finds, or nothing while no word is searched for: those

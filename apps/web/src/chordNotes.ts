@@ -34,6 +34,7 @@ import {
 } from './editor.ts'
 import { addToEvent, middleAt } from './entry.ts'
 import { moveStaff, select } from './selection.ts'
+import { inWords, type Told } from './pointer.ts'
 
 // Where the picked note is: its chord, and its place counted from the
 // lowest. Two notes of a guitar's chord may be one pitch on two strings, so
@@ -89,8 +90,10 @@ export function pressOn(
 
 const PICK_NEEDS_CHORD = 'Select one chord first.'
 
-const PICK_ENDS_SELECTING =
-  'Selecting takes whole chords. Esc, then pick a note.'
+const PICK_ENDS_SELECTING: Told = {
+  keys: 'Selecting takes whole chords. Esc, then pick a note.',
+  touch: 'Selecting takes whole chords. End it with “Select” first.',
+}
 
 // The one chord that is selected, with how many notes it has, or nothing
 // where a rest, one note, or several events are.
@@ -109,7 +112,7 @@ function chordSelected(
 // Why picking one note does nothing: selecting is held on, or no one chord is
 // selected.
 export function pickNeeds(editor: Editor): string | undefined {
-  if (holdsSelecting(editor)) return PICK_ENDS_SELECTING
+  if (holdsSelecting(editor)) return inWords(PICK_ENDS_SELECTING)
   return chordSelected(editor) ? undefined : PICK_NEEDS_CHORD
 }
 
@@ -260,7 +263,10 @@ export function alterPicked(
     : repitchPicked(editor, picked, pitch)
 }
 
-export const NOTE_GONE = 'Already gone. Select the chord to delete the rest.'
+export const NOTE_GONE: Told = {
+  keys: 'Already gone. Click the chord, or go off it and back.',
+  touch: 'Already gone. Tap the chord, or go off it and back.',
+}
 
 export const NOTE_GONE_IN_NOTES =
   'Already gone. Move, then Delete takes the note before.'

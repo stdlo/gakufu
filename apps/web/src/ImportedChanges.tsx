@@ -2,6 +2,13 @@ import type { ImportReport } from '@gakufu/core'
 import { HelpAt } from './HelpAt.tsx'
 import { measureList } from './measures.ts'
 import { keyName } from './keyNames.ts'
+import { inWords, type Told } from './pointer.ts'
+
+// How the measures that hold a guess are gone through.
+const TINTED: Told = {
+  keys: `Tinted: ${keyName('F8')} goes to the next.`,
+  touch: 'Tinted: “Next problem”, in “This score”, goes on.',
+}
 
 type Item = ImportReport['items'][number]
 
@@ -41,7 +48,7 @@ export function ImportedChanges(props: {
       <div>
         {guesses.map(({ what }) => (
           <p key={what}>
-            {what}. Tinted: {keyName('F8')} goes to the next.
+            {what}. {inWords(TINTED)}
           </p>
         ))}
         {items.length > 0 && (

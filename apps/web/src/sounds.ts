@@ -34,7 +34,7 @@ export const SOUND_NAMES: Record<Sound, string> = {
 // played from recordings.
 export function detailOf(sound: Sound): string {
   if (!isSampled(sound)) return 'Made here'
-  return `${(sampleFilesOf(sound).bytes / 1_000_000).toFixed(1)} MB`
+  return `Loads ${(sampleFilesOf(sound).bytes / 1_000_000).toFixed(1)} MB`
 }
 
 // The instrument whose notes show a sound off: its own, or the one whose
@@ -56,16 +56,8 @@ function named(sounds: Sound[]): string {
   return new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
 }
 
-// What is said when a sound's recordings couldn't be fetched: where it was
-// to be heard, where it was chosen, and where a score with it is played.
-export function notHeardNotice(sound: Sound): string {
-  return `${named([sound])} didn’t load. Check the network.`
-}
-
-export function notFetchedNotice(sound: Sound): string {
-  return `${named([sound])} didn’t load. Playing the app’s own sound.`
-}
-
-export function notPlayedNotice(sounds: Sound[]): string {
-  return `${named(sounds)} didn’t load. Playing the app’s own sound.`
+// What is said when the recordings of a sound, or of several, couldn't be
+// fetched. A score then plays in the app's own sound.
+export function notLoadedNotice(sounds: Sound[]): string {
+  return `${named(sounds)} didn’t load. Check the network, then try again.`
 }

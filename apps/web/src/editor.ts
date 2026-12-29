@@ -29,6 +29,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { brokenJump } from './jumps.ts'
+import { inWords, type Told } from './pointer.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -409,7 +410,10 @@ function linesGone(count: number): string | undefined {
     : `${count} octave lines left empty were removed.`
 }
 
-export const VIEW_ONLY = 'Viewing. E to edit.'
+export const VIEW_ONLY: Told = {
+  keys: 'Viewing. E to edit.',
+  touch: 'Viewing. “Edit” to edit.',
+}
 
 // The same of a score from a link, whose changes nothing would save.
 export const KEEP_FIRST = 'Viewing. Keep the score to edit.'
@@ -421,8 +425,12 @@ export function refuseWhileViewing(editor: Editor): Editor {
 
 // The editor unchanged but for saying why a key press did nothing, and
 // offering the command that would have done it when there is one.
-export function refuse(editor: Editor, notice: string, offer?: string): Editor {
-  return { ...editor, notice, offer }
+export function refuse(
+  editor: Editor,
+  notice: Told | string,
+  offer?: string,
+): Editor {
+  return { ...editor, notice: inWords(notice), offer }
 }
 
 export function undo(editor: Editor): Editor {

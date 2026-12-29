@@ -14,7 +14,8 @@ import {
 import { refuse } from './editor.ts'
 import { update } from './store.ts'
 
-const CHECKED_NOT_STORED = 'Checked, but the browser refused to store it.'
+const CHECKED_NOT_STORED =
+  'Checked, but not stored here. It will be tinted again.'
 
 export type OpenSource = Source & {
   // The recognized measures the owner has looked at and passed.

@@ -98,7 +98,7 @@ export function layBars(
     const short = cut < whole ? timeLasting(cut - start) : undefined
     if (short && !(bars.length === 0 && notes.from < cut)) {
       reporter.changed(
-        'Measures a new time signature cuts short, now in a time of their own',
+        'Measures cut short by a new time signature, in their own time',
         bars.length,
       )
     }
@@ -200,7 +200,7 @@ export function barKeys(
   if (changes.length === 0) {
     key = likelyKey(midis)
     reporter.changed(
-      'Key signatures: the file has none, so the one that fits the notes best',
+      'Key signature, a guess from the notes: the file has none',
       0,
     )
   }

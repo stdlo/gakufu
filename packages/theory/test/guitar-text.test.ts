@@ -461,7 +461,7 @@ describe('whole sheets', () => {
     ])
     assert.ok(
       reported(...sheet).includes(
-        'The last measure of a tab without bar lines, filled up with rests: changed 1 in 1',
+        'Last measure of a tab with no bar lines, filled with rests: changed 1 in 1',
       ),
     )
   })
@@ -638,7 +638,7 @@ describe('chords strummed', () => {
     assert.deepEqual(keyOf('Key: G'), { fifths: 3, mode: 'major' })
     assert.ok(
       told('Capo 2', 'Key: G', '', 'G  C  D').includes(
-        'Key signature: given as the chords are named, written as they sound: changed 1 in 1',
+        'Key signature, given as named, written as it sounds: changed 1 in 1',
       ),
     )
   })

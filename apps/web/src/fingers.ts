@@ -24,6 +24,7 @@ import {
 import { commit, here, refuse, single, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { keyInWords } from './keyNames.ts'
+import type { Told } from './pointer.ts'
 
 // What each instrument's notes take, said when a key is not one of them.
 export const FINGERS_OF: Record<Instrument, string> = {
@@ -39,7 +40,10 @@ export function enterFingers(editor: Editor): Editor {
   return { ...on, mode: { name: 'fingers', otherSide: false } }
 }
 
-const LAST_IS_DONE = `Last note done. ${keyInWords('Backspace')} removes its fingers.`
+const LAST_IS_DONE: Told = {
+  keys: `Last note done. ${keyInWords('Backspace')} removes its fingers.`,
+  touch: 'Last note done. The Backspace button removes its fingers.',
+}
 
 // Where the next finger goes: an event, and which of its notes counted
 // from the lowest.

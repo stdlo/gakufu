@@ -1,5 +1,6 @@
 // The words the app's source can show, read from its syntax tree: the
-// labels of its controls, and its sentences.
+// labels of its controls, its sentences, the steps of how to do something,
+// and the lines of an import's report.
 
 import { glob, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +56,17 @@ function textOf(node: Node | undefined): string | undefined {
   return undefined
 }
 
+// The texts an expression can be: both of a choice between two.
+function textsOf(node: Node | undefined): string[] {
+  if (node?.type === 'ConditionalExpression') {
+    return [node.consequent, node.alternate].flatMap((one) =>
+      textsOf(isNode(one) ? one : undefined),
+    )
+  }
+  const text = textOf(node)
+  return text === undefined ? [] : [text]
+}
+
 function cookedOf(quasi: Node): string {
   const { value } = quasi
   return typeof value === 'object' && value !== null && 'cooked' in value
@@ -83,7 +95,20 @@ function nameOf(node: unknown): string {
   return isNode(node) && typeof node.name === 'string' ? node.name : ''
 }
 
-function collect(node: Node, file: string, found: Found): void {
+// What a table of controls calls one.
+const NAMED = ['label', 'title', 'name']
+
+// How a line is added to an import's report.
+const REPORTED = ['dropped', 'changed', 'tidied', 'guessed']
+
+function collect(
+  node: Node,
+  file: string,
+  found: Found,
+  isInStep = false,
+): void {
+  const add = (to: Shown[], texts: string[]) =>
+    to.push(...texts.map((text) => ({ file, text })))
   if (node.type === 'ImportDeclaration' || node.type === 'TSLiteralType') return
   if (node.type === 'JSXAttribute' && NAMING.includes(nameOf(node.name))) {
     const value = isNode(node.value) ? node.value : undefined
@@ -91,40 +116,58 @@ function collect(node: Node, file: string, found: Found): void {
       value?.type === 'JSXExpressionContainer' && isNode(value.expression)
         ? value.expression
         : value
-    const text = textOf(held)
-    if (text !== undefined) found.labels.push({ file, text })
+    add(found.labels, textsOf(held))
   }
+  if (
+    node.type === 'Property' &&
+    file.startsWith('apps/web/') &&
+    NAMED.includes(nameOf(node.key))
+  ) {
+    add(found.labels, textsOf(isNode(node.value) ? node.value : undefined))
+  }
+  if (node.type === 'CallExpression' && isNode(node.callee)) {
+    const [what] = nodesOf(node.arguments)
+    if (REPORTED.includes(nameOf(node.callee.property))) {
+      add(found.reported, textsOf(what))
+    }
+  }
+  let isStep = isInStep
   if (node.type === 'JSXElement') {
     const opening = isNode(node.openingElement)
       ? node.openingElement
       : undefined
+    const element = nameOf(opening?.name)
+    if (element === 'ol') isStep = true
     const words = wordsIn(node)
-    if (words && LABELLED.includes(nameOf(opening?.name))) {
-      found.labels.push({ file, text: words })
-    } else if (words) {
-      found.sentences.push({ file, text: words })
-    }
+    if (words && LABELLED.includes(element)) add(found.labels, [words])
+    else if (words) add(isStep ? found.steps : found.sentences, [words])
   }
   const text = node.type === 'JSXText' ? undefined : textOf(node)
   if (text !== undefined) {
     // A sentence starts with a capital, a quote, or a value, and ends with a
     // full stop, a question mark, or an ellipsis.
     if (/^[\p{Lu}“…].* .*[.?…]$/su.test(text.trim())) {
-      found.sentences.push({ file, text: text.replaceAll(/\s+/g, ' ').trim() })
+      const sentence = text.replaceAll(/\s+/g, ' ').trim()
+      add(isStep ? found.steps : found.sentences, [sentence])
     }
     return
   }
   for (const value of Object.values(node)) {
-    for (const child of nodesOf(value)) collect(child, file, found)
+    for (const child of nodesOf(value)) collect(child, file, found, isStep)
   }
 }
 
-type Found = { labels: Shown[]; sentences: Shown[] }
+type Found = Record<'labels' | 'sentences' | 'steps' | 'reported', Shown[]>
 
-// Every label and every sentence in the source of the app and of what it
-// shows from the packages.
+// Every label, sentence, step, and reported line in the source of the app
+// and of what it shows from the packages.
 export async function shownWords(): Promise<Found> {
-  const found: Found = { labels: [], sentences: [] }
+  const found: Found = {
+    labels: [],
+    sentences: [],
+    steps: [],
+    reported: [],
+  }
   for await (const file of glob('{apps/web,packages/*}/src/**/*.{ts,tsx}', {
     cwd: ROOT,
   })) {

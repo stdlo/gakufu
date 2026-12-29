@@ -64,7 +64,7 @@ export function readFingers(
       )
     } else if (finger === undefined || isSecond) {
       reporter.dropped(
-        'Finger changes, and fingerings that are no one finger of the hand',
+        'Finger changes, and fingerings that name no one finger',
         index,
       )
     } else {

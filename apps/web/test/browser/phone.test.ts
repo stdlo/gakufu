@@ -1052,6 +1052,40 @@ for (const density of ['roomy', 'compact'] as const) {
   })
 }
 
+test('on a phone the words on the keys under the score are each on one line', async () => {
+  for (const width of [390, 360, 340]) {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit')
+    for (const mode of ['Notes', 'Measures', 'Normal']) {
+      await press(page, mode)
+      const wrapped = await page
+        .locator('.bar.under .tool > span')
+        .evaluateAll((words) =>
+          words.flatMap((word) => {
+            const range = document.createRange()
+            range.selectNodeContents(word)
+            const tops = [...range.getClientRects()].map(({ top }) => top)
+            return new Set(tops).size > 1 ? [word.textContent] : []
+          }),
+        )
+      assert.deepEqual(wrapped, [], `${mode} at ${width}`)
+      await assertUsable(page, `${mode} at ${width}`)
+    }
+    assert.deepEqual(errors, [])
+  }
+})
+
+test('on a tablet what is said of copying and of playing names the button to tap', async () => {
+  const { page, errors } = await openApp(768, 1024)
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Copy')
+  await page.getByText('Copied 1 note. Next: “Paste”.').waitFor()
+  await press(page, 'Play')
+  await page.getByText('Playing. “Pause” stops it.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 // Where the controls of the top bar start and end, View and Edit as one.
 function topBar(page: Page): Promise<{ left: number; right: number }[]> {
   return page
@@ -1373,7 +1407,9 @@ test("a part's sounds fit a phone: each on a row of its own, as high as a finger
     await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
     true,
   )
-  await page.getByRole('button', { name: 'Steel-string guitar, 0.8 MB' }).tap()
+  await page
+    .getByRole('button', { name: 'Steel-string guitar, Loads 0.8 MB' })
+    .tap()
   assert.equal(
     (await savedScore(page, 'Ode to Joy')).parts[0]?.sound,
     'steel-guitar',

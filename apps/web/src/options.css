@@ -310,6 +310,16 @@
   gap: 0 var(--space-16);
 }
 
+/* The “?” of the keys being tried stands at the end of the first one's row. */
+.for-keys .checks {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.for-keys .help-at {
+  grid-area: 1 / 2;
+}
+
 /* The build is set like the words before it. */
 #options .build button {
   letter-spacing: inherit;

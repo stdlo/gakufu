@@ -213,7 +213,7 @@ export const NOTE_COMMANDS: Command[] = [
     via: 'fingers',
     title: 'Finger for this note',
     typed: 'finger',
-    ask: 'Finger: 1 to 5, guitar 0 to 4 or p i m a. Empty removes.',
+    ask: 'A finger, or a chord’s from the lowest, as “1 3 5” or “p i m a”.',
     unanswered: 'Remove the note’s fingers',
     edit: finger,
   },

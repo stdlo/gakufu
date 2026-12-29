@@ -138,7 +138,7 @@ export function ReadInPage(props: {
         <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
-      <p>200 MB, once. About a minute a page.</p>
+      <p>Downloads 200 MB, once. About a minute a page.</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}

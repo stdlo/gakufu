@@ -11,7 +11,7 @@ import { Click, setAudioSession } from '@gakufu/playback'
 import captureUrl from './capture.worklet.js?url&no-inline'
 import { PlayInRefused } from './playInRefusal.ts'
 
-const NOT_LOADED = 'What hears the microphone didn’t load. Reload, then Start.'
+const NOT_LOADED = 'The listener didn’t load. Reload the page, then Start.'
 
 // Samples, with the audio clock's time at the first of them.
 type Listener = (samples: Float32Array, time: number) => void

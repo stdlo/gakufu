@@ -427,7 +427,7 @@ test('no key reaches the score behind the command list or the typed line', async
     [':', 'Typed line'],
   ] as const) {
     await page.keyboard.press(key)
-    const box = page.getByLabel(name)
+    const box = page.getByLabel(name, { exact: true })
     await box.waitFor()
     await page.keyboard.press('Tab')
     await page.keyboard.press('n')
@@ -750,6 +750,8 @@ test('an appearance option is applied at once and kept after a reload', async ()
     dark: true,
     bars: '#202226',
   }
+  // The look is put on once it is fetched.
+  await page.locator(':root[data-look=plain]').waitFor()
   assert.deepEqual(await applied(), chosen)
   await page.reload()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
@@ -1209,7 +1211,6 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
     {
       look: 'label',
       dark: '',
-      riso: 'full',
       accent: 'vermilion',
       paper: 'white',
       density: 'roomy',
@@ -1279,7 +1280,8 @@ function headerRows(page: Page) {
   return page.evaluate(() => {
     const rows = new Map<number, { name: string; box: DOMRect }[]>()
     for (const child of document.querySelectorAll<HTMLElement>(
-      '.library > header > :not([hidden])',
+      '.library > header > :not([hidden], .bring-in), ' +
+        '.library .bring-in > :not([hidden])',
     )) {
       const box = child.getBoundingClientRect()
       const row = Math.round(box.top + box.height / 2)
@@ -1308,27 +1310,34 @@ function headerRows(page: Page) {
   })
 }
 
-test('the top of the library is one row on a wide window and three on a narrow one, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+test('the top of the library is one row on a wide window, two on a tablet, and three on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
   const wide = [
     [
-      ...['Gakufu', 'Search', 'New score', 'Open a file'],
+      ...['Gakufu', 'Search', 'New score', 'Open a file', '?'],
       ...['Import PDF', 'Paste a tab', 'Options', 'Help'],
     ],
   ]
-  const narrow = [['Gakufu', 'New score', 'Options'], ['Search']]
-  const broughtIn = ['Open a file', 'Import PDF', 'Paste a tab', 'Help']
+  const broughtIn = ['Open a file', '?', 'Import PDF', 'Paste a tab']
+  const tablet = [
+    ['Gakufu', 'Search', 'New score', 'Options', 'Help'],
+    broughtIn,
+  ]
+  const phone = [
+    ['Gakufu', 'New score', 'Options'],
+    ['Search', 'Help'],
+  ]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
     await page.evaluate(() => document.fonts.ready)
-    for (const width of [320, 390, 768, 1440]) {
+    for (const width of [320, 390, 521, 768, 820, 821, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       const worn = `${look} at ${width}`
       const latin = await headerRows(page)
-      if (width === 1440) {
-        assert.deepEqual(latin.rows, wide, worn)
-      } else {
-        assert.deepEqual(latin.rows.slice(0, 2), narrow, worn)
+      if (width > 820) assert.deepEqual(latin.rows, wide, worn)
+      else if (width > 520) assert.deepEqual(latin.rows, tablet, worn)
+      else {
+        assert.deepEqual(latin.rows.slice(0, 2), phone, worn)
         assert.deepEqual(latin.rows.slice(2).flat(), broughtIn, worn)
       }
       assert.deepEqual(
@@ -1344,6 +1353,126 @@ test('the top of the library is one row on a wide window and three on a narrow o
     assert.deepEqual(errors, [])
     await page.close()
   }
+})
+
+// The words in sight that are set under 11 pixels, but for the round label's
+// first lines, which say again what the library shows, and drawings.
+function tooSmall(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('body *')].flatMap((element) => {
+      const words = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent?.trim())
+        .join('')
+      const size = Number.parseFloat(getComputedStyle(element).fontSize)
+      const isRead = !element.closest('svg, .sticker span')
+      return words && isRead && element.checkVisibility() && size < 11
+        ? [`${words} at ${size}`]
+        : []
+    }),
+  )
+}
+
+test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a phone', async () => {
+  for (const look of LOOKS) {
+    for (const density of ['roomy', 'compact']) {
+      const { page, errors } = await openWith({ look, density })
+      await page.locator(`:root[data-look=${look}]`).waitFor()
+      const isLargeEnough = async (where: string) => {
+        for (const width of [1440, 1280, 1180, 768, 390]) {
+          await page.setViewportSize({ width, height: 900 })
+          assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
+        }
+      }
+      await isLargeEnough('the library')
+      await openSample(page, 'Ode to Joy')
+      await page.keyboard.press('e')
+      await isLargeEnough('the editor')
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  }
+})
+
+test('a “?” in a panel opens Help over it, and the panel is there with what was typed when Help closes', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  const tab = page.getByLabel('Tab or chord sheet')
+  await tab.fill('Am  C  G')
+  await page.getByRole('button', { name: 'Help: Pasting a tab' }).click()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  await help.getByText('A tab is a line of dashes').waitFor()
+  await page.keyboard.press('Escape')
+  await help.waitFor({ state: 'hidden' })
+  assert.equal(await tab.isVisible(), true)
+  assert.equal(await tab.inputValue(), 'Am  C  G')
+  await page.keyboard.press('Escape')
+  await tab.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
+
+test('Help opened by its own button opens at the top, whatever a “?” asked before', async () => {
+  const { page, errors } = await openApp()
+  const opener = page.getByRole('button', { name: 'Help', exact: true })
+  const files = page.getByRole('button', { name: 'Help: Files that open' })
+  const entry = page.locator('#help-files')
+  await files.click()
+  assert.equal(await entry.getAttribute('open'), '')
+  // The same button closes it, and asks for nothing.
+  await files.click()
+  await entry.waitFor({ state: 'hidden' })
+  await opener.click()
+  await entry.waitFor()
+  assert.equal(await entry.getAttribute('open'), null)
+  assert.deepEqual(errors, [])
+})
+
+test('the search in Help shows the entries of how things work that have its words, open', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByLabel('Search Help').fill('headphones')
+  await page.getByText('Wear headphones for the click').waitFor()
+  assert.equal(await page.getByText('Nothing here has those words.').count(), 0)
+  await page.getByLabel('Search Help').fill('hemi zither')
+  await page.getByText('Nothing here has those words.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the typed line has a “?” by what it takes, until what is typed can be run', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press(':')
+  const more = page.getByRole('button', { name: 'Help: The typed line' })
+  await more.waitFor()
+  await page.keyboard.type('key G')
+  await more.waitFor({ state: 'detached' })
+  for (let typed = 0; typed < 5; typed += 1) {
+    await page.keyboard.press('Backspace')
+  }
+  await more.click()
+  await page.getByText('Fingers for a chord: one for each note').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('“This score” names the choice of a recorder once', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'This score' }).click()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  await panel
+    .getByRole('button', { name: 'Set Recorder', exact: true })
+    .waitFor()
+  // The words beside its field, and not the instrument's own button.
+  assert.equal(
+    await panel
+      .locator('legend, .field > span')
+      .getByText(/^Recorder$/)
+      .count(),
+    1,
+  )
+  assert.deepEqual(errors, [])
 })
 
 test('a look with a ground of its own offers no choice of light or dark, and is light on a dark system', async () => {
@@ -2672,7 +2801,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
 
   await page.getByRole('button', { name: 'This score' }).click()
   assert.equal(await chosenSound(page), 'Piano, Made here')
-  const grand = page.getByRole('button', { name: 'Grand piano, 2.0 MB' })
+  const grand = page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' })
   assert.equal(await grand.getAttribute('aria-pressed'), 'false')
   await page.getByRole('button', { name: 'Hear Grand piano' }).click()
   // The broken chord and the chord, from the recordings.
@@ -2682,7 +2811,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   assert.equal(await chosenSound(page), 'Piano, Made here')
 
   await grand.click()
-  assert.equal(await chosenSound(page), 'Grand piano, 2.0 MB')
+  assert.equal(await chosenSound(page), 'Grand piano, Loads 2.0 MB')
   assert.equal(
     (await savedScore(page, 'Ode to Joy')).parts[0]?.sound,
     'grand-piano',
@@ -2690,7 +2819,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('button', { name: 'This score' }).click()
-  assert.equal(await chosenSound(page), 'Grand piano, 2.0 MB')
+  assert.equal(await chosenSound(page), 'Grand piano, Loads 2.0 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await play.click()
   await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
@@ -2712,7 +2841,7 @@ test("a part's sound is chosen from the command list while viewing, and its inst
   }
   assert.equal((await choose('flute'))?.sound, 'flute')
   await page.getByRole('button', { name: 'This score' }).click()
-  assert.equal(await chosenSound(page), 'Flute, 1.8 MB')
+  assert.equal(await chosenSound(page), 'Flute, Loads 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   const own = await choose('piano')
   assert.ok(own)
@@ -2729,23 +2858,23 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
     .getByRole('status')
-    .getByText('“Flute” didn’t load. Check the network.')
+    .getByText('“Flute” didn’t load. Check the network, then try again.')
     .waitFor()
   assert.deepEqual(await page.evaluate(() => window.started), {
     recorded: 0,
     made: 0,
   })
-  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   await menu
     .getByRole('status')
-    .getByText('“Flute” didn’t load. Playing the app’s own sound.')
+    .getByText('“Flute” didn’t load. Check the network, then try again.')
     .waitFor()
-  assert.equal(await chosenSound(page), 'Flute, 1.8 MB')
+  assert.equal(await chosenSound(page), 'Flute, Loads 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   assert.equal(
     await page.locator('.status .notice').textContent(),
-    '“Flute” didn’t load. Playing the app’s own sound.',
+    '“Flute” didn’t load. Check the network, then try again.',
   )
   assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
   assert.deepEqual(errors, [])
@@ -2767,13 +2896,13 @@ test('a sound chosen from the command list says how much it fetches, is fetched 
       .fill('played as flute')
     await page
       .getByRole('option', {
-        name: 'Sound: flute 1.8 MB',
+        name: 'Sound: flute Loads 1.8 MB',
       })
       .click()
   }
   await choose()
   const notice = page.locator('.status .notice')
-  await notice.getByText('“Flute” didn’t load. Playing the app’s').waitFor()
+  await notice.getByText('“Flute” didn’t load. Check the network').waitFor()
   isRefused = false
   asked.length = 0
   await choose()
@@ -2797,7 +2926,7 @@ test('a sound that fails to come after another was chosen says nothing over that
   await openSample(page, 'Ode to Joy')
   await page.getByRole('button', { name: 'This score' }).click()
   const asked = page.waitForRequest('**/later/sounds/**')
-  await page.getByRole('button', { name: 'Flute, 1.8 MB' }).click()
+  await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   await asked
   await page.getByRole('button', { name: 'Piano, Made here' }).click()
   fail()
@@ -3636,7 +3765,7 @@ test('undone back to what is stored, or with only a check not stored, a score is
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
   await page.keyboard.press('Enter')
-  await page.getByText(/Checked, but the browser refused/).waitFor()
+  await page.getByText(/Checked, but not stored here/).waitFor()
   assert.equal(await alert.count(), 0)
 
   await page.keyboard.press('ArrowUp')
@@ -4352,7 +4481,7 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
   await page
-    .getByText('No Web MIDI in this browser. The microphone works.')
+    .getByText('No Web MIDI here. Use Chrome or Edge, or the microphone.')
     .waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('n')
@@ -4792,7 +4921,7 @@ test('a part of the app that fails to load is told as that, and the microphone i
     window.standIn.allow()
   })
   await startFromMicrophone(page)
-  await page.getByText('hears the microphone didn’t load').waitFor()
+  await page.getByText('The listener didn’t load').waitFor()
   assert.equal(
     await page.evaluate(() => window.standIn.tracks[0]?.readyState),
     'ended',
@@ -5132,6 +5261,10 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   ]) {
     await page.locator('#help').getByText(words).waitFor()
   }
+  // Escape closes Help, and leaves the panel it stands over.
+  await page.keyboard.press('Escape')
+  await page.locator('#help').waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('#play-in').isVisible(), true)
   // Choosing it asks the browser for nothing, and starts no transcriber.
   assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
   assert.deepEqual(errors, [])
@@ -5482,7 +5615,10 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.keyboard.press('e')
   const paste = page.getByRole('button', { name: 'Paste', exact: true })
   assert.equal(await paste.getAttribute('aria-disabled'), 'true')
-  assert.match((await paste.getAttribute('title')) ?? '', /Nothing copied yet/)
+  assert.match(
+    (await paste.getAttribute('title')) ?? '',
+    /Nothing copied\. Select notes/,
+  )
   const { melody } = await firstLine(page)
   const [first, fourth] = [melody[0], melody[3]]
   assert.ok(first && fourth)
@@ -6044,12 +6180,7 @@ test('every command the table gives a button has it on the screen: on the top an
         const words = name ?? (oneOf ? title.slice(oneOf.length + 2) : title)
         const isHeld = held
           .get(menu)
-          ?.some(
-            (hint) =>
-              hint.startsWith(title) ||
-              hint === words ||
-              title === `${hint}: show or hide`,
-          )
+          ?.some((hint) => hint.startsWith(title) || hint === words)
         if (!openers.includes(menu) || !isHeld) {
           missing.push(`${title}, in ${mode} on a ${instrument}`)
         }

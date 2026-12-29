@@ -51,6 +51,7 @@ import {
 import { takeFromRecording } from './recordedTake.ts'
 import { getEditor, holdEditor, update } from './store.ts'
 import { takeStart, type TakeOf } from './take.ts'
+import { inWords } from './pointer.ts'
 
 export type PlayInChoices = {
   // 'microphone' for one line as it is played, 'recording' for chords
@@ -146,7 +147,7 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   const { signal } = controller
   running = controller
   setPlayIn({ phase: 'starting', message: undefined })
-  holdEditor(TAKING)
+  holdEditor(inWords(TAKING))
   stopPlayback()
   try {
     // The owner may stop it while the browser is still asking, which

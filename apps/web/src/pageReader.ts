@@ -12,9 +12,10 @@ import type { FromReader, ToReader } from './readPages.worker.ts'
 const LEAST_MEMORY_GB = 4
 
 const TOO_LITTLE_MEMORY =
-  'Too little memory here: it takes 2 GB. Use the script below.'
+  'Too little memory here. Use the script below, on a computer.'
 
-const OLD_BROWSER = 'This browser can’t run the reader. Use the script below.'
+const OLD_BROWSER =
+  'This browser is too old. Use a newer one, or the script below.'
 
 const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 

@@ -1336,7 +1336,7 @@ describe('fingerings', () => {
     ])
     assert.deepEqual(report.items, [
       {
-        what: 'Finger changes, and fingerings that are no one finger of the hand',
+        what: 'Finger changes, and fingerings that name no one finger',
         outcome: 'dropped',
         count: 4,
         firstMeasure: 0,

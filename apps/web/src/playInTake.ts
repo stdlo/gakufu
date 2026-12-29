@@ -25,6 +25,7 @@ import { NOT_HEARD, TAKING } from './playInRefusal.ts'
 import { setPlayIn } from './playInState.ts'
 import { getEditor, setEditor } from './store.ts'
 import { takeStart, withTake, type TakeOf } from './take.ts'
+import { inWords } from './pointer.ts'
 
 // How often the panel is told how far the count or the take is.
 export const SHOW_MILLISECONDS = 250
@@ -72,8 +73,8 @@ export async function delayThrough(
 export function showTake(base: Editor, take: Take, takeOf: TakeOf): void {
   const taken = withTake(base, take, takeOf)
   // What a refused edit was told stays for as long as the take.
-  const isTold = getEditor().notice === TAKING
-  setEditor(isTold ? { ...taken, notice: TAKING } : taken)
+  const isTold = getEditor().notice === inWords(TAKING)
+  setEditor(isTold ? { ...taken, notice: inWords(TAKING) } : taken)
 }
 
 // Counts in to a take that starts in the editor's measure, and clicks on

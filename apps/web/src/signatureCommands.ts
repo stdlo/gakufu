@@ -172,6 +172,7 @@ export const SIGNATURE_COMMANDS: Command[] = [
     oneOf: 'Clef from here',
     id: `clef-${typed}`,
     title: `Clef from here: ${name}`,
+    words: `octave ${clef.endsWith('8va') ? 'higher recorder' : 'lower'}`,
     typed: `clef ${typed}`,
     edit: (editor: Editor) => setClefHere(editor, clef),
   })),

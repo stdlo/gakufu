@@ -204,7 +204,7 @@ export function readTab(
   }
   if (isRunningOn && lastEnd < measures * whole) {
     reporter.changed(
-      'The last measure of a tab without bar lines, filled up with rests',
+      'Last measure of a tab with no bar lines, filled with rests',
       first + measures - 1,
     )
   }

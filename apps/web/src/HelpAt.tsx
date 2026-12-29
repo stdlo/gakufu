@@ -10,14 +10,16 @@ export function takeAskedTopic(): Topic | undefined {
   return topic
 }
 
-// The small “?” of a panel, which opens Help at what the panel leaves to it.
+// The small “?” of a panel, which opens Help at what the panel leaves to it,
+// over the panel.
 export function HelpAt(props: { topic: Topic }) {
   return (
     <Opener
       popover="help"
       className="help-at"
       label={`Help: ${TOPICS[props.topic].title}`}
-      onPress={() => {
+      isOver
+      onOpening={() => {
         asked = props.topic
       }}
     >

@@ -282,7 +282,7 @@ describe('notes are written where they can be read', () => {
       [['C4 quarter', 'D4 quarter', 'E4 quarter', 'F4 quarter']],
     ])
     assert.deepEqual(reported(file), [
-      'Notes moved to the nearest sixteenth or triplet, by at most 5% of a quarter note: changed 3',
+      'Notes moved to the nearest sixteenth or triplet, up to 5% of a quarter: changed 3',
       'Note lengths, which the file does not give exactly, rounded: changed 4',
     ])
   })
@@ -325,7 +325,7 @@ describe('notes are written where they can be read', () => {
       ],
     ])
     assert.deepEqual(reported(file), [
-      'Notes that need a third voice, made longer or shorter to fit in two: changed 1',
+      'Notes of a third voice, made longer or shorter to fit in two: changed 1',
     ])
   })
 
@@ -367,7 +367,7 @@ describe('what the measures say', () => {
     ])
     assert.deepEqual(reported(file), [
       'Time signatures: the file has none, so 4/4: changed 1',
-      'Key signatures: the file has none, so the one that fits the notes best: changed 1',
+      'Key signature, a guess from the notes: the file has none: changed 1',
     ])
   })
 

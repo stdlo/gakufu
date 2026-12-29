@@ -19,6 +19,7 @@ import { TEXT_BOXES } from './command.ts'
 import { measuresDetail } from './measures.ts'
 import { toNormal } from './modes.ts'
 import { countInWords } from './selection.ts'
+import type { By } from './pointer.ts'
 
 // Whether the status line says the editor is selecting: selecting is held
 // on, or more than one note, rest, or measure is selected.
@@ -98,7 +99,7 @@ const CHANGES: Record<ModeName, string> = {
 // finger.
 export function selectingInWords(
   editor: Editor,
-  by: 'keys' | 'touch',
+  by: By,
 ): { count: string; does: string; ends: string } | undefined {
   if (!isSelecting(editor)) return undefined
   const { name } = editor.mode
@@ -126,7 +127,7 @@ export function selectingInWords(
 }
 
 const HELD_ENDS = {
-  keys: 'H L more. Esc ends.',
+  keys: 'H or L takes more. Esc ends.',
   touch: 'Tap a note: all up to it. “Select” ends.',
 }
 

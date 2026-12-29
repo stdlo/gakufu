@@ -32,6 +32,7 @@ import {
   type Mode,
   type Selection,
 } from './editor.ts'
+import { inWords, type Told } from './pointer.ts'
 
 // Moves to the event before or after, and takes the selection on to it with
 // `extend` or while selecting is held on. In Notes mode the cursor moves
@@ -122,15 +123,24 @@ function oneStaff({ name }: Mode): string {
   if (TEXT_BOXES.includes(name)) {
     return `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
   }
-  const presses = name === 'measures' ? 'M' : 'M twice'
-  return `A selection stays on one staff: press ${presses} for both.`
+  const twice = name === 'measures' ? '' : ' twice'
+  return inWords({
+    keys: `A selection stays on one staff: press M${twice} for both.`,
+    touch: `A selection stays on one staff: tap “Measures”${twice} for both.`,
+  })
 }
 
 // What a move to another staff is told while selecting is held on.
-const ONE_STAFF_GROWS = 'One staff at a time. In Measures, M takes both.'
+const ONE_STAFF_GROWS: Told = {
+  keys: 'One staff at a time. In Measures, M takes both.',
+  touch: 'One staff at a time. In Measures, “Measures” takes both.',
+}
 
 // What a change of voice is told then.
-const ONE_VOICE_GROWS = 'One voice at a time. Esc ends selecting.'
+const ONE_VOICE_GROWS: Told = {
+  keys: 'One voice at a time. Esc ends selecting.',
+  touch: 'One voice at a time. “Select” ends selecting.',
+}
 
 // What the button is called that goes to Measures with both staves selected.
 export const BOTH_STAVES = 'Measures: both staves'

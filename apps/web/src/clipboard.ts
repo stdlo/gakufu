@@ -44,6 +44,7 @@ import { attempt, DOES_NOT_FIT, writtenAt } from './entry.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { keyInWords } from './keyNames.ts'
 import { countInWords } from './selection.ts'
+import type { Told } from './pointer.ts'
 
 // Copied tuplet notes that are not a whole group, with the rests that
 // make them one, since only a whole group can be written where there is
@@ -259,10 +260,10 @@ function copiedLines(editor: Editor): CopiedLine[] {
 // Why Copy and Cut do nothing with nothing selected, and Paste with nothing
 // copied, which their buttons say too.
 export const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
-export const NOTHING_COPIED = 'Nothing copied yet.'
+export const NOTHING_COPIED = 'Nothing copied. Select notes, then “Copy”.'
 
 // What was taken, and how it is put somewhere else.
-function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
+function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
   const { clipboard, mode, score } = editor
   const measures = new Set(
     selectedMeasures(editor).map(({ measure }) => measure),
@@ -276,7 +277,10 @@ function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
       ? `${measures} ${measures === 1 ? 'measure' : 'measures'}`
       : countInWords(events)
   const where = NOTE_CHANGING.includes(mode.name) ? '' : ' in Normal'
-  return `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${where}.`
+  return {
+    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${where}.`,
+    touch: `${did} ${what}. Next: “Paste”${where}.`,
+  }
 }
 
 function taken(editor: Editor): Editor {

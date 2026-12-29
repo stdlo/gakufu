@@ -94,7 +94,7 @@ function readLength(
   if (written && !fillsMeasure) {
     if (isOff) {
       reader.part.reporter.changed(
-        'Notes whose value and length disagree, now as long as their value',
+        'Notes whose length disagreed with their value: value kept',
         reader.index,
       )
     }

@@ -25,7 +25,7 @@ test('a note shorter than its length is reported, and the measure stays full', (
   const { report } = importMeasure(note(4, 'eighth') + note(4, 'quarter'))
   assert.deepEqual(report.items, [
     {
-      what: 'Notes whose value and length disagree, now as long as their value',
+      what: 'Notes whose length disagreed with their value: value kept',
       outcome: 'changed',
       count: 1,
       firstMeasure: 0,

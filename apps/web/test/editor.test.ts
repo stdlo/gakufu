@@ -55,7 +55,6 @@ import {
   single,
   undo,
   MODE_WORD,
-  VIEW_ONLY,
   type Editor,
   type ModeName,
 } from '../src/editor.ts'
@@ -124,12 +123,29 @@ import {
   unboundNotice,
   unboundOffer,
 } from '../src/keys.ts'
-import { keysTold, LINES, linesFound, otherKeysTold } from '../src/helpLines.ts'
+import {
+  keysTold,
+  LINES,
+  linesFound,
+  otherKeysTold,
+  topicsFound,
+} from '../src/helpLines.ts'
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { tiedToPages, unsureMeasures } from '../src/source.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 import { accompaniment } from '../../../packages/core/test/accompaniment.ts'
+
+// Node has no pointer, so the tests say which the device has: a mouse, but
+// where one says a finger.
+let mainPointer = 'fine'
+Object.assign(globalThis, {
+  window: {
+    matchMedia: (query: string) => ({
+      matches: query === `(pointer: ${mainPointer})`,
+    }),
+  },
+})
 
 // A new score for a soprano recorder, in G.
 function sopranoScore(measures: number): Score {
@@ -1751,7 +1767,7 @@ test('an ending that print does not have is refused in words, with the score as 
   refused(measuresTaken(made, 2), '1', /would have nothing to repeat/)
   refused(measuresTaken(ode(), 1), '2', /follows a first/)
   refused(measuresTaken(made, 7), '2', /follows a first/)
-  refused(measuresTaken(made, 4), '2', /All of the first ending/)
+  refused(measuresTaken(made, 4), '2', /all of the first ending/)
   refused(measuresTaken(made, 5), '2', /needs its second/)
   refused(measuresTaken(made, 4), 'r', /starts before its endings/)
   refused(measuresTaken(made, 2, 3), 'r', /would have nothing to repeat/)
@@ -1783,7 +1799,7 @@ test('a third ending of an opened file is left alone by 1 and 2', () => {
   for (const key of ['1', '2']) {
     const pressed = keyed(measuresTaken(third, 5), key)
     assert.equal(pressed.score, third.score)
-    assert.match(pressed.notice ?? '', /a third ending or later/)
+    assert.match(pressed.notice ?? '', /only a plain first or second/)
   }
 })
 
@@ -3291,7 +3307,7 @@ test('the keys of the hairpins and the pedal do nothing in the other modes, and 
     )
   }
   for (const key of ['<', '>', 'Shift+P'])
-    assert.equal(refused('z', key), VIEW_ONLY)
+    assert.equal(refused('z', key), 'Viewing. E to edit.')
   // A hairpin says something of notes, and a rest has none.
   const resting = select(piano(), eventOf(0, 0))
   assert.equal(keyed(resting, '<').score, resting.score)
@@ -3605,7 +3621,7 @@ test('“Fewer ledger lines here” puts the staff of the selected note under th
   assert.equal(again.score, fewer.score)
   assert.equal(
     again.notice,
-    'No notes on this staff need one. “:8va” puts a line anyway.',
+    'No notes on this staff need an octave line. “:8va” puts one.',
   )
 })
 
@@ -3650,7 +3666,7 @@ test('“Fewer ledger lines here” looks at the selected notes only, and in Mea
   assert.equal(few.score, two.score)
   assert.equal(
     few.notice,
-    'No notes in the selection need one. “:8va” puts a line anyway.',
+    'No notes in the selection need an octave line. “:8va” puts one.',
   )
   const both = edit(keyed(twoHands(), 'm', 'm'), '')
   assert.deepEqual(octaveLinesOf(both), [[], ['8vb 0:0-1:0']])
@@ -3703,7 +3719,10 @@ test('Delete pressed again after a rest is gone leaves the note it was given to,
   const held = keyed(accompanied(), 'j', 'l', 'Backspace')
   const again = keyed(held, 'Backspace', 'Backspace')
   assert.equal(again.score, held.score)
-  assert.equal(again.notice, 'Already gone. Select the note to delete it.')
+  assert.equal(
+    again.notice,
+    'Already gone. Click the note, or go off it and back.',
+  )
   const chosen = keyed(again, 'l', 'h', 'Backspace')
   assert.deepEqual(voicesAt(chosen, 1, 0), ['r:half G1:quarter r:quarter'])
 })
@@ -4057,7 +4076,7 @@ test('; goes up a chord a note at a time and , down it, each then to the whole c
     isSelecting: false,
     part: 'One note',
     detail: 'G3, highest of 3',
-    does: 'Changes this note alone.',
+    does: 'Pitch, accidental, Delete: this note alone.',
     ends: 'Esc: the whole chord.',
   })
   assert.equal(
@@ -4323,7 +4342,7 @@ test('Delete on a picked note says at a second press that the note is gone, and 
     assert.equal(leftHand(again), 'C3+G3')
     assert.equal(
       again.notice,
-      'Already gone. Select the chord to delete the rest.',
+      'Already gone. Click the chord, or go off it and back.',
     )
   }
   assert.equal(leftHand(remove(select(gone, LEFT_HAND))), '')
@@ -4418,7 +4437,7 @@ test('V holds selecting on, where L takes a note more and a length is given to a
   assert.deepEqual(selectingInWords(four, 'keys'), {
     count: '4 notes',
     does: 'To all: length, hold, pitch, Copy, Delete.',
-    ends: 'H L more. Esc ends.',
+    ends: 'H or L takes more. Esc ends.',
   })
   assert.equal(
     selectingInWords(four, 'touch')?.ends,
@@ -4560,7 +4579,7 @@ test('Z goes to View, and V does not', () => {
   assert.equal(keyed(editingOde(), 'v').mode.name, 'normal')
   const viewing = keyed(openScore(odeToJoy()), 'v')
   assert.equal(viewing.mode.name, 'view')
-  assert.equal(viewing.notice, VIEW_ONLY)
+  assert.equal(viewing.notice, 'Viewing. E to edit.')
 })
 
 test('in Measures V holds selecting on by measure, and Escape ends it there', () => {
@@ -4688,7 +4707,30 @@ test('Copy and Cut say what they took and how it is put somewhere, and Paste wit
   )
   const nothing = paste(run)
   assert.equal(nothing.score, run.score)
-  assert.equal(nothing.notice, 'Nothing copied yet.')
+  assert.equal(nothing.notice, 'Nothing copied. Select notes, then “Copy”.')
+})
+
+test('where the main pointer is a finger, what is said names the button a finger presses', (t) => {
+  t.after(() => {
+    mainPointer = 'fine'
+  })
+  mainPointer = 'coarse'
+  const ode = editingOde()
+  const run = select(select(ode, eventOf(0, 0)), eventOf(0, 1), true)
+  assert.equal(copy(run).notice, 'Copied 2 notes. Next: “Paste”.')
+  assert.equal(
+    cut(select(ode, eventOf(0, 0))).notice,
+    'Cut 1 note. Next: “Paste”.',
+  )
+  assert.equal(
+    copy(openScore(odeToJoy())).notice,
+    'Copied 1 note. Next: “Paste” in Normal.',
+  )
+  assert.equal(remove(openScore(odeToJoy())).notice, 'Viewing. “Edit” to edit.')
+  assert.equal(
+    keyed(keyed(run, 'm'), '2').notice,
+    'A second ending follows a first. Tap “1.” on the first.',
+  )
 })
 
 test('a finger that rests on a note selects on to it and says how much that took', () => {
@@ -4857,6 +4899,19 @@ test('Help finds each thing by what a newcomer calls it', () => {
   assert.equal(bars.at(-1), 'Recorder fingering')
   assert.deepEqual(titles('xyzzy'), [])
   assert.equal(linesFound(' '), undefined)
+
+  // How things work is found by any word of an entry.
+  for (const [text, topics] of [
+    ['headphones', ['playIn']],
+    ['audiveris', ['pdf']],
+    ['ultimate guitar', ['tab']],
+    ['safari', ['keeping', 'playIn']],
+    ['typed line', ['line']],
+    ['hemidemisemiquaver', []],
+    [' ', []],
+  ] as const) {
+    assert.deepEqual(topicsFound(text), topics, text)
+  }
 })
 
 test('each line of Help is there once, with the keys other modes have for it', () => {

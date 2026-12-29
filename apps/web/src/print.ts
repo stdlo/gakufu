@@ -50,7 +50,7 @@ export function usePrint(): () => void {
       update((editor) =>
         refuse(
           editor,
-          'Did not print. Opened from the Home Screen? Print from Safari.',
+          'Did not print. Save a copy, then open and print it in Safari.',
         ),
       )
     }, PRINT_START_MS)

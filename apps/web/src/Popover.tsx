@@ -15,7 +15,8 @@ function subscribe(listener: () => void): () => void {
 
 // The opener whose press is being answered, which the popover it opens
 // reads as it opens.
-let pressed: HTMLElement | undefined
+type Pressed = { opener: HTMLElement; isOver: boolean }
+let pressed: Pressed | undefined
 
 // What each popover was last opened from: the button it stands under, and
 // what the keyboard goes back to once it closes.
@@ -33,8 +34,11 @@ export function Opener(props: {
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
-  // What a press does besides opening.
-  onPress?: () => void
+  // Whether what it opens stands over the popover it is in, which stays open
+  // under it. Otherwise that one closes.
+  isOver?: boolean
+  // What a press that opens does besides.
+  onOpening?: () => void
   children: ReactNode
 }) {
   const isOpen = useSyncExternalStore(
@@ -53,8 +57,11 @@ export function Opener(props: {
       title={props.title}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
-        pressed = event.currentTarget
-        props.onPress?.()
+        pressed = {
+          opener: event.currentTarget,
+          isOver: props.isOver ?? false,
+        }
+        if (!isOpen) props.onOpening?.()
       }}
     >
       {props.children}
@@ -80,11 +87,11 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
 // was. One pressed inside another popover, which has closed, stands for the
 // button that one was opened from. The keyboard goes back only to an opener
 // that it was on.
-function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
-  const outer = by?.closest('.popover')
+function openingOf(box: HTMLElement, by: Pressed | undefined): Opening {
+  const outer = by?.isOver ? undefined : by?.opener.closest('.popover')
   const outers = outer && opened.get(outer)
   if (outers) return outers
-  const opener = by ?? openerInSight(box)
+  const opener = by?.opener ?? openerInSight(box)
   const focused = document.activeElement
   const wasOnOpener =
     focused instanceof HTMLElement &&
@@ -170,10 +177,11 @@ export function Popover(props: {
     const by = pressed
     pressed = undefined
     if (event.newState === 'open') {
+      const under = by?.isOver ? by.opener.closest('.popover') : null
       for (const other of document.querySelectorAll<HTMLElement>(
         '.popover:popover-open:not([data-held])',
       )) {
-        other.hidePopover()
+        if (other !== under) other.hidePopover()
       }
       const isWithScore = staysOpen && document.activeElement === document.body
       const opening = openingOf(box, by)

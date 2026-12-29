@@ -45,11 +45,12 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
   )
 }
 
-// The rest of them, each group of a kind with its name.
+// The rest of them, each group of a kind with its name, but for the
+// recorder's, whose fields say it.
 const OTHERS = commandsAt('score').filter((command) => !hasOwnControl(command))
-const GROUPS: [string, Command[]][] = [
+const GROUPS: [string | undefined, Command[]][] = [
   ['Title and composer', OTHERS.filter(({ ask }) => ask)],
-  ['Recorder', OTHERS.filter(({ oneOf }) => oneOf)],
+  [undefined, OTHERS.filter(({ oneOf }) => oneOf)],
   ['What was imported', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
 ]
 
@@ -129,7 +130,7 @@ export function ThisScore(props: {
       )}
       {groups.map((group) => (
         <CommandGroup
-          key={group.legend}
+          key={group.commands[0]?.title}
           {...group}
           onRun={closingFirst('this-score', run)}
         />

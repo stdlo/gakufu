@@ -80,7 +80,7 @@ function ScriptImport(props: { onChooseFiles: () => void }) {
               <code>sh convert.sh song.pdf</code>
             </dd>
           </dl>
-          <p className="detail">100 to 165 MB, once, for Audiveris.</p>
+          <p className="detail">The first run downloads 100 to 165 MB.</p>
         </li>
         <li>
           It leaves song.mxl and song.omr.{' '}

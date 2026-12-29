@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Command } from './command.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { useLeaving } from './leaving.ts'
 import { readLine } from './line.ts'
 import { useEditor } from './store.ts'
@@ -55,6 +56,7 @@ export function TypedLine(props: {
       <output className={line.run ? 'does' : undefined}>
         {line.run ? `Enter: ${line.says}` : line.says}
       </output>
+      {!line.run && <HelpAt topic="line" />}
     </form>
   )
 }

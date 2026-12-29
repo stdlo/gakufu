@@ -5,11 +5,15 @@ import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf, type Where } from './lookup.ts'
 import { lengthNotice } from './measures.ts'
-import { statusOf, type By, type Status } from './statusWords.ts'
+import { pressedBy, type By, type Told } from './pointer.ts'
+import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
-const PLAYING = 'Playing. Space pauses, Esc stops.'
+const PLAYING: Told = {
+  keys: 'Playing. Space pauses, Esc stops.',
+  touch: 'Playing. “Pause” stops it.',
+}
 
 const NOT_KEPT = 'Not kept. Keep it to edit.'
 
@@ -46,7 +50,7 @@ export function StatusLine(props: {
   )
   const notice = useEditor((editor) => editor.notice)
   // A finger is told what a tap does, and a keyboard its keys.
-  const by = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  const by = pressedBy()
   const word = useStatus('word', by)
   const isSelecting = useStatus('isSelecting', by)
   const part = useStatus('part', by)
@@ -64,7 +68,7 @@ export function StatusLine(props: {
     </>
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
-  const unlessTold = props.playing ? PLAYING : (ofState ?? ofScore)
+  const unlessTold = props.playing ? PLAYING[by] : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // The command that would have worked, as a button beside what was said.
   // It is named by all the command does, so that no two buttons on the

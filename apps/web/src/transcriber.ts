@@ -6,10 +6,9 @@ import type { TranscribedNote } from '@gakufu/core'
 import { PlayInRefused } from './playInRefusal.ts'
 import type { FromTranscriber, ToTranscriber } from './transcribe.worker.ts'
 
-const NOT_STARTED =
-  'What hears chords didn’t load. Check the network, then Start.'
+const NOT_STARTED = 'The listener didn’t load. Check the network, then Start.'
 
-const NOT_WRITTEN = 'Not written down: what hears chords stopped. Start again.'
+const NOT_WRITTEN = 'Not written down: the listener stopped. Start again.'
 
 export type Transcriber = {
   // Settles once the model can hear, and rejects when it can't be

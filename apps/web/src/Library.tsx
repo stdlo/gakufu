@@ -246,20 +246,25 @@ export function Library(props: {
         <Opener popover="new-score" className="primary">
           New score
         </Opener>
-        <button onClick={() => filePicker.current?.click()}>Open a file</button>
-        <input
-          ref={filePicker}
-          type="file"
-          accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
-          multiple
-          hidden
-          onChange={(event) => {
-            void openFiles([...(event.target.files ?? [])])
-            event.target.value = ''
-          }}
-        />
-        <Opener popover="import-pdf">Import PDF</Opener>
-        <Opener popover="paste-tab">Paste a tab</Opener>
+        <div className="bring-in">
+          <button onClick={() => filePicker.current?.click()}>
+            Open a file
+          </button>
+          <HelpAt topic="files" />
+          <input
+            ref={filePicker}
+            type="file"
+            accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
+            multiple
+            hidden
+            onChange={(event) => {
+              void openFiles([...(event.target.files ?? [])])
+              event.target.value = ''
+            }}
+          />
+          <Opener popover="import-pdf">Import PDF</Opener>
+          <Opener popover="paste-tab">Paste a tab</Opener>
+        </div>
         <Opener popover="options">Options</Opener>
         <Opener popover="help">Help</Opener>
       </header>

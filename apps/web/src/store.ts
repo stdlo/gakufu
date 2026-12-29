@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
+import { inWords } from './pointer.ts'
 
 let current: Editor | undefined
 // Why `update` changes nothing now, while a take is played into the score.
@@ -74,7 +75,8 @@ export function update(change: (editor: Editor) => Editor): void {
   const next = change(
     editor.notice ? { ...editor, notice: undefined, offer: undefined } : editor,
   )
-  const wouldEdit = next.mode.name !== 'view' || next.notice === VIEW_ONLY
+  const wouldEdit =
+    next.mode.name !== 'view' || next.notice === inWords(VIEW_ONLY)
   setEditor(unkept && wouldEdit ? refuse(editor, KEEP_FIRST) : next)
 }
 

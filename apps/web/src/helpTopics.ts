@@ -1,16 +1,19 @@
 // What the panels leave to Help: each an entry that a panel's “?” opens
 // Help at, in a few plain lines.
 
-export type Topic =
-  | 'keeping'
-  | 'files'
-  | 'sounds'
-  | 'keys'
-  | 'tab'
-  | 'pdf'
-  | 'playIn'
-  | 'line'
-  | 'checking'
+export const TOPIC_NAMES = [
+  'keeping',
+  'files',
+  'sounds',
+  'keys',
+  'tab',
+  'pdf',
+  'playIn',
+  'line',
+  'checking',
+] as const
+
+export type Topic = (typeof TOPIC_NAMES)[number]
 
 export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
   keeping: {

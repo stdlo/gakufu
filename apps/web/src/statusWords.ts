@@ -7,6 +7,7 @@ import { pitchName } from './entry.ts'
 import { fingersDetail } from './fingers.ts'
 import { measuresDetail } from './measures.ts'
 import { isStacking } from './modes.ts'
+import type { By, Told } from './pointer.ts'
 import { selectingInWords } from './selecting.ts'
 
 export type Status = {
@@ -23,11 +24,7 @@ export type Status = {
   ends?: string
 }
 
-// Whose words a sentence uses for what is pressed: a keyboard's, or a
-// finger's.
-export type By = 'keys' | 'touch'
-
-const PICKED_ENDS: Record<By, string> = {
+const PICKED_ENDS: Told = {
   keys: 'Esc: the whole chord.',
   touch: '“One note”: the next one down.',
 }
@@ -48,7 +45,7 @@ function pickedInWords(editor: Editor, by: By): Partial<Status> | undefined {
   return {
     part: 'One note',
     detail: `${pitchName(picked.note)}, ${place}`,
-    does: 'Changes this note alone.',
+    does: 'Pitch, accidental, Delete: this note alone.',
     ends: PICKED_ENDS[by],
   }
 }

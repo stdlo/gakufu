@@ -1,5 +1,6 @@
 import type { TabPosition } from '@gakufu/core'
 import { useEffect, useRef } from 'react'
+import { pressedBy } from './pointer.ts'
 
 // The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
@@ -65,8 +66,7 @@ export function Fretboard(props: {
   onPick: ((position: TabPosition) => void) | undefined
 }) {
   const { tuning, capo, positions, onPick } = props
-  const isForFingers =
-    onPick !== undefined && window.matchMedia('(pointer: coarse)').matches
+  const isForFingers = onPick !== undefined && pressedBy() === 'touch'
   const { nut, openWidth, fretWidth, stringGap, top, dot } = isForFingers
     ? FOR_FINGERS
     : WHOLE

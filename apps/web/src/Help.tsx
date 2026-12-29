@@ -8,15 +8,17 @@ import {
   LINES,
   linesFound,
   otherKeysTold,
+  topicsFound,
   type Line,
 } from './helpLines.ts'
-import { TOPICS, type Topic } from './helpTopics.ts'
+import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { useSettings } from './settings.ts'
 import { CommandTool, hint, keepFocus, type Run } from './Tool.tsx'
+import { pressedBy } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.
 const MODE_USE: [ModeName, string][] = [
@@ -168,6 +170,19 @@ function WaysToSelect() {
   )
 }
 
+// One entry of how things work, under its title.
+function Entry(props: { topic: Topic; isOpen: boolean }) {
+  const { title, lines } = TOPICS[props.topic]
+  return (
+    <details id={`help-${props.topic}`} open={props.isOpen}>
+      <summary>{title}</summary>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </details>
+  )
+}
+
 // Where everything is: what each mode is for, and each kind of thing with
 // its key, its button, and its typed word side by side. All of it is read
 // from the table of commands, so it says what the keys and the bars do.
@@ -182,8 +197,9 @@ export function Help(props: { run?: Run }) {
     if (asked) document.getElementById(`help-${asked}`)?.scrollIntoView()
   }, [asked])
   const found = linesFound(text)
+  const topics = topicsFound(text)
   // A finger that is drawn up or down a note scrolls the page.
-  const canDrag = window.matchMedia('(pointer: fine)').matches
+  const canDrag = pressedBy() === 'keys'
   return (
     <Popover
       id="help"
@@ -207,12 +223,19 @@ export function Help(props: { run?: Run }) {
         onChange={(event) => setText(event.target.value)}
       />
       {found ? (
-        <ul className="help-rows" aria-label="Found">
-          {found.map((line) => (
-            <Row key={line.title} line={line} />
+        <>
+          <ul className="help-rows" aria-label="Found">
+            {found.map((line) => (
+              <Row key={line.title} line={line} />
+            ))}
+            {found.length === 0 && topics.length === 0 && (
+              <li>Nothing here has those words.</li>
+            )}
+          </ul>
+          {topics.map((topic) => (
+            <Entry key={topic} topic={topic} isOpen />
           ))}
-          {found.length === 0 && <li>Nothing here has those words.</li>}
-        </ul>
+        </>
       ) : (
         <>
           <h3>First things</h3>
@@ -320,13 +343,8 @@ export function Help(props: { run?: Run }) {
             </details>
           ))}
           <h3>How things work</h3>
-          {Object.entries(TOPICS).map(([topic, { title, lines }]) => (
-            <details key={topic} id={`help-${topic}`} open={topic === asked}>
-              <summary>{title}</summary>
-              {lines.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </details>
+          {TOPIC_NAMES.map((topic) => (
+            <Entry key={topic} topic={topic} isOpen={topic === asked} />
           ))}
         </>
       )}

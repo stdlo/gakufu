@@ -66,6 +66,7 @@ import {
   stepPicked,
 } from './chordNotes.ts'
 import { atCursor } from './selection.ts'
+import type { Told } from './pointer.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
@@ -359,7 +360,10 @@ function stretches(voices: EventRef[][]): Stretch[] {
   })
 }
 
-const REST_GONE = 'Already gone. Select the note to delete it.'
+const REST_GONE: Told = {
+  keys: 'Already gone. Click the note, or go off it and back.',
+  touch: 'Already gone. Tap the note, or go off it and back.',
+}
 
 // Turns the selected notes into rests, or deletes the rests when rests are
 // all that is selected. With one note of a chord picked, only it goes. Where

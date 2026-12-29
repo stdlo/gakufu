@@ -152,7 +152,7 @@ function reportMoves(
     const percent = Math.round((furthest / TICKS_PER_QUARTER) * 100)
     reporter.changed(
       `Notes moved to the nearest ${exact.starts ? 'thirty-second' : 'sixteenth'} ` +
-        `or triplet, by at most ${percent}% of a quarter note`,
+        `or triplet, up to ${percent}% of a quarter`,
       barAt(bars, first),
       moves.length,
     )
@@ -208,7 +208,7 @@ function writeStaff(
 ): Score {
   const voices = inTwoVoices(notes, ({ start }) =>
     reporter.changed(
-      'Notes that need a third voice, made longer or shorter to fit in two',
+      'Notes of a third voice, made longer or shorter to fit in two',
       barAt(bars, start),
     ),
   )

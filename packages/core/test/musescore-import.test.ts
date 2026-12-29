@@ -116,8 +116,7 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 2: Tremolos',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
-    'changed 3 from measure 3: Notes whose value and length disagree, now ' +
-      'as long as their value',
+    'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
     'changed 4 from measure 4: Values past a whole or a 64th, or with three dots, rewritten',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',

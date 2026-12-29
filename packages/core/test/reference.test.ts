@@ -395,7 +395,7 @@ describe('a MIDI file MuseScore made is imported as the notes MuseScore plays', 
       assert.deepEqual(missing, [])
       assert.deepEqual(changed, LENGTHS_CHANGED[name] ?? [])
       const isReported = report.items.some(({ what }) =>
-        what.startsWith('Notes that need a third voice'),
+        what.startsWith('Notes of a third voice'),
       )
       assert.equal(isReported, changed.length > 0)
     })

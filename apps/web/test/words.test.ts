@@ -28,9 +28,8 @@ test('every apostrophe the app shows is a curly one', async () => {
 // The most letters each kind of words has.
 const LONGEST = { label: 28, notice: 64, explanation: 120 }
 
-// Where the app explains: Help, and the numbered steps of how to do
-// something outside the app.
-const EXPLAINS = /\/(Help\.tsx|helpTopics\.ts|BringTab\.tsx)$/
+// Where the app explains.
+const EXPLAINS = /\/(Help\.tsx|helpTopics\.ts)$/
 
 function longerThan(shown: Shown[], most: (file: string) => number): string[] {
   return shown
@@ -58,6 +57,24 @@ test('no label, tooltip, or accessible name is longer than a label', async () =>
   const { labels } = await shownWords()
   assert.deepEqual(
     longerThan(labels, () => LONGEST.label),
+    [],
+  )
+})
+
+test('no numbered step is longer than an explanation', async () => {
+  const { steps } = await shownWords()
+  assert.notEqual(steps.length, 0)
+  assert.deepEqual(
+    longerThan(steps, () => LONGEST.explanation),
+    [],
+  )
+})
+
+test('no line of an import’s report is longer than a notice', async () => {
+  const { reported } = await shownWords()
+  assert.notEqual(reported.length, 0)
+  assert.deepEqual(
+    longerThan(reported, () => LONGEST.notice),
     [],
   )
 })

@@ -21,6 +21,7 @@ import {
   type KeyPress,
   type Where,
 } from './lookup.ts'
+import { inWords } from './pointer.ts'
 
 // A command with the keys that run it where the editor is.
 type LiveKeys = { command: Command; keys: string[] }
@@ -144,7 +145,7 @@ export function unboundNotice(
   const pressed = keyInWords(keyOf(event))
   if (key === 'Escape' || event.key === 'Tab') return undefined
   const elsewhere = meaningElsewhere(key, where)
-  if (where.mode === 'view' && elsewhere) return VIEW_ONLY
+  if (where.mode === 'view' && elsewhere) return inWords(VIEW_ONLY)
   const mode = MODE_WORD[where.mode]
   // A key that is a finger elsewhere is told which fingers this staff has.
   if (where.mode === 'fingers' && isFingerKey(key)) {

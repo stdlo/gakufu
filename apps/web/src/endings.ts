@@ -5,17 +5,29 @@
 
 import { setMeasureMeta, type MeasureMeta, type Score } from '@gakufu/core'
 import { apply, refuse, selectedSpan, type Editor } from './editor.ts'
+import type { Told } from './pointer.ts'
 
 const NOTHING_BEFORE = 'A first ending needs music before it to repeat.'
 const NOTHING_AFTER = 'Add a measure after it for the second ending.'
 const STARTS_INSIDE = 'A repeat starts inside these measures.'
 const ENDS_INSIDE = 'A repeat ends inside these measures.'
 const NEXT_IS_ENDING = 'The next ending would have nothing to repeat.'
-const NO_FIRST = 'A second ending follows a first. Press 1 on the first.'
-const FIRST_NEEDS_SECOND =
-  'A first ending needs its second. 1 on the first removes both.'
-const ALL_OF_FIRST = 'All of the first ending. 1 removes it.'
-const OTHER_ENDINGS = '1 and 2 leave a third ending or later alone.'
+const NO_FIRST: Told = {
+  keys: 'A second ending follows a first. Press 1 on the first.',
+  touch: 'A second ending follows a first. Tap “1.” on the first.',
+}
+const FIRST_NEEDS_SECOND: Told = {
+  keys: 'A first ending needs its second. 1 on the first removes both.',
+  touch: 'A first ending needs its second. “1.” on it removes both.',
+}
+const ALL_OF_FIRST: Told = {
+  keys: 'This is all of the first ending. 1 removes it.',
+  touch: 'This is all of the first ending. “1.” removes it.',
+}
+const OTHER_ENDINGS: Told = {
+  keys: '1 and 2 change only a plain first or second ending.',
+  touch: '“1.” and “2.” change only a plain first or second ending.',
+}
 
 type Pass = 1 | 2
 
