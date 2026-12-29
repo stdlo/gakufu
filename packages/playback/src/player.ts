@@ -49,6 +49,7 @@ export class Player {
   #run: Run | undefined
   // Where playback goes on from when nothing is playing.
   #restingPosition = 0
+  #listeners = new Set<() => void>()
 
   // Stops, and goes back to the start.
   load(performance: Performance): void {
@@ -58,6 +59,20 @@ export class Player {
 
   get isPlaying(): boolean {
     return this.#run !== undefined
+  }
+
+  // Calls `listener` each time playing starts, and each time it stops: at a
+  // pause, a stop, or the end. Returns what ends the calls.
+  onPlayingChange(listener: () => void): () => void {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+
+  #setRun(run: Run | undefined): void {
+    const wasPlaying = this.isPlaying
+    this.#run = run
+    if (this.isPlaying === wasPlaying) return
+    for (const listener of this.#listeners) listener()
   }
 
   get position(): number {
@@ -91,7 +106,7 @@ export class Player {
       voices: [],
       timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
     }
-    this.#run = run
+    this.#setRun(run)
     for (const note of notesUnderWay(this.#performance, from)) sound(run, note)
     this.#tick(run)
     try {
@@ -144,8 +159,8 @@ export class Player {
     if (position >= this.#performance.length) {
       // The last notes are left to ring.
       clearInterval(run.timer)
-      this.#run = undefined
       this.#restingPosition = 0
+      this.#setRun(undefined)
       return
     }
     run.voices = run.voices.filter(({ note }) => soundingEnd(note) > position)
@@ -165,7 +180,7 @@ export class Player {
     mix.gain.setValueAtTime(1, fadeStart)
     mix.gain.linearRampToValueAtTime(0, fadeEnd)
     for (const { voice } of voices) voice.releaseAt(fadeEnd)
-    this.#run = undefined
+    this.#setRun(undefined)
   }
 }
 

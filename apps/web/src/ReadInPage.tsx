@@ -1,5 +1,4 @@
 import {
-  importMusicXml,
   unevenMeasures,
   type ImportReport,
   type ImportReportItem,
@@ -10,6 +9,7 @@ import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
 import { deleteScore, newId, saveScore, saveSource } from './db.ts'
+import { loadReaders } from './lazy.ts'
 import { ReadFailed, readInPage } from './pageReader.ts'
 import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
@@ -78,6 +78,8 @@ export function ReadInPage(props: {
     reading.current = stopped
     setProblem(undefined)
     try {
+      // Before the pages, which take long to read.
+      const { importMusicXml } = await loadReaders()
       const read = await readInPage(files, pages, stopped.signal, setProgress)
       const { score, report } = importMusicXml(read.musicXml, newId())
       // The score has its file's name where its pages give no title.

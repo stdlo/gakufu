@@ -9,10 +9,11 @@ import {
   type ImportReport,
   type SentSheet,
 } from '@gakufu/core'
-import { chordShapes, chordTones } from '@gakufu/theory'
+import { chordTones } from '@gakufu/theory'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
+import { loadChordShapes } from './lazy.ts'
 import { tooLongFor } from './names.ts'
 
 // What a box says that is left for the text to fill.
@@ -87,22 +88,23 @@ export function PasteTab(props: {
   const shapes = (pasted.shapes ?? []).filter(({ name }) => chordTones(name))
   const title = useRef<HTMLInputElement>(null)
 
+  // With `isStrummed`, each chord of a chord sheet is strummed in its shape.
   async function make(
     text: string,
     typed: { title: string; composer: string },
-    options: ChordSheetOptions,
+    isStrummed: boolean,
+    options: Omit<ChordSheetOptions, 'shapes'>,
   ) {
     const tooLong =
       tooLongFor('title', typed.title) ?? tooLongFor('composer', typed.composer)
     setProblem(tooLong)
     if (tooLong) return
     try {
-      const { score, report } = importGuitarText(
-        text,
-        newId(),
-        chordTones,
-        options,
-      )
+      const shapes = isStrummed ? await loadChordShapes() : undefined
+      const { score, report } = importGuitarText(text, newId(), chordTones, {
+        ...options,
+        shapes,
+      })
       const titled = {
         ...score,
         title: typed.title || score.title,
@@ -134,8 +136,8 @@ export function PasteTab(props: {
             title: typedIn(form, 'title'),
             composer: typedIn(form, 'composer'),
           },
+          form.get('chords') === 'strummed',
           {
-            shapes: form.get('chords') === 'strummed' ? chordShapes : undefined,
             fillsPhrases: form.get('held') === 'two',
             known: {
               capo: capo ? Number(capo) : undefined,

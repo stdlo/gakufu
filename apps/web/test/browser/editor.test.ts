@@ -9,6 +9,7 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
+  toggleHairpin,
   writeTake,
   type Event,
   type Score,
@@ -325,6 +326,323 @@ test('a MuseScore file opens with its notes drawn and a report', async () => {
   assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
     { step: 'C', alter: 0, octave: 4 },
   ])
+  assert.deepEqual(errors, [])
+})
+
+// Resolves once every line of the open score is laid out: the lines after
+// the first screen, and after a change to the whole score the lines away
+// from the screen, are laid out while the page is idle.
+async function laidOut(page: Page): Promise<void> {
+  let lines = ''
+  for (let stable = 0; stable < 5; stable += 1) {
+    await page.waitForTimeout(100)
+    const now = await page
+      .locator('.systems')
+      .evaluate((systems) =>
+        Array.from(systems.children, (system) =>
+          system.getBoundingClientRect().height.toFixed(1),
+        ).join(),
+      )
+    if (now !== lines) stable = 0
+    lines = now
+  }
+}
+
+test('transposing a long score from its middle leaves the lines on the screen where they are', async () => {
+  const { page, errors } = await openApp()
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  // The first line that is whole on the screen, and a note of it selected,
+  // so that nothing scrolls to show the selection.
+  const line = await page.evaluateHandle(() => {
+    const top = document.querySelector('.sheet')?.getBoundingClientRect().top
+    const lines = [...document.querySelectorAll('.systems .system')]
+    return lines.find(
+      (system) => system.getBoundingClientRect().top > (top ?? 0),
+    )
+  })
+  const shown = line.asElement()
+  assert.ok(shown)
+  await shown.waitForSelector('svg')
+  await (await shown.waitForSelector('.vf-notehead')).click({ force: true })
+  const place = () =>
+    shown.evaluate((system) => ({
+      top: Math.round(system.getBoundingClientRect().top),
+      isThere: system.isConnected,
+    }))
+  const before = await place()
+  const heights = () =>
+    page.locator('.systems').evaluate((systems) => {
+      const over = [...systems.children].filter(
+        (system) => system.getBoundingClientRect().bottom < 0,
+      )
+      return over.map((system) => system.getBoundingClientRect().height)
+    })
+  const heightsBefore = await heights()
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  assert.deepEqual(await place(), before)
+  await laidOut(page)
+  assert.deepEqual(await place(), before)
+  // The lines over the screen did change: the page was kept in its place.
+  assert.notDeepEqual(await heights(), heightsBefore)
+  assert.deepEqual(errors, [])
+})
+
+// A long piano score opened from its file, with every line laid out.
+async function openLongScore(page: Page): Promise<void> {
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+}
+
+test('lines broken anew on the screen as the window narrows are never shown with nothing drawn, nor selected notes on them without their marks', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1200, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  const third = page.locator('.systems .system').nth(2)
+  await third.locator('.vf-notehead').first().click({ force: true })
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  assert.equal(await page.locator('.overlay .selected').count(), 3)
+  // At every frame, how many lines on the screen have no drawing, and how
+  // many notes are marked as selected.
+  const frames = await page.evaluateHandle(() => {
+    const seen: { blank: number; marked: number }[] = []
+    requestAnimationFrame(function count() {
+      const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
+      const lines = [...document.querySelectorAll('.systems .system')]
+      const shown = lines.filter((line) => {
+        const { top, bottom } = line.getBoundingClientRect()
+        return sheet && bottom > sheet.top && top < sheet.bottom
+      })
+      seen.push({
+        blank: shown.filter((line) => !line.querySelector('svg')).length,
+        marked: document.querySelectorAll('.overlay .selected').length,
+      })
+      requestAnimationFrame(count)
+    })
+    return seen
+  })
+  for (const width of [1000, 800, 600]) {
+    await page.setViewportSize({ width, height: 720 })
+    // Long enough for the new width to be laid out and shown, however
+    // slowly the frames come.
+    await frames.evaluate(async (seen) => {
+      const { length } = seen
+      while (seen.length < length + 10) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+    })
+  }
+  const seen = await frames.jsonValue()
+  assert.equal(Math.max(...seen.map(({ blank }) => blank)), 0)
+  assert.equal(Math.min(...seen.map(({ marked }) => marked)), 3)
+  assert.deepEqual(errors, [])
+})
+
+// Selects the first note of the first line that is whole on the screen, so
+// that nothing scrolls to show the selection.
+async function selectOnFirstWholeLine(page: Page): Promise<void> {
+  const line = await page.evaluateHandle(() => {
+    const top = document.querySelector('.sheet')?.getBoundingClientRect().top
+    const lines = [...document.querySelectorAll('.systems .system')]
+    return lines.find(
+      (system) => system.getBoundingClientRect().top > (top ?? 0),
+    )
+  })
+  const shown = line.asElement()
+  assert.ok(shown)
+  await (await shown.waitForSelector('.vf-notehead')).click({ force: true })
+}
+
+// How far under the top of the screen the line with the selected note
+// starts, in whole pixels.
+function topOfSelectedLine(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => {
+    const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
+    const mark = document
+      .querySelector('.overlay .selected')
+      ?.getBoundingClientRect()
+    if (!sheet || !mark) return undefined
+    const middle = (mark.top + mark.bottom) / 2
+    const line = [...document.querySelectorAll('.systems .system')]
+      .map((system) => system.getBoundingClientRect())
+      .find(({ top, bottom }) => middle >= top && middle < bottom)
+    return line && Math.round(line.top - sheet.top)
+  })
+}
+
+test('widening the window near the end of a long score, which shortens the page, leaves the line at the top of the screen there', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 700, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight * 0.8
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await laidOut(page)
+  const after = await topOfSelectedLine(page)
+  assert.ok(after !== undefined)
+  assert.ok(Math.abs(after - before) <= 1, `from ${before} to ${after}`)
+  assert.deepEqual(errors, [])
+})
+
+// Keeps what the page would do when idle waiting from `holdIdle(true)`
+// until `holdIdle(false)`.
+function idleWorkOnRequest(): void {
+  const request = window.requestIdleCallback.bind(window)
+  const waiting: (() => void)[] = []
+  let isHeld = false
+  window.requestIdleCallback = (run, options) => {
+    if (!isHeld) return request(run, options)
+    waiting.push(() => request(run, options))
+    return 0
+  }
+  Object.assign(window, {
+    holdIdle: (held: boolean) => {
+      isHeld = held
+      if (!held) for (const ask of waiting.splice(0)) ask()
+    },
+  })
+}
+
+function holdIdle(page: Page, held: boolean): Promise<void> {
+  return page.evaluate((held) => {
+    const { holdIdle } = window as { holdIdle?: (held: boolean) => void }
+    holdIdle?.(held)
+  }, held)
+}
+
+test('narrowing the window before a transposed long score is laid out again leaves the line at the top of the screen there', async () => {
+  const { page, errors } = await openApp(idleWorkOnRequest)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight * 0.7
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  await holdIdle(page, true)
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 800, height: 720 })
+  await page.waitForTimeout(300)
+  const narrowed = await topOfSelectedLine(page)
+  assert.ok(narrowed !== undefined)
+  assert.ok(Math.abs(narrowed - before) <= 1, `from ${before} to ${narrowed}`)
+  await holdIdle(page, false)
+  await laidOut(page)
+  const after = await topOfSelectedLine(page)
+  assert.ok(after !== undefined)
+  assert.ok(Math.abs(after - before) <= 1, `from ${before} to ${after}`)
+  assert.deepEqual(errors, [])
+})
+
+test('a row shown or hidden under the staves of a long score is drawn on the lines on the screen at once, where they are, and on the rest when the page is idle', async () => {
+  const { page, errors } = await openApp(idleWorkOnRequest)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  // How tall the score's first line, far over the screen, and the line
+  // with the selection are.
+  const heights = () =>
+    page.locator('.systems .system').evaluateAll((systems) => {
+      const height = (system: Element | undefined) =>
+        system?.getBoundingClientRect().height
+      const selected = document.querySelector('.selected')
+      const onScreen = systems.find((system) => {
+        const { top, bottom } = system.getBoundingClientRect()
+        const at = selected?.getBoundingClientRect().top ?? NaN
+        return top <= at && at <= bottom
+      })
+      return { first: height(systems[0]), onScreen: height(onScreen) }
+    })
+  await page.getByRole('button', { name: 'This score' }).click()
+  for (const row of ['Guitar tablature', 'Recorder fingerings', 'Note names']) {
+    for (const turn of ['shown', 'hidden']) {
+      const was = await heights()
+      await holdIdle(page, true)
+      await page.getByLabel(row, { exact: true }).click()
+      const atOnce = await heights()
+      assert.notEqual(atOnce.onScreen, was.onScreen, `${row}, ${turn}`)
+      assert.equal(atOnce.first, was.first, `${row}, ${turn}`)
+      const held = await topOfSelectedLine(page)
+      assert.ok(held !== undefined)
+      assert.ok(Math.abs(held - before) <= 1, `${row}, ${turn}: ${held}`)
+
+      await holdIdle(page, false)
+      await laidOut(page)
+      const idle = await heights()
+      assert.equal(idle.onScreen, atOnce.onScreen, `${row}, ${turn}`)
+      assert.notEqual(idle.first, was.first, `${row}, ${turn}`)
+      const after = await topOfSelectedLine(page)
+      assert.ok(after !== undefined)
+      assert.ok(Math.abs(after - before) <= 1, `${row}, ${turn}: ${after}`)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a long score taken to its end keeps only the drawings near the screen, and every line its height', async () => {
+  const { page, errors } = await openApp()
+  const file = fileURLToPath(
+    new URL(
+      '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+      import.meta.url,
+    ),
+  )
+  await page.locator('input[type=file]').setInputFiles(file)
+  const first = page.locator('.systems .system').first()
+  await first.locator('svg').waitFor()
+  const height = (await first.boundingBox())?.height
+  await page.keyboard.press('e')
+  await page.keyboard.press('$')
+  await page.locator('.systems .system').last().locator('svg').waitFor()
+  await first.locator('svg').waitFor({ state: 'detached' })
+  const lines = await page.locator('.systems .system').count()
+  const drawn = await page.locator('.systems .system > svg').count()
+  assert.ok(lines > 100, `${lines} lines`)
+  assert.ok(drawn < 30, `${drawn} of them drawn`)
+  // It is far over the screen, where a box has the height it has on it.
+  assert.equal(
+    await first.evaluate((system) => system.getBoundingClientRect().height),
+    height,
+  )
+  // Back at the start, the first line is drawn again.
+  await page.keyboard.press('^')
+  await first.locator('svg').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -3165,6 +3483,40 @@ test('the status line says that the score is playing, and Escape stops it and go
   assert.deepEqual(errors, [])
 })
 
+test('an open score asks for no frames until it plays, and then follows the sound', async () => {
+  // Counts the frames the page asks the browser for.
+  const { page, errors } = await openApp(() => {
+    const ask = window.requestAnimationFrame.bind(window)
+    let asked = 0
+    window.requestAnimationFrame = (callback) => {
+      asked += 1
+      return ask(callback)
+    }
+    Object.assign(window, { framesAsked: () => asked })
+  })
+  const framesIn = async (milliseconds: number) => {
+    const asked = () =>
+      page.evaluate(() =>
+        (window as { framesAsked?: () => number }).framesAsked?.(),
+      )
+    const before = (await asked()) ?? NaN
+    await page.waitForTimeout(milliseconds)
+    return ((await asked()) ?? NaN) - before
+  }
+  await openSample(page, 'Ode to Joy')
+  // What opening the score asked for is over.
+  await page.waitForTimeout(500)
+  assert.equal(await framesIn(500), 0)
+  await page.keyboard.press('Space')
+  await page.locator('.playhead').waitFor()
+  assert.ok((await framesIn(500)) > 5)
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  await page.locator('.playhead').waitFor({ state: 'hidden' })
+  assert.equal(await framesIn(500), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the command list while viewing finds an editing command and says what it needs', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -3484,6 +3836,117 @@ test("a score's menu is for the score as another tab left it", async () => {
   await page.getByRole('menuitem', { name: 'Change to guitar' }).waitFor()
   await page.getByText('piano · 8 measures').waitFor()
   assert.deepEqual(errors, [])
+})
+
+// A browser whose storage fails to read a score from `failReads()` on.
+function storageThatFails(): void {
+  const transaction = IDBDatabase.prototype.transaction
+  let isFailing = false
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (isFailing && names === 'scores') {
+      throw new DOMException('No store', 'UnknownError')
+    }
+    return transaction.call(this, names, ...rest)
+  }
+  Object.assign(window, {
+    failReads: () => {
+      isFailing = true
+    },
+  })
+}
+
+test('an export from a menu whose score could not be read says so, and hands over no older copy', async () => {
+  const { page, errors } = await openApp(storageThatFails)
+  const row = page.getByRole('listitem').filter({ hasText: 'Study in A minor' })
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Change to piano' }).click()
+  await page.getByText('piano · 8 measures').waitFor()
+  await page.evaluate(() => {
+    const { failReads } = window as { failReads?: () => void }
+    failReads?.()
+  })
+  const downloads: Download[] = []
+  page.on('download', (download) => downloads.push(download))
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+  assert.equal(
+    await row.getByRole('alert').innerText(),
+    'It couldn’t be read from storage. Reload the page.',
+  )
+  assert.equal(downloads.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score another tab deleted goes to the deleted ones when its menu is opened', async () => {
+  const { page, errors } = await openApp()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await other.getByRole('menuitem', { name: 'Delete' }).click()
+  await other.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor({
+    state: 'detached',
+  })
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Ode to Joy”.').waitFor()
+  assert.equal(await page.getByRole('link', { name: /Study/ }).count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('scores stored before the library kept a list of them are listed, and the deleted one among the deleted', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const app = server.resolvedUrls?.local[0] ?? ''
+  // A page at the app's address that does not start the app.
+  await page.goto(new URL('icon.svg', app).href)
+  await page.evaluate(
+    (score) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu', 2)
+        request.onupgradeneeded = () => {
+          for (const name of ['scores', 'sources', 'checked']) {
+            request.result.createObjectStore(name, { keyPath: 'id' })
+          }
+        }
+        request.onsuccess = () => {
+          const database = request.result
+          const writing = database.transaction('scores', 'readwrite')
+          const { id, title } = score
+          const scores = writing.objectStore('scores')
+          scores.put({ id, title, updated: 0, score })
+          scores.put({
+            id: 'gone',
+            title: 'Gone',
+            updated: 0,
+            score: { ...score, id: 'gone', title: 'Gone' },
+            deleted: Date.now(),
+          })
+          writing.oncomplete = () => {
+            database.close()
+            resolve()
+          }
+          writing.onerror = () => reject(writing.error)
+        }
+        request.onerror = () => reject(request.error)
+      }),
+    guitarStudy(),
+  )
+  await page.goto(app)
+  const study = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Study in A minor' })
+  await study.getByText('guitar · 8 measures').waitFor()
+  // The library was not empty, so it was given no samples, and the score
+  // that was deleted then is among the deleted ones, to be put back.
+  assert.equal(await page.getByRole('link', { name: /measures/ }).count(), 1)
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Gone”.').waitFor()
+  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^Gone/ }).waitFor()
+  await study.getByRole('link').click()
+  await page.locator('.systems .vf-notehead').first().waitFor()
 })
 
 test('a whole measure selected with M is fingered note by note for guitar and recorder', async () => {
@@ -4429,6 +4892,94 @@ test('a MIDI file that was cut off is refused in words', async () => {
     'half.mid could not be opened. The MIDI file stops too early. It may have been cut off.',
   )
   assert.deepEqual(errors, [])
+})
+
+// A page whose requests for one of the app's files all fail, as on a first
+// visit that has lost its connection.
+async function openWithout(file: string): Promise<Page> {
+  const context = await browser.newContext()
+  await context.route(`**/src/${file}*`, (route) => route.abort())
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  return page
+}
+
+test('a score whose editor cannot be fetched is not opened, and the library says why', async () => {
+  const page = await openWithout('editing.ts')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'The editor didn’t load. Check the network, then open “Ode to Joy”.',
+  )
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.equal(await page.getByRole('alert').count(), 0)
+})
+
+test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
+  const context = await browser.newContext()
+  // The editor's file is held back until the test lets it go.
+  let fetchEditor = () => {}
+  const held = new Promise<void>((resolve) => {
+    fetchEditor = resolve
+  })
+  await context.route('**/src/editing.ts*', async (route) => {
+    await held
+    await route.continue()
+  })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  assert.equal(
+    await page.getByRole('status').textContent(),
+    'Opening the score.',
+  )
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  fetchEditor()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+// A browser whose storage fails when one of its stores is read.
+function storageWithout(store: string): void {
+  const transaction = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (names === store) throw new DOMException('No store', 'UnknownError')
+    return transaction.call(this, names, ...rest)
+  }
+}
+
+for (const [store, refusal] of [
+  ['scores', 'The score couldn’t be read from storage. Reload the page.'],
+  ['sources', '“Ode to Joy” didn’t open. Reload the page, then open it again.'],
+] as const) {
+  test(`a score that fails to open when “${store}” cannot be read is not opened, and the library says why`, async () => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.addInitScript(storageWithout, store)
+    await page.goto(server.resolvedUrls?.local[0] ?? '')
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    assert.equal(await page.getByRole('alert').textContent(), refusal)
+    await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  })
+}
+
+test('a file opened when its reader cannot be fetched is refused in words', async () => {
+  const page = await openWithout('readers.ts')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tune.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'tune.mid could not be opened. What reads files didn’t load. Check the ' +
+      'network, then open it.',
+  )
 })
 
 const TAB = [
@@ -7547,6 +8098,162 @@ test('a score read from pages before its measures to check were kept in it has t
         }
       }),
   )
-  assert.deepEqual(stores, ['reports', 'scores', 'sources'])
+  assert.deepEqual(stores, ['listed', 'reports', 'scores', 'sources'])
+  assert.deepEqual(errors, [])
+})
+
+// Measures of quarter notes for a piano's right hand, which a page 700 wide
+// breaks over several lines.
+function quarters(title: string, count: number): Score {
+  const empty = newScore({
+    id: title.toLowerCase(),
+    title,
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: count,
+  })
+  const [piano] = empty.parts
+  const [right, left] = piano?.staves ?? []
+  assert.ok(piano && right && left)
+  const quarter = (): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 5 }],
+  })
+  const measures = right.measures.map((measure) => ({
+    ...measure,
+    voices: [{ events: [quarter(), quarter(), quarter(), quarter()] }],
+  }))
+  return { ...empty, parts: [{ ...piano, staves: [{ measures }, left] }] }
+}
+
+async function openQuarters(page: Page, score: Score): Promise<void> {
+  await page.setViewportSize({ width: 700, height: 1000 })
+  await page.locator('input[type=file]').setInputFiles({
+    name: `${score.id}.gakufu`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems .system').last().locator('svg').waitFor()
+}
+
+test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {
+  // Nine measures, with a crescendo from the first note to the last.
+  const at = (measure: number, event: number) => ({
+    part: 0,
+    staff: 0,
+    voice: 0,
+    measure,
+    event,
+  })
+  const score = toggleHairpin(
+    quarters('Swell', 9),
+    at(0, 0),
+    at(8, 3),
+    'crescendo',
+  )
+
+  const { page, errors } = await openApp()
+  await openQuarters(page, score)
+  const lines = page.locator('.systems .system')
+  const hairpins = () =>
+    lines.evaluateAll((systems) =>
+      systems.map((system) => system.querySelectorAll('.vf-hairpin').length),
+    )
+  // The lines between the first and the last hold neither of its ends.
+  const drawn = await hairpins()
+  assert.ok(drawn.length >= 3, `${drawn.length} lines`)
+  assert.deepEqual(new Set(drawn), new Set([1]))
+
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').first().click({ force: true })
+  // The last head on a line is the left hand's rest, and the one before it
+  // the right hand's last note.
+  const heads = lines.last().locator('.vf-notehead')
+  await heads
+    .nth((await heads.count()) - 2)
+    .click({ force: true, modifiers: ['Shift'] })
+  await page.keyboard.press('<')
+  assert.deepEqual(new Set(await hairpins()), new Set([0]))
+  await page.keyboard.press('u')
+  assert.deepEqual(await hairpins(), drawn)
+  assert.deepEqual(errors, [])
+})
+
+// What each line of the open score shows, as it is in the page. VexFlow
+// numbers what it draws as it goes, so those numbers are left out.
+function drawings(page: Page): Promise<string[]> {
+  return page
+    .locator('.systems .system')
+    .evaluateAll((systems) =>
+      systems.map((system) =>
+        (system.querySelector('svg')?.outerHTML ?? '').replace(
+          / id="[^"]*"/g,
+          '',
+        ),
+      ),
+    )
+}
+
+// What the open score shows once it is left for the library and opened
+// again, when no drawing of it is there to be kept.
+async function drawnAnew(page: Page, title: string): Promise<string[]> {
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await openSample(page, title)
+  await laidOut(page)
+  return drawings(page)
+}
+
+async function typeLine(page: Page, line: string): Promise<void> {
+  await page.keyboard.press(':')
+  await page.getByRole('textbox', { name: 'Typed line' }).waitFor()
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+}
+
+test('a clef changed in the middle of a measure leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Clefs', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the third note of the second line's first measure, so the measures
+  // after it, on that line and the ones under it, are in the bass clef too.
+  await page.keyboard.press('e')
+  await lines.nth(1).locator('.vf-notehead').nth(2).click({ force: true })
+  await typeLine(page, 'clef bass')
+  const changed = await drawings(page)
+  assert.equal(changed[0], opened[0])
+  assert.notEqual(changed[1], opened[1])
+  assert.notEqual(changed.at(-1), opened.at(-1))
+  assert.deepEqual(await drawnAnew(page, 'Clefs'), changed)
+  assert.deepEqual(errors, [])
+})
+
+test('an octave line put over notes on three lines, taken off, and put back leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Octaves', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the first line's third note to the third line's second.
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').nth(2).click({ force: true })
+  await lines
+    .nth(2)
+    .locator('.vf-notehead')
+    .nth(1)
+    .click({ force: true, modifiers: ['Shift'] })
+  await typeLine(page, '8va')
+  const under = await drawings(page)
+  for (const line of [0, 1, 2]) assert.notEqual(under[line], opened[line])
+
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), opened)
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), under)
+  assert.deepEqual(await drawnAnew(page, 'Octaves'), under)
   assert.deepEqual(errors, [])
 })

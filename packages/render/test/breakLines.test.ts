@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { breakLines, justify } from '../src/breakLines.ts'
+import { fillLine, justify, type Line } from '../src/breakLines.ts'
+
+// Every line of a score whose measures are this wide, each filled in turn
+// from where the one before it ended. A line that is not the last of
+// `keep` is kept if it still fits.
+function breakLines(
+  widths: number[],
+  lineWidth: number,
+  margins: (first: number, count: number) => number,
+  keep: Line[] = [],
+): Line[] {
+  const lines: Line[] = []
+  for (
+    let first = 0;
+    first < widths.length;
+    first += lines.at(-1)?.count ?? 1
+  ) {
+    const fits = (count: number) =>
+      widths.slice(first, first + count).reduce((sum, width) => sum + width) <=
+      lineWidth - margins(first, count)
+    const before = keep.slice(0, -1).find((line) => line.first === first)
+    const count = fillLine(first, widths.length, fits, before?.count)
+    lines.push({ first, count })
+  }
+  return lines
+}
 
 test('measures fill a line until the next one would not fit', () => {
   assert.deepEqual(
@@ -78,4 +103,34 @@ test('a line that has to warn of the next one holds fewer measures', () => {
     { first: 1, count: 2 },
     { first: 3, count: 1 },
   ])
+})
+
+test('a line whose measures are not all measured cannot be told yet', () => {
+  const widths = [200, 300, undefined, 200]
+  const fits = (first: number) => (count: number) => {
+    const own = widths.slice(first, first + count)
+    if (own.includes(undefined)) return undefined
+    return own.reduce((sum: number, width) => sum + (width ?? 0), 0) <= 450
+  }
+  // The second measure does not fit beside the first, whatever the third is.
+  assert.equal(fillLine(0, 4, fits(0)), 1)
+  // Whether the third measure fits beside the second is not known.
+  assert.equal(fillLine(1, 4, fits(1)), undefined)
+  assert.equal(fillLine(1, 4, fits(1), 2), undefined)
+  // The last measure has a line to itself whatever its width.
+  assert.equal(fillLine(3, 4, fits(3)), 1)
+})
+
+test('a line being filled ends before a measure another line holds', () => {
+  const fits = (count: number) => count <= 4
+  assert.equal(fillLine(0, 10, fits), 4)
+  assert.equal(
+    fillLine(0, 10, fits, undefined, (measure) => measure === 2),
+    2,
+  )
+  // A line kept from before is not cut short.
+  assert.equal(
+    fillLine(0, 10, fits, 3, (measure) => measure === 2),
+    3,
+  )
 })

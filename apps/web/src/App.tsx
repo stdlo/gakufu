@@ -5,7 +5,6 @@ import {
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
-import { autosave } from './autosave.ts'
 import {
   loadReport,
   loadScore,
@@ -13,13 +12,12 @@ import {
   type KeptReport,
   type Named,
 } from './db.ts'
-import { openScore } from './editor.ts'
-import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
-import { closePlayback } from './playback.ts'
+import { loadEditing } from './lazy.ts'
+import { Opening } from './Opening.tsx'
 import { openLink } from './sharing.ts'
-import { closeSource, openSource } from './source.ts'
-import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
+
+type Editing = Awaited<ReturnType<typeof loadEditing>>
 
 const IN_LIBRARY = '#/score/'
 
@@ -30,9 +28,9 @@ function scoreAddress(): string | undefined {
   return hash.startsWith(IN_LIBRARY) || isScoreLink(hash) ? hash : undefined
 }
 
-// The score that is open, and for one from a link what the library has that
+// A score that is open, and for one from a link what the library has that
 // is like it. A score of the library that was imported has the import's report.
-type Opened = {
+type Open = {
   address: string
   id: string
   report?: KeptReport
@@ -49,7 +47,12 @@ async function keepReport(id: string, report: ImportReport): Promise<void> {
 
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
-  const [opened, setOpened] = useState<Opened>()
+  // The score that is open, and the screen that shows it.
+  const [opened, setOpened] = useState<
+    Open & { Screen: Editing['EditorScreen'] }
+  >()
+  // The title of the score that is being opened, once it is read.
+  const [opening, setOpening] = useState<{ address: string; title: string }>()
   // Why the last score was not opened, which the library says.
   const [refusal, setRefusal] = useState<string>()
   // What the last import dropped or changed, shown in a bar over its score
@@ -67,52 +70,92 @@ export function App() {
 
   useEffect(() => {
     if (!address) return
-    let stopSaving: (() => void) | undefined
-    let cancelled = false
+    const closing = new AbortController()
+    // A score is no less stored, or in its link, when the editor can't be
+    // fetched.
+    const fetched = loadEditing().catch(() => undefined)
+
+    // Back to the library, which says why the score was not opened.
+    function refuse(why: string) {
+      if (closing.signal.aborted) return
+      setRefusal(why)
+      location.hash = '#/'
+    }
+
+    // Shows a score that was read, once the editor is fetched and `start`
+    // has made the score the open one. Until then its title stands for it.
+    async function show(
+      title: string,
+      start: (editing: Editing) => Promise<void>,
+      open: Open,
+    ) {
+      if (closing.signal.aborted) return
+      setOpening({ address: open.address, title })
+      const editing = await fetched
+      if (!editing) {
+        refuse(
+          `The editor didn’t load. Check the network, then open “${title}”.`,
+        )
+        return
+      }
+      try {
+        await start(editing)
+      } catch {
+        refuse(`“${title}” didn’t open. Reload the page, then open it again.`)
+        return
+      }
+      if (closing.signal.aborted) return
+      setRefusal(undefined)
+      setOpened({ ...open, Screen: editing.EditorScreen })
+    }
 
     async function openFromLibrary(from: string) {
       const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
-      const stored = await loadScore(id)
-      if (!stored) {
-        location.hash = '#/'
+      const read = await Promise.all([loadScore(id), loadReport(id)]).catch(
+        () => 'unread' as const,
+      )
+      if (read === 'unread') {
+        refuse('The score couldn’t be read from storage. Reload the page.')
         return
       }
-      const [report] = await Promise.all([loadReport(id), openSource(id)])
-      if (cancelled) return
-      openEditor(openScore(stored.score))
-      stopSaving = autosave()
-      show({ address: from, id, ...(report && { report }) })
+      const [stored, report] = read
+      if (!stored) {
+        if (!closing.signal.aborted) location.hash = '#/'
+        return
+      }
+      await show(
+        stored.title,
+        (editing) => editing.edit(stored, closing.signal),
+        { address: from, id, ...(report && { report }) },
+      )
     }
 
     // A score from a link has no pages, and nothing of it is saved.
     async function openFromLink(link: string) {
-      try {
-        const { score, alreadyThere } = await openLink(link)
-        if (cancelled) return
-        setUnkeptEditor(openScore(score))
-        show({ address: link, id: score.id, linked: { alreadyThere } })
-      } catch (error) {
+      const linked = await openLink(link).catch((error: unknown) => {
         if (!(error instanceof LinkError)) throw error
-        if (cancelled) return
-        setRefusal(error.message)
+        return error
+      })
+      if (linked instanceof LinkError) {
+        if (closing.signal.aborted) return
+        setRefusal(linked.message)
         location.replace('#/')
+        return
       }
-    }
-
-    function show(next: Opened) {
-      setRefusal(undefined)
-      setOpened(next)
+      const { score, alreadyThere } = linked
+      await show(
+        score.title,
+        (editing) => editing.view(score, closing.signal),
+        { address: link, id: score.id, linked: { alreadyThere } },
+      )
     }
 
     if (isScoreLink(address)) void openFromLink(address)
     else void openFromLibrary(address)
     return () => {
-      cancelled = true
-      closePlayback()
-      stopSaving?.()
-      closeSource()
+      closing.abort()
       setOpened(undefined)
-      setEditor(undefined)
+      setOpening(undefined)
     }
   }, [address])
 
@@ -131,9 +174,15 @@ export function App() {
       />
     )
   }
-  if (opened?.address !== address) return null
+  if (opened?.address !== address) {
+    return (
+      <Opening
+        title={opening?.address === address ? opening.title : undefined}
+      />
+    )
+  }
   return (
-    <EditorScreen
+    <opened.Screen
       linked={opened.linked}
       report={imported?.id === opened.id ? imported.report : undefined}
       keptReport={opened.report}

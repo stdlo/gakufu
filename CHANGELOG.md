@@ -87,6 +87,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - A clef that changes inside a measure is drawn small before the note or rest it changes at, with a staff space after it, and the notes after it stand where the new clef puts them, in every voice of the staff.
 - The button of the mode that is on is in that mode's own colour alone, the same as the mode's block on the status line.
 - What is said on the status line is a sentence in ordinary letters.
@@ -216,6 +217,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Under a contrast theme of Windows, the score's title and composer in Firefox, and a fingering's drawing in every browser, are in the look's ink on the look's ground, where a theme chosen against the system's left them white on white or black on black.
 - A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
 - The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
+- A library of many scores opens sooner, and a score's menu opens without a pause: the library lists its scores from a small record kept for each, where it read every score whole.
+- The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened. A score opened before they are there shows its title and that it is opening, with the way back to the library.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
 - Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.

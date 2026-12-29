@@ -12,6 +12,9 @@ player.load(performScore(odeToJoy()))
 
 let started = 0
 let speakers: AnalyserNode | undefined
+// What the player's listener found each time it was called.
+const told: boolean[] = []
+player.onPlayingChange(() => told.push(player.isPlaying))
 
 const startOscillator = OscillatorNode.prototype.start
 OscillatorNode.prototype.start = function start(when) {
@@ -41,6 +44,7 @@ function observe() {
   return {
     position: player.position,
     isPlaying: player.isPlaying,
+    told: [...told],
     contextTime: speakers?.context.currentTime ?? 0,
     oscillatorsStarted: started,
     // The loudest sample of the last two thirds of a second or so.

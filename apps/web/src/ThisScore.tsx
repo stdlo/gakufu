@@ -128,7 +128,7 @@ export function ThisScore(props: {
       {!props.isLinked && (
         <fieldset>
           <legend>Instrument</legend>
-          {tools(instrumentActions(part))}
+          {tools(instrumentActions(part.instrument))}
         </fieldset>
       )}
       {groups.map((group) => (

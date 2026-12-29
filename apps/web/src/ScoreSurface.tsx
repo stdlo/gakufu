@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
-import { isPlaying, playhead } from './playback.ts'
-import { takePlayhead } from './playInTake.ts'
+import { playhead, usePlaying } from './playback.ts'
+import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -30,6 +30,8 @@ export function ScoreSurface(props: {
     onCheck.current = props.onCheck
   })
   const pressCheck = (check: Check) => onCheck.current(check)
+  const isPlaying = usePlaying()
+  const isTaking = useTakeUnderWay()
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
@@ -52,14 +54,21 @@ export function ScoreSurface(props: {
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
+  // How many times the view has drawn or moved systems by itself while
+  // that box was open: it is placed again each time.
+  const [placings, setPlacings] = useState(0)
 
   useLayoutEffect(() => {
     const root = systems.current
     const scroller = sheet.current
     if (!root || !scroller) return
     const created = new ScoreView(root, scroller, () => {
+      const editor = getEditor()
       if (overlay.current) {
-        drawOverlay(created, overlay.current, getEditor(), false, pressCheck)
+        drawOverlay(created, overlay.current, editor, false, pressCheck)
+      }
+      if (editor.mode.name === 'lyrics' || editor.mode.name === 'chords') {
+        setPlacings((count) => count + 1)
       }
     })
     view.current = created
@@ -99,26 +108,30 @@ export function ScoreSurface(props: {
     const isTyping = mode.name === 'lyrics' || mode.name === 'chords'
     const at = isTyping ? selection?.head : undefined
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
-  }, [mode, selection, score, width, look])
+  }, [mode, selection, score, width, look, placings])
 
   // While the score plays, a line follows the sound across the staff,
-  // and while a take is played in, the click.
+  // and while a take is played in, the click. It is placed each frame, and
+  // no frame is asked for while neither plays.
+  const isFollowing = isPlaying || isTaking
   useEffect(() => {
+    const mark = playheadMark.current
+    if (!isFollowing || !mark) return
     let frame = requestAnimationFrame(function follow() {
-      const mark = playheadMark.current
-      const at = takePlayhead() ?? (isPlaying() ? playhead() : undefined)
+      const at = takePlayhead() ?? playhead()
       const box = at && view.current?.cursorBox(at)
-      if (mark) {
-        mark.hidden = !box
-        if (box) {
-          place(mark, box, 8)
-          mark.scrollIntoView({ block: 'nearest' })
-        }
+      mark.hidden = !box
+      if (box) {
+        place(mark, box, 8)
+        mark.scrollIntoView({ block: 'nearest' })
       }
       frame = requestAnimationFrame(follow)
     })
-    return () => cancelAnimationFrame(frame)
-  }, [])
+    return () => {
+      cancelAnimationFrame(frame)
+      mark.hidden = true
+    }
+  }, [isFollowing])
 
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
