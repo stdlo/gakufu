@@ -23,6 +23,7 @@ import {
   setMeasureMeta,
   setPickup,
   toggleHairpin,
+  toggleOctaveLine,
   togglePedal,
   type Alter,
   type DurationBase,
@@ -228,6 +229,7 @@ test('a tempo is counted in the beat and stands over the time signature', async 
 })
 
 const G_CLEF = 'e050'
+const G_CLEF_8VA = 'e053'
 const F_CLEF = 'e062'
 const FLAT = 'e260'
 const NATURAL = 'e261'
@@ -1942,8 +1944,14 @@ type Box = Mark['box']
 // The box a mark takes on the page. A character of the music font is
 // drawn from its left end on its y, and is given the two spaces over that
 // and the one under it, which none of those here goes past; the box the
-// page gives it is its font's, far taller than the sign.
+// page gives it is its font's, far taller than the sign. The 8 and the 15
+// of an octave line stand on their y and are 16 units high, as their ink
+// measures in the page, and a line runs nearer its notes than the wider
+// box would allow.
 function inkOf(mark: Mark): Box {
+  if (/^e51[04]$/.test(mark.text)) {
+    return { ...mark.box, top: mark.y - 16, bottom: mark.y + 1 }
+  }
   const isMusic = /^[ef][0-9a-f]{3}/.test(mark.text)
   return isMusic
     ? { ...mark.box, top: mark.y - 20, bottom: mark.y + 10 }
@@ -2124,4 +2132,422 @@ test('ten words under one note stand in rows inside the page of a phone, over th
     assert.deepEqual(await wordsOutOfPlace(page), [])
     await page.context().close()
   }
+})
+
+const QUARTER_TICKS = 6720
+const OTTAVA = 'e510'
+
+// A stretch of a staff from a quarter of one measure up to a quarter of
+// another.
+function quarters(from: [number, number], to: [number, number]) {
+  const time = ([measure, quarter]: [number, number]) => ({
+    measure,
+    tick: quarter * QUARTER_TICKS,
+  })
+  return { from: time(from), to: time(to) }
+}
+
+// An octave line as it is drawn on a system: its number, its dashed line,
+// and its hook where it has one.
+function octaveLineOf(system: Mark[], kind: string) {
+  const [number, line, hook, ...others] = marksIn(system, `octave-line-${kind}`)
+  assert.deepEqual(others, [])
+  return { number, line, hook }
+}
+
+const UPPER_STAFF = { part: 0, staff: 0 }
+const LOWER_STAFF = { part: 0, staff: 1 }
+
+// The lengths of a line's dashes and gaps, to a tenth.
+function dashesOf(mark: Mark): number[] {
+  return mark.dashes
+    .split(',')
+    .map((length) => Math.round(Number(length) * 10) / 10)
+}
+
+test('an 8va over four notes writes them an octave lower, under a plain 8 and a dashed line that ends with a hook down a space before the barline', async () => {
+  const score = toggleOctaveLine(
+    written([['C6/q D6/q E6/q G6/q', 'C5/w']]),
+    UPPER_STAFF,
+    quarters([0, 0], [1, 0]),
+    '8va',
+  )
+  const [system = []] = await draw(score)
+  const heads = marksIn(system, 'notehead')
+  // The four notes stand where C5, D5, E5, and G5 do, as the C5 after them
+  // does: in half spaces under the top line.
+  assert.deepEqual(
+    heads.map((head) => placeOf(system, head)),
+    [3, 2, 1, -1, 3],
+  )
+  const [staff] = staffLines(system).map(edgesOf)
+  const { number, line, hook } = octaveLineOf(system, '8va')
+  const [first] = heads
+  const [barline] = barlines(system)
+  assert.ok(staff && number && line && hook && first && barline)
+  // The line runs 3.2 spaces over the staff: the G in the space over it
+  // reaches a space up, then 0.7 of a space clear, and the number, a space
+  // and a half high, which hangs from the line at the left edge of the
+  // first note.
+  assert.deepEqual(
+    [number.text, number.x - first.x, number.y - staff.top],
+    [OTTAVA, 0, -17],
+  )
+  assert.deepEqual(pointsFrom(line.path, first.x, staff.top)[0], [16, -32])
+  // It ends a space before the barline, with a hook a space long toward
+  // the staff, and only the line is dashed.
+  assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -32])
+  assert.deepEqual(pointsFrom(hook.path, barline.x, staff.top), [
+    [-10, -32],
+    [-10, -22],
+  ])
+  assert.deepEqual(dashesOf(line), [6.6, 6.6])
+  assert.equal(hook.dashes, '')
+})
+
+test('an 8vb under a left hand writes it an octave higher, over an 8 that stands on a dashed line under the staff with a hook up at its end', async () => {
+  const piano = written([['C5/w'], ['B0/q D1/q F1/q A1/q']], {
+    instrument: 'piano',
+  })
+  const loco = marksIn((await draw(piano))[0] ?? [], 'notehead').slice(1)
+  const score = toggleOctaveLine(
+    piano,
+    LOWER_STAFF,
+    quarters([0, 0], [0, 4]),
+    '8vb',
+  )
+  const [system = []] = await draw(score)
+  const heads = marksIn(system, 'notehead').slice(1)
+  // B0, D1, F1, and A1 need six, five, four, and three ledger lines under
+  // the bass staff, whose bottom line is 8 half spaces under its top one.
+  // Under the line they stand where B1, D2, F2, and A2 do.
+  assert.deepEqual(
+    loco.map((head) => placeOf(system, head, 1)),
+    [20, 18, 16, 14],
+  )
+  assert.deepEqual(
+    heads.map((head) => placeOf(system, head, 1)),
+    [13, 11, 9, 7],
+  )
+  const [, lower] = staffLines(system).map(edgesOf)
+  const { number, line, hook } = octaveLineOf(system, '8vb')
+  const [first] = heads
+  const last = heads.at(-1)
+  const lastBarline = barlines(system).at(-1)
+  assert.ok(lower && number && line && hook && first && last && lastBarline)
+  // The line runs 5.2 spaces under the staff: the B hangs two and a half
+  // spaces under it and reaches three, then 0.7 of a space clear, and the
+  // number, which stands on the line.
+  assert.deepEqual(
+    [number.text, number.x - first.x, number.y - lower.bottom],
+    [OTTAVA, 0, 52],
+  )
+  assert.deepEqual(pointsFrom(line.path, first.x, lower.bottom)[0], [16, 52])
+  const [right = NaN] = hook.path
+  assert.equal(right, line.path[2])
+  assert.deepEqual(pointsFrom(hook.path, right, lower.bottom), [
+    [0, 52],
+    [0, 42],
+  ])
+  assert.ok(right > last.x + HEAD_WIDTH && right < lastBarline.x)
+  assert.deepEqual(dashesOf(line), [6.6, 6.6])
+})
+
+test('an octave line that crosses a line break runs to the end of the line with no hook, and starts the next with its number again', async () => {
+  const bar = 'C6/q D6/q E6/q G6/q'
+  const score = toggleOctaveLine(
+    written([Array.from({ length: 12 }, () => bar)]),
+    UPPER_STAFF,
+    quarters([1, 1], [10, 0]),
+    '8va',
+  )
+  const [first = [], second = [], third = []] = await draw(score, 700)
+  assert.deepEqual([numberOf(second), numberOf(third)], ['6', '11'])
+  const before = octaveLineOf(first, '8va')
+  const after = octaveLineOf(second, '8va')
+  assert.deepEqual(marksIn(third, 'octave-line-8va'), [])
+  // On the first line it starts at the second note of the second measure
+  // and runs to the last barline.
+  const sixth = marksIn(first, 'notehead')[5]
+  const lastBarline = barlines(first).at(-1)
+  assert.ok(before.number && before.line && sixth && lastBarline)
+  assert.equal(before.number.x, sixth.x)
+  assert.equal(before.line.path[2], lastBarline.x)
+  assert.equal(before.hook, undefined)
+  // On the second it starts where the notes do, after the clef and before
+  // the first note, with the same plain 8, and ends with its hook a space
+  // before the barline of the tenth measure, the last of that line.
+  const [clef] = marksIn(second, 'clef')
+  const [note] = marksIn(second, 'notehead')
+  const end = barlines(second).at(-1)
+  assert.ok(after.number && after.line && after.hook && clef && note && end)
+  assert.equal(after.number.text, OTTAVA)
+  assert.ok(after.number.x > clef.x && after.number.x < note.x)
+  assert.deepEqual(pointsFrom(after.hook.path, end.x, after.line.y), [
+    [-10, 0],
+    [-10, 10],
+  ])
+  // The notes under it are an octave lower on both lines, and those before
+  // and after it are not: in half spaces under the top line.
+  const places = (system: Mark[]) =>
+    marksIn(system, 'notehead').map((head) => placeOf(system, head))
+  assert.deepEqual(places(first).slice(0, 8), [-4, -5, -6, -8, -4, 2, 1, -1])
+  assert.deepEqual(places(second).slice(0, 4), [3, 2, 1, -1])
+  assert.deepEqual(places(third).slice(0, 4), [-4, -5, -6, -8])
+})
+
+test('octave lines over and under a piano stand clear of a slur, fingers, a fermata, a triplet, a hairpin, the pedal, a chord symbol, tempo words, and lyrics', async () => {
+  let score = written(
+    [
+      ['(C6/e3 D6/e3 E6/e3) F6/q G6/q A6/q', 'C5/w'],
+      ['B0/q D1/q F1/q B0/q', 'C3/w'],
+    ],
+    { instrument: 'piano' },
+  )
+  score = fingered(score, UPPER, [['1'], ['2'], ['3'], ['1'], ['2'], ['3']])
+  score = fingered(score, LOWER, [['5'], ['3'], ['2'], ['5']])
+  score = toggleFermata(score, [at(0, 0, 5)])
+  score = toggleHairpin(score, at(0, 0, 0), at(0, 0, 3), 'crescendo')
+  score = togglePedal(score, at(1, 0, 0), at(1, 0, 3))
+  score = setChordSymbol(score, at(0, 0, 3), 'C')
+  score = setLyric(score, at(0, 0, 3), 1, 'la')
+  score = setMeasureMeta(score, 0, { tempo: 72, tempoWords: 'Andante' })
+  score = toggleOctaveLine(score, UPPER_STAFF, quarters([0, 0], [1, 0]), '8va')
+  score = toggleOctaveLine(score, LOWER_STAFF, quarters([0, 0], [1, 0]), '8vb')
+  const [system = []] = await draw(score)
+  const texts = system.map(({ text }) => text)
+  for (const text of ['C', 'la', 'Andante']) assert.ok(texts.includes(text))
+  const isLine = (mark: Mark) =>
+    mark.in.some((group) => group.startsWith('octave-line'))
+  const lines = system.filter(isLine)
+  const others = system.filter(
+    (mark) =>
+      !isLine(mark) &&
+      !FRAME.some((group) => mark.in.includes(group)) &&
+      (mark.in.length > 0 || mark.text !== ''),
+  )
+  const kinds = new Set(others.map((mark) => mark.in[0]))
+  for (const kind of [
+    'slur',
+    'finger',
+    'fermata',
+    'tuplet',
+    'hairpin',
+    'pedal',
+  ])
+    assert.ok(kinds.has(kind), kind)
+  const name = ({ in: groups, text }: Mark) => `${groups.join('/')} ${text}`
+  const meeting = lines.flatMap((mark) =>
+    others
+      .filter((other) => overlap(inkOf(mark), inkOf(other)))
+      .map((other) => `${name(mark)} on ${name(other)}`),
+  )
+  assert.deepEqual(meeting, [])
+  const [upper, lower] = staffLines(system).map(edgesOf)
+  const over = octaveLineOf(system, '8va')
+  const under = octaveLineOf(system, '8vb')
+  const [pedal] = marksIn(system, 'pedal')
+  const [fermata] = marksIn(system, 'fermata')
+  assert.ok(upper && lower && over.line && under.line && pedal && fermata)
+  // The upper line is over the fermata, and the lower one between the
+  // notes and the pedal, whose line is two spaces farther out.
+  assert.ok(over.line.y < inkOf(fermata).top)
+  assert.ok(under.line.y > lower.bottom)
+  assert.equal(pedal.y - under.line.y, 20)
+})
+
+test('under an octave clef a line adds to the clef: a soprano recorder’s notes under an 8va are written two octaves under their sound', async () => {
+  const soprano = setClef(
+    written([['C6/q D6/q E6/q G6/q']]),
+    { ...UPPER_STAFF, measure: 0 },
+    'treble8va',
+  )
+  const places = (system: Mark[]) =>
+    marksIn(system, 'notehead').map((head) => placeOf(system, head))
+  const clefs = (system: Mark[]) =>
+    marksIn(system, 'clef').map(({ text }) => text)
+  const [plain = []] = await draw(soprano)
+  // The clef with an 8 over it writes C6 where a plain treble clef has C5,
+  // in the third space, which is 3 half spaces under the top line.
+  assert.deepEqual([clefs(plain), places(plain)], [[G_CLEF_8VA], [3, 2, 1, -1]])
+  const lined = toggleOctaveLine(
+    soprano,
+    UPPER_STAFF,
+    quarters([0, 0], [0, 4]),
+    '8va',
+  )
+  const [system = []] = await draw(lined)
+  // Under the line it is written another octave lower, where a plain
+  // treble clef has middle C, on the first ledger line under the staff.
+  assert.deepEqual(
+    [clefs(system), places(system)],
+    [[G_CLEF_8VA], [10, 9, 8, 6]],
+  )
+  const { number, line, hook } = octaveLineOf(system, '8va')
+  assert.ok(number && line && hook)
+  assert.equal(number.text, OTTAVA)
+})
+
+test('an octave line made longer over a line break loses its hook on the line it leaves, and made shorter has it there again', async () => {
+  const bar = 'C6/q D6/q E6/q G6/q'
+  const score = toggleOctaveLine(
+    written([Array.from({ length: 12 }, () => bar)]),
+    UPPER_STAFF,
+    quarters([0, 0], [5, 0]),
+    '8va',
+  )
+  // Three lines of music: measures 1 to 5, 6 to 10, and 11 and 12.
+  const page = await openDrawn(score, 700)
+  // What each line of music has of the octave line: nothing, its number and
+  // dashes, or those with the hook that ends it.
+  const drawn = async () => {
+    const parts: string[] = []
+    for (const svg of await page.locator('.systems svg').all()) {
+      const marks = marksIn(await svg.evaluate(readMarks), 'octave-line-8va')
+      parts.push(['none', '', 'open', 'hooked'][marks.length] ?? '')
+    }
+    return parts
+  }
+  const typed = async (keys: string[], line: string) => {
+    for (const key of [...keys, ':']) await page.keyboard.press(key)
+    await page.keyboard.type(line)
+    await page.keyboard.press('Enter')
+    await page.locator('.typed-line').waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(await drawn(), ['hooked', 'none', 'none'])
+  // The first six measures selected, the line goes on into the sixth.
+  await typed(['e', 'm', '}', '}', '}', '}', '}'], '8va')
+  assert.deepEqual(await drawn(), ['open', 'hooked', 'none'])
+  // The sixth measure alone comes out from under it.
+  await typed(['Escape', '^', ']', ']', ']', ']', ']', 'm'], '8va')
+  assert.deepEqual(await drawn(), ['hooked', 'none', 'none'])
+  await page.context().close()
+})
+
+test('an 8va runs as near its notes as their slurs and fingers let it, by quarters and by beamed eighths', async () => {
+  const quarters4 = ['C6', 'D6', 'E6', 'F6'].map((name) => `${name}/q`)
+  const eighths = ['C6', 'D6', 'E6', 'F6', 'G6', 'F6', 'E6', 'D6'].map(
+    (name) => `${name}/e`,
+  )
+  // How many spaces over the staff the line runs over these notes of a
+  // piano's right hand.
+  const heightOver = async (
+    notes: string[],
+    isSlurred: boolean,
+    fingers: boolean,
+  ) => {
+    const tokens = isSlurred
+      ? notes.map((note, index) =>
+          index === 0
+            ? `(${note}`
+            : index === notes.length - 1
+              ? `${note})`
+              : note,
+        )
+      : notes
+    const piano = written([[tokens.join(' ')], ['r/w']], {
+      instrument: 'piano',
+    })
+    const fingeredOrNot = fingers
+      ? fingered(
+          piano,
+          UPPER,
+          notes.map((_, index) => [String((index % 5) + 1)]),
+        )
+      : piano
+    const score = toggleOctaveLine(
+      fingeredOrNot,
+      UPPER_STAFF,
+      quarters([0, 0], [1, 0]),
+      '8va',
+    )
+    const [system = []] = await draw(score)
+    const [staff] = staffLines(system).map(edgesOf)
+    const { line } = octaveLineOf(system, '8va')
+    assert.ok(staff && line)
+    return (staff.top - line.y) / 10
+  }
+  const heights: Record<string, number> = {}
+  for (const [name, notes] of [
+    ['quarters', quarters4],
+    ['eighths', eighths],
+  ] as const) {
+    heights[`${name}, plain`] = await heightOver(notes, false, false)
+    heights[`${name}, slurred`] = await heightOver(notes, true, false)
+    heights[`${name}, fingered`] = await heightOver(notes, false, true)
+    heights[`${name}, slurred and fingered`] = await heightOver(
+      notes,
+      true,
+      true,
+    )
+  }
+  // The highest quarter is on the top line and reaches half a space over
+  // it, and the highest eighth half a space more. A line is 2.2 spaces from
+  // the notes' own shapes: 0.7 clear, and the number a space and a half. A
+  // slur may rise two spaces over the heads, and a finger takes a space and
+  // a half over them or over the slur.
+  assert.deepEqual(heights, {
+    'quarters, plain': 2.7,
+    'quarters, slurred': 4.7,
+    'quarters, fingered': 4.2,
+    'quarters, slurred and fingered': 6.2,
+    'eighths, plain': 3.2,
+    'eighths, slurred': 5.2,
+    'eighths, fingered': 4.7,
+    'eighths, slurred and fingered': 6.7,
+  })
+})
+
+test('an 8vb runs as near the notes under it as it would alone, whatever stands lower elsewhere on its line of music', async () => {
+  const low = 'B0/q D1/q F1/q A1/q'
+  const heightUnder = async (later: string) => {
+    const piano = written(
+      [
+        ['C5/w', 'C5/w', 'C5/w', 'C5/w'],
+        [low, 'C3/q C3/q C3/q C3/q', 'C3/q C3/q C3/q C3/q', later],
+      ],
+      { instrument: 'piano' },
+    )
+    const score = toggleOctaveLine(
+      piano,
+      LOWER_STAFF,
+      quarters([0, 0], [1, 0]),
+      '8vb',
+    )
+    const [system = []] = await draw(score)
+    const [, lower] = staffLines(system).map(edgesOf)
+    const { line } = octaveLineOf(system, '8vb')
+    assert.ok(lower && line)
+    return (line.y - lower.bottom) / 10
+  }
+  // The B is written two and a half spaces under the staff and reaches
+  // three, and an A0 with no line of its own six and a half.
+  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 5.2)
+  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 5.2)
+})
+
+test('an octave line over the last note of a second voice that ends early runs up to the next printed note, not to the time left unprinted', async () => {
+  // The second voice rests, has its A on the second beat, and prints
+  // nothing after it; the first holds a C under it and has a D on the
+  // fourth beat.
+  const score = written([['C5/h. D5/q | r/q A6/q r/h']])
+  const unprinted = score.parts[0]?.staves[0]?.measures[0]?.voices[1]?.events[2]
+  assert.ok(unprinted)
+  unprinted.hidden = true
+  const lined = toggleOctaveLine(
+    score,
+    UPPER_STAFF,
+    quarters([0, 1], [0, 2]),
+    '8va',
+  )
+  const [system = []] = await draw(lined)
+  const { hook } = octaveLineOf(system, '8va')
+  // From the left the heads are the C, the A, and the D.
+  const d = marksIn(system, 'notehead')
+    .filter(({ text }) => isHead(text))
+    .toSorted((a, b) => a.x - b.x)
+    .at(-1)
+  assert.ok(hook && d)
+  // The hook is a space before the D.
+  assert.equal(hook.path[0], d.x - 10)
 })

@@ -3,7 +3,8 @@
 // loose marks are removed: a tie out of an edited event, or into one, that
 // no longer has its pitch after it, and the start or end of a slur, a
 // hairpin, or a pedal left without its partner. Ties away from the edit
-// are left as they are.
+// are left as they are. An octave line joins no two events: its staff holds
+// it from one moment to another, so no edit to a note leaves it loose.
 
 import { produce } from 'immer'
 import {

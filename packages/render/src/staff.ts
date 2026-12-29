@@ -3,6 +3,7 @@
 
 import {
   STANDARD_GUITAR_TUNING,
+  writtenMeasures,
   type Part,
   type Score,
   type StaffMeasure,
@@ -16,8 +17,11 @@ export function staffSlots(score: Score): StaffSlot[] {
   )
 }
 
+// A staff's measures as they are written, which is what is drawn: under an
+// octave line the notes stand an octave or two from where they sound.
 export function measuresOf(score: Score, slot: StaffSlot): StaffMeasure[] {
-  return score.parts[slot.part]?.staves[slot.staff]?.measures ?? []
+  const staff = score.parts[slot.part]?.staves[slot.staff]
+  return staff ? writtenMeasures(staff) : []
 }
 
 export function partOf(score: Score, slot: StaffSlot): Part {

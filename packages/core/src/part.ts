@@ -7,7 +7,9 @@ import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
 import {
   type Clef,
   type Event,
+  HIGHEST_OCTAVE,
   type Instrument,
+  LOWEST_OCTAVE,
   type Note,
   type Part,
   type Score,
@@ -27,17 +29,15 @@ export type InstrumentRefusal =
   | 'bass clef'
   | 'out of range'
 
-// The octaves a note can be written in, which are those a file may have.
-export const LOWEST_OCTAVE = 0
-export const HIGHEST_OCTAVE = 9
-
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
 // octave below a plain treble clef, a soprano recorder an octave above.
 // A piano part gains an empty lower staff, and gives up the staff that has
 // nothing written on it, when one has not. A recorder or guitar part is not
 // written in the bass clef, and a part whose staff changes clef along
-// the way has no one octave to move by, so both are refused.
+// the way has no one octave to move by, so both are refused. A staff keeps
+// its octave lines, which move what is written under them as before, and a
+// staff that is given up takes its own with it.
 export function setInstrument(
   score: Score,
   partIndex: number,
@@ -122,16 +122,25 @@ function notesOf(staff: Staff): Note[] {
   return staff.measures.flatMap(notesIn)
 }
 
-// Whether a part has notes in octaves that they are not written in.
-export function pastOctaves({ staves }: Part): {
-  isTooLow: boolean
-  isTooHigh: boolean
-} {
-  const octaves = staves.flatMap(notesOf).map(({ octave }) => octave)
-  return {
-    isTooLow: octaves.some((octave) => octave < LOWEST_OCTAVE),
-    isTooHigh: octaves.some((octave) => octave > HIGHEST_OCTAVE),
-  }
+// Which way an edit has put a note past the octaves one can be written in.
+// Only the measures the edit changed are looked at: it left the others as
+// they were.
+export function pastWritableOctaves(
+  score: Score,
+  before: Score,
+): 'low' | 'high' | undefined {
+  const octaves = score.parts.flatMap((part, partIndex) =>
+    part.staves.flatMap((staff, staffIndex) => {
+      const old = before.parts[partIndex]?.staves[staffIndex]
+      if (staff === old) return []
+      return staff.measures
+        .filter((measure, index) => measure !== old?.measures[index])
+        .flatMap(notesIn)
+        .map(({ octave }) => octave)
+    }),
+  )
+  if (octaves.some((octave) => octave < LOWEST_OCTAVE)) return 'low'
+  return octaves.some((octave) => octave > HIGHEST_OCTAVE) ? 'high' : undefined
 }
 
 function staysInRange(staff: Staff, octaves: number): boolean {

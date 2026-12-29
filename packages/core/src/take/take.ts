@@ -121,7 +121,9 @@ function writeStaff(
 
 // Writes each staff's notes from the measure of `at` on, adding measures
 // when the notes run past the last one. A staff with no notes is left as
-// it is. A measure that an unsure note is written in is marked unsure.
+// it is. A measure that an unsure note is written in is marked unsure. The
+// notes are written where they sounded, under whatever octave line the
+// staff has there.
 function writeStaves(
   score: Score,
   take: Take,

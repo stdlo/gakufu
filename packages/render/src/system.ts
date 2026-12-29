@@ -29,6 +29,7 @@ import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
 import { marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
+import { drawOctaveLines, octaveLineRows } from './octaveLines.ts'
 import { drawSigns, signsRoom } from './signs.ts'
 import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
 import {
@@ -135,8 +136,9 @@ export function planSystem(
         hasHairpin: hasHairpin(score, slot, first, widths.length),
         hasPedal: hasPedalUnder(score, slot, first, widths.length),
       },
-      marksReach(measures, at),
+      marksReach(measures, metas, at),
       tupletsReach(measures, metas, at),
+      octaveLineRows(score, slot, first, widths.length),
     )
   })
   const heldVerses = slots.map((slot, index) =>
@@ -438,6 +440,7 @@ export function drawSystem(
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
   drawSpans(ctx, score, plan.rows, geometry)
+  drawOctaveLines(ctx, score, plan.rows, geometry)
   const slurs = played.map((voices) =>
     voices.flatMap((events) => drawSlurs(ctx, events)),
   )

@@ -12,6 +12,7 @@ import {
   setPickup,
   ticksPlayed,
   timeOfEvent,
+  toggleOctaveLine,
   toggleSlur,
   writeEvents,
   type DurationBase,
@@ -1032,4 +1033,23 @@ test('playing always ends, with every jump followed, whatever the marks', () => 
   // Two passes through all six, once more after the jump, and the coda's
   // own two passes.
   assert.ok(longest <= 30, `${longest} measures were played`)
+})
+
+test('a score plays the same with octave lines over its notes as without them', () => {
+  const right = ['C', 'D', 'E', 'F'].map((step) =>
+    note(step as Step, 'quarter'),
+  )
+  const score = piano(2, [...right, ...right], [...right, ...right])
+  const stretch = (ticks: number) => ({
+    from: { measure: 0, tick: 6720 },
+    to: { measure: 1, tick: ticks },
+  })
+  let lined = toggleOctaveLine(
+    score,
+    { part: 0, staff: 0 },
+    stretch(13440),
+    '8va',
+  )
+  lined = toggleOctaveLine(lined, { part: 0, staff: 1 }, stretch(6720), '15mb')
+  assert.deepEqual(performScore(lined), performScore(score))
 })

@@ -2,13 +2,19 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Event, Note, StaffMeasure } from '@gakufu/core'
+import type { Event, MeasureMeta, Note, StaffMeasure } from '@gakufu/core'
 import { marksOn, marksReach, type MarkPlace } from '../src/markRoom.ts'
+import { octaveLineReach } from '../src/rows.ts'
 
 const QUARTER = { base: 'quarter', dots: 0 } as const
 
 function note(step: Note['step'], octave: number, more: Partial<Note>): Note {
   return { step, alter: 0, octave, ...more }
+}
+
+const COMMON_TIME: MeasureMeta = {
+  time: { beats: 4, beatType: 4 },
+  key: { fifths: 0, mode: 'major' },
 }
 
 const RIGHT_HAND: MarkPlace = {
@@ -69,7 +75,7 @@ test("a guitar's fretting finger stands beside its head, and only its plucking f
 
 function reach(events: Event[]) {
   const measures: StaffMeasure[] = [{ clef: 'treble', voices: [{ events }] }]
-  return marksReach(measures, { instrument: 'piano', staff: 0 })
+  return marksReach(measures, [COMMON_TIME], { instrument: 'piano', staff: 0 })
 }
 
 test('a staff with no marks is given no room for them, and each mark adds its own', () => {
@@ -85,6 +91,24 @@ test('a staff with no marks is given no room for them, and each mark adds its ow
     above: 5,
     below: 0,
   })
+})
+
+test('beamed notes are given room for their numbers on the side their beam is not', () => {
+  const EIGHTH = { base: 'eighth', dots: 0 } as const
+  const eighths = (octave: number): Event[] =>
+    ['C', 'D', 'E', 'F'].map((step, index) => ({
+      duration: EIGHTH,
+      notes: [
+        note(step as Note['step'], octave, index === 0 ? { finger: 1 } : {}),
+      ],
+    }))
+  // High notes hang from their beam, so the number stands by the head:
+  // two spaces up to the head on its second ledger line, 1.8 for the head
+  // and a sign that may stand before it, and a space and a half of number.
+  assert.deepEqual(reach(eighths(6)), { above: 5.3, below: 0 })
+  // Low ones stand under theirs. From C4, five spaces under the top line,
+  // the stem and its beam may reach that line, and the number is past it.
+  assert.deepEqual(reach(eighths(4)), { above: 1.5, below: 0 })
 })
 
 test('a tuplet has room outside the fingers of its notes, and a fermata outside the tuplet', () => {
@@ -119,7 +143,10 @@ test("a second voice's tuplet has the room for its bracket under the staff", () 
   // The stems go down as far as they went up, a space and a half out of the
   // staff, and the bracket is half a space from them.
   assert.deepEqual(
-    marksReach([{ clef: 'treble', voices }], { instrument: 'piano', staff: 0 }),
+    marksReach([{ clef: 'treble', voices }], [COMMON_TIME], {
+      instrument: 'piano',
+      staff: 0,
+    }),
     { above: 0, below: 3.7 },
   )
 })
@@ -172,4 +199,23 @@ test('a mark under a slur that may lie on its side is given room past the slur',
     fingered('F', 4, { slurEnd: true }),
   ]
   assert.equal(reach(low).above, 1.5)
+})
+
+test('an octave line stands clear of a note by the clef the note is under, where that changes inside the measure', () => {
+  const half = { base: 'half', dots: 0 } as const
+  const measure: StaffMeasure = {
+    clef: 'treble',
+    clefChanges: [{ at: 13440, clef: 'bass' }],
+    voices: [
+      {
+        events: [
+          { duration: half, notes: [] },
+          { duration: half, notes: [note('C', 4, {})] },
+        ],
+      },
+    ],
+  }
+  // On the first ledger line over the bass staff, the head reaches a space
+  // and a half out of it. Then the gap of 0.7 and the number, 1.5 high.
+  assert.equal(octaveLineReach([measure], [COMMON_TIME], 'above', 0), 3.7)
 })

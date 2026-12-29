@@ -135,3 +135,24 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
     }
   })
 }
+
+test('the octave lines of a MuseScore file are read as its own MusicXML export has them', () => {
+  const lines = ({ score }: ReturnType<typeof importFixture>) =>
+    score.parts.flatMap((part) =>
+      part.staves.flatMap((staff) =>
+        (staff.octaveLines ?? []).map(
+          ({ kind, from, to }) =>
+            `${kind} ${from.measure}:${from.tick}-${to.measure}:${to.tick}`,
+        ),
+      ),
+    )
+  const file = 'version-4/33d-Spanners-OctaveShifts.mscz'
+  const expected = [
+    '15ma 0:3360-0:10080',
+    '15mb 0:10080-0:16800',
+    '8va 0:16800-0:23520',
+    '8vb 0:23520-1:0',
+  ]
+  assert.deepEqual(lines(importFixture(file)), expected)
+  assert.deepEqual(lines(importExport(file)), expected)
+})

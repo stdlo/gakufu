@@ -51,7 +51,6 @@ const DROPPED: Record<string, string> = {
   Symbol: 'symbol',
   SystemText: 'words',
   // Lines, by the type of their `Spanner`.
-  Ottava: 'octave-shift',
   Trill: 'wavy-line',
 }
 

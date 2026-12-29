@@ -19,7 +19,14 @@ import { durationTicks } from '../ticks.ts'
 import { endClef, setClefChanges } from '../clefs.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
-import type { Marking, RawEvent, RawMeasure, RawPart } from './rawPart.ts'
+import { octaveLinesOf } from './assembleOctaveLines.ts'
+import {
+  inOrder,
+  type Marking,
+  type RawEvent,
+  type RawMeasure,
+  type RawPart,
+} from './rawPart.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'
 
@@ -46,7 +53,7 @@ export function assembleStaves(
   staffVoices.forEach((measures, staff) => {
     attachHairpins(part, measures, staff, reporter)
   })
-  const staves = startClefs.map((startClef, staff) => {
+  const staves = startClefs.map((startClef, staff): Staff => {
     const voices = staffVoices[staff] ?? []
     let clef = startClef
     let time: TimeSignature = { beats: 4, beatType: 4 }
@@ -73,6 +80,10 @@ export function assembleStaves(
       return assembled
     })
     return { measures }
+  })
+  octaveLinesOf(part, staves, reporter).forEach((octaveLines, staff) => {
+    const held = staves[staff]
+    if (held && octaveLines.length > 0) held.octaveLines = octaveLines
   })
   return { staves, pedals: pedalsOf(part, staffVoices) }
 }
@@ -277,20 +288,6 @@ function attachHairpins(
   }
   // One with no stop has no length to give it.
   for (const { measure } of open.values()) dropped(measure, 'miss an end')
-}
-
-// The marks of one kind in the order of their time, and one that stops before
-// one that starts where it does: a file writes its voices one after another.
-function inOrder<Kind extends 'hairpins' | 'pedals'>(
-  part: RawPart,
-  kind: Kind,
-): (RawMeasure[Kind][number] & { measure: number })[] {
-  const isStart = ({ type }: { type: string }) => Number(type === 'start')
-  return part.measures.flatMap((raw, measure) =>
-    raw[kind]
-      .map((mark) => ({ ...mark, measure }))
-      .toSorted((a, b) => a.tick - b.tick || isStart(a) - isStart(b)),
-  )
 }
 
 // A pedal from one place of the file to another, or to the end when it has no

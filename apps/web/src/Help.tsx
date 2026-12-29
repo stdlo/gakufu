@@ -62,6 +62,7 @@ const FIRST: [string, string[]][] = [
     'Change the clef at a note: select the note, then choose “Clef from here”',
     idsOf('clef-'),
   ],
+  ['Write a passage an octave away, under an 8va line', ['octave-line-8va']],
   ['Hear it', ['play']],
   ['Choose the sound a part is played in', idsOf('sound-')],
   ['Send the score to someone', ['shareLink']],

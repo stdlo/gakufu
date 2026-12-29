@@ -12,10 +12,12 @@ import type {
   Lyric,
   MeasureMeta,
   Note,
+  OctaveLine,
   Part,
   Score,
   Staff,
   StaffMeasure,
+  StaffTime,
   TimeSignature,
   Tuplet,
   Voice,
@@ -66,7 +68,9 @@ const RECORDER: Fields<NonNullable<Part['recorder']>> = {
   size: true,
   system: true,
 }
-const STAFF: Fields<Staff> = { measures: true }
+const STAFF: Fields<Staff> = { measures: true, octaveLines: true }
+const OCTAVE_LINE: Fields<OctaveLine> = { kind: true, from: true, to: true }
+const STAFF_TIME: Fields<StaffTime> = { measure: true, tick: true }
 const STAFF_MEASURE: Fields<StaffMeasure> = {
   clef: true,
   clefChanges: true,
@@ -141,6 +145,11 @@ export function dropUnknownFields(score: Score): void {
     if (part.recorder) dropOthers(part.recorder, RECORDER)
     for (const staff of part.staves) {
       dropOthers(staff, STAFF)
+      for (const line of staff.octaveLines ?? []) {
+        dropOthers(line, OCTAVE_LINE)
+        dropOthers(line.from, STAFF_TIME)
+        dropOthers(line.to, STAFF_TIME)
+      }
       for (const measure of staff.measures) {
         dropOthers(measure, STAFF_MEASURE)
         for (const change of measure.clefChanges ?? []) {

@@ -6,6 +6,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed, from `Ctrl+K`, or in Marks on the editing bar, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files, and copied passages, keep the lines.
+- "Fewer ledger lines here" puts the runs of notes that are written more than three ledger lines from their staff under an 8va over a treble staff or an 8vb under a bass staff.
+- An edit that would put a note under octave 0 or over octave 9 is not made, and says so: a score with such a note could be saved but not opened again.
 - A note dragged up or down by its head with the mouse moves by steps, as one step for Undo; Escape during the drag puts it back.
 - Steps, octaves, and accidentals stop at the range of the part’s instrument, and nothing writes a note that a Gakufu file has no room for.
 - A click or a tap on one note of a chord picks it, to move, sharpen, flatten, finger, cut, or delete it alone, over the chord’s other notes; `;` picks from the keyboard.

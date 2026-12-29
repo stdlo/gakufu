@@ -1,5 +1,5 @@
 // The marks that say how a score is played and which way through it goes:
-// hairpins, the pedal, tempo words, and the signs and words of jumps.
+// hairpins, the pedal, octave lines, tempo words, and the signs and words of jumps.
 
 import {
   areTempoWords,
@@ -20,9 +20,10 @@ import {
   type Editor,
   type ModeName,
 } from './editor.ts'
+import { fewerLedgers, octaveLine } from './octaveLineChanges.ts'
 
-// A hairpin or a pedal goes over the notes that are selected, which Normal
-// and Measures have.
+// A hairpin, a pedal, or an octave line goes over the notes that are
+// selected, which Normal and Measures have.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
 // Sets the tempo words of the first selected measure, or with none removes
@@ -134,6 +135,59 @@ export const MARK_COMMANDS: Command[] = [
     words: 'sustain',
     key: 'Shift+P',
     edit: pedal,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    id: 'octave-line-8va',
+    in: OVER_SELECTION,
+    name: '8va',
+    title: '8va, an octave line over the staff: on or off',
+    words: 'ottava higher high ledger',
+    said: '8va',
+    edit: (editor) => octaveLine(editor, '8va'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    id: 'octave-line-8vb',
+    in: OVER_SELECTION,
+    name: '8vb',
+    title: '8vb, an octave line under the staff: on or off',
+    words: 'ottava bassa lower low ledger',
+    said: '8vb',
+    edit: (editor) => octaveLine(editor, '8vb'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    id: 'octave-line-15ma',
+    in: OVER_SELECTION,
+    name: '15ma',
+    title: '15ma, a line of two octaves over the staff: on or off',
+    words: 'quindicesima higher high ledger',
+    said: '15ma',
+    edit: (editor) => octaveLine(editor, '15ma'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    id: 'octave-line-15mb',
+    in: OVER_SELECTION,
+    name: '15mb',
+    title: '15mb, a line of two octaves under the staff: on or off',
+    words: 'quindicesima bassa lower low ledger',
+    said: '15mb',
+    edit: (editor) => octaveLine(editor, '15mb'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    in: OVER_SELECTION,
+    name: 'Fewer ledger lines',
+    title: 'Fewer ledger lines here',
+    words: 'octave ottava 8va 8vb high low',
+    edit: fewerLedgers,
   },
   {
     kind: 'signature',

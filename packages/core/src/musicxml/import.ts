@@ -70,6 +70,7 @@ export function importScoreElement(
   const length = new ScoreLength()
   const partList = child(root, 'part-list')
   const descriptions = partList ? childrenNamed(partList, 'score-part') : []
+  const octaveLinesStopEarly = isFromSibelius(root)
   const read = partElements.map((element) =>
     importPart(
       element,
@@ -80,6 +81,7 @@ export function importScoreElement(
       measureCount,
       reporter,
       length,
+      octaveLinesStopEarly,
     ),
   )
   const measures = mergeMetas(
@@ -162,6 +164,7 @@ function importPart(
   measureCount: number,
   reporter: Reporter,
   length: ScoreLength,
+  octaveLinesStopEarly: boolean,
 ): { part: Part; measures: RawMeasure[]; pedals: RawPedal[] } {
   const setup = setUpPart(element, description, reporter)
   const staffCount = setup.staffNumbers.length
@@ -180,6 +183,7 @@ function importPart(
       emptyRawMeasure(staffCount),
     ),
     slurs: [],
+    octaveLinesStopEarly,
   }
   childrenNamed(element, 'measure').forEach((measure, index) => {
     readMeasure(reader, measure, index)
@@ -193,6 +197,16 @@ function importPart(
     measures: reader.measures,
     pedals,
   }
+}
+
+// Whether a file says that Sibelius wrote it, itself or through a plugin.
+// Sibelius stops an octave line before the last note under it, which
+// MuseScore's reader knows a file of its by in the same way.
+function isFromSibelius(root: XmlElement): boolean {
+  const encoding = child(child(root, 'identification'), 'encoding')
+  return (encoding ? childrenNamed(encoding, 'software') : []).some(
+    ({ text }) => text.toLowerCase().includes('sibelius'),
+  )
 }
 
 // Of a file's two titles the movement title is the piece's own: for a song

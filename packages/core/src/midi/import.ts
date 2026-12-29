@@ -166,7 +166,8 @@ function reportMoves(
   }
 }
 
-// A score of rests with the parts and measures of the file.
+// A score of rests with the parts and measures of the file. A MIDI file
+// says only what sounds, so its staves have no octave lines.
 function emptyScore(
   file: MidiFile,
   id: string,

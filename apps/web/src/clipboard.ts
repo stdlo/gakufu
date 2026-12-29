@@ -1,8 +1,10 @@
 // Copying, cutting, and pasting.
 
 import {
+  copiedOctaveLines,
   cursorAt,
   deleteEvents,
+  durationTicks,
   eventAt,
   eventAtCursor,
   measureMetaAt,
@@ -14,12 +16,16 @@ import {
   unprinted,
   voiceAt,
   voiceTicks,
+  withCopiedOctaveLines,
   writeEvents,
+  type CopiedOctaveLine,
   type Cursor,
   type Event,
   type EventRef,
   type MeasureRef,
   type Score,
+  type StaffRef,
+  type StaffStretch,
 } from '@gakufu/core'
 import { editSelected, selectedByVoice } from './changes.ts'
 import { NOTE_GONE, removePicked } from './chordNotes.ts'
@@ -74,7 +80,9 @@ function pasteStart(editor: Editor): Cursor | undefined {
 
 // Writes what was copied. A run of one voice goes where the selection or
 // the cursor is; several voices go each into its own, and two staves into
-// the two staves of a piano part.
+// the two staves of a piano part. The octave lines that were over the copied
+// notes go over them again; notes copied from under no line are written
+// under whatever line is where they land.
 export function paste(editor: Editor): Editor {
   const { score, clipboard, copiedFrom } = editor
   const at = pasteStart(editor)
@@ -108,11 +116,16 @@ export function paste(editor: Editor): Editor {
     ),
   )
   if (!written) return refuse(editor, DOES_NOT_FIT)
+  const lined = clipboard.reduce((before, { octaveLines }, index) => {
+    const { part, staff, measure, tick } = places[index] ?? at
+    const from = { measure, tick }
+    return withCopiedOctaveLines(before, { part, staff }, from, octaveLines)
+  }, written.score)
   // Of several voices, the first on the staff pasted at goes on.
   const shown = places.findIndex(({ staff }) => staff === at.staff)
-  return commit(editor, written.score, {
+  return commit(editor, lined, {
     cursor: written.ends[shown] ?? at,
-    selection: single(writtenAt(written.score, places[shown] ?? at)),
+    selection: single(writtenAt(lined, places[shown] ?? at)),
   })
 }
 
@@ -175,6 +188,23 @@ function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
   return all.slice(from.event)
 }
 
+// The stretch of its staff that an event takes.
+function stretchOf(score: Score, ref: EventRef): StaffStretch {
+  const { measure, tick } = cursorAt(score, ref)
+  const end = tick + durationTicks(eventAt(score, ref).duration)
+  return { from: { measure, tick }, to: { measure, tick: end } }
+}
+
+// The octave lines over a stretch of the staff copied from.
+function linesOver(
+  score: Score,
+  { part, staff }: StaffRef,
+  stretch: StaffStretch,
+): CopiedOctaveLine[] {
+  const copied = partAt(score, part).staves[staff]
+  return copied ? copiedOctaveLines(copied, stretch) : []
+}
+
 // What copying takes: the one picked note of a chord, without the marks and
 // the words, which are the chord's; the selected run; or of whole measures
 // every voice of every selected staff.
@@ -186,7 +216,9 @@ function copiedLines(editor: Editor): CopiedLine[] {
     const note = { ...one.note }
     delete note.tieToNext
     const { staff, voice } = one.at
-    return [{ staff, voice, events: [{ duration, notes: [note] }] }]
+    const events = [{ duration, notes: [note] }]
+    const octaveLines = linesOver(score, one.at, stretchOf(score, one.at))
+    return [{ staff, voice, events, octaveLines }]
   }
   const refs = selected(editor)
   if (mode.name !== 'measures') {
@@ -194,14 +226,33 @@ function copiedLines(editor: Editor): CopiedLine[] {
     const last = refs.at(-1)
     if (!first || !last) return []
     const { staff, voice } = first
-    return [{ staff, voice, events: copiedRun(score, first, last) }]
+    const events = copiedRun(score, first, last)
+    const stretch = {
+      from: stretchOf(score, first).from,
+      to: stretchOf(score, last).to,
+    }
+    return [
+      { staff, voice, events, octaveLines: linesOver(score, first, stretch) },
+    ]
   }
   const staves = Map.groupBy(selectedMeasures(editor), ({ staff }) => staff)
   return selectedByVoice(editor).flatMap(([first]) => {
     if (!first) return []
     const { staff, voice } = first
     const measures = staves.get(staff) ?? []
-    return [{ staff, voice, events: copiedVoice(score, measures, voice) }]
+    const last = measures.at(-1)?.measure ?? first.measure
+    const stretch = {
+      from: { measure: measures[0]?.measure ?? first.measure, tick: 0 },
+      to: { measure: last + 1, tick: 0 },
+    }
+    return [
+      {
+        staff,
+        voice,
+        events: copiedVoice(score, measures, voice),
+        octaveLines: linesOver(score, first, stretch),
+      },
+    ]
   })
 }
 

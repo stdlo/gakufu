@@ -24,6 +24,7 @@ import {
   voiceTicks,
 } from '../ticks.ts'
 import { MAX_VOICES } from '../write.ts'
+import { octaveLineMarks } from './writeOctaveLines.ts'
 import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
 import { element, formatXml, type XmlElement } from './xml.ts'
 
@@ -134,9 +135,21 @@ function writeStaves(
 ): XmlElement[] {
   const written: XmlElement[] = []
   let position = 0
+  const length = Math.max(
+    0,
+    ...staves.flatMap((staff) =>
+      (staff.measures[measure]?.voices ?? []).map(voiceTicks),
+    ),
+  )
   staves.forEach((staff, staffIndex) => {
     const staffMeasure = staff.measures[measure]
     const voices = staffMeasure ? voicesIn(staffMeasure) : 0
+    const marks = octaveLineMarks(staff, measure, staffIndex + 1, length)
+    if (marks.length > 0 && position > 0) {
+      written.push(element('backup', {}, [element('duration', {}, position)]))
+      position = 0
+    }
+    written.push(...marks)
     lines[staffIndex]?.forEach((line, voiceIndex) => {
       const voice = staffMeasure?.voices[voiceIndex] ?? { events: [] }
       if (position > 0 && voice.events.length > 0) {
@@ -254,6 +267,7 @@ function hasTabStaff(part: Part): boolean {
 // each is played: MusicXML has no setting for it, and other programs show
 // it so. What is written around the notes stays on the staff above, and so
 // do their fingers, fermatas, hairpins, and pedals, which are said once.
+// An octave line is for notes on a staff, so the tablature has none.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []
   const { tuning = STANDARD_GUITAR_TUNING, capo } = part

@@ -7,6 +7,7 @@ import {
   type Jump,
   type MeasureMeta,
   type NoteValue,
+  type OctaveLineKind,
 } from '../model.ts'
 import { transposeChordSymbol } from '../pitch.ts'
 import { areAboutSpeed } from '../tempoWords.ts'
@@ -134,6 +135,8 @@ export function readDirection(
       readPedal(reader, mark, place)
     } else if (mark.name === 'wedge') {
       readWedge(reader, mark, place)
+    } else if (mark.name === 'octave-shift') {
+      readOctaveShift(reader, mark, place)
     } else if (mark.name === 'dashes') {
       readDashes(reader, mark, place, isHairpin ? words : undefined)
     } else if (mark.name === 'words') {
@@ -225,6 +228,45 @@ function readPedal(reader: MeasureReader, pedal: XmlElement, place: Place) {
     reader.raw.pedals.push({ ...place, type: 'start' })
   } else {
     reporter.dropped('Pedal marks other than the sustain pedal’s', reader.index)
+  }
+}
+
+// The file's `down` and `up` say which way the notes are moved on the page
+// from where they sound, and not where the line is: `down` is an 8va, whose
+// notes are written lower than they sound, and `up` an 8vb.
+const OCTAVE_SHIFTS: Record<string, OctaveLineKind> = {
+  'down 8': '8va',
+  'up 8': '8vb',
+  'down 15': '15ma',
+  'up 15': '15mb',
+}
+
+// An octave line: where it starts and where it stops. The file's pitches
+// are the sounding ones, as the model's are, so the notes are read the
+// same with or without it. `continue` only says that the line goes on over
+// a line break of the file's own layout. An offset says where the line is
+// drawn and not which notes it moves, which are those that follow it in the
+// file, so the line starts and stops where it stands among the notes.
+function readOctaveShift(
+  reader: MeasureReader,
+  shift: XmlElement,
+  { staff }: Place,
+) {
+  const type = shift.attributes['type']
+  const number = shift.attributes['number'] ?? '1'
+  const place = { staff, tick: reader.position, number }
+  if (type === 'stop') {
+    reader.raw.octaveLines.push({ ...place, type })
+  } else if (type === 'up' || type === 'down') {
+    const kind = OCTAVE_SHIFTS[`${type} ${shift.attributes['size'] ?? '8'}`]
+    if (kind) {
+      reader.raw.octaveLines.push({ ...place, type: 'start', kind })
+    } else {
+      reader.part.reporter.dropped(
+        'Octave lines of three octaves (the notes keep their pitch)',
+        reader.index,
+      )
+    }
   }
 }
 

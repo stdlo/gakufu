@@ -291,6 +291,8 @@ export type Mark = {
   path: number[]
   // An outline is not filled in.
   isOutline: boolean
+  // The lengths of a dashed line's dashes and gaps, as the page has them.
+  dashes: string
   // The box around all of it as it is drawn.
   box: { left: number; top: number; right: number; bottom: number }
 }
@@ -327,6 +329,7 @@ export function readMarks(svg: Element): Mark[] {
         size: parseFloat(element.getAttribute('font-size') ?? ''),
         path,
         isOutline: element.getAttribute('fill') === 'none',
+        dashes: element.getAttribute('stroke-dasharray') ?? '',
         box: {
           left: drawn.x,
           top: drawn.y,

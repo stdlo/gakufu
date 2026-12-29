@@ -42,12 +42,13 @@ import {
 } from '@gakufu/core'
 import { commit, refuse, sameEvent, single, type Editor } from './editor.ts'
 import { isStacking } from './modes.ts'
+import { soundingAt } from './octaveLineChanges.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 
 // A pitch in the middle of each clef's staff, to place the first typed
 // note near.
-export const MIDDLE: Record<Clef, Pitch> = {
+const MIDDLE: Record<Clef, Pitch> = {
   treble: { step: 'B', alter: 0, octave: 4 },
   bass: { step: 'D', alter: 0, octave: 3 },
   treble8vb: { step: 'B', alter: 0, octave: 3 },
@@ -145,6 +146,12 @@ function clefUnder(score: Score, cursor: Cursor): Clef {
   return clefAt(staffMeasureAt(score, cursor), cursor.tick)
 }
 
+// The pitch that sounds for a note written in the middle of the staff where a
+// cursor stands.
+export function middleAt(score: Score, cursor: Cursor): Pitch {
+  return soundingAt(score, cursor, MIDDLE[clefUnder(score, cursor)])
+}
+
 // The measure the next note is written in, or the last when the cursor waits
 // past the end.
 function measureAtCursor({ score, cursor }: Editor): MeasureRef {
@@ -169,8 +176,7 @@ export function clefHere(editor: Editor): Clef {
 export function nearPitch(editor: Editor): Pitch {
   const { measure } = measureAtCursor(editor)
   return (
-    editor.lastPitch ??
-    MIDDLE[clefUnder(editor.score, { ...editor.cursor, measure })]
+    editor.lastPitch ?? middleAt(editor.score, { ...editor.cursor, measure })
   )
 }
 
@@ -227,7 +233,12 @@ export function placeNote(
   staffLine: number,
 ): Editor {
   const key = measureMetaAt(editor.score, at.measure).key
-  const pitch = pitchAtStaffLine(clefUnder(editor.score, at), staffLine, key)
+  // The staff is clicked where the note is written.
+  const pitch = soundingAt(
+    editor.score,
+    at,
+    pitchAtStaffLine(clefUnder(editor.score, at), staffLine, key),
+  )
   const there = goneTo(editor, at)
   const onto = stackedOn(there)
   return onto ? addToEvent(there, onto, pitch) : writePitch(there, pitch)
@@ -379,7 +390,9 @@ export function typeChordNote(editor: Editor, step: Step): Editor {
     (a, b) => midiNumber(b) - midiNumber(a),
   )
   const reference =
-    top ?? editor.lastPitch ?? MIDDLE[clefOf(editor.score, head)]
+    top ??
+    editor.lastPitch ??
+    middleAt(editor.score, cursorAt(editor.score, head))
   const near = nearestOctave(step, alter, reference)
   const isAbove = !top || midiNumber(near) > midiNumber(top)
   return addToEvent(

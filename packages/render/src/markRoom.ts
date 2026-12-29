@@ -50,6 +50,7 @@ const SLUR_ROOM = 2
 // How far a sharp or a flat before a head stands over or under the middle
 // of the head, which is farther than the head does.
 const SIGN_REACH = 1.8
+const HEAD_REACH = 0.5
 // How far a rest shifted for a second voice reaches out of the staff.
 const SHIFTED_REST = 1.5
 
@@ -99,7 +100,16 @@ const MARK_HEIGHT: Record<MarkKind, number> = {
   fermata: FERMATA_HEIGHT,
 }
 
-type Placed = { event: Event; clef: Clef; at: MarkPlace }
+// A note or rest with its clef and place, which way the stems under its
+// beam go, where a beam's run says, and whether a sharp, flat, or natural
+// stands before one of its heads, where the caller has worked that out.
+type Placed = {
+  event: Event
+  clef: Clef
+  at: MarkPlace
+  beamUp?: boolean
+  hasSign?: boolean
+}
 
 const OTHER_SIDE: Record<Side, Side> = { above: 'below', below: 'above' }
 
@@ -111,15 +121,15 @@ function isBeamed({ duration }: Event): boolean {
   return durationTicks({ base: duration.base, dots: 0 }) < TICKS_PER_QUARTER
 }
 
-// Whether a note's stem may point to a side. Which way a beam turns its
-// stems is only known once it is drawn, so a beamed note's may point
-// either way.
+// Whether a note's stem may point to a side. A beam turns the stems under
+// it the way most of its notes lie from the middle line.
 function mayPointTo(placed: Placed, side: Side): boolean {
-  const { event, at } = placed
+  const { event, at, beamUp } = placed
   const lines = linesOf(placed)
   if (lines.length === 0 || event.duration.base === 'whole') return false
   if (at.voices > 1) return (at.voice === 0) === (side === 'above')
-  if (isBeamed(event)) return true
+  if (isBeamed(event))
+    return beamUp === undefined || beamUp === (side === 'above')
   const middle = (Math.min(...lines) + Math.max(...lines)) / 2
   return side === 'above' ? middle >= 4 : middle <= 4
 }
@@ -141,8 +151,10 @@ function reachOf(placed: Placed, side: Side): number {
   const isStemSide =
     mayPointTo(placed, side) && !mayPointTo(placed, OTHER_SIDE[side])
   const articulations = isStemSide ? 0 : (event.articulations ?? []).length
+  // Any head may have a sign before it, unless it is known that none has.
+  const heads = placed.hasSign === false ? HEAD_REACH : SIGN_REACH
   return (
-    Math.max(0, outermost / 2 + Math.max(SIGN_REACH, stem)) +
+    Math.max(0, outermost / 2 + Math.max(heads, stem)) +
     articulations * ARTICULATION_ROOM
   )
 }
@@ -210,18 +222,29 @@ function mayHoldTuplet(tuplet: Placed[], side: Side): boolean {
 // tuplets among them.
 function eventsOf(
   measures: StaffMeasure[],
+  metas: MeasureMeta[],
   place: Omit<MarkPlace, 'voices'>,
+  signed?: ReadonlySet<Event>,
 ): { events: Placed[]; tuplets: Placed[][] } {
-  const inMeasures = measures.map((measure) => {
-    const at = { ...place, voices: voicesIn(measure) }
+  const inMeasures = measures.map((measure, index) => {
+    const here = { ...place, voices: voicesIn(measure) }
     const voice = measure.voices[place.voice]
     const written = voice?.events ?? []
     const clefs = voice ? clefsOfEvents(measure, voice) : []
-    const events = written.map((event, index) => ({
+    const events: Placed[] = written.map((event, at) => ({
       event,
-      clef: clefs[index] ?? measure.clef,
-      at,
+      clef: clefs[at] ?? measure.clef,
+      at: here,
+      ...(signed ? { hasSign: signed.has(event) } : {}),
     }))
+    const time = metas[index]?.time
+    for (const { from, to } of time
+      ? beamRuns({ events: written }, time)
+      : []) {
+      const run = events.slice(from, to)
+      const beamUp = beamGoesUp(run.flatMap(linesOf))
+      for (const placed of run) placed.beamUp = beamUp
+    }
     const tuplets = tupletRuns(written).map(({ from, to }) =>
       events.slice(from, to),
     )
@@ -278,16 +301,45 @@ function voiceReach(
 }
 
 // How far the marks and tuplets of a staff may reach over and under it on one
-// system, in spaces out from its top and bottom lines.
+// system, in spaces out from its top and bottom lines. `signed` has the
+// notes that show a sharp, flat, or natural, where the caller knows them:
+// without it any note may.
 export function marksReach(
   measures: StaffMeasure[],
+  metas: MeasureMeta[],
   place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  signed?: ReadonlySet<Event>,
 ): Record<Side, number> {
   const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
-    eventsOf(measures, { ...place, voice }),
+    eventsOf(measures, metas, { ...place, voice }, signed),
   )
   const reach = (side: Side) =>
     Math.max(...voices.map((voice) => voiceReach(voice, side)))
+  return { above: reach('above'), below: reach('below') }
+}
+
+// How far the slurs and articulations of a staff's notes may reach over and
+// under it on one system, in spaces out from its top and bottom lines,
+// whether or not a mark stands by them.
+export function curvesReach(
+  measures: StaffMeasure[],
+  metas: MeasureMeta[],
+  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  signed?: ReadonlySet<Event>,
+): Record<Side, number> {
+  const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
+    eventsOf(measures, metas, { ...place, voice }, signed),
+  )
+  const reach = (side: Side) =>
+    Math.max(
+      0,
+      ...voices.flatMap(({ events }) => [
+        ...slurSpans(events).map((span) => slurReach(span, side)),
+        ...events
+          .filter(({ event }) => event.articulations?.length)
+          .map((placed) => reachOf(placed, side)),
+      ]),
+    )
   return { above: reach('above'), below: reach('below') }
 }
 
@@ -326,6 +378,7 @@ export function tupletsReach(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
   place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  signed?: ReadonlySet<Event>,
 ): Record<Side, number> {
   const reach = { above: 0, below: 0 }
   measures.forEach((measure, index) => {
@@ -340,6 +393,7 @@ export function tupletsReach(
         event,
         clef: clefs[index] ?? measure.clef,
         at,
+        ...(signed ? { hasSign: signed.has(event) } : {}),
       }))
       const beams = beamRuns(written, time)
       for (const { from, to } of runs) {

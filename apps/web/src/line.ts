@@ -36,7 +36,8 @@ const SAID = COMMANDS.filter(
 
 const TAKES =
   `The line takes ${listed('and', KINDS)}, each with what it is to be, or a ` +
-  'mark: a dynamic, “rit”, “accel”, “a tempo”, or a jump such as “dc al fine”.'
+  'mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, ' +
+  'or a jump such as “dc al fine”.'
 
 // What follows a kind's word in each typed name of that kind: 'G', '3/4'.
 function valuesOf(kind: string): string[] {

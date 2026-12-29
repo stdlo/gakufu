@@ -13,9 +13,11 @@ import {
   eventStarts,
   nextEvent,
   partAt,
-  pastOctaves,
+  pastWritableOctaves,
   previousEvent,
+  settleOctaveLines,
   staffMeasureAt,
+  type CopiedOctaveLine,
   type Cursor,
   type Duration,
   type Event,
@@ -90,9 +92,14 @@ export const MODE_WORD: Record<ModeName, string> = {
 export const VIEW: Mode = { name: 'view' }
 export const NORMAL: Mode = { name: 'normal' }
 
-// Copied events that follow one another in a voice, and the staff and the
-// voice they were in.
-export type CopiedLine = { staff: number; voice: number; events: Event[] }
+// Copied events that follow one another in a voice, the staff and the voice
+// they were in, and the octave lines their staff had over them.
+export type CopiedLine = {
+  staff: number
+  voice: number
+  events: Event[]
+  octaveLines: CopiedOctaveLine[]
+}
 
 export type Editor = Snapshot & {
   mode: Mode
@@ -327,31 +334,25 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
   )
 }
 
-// Why a change of the score is not made: it would write a note in an octave
-// that a Gakufu file has no room for.
-function pastWriting(before: Score, after: Score): string | undefined {
-  for (const [index, part] of after.parts.entries()) {
-    if (part.staves === before.parts[index]?.staves) continue
-    const { isTooLow, isTooHigh } = pastOctaves(part)
-    if (isTooLow) return 'Notes are not written that low.'
-    if (isTooHigh) return 'Notes are not written that high.'
-  }
-  return undefined
-}
-
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure a take was unsure of is no longer
-// marked once its notes are changed. An edit that leaves a jump that cannot
-// be followed, such as by deleting its coda, says so. One that would write
-// a note that cannot be kept is not made.
+// marked once its notes are changed. An octave line is held to the notes
+// that are left under it, and goes when none is. An edit that leaves a jump
+// that cannot be followed, such as by deleting its coda, says so, and
+// otherwise one that took an octave line off does. One that would write a
+// note that cannot be kept is not made.
 export function commit(
   editor: Editor,
   changed: Score,
   change: Partial<Editor>,
 ): Editor {
-  const score = changed === editor.score ? changed : dropStaleMarks(changed)
+  const settled =
+    changed === editor.score
+      ? { score: changed, removed: 0 }
+      : settleOctaveLines(dropStaleMarks(changed))
+  const { score } = settled
   const next = {
     ...editor,
     ...change,
@@ -361,8 +362,8 @@ export function commit(
   }
   if (score === editor.score) return next
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
-  const tooFar = pastWriting(editor.score, score)
-  if (tooFar) return refuse(editor, tooFar)
+  const past = pastWritableOctaves(score, editor.score)
+  if (past) return refuse(editor, PAST_OCTAVES[past])
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
   const picked = next.selection?.picked
@@ -373,10 +374,25 @@ export function commit(
     ...next,
     selection: head &&
       anchor && { anchor, head, ...(isStillPicked && { picked }) },
-    notice: brokenJump(old, score),
+    notice: brokenJump(old, score) ?? linesGone(settled.removed),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
+}
+
+// What is said of an edit that is not made, because it would put a note
+// where none can be written or saved.
+const PAST_OCTAVES = {
+  low: 'A note can go no lower than octave 0, so nothing was changed.',
+  high: 'A note can go no higher than octave 9, so nothing was changed.',
+}
+
+// What is said when an edit left octave lines with no note under them.
+function linesGone(count: number): string | undefined {
+  if (count === 0) return undefined
+  return count === 1
+    ? 'An octave line with no note left under it was taken off.'
+    : `${count} octave lines with no note left under them were taken off.`
 }
 
 export const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'

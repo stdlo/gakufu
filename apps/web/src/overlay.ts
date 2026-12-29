@@ -25,6 +25,7 @@ import {
   sideAt,
   type FingerPlace,
 } from './fingers.ts'
+import { writtenPitchAt } from './octaveLineChanges.ts'
 import { getSource, unsureMeasures } from './source.ts'
 
 export function place(element: HTMLElement, box: Box, pad = 0): void {
@@ -58,11 +59,12 @@ function slotBox(
   const { instrument } = partAt(editor.score, at.part)
   const note = view.eventBox(at)
   const staff = view.cursorBox(cursorAt(editor.score, at))
-  const pitch = eventAt(editor.score, at).notes[index]
-  if (!note || !staff || !pitch || instrument === 'recorder') return undefined
+  const line = linesOf(editor, at)[index]
+  if (!note || !staff || line === undefined || instrument === 'recorder') {
+    return undefined
+  }
   const size = { width: SLOT_SIZE, height: SLOT_SIZE }
   if (instrument === 'guitar') {
-    const line = staffLine(clefOf(editor.score, at), pitch)
     const head = view.staffLineY(at, line) ?? note.top
     return {
       left: note.left - SLOT_SIZE - SLOT_GAP,
@@ -81,11 +83,15 @@ function slotBox(
   return { left, top, ...size }
 }
 
-// The staff lines an event's notes are on, lowest note first.
+// The staff lines an event's notes are written on, lowest note first: under
+// its clef, and under an octave line away from where they sound.
 export function linesOf(editor: Editor, ref: EventRef): number[] {
   if (!hasEvent(editor.score, ref)) return []
   const clef = clefOf(editor.score, ref)
-  return eventAt(editor.score, ref).notes.map((note) => staffLine(clef, note))
+  const at = cursorAt(editor.score, ref)
+  return eventAt(editor.score, ref).notes.map((note) =>
+    staffLine(clef, writtenPitchAt(editor.score, at, note)),
+  )
 }
 
 // How high the mark round one picked note of a chord is, in CSS pixels.

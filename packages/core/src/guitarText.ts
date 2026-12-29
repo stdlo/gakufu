@@ -201,7 +201,8 @@ export type ChordSheetOptions = {
 }
 
 // Reads the tab and the chord sheet in a text. `chordTones` tells chord names
-// from words. A score whose text gives no title has an empty one.
+// from words. A score whose text gives no title has an empty one. A tab
+// says where each note is fretted, so its staff has no octave lines.
 export function importGuitarText(
   text: string,
   id: string,

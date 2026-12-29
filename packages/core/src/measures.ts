@@ -15,6 +15,10 @@ import {
   type StaffMeasure,
   type TimeSignature,
 } from './model.ts'
+import {
+  octaveLinesWithMeasures,
+  octaveLinesWithoutMeasures,
+} from './octaveLines.ts'
 import { repairAtMeasure } from './repair.ts'
 import { endClef, endClefChangesAt } from './clefs.ts'
 import { withMeasures, withoutMeasures } from './repeats.ts'
@@ -96,6 +100,15 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
           0,
           ...metas.map((meta) => emptyStaffMeasure(clef, meta.time)),
         )
+        // An octave line is counted in measures, so it is moved to stay
+        // over the notes it was over.
+        if (staff.octaveLines) {
+          staff.octaveLines = octaveLinesWithMeasures(
+            staff.octaveLines,
+            at,
+            count,
+          )
+        }
       }
     }
   })
@@ -107,7 +120,8 @@ export function insertMeasures(score: Score, at: number, count: number): Score {
 // removed, one empty measure is left in the first one's time, key, and
 // clefs. What is left is played in the order and at the speed it was, so the
 // tempo marks and the signs of repeats and jumps move to what is left, and a
-// hairpin or a pedal that ran into the removed measures ends at them.
+// hairpin, a pedal, or an octave line that ran into the removed measures
+// ends at them.
 export function deleteMeasures(
   score: Score,
   from: number,
@@ -126,6 +140,15 @@ export function deleteMeasures(
         if (staff.measures.length === 0) {
           staff.measures.push(emptyStaffMeasure(clef, kept.time))
         }
+        // An octave line keeps what it had outside the measures that are
+        // gone, and goes with them when it had nothing else.
+        const lines = octaveLinesWithoutMeasures(
+          staff.octaveLines ?? [],
+          from,
+          count,
+        )
+        if (lines.length > 0) staff.octaveLines = lines
+        else delete staff.octaveLines
       }
     }
   })

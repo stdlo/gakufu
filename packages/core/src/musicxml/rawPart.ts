@@ -11,6 +11,7 @@ import type {
   KeySignature,
   MeasureMeta,
   NoteValue,
+  OctaveLineKind,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
@@ -46,13 +47,17 @@ export type Marking = {
 
 // Where a pedal or a hairpin starts or stops, which the file places at a
 // time and the model on the events it runs from and to. `number` tells apart
-// the hairpins a file has open at once.
+// the hairpins, or the octave lines, that a file has open at once.
 type RunPlace = { staff: number; tick: number; voice?: string }
 export type HairpinMark = RunPlace & { number: string } & (
     | { type: 'start'; hairpin: Hairpin }
     | { type: 'stop' }
   )
 export type PedalMark = RunPlace & { type: 'start' | 'stop' }
+export type OctaveLineMark = RunPlace & { number: string } & (
+    | { type: 'start'; kind: OctaveLineKind }
+    | { type: 'stop' }
+  )
 
 // Where a tablature staff has a note, at its sounding pitch.
 export type FrettedNote = TabPosition & { start: number; midi: number }
@@ -63,6 +68,7 @@ export type RawMeasure = {
   markings: Marking[]
   hairpins: HairpinMark[]
   pedals: PedalMark[]
+  octaveLines: OctaveLineMark[]
   // The notes of the part's tablature staves.
   fretted: FrettedNote[]
   // The clefs its staves are given, each from a tick on.
@@ -86,6 +92,9 @@ export type RawSlur = {
 export type RawPart = {
   measures: RawMeasure[]
   slurs: RawSlur[]
+  // Whether the file is from a program that stops an octave line before the
+  // last note under it and not after it.
+  octaveLinesStopEarly: boolean
 }
 
 // Where reading stands in a part.
@@ -159,4 +168,18 @@ export function staffIndex(
 ): number | undefined {
   const index = reader.staffNumbers.indexOf(number ?? 1)
   return index >= 0 ? index : undefined
+}
+
+// The marks of one kind in the order of their time, and one that stops before
+// one that starts where it does: a file writes its voices one after another.
+export function inOrder<Kind extends 'hairpins' | 'pedals' | 'octaveLines'>(
+  part: RawPart,
+  kind: Kind,
+): (RawMeasure[Kind][number] & { measure: number })[] {
+  const isStart = ({ type }: { type: string }) => Number(type === 'start')
+  return part.measures.flatMap((raw, measure) =>
+    raw[kind]
+      .map((mark) => ({ ...mark, measure }))
+      .toSorted((a, b) => a.tick - b.tick || isStart(a) - isStart(b)),
+  )
 }

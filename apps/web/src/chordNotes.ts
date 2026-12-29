@@ -2,7 +2,7 @@
 // changed, taken out, or added to without the chord's other notes.
 
 import {
-  clefOf,
+  cursorAt,
   editingRange,
   eventAt,
   keyAlter,
@@ -23,7 +23,7 @@ import {
   type Pitch,
 } from '@gakufu/core'
 import { commit, hasEvent, refuse, sameEvent, type Editor } from './editor.ts'
-import { addToEvent, MIDDLE } from './entry.ts'
+import { addToEvent, middleAt } from './entry.ts'
 import { select } from './selection.ts'
 
 // Where the picked note is: its chord, and its place counted from the
@@ -255,7 +255,7 @@ export function addAbove(editor: Editor): Editor {
   const { notes } = eventAt(score, head)
   const { key } = measureMetaAt(score, head.measure)
   const under = notes[selection.picked ?? notes.length - 1]
-  const middle = MIDDLE[clefOf(score, head)]
+  const middle = middleAt(score, cursorAt(score, head))
   const pitch = under
     ? freeFrom(stepInKey(under, 2, key), notes, key, 1)
     : { ...middle, alter: keyAlter(key, middle.step) }
