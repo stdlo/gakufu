@@ -214,7 +214,7 @@ function roomVoice(
 // Words at a note start at its left edge, upright over the staff and in
 // italics under it, as expression is printed.
 function wordsNote(event: Event, text: string, rows: TextRows): Note {
-  const note = new TextNote({ ...struct(event), text })
+  const note = new SpacedText({ ...struct(event), text })
     .setLine(
       (event.wordsBelow ? rows.wordsBelow : rows.wordsAbove) + TEXT_LINE_OFFSET,
     )

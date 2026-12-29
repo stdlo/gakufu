@@ -3082,6 +3082,18 @@ test('words are over the staff at their note or under it, and a rehearsal mark i
   assert.ok(letter.x > g.box.right && letter.x < whole.box.left)
 })
 
+test('the words at two notes in a row stand at least a space apart on a page too narrow for more', async () => {
+  const over = setWords(written(WORDED), at(0, 0, 0), 'poco a poco')
+  const score = setWords(over, at(0, 0, 1), 'molto cantabile')
+  const [system = []] = await draw(score, 300)
+  const first = system.find(({ text }) => text === 'poco a poco')
+  const second = system.find(({ text }) => text === 'molto cantabile')
+  assert.ok(first && second)
+  // A space is 4 wide at the size of the words.
+  const gap = second.box.left - first.box.right
+  assert.ok(gap > 3.5, `${gap} apart`)
+})
+
 test('words and a rehearsal mark typed on a drawn score are drawn as a fresh drawing has them', async () => {
   const score = written(WORDED)
   const first = (event: number) => at(0, 0, event)
