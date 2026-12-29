@@ -309,15 +309,20 @@
     border-color: var(--ink);
   }
 
-  /* What opens over the page is a frame with a heavy left side. */
-  [data-look='treatise'] :is(.popover, .palette, .menu [role='menu'], .update) {
+  /* What opens over the page has a frame with a heavy left side. */
+  [data-look='treatise'] :is(.palette, .menu [role='menu'], .update) {
     border: 2px solid var(--ink);
     border-left-width: 14px;
   }
 
-  /* It unrolls from its heavy side as it opens. */
+  /* A popover's box is as large as in every look, so its frame is drawn
+     round it, and in from its edge as far as the words leave room. It
+     unrolls from its heavy side as it opens. */
   [data-look='treatise'] .popover {
+    --over-shadow: -6px 0 0 var(--ink), inset 7px 0 0 var(--ink);
     --opens-from-clip: inset(0 100% 0 0);
+    border-color: var(--ink);
+    outline: 1px solid var(--ink);
   }
 
   [data-look='treatise'] .popover-heading h2 {
@@ -346,7 +351,6 @@
   }
 
   [data-look='treatise'] .tools-of {
-    height: 32px;
     border-bottom: 2px solid var(--ink);
   }
 

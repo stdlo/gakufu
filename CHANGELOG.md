@@ -205,6 +205,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Options stays still while it is chosen from: the panel and every control in it keep their places in every look, light or dark, and roomy or compact.
 - A second press right after choosing Treatise in Options no longer closes it.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
 - While Help is open, only the button that opened it looks pressed, where every “?” in sight did.

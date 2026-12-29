@@ -70,6 +70,8 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-8) var(--space-16);
+  /* Room for the rule that some looks draw here. */
+  border-bottom: 2px solid transparent;
 }
 
 /* The “?” stands by the heading, and Close at the far end. */
@@ -81,7 +83,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
-  padding: var(--space-4) var(--space-16) var(--space-16);
+  padding: var(--space-12) var(--space-16) var(--space-16);
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
