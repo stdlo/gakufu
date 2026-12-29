@@ -2,7 +2,12 @@
 // program over SQLite, and the Worker over D1 in Cloudflare's local runtime.
 
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   authorization,
   conditionOf,
@@ -353,3 +358,33 @@ for (const [runtime, start] of [
     })
   })
 }
+
+test('a backup put back on Node is a store with the same scores and a new id, and is written over no file that is there', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const backup = join(folder, 'backup.sqlite')
+  const file = join(folder, 'place.sqlite')
+  const restore = () =>
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL('../src/restore.ts', import.meta.url)), backup],
+      { env: { ...process.env, PLACE_DB: file }, stdio: 'pipe' },
+    )
+
+  const before = await startOnNode({}, backup)
+  const identity = await someone()
+  await placeOf(before.address, identity).write('a', bytes(1), undefined, false)
+  const { store } = await describePlace(before.address)
+  await before.stop()
+
+  restore()
+  const restored = await startOnNode({}, file)
+  t.after(() => restored.stop())
+  const renewed = (await describePlace(restored.address)).store
+  assert.match(renewed, /^[0-9a-f]{32}$/)
+  assert.notEqual(renewed, store)
+  const held = await placeOf(restored.address, identity).read('a')
+  assert.deepEqual(held?.body, bytes(1))
+
+  assert.throws(restore, /EEXIST/)
+})

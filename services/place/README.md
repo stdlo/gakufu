@@ -86,8 +86,26 @@ The tables are in `migrations`. A key is a row of `owners`, and its scores are r
 
 - Who uses it, and how much: `SELECT owner, COUNT(*), SUM(LENGTH(body)) FROM library GROUP BY owner`.
 - To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted.
-- A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. So a database made again needs nothing done. One put back from a backup is given a new id, since it is no longer what the devices synced with: `UPDATE store SET id = lower(hex(randomblob(16)))`.
+- A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. So a database made again needs nothing done.
 - On Cloudflare a statement is run with `pnpm exec wrangler d1 execute gakufu-place --remote --command "<statement>"`. At home it is run on the SQLite file, which is also all there is to back up.
+
+## Putting a backup back
+
+A device takes a store with the id it remembers for the one it synced with, and passes over every score that stands at the revision it remembers. A backup is an earlier state under that same id, so it is put back only by the step below, which gives the store a new id: without one, an edit made since on one device could replace another device's with no second copy.
+
+At home, with the place stopped and its old file moved away, from `services/place`:
+
+```sh
+PLACE_DB=place.sqlite pnpm restore backup.sqlite
+```
+
+On Cloudflare, to the state D1 had at a time, as one line:
+
+```sh
+pnpm exec wrangler d1 time-travel restore gakufu-place --timestamp=<time> && pnpm exec wrangler d1 execute gakufu-place --remote --command "UPDATE store SET id = lower(hex(randomblob(16)))"
+```
+
+The same holds for a database whose rows were deleted by hand: the second half of that line, or the same statement on the SQLite file, tells the devices. After either, each device sends every score again, a score that differs from the backup's becomes a second copy, and a score deleted since the backup is in the library again.
 
 Nobody can give a person their scores back without their passkey or their 24 words: the place has no key to them.
 

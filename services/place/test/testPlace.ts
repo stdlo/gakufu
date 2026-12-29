@@ -12,9 +12,13 @@ import { readSettings, type Environment } from '../src/settings.ts'
 
 export type TestPlace = { address: string; stop: () => Promise<void> }
 
-// The Node program, with its scores in memory.
-export async function startOnNode(env: Environment = {}): Promise<TestPlace> {
-  const place = await startPlace(readSettings(env), ':memory:', 0)
+// The Node program, with its scores in memory, or in the SQLite file at
+// `file`.
+export async function startOnNode(
+  env: Environment = {},
+  file = ':memory:',
+): Promise<TestPlace> {
+  const place = await startPlace(readSettings(env), file, 0)
   return { address: `http://localhost:${place.port}`, stop: place.stop }
 }
 
