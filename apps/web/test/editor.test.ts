@@ -2578,7 +2578,6 @@ const FINGER_KEYS = {
 }
 function markingKeys(mode: ModeName, instrument: Instrument): string[] {
   const hairpins = ['<', '>']
-  const octaveLines = ['8', '9']
   const pedal = instrument === 'piano' ? ['Shift+P'] : []
   if (mode === 'view') return ['Shift+T']
   if (mode === 'lyrics' || mode === 'chords') return []
@@ -2587,9 +2586,9 @@ function markingKeys(mode: ModeName, instrument: Instrument): string[] {
     return [...EVERYWHERE_MARKED, ...FINGER_KEYS[instrument]]
   }
   if (mode === 'measures') {
-    return [...EVERYWHERE_MARKED, ...hairpins, ...octaveLines, ...pedal, 'R']
+    return [...EVERYWHERE_MARKED, ...hairpins, ...pedal, 'R']
   }
-  return [...EVERYWHERE_MARKED, ...hairpins, ...octaveLines, ...pedal]
+  return [...EVERYWHERE_MARKED, ...hairpins, ...pedal]
 }
 
 test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
@@ -3167,7 +3166,7 @@ test('no key puts an octave line: 8 and 9 are plain digits beside the lengths, a
 })
 
 test('a click under an 8va writes the note an octave over the place clicked, where it is then drawn', () => {
-  const lined = keyed(twoHands(), 'm', '8', 'Escape', 'n')
+  const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape', 'n')
   const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
   // The bottom line of a treble staff is E4, 8 half spaces under its top.
   const clicked = placeNote(lined, start, 8)
@@ -3180,11 +3179,11 @@ test('a click under an 8va writes the note an octave over the place clicked, whe
   ])
 })
 
-test('on one note under a line its key takes the whole line off, and on some of its notes takes those out from under it', () => {
-  const lined = keyed(twoHands(), 'm', '8', 'Escape')
+test('on one note under a line its own word takes the whole line off, and on some of its notes takes those out from under it', () => {
+  const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   const one = select(lined, eventOf(0, 2))
-  assert.deepEqual(octaveLinesOf(keyed(one, '8')), [[], []])
-  assert.deepEqual(octaveLinesOf(keyed(one, 'Shift+l', '8')), [
+  assert.deepEqual(octaveLinesOf(typedLine(one, '8va')), [[], []])
+  assert.deepEqual(octaveLinesOf(typedLine(keyed(one, 'Shift+l'), '8va')), [
     ['8va 0:0-0:2'],
     [],
   ])
@@ -3297,8 +3296,8 @@ test('“Fewer ledger lines here” puts the staff of the selected note under th
   assert.equal(
     again.notice,
     'No run of notes on this staff is written more than three ledger lines ' +
-      'from its staff. To put a line anyway, select the notes and press 8 ' +
-      'or 9.',
+      'from its staff. To put a line anyway, select the notes and type ' +
+      '“:8va” or “:8vb”.',
   )
 })
 

@@ -129,14 +129,12 @@ export const MARK_COMMANDS: Command[] = [
   {
     in: OVER_SELECTION,
     title: '8va, an octave line over the staff: on or off',
-    key: '8',
     said: '8va',
     edit: (editor) => octaveLine(editor, '8va'),
   },
   {
     in: OVER_SELECTION,
     title: '8vb, an octave line under the staff: on or off',
-    key: '9',
     said: '8vb',
     edit: (editor) => octaveLine(editor, '8vb'),
   },
