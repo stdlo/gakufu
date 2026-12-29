@@ -5580,7 +5580,10 @@ test('“This score” is there while viewing, and what changes the score there 
   )
   await menu.getByRole('textbox', { name: 'Title' }).fill('Ode')
   await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
+  // Enter closes the menu, so why nothing changed is read in the status line.
+  await menu.waitFor({ state: 'hidden' })
   await page
+    .locator('.status')
     .getByText('Viewing only: press Edit, or E, to change it.')
     .waitFor()
   await page.locator('.status .offer').getByRole('button').click()
