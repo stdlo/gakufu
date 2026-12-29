@@ -131,6 +131,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.

@@ -124,10 +124,17 @@ async function withItsFolder(request, kept) {
   return (await kept.match(request)) ?? fetch(request)
 }
 
+// How often, in milliseconds, a file that is arriving looks whether whoever
+// asked for it is still there.
+const ASKER_LOOKED_FOR_EVERY = 500
+
 // Fetches one file and answers with it as it arrives, keeping it too. In a
 // browser that won't keep it, it is fetched each time. The keeping would go on
 // reading a file that the page has stopped asking for, so the fetch is ended
-// with the answer, and what had come is not kept.
+// with the answer, and what had come is not kept. Firefox does not tell a
+// service worker that its answer is no longer read, so whoever asked is
+// looked for while the file arrives, and the fetch is ended once they are
+// gone: a reading that is cancelled ends the worker that asked.
 async function onItsOwn(event, kept) {
   const fetching = new AbortController()
   const response = await fetch(event.request, { signal: fetching.signal })
@@ -139,6 +146,15 @@ async function onItsOwn(event, kept) {
       .catch(() => undefined),
   )
   const reader = toAnswer.getReader()
+  // A file opened as a page of its own was asked for by nobody that can be
+  // looked for.
+  if (event.clientId) {
+    const looking = setInterval(async () => {
+      if (!(await self.clients.get(event.clientId))) fetching.abort()
+    }, ASKER_LOOKED_FOR_EVERY)
+    const stopLooking = () => clearInterval(looking)
+    reader.closed.then(stopLooking, stopLooking)
+  }
   const answer = new ReadableStream({
     async pull(controller) {
       const { done, value } = await reader.read()
