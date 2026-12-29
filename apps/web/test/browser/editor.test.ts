@@ -1464,9 +1464,11 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   const stavesWithout = await page.locator('.systems svg').first().innerHTML()
   // The first system is drawn again without its tablature staff.
   assert.ok(stavesWithout.length < stavesWithTab.length * 0.8)
-  // Its key brings the tablature back.
+  // Its word on the typed line brings the tablature back.
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Shift+T')
+  for (const key of ['e', ':']) await page.keyboard.press(key)
+  await page.keyboard.type('tab')
+  await page.keyboard.press('Enter')
   await page.waitForTimeout(200)
   const stavesAgain = await page.locator('.systems svg').first().innerHTML()
   assert.equal(stavesAgain.length, stavesWithTab.length)

@@ -118,6 +118,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - An instrument has a capital as a choice or a heading, and none in a sentence.
 - An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings has its size beside its name wherever it can be chosen, since choosing it fetches them.
 - A distance is a semitone, a tone, or an octave where it has a name.
+- Shift with a letter always changes the music. A plain letter moves, switches a mode, or is one of `S` for a slur, `T` for a tie, and `U` for undo, and a mode's own letters do that mode's work. What only shows something, as tablature under a staff, has no Shift letter.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
 - Options for the app's own settings, and “This score” for the open score's menu. Never settings or preferences.
 - Build, for which version is running, in Options, where it is looked up. The round label says Pressing for the same thing, as a record's label does, and nothing else does. A press on either opens “What changed”.

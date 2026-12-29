@@ -564,7 +564,6 @@ test('each letter key runs what it stands for', () => {
       titleFor('u'),
       titleFor('w'),
       titleFor('q'),
-      titleFor('t', true),
       titleFor('?', true),
     ],
     [
@@ -581,7 +580,6 @@ test('each letter key runs what it stands for', () => {
       'Undo',
       'Lyrics mode, for the words under the notes',
       'Chords mode, for a chord symbol over the note',
-      'Guitar tablature under the staff: show or hide',
       'Every key of this mode',
     ],
   )
@@ -2730,7 +2728,7 @@ const CHANGING_KEYS: Partial<Record<ModeName, string[]>> = {
 // The keys that change anything else a score holds, whatever field it is in,
 // where the notes stay as they are.
 const EVERYWHERE_MARKED = [
-  ...['S', 'Shift+N', 'Shift+O', 'Shift+S', 'Shift+T', 'Shift+V', 'Shift+Y'],
+  ...['S', 'Shift+N', 'Shift+O', 'Shift+S', 'Shift+V', 'Shift+Y'],
 ]
 const FINGER_KEYS = {
   piano: ['1', '2', '3', '4', '5'],
@@ -2740,8 +2738,7 @@ const FINGER_KEYS = {
 function markingKeys(mode: ModeName, instrument: Instrument): string[] {
   const hairpins = ['<', '>']
   const pedal = instrument === 'piano' ? ['Shift+P'] : []
-  if (mode === 'view') return ['Shift+T']
-  if (mode === 'lyrics' || mode === 'chords') return []
+  if (mode === 'view' || mode === 'lyrics' || mode === 'chords') return []
   if (mode === 'notes') return EVERYWHERE_MARKED
   if (mode === 'fingers') {
     return [...EVERYWHERE_MARKED, ...FINGER_KEYS[instrument]]
@@ -2940,6 +2937,14 @@ function typedLine(editor: Editor, text: string): Editor {
   assert.ok(run?.command.edit, text)
   return run.command.edit(editor, run.answer)
 }
+
+test('tablature is shown and hidden by “tab” typed, and Shift+T is no key', () => {
+  const shown = (editor: Editor) => partAt(editor.score, 0).showTab === true
+  const start = guitar()
+  assert.equal(shown(typedLine(start, 'tab')), !shown(start))
+  assert.equal(shown(typedLine(typedLine(start, 'tab'), 'tab')), shown(start))
+  assert.equal(commandFor(press('t', { shift: true }), at('normal')), undefined)
+})
 
 test('a typed line runs the command its words name, and says which before Enter', () => {
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
@@ -3168,7 +3173,7 @@ test('a jump that cannot be followed is said once, where it is made', () => {
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”. “tab” shows or hides a guitar’s tablature.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3177,7 +3182,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”. “barre” is none of these.',
+    says: 'The line takes finger, key, time, clef, tempo, title, and composer, each with what it is to be, or a mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, or a jump such as “dc al fine”. “tab” shows or hides a guitar’s tablature. “barre” is none of these.',
   })
 })
 

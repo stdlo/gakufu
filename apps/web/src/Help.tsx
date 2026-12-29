@@ -252,6 +252,14 @@ export function Help(props: { run?: Run }) {
                 there.
               </span>
             </li>
+            <li>
+              <span>
+                Shift with a letter always changes the music. A plain letter
+                moves, switches a mode, or is one of S for a slur, T for a tie,
+                and U for undo, and in its mode does the mode’s own work, as A
+                to G write notes in Notes.
+              </span>
+            </li>
           </ul>
           {run && (
             <CommandTool

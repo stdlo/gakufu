@@ -28,7 +28,7 @@ function kindOf(typed: string): string {
 
 const KINDS = [...new Set(TYPED.map(({ typed }) => kindOf(typed)))]
 
-// The marks that are typed whole, as they are said.
+// What is typed whole, as it is said: the marks, and “tab”.
 const SAID = COMMANDS.filter(
   (command): command is Command & { said: string } =>
     command.said !== undefined,
@@ -37,7 +37,7 @@ const SAID = COMMANDS.filter(
 const TAKES =
   `The line takes ${listed('and', KINDS)}, each with what it is to be, or a ` +
   'mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line such as “8va”, ' +
-  'or a jump such as “dc al fine”.'
+  'or a jump such as “dc al fine”. “tab” shows or hides a guitar’s tablature.'
 
 // What follows a kind's word in each typed name of that kind: 'G', '3/4'.
 function valuesOf(kind: string): string[] {

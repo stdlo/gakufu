@@ -123,7 +123,7 @@ export const SCORE_COMMANDS: Command[] = [
     id: 'tablature',
     in: 'any',
     title: 'Guitar tablature under the staff: show or hide',
-    key: 'Shift+T',
+    said: 'tab',
     edit: toggleRow('showTab'),
   },
   {
