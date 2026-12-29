@@ -12,7 +12,8 @@ import {
   timeAt,
   type Anchor,
 } from './schedule.ts'
-import { startVoice, type Voice } from './voices.ts'
+import type { Voice } from './voice.ts'
+import { startVoice } from './voices.ts'
 
 // Notes go to the audio clock this many seconds ahead, so a busy main
 // thread doesn't hold them up. A background tab's timers fire only once a
