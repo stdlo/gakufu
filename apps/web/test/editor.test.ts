@@ -3459,6 +3459,20 @@ test('a pasted passage has the octave lines it was copied with, cut to what was 
   ])
 })
 
+test('a note tied on in Notes from the last one under an 8va is under it too', () => {
+  const two = toNormal(type(toggleNotes(piano()), 'C', 'D'))
+  const lined = typedLine(select(two, eventOf(0, 1)), '8va')
+  assert.deepEqual(octaveLinesOf(lined), [['8va 0:1-0:2'], []])
+  const after = { part: 0, staff: 0, measure: 0, voice: 0, tick: 13440 }
+  const tied = tie({ ...toggleNotes(lined), cursor: after })
+  assert.deepEqual(written(tied.score, 0).slice(0, 3), [
+    'C5:quarter',
+    'D5:quarter~',
+    'D5:quarter',
+  ])
+  assert.deepEqual(octaveLinesOf(tied), [['8va 0:1-0:3'], []])
+})
+
 test('on one note under a line its own word takes the whole line off, and on some of its notes takes those out from under it', () => {
   const lined = keyed(typedLine(keyed(twoHands(), 'm'), '8va'), 'Escape')
   const one = select(lined, eventOf(0, 2))

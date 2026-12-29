@@ -19,6 +19,7 @@ import {
   pitchFromMidi,
   removeTies,
   setNotes,
+  settleOctaveLines,
   staffMeasureAt,
   tiedChain,
   toggleTie,
@@ -448,5 +449,8 @@ function tieOn(editor: Editor, ref: EventRef): Editor {
     { duration: editor.duration, notes },
   )
   if (written.score === editor.score) return written
-  return { ...written, score: toggleTie(written.score, head) }
+  // The tie is part of the edit just remembered, and an octave line over
+  // the first note goes on over the second.
+  const { score } = settleOctaveLines(toggleTie(written.score, head))
+  return { ...written, score }
 }
