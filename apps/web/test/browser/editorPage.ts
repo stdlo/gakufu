@@ -89,6 +89,13 @@ export async function openFrom(page: Page, name: string): Promise<void> {
     .waitFor()
 }
 
+// Sets how fast the open score is played, in “This score”.
+export async function playAt(page: Page, speed: string): Promise<void> {
+  await openFrom(page, 'This score')
+  await page.getByRole('slider', { name: 'Speed' }).fill(speed)
+  await page.keyboard.press('Escape')
+}
+
 // What unfolds the script in Import PDF.
 export const ANOTHER_WAY = 'A script, for lyrics too'
 

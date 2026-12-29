@@ -127,14 +127,6 @@
   white-space: nowrap;
 }
 
-.bar.top > .speed[data-short] > span {
-  display: none;
-}
-
-.bar.top > .speed[data-short] input {
-  width: 64px;
-}
-
 .score-name :is(h1, span) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -581,36 +573,8 @@
   flex: none;
 }
 
-/* The playback speed, named so its percentage isn't taken for a zoom. */
-.speed {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  color: var(--soft);
-}
-
-.speed input {
-  width: 96px;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  accent-color: var(--accent);
-}
-
-.speed output {
-  min-width: 3.2em;
-  color: var(--ink);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
 /* What is on, for a narrow phone's switch to say: narrow.css shows it. */
 .bar .now {
-  display: none;
-}
-
-/* A phone's button for it, which narrow.css shows in its place. */
-.speed-opener {
   display: none;
 }
 

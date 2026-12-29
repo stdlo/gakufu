@@ -3,8 +3,7 @@
    upright, which is as a phone's. It comes after phone.css. */
 
 /* The bar is one row, the same while viewing and editing, so its buttons
-   stay put and share the room there is. The speed is a button that opens the
-   slider. The title is on the page just below. */
+   stay put and share the room there is. The title is on the page just below. */
 @media screen and (max-width: 660px) {
   .bar.top {
     justify-content: space-between;
@@ -15,25 +14,6 @@
   .bar.top .score-name {
     position: absolute;
     clip-path: inset(50%);
-  }
-
-  .bar.top > .speed {
-    display: none;
-  }
-
-  .bar.top > .speed-opener {
-    display: inline-flex;
-    flex-basis: var(--control);
-    padding: 0;
-  }
-
-  /* The heading over it says what it is, and how much. */
-  #speed .speed :is(span, output) {
-    display: none;
-  }
-
-  #speed .speed input {
-    flex: 1;
   }
 }
 
@@ -351,12 +331,6 @@
 
   .bar.top :is(.tool, .segmented > button) {
     min-width: 44px;
-  }
-
-  /* The speed's figures grow with the letters no further than its share of
-     the bar has room for. */
-  .bar.top > .speed-opener {
-    font-size: min(1em, 4.4vw);
   }
 }
 

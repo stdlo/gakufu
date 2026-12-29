@@ -26,17 +26,19 @@ import { fewerLedgers, octaveLine } from './octaveLineChanges.ts'
 // selected, which Normal and Measures have.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
-// Sets the tempo words of the first selected measure, or with none removes
-// them.
-export function setTempoWords(editor: Editor, answer: string): Editor {
-  const { first } = selectedSpan(editor)
-  const meta = measureMetaAt(editor.score, first)
+// Sets the tempo words of a measure, or with none removes them.
+export function setTempoWords(
+  editor: Editor,
+  answer: string,
+  measure: number,
+): Editor {
+  const meta = measureMetaAt(editor.score, measure)
   const words = answer.trim().replaceAll(/\s+/g, ' ')
   if (words === '') {
     return meta.tempoWords === undefined
       ? refuse(editor, 'This measure has no tempo words.')
       : apply(editor, (score) =>
-          setMeasureMeta(score, first, { tempoWords: undefined }),
+          setMeasureMeta(score, measure, { tempoWords: undefined }),
         )
   }
   if (!areTempoWords(words)) {
@@ -46,7 +48,7 @@ export function setTempoWords(editor: Editor, answer: string): Editor {
     )
   }
   const written = apply(editor, (score) =>
-    setMeasureMeta(score, first, { tempoWords: words }),
+    setMeasureMeta(score, measure, { tempoWords: words }),
   )
   const givesNoSpeed =
     meta.tempo === undefined && readTempoWords(words) === undefined
@@ -64,7 +66,7 @@ function toggleTempoWords(words: string) {
   return (editor: Editor): Editor => {
     const { first } = selectedSpan(editor)
     const has = measureMetaAt(editor.score, first).tempoWords === words
-    return setTempoWords(editor, has ? '' : words)
+    return setTempoWords(editor, has ? '' : words, first)
   }
 }
 
@@ -194,7 +196,8 @@ export const MARK_COMMANDS: Command[] = [
       measureMetaAt(editor.score, selectedSpan(editor).first).tempoWords ?? '',
     words: 'speed slower faster',
     unanswered: 'Remove the tempo words here',
-    edit: setTempoWords,
+    edit: (editor, answer) =>
+      setTempoWords(editor, answer, selectedSpan(editor).first),
   },
   ...['rit.', 'accel.', 'a tempo'].map((words): Command => ({
     kind: 'signature',

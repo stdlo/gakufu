@@ -56,7 +56,7 @@ export function MenuOpener(props: {
 // A command that asks, as a field that has the answer in force and a button
 // that sets another. Where an empty answer takes something away, that has a
 // button of its own.
-function Asked(props: { command: Command; onRun: Run }) {
+export function Asked(props: { command: Command; onRun: Run }) {
   const { command, onRun } = props
   const { answered, ask, title, unanswered } = command
   const inForce = useEditor((editor) => answered?.(editor) ?? '')

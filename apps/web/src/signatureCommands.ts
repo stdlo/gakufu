@@ -97,12 +97,11 @@ function setClefHere(editor: Editor, clef: Clef): Editor {
     : apply(editor, () => changed)
 }
 
-// Sets how many beats a minute are played from the selection on, counted in
-// the beat of the measure, or the words that say how fast. With neither it
-// removes the tempo there, its number and its words.
-function setTempo(editor: Editor, answer: string): Editor {
-  const { first } = selectedSpan(editor)
-  const meta = measureMetaAt(editor.score, first)
+// Sets how many beats a minute are played from a measure on, counted in the
+// measure's beat, or the words that say how fast. With neither it removes the
+// tempo there, its number and its words.
+function setTempo(editor: Editor, answer: string, measure: number): Editor {
+  const meta = measureMetaAt(editor.score, measure)
   const typed = answer.trim()
   if (typed === '') {
     return meta.tempo === undefined && meta.tempoWords === undefined
@@ -115,7 +114,7 @@ function setTempo(editor: Editor, answer: string): Editor {
         )
   }
   // What starts with a letter is the words of a tempo.
-  if (/^\p{L}/u.test(typed)) return setTempoWords(editor, typed)
+  if (/^\p{L}/u.test(typed)) return setTempoWords(editor, typed, measure)
   const quarters = quartersIn(tempoBeatOf(meta))
   const tempo = /^\d+(\.\d+)?$/.test(typed) ? Number(typed) * quarters : NaN
   if (!(tempo >= SLOWEST_TEMPO && tempo <= FASTEST_TEMPO)) {
@@ -126,12 +125,12 @@ function setTempo(editor: Editor, answer: string): Editor {
       `A tempo is a number of beats a minute, from ${least} to ${most}.`,
     )
   }
-  return apply(editor, (score) => setMeasureMeta(score, first, { tempo }))
+  return apply(editor, (score) => setMeasureMeta(score, measure, { tempo }))
 }
 
-// The tempo set in the first selected measure, in its beat or in words.
-function tempoAt(editor: Editor): string {
-  const meta = measureMetaAt(editor.score, selectedSpan(editor).first)
+// The tempo set in a measure, in its beat or in words.
+function tempoAt({ score }: Editor, measure: number): string {
+  const meta = measureMetaAt(score, measure)
   if (meta.tempo === undefined) return meta.tempoWords ?? ''
   return String(Number((meta.tempo / quartersIn(tempoBeatOf(meta))).toFixed(2)))
 }
@@ -183,9 +182,21 @@ export const SIGNATURE_COMMANDS: Command[] = [
     title: 'Tempo here',
     typed: 'tempo',
     ask: 'Tempo: beats a minute, or a word. Empty removes it.',
-    answered: tempoAt,
+    answered: (editor) => tempoAt(editor, selectedSpan(editor).first),
     words: 'speed slower faster bpm metronome',
     unanswered: 'Remove the tempo here',
-    edit: setTempo,
+    edit: (editor, answer) =>
+      setTempo(editor, answer, selectedSpan(editor).first),
+  },
+  {
+    kind: 'signature',
+    button: 'score',
+    id: 'startingTempo',
+    name: 'Tempo',
+    title: 'Tempo at the start',
+    ask: 'Beats a minute, or a word such as Allegro.',
+    answered: (editor) => tempoAt(editor, 0),
+    words: 'speed slower faster bpm metronome',
+    edit: (editor, answer) => setTempo(editor, answer, 0),
   },
 ]

@@ -13,6 +13,7 @@ import {
   UNCHANGING_ACTIONS,
   type ScoreAction,
 } from './scoreActions.ts'
+import { setSpeed, useSpeed } from './playback.ts'
 import { prepareToShare } from './sharing.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
@@ -43,6 +44,7 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf === 'Instrument' ||
     oneOf === 'Sound of this part' ||
     id === 'importSound' ||
+    id === 'startingTempo' ||
     ROWS.some((row) => row.id === id) ||
     UNCHANGING_ACTIONS.some(({ command }) => command === id)
   )
@@ -56,6 +58,29 @@ const GROUPS: [string | undefined, Command[]][] = [
   [undefined, OTHERS.filter(({ oneOf }) => oneOf)],
   ['To check', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
 ]
+
+// How fast the score is played, against its own tempo.
+function Speed() {
+  const speed = useSpeed()
+  const percent = `${Math.round(speed * 100)}%`
+  return (
+    <label className="field speed">
+      <span>
+        Speed <span className="value">{percent}</span>
+      </span>
+      <input
+        type="range"
+        aria-label="Speed"
+        min="0.4"
+        max="1.5"
+        step="0.05"
+        value={speed}
+        aria-valuetext={percent}
+        onChange={(event) => setSpeed(Number(event.target.value))}
+      />
+    </label>
+  )
+}
 
 // Everything about the open score and nothing about the app: which score
 // it is, sharing, saving, and exporting it, its title and composer, what is
@@ -128,6 +153,12 @@ export function ThisScore(props: {
         <legend>Share, save, or export</legend>
         {tools(UNCHANGING_ACTIONS)}
       </fieldset>
+      <div className="fields">
+        <Speed />
+        {!props.isLinked && (
+          <Asked command={commandById('startingTempo')} onRun={run} />
+        )}
+      </div>
       {!props.isLinked && (
         <fieldset>
           <legend>Instrument</legend>

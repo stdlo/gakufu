@@ -179,11 +179,27 @@ export function closePlayback(): void {
   asked = undefined
   auditions.stop()
   for (const key of keyPlayers.values()) key.stop()
-  player.setTempoScale(1)
+  setSpeed(1)
 }
 
+// How fast the open score is played, against its own tempo.
+let speed = 1
+const speedListeners = new Set<() => void>()
+
 export function setSpeed(scale: number): void {
+  speed = scale
   player.setTempoScale(scale)
+  for (const listener of speedListeners) listener()
+}
+
+export function useSpeed(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      speedListeners.add(listener)
+      return () => speedListeners.delete(listener)
+    },
+    () => speed,
+  )
 }
 
 // Where the sound is now, as a place in the score's top staff.

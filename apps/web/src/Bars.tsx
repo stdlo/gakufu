@@ -1,7 +1,6 @@
 import { eventAt, type DurationBase } from '@gakufu/core'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Icon } from './icons.tsx'
-import { setSpeed } from './playback.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
@@ -41,11 +40,9 @@ const PEDAL = '\uE650'
 const OTTAVA = '\uE511'
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, the slider by its percentage, and Help and the command list by
-// signs that every app has. What is done to the score keeps its words longest.
+// its number, and Help and the command list by signs that every app has. What is done to the score keeps its words longest.
 const WORDED = [
   '.to-check',
-  '.speed',
   '.help-opener',
   '.commands',
   '.piano-opener',
@@ -79,8 +76,6 @@ export function TopBar(props: {
   // Whether the command list is open.
   listing: boolean
 }) {
-  // The speed the slider shows. Each score opens at its own tempo.
-  const [speed, setSpeedShown] = useState(1)
   const { run } = props
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
@@ -88,160 +83,104 @@ export function TopBar(props: {
   const left = useEditor((editor) => toCheck(editor.score).length)
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, leastNeededWords)
-  const speedName = `Speed, ${percent(speed)}`
-  const changeSpeed = (chosen: number) => {
-    setSpeedShown(chosen)
-    setSpeed(chosen)
-  }
   return (
-    <>
-      <header className="bar top" ref={bar}>
-        <a
-          className="tool"
-          href={props.back?.to ?? '#/'}
-          aria-label={props.back ? 'Back to the list' : 'Back to the library'}
-          title={props.back?.name ?? 'Library'}
-        >
-          <Icon name="back" />
-        </a>
-        <div className="score-name">
-          <h1 title={title}>{title}</h1>
-          {composer && <span>{composer}</span>}
-        </div>
-        <div className="segmented" role="group" aria-label="Viewing or editing">
-          <button
-            aria-pressed={viewing}
-            title={hint(commandById('view'))}
-            onPointerDown={keepFocus}
-            onClick={() => run(commandById('view'))}
-          >
-            <Icon name="eye" />
-            <span>
-              View<span className="now">, now editing</span>
-            </span>
-          </button>
-          <button
-            aria-pressed={!viewing}
-            title={hint(commandById('edit'))}
-            onPointerDown={keepFocus}
-            onClick={() => viewing && run(commandById('edit'))}
-          >
-            <Icon name="pencil" />
-            <span>
-              Edit<span className="now">, now viewing</span>
-            </span>
-          </button>
-        </div>
-        {viewing && (
-          <div className="read">
-            <Tool id="read" run={run} icon="stand" text="Read" />
-          </div>
-        )}
-        <Tool
-          id="play"
-          run={run}
-          icon={props.playing ? 'pause' : 'play'}
-          label={props.playing ? 'Pause' : 'Play'}
-        />
-        <SpeedSlider
-          speed={speed}
-          onSpeed={changeSpeed}
-          // The keyboard goes back to the score once a speed is picked.
-          onPicked={(slider) => slider.blur()}
-        />
-        <Opener
-          popover="speed"
-          className="tool speed-opener"
-          label={speedName}
-          title="Speed"
+    <header className="bar top" ref={bar}>
+      <a
+        className="tool"
+        href={props.back?.to ?? '#/'}
+        aria-label={props.back ? 'Back to the list' : 'Back to the library'}
+        title={props.back?.name ?? 'Library'}
+      >
+        <Icon name="back" />
+      </a>
+      <div className="score-name">
+        <h1 title={title}>{title}</h1>
+        {composer && <span>{composer}</span>}
+      </div>
+      <div className="segmented" role="group" aria-label="Viewing or editing">
+        <button
+          aria-pressed={viewing}
+          title={hint(commandById('view'))}
           onPointerDown={keepFocus}
+          onClick={() => run(commandById('view'))}
         >
-          {percent(speed)}
-        </Opener>
-        <div className="fingering">
-          <Tool
-            id="panel"
-            run={run}
-            icon="panel"
-            text="Fingering"
-            pressed={props.sidePanel}
-          />
-        </div>
-        <Opener
-          popover="this-score"
-          className="tool this-score"
-          title="This score"
+          <Icon name="eye" />
+          <span>
+            View<span className="now">, now editing</span>
+          </span>
+        </button>
+        <button
+          aria-pressed={!viewing}
+          title={hint(commandById('edit'))}
           onPointerDown={keepFocus}
+          onClick={() => viewing && run(commandById('edit'))}
         >
-          <Icon name="sheet" />
-          <span>This score</span>
-        </Opener>
-        <Opener
-          popover="options"
-          className="tool app-options"
-          title={hint(commandById('options'))}
-          onPointerDown={keepFocus}
-        >
-          <Icon name="sliders" />
-          <span>Options</span>
-        </Opener>
-        <div className="commands">
-          <Tool
-            id="palette"
-            run={run}
-            icon="search"
-            text="Commands"
-            opened={props.listing}
-          />
+          <Icon name="pencil" />
+          <span>
+            Edit<span className="now">, now viewing</span>
+          </span>
+        </button>
+      </div>
+      {viewing && (
+        <div className="read">
+          <Tool id="read" run={run} icon="stand" text="Read" />
         </div>
-        <div className="piano-opener">
-          <Tool
-            id="piano"
-            run={run}
-            icon="piano"
-            text="Piano"
-            label="Piano keys"
-            pressed={props.piano}
-          />
-        </div>
-        <HelpOpener />
-        <ToCheckCount run={run} count={left} pressed={props.checks} />
-      </header>
-      <Popover id="speed" title={speedName}>
-        <SpeedSlider speed={speed} onSpeed={changeSpeed} />
-      </Popover>
-    </>
-  )
-}
-
-function percent(speed: number): string {
-  return `${Math.round(speed * 100)}%`
-}
-
-// The playback's speed, which stands in the bar where that has room, and on
-// a phone in what a button there opens.
-function SpeedSlider(props: {
-  speed: number
-  onSpeed: (speed: number) => void
-  onPicked?: (slider: HTMLInputElement) => void
-}) {
-  const { speed, onSpeed, onPicked } = props
-  return (
-    <label className="speed">
-      <span>Speed</span>
-      <input
-        type="range"
-        aria-label="Playback speed"
-        min="0.4"
-        max="1.5"
-        step="0.05"
-        value={speed}
-        aria-valuetext={percent(speed)}
-        onChange={(event) => onSpeed(Number(event.target.value))}
-        onPointerUp={(event) => onPicked?.(event.currentTarget)}
+      )}
+      <Tool
+        id="play"
+        run={run}
+        icon={props.playing ? 'pause' : 'play'}
+        label={props.playing ? 'Pause' : 'Play'}
       />
-      <output aria-live="off">{percent(speed)}</output>
-    </label>
+      <div className="fingering">
+        <Tool
+          id="panel"
+          run={run}
+          icon="panel"
+          text="Fingering"
+          pressed={props.sidePanel}
+        />
+      </div>
+      <Opener
+        popover="this-score"
+        className="tool this-score"
+        title="This score"
+        onPointerDown={keepFocus}
+      >
+        <Icon name="sheet" />
+        <span>This score</span>
+      </Opener>
+      <Opener
+        popover="options"
+        className="tool app-options"
+        title={hint(commandById('options'))}
+        onPointerDown={keepFocus}
+      >
+        <Icon name="sliders" />
+        <span>Options</span>
+      </Opener>
+      <div className="commands">
+        <Tool
+          id="palette"
+          run={run}
+          icon="search"
+          text="Commands"
+          opened={props.listing}
+        />
+      </div>
+      <div className="piano-opener">
+        <Tool
+          id="piano"
+          run={run}
+          icon="piano"
+          text="Piano"
+          label="Piano keys"
+          pressed={props.piano}
+        />
+      </div>
+      <HelpOpener />
+      <ToCheckCount run={run} count={left} pressed={props.checks} />
+    </header>
   )
 }
 

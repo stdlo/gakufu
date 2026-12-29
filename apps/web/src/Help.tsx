@@ -68,6 +68,7 @@ const FIRST: [string, string[]][] = [
   ],
   ['Write a passage an octave away, under an 8va line', ['octave-line-8va']],
   ['Hear it', ['play']],
+  ['Set how fast it plays, and the tempo it opens at', ['startingTempo']],
   ['Choose the sound a part is played in', idsOf('sound-')],
   ['Send the score to someone', ['shareLink']],
 ]

@@ -38,6 +38,7 @@ import {
   openLink,
   openSample,
   openVersesAsText,
+  playAt,
   versesBox,
 } from './editorPage.ts'
 
@@ -187,7 +188,7 @@ test('the last measure is deleted while it sounds, and the fingering panel goes 
   await page.keyboard.press('e')
   await page.keyboard.press('$')
   // Slowed down, the measure is still heard when it is gone.
-  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.4')
+  await playAt(page, '0.4')
   await page.keyboard.press('Space')
   const playing = page.getByText(/^Playing/)
   await playing.waitFor()
@@ -1208,7 +1209,7 @@ test('the status line shows the first key hints of the mode whole, as many as th
 // The words that are seen on the top bar, from left to right.
 function topWords(page: Page): Promise<string[]> {
   return page
-    .locator('.bar.top :is(.icon + span, .speed > span, .to-check > span)')
+    .locator('.bar.top :is(.icon + span, .to-check > span)')
     .evaluateAll((words) =>
       words
         .filter((word) => word.getBoundingClientRect().width > 1)
@@ -1218,7 +1219,7 @@ function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
-  ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
+  ...['to ', 'Help', 'Commands', 'Piano', 'Options'],
   ...['Fingering', 'This score', 'Read', 'View', 'Edit'],
 ]
 

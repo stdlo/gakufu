@@ -10,6 +10,7 @@ import {
   audioSession,
   firstVoice,
   openApp,
+  openFrom,
   openSample,
   settled,
 } from './editorPage.ts'
@@ -410,18 +411,28 @@ test('a browser with an audio session is told the sound is for listening to once
   assert.deepEqual([...errors, ...untouched.errors], [])
 })
 
-test('the speed slider says how fast the score will play', async () => {
+test('“This score” has the speed the score plays at and the tempo it opens at', async () => {
   const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
-  const speed = page.getByRole('slider', { name: 'Playback speed' })
+  await page.keyboard.press('e')
+  await openFrom(page, 'This score')
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  const speed = panel.getByRole('slider', { name: 'Speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
-  await page.locator('.bar.top output').getByText('60%').waitFor()
+  await panel.getByText('Speed 60%').waitFor()
   assert.equal(await speed.getAttribute('aria-valuetext'), '60%')
-  // With the slider still holding the keyboard, the score's keys work.
-  await speed.focus()
-  await page.keyboard.press('e')
-  await page.locator('.status .mode').getByText('Normal').waitFor()
+  // The tempo is the first measure's, whatever is selected.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('$')
+  await openFrom(page, 'This score')
+  assert.equal(await speed.inputValue(), '0.6')
+  await panel.getByRole('textbox', { name: 'Tempo' }).fill('72')
+  await page.keyboard.press('Enter')
+  const { measures } = await savedScore(page, 'Ode to Joy')
+  assert.equal(measures[0]?.tempo, 72)
+  assert.equal(measures.at(-1)?.tempo, undefined)
   assert.deepEqual(errors, [])
 })
 

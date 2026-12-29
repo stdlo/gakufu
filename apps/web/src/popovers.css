@@ -97,6 +97,20 @@
   gap: var(--space-4);
 }
 
+/* How fast the score is played: how much, beside the field's name. */
+.speed input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.speed .value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The form a popover holds, or the part of one a choice shows. */
 .form:not([hidden]) {
   display: grid;

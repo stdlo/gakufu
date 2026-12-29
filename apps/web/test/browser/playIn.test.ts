@@ -19,6 +19,7 @@ import {
   openFrom,
   openPlayIn,
   openSample,
+  playAt,
   settled,
   staffMeasures,
   startFromMicrophone,
@@ -473,7 +474,7 @@ test('a take leaves the playback at the speed its slider shows', async () => {
   await page.keyboard.press('n')
   for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
-  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.5')
+  await playAt(page, '0.5')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()

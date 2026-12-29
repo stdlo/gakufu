@@ -75,15 +75,13 @@
   }
 
   /* The words on a button are small print. A menu's commands are read as a
-     list, a line of what is to check as a sentence, and the speed as a
-     number, and a note's letter, a chord's name, and a finger's are music:
-     those keep their own letters. */
+     list, a line of what is to check as a sentence, and a note's letter, a
+     chord's name, and a finger's are music: those keep their own letters. */
   [data-look='label']
     :is(button, .button, .tool):not(
       .glyph,
       .wordmark,
       .play,
-      .speed-opener,
       .check-line,
       [role='menuitem'],
       :is(.bar.under, .entry-piano, .sticker, .names, .shapes, .actions) *,

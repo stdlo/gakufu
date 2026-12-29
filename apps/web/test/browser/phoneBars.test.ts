@@ -540,29 +540,6 @@ test('a narrow phone shows the half of View and Edit that is not on, whose name 
   assert.deepEqual(errors, [])
 })
 
-test("the speed's button opens its slider, and says the speed as the heading there does", async () => {
-  const { page, errors } = await openApp(360)
-  await openSample(page, 'Ode to Joy')
-  const slider = page.getByRole('slider', { name: 'Playback speed' })
-  assert.equal(await slider.count(), 0)
-  await press(page, 'Speed, 100%')
-  await slider.fill('0.7')
-  await assertUsable(page, 'Speed')
-  await page.getByRole('heading', { name: 'Speed, 70%' }).waitFor()
-  await press(page, 'Close')
-  await slider.waitFor({ state: 'hidden' })
-  const opener = page.getByRole('button', { name: 'Speed, 70%', exact: true })
-  assert.equal(await opener.textContent(), '70%')
-  // What is read is as large as the page's own letters.
-  const [value, own] = await opener.evaluate((tool) =>
-    [tool, document.documentElement].map(
-      (one) => getComputedStyle(one).fontSize,
-    ),
-  )
-  assert.equal(value, own)
-  assert.deepEqual(errors, [])
-})
-
 test('words are typed under the last note of a line without the page sliding', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
