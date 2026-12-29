@@ -1065,6 +1065,60 @@ test('the files of a build are dropped once no page of it is open', async (t) =>
   await page.context().close()
 })
 
+// A page of the built app with no service worker, as in a browser that
+// refuses one.
+async function openUncontrolled(): Promise<Page> {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return page
+}
+
+function chooseScoreFile(page: Page): Promise<void> {
+  return page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(odeToJoy())),
+  })
+}
+
+test('a part of the app that the server has no longer, a newer build being there, says to reload', async (t) => {
+  firstBuildAfter(t)
+  isKept = false
+  const page = await openUncontrolled()
+  served = newer
+  await chooseScoreFile(page)
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'score.gakufu could not be opened. Reload for the new build.',
+  )
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  assert.equal(
+    await help.getByRole('alert').textContent(),
+    'Reload for the new build.',
+  )
+  await page.context().close()
+})
+
+test('a part of the app that the network fails to bring says that, and is fetched once the network is back', async (t) => {
+  firstBuildAfter(t)
+  isKept = false
+  const page = await openUncontrolled()
+  await page.context().setOffline(true)
+  await chooseScoreFile(page)
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'score.gakufu could not be opened. What reads files didn’t load. ' +
+      'Check the network, then open it.',
+  )
+  await page.context().setOffline(false)
+  await chooseScoreFile(page)
+  await page.locator('.systems .vf-notehead').first().waitFor()
+  await page.context().close()
+})
+
 // A piano piece of 333 measures, gone round or cut short until it has as
 // many measures as asked for.
 async function pieceOf(count: number): Promise<Score> {

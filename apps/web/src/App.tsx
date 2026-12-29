@@ -72,8 +72,13 @@ export function App() {
     if (!address) return
     const closing = new AbortController()
     // A score is no less stored, or in its link, when the editor can't be
-    // fetched.
-    const fetched = loadEditing().catch(() => undefined)
+    // fetched: the library then says why it was not.
+    const fetched = loadEditing().then(
+      (editing) => ({ editing }),
+      (error: unknown) => ({
+        refusal: error instanceof Error ? error.message : String(error),
+      }),
+    )
 
     // Back to the library, which says why the score was not opened.
     function refuse(why: string) {
@@ -91,13 +96,12 @@ export function App() {
     ) {
       if (closing.signal.aborted) return
       setOpening({ address: open.address, title })
-      const editing = await fetched
-      if (!editing) {
-        refuse(
-          `The editor didn’t load. Check the network, then open “${title}”.`,
-        )
+      const part = await fetched
+      if ('refusal' in part) {
+        refuse(part.refusal)
         return
       }
+      const { editing } = part
       try {
         await start(editing)
       } catch {

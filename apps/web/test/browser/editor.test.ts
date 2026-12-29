@@ -838,12 +838,16 @@ async function openFrom(page: Page, name: string): Promise<void> {
 // What unfolds the script in Import PDF.
 const ANOTHER_WAY = 'A script, for lyrics too'
 
+// The words of what the keyboard is on, or of its label, or the name of a
+// box that has neither.
 function focusedName(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     const focused = document.activeElement
-    const label = focused?.closest('label, fieldset')
+    if (!focused || focused === document.body) return null
+    const label = focused.closest('label, fieldset')
     const named = label?.querySelector('span, legend') ?? label ?? focused
-    return focused === document.body ? null : (named?.textContent ?? '')
+    const words = named.textContent
+    return words === '' ? (focused.getAttribute('aria-label') ?? '') : words
   })
 }
 
@@ -855,6 +859,9 @@ test('what a button of the library opens is alone, under it, and takes and gives
     ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
     ['Options', 'Label'],
+    // What Help holds is fetched when it is opened, and its search is
+    // there before that.
+    ['Help', 'Search Help'],
   ] as const
   for (const [name, first] of opened) {
     await openFrom(page, name)
@@ -863,7 +870,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   }
   await page.keyboard.press('Escape')
   assert.deepEqual(await popoversOpen(page), [])
-  assert.equal(await focusedName(page), 'Options')
+  assert.equal(await focusedName(page), 'Help')
 
   // A press outside closes a form too, and what was typed in it is kept.
   const newScore = page.getByRole('button', { name: 'New score' })
@@ -4919,16 +4926,36 @@ async function openWithout(file: string): Promise<Page> {
   return page
 }
 
-test('a score whose editor cannot be fetched is not opened, and the library says why', async () => {
+test('a score whose editor cannot be fetched is not opened, the library says why, and it opens once the editor can be', async () => {
   const page = await openWithout('editing.ts')
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   assert.equal(
     await page.getByRole('alert').textContent(),
-    'The editor didn’t load. Check the network, then open “Ode to Joy”.',
+    'The editor didn’t load. Check the network, then open it.',
   )
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   assert.equal(await page.getByRole('alert').count(), 0)
+  await page.context().unroute('**/src/editing.ts*')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+test('Help that cannot be fetched says why under its heading, and is there once it is opened again', async () => {
+  const page = await openWithout('Help.tsx')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const opener = page.getByRole('button', { name: 'Help', exact: true })
+  await opener.click()
+  assert.equal(
+    await help.getByRole('alert').textContent(),
+    'Help didn’t load. Check the network, then open it.',
+  )
+  assert.equal(await help.getByRole('status').count(), 0)
+  await page.context().unroute('**/src/Help.tsx*')
+  await page.keyboard.press('Escape')
+  await opener.click()
+  await help.getByRole('heading', { name: 'First things' }).waitFor()
+  assert.equal(await help.getByRole('alert').count(), 0)
 })
 
 test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {

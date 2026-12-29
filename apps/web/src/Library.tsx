@@ -1,5 +1,5 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
-import { lazy, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import {
   clearDeleted,
   listingOf,
@@ -10,10 +10,10 @@ import {
   type Stored,
 } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
-import { Help } from './HelpPopover.tsx'
+import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
-import { loadEditingWhenIdle } from './lazy.ts'
+import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { Options } from './Options.tsx'
@@ -29,21 +29,6 @@ import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
-
-// What Help holds is most of the editor, so it is fetched when Help is
-// first opened. Where it can't be, Help says so.
-const HelpEntries = lazy(() =>
-  import('./Help.tsx').then(
-    ({ HelpEntries }) => ({ default: HelpEntries }),
-    () => ({
-      default: () => (
-        <p role="alert">
-          Help didn’t load. Check the network, then reload the page.
-        </p>
-      ),
-    }),
-  ),
-)
 
 function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
@@ -71,6 +56,9 @@ export function Library(props: {
   >(props.refusal ? { why: props.refusal } : undefined)
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
+  // What Help holds, once it is fetched.
+  const [HelpEntries, setHelpEntries] =
+    useState<ComponentType<HelpEntriesProps>>()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   // A score that was to be printed and never opened is not printed the
@@ -109,6 +97,18 @@ export function Library(props: {
     onOpen: forgetProblem,
     onClose: () => setProblem((now) => (now?.popover === id ? undefined : now)),
   })
+
+  // What Help holds is most of the editor, so it is fetched when Help is
+  // opened, and again each time until it has come.
+  function fetchHelp() {
+    if (HelpEntries) return
+    loadHelpEntries().then(
+      (Entries) => setHelpEntries(() => Entries),
+      (error: unknown) =>
+        refuse(error instanceof Error ? error.message : String(error)),
+    )
+  }
+  const refusingHelp = refusing('help')
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
@@ -330,7 +330,14 @@ export function Library(props: {
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
-      <Help Entries={HelpEntries} />
+      <Help
+        Entries={HelpEntries}
+        {...refusingHelp}
+        onOpen={() => {
+          refusingHelp.onOpen()
+          fetchHelp()
+        }}
+      />
       {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((listed) =>

@@ -200,14 +200,6 @@ export function HelpEntries(props: HelpEntriesProps) {
   const canDrag = pressedBy() === 'keys'
   return (
     <>
-      <input
-        type="search"
-        aria-label="Search Help"
-        placeholder="A note, a rest, a key…"
-        autoComplete="off"
-        value={text}
-        onChange={(event) => props.onType(event.target.value)}
-      />
       {found ? (
         <>
           <ul className="help-rows" aria-label="Found">

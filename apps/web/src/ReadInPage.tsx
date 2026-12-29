@@ -9,7 +9,7 @@ import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
 import { deleteScore, newId, saveScore, saveSource } from './db.ts'
-import { loadReaders } from './lazy.ts'
+import { loadReaders, NotFetched } from './lazy.ts'
 import { ReadFailed, readInPage } from './pageReader.ts'
 import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
@@ -91,7 +91,7 @@ export function ReadInPage(props: {
     } catch (error) {
       if (stopped.signal.aborted) return
       setProblem(
-        error instanceof ReadFailed
+        error instanceof ReadFailed || error instanceof NotFetched
           ? error.message
           : `What was read couldn’t be made a score. ${String(error)}`,
       )
