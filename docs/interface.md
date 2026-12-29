@@ -41,6 +41,8 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A tool has a word or a sign of music on it, and a tooltip with its command's name and key.
 - What is wanted less often is in a menu: Measure and Marks open from the editing bar, Rests from the bar under the score, since it changes what is selected, and Score, which is about the score as a whole and works while viewing, from the top bar. A phone's top bar is full, so there Score opens from the editing bar. A menu is a popover that lists the commands the table of commands places there, sorted by what each is for, and closes when one is chosen.
 - The bar under the score does to the selection what the keys do, for a mouse or a finger, and holds the mode's own keys. It changes with the mode, as the keys do.
+- A drag that changes music starts on what it changes, goes further than a click wobbles, is taken back by Escape, and ends when anything else changes the score. A finger that may be about to scroll changes nothing until it is lifted.
+- What a change is made to alone, as one note of a chord is, is marked on the page for as long as that holds. What Delete leaves is not deleted by a second Delete until it is selected.
 - Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. A command names where its button stands, and Help reads that.
 
 ## What opens over the page

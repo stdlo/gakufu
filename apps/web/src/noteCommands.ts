@@ -19,14 +19,14 @@ import {
   move,
   moveMeasure,
   moveStaff,
-  pickNext,
   selectBothStaves,
   setVoice,
 } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { selectAll } from './measures.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
-import { addAbove, tie, typeChordNote } from './entry.ts'
+import { addAbove, pickNext } from './chordNotes.ts'
+import { tie, typeChordNote } from './entry.ts'
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [

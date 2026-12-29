@@ -1,6 +1,6 @@
 import { measureNumbers } from '@gakufu/core'
 import { Fragment, useMemo } from 'react'
-import { MODE_WORD, type Editor } from './editor.ts'
+import { MODE_WORD, pickedNote, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
@@ -14,7 +14,7 @@ import { CommandTool, type Run } from './Tool.tsx'
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
   if (mode.name === 'notes' && mode.stacking) return 'stack'
-  if (mode.name === 'normal' && editor.selection?.picked !== undefined) {
+  if (pickedNote(editor)) {
     return 'one note of the chord'
   }
   if (mode.name === 'lyrics') return `verse ${mode.verse}`

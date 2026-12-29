@@ -263,22 +263,19 @@ export function transposeScoreBy(score: Score, semitones: number): Score {
 }
 
 // Moves one note of an event to another pitch and leaves the others: the
-// note at a place counted from the lowest. One that lands on a pitch the
-// event has already becomes one note with it.
+// note at a place counted from the lowest. It stays a note of its own
+// wherever it lands, so whoever moves it finds it a free place.
 export function repitchNote(
   score: Score,
   ref: EventRef,
   place: number,
-  to: (note: Note) => Pitch,
+  pitch: Pitch,
 ): Score {
   return repitchEvents(score, [ref], (event, at) => {
     const note = event.notes[place]
     if (!note) return
-    const moved = repitched(note, to(note), partAt(score, at.part).instrument)
-    const others = event.notes.filter((_, index) => index !== place)
-    event.notes = others.some((other) => samePitch(other, moved))
-      ? others
-      : [...others, moved]
+    const { instrument } = partAt(score, at.part)
+    event.notes[place] = repitched(note, pitch, instrument)
     sortLowToHigh(event.notes)
   })
 }

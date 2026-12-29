@@ -22,6 +22,8 @@ import {
   printedAt,
   refuse,
   sameEvent,
+  selected,
+  selectedSpan,
   single,
   type Editor,
   type Mode,
@@ -133,63 +135,6 @@ export function select(
   }
 }
 
-// Selects a chord with one of its notes picked, counted from the lowest,
-// as a press on that note's head does. An event of one note or none is
-// selected whole.
-export function pick(editor: Editor, ref: EventRef, note: number): Editor {
-  const chosen = select(editor, ref)
-  const { selection } = chosen
-  const count = hasEvent(editor.score, ref)
-    ? eventAt(editor.score, ref).notes.length
-    : 0
-  if (!selection || count < 2 || note < 0 || note >= count) return chosen
-  return {
-    ...chosen,
-    selection: { ...selection, picked: note },
-    lastPitch: eventAt(editor.score, ref).notes[note],
-  }
-}
-
-export const REST_HERE =
-  'A rest is selected. “Notes” writes a note in its place.'
-
-// Selects what a press on the music is on. In Normal a press on the head
-// of one note of a chord picks that note, one beside the heads takes the
-// chord whole, and one on a rest says how a note is written there.
-// `lines` are the staff lines the event's notes are on, lowest note first,
-// and `staffLine` the one that was pressed.
-export function pressOn(
-  editor: Editor,
-  ref: EventRef,
-  lines: number[],
-  staffLine: number,
-): Editor {
-  if (editor.mode.name !== 'normal') return select(editor, ref)
-  if (lines.length === 0) return refuse(select(editor, ref), REST_HERE, 'notes')
-  const away = lines.map((line) => Math.abs(line - staffLine))
-  const nearest = away.indexOf(Math.min(...away))
-  return (away[nearest] ?? Infinity) <= 1
-    ? pick(editor, ref, nearest)
-    : select(editor, ref)
-}
-
-export const PICK_NEEDS_CHORD =
-  'One chord is selected first, and this picks one note of it.'
-
-// Picks the next note up of the selected chord, from the lowest, and after
-// the highest the whole chord again.
-export function pickNext(editor: Editor): Editor {
-  const { selection, score } = editor
-  const head = selection?.head
-  if (!selection || !head || !sameEvent(selection.anchor, head)) {
-    return refuse(editor, PICK_NEEDS_CHORD)
-  }
-  const count = eventAt(score, head).notes.length
-  if (count < 2) return refuse(editor, PICK_NEEDS_CHORD)
-  const next = selection.picked === undefined ? 0 : selection.picked + 1
-  return next < count ? pick(editor, head, next) : select(editor, head)
-}
-
 // Selects on from the anchor to what a pointer chose. On another staff of
 // the anchor's part, where `select` would leave the run for that one event,
 // the run goes as far along its own staff, and what is said offers the
@@ -213,6 +158,23 @@ export function selectTowards(editor: Editor, ref: EventRef): Editor {
   })
   const run = to?.voice === voice ? select(editor, to, true) : editor
   return refuse(run, oneStaff(mode), 'bothStaves')
+}
+
+// Selects on to the note a finger rested on, and says how much that took,
+// since a tap that was only slow looks the same.
+export function restOn(editor: Editor, ref: EventRef): Editor {
+  const chosen = selectTowards(editor, ref)
+  if (chosen.notice) return chosen
+  const measures = chosen.mode.name === 'measures'
+  const { first, last } = selectedSpan(chosen)
+  const count = measures ? last - first + 1 : selected(chosen).length
+  if (count < 2) return chosen
+  const what = measures ? 'measures' : 'notes and rests'
+  return refuse(
+    chosen,
+    `${count} ${what} are selected, up to the one you rested on. Tap one to ` +
+      'select it alone.',
+  )
 }
 
 // Takes the measures the selection is in on every staff of its part, in

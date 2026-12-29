@@ -46,6 +46,7 @@ import {
   apply,
   display,
   openScore,
+  pickedNote,
   redo,
   refuse,
   selected,
@@ -67,18 +68,14 @@ import {
   move,
   moveMeasure,
   moveStaff,
-  pick,
-  pickNext,
-  pressOn,
   select,
   selectMeasure,
+  restOn,
   selectTowards,
   setVoice,
-  PICK_NEEDS_CHORD,
-  REST_HERE,
 } from '../src/selection.ts'
+import { addAbove, pick, pickNext, pressOn } from '../src/chordNotes.ts'
 import {
-  addAbove,
   insertNotes,
   pickOnNeck,
   placeNote,
@@ -2598,6 +2595,12 @@ function markingKeys(mode: ModeName, instrument: Instrument): string[] {
   return [...EVERYWHERE_MARKED, ...hairpins, ...pedal]
 }
 
+// These notes are in a soprano recorder's lower octave, so it has none an
+// octave under them.
+function isPastRange(key: string, instrument: Instrument): boolean {
+  return instrument === 'recorder' && key === 'Ctrl+ArrowDown'
+}
+
 test('no key changes a note in a mode that is for something else, nor a mark but where it is meant to, on any instrument', () => {
   for (const instrument of INSTRUMENTS) {
     // The next note's length is another's, so that any letter changes one.
@@ -2617,7 +2620,9 @@ test('no key changes a note in a mode that is for something else, nor a mark but
       )
       assert.deepEqual(
         changing.toSorted(),
-        (CHANGING_KEYS[mode] ?? []).toSorted(),
+        (CHANGING_KEYS[mode] ?? [])
+          .filter((key) => !isPastRange(key, instrument))
+          .toSorted(),
         `in ${mode} on a ${instrument} staff`,
       )
       const marking = [...keys].filter((key) => {
@@ -3496,7 +3501,10 @@ test('a press on a rest in Normal selects it and offers Notes', () => {
   const rested = remove(select(editingOde(), eventOf(0, 1)))
   const pressed = pressOn(rested, eventOf(0, 1), [], 4)
   assert.deepEqual(pressed.selection?.head, eventOf(0, 1))
-  assert.equal(pressed.notice, REST_HERE)
+  assert.equal(
+    pressed.notice,
+    'A rest is selected. “Notes” writes a note in its place.',
+  )
   assert.equal(pressed.offer, 'notes')
 })
 
@@ -3509,14 +3517,193 @@ test('the pick key goes up a chord a note at a time, and then to the whole chord
   )
   assert.deepEqual(picks, [0, 1, 2, undefined])
   const alone = pickNext(select(editingOde(), eventOf(0, 0)))
-  assert.equal(alone.notice, PICK_NEEDS_CHORD)
+  assert.equal(
+    alone.notice,
+    'One chord is selected first, and this picks one note of it.',
+  )
 })
 
-test('a picked note moved onto its neighbour becomes one note with it', () => {
-  const low = pick(editingOde(), LEFT_HAND, 0)
-  const joined = pitchSteps(pitchSteps(low, 1), 1)
-  assert.equal(leftHand(joined), 'E3+G3')
-  assert.equal(joined.selection?.picked, 0)
+test('a picked note goes over the lines and spaces of the chord’s other notes, and takes none of them along', () => {
+  const added = addAbove(select(editingOde(), LEFT_HAND))
+  const stepped = (editor: Editor, by: 1 | -1, times: number) =>
+    Array.from({ length: times }).reduce<Editor>(
+      (moved) => pitchSteps(moved, by),
+      editor,
+    )
+  const under = stepped(added, -1, 6)
+  assert.equal(leftHand(under), 'G2+C3+E3+G3')
+  assert.equal(under.selection?.picked, 0)
+  const over = stepped(pick(editingOde(), LEFT_HAND, 0), 1, 3)
+  assert.equal(leftHand(over), 'E3+G3+A3')
+  assert.equal(over.selection?.picked, 2)
+  // A drag of several steps ends where the arrows would, or one past it.
+  const dragged = pitchSteps(pick(editingOde(), LEFT_HAND, 0), 4)
+  assert.equal(leftHand(dragged), 'E3+G3+A3')
+  // An octave goes one further over a note that is there.
+  const octaves = pitchSteps(pick(editingOde(), LEFT_HAND, 2), 3)
+  assert.equal(leftHand(octaves), 'C3+E3+C4')
+  assert.equal(
+    leftHand(pitchOctave(pick(octaves, LEFT_HAND, 0), 1)),
+    'E3+C4+C5',
+  )
+})
+
+test('a picked note keeps its finger when it goes past another, and an accidental does not make two notes one', () => {
+  const numbered = finger(select(editingOde(), LEFT_HAND), '5 3 1')
+  const over = pitchSteps(pitchSteps(pick(numbered, LEFT_HAND, 0), 1), 1)
+  assert.deepEqual(
+    eventAt(over.score, LEFT_HAND).notes.map((note) => note.finger),
+    [3, 5, 1],
+  )
+  const close = {
+    ...editingOde(),
+    score: setNotes(odeToJoy(), LEFT_HAND, [
+      { step: 'C', alter: 0, octave: 3 },
+      { step: 'C', alter: 1, octave: 3 },
+    ]),
+  }
+  const refused = pitchAlter(pick(close, LEFT_HAND, 0), 1)
+  assert.equal(leftHand(refused), 'C3+C#3')
+  assert.equal(
+    refused.notice,
+    'Another note of this chord is that note already.',
+  )
+})
+
+test('no step, drag, octave, or added note goes past the range of the instrument, and nothing writes one a file has no room for', () => {
+  const tune = select(editingOde(), eventOf(0, 0))
+  assert.equal(written(pitchSteps(tune, 40).score, 0)[0], 'C8:quarter')
+  assert.equal(written(pitchSteps(tune, -40).score, 0)[0], 'A0:quarter')
+  const top = pitchSteps(tune, 40)
+  for (const past of [pitchSteps(top, 1), pitchOctave(top, 1), addAbove(top)]) {
+    assert.equal(past.score, top.score)
+    assert.equal(past.notice, 'A piano has no note that high.')
+  }
+  const flat = pitchAlter(pitchSteps(tune, -40), -1)
+  assert.equal(flat.notice, 'A piano has no note that low.')
+  const chord = pitchSteps(pick(editingOde(), LEFT_HAND, 2), 60)
+  assert.equal(leftHand(chord), 'C3+E3+C8')
+  // A note that a file came with, past the range, can still be brought back.
+  const low = { step: 'C', alter: 0, octave: 0 } as const
+  const imported = {
+    ...tune,
+    score: setNotes(tune.score, eventOf(0, 0), [low]),
+  }
+  assert.equal(written(pitchSteps(imported, 1).score, 0)[0], 'D0:quarter')
+  const under = pitchSteps(imported, -1)
+  assert.equal(under.notice, 'A piano has no note that low.')
+  // The whole score is moved as far as notes are written.
+  const down = transpose(imported, -12)
+  assert.equal(down.score, imported.score)
+  assert.equal(down.notice, 'Notes are not written that low.')
+})
+
+// A guitar's chord of E4 on its first string and again on its second.
+function unison(): Editor {
+  const e4 = { step: 'E', alter: 0, octave: 4 } as const
+  const editor = guitar()
+  const notes = [
+    { ...e4, string: 1, fret: 0 },
+    { ...e4, string: 2, fret: 5 },
+  ]
+  return { ...editor, score: setNotes(editor.score, eventOf(0, 0), notes) }
+}
+
+test('of two notes of one pitch on a guitar’s strings, the picked one alone is moved or deleted', () => {
+  const second = pick(setEditing(unison(), true), eventOf(0, 0), 1)
+  const notesIn = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes.map(
+      ({ step, string }) => `${step} on ${string ?? 'any'}`,
+    )
+  assert.deepEqual(notesIn(remove(second)), ['E on 1'])
+  const up = pitchSteps(second, 1)
+  assert.deepEqual(notesIn(up), ['E on 1', 'F on any'])
+  assert.equal(up.selection?.picked, 1)
+  const first = pick(second, eventOf(0, 0), 0)
+  assert.deepEqual(notesIn(remove(first)), ['E on 2'])
+})
+
+test('Delete on a picked note says at a second press that the note is gone, and leaves the rest of the chord', () => {
+  const gone = remove(pick(editingOde(), LEFT_HAND, 1))
+  for (const again of [remove(gone), cut(gone)]) {
+    assert.equal(leftHand(again), 'C3+G3')
+    assert.equal(
+      again.notice,
+      'The note is gone already. To delete what is left of its chord, ' +
+        'click it, or go off it and back.',
+    )
+  }
+  assert.equal(leftHand(remove(select(gone, LEFT_HAND))), '')
+})
+
+test('a note stays picked through a length, a tie, a staccato, and a measure added before it, so Delete still takes it alone', () => {
+  const picked = pick(editingOde(), LEFT_HAND, 1)
+  for (const key of ['5', '.', 't', 'Shift+S']) {
+    const changed = keyed(picked, key)
+    assert.notEqual(changed.score, picked.score, key)
+    assert.equal(changed.selection?.picked, 1, key)
+    assert.equal(leftHand(remove(changed)), 'C3+G3', key)
+  }
+  assert.equal(addMeasure(picked, 'before').selection?.picked, 1)
+})
+
+test('a note is picked only in Normal: an undo in Notes or Measures leaves the next change to the whole chord', () => {
+  const changed = pitchSteps(pick(editingOde(), LEFT_HAND, 1), 1)
+  const back = undo(keyed(changed, 'm'))
+  assert.equal(back.mode.name, 'measures')
+  assert.equal(pickedNote(back), undefined)
+  assert.equal(leftHand(pitchSteps(back, 1)), 'D3+F3+A3')
+  assert.equal(pickedNote(undo(changed))?.place, 1)
+})
+
+test('with one note picked a typed finger is that note’s, and Copy and Cut take it alone', () => {
+  const picked = pick(editingOde(), LEFT_HAND, 1)
+  const fingersOn = (editor: Editor) =>
+    eventAt(editor.score, LEFT_HAND).notes.map((note) => note.finger)
+  assert.deepEqual(fingersOn(finger(picked, '3')), [undefined, 3, undefined])
+  assert.equal(
+    finger(picked, '3 1').notice,
+    'There are more fingers than notes here.',
+  )
+  const taken = cut(picked)
+  assert.equal(leftHand(taken), 'C3+G3')
+  assert.equal(leftHand(paste(select(taken, LEFT_HAND))), 'E3')
+  assert.equal(leftHand(paste(copy(picked))), 'E3')
+})
+
+test('Add note is refused in words on a recorder’s note and on a guitar chord with a note on every string', () => {
+  const recorder = addAbove(melody())
+  assert.deepEqual(written(recorder.score, 0), written(melody().score, 0))
+  assert.equal(recorder.notice, 'A recorder plays one note at a time.')
+  const five = Array.from({ length: 4 }).reduce<Editor>(
+    addAbove,
+    select(setEditing(unison(), true), eventOf(0, 0)),
+  )
+  assert.equal(eventAt(five.score, eventOf(0, 0)).notes.length, 6)
+  const full = addAbove(five)
+  assert.equal(full.score, five.score)
+  assert.equal(
+    full.notice,
+    'Each of the guitar’s 6 strings has a note already.',
+  )
+})
+
+test('a finger that rests on a note selects on to it and says how much that took', () => {
+  const rested = restOn(select(editingOde(), eventOf(0, 1)), eventOf(1, 0))
+  assert.equal(selected(rested).length, 4)
+  assert.equal(
+    rested.notice,
+    '4 notes and rests are selected, up to the one you rested on. Tap one ' +
+      'to select it alone.',
+  )
+  const whole = restOn(keyed(editingOde(), 'm'), eventOf(2, 0))
+  assert.equal(
+    whole.notice,
+    '3 measures are selected, up to the one you rested on. Tap one to ' +
+      'select it alone.',
+  )
+  const same = select(editingOde(), eventOf(0, 1))
+  assert.equal(restOn(same, eventOf(0, 1)).notice, undefined)
 })
 
 test('Add note puts a note a third above the top one and picks it, and on a rest one in the middle of the staff', () => {

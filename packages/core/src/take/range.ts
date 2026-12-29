@@ -3,6 +3,7 @@
 // how they are sounded.
 
 import { STANDARD_GUITAR_TUNING, type Part } from '../model.ts'
+import { midiNumber } from '../pitch.ts'
 import type { Attack } from './attacks.ts'
 
 export type Range = { lowest: number; highest: number }
@@ -39,6 +40,37 @@ export function instrumentRange(part: Part): Range {
     }
   }
   return PIANO
+}
+
+// The lowest and the highest note of a part, or nothing where it has none.
+function writtenRange(part: Part): Range | undefined {
+  let lowest = Infinity
+  let highest = -Infinity
+  for (const { measures } of part.staves) {
+    for (const { voices } of measures) {
+      for (const { events } of voices) {
+        for (const midi of events.flatMap(({ notes }) =>
+          notes.map(midiNumber),
+        )) {
+          lowest = Math.min(lowest, midi)
+          highest = Math.max(highest, midi)
+        }
+      }
+    }
+  }
+  return lowest <= highest ? { lowest, highest } : undefined
+}
+
+// The notes a part's own can be moved to: those its instrument has, and as
+// far past them as the part goes already, since a file that was opened may
+// have notes that nobody can play.
+export function editingRange(part: Part): Range {
+  const range = instrumentRange(part)
+  const written = writtenRange(part) ?? range
+  return {
+    lowest: Math.min(range.lowest, written.lowest),
+    highest: Math.max(range.highest, written.highest),
+  }
 }
 
 // The notes listened for when one line is followed by its pitch.

@@ -1,0 +1,168 @@
+// What is laid over the drawn score: the selection, the writing cursor, and
+// the measures that want a look.
+
+import {
+  cursorAt,
+  eventAt,
+  partAt,
+  staffLine,
+  staffMeasureAt,
+  unsureOfTakes,
+  type EventRef,
+} from '@gakufu/core'
+import { type Box, type ScoreView } from '@gakufu/render'
+import {
+  hasEvent,
+  pickedNote,
+  selected,
+  selectedMeasures,
+  type Editor,
+} from './editor.ts'
+import {
+  fingerPlace,
+  numbersNearer,
+  sideAt,
+  type FingerPlace,
+} from './fingers.ts'
+import { getSource, unsureMeasures } from './source.ts'
+
+export function place(element: HTMLElement, box: Box, pad = 0): void {
+  element.style.left = `${box.left - pad}px`
+  element.style.top = `${box.top - pad}px`
+  element.style.width = `${box.width + 2 * pad}px`
+  element.style.height = `${box.height + 2 * pad}px`
+}
+
+function marker(className: string, box: Box, pad = 0): HTMLDivElement {
+  const element = document.createElement('div')
+  element.className = className
+  place(element, box, pad)
+  return element
+}
+
+// The side of the empty box that shows where a finger will go, and how
+// far it stands from the note or the staff, in CSS pixels.
+const SLOT_SIZE = 14
+const SLOT_GAP = 6
+
+// Where the next finger of a note will stand, nearly: outside the staff
+// and the note on the side a piano's hand has its numbers, and left of
+// its head for a guitar's fretting finger. A rest and a recorder's note
+// take none.
+function slotBox(
+  view: ScoreView,
+  editor: Editor,
+  { at, note: index }: FingerPlace,
+): Box | undefined {
+  const { instrument } = partAt(editor.score, at.part)
+  const note = view.eventBox(at)
+  const staff = view.cursorBox(cursorAt(editor.score, at))
+  const pitch = eventAt(editor.score, at).notes[index]
+  if (!note || !staff || !pitch || instrument === 'recorder') return undefined
+  const size = { width: SLOT_SIZE, height: SLOT_SIZE }
+  if (instrument === 'guitar') {
+    const { clef } = staffMeasureAt(editor.score, at)
+    const head = view.staffLineY(at, staffLine(clef, pitch)) ?? note.top
+    return {
+      left: note.left - SLOT_SIZE - SLOT_GAP,
+      top: head - SLOT_SIZE / 2,
+      ...size,
+    }
+  }
+  const left = note.left + (note.width - SLOT_SIZE) / 2
+  const out = numbersNearer(editor, { at, note: index }) * SLOT_SIZE
+  const top =
+    sideAt(editor, at) === 'above'
+      ? Math.min(note.top, staff.top) - SLOT_GAP - SLOT_SIZE - out
+      : Math.max(note.top + note.height, staff.top + staff.height) +
+        SLOT_GAP +
+        out
+  return { left, top, ...size }
+}
+
+// The staff lines an event's notes are on, lowest note first.
+export function linesOf(editor: Editor, ref: EventRef): number[] {
+  if (!hasEvent(editor.score, ref)) return []
+  const { clef } = staffMeasureAt(editor.score, ref)
+  return eventAt(editor.score, ref).notes.map((note) => staffLine(clef, note))
+}
+
+// How high the mark round one picked note of a chord is, in CSS pixels.
+const PICKED_HEIGHT = 12
+
+// Where the one picked note of the selected chord is drawn.
+function pickedBox(view: ScoreView, editor: Editor): Box | undefined {
+  const one = pickedNote(editor)
+  if (!one) return undefined
+  const line = linesOf(editor, one.at)[one.place]
+  const chord = view.eventBox(one.at, true)
+  const y = line === undefined ? undefined : view.staffLineY(one.at, line)
+  if (!chord || y === undefined) return undefined
+  return {
+    left: chord.left - 3,
+    top: y - PICKED_HEIGHT / 2,
+    width: chord.width + 6,
+    height: PICKED_HEIGHT,
+  }
+}
+
+// Lays the selection and the writing cursor over the drawn score. The
+// notation itself is not touched, so moving through a score draws
+// nothing but these boxes.
+export function drawOverlay(
+  view: ScoreView,
+  overlay: HTMLElement,
+  editor: Editor,
+  reveal: boolean,
+): void {
+  const marks: HTMLElement[] = []
+  const head = editor.selection?.head
+  let focus: HTMLElement | undefined
+  // In Measures the selected measures are boxed whole, and in every other
+  // mode each selected note is marked.
+  for (const ref of selectedMeasures(editor)) {
+    const isHead = ref.staff === head?.staff && ref.measure === head.measure
+    const box = view.measureBox(ref, !isHead)
+    if (!box) continue
+    const mark = marker('measure', box, 2)
+    if (isHead) focus = mark
+    marks.push(mark)
+  }
+  const notes = editor.mode.name === 'measures' ? [] : selected(editor)
+  for (const ref of notes) {
+    const isHead = ref.measure === head?.measure && ref.event === head.event
+    const box = view.eventBox(ref, !isHead)
+    if (!box) continue
+    const mark = marker('selected', box, 3)
+    if (isHead) focus = mark
+    marks.push(mark)
+  }
+  const picked = pickedBox(view, editor)
+  if (picked) marks.push(marker('picked', picked))
+  if (editor.mode.name === 'notes') {
+    const box = view.cursorBox(editor.cursor)
+    if (box) {
+      // While stacking, the cursor carries a plus sign.
+      focus = marker(
+        editor.mode.stacking ? 'cursor stacking' : 'cursor',
+        box,
+        6,
+      )
+      marks.push(focus)
+    }
+  }
+  const place = fingerPlace(editor)
+  const slot = place && slotBox(view, editor, place)
+  if (slot) marks.push(marker('slot', slot))
+  const source = getSource()
+  for (const measure of source ? unsureMeasures(editor.score, source) : []) {
+    const box = view.measureBox({ part: 0, staff: 0, measure }, true)
+    if (box) marks.push(marker('unsure', box, 4))
+  }
+  for (const ref of unsureOfTakes(editor.score)) {
+    const box = view.measureBox(ref, true)
+    if (box) marks.push(marker('unsure', box, 4))
+  }
+  overlay.replaceChildren(...marks)
+  if (reveal) focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}

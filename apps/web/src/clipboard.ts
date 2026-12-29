@@ -22,9 +22,11 @@ import {
   type Score,
 } from '@gakufu/core'
 import { editSelected, selectedByVoice } from './changes.ts'
+import { NOTE_GONE, removePicked } from './chordNotes.ts'
 import {
   commit,
   partAtSelection,
+  pickedNote,
   refuse,
   selected,
   selectedMeasures,
@@ -169,10 +171,19 @@ function copiedRun(score: Score, from: EventRef, to: EventRef): Event[] {
   return all.slice(from.event)
 }
 
-// What copying takes: the selected run, or of whole measures every voice
-// of every selected staff.
+// What copying takes: the one picked note of a chord, without the marks and
+// the words, which are the chord's; the selected run; or of whole measures
+// every voice of every selected staff.
 function copiedLines(editor: Editor): CopiedLine[] {
   const { score, mode } = editor
+  const one = pickedNote(editor)
+  if (one) {
+    const { duration } = eventAt(score, one.at)
+    const note = { ...one.note }
+    delete note.tieToNext
+    const { staff, voice } = one.at
+    return [{ staff, voice, events: [{ duration, notes: [note] }] }]
+  }
   const refs = selected(editor)
   if (mode.name !== 'measures') {
     const [first] = refs
@@ -199,10 +210,12 @@ export function copy(editor: Editor): Editor {
 }
 
 // Copies, and turns what was copied into rests. While viewing it only
-// copies.
+// copies. Like Delete, it takes one picked note alone, and after it not the
+// rest of its chord.
 export function cut(editor: Editor): Editor {
+  if (editor.selection?.landed === 'note') return refuse(editor, NOTE_GONE)
   const copied = copy(editor)
-  return editor.mode.name === 'view'
-    ? copied
-    : editSelected(copied, deleteEvents)
+  if (editor.mode.name === 'view') return copied
+  const one = pickedNote(copied)
+  return one ? removePicked(copied, one) : editSelected(copied, deleteEvents)
 }

@@ -8,7 +8,14 @@ export {
   type TakeClick,
 } from './bars.ts'
 export { clickDelay, LONGEST_DELAY_SECONDS } from './delay.ts'
-export { attackOf, hearingRange, type Range } from './range.ts'
+export {
+  attackOf,
+  editingRange,
+  hearingRange,
+  instrumentRange,
+  mostAtOnce,
+  type Range,
+} from './range.ts'
 export {
   TAKE_GRIDS,
   writeLine,

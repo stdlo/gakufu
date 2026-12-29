@@ -25,9 +25,9 @@ export type InstrumentRefusal =
   | 'bass clef'
   | 'out of range'
 
-// The octaves a note can be written in.
-const LOWEST_OCTAVE = 0
-const HIGHEST_OCTAVE = 9
+// The octaves a note can be written in, which are those a file may have.
+export const LOWEST_OCTAVE = 0
+export const HIGHEST_OCTAVE = 9
 
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
