@@ -88,6 +88,8 @@
   [data-look='riso'] .sticker {
     --sticker-most: 164px;
     background: var(--riso-first);
+    /* The second disc crosses the first and not the page. */
+    isolation: isolate;
   }
 
   [data-look='riso'] .sticker::before {
