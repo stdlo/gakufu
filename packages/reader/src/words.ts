@@ -7,6 +7,7 @@ import {
   areAboutSpeed,
   areTempoWords,
   eventStarts,
+  nameThatFits,
   setChordSymbol,
   setLyric,
   TICKS_PER_QUARTER,
@@ -229,8 +230,10 @@ function titled(score: Score, words: Word[], staff: StaffPlace): Score {
     .toSorted((a, b) => a.baseline - b.baseline)[0]
   return {
     ...score,
-    title: title.text.trim(),
-    ...(composer && { composer: composer.text.trim() }),
+    title: nameThatFits('title', title.text.trim()),
+    ...(composer && {
+      composer: nameThatFits('composer', composer.text.trim()),
+    }),
   }
 }
 

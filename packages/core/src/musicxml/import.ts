@@ -8,6 +8,7 @@ import {
   type Part,
   type Score,
 } from '../model.ts'
+import { namesThatFit } from '../names.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { reportPickup, startsShort } from '../pickup.ts'
 import { passesThrough } from '../unfold.ts'
@@ -97,7 +98,7 @@ export function importScoreElement(
   const score: Score = {
     id,
     schemaVersion: SCHEMA_VERSION,
-    ...readHeader(root, reporter),
+    ...namesThatFit(readHeader(root, reporter), reporter),
     parts: read.map(({ part }) => part),
     measures,
   }

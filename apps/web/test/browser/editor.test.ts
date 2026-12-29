@@ -668,13 +668,17 @@ test('why a file was not opened is said in the popover that is open', async () =
   assert.deepEqual(errors, [])
 })
 
-test('a new score with no title or no measures is refused beside its fields', async () => {
+test('a new score with no title, a title too long for a file, or no measures is refused beside its fields', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'New score' }).click()
   const make = page.getByRole('button', { name: 'Make a score' })
   const refusal = page.getByRole('alert')
   await make.click()
   assert.equal(await refusal.textContent(), 'A score needs a title.')
+  await page.getByLabel('Title').fill('a'.repeat(1001))
+  await make.click()
+  await refusal.getByText('Title too long. At most 1,000 characters.').waitFor()
+  await page.getByLabel('Title').fill('')
   await page.keyboard.type('Empty')
   await page.getByLabel('Measures').fill('0')
   await make.click()

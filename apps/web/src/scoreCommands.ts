@@ -17,6 +17,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
+import { tooLongFor } from './names.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
@@ -34,15 +35,21 @@ export const DISTANCES = new Map([
 
 function rename(editor: Editor, answer: string): Editor {
   const title = answer.trim()
-  return title === ''
-    ? refuse(editor, 'A score needs a title.')
+  if (title === '') return refuse(editor, 'A score needs a title.')
+  const tooLong = tooLongFor('title', title)
+  return tooLong
+    ? refuse(editor, tooLong)
     : apply(editor, (score) => ({ ...score, title }))
 }
 
 function nameComposer(editor: Editor, answer: string): Editor {
   const composer = answer.trim() || undefined
-  return composer === editor.score.composer
-    ? refuse(editor, 'That is how it is already.')
+  if (composer === editor.score.composer) {
+    return refuse(editor, 'That is how it is already.')
+  }
+  const tooLong = tooLongFor('composer', composer ?? '')
+  return tooLong
+    ? refuse(editor, tooLong)
     : apply(editor, (score) => ({ ...score, composer }))
 }
 

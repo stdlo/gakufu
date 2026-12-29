@@ -137,6 +137,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - Everything that may be wrong in a score is in one list, "To check", opened by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.

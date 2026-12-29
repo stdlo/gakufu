@@ -8,6 +8,7 @@ import {
   type ImportReport,
   type Reporter,
 } from '../musicxml/report.ts'
+import { namesThatFit } from '../names.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
@@ -179,7 +180,7 @@ function emptyScore(
   return {
     id,
     schemaVersion: SCHEMA_VERSION,
-    title: file.title ?? '',
+    ...namesThatFit({ title: file.title ?? '' }, reporter),
     parts: parts.map(({ part, staves }) => ({
       ...part,
       staves: staves.map(({ clef }) => ({

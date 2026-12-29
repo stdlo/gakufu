@@ -2,6 +2,7 @@ import { newScore } from '@gakufu/core'
 import { useRef, useState } from 'react'
 import { newId, saveScore } from './db.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
+import { tooLongFor } from './names.ts'
 
 const KEYS = [
   'C♭',
@@ -37,6 +38,8 @@ export function NewScore(props: { onMade: (id: string) => void }) {
     setProblem(undefined)
     const named = String(form.get('title')).trim()
     if (!named) return refuse('A score needs a title.', title.current)
+    const tooLong = tooLongFor('title', named)
+    if (tooLong) return refuse(tooLong, title.current)
     const count = Number(form.get('measures'))
     if (!Number.isInteger(count) || count < 1) {
       return refuse('Measures: a whole number, 1 or more.', measures.current)

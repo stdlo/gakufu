@@ -3,6 +3,10 @@ import { test } from 'node:test'
 import { produce } from 'immer'
 import {
   guitarStudy,
+  importGuitarText,
+  importMidi,
+  importMusicXml,
+  nameThatFits,
   newScore,
   odeToJoy,
   scoreFromFile,
@@ -651,6 +655,58 @@ test('a title and a composer are opened on one line and in their own order', () 
   )
   assert.equal(opened.title, 'Ode to Joy')
   assert.equal(opened.composer, 'Ludwig van')
+})
+
+test('a name longer than a file holds is cut to what it holds, and a character of two places is not cut in half', () => {
+  assert.equal(nameThatFits('title', 'a'.repeat(1000)), 'a'.repeat(1000))
+  assert.equal(nameThatFits('title', 'a'.repeat(1001)), 'a'.repeat(1000))
+  assert.equal(nameThatFits('composer', 'b'.repeat(1001)), 'b'.repeat(1000))
+  assert.equal(nameThatFits('title', 'a'.repeat(999) + '𝄞'), 'a'.repeat(999))
+})
+
+test('every import cuts a title and a composer’s name too long for a file, says so, and makes a score whose file opens', () => {
+  const title = 'a'.repeat(1001)
+  const composer = 'b'.repeat(1001)
+  const musicXml =
+    `<score-partwise><movement-title>${title}</movement-title>` +
+    `<identification><creator type="composer">${composer}</creator>` +
+    '</identification><part-list><score-part id="P1"/></part-list>' +
+    '<part id="P1"><measure number="1"><attributes><divisions>1</divisions>' +
+    '</attributes><note><pitch><step>C</step><octave>4</octave></pitch>' +
+    '<duration>4</duration><type>whole</type></note></measure></part>' +
+    '</score-partwise>'
+  // A first track that only names the piece, in 1,001 letters, and a second
+  // with one note.
+  const track = (data: string) =>
+    `4d54726b${(data.length / 2).toString(16).padStart(8, '0')}${data}`
+  const midi = Buffer.from(
+    '4d54686400000006000100020060' +
+      track(`00ff038769${'61'.repeat(1001)}00ff2f00`) +
+      track('00903c4060803c0000ff2f00'),
+    'hex',
+  )
+  const tab =
+    `{title: ${title}}\n{composer: ${composer}}\n\n` +
+    'e|--0--2--3--|\nB|-----------|\nG|-----------|\n' +
+    'D|-----------|\nA|-----------|\nE|-----------|\n'
+  const CUT = 'A title or a composer’s name, cut: it was too long'
+  for (const { score, report } of [
+    importMusicXml(musicXml, 'xml'),
+    importMidi(new Uint8Array(midi), 'midi'),
+    importGuitarText(tab, 'tab', () => undefined),
+  ]) {
+    assert.equal(score.title, 'a'.repeat(1000), score.id)
+    assert.equal(
+      report.items.filter(({ what }) => what === CUT).length,
+      1,
+      score.id,
+    )
+    const opened = scoreFromFile(scoreToFile(score), 'opened')
+    assert.equal(opened.title, 'a'.repeat(1000), score.id)
+    if (score.id !== 'midi') {
+      assert.equal(opened.composer, 'b'.repeat(1000), score.id)
+    }
+  }
 })
 
 // A piano score of two measures in two-four whose upper staff has these

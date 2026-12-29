@@ -5,7 +5,6 @@ import {
   isSheetLink,
   sheetFromLink,
   LinkError,
-  LONGEST_TEXT,
   type ChordSheetOptions,
   type ImportReport,
   type SentSheet,
@@ -14,6 +13,7 @@ import { chordShapes, chordTones } from '@gakufu/theory'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
+import { tooLongFor } from './names.ts'
 
 // What a box says that is left for the text to fill.
 const FROM_TEXT = 'From the text'
@@ -92,7 +92,10 @@ export function PasteTab(props: {
     typed: { title: string; composer: string },
     options: ChordSheetOptions,
   ) {
-    setProblem(undefined)
+    const tooLong =
+      tooLongFor('title', typed.title) ?? tooLongFor('composer', typed.composer)
+    setProblem(tooLong)
+    if (tooLong) return
     try {
       const { score, report } = importGuitarText(
         text,
@@ -100,14 +103,10 @@ export function PasteTab(props: {
         chordTones,
         options,
       )
-      // Cut to what a file of the score can hold.
       const titled = {
         ...score,
-        title: (typed.title || score.title).slice(0, LONGEST_TEXT.title),
-        composer: (typed.composer || score.composer)?.slice(
-          0,
-          LONGEST_TEXT.composer,
-        ),
+        title: typed.title || score.title,
+        composer: typed.composer || score.composer,
       }
       if (!titled.title) {
         setProblem('The text gives no title. Type one above.')

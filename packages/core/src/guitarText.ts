@@ -19,6 +19,7 @@ import {
 } from './chordsheet/strums.ts'
 import { newScore } from './measures.ts'
 import type { KeySignature, Score, TimeSignature } from './model.ts'
+import { namesThatFit } from './names.ts'
 import {
   createReporter,
   type ImportReport,
@@ -298,15 +299,21 @@ export function importGuitarText(
     )
   }
 
+  const titled = namesThatFit(
+    facts.composer
+      ? { title: facts.title, composer: facts.composer }
+      : { title: facts.title },
+    reporter,
+  )
   const empty = newScore({
     id,
-    title: facts.title,
+    title: titled.title,
     instrument: 'guitar',
     key,
     time,
     measures,
   })
-  if (facts.composer) empty.composer = facts.composer
+  if (titled.composer) empty.composer = titled.composer
   const written = writeMusic(empty, music, guitar, key, time, strums)
   // Each measure added for a held chord is a guess to be looked at.
   const added = sheets.flatMap(({ first, held }) =>

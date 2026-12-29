@@ -3181,6 +3181,25 @@ test('tablature is shown and hidden by “tab” typed, and Shift+T is no key', 
   assert.equal(commandFor(press('t', { shift: true }), at('normal')), undefined)
 })
 
+test('a title or a composer’s name too long for a file is refused where it is typed, with the reason', () => {
+  const editor = piano()
+  const TITLE = 'Title too long. At most 1,000 characters.'
+  assert.equal(
+    readLine(`title ${'a'.repeat(1000)}`, editor).run !== undefined,
+    true,
+  )
+  assert.deepEqual(readLine(`title ${'a'.repeat(1001)}`, editor), {
+    says: TITLE,
+  })
+  assert.deepEqual(readLine(`composer ${'b'.repeat(1001)}`, editor), {
+    says: 'Composer too long. At most 1,000 characters.',
+  })
+  const rename = COMMANDS.find((command) => command.typed === 'title')
+  const refused = rename?.edit?.(editor, 'a'.repeat(1001))
+  assert.equal(refused?.score, editor.score)
+  assert.equal(refused?.notice, TITLE)
+})
+
 test('a typed line runs the command its words name, and says which before Enter', () => {
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
