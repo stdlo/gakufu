@@ -57,6 +57,7 @@ const PART: Fields<Part> = {
   tuning: true,
   capo: true,
   recorder: true,
+  sound: true,
   showTab: true,
   showFingerings: true,
   showNoteNames: true,
