@@ -121,6 +121,7 @@ function keepOtherSides(measure: StaffMeasure, staff: number): void {
 const MARKING_NAMES: Record<Marking['field'], string> = {
   dynamic: 'Dynamics',
   chordSymbol: 'Chord symbols',
+  words: 'Words',
 }
 
 // Puts each marking on the event that starts where it stands, or else on
@@ -168,7 +169,11 @@ function attachMarkings(
 
 function mark(event: Event, marking: Marking): void {
   if (marking.field === 'dynamic') event.dynamic = marking.value
-  else event.chordSymbol = marking.value
+  else if (marking.field === 'chordSymbol') event.chordSymbol = marking.value
+  else {
+    event.words = marking.value
+    if (marking.below) event.wordsBelow = true
+  }
 }
 
 // The model says only where slurs start and end in a voice, so it holds

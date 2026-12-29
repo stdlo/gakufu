@@ -12,6 +12,7 @@ import {
   measureMetaAt,
   measureNumbers,
   measureTicks,
+  pickupAfter,
   staffMeasureAt,
   tabPositions,
   unsureFrom,
@@ -173,20 +174,47 @@ function workedOutAt(
   ]
 }
 
+// What was last found in a staff's measure, and what besides the measure
+// itself decided it. A change to a score leaves nearly every measure the
+// object it was, so a long score is not read whole for each changed note.
+const lastFound = new WeakMap<
+  StaffMeasure,
+  { decidedBy: unknown[]; findings: Finding[] }
+>()
+
 // What is left to check in a staff's measure.
 function findingsAt(
   score: Score,
   at: MeasureRef,
   jump: ReturnType<typeof brokenJump>,
 ): Finding[] {
-  const measure = score.parts[at.part]?.staves[at.staff]?.measures[at.measure]
-  if (!measure) return []
-  return [
+  const part = score.parts[at.part]
+  const measure = part?.staves[at.staff]?.measures[at.measure]
+  if (!part || !measure) return []
+  // The time and the pickups a measure's length is held to, what its
+  // instrument can play, the part a finding is grouped under, and a jump
+  // from the measure that cannot be followed.
+  const decidedBy = [
+    score.measures[at.measure],
+    pickupAfter(score, at.measure),
+    part.recorder,
+    part.tuning,
+    part.capo,
+    at.part,
+    jump?.measure === at.measure ? jump.why : undefined,
+  ]
+  const last = lastFound.get(measure)
+  if (last?.decidedBy.every((by, index) => by === decidedBy[index])) {
+    return last.findings
+  }
+  const findings = [
     ...workedOutAt(score, at, jump).filter(
       ({ words }) => !measure.passed?.includes(words),
     ),
     ...unsureFinding(measure),
   ]
+  lastFound.set(measure, { decidedBy, findings })
+  return findings
 }
 
 // The score without the passes of findings that are no longer made.
@@ -289,6 +317,7 @@ function linesAt(
   const found = refs.flatMap((at) =>
     findingsAt(score, at, jump).map((finding) => ({ at, finding })),
   )
+  if (found.length === 0) return []
   const shared = Object.values(
     Object.groupBy(found, ({ finding }) => finding.group),
   )

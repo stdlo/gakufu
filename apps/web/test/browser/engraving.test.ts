@@ -15,6 +15,13 @@ import {
   setClef,
   setDynamic,
   setFinger,
+  setGraceNotes,
+  setOrnament,
+  setArpeggio,
+  setBreak,
+  setGlissando,
+  setTremolo,
+  setTremoloToNext,
   setKey,
   setLyric,
   setPluck,
@@ -23,6 +30,7 @@ import {
   toggleArticulation,
   toggleFermata,
   setMeasureMeta,
+  setWords,
   setPickup,
   toggleHairpin,
   toggleOctaveLine,
@@ -2124,7 +2132,33 @@ function wordsOutOfPlace(page: Page): Promise<string[]> {
   )
 }
 
-test('the words of a chord sheet stay on the page of a phone, strummed and over rests, with one chord to a measure and with two', async () => {
+// Every second width from 300 to 480 pixels at which words of a score are
+// out of place, each with those words.
+async function narrowWidthsWithWordsOutOfPlace(
+  score: Score,
+): Promise<string[]> {
+  const page = await openDrawn(score, 300)
+  const found: string[] = []
+  for (let width = 300; width <= 480; width += 2) {
+    await page.setViewportSize({ width, height: 10_000 })
+    // The score is drawn again once its new width is seen.
+    await page.waitForFunction(() => {
+      const root = document.querySelector('.systems')
+      const systems = [...document.querySelectorAll('.system')]
+      return systems.every(
+        (system) =>
+          Number(system.querySelector('svg')?.getAttribute('width')) ===
+          root?.clientWidth,
+      )
+    })
+    const words = await wordsOutOfPlace(page)
+    if (words.length > 0) found.push(`${width}: ${words.join(', ')}`)
+  }
+  await page.context().close()
+  return found
+}
+
+test('the words of a chord sheet stay on the page and clear of each other at every second width from 300 to 480 pixels, strummed and over rests, with one chord to a measure and with two', async () => {
   const sheet = [
     'Tom Dooley',
     'Key: E',
@@ -2139,12 +2173,15 @@ test('the words of a chord sheet stay on the page of a phone, strummed and over 
       shapes,
     })
     assert.equal(score.measures.length, 2)
-    for (const width of [390, 320]) {
-      const page = await openDrawn(score, width)
-      assert.deepEqual(await wordsOutOfPlace(page), [])
-      await page.context().close()
-    }
+    assert.deepEqual(await narrowWidthsWithWordsOutOfPlace(score), [])
   }
+})
+
+test('the names of two chords over one measure of rests stand clear of each other at every second width from 300 to 480 pixels', async () => {
+  const sheet = ['| Emaj7 F#sus4 |', '| Dbmaj9 Gbmaj7#11 |']
+  const { score } = importGuitarText(sheet.join('\n'), 'sheet', chordTones)
+  assert.equal(score.measures.length, 2)
+  assert.deepEqual(await narrowWidthsWithWordsOutOfPlace(score), [])
 })
 
 test('ten words under one note stand in rows inside the page of a phone, over the next verse', async () => {
@@ -2174,6 +2211,24 @@ test('ten words under one note stand in rows inside the page of a phone, over th
     assert.deepEqual(await wordsOutOfPlace(page), [])
     await page.context().close()
   }
+})
+
+test('the words of a measure before a change of key on a phone end before the warning of it', async () => {
+  const words = 'Met her on the mountain and there I took her'
+  let score = written([['C4/w', 'C4/w']], { fifths: 4 })
+  score = setLyric(score, at(0, 0, 0), 1, words)
+  score = setKey(score, 1, { fifths: -5, mode: 'major' })
+  const [first = []] = await draw(score, 390)
+  const sung = first.filter(({ text }) => /[a-z]{2}/.test(text))
+  const warning = marksIn(first, 'warning')
+  // Rows of 12 letters: those of 15 would fit the line without the warning.
+  assert.deepEqual(
+    sung.map(({ text }) => text),
+    ['Met her on', 'the mountain', 'and there I', 'took her'],
+  )
+  assert.equal(warning.filter(({ text }) => text === FLAT).length, 5)
+  const end = Math.max(...sung.map(({ box }) => box.right))
+  assert.ok(end < Math.min(...warning.map(({ box }) => box.left)))
 })
 
 const QUARTER_TICKS = 6720
@@ -2633,4 +2688,427 @@ test('an octave line over the last note of a second voice that ends early runs u
   assert.ok(hook && d)
   // The hook is a space before the D.
   assert.equal(hook.path[0], d.x - 10)
+})
+
+// The marks of the small notes before a note: VexFlow draws them inside the
+// group of the note's own heads.
+function smallNotes(system: Mark[]): Mark[] {
+  return system.filter(
+    (mark) => mark.in.filter((kind) => kind === 'stavenote').length === 2,
+  )
+}
+
+test('a small note before a note is small, left of it with its accidental, its stem up, with its stroke and its slur', async () => {
+  const score = setGraceNotes(written([['C5/q E5/q G5/h']]), at(0, 0, 1), {
+    pitches: [{ step: 'D', alter: 1, octave: 5 }],
+    slashed: true,
+    slurred: true,
+  })
+  const [system = []] = await draw(score)
+  const small = smallNotes(system)
+  const [, note] = headsOn(system, 'e0a4', staffLines(system)[0] ?? []).filter(
+    (mark) => !small.includes(mark),
+  )
+  const [head] = small.filter(({ text }) => text === 'e0a4')
+  const [sharp] = small.filter(({ text }) => text === 'e262')
+  const [flag] = small.filter(({ text }) => text === 'e240')
+  const [stem] = small.filter(({ in: kinds }) => kinds.at(-1) === 'stem')
+  assert.ok(note && head && sharp && flag && stem)
+  // Two thirds of a note's size, on the space between C and E.
+  assert.deepEqual([note.size, head.size, sharp.size], [30, 20, 20])
+  assert.deepEqual([note.y, head.y], [35, 40])
+  assert.ok(sharp.x < head.x && head.box.right < note.x)
+  const [, bottom = 0, , top = 0] = stem.path
+  assert.deepEqual([bottom, Math.round(top)], [40, 20])
+  // The stroke crosses the stem from the lower left to the upper right.
+  const [stroke] = system.filter(
+    ({ in: kinds, path }) =>
+      kinds.join() === 'stavenote,notehead' && path.length === 4,
+  )
+  assert.ok(stroke)
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = stroke.path
+  const stemX = stem.path[0] ?? 0
+  assert.ok(x1 < stemX && stemX < x2 && y1 > y2)
+  // The slur starts under the small note and ends under the note.
+  const [slur] = marksIn(system, 'stavetie')
+  assert.ok(slur)
+  const ends = [slur.path[0] ?? 0, slur.path[4] ?? 0].toSorted((a, b) => a - b)
+  assert.ok(ends[0] === head.x && (ends[1] ?? 0) > note.x)
+  assert.ok(slur.box.top > head.y)
+})
+
+test('several small notes before a note share a beam, and one in a lower voice has its stem down', async () => {
+  const pair = setGraceNotes(written([['C5/q E5/q G5/h']]), at(0, 0, 1), {
+    pitches: [
+      { step: 'C', alter: 0, octave: 5 },
+      { step: 'D', alter: 0, octave: 5 },
+    ],
+  })
+  const [beamed = []] = await draw(pair)
+  const heads = smallNotes(beamed).filter(({ text }) => text === 'e0a4')
+  assert.deepEqual(
+    heads.map(({ y, size }) => [y, size]),
+    [
+      [45, 20],
+      [40, 20],
+    ],
+  )
+  assert.equal(
+    smallNotes(beamed).filter(({ text }) => text === 'e240').length,
+    0,
+  )
+  // Two beams, as sixteenths have, inside the note's own group.
+  const beams = beamed.filter(
+    ({ in: kinds }) => kinds.join() === 'stavenote,notehead,beam',
+  )
+  assert.equal(beams.length, 2)
+  const lower = setGraceNotes(
+    written([['C5/h G5/h | E4/h G4/h']]),
+    { ...at(0, 0, 1), voice: 1 },
+    { pitches: [{ step: 'F', alter: 0, octave: 4 }] },
+  )
+  const [voices = []] = await draw(lower)
+  const [stem] = smallNotes(voices).filter(
+    ({ in: kinds }) => kinds.at(-1) === 'stem',
+  )
+  const [, from = 0, , to = 0] = stem?.path ?? []
+  assert.ok(to > from)
+})
+
+test('a small note before a guitar’s note is a small fret on the tablature, on the string of its note', async () => {
+  const score = setGraceNotes(
+    written([['E4/q G4/q B3/h']], { instrument: 'guitar' }),
+    at(0, 0, 1),
+    { pitches: [{ step: 'F', alter: 1, octave: 4 }], slashed: true },
+  )
+  const [system = []] = await draw(showing(score, { showTab: true }))
+  const frets = marksIn(system, 'tabnote').filter(({ text }) => text)
+  const [open, third, small] = frets
+  assert.ok(open && third && small)
+  assert.deepEqual([open.text, third.text, small.text], ['0', '3', '2'])
+  // It is drawn inside its note, two thirds of a fret's size, on the same
+  // string and to the left.
+  assert.deepEqual(small.in, ['tabnote', 'tabnote'])
+  assert.deepEqual([third.size, Math.round(small.size * 100) / 100], [11, 7.33])
+  assert.ok(Math.abs(small.y - third.y) < 2)
+  assert.ok(open.x < small.x && small.x < third.x)
+})
+
+// What is drawn once a mark is typed on the line at an event of a score that
+// was drawn without it, which keeps what it can of that drawing.
+async function drawnAfterTyping(
+  score: Score,
+  eventsOn: number,
+  line: string,
+): Promise<Mark[][]> {
+  const page = await openDrawn(score, 1200)
+  await page.keyboard.press('e')
+  for (let moved = 0; moved < eventsOn; moved += 1) {
+    await page.keyboard.press('l')
+  }
+  await page.keyboard.press(':')
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+  const systems: Mark[][] = []
+  for (const svg of await page.locator('.systems svg').all()) {
+    systems.push(await svg.evaluate(readMarks))
+  }
+  await page.context().close()
+  return systems
+}
+
+test('small notes typed before a note of a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written([['C5/q E5/q G5/h', 'C5/w']])
+  const graced = setGraceNotes(score, at(0, 0, 1), {
+    pitches: [{ step: 'D', alter: 1, octave: 5 }],
+    slashed: true,
+    slurred: true,
+  })
+  const kept = await drawnAfterTyping(score, 1, 'grace d# slur')
+  assert.equal(smallNotes(kept[0] ?? []).length, 4)
+  assert.deepEqual(kept, await draw(graced))
+})
+
+// One mark of a kind the staff's own stack draws, with what it is made of.
+function stacked(system: Mark[], kind: string): Mark[] {
+  return system.filter(({ in: kinds }) => kinds.at(-1) === kind)
+}
+
+test('an ornament is over its note and the staff, its accidental over it, and a trill’s wavy line runs to the next note', async () => {
+  const marked = setOrnament(
+    setOrnament(written([['C5/h E5/q G5/q']]), [at(0, 0, 0)], {
+      kind: 'trill',
+      alter: -1,
+      line: true,
+    }),
+    [at(0, 0, 2)],
+    { kind: 'mordent' },
+  )
+  const [system = []] = await draw(marked)
+  const [top = 0] = staffLines(system)[0] ?? []
+  const heads = headsOn(system, 'e0a4', staffLines(system)[0] ?? [])
+  const [half] = headsOn(system, 'e0a3', staffLines(system)[0] ?? [])
+  const [quarter, last] = heads
+  const [trill, waves, mordent] = stacked(system, 'ornament')
+  const [flat] = stacked(system, 'ornamentSign')
+  assert.ok(half && quarter && last && trill && waves && mordent && flat)
+  assert.deepEqual(
+    [trill.text, mordent.text, flat.text],
+    ['e566', 'e56d', 'e260'],
+  )
+  // Each is over the middle of its note's head, to within the pixel or two
+  // that its ink is off the middle of its width, and clear of the staff.
+  const middle = ({ box }: Mark) => (box.left + box.right) / 2
+  const isOver = (mark: Mark, head: Mark) =>
+    Math.abs(middle(mark) - middle(head)) <= 2
+  assert.ok(isOver(trill, half) && isOver(flat, half) && isOver(mordent, last))
+  // The staff's top line is drawn from 72 to 73. The trill is written half
+  // a space over it, its flat over its letters, and the mordent half a
+  // space over its note's head, a quarter space higher for its stroke.
+  assert.equal(top, 72.5)
+  assert.deepEqual([trill.y, mordent.y], [67, 54.5])
+  assert.ok(flat.y < trill.y - 15 && flat.y > trill.y - 30)
+  // The line is waves of one sign, from the letters to before the next note.
+  assert.match(waves.text, /^(eaa4)+$/)
+  assert.ok(waves.box.left > trill.box.right)
+  assert.ok(waves.box.right < quarter.box.left)
+  assert.ok(waves.box.right > quarter.box.left - 30)
+  assert.equal(waves.y, 64)
+})
+
+test('an ornament typed on a note of a drawn score is drawn as a fresh drawing has it', async () => {
+  const score = written([['C5/h E5/q G5/q', 'C5/w']])
+  const trilled = setOrnament(score, [at(0, 0, 0)], { kind: 'trill' })
+  const kept = await drawnAfterTyping(score, 0, 'trill')
+  assert.equal(stacked(kept[0] ?? [], 'ornament').length, 1)
+  assert.deepEqual(kept, await draw(trilled))
+  const lined = await drawnAfterTyping(trilled, 0, 'wavy')
+  assert.equal(stacked(lined[0] ?? [], 'ornament').length, 2)
+  assert.deepEqual(
+    lined,
+    await draw(
+      setOrnament(score, [at(0, 0, 0)], { kind: 'trill', line: true }),
+    ),
+  )
+})
+
+const FIGURED = [['C5/q E5/q G5/q A4/q', 'C5/h E5/h', 'C5/w']]
+
+test('an arpeggio sign is before its note with its arrow at the bottom, a tremolo’s strokes are across the stem or between two notes, and a glissando runs from one head to the next', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setTremoloToNext(
+    setGlissando(
+      setGlissando(
+        setTremolo(
+          setArpeggio(written(FIGURED), [first(0)], 'down'),
+          [first(1)],
+          2,
+        ),
+        first(2),
+        'straight',
+      ),
+      first(3),
+      'wavy',
+    ),
+    at(0, 1, 0),
+    3,
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, e, g, a] = headsOn(system, 'e0a4', lines)
+  // The two halves of the second measure are drawn as whole notes: each
+  // with the length of both.
+  const [left, right, whole] = headsOn(system, 'e0a2', lines)
+  assert.ok(c && e && g && a && left && right && whole)
+  const wave = system.find(({ text }) => /^(eaaa)+$/.test(text))
+  const arrow = system.find(({ text }) => text === 'eb7c')
+  assert.ok(wave && arrow)
+  assert.ok(wave.x < c.x && wave.x > c.x - 15)
+  assert.ok(arrow.x < c.x && arrow.y > c.y)
+  // The second note's stem goes down from the left of its head at 35, for
+  // three and a half spaces. The strokes are midway between the head's own
+  // space and the stem's tip.
+  const [strokes] = stacked(system, 'tremolo')
+  assert.ok(strokes)
+  assert.equal(strokes.text, 'e221')
+  assert.ok(Math.abs(strokes.x - e.x) <= 2)
+  assert.deepEqual([e.y, strokes.y], [35, 57.5])
+  const [straight, wavy] = stacked(system, 'glissando')
+  assert.ok(straight && wavy)
+  const [fromX = 0, fromY, toX = 0, toY] = straight.path
+  assert.ok(fromX > g.box.right && fromX < g.box.right + 8)
+  assert.ok(toX < a.box.left && toX > a.box.left - 8)
+  assert.deepEqual([fromY, toY], [g.y, a.y])
+  assert.match(wavy.text, /^(eaaf)+$/)
+  assert.ok(wavy.x > a.box.right && wavy.x < left.box.left)
+  assert.equal(wavy.y, a.y)
+  const between = stacked(system, 'alternating-tremolo')
+  assert.equal(between.length, 3)
+  for (const stroke of between) {
+    assert.ok(stroke.box.left >= left.box.right)
+    assert.ok(stroke.box.right <= right.box.left)
+  }
+})
+
+test('a guitar’s arpeggio sign is before the note and before its fret on the tablature', async () => {
+  const score = setArpeggio(
+    written([['E4/q G4/q B3/h']], { instrument: 'guitar' }),
+    [at(0, 0, 1)],
+    'up',
+  )
+  const [system = []] = await draw(showing(score, { showTab: true }))
+  const signs = system.filter(({ text }) => /^(eaa9)+$/.test(text))
+  assert.deepEqual(
+    signs.map((sign) => sign.in[0]),
+    ['stavenote', 'tabnote'],
+  )
+  const [, third] = marksIn(system, 'tabnote').filter(({ text }) =>
+    /^\d$/.test(text),
+  )
+  const [, onTab] = signs
+  assert.ok(third && onTab)
+  assert.equal(third.text, '3')
+  assert.ok(onTab.x < third.x && onTab.x > third.x - 20)
+})
+
+test('an arpeggio, a tremolo, and a glissando typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(FIGURED)
+  const first = (event: number) => at(0, 0, event)
+  const spread = await drawnAfterTyping(score, 0, 'arpeggio down')
+  assert.deepEqual(spread, await draw(setArpeggio(score, [first(0)], 'down')))
+  const struck = await drawnAfterTyping(score, 1, 'tremolo 2')
+  assert.equal(stacked(struck[0] ?? [], 'tremolo').length, 1)
+  assert.deepEqual(struck, await draw(setTremolo(score, [first(1)], 2)))
+  const between = await drawnAfterTyping(score, 4, 'between 3')
+  assert.equal(stacked(between[0] ?? [], 'alternating-tremolo').length, 3)
+  assert.deepEqual(between, await draw(setTremoloToNext(score, at(0, 1, 0), 3)))
+  const glided = await drawnAfterTyping(score, 2, 'glissando')
+  assert.equal(stacked(glided[0] ?? [], 'glissando').length, 1)
+  assert.deepEqual(
+    glided,
+    await draw(setGlissando(score, first(2), 'straight')),
+  )
+  // One that leads over the barline is drawn from its own measure.
+  const over = await drawnAfterTyping(score, 3, 'wavy glissando')
+  assert.equal(stacked(over[0] ?? [], 'glissando').length, 1)
+  assert.deepEqual(over, await draw(setGlissando(score, first(3), 'wavy')))
+})
+
+const BROKEN = [['C5/q E5/q G5/q A4/q', 'C5/w']]
+
+test('a breath mark is over the staff and a caesura through its top line, each before the next note or the barline, and sfz is drawn in the letters of a dynamic', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setDynamic(
+    toggleArticulation(
+      setBreak(
+        setBreak(written(BROKEN), [first(0)], 'breath'),
+        [first(3)],
+        'caesura',
+      ),
+      [first(1)],
+      'staccatissimo',
+    ),
+    first(2),
+    'sfz',
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, e, , a] = headsOn(system, 'e0a4', lines)
+  const [whole] = headsOn(system, 'e0a2', lines)
+  const [breath, caesura] = stacked(system, 'break')
+  assert.ok(c && e && a && whole && breath && caesura)
+  assert.deepEqual([breath.text, caesura.text], ['e4ce', 'e4d1'])
+  // The staff's top line is drawn from 30 to 31. The comma is written a
+  // space over it, and the caesura on the second line, from where its
+  // strokes rise through the top one.
+  assert.equal(lines[0], 30.5)
+  assert.deepEqual([breath.y, caesura.y], [20, 40])
+  assert.ok(breath.x > c.box.right && breath.textEnd < e.box.left)
+  assert.ok(breath.textEnd > e.box.left - 15)
+  assert.ok(caesura.x > a.box.right && caesura.textEnd < whole.box.left)
+  // The wedge is over the second note, whose stem goes down.
+  const wedge = system.find(({ text }) => text === 'e4a6')
+  assert.ok(wedge)
+  assert.ok(wedge.y < e.y && Math.abs(wedge.x - e.x) < 8)
+  // The letters s, f, and z of the music font.
+  assert.ok(system.some(({ text }) => text === 'e524e522e525'))
+})
+
+test('a breath mark, a caesura, a staccatissimo, and an sfz typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(BROKEN)
+  const first = (event: number) => at(0, 0, event)
+  const breathed = await drawnAfterTyping(score, 0, 'breath')
+  assert.equal(stacked(breathed[0] ?? [], 'break').length, 1)
+  assert.deepEqual(breathed, await draw(setBreak(score, [first(0)], 'breath')))
+  const cut = await drawnAfterTyping(score, 3, 'caesura')
+  assert.equal(stacked(cut[0] ?? [], 'break').length, 1)
+  assert.deepEqual(cut, await draw(setBreak(score, [first(3)], 'caesura')))
+  const wedged = await drawnAfterTyping(score, 1, 'staccatissimo')
+  assert.deepEqual(
+    wedged,
+    await draw(toggleArticulation(score, [first(1)], 'staccatissimo')),
+  )
+  const struck = await drawnAfterTyping(score, 2, 'sfz')
+  assert.deepEqual(struck, await draw(setDynamic(score, first(2), 'sfz')))
+})
+
+const WORDED = [['C5/q E5/q G5/q A4/q', 'C5/w']]
+
+test('words are over the staff at their note or under it, and a rehearsal mark is in a box over its barline and over the words', async () => {
+  const first = (event: number) => at(0, 0, event)
+  const marked = setMeasureMeta(
+    setWords(
+      setWords(written(WORDED), first(0), 'dolce', 'below'),
+      first(2),
+      'pizz.',
+    ),
+    1,
+    { rehearsal: 'B' },
+  )
+  const [system = []] = await draw(marked)
+  const lines = staffLines(system)[0] ?? []
+  const [c, , g] = headsOn(system, 'e0a4', lines)
+  const [whole] = headsOn(system, 'e0a2', lines)
+  const under = system.find(({ text }) => text === 'dolce')
+  const over = system.find(({ text }) => text === 'pizz.')
+  const [letter] = stacked(system, 'rehearsal')
+  assert.ok(c && g && whole && under && over && letter)
+  assert.equal(letter.text, 'B')
+  const [top = NaN, , , , bottom = NaN] = lines
+  assert.ok(over.y < top && under.y > bottom)
+  assert.ok(Math.abs(over.x - g.box.left) < 8)
+  assert.ok(Math.abs(under.x - c.box.left) < 8)
+  assert.ok(letter.y < over.y)
+  assert.ok(letter.x > g.box.right && letter.x < whole.box.left)
+})
+
+test('the words at two notes in a row stand at least a space apart on a page too narrow for more', async () => {
+  const over = setWords(written(WORDED), at(0, 0, 0), 'poco a poco')
+  const score = setWords(over, at(0, 0, 1), 'molto cantabile')
+  const [system = []] = await draw(score, 300)
+  const first = system.find(({ text }) => text === 'poco a poco')
+  const second = system.find(({ text }) => text === 'molto cantabile')
+  assert.ok(first && second)
+  // A space is 4 wide at the size of the words.
+  const gap = second.box.left - first.box.right
+  assert.ok(gap > 3.5, `${gap} apart`)
+})
+
+test('words and a rehearsal mark typed on a drawn score are drawn as a fresh drawing has them', async () => {
+  const score = written(WORDED)
+  const first = (event: number) => at(0, 0, event)
+  const over = await drawnAfterTyping(score, 2, 'text pizz.')
+  assert.ok(over[0]?.some(({ text }) => text === 'pizz.'))
+  assert.deepEqual(over, await draw(setWords(score, first(2), 'pizz.')))
+  const under = await drawnAfterTyping(score, 0, 'expression dolce')
+  assert.deepEqual(
+    under,
+    await draw(setWords(score, first(0), 'dolce', 'below')),
+  )
+  const lettered = await drawnAfterTyping(score, 0, 'rehearsal A')
+  assert.equal(stacked(lettered[0] ?? [], 'rehearsal')[0]?.text, 'A')
+  assert.deepEqual(
+    lettered,
+    await draw(setMeasureMeta(score, 0, { rehearsal: 'A' })),
+  )
 })

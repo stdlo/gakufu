@@ -92,12 +92,16 @@ export async function openFrom(page: Page, name: string): Promise<void> {
 // What unfolds the script in Import PDF.
 export const ANOTHER_WAY = 'A script, for lyrics too'
 
+// The words of what the keyboard is on, or of its label, or the name of a
+// box that has neither.
 export function focusedName(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     const focused = document.activeElement
-    const label = focused?.closest('label, fieldset')
+    if (!focused || focused === document.body) return null
+    const label = focused.closest('label, fieldset')
     const named = label?.querySelector('span, legend') ?? label ?? focused
-    return focused === document.body ? null : (named?.textContent ?? '')
+    const words = named.textContent
+    return words === '' ? (focused.getAttribute('aria-label') ?? '') : words
   })
 }
 

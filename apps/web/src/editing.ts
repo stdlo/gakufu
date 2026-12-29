@@ -1,0 +1,51 @@
+// Opening a score in the editor. This file, the editor's screen, and all
+// they need, the notation and its fonts among them, are fetched apart from
+// the library, which uses none of it.
+
+import type { Score } from '@gakufu/core'
+import { loadFonts } from '@gakufu/render'
+import { autosave } from './autosave.ts'
+import type { Stored } from './db.ts'
+import { openScore } from './editor.ts'
+import { setReading } from './modes.ts'
+import { closePlayback } from './playback.ts'
+import { closeSource, openSource } from './source.ts'
+import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
+
+export { EditorScreen } from './EditorScreen.tsx'
+
+// Makes a stored score the open one, to be read as from a stand or viewed
+// with the bars, and saved as it changes, until `closing` is aborted. That
+// may be before it has opened, and then it never does. Once it is closed,
+// `onClosed` is given its last save, which resolves when it has settled.
+export async function edit(
+  stored: Stored,
+  isRead: boolean,
+  closing: AbortSignal,
+  onClosed: (lastSave: Promise<void>) => void,
+): Promise<void> {
+  // Notation is measured with the music font, so nothing draws before it.
+  await loadFonts()
+  await openSource(stored.id)
+  if (closing.aborted) return
+  openEditor(setReading(openScore(stored.score), isRead))
+  const stopSaving = autosave()
+  closing.addEventListener('abort', () => {
+    closePlayback()
+    onClosed(stopSaving())
+    closeSource()
+    setEditor(undefined)
+  })
+}
+
+// Makes a score from a link the open one, for viewing, until `closing` is
+// aborted. It has no pages, and nothing of it is saved.
+export async function view(score: Score, closing: AbortSignal): Promise<void> {
+  await loadFonts()
+  if (closing.aborted) return
+  setUnkeptEditor(openScore(score))
+  closing.addEventListener('abort', () => {
+    closePlayback()
+    setEditor(undefined)
+  })
+}

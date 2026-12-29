@@ -52,6 +52,7 @@ const WORDED = [
   '.app-options',
   '.fingering',
   '.this-score',
+  '.read',
   '.segmented',
 ]
 
@@ -66,6 +67,9 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 // Help, which open from the foot of “This score” and from its status line.
 export function TopBar(props: {
   run: Run
+  // Where the way back goes for a score read in a list: to the list, by
+  // its name.
+  back: { to: string; name: string } | undefined
   playing: boolean
   sidePanel: boolean
   // Whether the piano keys are shown under the score.
@@ -94,9 +98,9 @@ export function TopBar(props: {
       <header className="bar top" ref={bar}>
         <a
           className="tool"
-          href="#/"
-          aria-label="Back to the library"
-          title="Library"
+          href={props.back?.to ?? '#/'}
+          aria-label={props.back ? 'Back to the list' : 'Back to the library'}
+          title={props.back?.name ?? 'Library'}
         >
           <Icon name="back" />
         </a>
@@ -128,6 +132,11 @@ export function TopBar(props: {
             </span>
           </button>
         </div>
+        {viewing && (
+          <div className="read">
+            <Tool id="read" run={run} icon="stand" text="Read" />
+          </div>
+        )}
         <Tool
           id="play"
           run={run}

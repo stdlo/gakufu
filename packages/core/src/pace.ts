@@ -49,9 +49,20 @@ export function closesBefore(measures: MeasureMeta[], index: number): boolean {
   )
 }
 
-// The tempo each measure is played at: where it starts, and each step a
-// "rit." or an "accel." changes it by on the way. `ticks` is how long each
-// measure lasts.
+// A "rit." or an "accel.": the measures it runs over, and the tempos it
+// goes from and towards.
+type Gradual = { first: number; count: number; from: number; to: number }
+
+// A measure's tempo as far as the marks say it, whatever its notes are:
+// the one it is played at throughout, or the gradual change it is in.
+type Pace = { tempo: number } | Gradual
+
+// The paces last read from the marks of a score's measures. An edit to the
+// notes leaves the measures marked as they were, so a long score's marks
+// are not read again for each changed note.
+const lastPaces = new WeakMap<MeasureMeta[], Pace[]>()
+
+// The pace of each measure.
 //
 // A tempo belongs to the place in the score where it is written, so a
 // repeat goes back to the tempo its first measure had. A "rit." or an
@@ -60,17 +71,16 @@ export function closesBefore(measures: MeasureMeta[], index: number): boolean {
 // After that close the last tempo a number or a word set holds again, and so
 // it does at "a tempo" and at words that give no speed of their own. "Tempo
 // I" goes back to the first tempo of the score.
-export function measureTempos(
-  measures: MeasureMeta[],
-  ticks: number[],
-): TempoStep[][] {
-  const steps: TempoStep[][] = []
+function pacesOf(measures: MeasureMeta[]): Pace[] {
+  const last = lastPaces.get(measures)
+  if (last) return last
+  const paces: Pace[] = []
   const first = firstTempo(measures)
   let settled = DEFAULT_TEMPO
   let now = settled
   measures.forEach((meta, index) => {
-    // A measure inside a gradual change has its steps already.
-    if (steps[index]) return
+    // A measure inside a gradual change has its pace already.
+    if (paces[index]) return
     const words = meta.tempoWords ? readTempoWords(meta.tempoWords) : undefined
     const set =
       speedSet(meta) ?? (words?.kind === 'tempoPrimo' ? first : undefined)
@@ -80,19 +90,58 @@ export function measureTempos(
       : true
     if (!goesOnChanged || closesBefore(measures, index)) now = settled
     if (words?.kind !== 'change') {
-      steps.push([{ from: 0, tempo: now }])
+      paces.push({ tempo: now })
       return
     }
     const next = measures.findIndex(
       (later, at) =>
         at > index && (hasTempoMark(later) || closesBefore(measures, at)),
     )
-    const lengths = ticks.slice(index, next === -1 ? measures.length : next)
-    const target = now * words.factor
-    steps.push(...gradually(now, target, lengths))
-    now = target
+    const count = (next === -1 ? measures.length : next) - index
+    const change = { first: index, count, from: now, to: now * words.factor }
+    paces.push(...Array.from({ length: count }, () => change))
+    now = change.to
   })
-  return steps
+  lastPaces.set(measures, paces)
+  return paces
+}
+
+// The steps of each measure a gradual change runs over. `ticksOf` is how
+// long a measure lasts, which takes every note of it.
+function stepsOf(
+  change: Gradual,
+  ticksOf: (measure: number) => number,
+): TempoStep[][] {
+  const lengths = Array.from({ length: change.count }, (_, measure) =>
+    ticksOf(change.first + measure),
+  )
+  return gradually(change.from, change.to, lengths)
+}
+
+// The tempo each measure is played at: where it starts, and each step a
+// "rit." or an "accel." changes it by on the way.
+export function measureTempos(
+  measures: MeasureMeta[],
+  ticksOf: (measure: number) => number,
+): TempoStep[][] {
+  return pacesOf(measures).flatMap((pace, index) => {
+    if ('tempo' in pace) return [[{ from: 0, tempo: pace.tempo }]]
+    return pace.first === index ? stepsOf(pace, ticksOf) : []
+  })
+}
+
+// The tempo a measure starts at. Only the measures of a gradual change it
+// is in are asked how long they last.
+export function tempoAtStart(
+  measures: MeasureMeta[],
+  measure: number,
+  ticksOf: (measure: number) => number,
+): number {
+  const pace = pacesOf(measures)[measure]
+  if (!pace) return DEFAULT_TEMPO
+  if ('tempo' in pace) return pace.tempo
+  const [first] = stepsOf(pace, ticksOf)[measure - pace.first] ?? []
+  return first?.tempo ?? DEFAULT_TEMPO
 }
 
 // The steps of a change from one tempo to another over measures of these

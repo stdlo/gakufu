@@ -3,6 +3,7 @@ import {
   halveNotes,
   holdNotes,
   joinVoices,
+  MARK_NAMES,
   measureNumbers,
   type EventRef,
   type MarkName,
@@ -39,23 +40,24 @@ const WHY_KEPT: Record<RestKept['why'], string> = {
 }
 
 // Each kind of mark as it is said of one and of several.
-const MARK_WORDS: [MarkName, string, string][] = [
-  ['tie', 'tie', 'ties'],
-  ['slur', 'slur', 'slurs'],
-  ['hairpin', 'hairpin', 'hairpins'],
-  ['pedal', 'pedal mark', 'pedal marks'],
-  ['fermata', 'fermata', 'fermatas'],
-  ['dynamic', 'dynamic', 'dynamics'],
-  ['chord symbol', 'chord symbol', 'chord symbols'],
-  ['lyric', 'syllable', 'syllables'],
-]
+const MARK_WORDS: Record<MarkName, [string, string]> = {
+  tie: ['tie', 'ties'],
+  slur: ['slur', 'slurs'],
+  hairpin: ['hairpin', 'hairpins'],
+  pedal: ['pedal mark', 'pedal marks'],
+  fermata: ['fermata', 'fermatas'],
+  dynamic: ['dynamic', 'dynamics'],
+  'chord symbol': ['chord symbol', 'chord symbols'],
+  lyric: ['syllable', 'syllables'],
+}
 
 // What an edit took away besides what it was asked to, in a sentence, or
 // nothing when it took nothing.
 function removedNotice(removed: MarksRemoved): string | undefined {
-  const counted = MARK_WORDS.flatMap(([name, one, several]) => {
+  const counted = MARK_NAMES.flatMap((name) => {
     const count = removed[name]
     if (count === undefined) return []
+    const [one, several] = MARK_WORDS[name]
     return [`${count} ${count === 1 ? one : several}`]
   })
   return counted.length > 0

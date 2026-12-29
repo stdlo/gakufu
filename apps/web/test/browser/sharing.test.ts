@@ -13,8 +13,10 @@ import {
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
+import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
+  ANOTHER_WAY,
   assertPageShown,
   clickAfter,
   firstVoice,
@@ -168,7 +170,7 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
   await newRecorderScore(sender.page, 'Shared')
   await sender.page.keyboard.press('n')
   for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
-  const link = await copiedLink(sender.page, 436)
+  const link = await copiedLink(sender.page, 438)
   const sent = await savedScore(sender.page, 'Shared')
   assert.match(new URL(link).hash, /^#\/shared\/1\//)
 
@@ -544,6 +546,142 @@ test('a MIDI file that was cut off is refused in words', async () => {
     'half.mid could not be opened. The MIDI file stops too early. It may have been cut off.',
   )
   assert.deepEqual(errors, [])
+})
+
+// A page whose requests for one part of the app all fail, as on a first
+// visit that has lost its connection. The build names a part's files after
+// the part.
+async function openWithout(part: string): Promise<Page> {
+  const context = await newContext()
+  await context.route(`**/assets/${part}-*`, (route) => route.abort())
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  return page
+}
+
+test('a score whose editor cannot be fetched is not opened, the library says why, and it opens once the editor can be', async () => {
+  const page = await openWithout('editing')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'The editor didn’t load. Check the network, then open it.',
+  )
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  await page.context().unroute('**/assets/editing-*')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+test('Help that cannot be fetched says why under its heading, and is there once it is opened again', async () => {
+  const page = await openWithout('Help')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const opener = page.getByRole('button', { name: 'Help', exact: true })
+  await opener.click()
+  assert.equal(
+    await help.getByRole('alert').textContent(),
+    'Help didn’t load. Check the network, then open it.',
+  )
+  assert.equal(await help.getByRole('status').count(), 0)
+  await page.context().unroute('**/assets/Help-*')
+  await page.keyboard.press('Escape')
+  await opener.click()
+  await help.getByRole('heading', { name: 'First things' }).waitFor()
+  assert.equal(await help.getByRole('alert').count(), 0)
+})
+
+test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
+  const context = await newContext()
+  // The editor's file is held back until the test lets it go.
+  let fetchEditor = () => {}
+  const held = new Promise<void>((resolve) => {
+    fetchEditor = resolve
+  })
+  await context.route('**/assets/editing-*', async (route) => {
+    await held
+    await route.continue()
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  assert.equal(
+    await page.getByRole('status').textContent(),
+    'Opening the score.',
+  )
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  fetchEditor()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+// A browser whose storage fails when one of its stores is read.
+function storageWithout(store: string): void {
+  const transaction = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (names === store) throw new DOMException('No store', 'UnknownError')
+    return transaction.call(this, names, ...rest)
+  }
+}
+
+for (const [store, refusal] of [
+  ['scores', 'The score couldn’t be read from storage. Reload the page.'],
+  ['sources', '“Ode to Joy” didn’t open. Reload the page, then open it again.'],
+] as const) {
+  test(`a score that fails to open when “${store}” cannot be read is not opened, and the library says why`, async () => {
+    const context = await newContext()
+    const page = await context.newPage()
+    await page.addInitScript(storageWithout, store)
+    await page.goto(address)
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    assert.equal(await page.getByRole('alert').textContent(), refusal)
+    await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  })
+}
+
+test('a file opened when its reader cannot be fetched is refused in words', async () => {
+  const page = await openWithout('readers')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tune.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from('MThd'),
+  })
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'tune.mid could not be opened. What reads files didn’t load. Check the ' +
+      'network, then open it.',
+  )
+})
+
+test('a PDF is not sent to an import service when what reads its result cannot be fetched', async () => {
+  const page = await openWithout('readers')
+  const asked: string[] = []
+  await page.context().route('**/service/**', (route) => {
+    asked.push(route.request().method())
+    return route.fulfill({ json: { jobId: 'one' } })
+  })
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByText(ANOTHER_WAY).click()
+  await page.getByText('Or an import service').click()
+  const { origin } = new URL(page.url())
+  await page.getByLabel('Address').fill(`${origin}/service`)
+  await page.getByLabel('Token').fill('token')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('PDF or picture').setInputFiles({
+    name: 'Minuet.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF'),
+  })
+  await page.getByRole('button', { name: 'Read it' }).click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'What reads files didn’t load. Check the network, then open it.',
+  )
+  assert.deepEqual(asked, [])
 })
 
 const TAB = [

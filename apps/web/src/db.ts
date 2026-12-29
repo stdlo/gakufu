@@ -1,5 +1,6 @@
-// The library: every score, kept in the browser's IndexedDB, and for a
-// score recognized from pages, those pages.
+// The library: every score, kept in the browser's IndexedDB with a list of
+// them all, for a score recognized from pages, those pages, what syncing
+// with a place has noted of each, and the lists the user puts scores in.
 
 import {
   fromOlderVersion,
@@ -11,19 +12,22 @@ import {
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
 import { copiesLeft, keepCopy } from './leavingCopy.ts'
+import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
   deletedNow,
   isInStep,
+  listingOf,
   putBack,
   storedNew,
   type Entry,
   type Left,
+  type Listed,
   type Noted,
   type Stored,
 } from './stored.ts'
 
-export type { Stored }
+export type { Listed, Stored }
 
 // How long a deleted score can be put back: until the evening after the next,
 // for whoever misses it at the same hour as they deleted it. Its pages, which
@@ -44,10 +48,13 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-// Each is kept under a score's id: the score, the pages it was read from,
-// what its import left out, and what syncing with a place has noted of it.
-const STORES = ['scores', 'sources', 'reports', 'noted'] as const
-type StoreName = (typeof STORES)[number]
+// What is kept under a score's id: the score, what the library shows of it,
+// its pages, its import's report, and what syncing with a place has noted
+// of it.
+const STORES = ['scores', 'listed', 'sources', 'reports', 'noted'] as const
+// The lists the user makes, each under an id of its own.
+const LISTS = 'lists'
+type StoreName = (typeof STORES)[number] | typeof LISTS
 
 // Where, before the measures to check were marked in the score itself, the
 // recognized measures were kept that the user had passed as right.
@@ -55,7 +62,8 @@ const CHECKED = 'checked'
 
 // Marks, in every stored score that was read from pages, the measures the
 // engine was unsure of and nobody had passed, which until now were worked
-// out from the pages each time. The store of the passed ones then goes.
+// out from the pages each time. The store of the passed ones then goes, and
+// `then` is called.
 function markUnsureOfPages(
   database: IDBDatabase,
   upgrade: IDBTransaction,
@@ -94,19 +102,49 @@ function markUnsureOfPages(
 }
 
 // Rewrites every stored score that an older Gakufu made as this one holds
-// it, so that a score read from the library is always of this version.
+// it, so that a score read from the library is always of this version, and
+// puts every score on the library's list as it is then, the deleted ones
+// too. It goes one at a time, so no more than one is in memory.
 function bringScoresUp(upgrade: IDBTransaction): void {
+  const listed = upgrade.objectStore('listed')
   const scores = upgrade.objectStore('scores').openCursor()
   scores.onsuccess = () => {
     const cursor = scores.result
     if (!cursor) return
     const stored: Omit<Stored, 'score'> & { score: VersionedScore } =
       cursor.value
-    if (stored.score.schemaVersion < SCHEMA_VERSION) {
-      cursor.update({ ...stored, score: fromOlderVersion(stored.score) })
-    }
+    const current = { ...stored, score: fromOlderVersion(stored.score) }
+    if (stored.score.schemaVersion < SCHEMA_VERSION) cursor.update(current)
+    listed.put(listingOf(current))
     cursor.continue()
   }
+}
+
+// The version of the library's database. Version 2 kept the scores, their
+// pages, and the measures passed as right in a store of their own. Version 3
+// kept what an import left out and marked the measures to check in the
+// scores, and version 4 the scores with their held syllables. Test builds
+// had a version 3 and a version 4 of their own with the list of scores.
+// Version 5 kept all of that, version 6 the lists that scores are put in,
+// version 7 the scores with grace notes and the other marks that came with
+// them, and version 8 what syncing with a place has noted of each. A new
+// version of the score needs one of the library too, since its scores are
+// brought up to it only here.
+const VERSION = 8
+
+// Brings a library of any earlier version to this one and loses nothing of
+// it: the pages and the reports stay as they are stored.
+function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
+  const names = database.objectStoreNames
+  for (const name of [...STORES, LISTS]) {
+    if (!names.contains(name)) {
+      database.createObjectStore(name, { keyPath: 'id' })
+    }
+  }
+  // One after the other, since both rewrite the stored scores.
+  const bringUp = () => bringScoresUp(transaction)
+  if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, bringUp)
+  else bringUp()
 }
 
 // What is told when the user changes a score of the library, so that a
@@ -126,20 +164,9 @@ let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('gakufu', 5)
+    const request = indexedDB.open('gakufu', VERSION)
     request.onupgradeneeded = () => {
-      const names = request.result.objectStoreNames
-      for (const name of STORES) {
-        if (!names.contains(name)) {
-          request.result.createObjectStore(name, { keyPath: 'id' })
-        }
-      }
-      const upgrade = request.transaction
-      if (!upgrade) return
-      // One after the other, since both rewrite the stored scores.
-      if (names.contains(CHECKED)) {
-        markUnsureOfPages(request.result, upgrade, () => bringScoresUp(upgrade))
-      } else bringScoresUp(upgrade)
+      if (request.transaction) upgrade(request.result, request.transaction)
     }
     request.onsuccess = () => {
       // Another tab with a newer Gakufu may need to upgrade the
@@ -162,6 +189,16 @@ function open(): Promise<IDBDatabase> {
   return opened
 }
 
+// The stores a score's record is written to. Each write of one writes both in
+// one transaction, so the library's list never says other than what is
+// stored.
+const RECORD = ['scores', 'listed'] as const
+
+function putRecord(transaction: IDBTransaction, stored: Stored): void {
+  transaction.objectStore('scores').put(stored)
+  transaction.objectStore('listed').put(listingOf(stored))
+}
+
 // The library, with every score in it that a page left a copy of as it went
 // away. What is there is looked for before anything is waited for, so that a
 // page that is going away does not come upon the copy it is about to make.
@@ -170,11 +207,11 @@ async function library(): Promise<IDBDatabase> {
   const database = await open()
   if (copies.length === 0) return database
   await new Promise<void>((resolve) => {
-    const transaction = database.transaction('scores', 'readwrite')
+    const transaction = database.transaction(RECORD, 'readwrite')
     for (const { stored } of copies) {
       // The page that left it may have been an older Gakufu's.
       const score = fromOlderVersion(stored.score)
-      transaction.objectStore('scores').put({ ...stored, score })
+      putRecord(transaction, { ...stored, score })
     }
     transaction.commit()
     transaction.oncomplete = () => {
@@ -209,26 +246,30 @@ async function run<T>(
   })
 }
 
-// Every score, those included that were deleted and can be put back.
-export function listScores(): Promise<Stored[]> {
-  return run<Stored[]>('scores', 'readonly', (store) => store.getAll())
+// What the library shows of every score, those included that were deleted
+// and can be put back.
+export function listScores(): Promise<Listed[]> {
+  return run<Listed[]>('listed', 'readonly', (store) => store.getAll())
 }
 
-// Every score with what syncing has noted of it, read at one moment.
-export async function listEntries(): Promise<(Entry & { stored: Stored })[]> {
+// Every score as the library shows it, with what syncing has noted of it,
+// read at one moment. No score is read for it.
+export async function listEntries(): Promise<
+  { listed: Listed; noted: Noted | undefined }[]
+> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['scores', 'noted'], 'readonly')
-    const scores: IDBRequest<Stored[]> = transaction
-      .objectStore('scores')
+    const transaction = database.transaction(['listed', 'noted'], 'readonly')
+    const scores: IDBRequest<Listed[]> = transaction
+      .objectStore('listed')
       .getAll()
     const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
     transaction.oncomplete = () => {
       const noted = new Map(notes.result.map((one) => [one.id, one]))
       resolve(
-        scores.result.map((stored) => ({
-          stored,
-          noted: noted.get(stored.id),
+        scores.result.map((listed) => ({
+          listed,
+          noted: noted.get(listed.id),
         })),
       )
     }
@@ -236,19 +277,22 @@ export async function listEntries(): Promise<(Entry & { stored: Stored })[]> {
   })
 }
 
-// One score's record with what syncing has noted of it, read at one moment.
-export async function loadEntry(id: string): Promise<Entry> {
+// One score as the library shows it, with what syncing has noted of it,
+// read at one moment.
+export async function loadEntry(
+  id: string,
+): Promise<{ listed: Listed | undefined; noted: Noted | undefined }> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['scores', 'noted'], 'readonly')
-    const stored: IDBRequest<Stored | undefined> = transaction
-      .objectStore('scores')
+    const transaction = database.transaction(['listed', 'noted'], 'readonly')
+    const listed: IDBRequest<Listed | undefined> = transaction
+      .objectStore('listed')
       .get(id)
     const noted: IDBRequest<Noted | undefined> = transaction
       .objectStore('noted')
       .get(id)
     transaction.oncomplete = () =>
-      resolve({ stored: stored.result, noted: noted.result })
+      resolve({ listed: listed.result, noted: noted.result })
     transaction.onabort = () => reject(transaction.error)
   })
 }
@@ -261,12 +305,42 @@ export async function loadScore(id: string): Promise<Stored | undefined> {
   return stored?.deleted === undefined ? stored : undefined
 }
 
+// Starts a change to the scores and to the library's list of them. `put` is
+// the last of the change, and commits it for the reason that `run` does.
+function writing(database: IDBDatabase): {
+  transaction: IDBTransaction
+  scores: IDBObjectStore
+  listed: IDBObjectStore
+  put: (stored: Stored) => void
+} {
+  const transaction = database.transaction(RECORD, 'readwrite')
+  return {
+    transaction,
+    scores: transaction.objectStore('scores'),
+    listed: transaction.objectStore('listed'),
+    put: (stored) => {
+      putRecord(transaction, stored)
+      transaction.commit()
+    },
+  }
+}
+
+// Stores a record over whatever is there. It reads nothing first, with or
+// without a place: a page that is going away gets no second step.
+async function storeRecord(record: Stored): Promise<void> {
+  const database = await library()
+  return new Promise((resolve, reject) => {
+    const { transaction, put } = writing(database)
+    put(record)
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
-// It is one write that reads nothing, with or without a place: a page that
-// is going away gets no second step.
-export async function storeScore(score: Score): Promise<void> {
-  await run('scores', 'readwrite', (store) => store.put(storedNew(score)))
+export function storeScore(score: Score): Promise<void> {
+  return storeRecord(storedNew(score))
 }
 
 // Stores a score the library lacks, as a sample score that is asked for
@@ -276,14 +350,11 @@ export async function storeScore(score: Score): Promise<void> {
 export async function storeLacking(score: Score): Promise<void> {
   const database = await library()
   await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction('scores', 'readwrite')
-    const store = transaction.objectStore('scores')
-    const read: IDBRequest<Stored | undefined> = store.get(score.id)
+    const { transaction, scores, put } = writing(database)
+    const read: IDBRequest<Stored | undefined> = scores.get(score.id)
     read.onsuccess = () => {
-      if (!read.result) store.add(storedNew(score))
-      else if (read.result.deleted !== undefined) {
-        store.put(putBack(read.result))
-      }
+      if (!read.result) put(storedNew(score))
+      else if (read.result.deleted !== undefined) put(putBack(read.result))
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
@@ -294,7 +365,7 @@ export async function storeLacking(score: Score): Promise<void> {
 // Stores the record of a score of the user's own, which makes the library
 // worth keeping.
 async function saveRecord(record: Stored): Promise<void> {
-  await run('scores', 'readwrite', (store) => store.put(record))
+  await storeRecord(record)
   tellOfChange()
   // The score is stored whatever the browser answers.
   void askToKeep().catch(() => undefined)
@@ -345,9 +416,9 @@ export async function keepScore(
   const database = await library()
   const kept = await new Promise<{ keptAs?: string; found?: Named }>(
     (resolve, reject) => {
-      const transaction = database.transaction('scores', 'readwrite')
-      const store = transaction.objectStore('scores')
-      const read: IDBRequest<Stored[]> = store.getAll()
+      const { transaction, scores, listed } = writing(database)
+      // The list names every score, so none is read to look for one like it.
+      const read: IDBRequest<Listed[]> = listed.getAll()
       let result = {}
       read.onsuccess = () => {
         const found = likeOf(read.result, score)
@@ -357,7 +428,12 @@ export async function keepScore(
         }
         const isTaken = read.result.some(({ id }) => id === score.id)
         const id = isTaken ? newId() : score.id
-        store.add(storedNew({ ...score, id }))
+        const stored = storedNew({ ...score, id })
+        // Added, and never put in the place of another, whatever the list
+        // says.
+        scores.add(stored)
+        listed.put(listingOf(stored))
+        transaction.commit()
         result = { keptAs: id }
       }
       transaction.oncomplete = () => resolve(result)
@@ -382,16 +458,15 @@ async function changeStored(
 ): Promise<boolean> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction('scores', 'readwrite')
-    const store = transaction.objectStore('scores')
-    const read: IDBRequest<Stored | undefined> = store.get(id)
+    const { transaction, scores, put } = writing(database)
+    const read: IDBRequest<Stored | undefined> = scores.get(id)
     let isChanged = false
     read.onsuccess = () => {
       if (!read.result) return
       try {
         const changed = change(read.result)
         if (!changed) return
-        store.put(changed)
+        put(changed)
         isChanged = true
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)))
@@ -417,17 +492,18 @@ export async function writeEntry(
 ): Promise<boolean> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['scores', 'noted'], 'readwrite')
-    const scores = transaction.objectStore('scores')
+    const transaction = database.transaction([...RECORD, 'noted'], 'readwrite')
     const notes = transaction.objectStore('noted')
-    const stored: IDBRequest<Stored | undefined> = scores.get(id)
+    const stored: IDBRequest<Stored | undefined> = transaction
+      .objectStore('scores')
+      .get(id)
     const noted: IDBRequest<Noted | undefined> = notes.get(id)
     let isWritten = false
     noted.onsuccess = () => {
       try {
         const left = change({ stored: stored.result, noted: noted.result })
         if (!left) return
-        if (left.stored) scores.put(left.stored)
+        if (left.stored) putRecord(transaction, left.stored)
         if (left.noted) notes.put(left.noted)
         transaction.commit()
         isWritten = true
@@ -483,27 +559,44 @@ export async function restoreScore(id: string): Promise<boolean> {
 }
 
 // Clears the scores that were deleted too long ago to be put back, and all
-// that is kept with them. One whose deletion a place is still to be told of
-// stays until it has been.
+// that is kept with them: their pages, their reports, what syncing has noted
+// of them, and their places in the lists. One whose deletion a place is
+// still to be told of stays until it has been.
 export async function clearDeleted(): Promise<void> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORES, 'readwrite')
-    const scores: IDBRequest<Stored[]> = transaction
-      .objectStore('scores')
+    const transaction = database.transaction([...STORES, LISTS], 'readwrite')
+    // The list says when each was deleted, so no score is read for it.
+    const read: IDBRequest<Listed[]> = transaction
+      .objectStore('listed')
       .getAll()
     const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
     notes.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
-      const noted = new Map(notes.result.map((one) => [one.id, one]))
-      for (const stored of scores.result) {
-        const { id, deleted } = stored
-        if (deleted === undefined || deleted > latest) continue
-        const told = noted.get(id)
-        const isToBeTold =
-          told?.rev !== undefined && !isInStep({ stored, noted: told })
-        if (isToBeTold) continue
+      const notedOf = new Map(notes.result.map((one) => [one.id, one]))
+      const isToBeTold = (stored: Listed) => {
+        const noted = notedOf.get(stored.id)
+        return noted?.rev !== undefined && !isInStep({ stored, noted })
+      }
+      const cleared = read.result
+        .filter(({ deleted }) => deleted !== undefined && deleted <= latest)
+        .filter((listed) => !isToBeTold(listed))
+        .map(({ id }) => id)
+      if (cleared.length === 0) return
+      for (const id of cleared) {
         for (const name of STORES) transaction.objectStore(name).delete(id)
+      }
+      const lists = transaction.objectStore(LISTS)
+      const all: IDBRequest<ScoreList[]> = lists.getAll()
+      all.onsuccess = () => {
+        for (const list of all.result) {
+          const left = cleared.reduce(
+            (kept, id) => withoutScore(kept, id),
+            list,
+          )
+          if (left.scores.length < list.scores.length) lists.put(left)
+        }
+        transaction.commit()
       }
     }
     transaction.oncomplete = () => resolve()
@@ -554,9 +647,53 @@ export async function saveReport(report: KeptReport): Promise<void> {
   await run('reports', 'readwrite', (store) => store.put(report))
 }
 
-// An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is
-// also served over plain HTTP on a home network, so this is built from
-// random bytes instead.
+export function listLists(): Promise<ScoreList[]> {
+  return run<ScoreList[]>(LISTS, 'readonly', (store) => store.getAll())
+}
+
+export function loadList(id: string): Promise<ScoreList | undefined> {
+  return run<ScoreList | undefined>(LISTS, 'readonly', (store) => store.get(id))
+}
+
+// Stores a list, which makes the library worth keeping as a score does.
+export async function saveList(list: ScoreList): Promise<void> {
+  await run(LISTS, 'readwrite', (store) => store.put(list))
+  // The list is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
+// Changes a stored list in one transaction, so nothing another tab did to
+// it between the read and the write is lost. It resolves with the list as
+// it is then stored, or with nothing when the list is no longer there.
+export async function changeList(
+  id: string,
+  change: (list: ScoreList) => ScoreList,
+): Promise<ScoreList | undefined> {
+  const database = await library()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(LISTS, 'readwrite')
+    const store = transaction.objectStore(LISTS)
+    const read: IDBRequest<ScoreList | undefined> = store.get(id)
+    let changed: ScoreList | undefined
+    read.onsuccess = () => {
+      if (!read.result) return
+      changed = change(read.result)
+      store.put(changed)
+      transaction.commit()
+    }
+    transaction.oncomplete = () => resolve(changed)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
+// Deletes a list. Its scores stay in the library.
+export async function deleteList(id: string): Promise<void> {
+  await run(LISTS, 'readwrite', (store) => store.delete(id))
+}
+
+// An id for a new score or a new list. `crypto.randomUUID` needs HTTPS, and
+// Gakufu is also served over plain HTTP on a home network, so this is built
+// from random bytes instead.
 export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12))
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(

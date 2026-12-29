@@ -19,6 +19,7 @@ import {
   placeOf,
   sync,
   type Found,
+  type Local,
   type LocalLibrary,
   type NoteReached,
   type Place,
@@ -28,6 +29,7 @@ import {
   forgetNoted,
   listEntries,
   listScores,
+  loadScore,
   onLibraryChange,
   writeEntry,
 } from '../db.ts'
@@ -48,7 +50,16 @@ import {
   type Kept,
 } from './identity.ts'
 import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
-import { added, localOf, sendingNoted, stoodOn, taken } from './records.ts'
+import {
+  added,
+  isSample,
+  localOf,
+  mayBeSample,
+  readAsSeen,
+  sendingNoted,
+  stoodOn,
+  taken,
+} from './records.ts'
 
 // A place is written to a few seconds after the last change, not at every
 // one: a free place takes only so many writes a day.
@@ -127,6 +138,24 @@ function goingOn(
   }
 }
 
+// Every score of the library as syncing sees it. None is read for it but
+// the samples: a library is synced after nearly every edit.
+async function listLocals(): Promise<Local[]> {
+  const entries = await listEntries()
+  return Promise.all(
+    entries.map(async ({ listed, noted }) => {
+      const stored = mayBeSample(listed, noted)
+        ? await loadScore(listed.id)
+        : undefined
+      return localOf(
+        listed,
+        noted,
+        stored !== undefined && isSample(stored.score),
+      )
+    }),
+  )
+}
+
 // The library as syncing reads and writes it, each write only where the
 // sync may still go on.
 function libraryWhile(
@@ -141,8 +170,8 @@ function libraryWhile(
     })
   }
   return {
-    list: async () =>
-      (await listEntries()).map(({ stored, noted }) => localOf(stored, noted)),
+    list: listLocals,
+    read: async (seen) => readAsSeen(await loadScore(seen.id), seen),
     isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
     async take(id, kept, rev, seen) {
       // Asked before the score is closed to editors, so that it is closed

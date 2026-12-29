@@ -27,7 +27,7 @@
   display: grid;
   align-items: center;
   padding: 0;
-  font-family: Academico, Georgia, serif;
+  font-family: var(--title-font);
   font-size: 1.7rem;
   font-weight: 400;
   background: none;
@@ -409,4 +409,74 @@
 
 .how-to .aside {
   margin: var(--space-8) 0;
+}
+
+/* The lists, over the scores: each a row as a score is, and under them the
+   box a new one is named in. */
+.library .lists > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.library .lists > .rows {
+  margin: var(--space-8) 0;
+}
+
+.library .lists > form {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.library .lists > form > input {
+  flex: 0 1 20rem;
+  min-width: 0;
+}
+
+/* A list's own page: its name is a box to change it in, and each of its
+   scores has a handle to move it by, which a finger drags without scrolling
+   the page. */
+.list-page > header > input {
+  flex: 1 1 8ch;
+  min-width: 8ch;
+  font-weight: 600;
+}
+
+.list-page .rows > li {
+  padding-left: var(--space-4);
+}
+
+.list-page .rows > li > .handle {
+  display: grid;
+  place-items: center;
+  min-width: max(44px, var(--control));
+  min-height: max(44px, var(--control));
+  padding: 0;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.list-page .rows > li.dragged {
+  border-color: var(--accent);
+}
+
+.list-page .adding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-8) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-page .adding button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: max(44px, var(--control));
 }

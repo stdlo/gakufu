@@ -1,4 +1,4 @@
-import { importMusicXml, readMxl, type ImportReport } from '@gakufu/core'
+import type { ImportReport } from '@gakufu/core'
 import type { JobStatus, Layout, OmrClient } from '@gakufu/omr-client'
 import { useEffect, useRef, useState } from 'react'
 import convertPs1 from '../../../tools/pdf-to-score/convert.ps1?url&no-inline'
@@ -10,6 +10,7 @@ import {
   setImportService,
   type ImportService,
 } from './importService.ts'
+import { loadReaders } from './lazy.ts'
 import { tiedToPages, withUnsureOfPages } from './pages.ts'
 import { ReadInPage } from './ReadInPage.tsx'
 
@@ -154,6 +155,9 @@ function ServiceImport(props: {
     setStatus(undefined)
     setRunning(true)
     try {
+      // Before the job, which takes long: its result is not left on the
+      // service for want of what reads it.
+      const { importMusicXml, readMxl } = await loadReaders()
       const id = await client.start(file, pages.trim() || undefined)
       job.current = { id, service }
       // A cancel that came while the file was still going up.

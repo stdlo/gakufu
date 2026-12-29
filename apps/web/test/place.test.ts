@@ -36,7 +36,9 @@ import {
 } from '../../../services/place/test/testPlace.ts'
 import {
   added,
+  isSample,
   localOf,
+  readAsSeen,
   sendingNoted,
   stoodOn,
   taken,
@@ -44,6 +46,7 @@ import {
 import {
   deletedNow,
   isInStep,
+  listingOf,
   putBack,
   storedNew,
   type Entry,
@@ -92,7 +95,10 @@ function device(
   }
   const library: LocalLibrary = {
     list: async () =>
-      [...stored.values()].map((one) => localOf(one, noted.get(one.id))),
+      [...stored.values()].map((one) =>
+        localOf(listingOf(one), noted.get(one.id), isSample(one.score)),
+      ),
+    read: async (seen) => readAsSeen(stored.get(seen.id), seen),
     isOpen: async (id) => open.has(id),
     take: async (id, kept, rev, seen) =>
       !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
@@ -335,6 +341,27 @@ test('a score deleted while it is being sent is deleted at the place too, and a 
   await tablet.sync()
   assert.deepEqual(tablet.deleted(), ['Bourrée'])
   assert.equal(await held(identity, 'b'), 'deleted @2')
+})
+
+test('a score edited while another is being sent is sent once, as it was edited', async () => {
+  const identity = await identityOf(newSecret())
+  const sent: string[] = []
+  const phone = device(
+    identity,
+    otherwise(identity, ({ write }) => ({
+      async write(...written) {
+        sent.push(written[0])
+        if (sent.length === 1) phone.save(score('b', 'Bourrée in G'))
+        await write(...written)
+      },
+    })),
+  )
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+  assert.deepEqual(sent, ['a', 'b'])
+  assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée in G @1'])
+  assert.equal(await held(identity, 'b'), 'Bourrée in G @1')
 })
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {

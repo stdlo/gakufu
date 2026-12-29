@@ -116,7 +116,9 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
       return element('measure', attributes, [
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
-        ...(index === 0 ? [...signs(meta), ...tempoMark(meta)] : []),
+        ...(index === 0
+          ? [...rehearsalMark(meta), ...signs(meta), ...tempoMark(meta)]
+          : []),
         ...writeStaves(part, staves, measure, lines),
         ...(index === 0 ? jumpWords(meta) : []),
         ...endBarline(score, measure),
@@ -374,6 +376,15 @@ function tempoMark(meta: MeasureMeta): XmlElement[] {
   return words && words.kind === 'change' && number.length > 0
     ? [direction(...number, ...sound), direction(...said)]
     : [direction(...said, ...number, ...sound)]
+}
+
+function rehearsalMark({ rehearsal }: MeasureMeta): XmlElement[] {
+  if (rehearsal === undefined) return []
+  return [
+    element('direction', { placement: 'above' }, [
+      element('direction-type', {}, [element('rehearsal', {}, rehearsal)]),
+    ]),
+  ]
 }
 
 // The signs a jump goes to, at the measure's start. Each names itself in

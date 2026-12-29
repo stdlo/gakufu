@@ -4,7 +4,7 @@
 // score was seen gives nothing where the record is no longer so, so that
 // what its owner did in between is never written over.
 
-import { sampleScores, scoreToFile } from '@gakufu/core'
+import { sampleScores, scoreToFile, type Score } from '@gakufu/core'
 import type { KeptScore, Local, Sending } from '@gakufu/place'
 import {
   deletedNow,
@@ -13,36 +13,59 @@ import {
   storedNew,
   type Entry,
   type Left,
+  type Listed,
   type Noted,
   type Stored,
 } from '../stored.ts'
 
-let samples: string[] | undefined
+let samples: Map<string, string> | undefined
 
-// Whether a score is a sample as it was given, which is nobody's own.
-function isSample(stored: Stored): boolean {
-  samples ??= sampleScores().map(scoreToFile)
-  return samples.includes(scoreToFile(stored.score))
+// The samples as their files, each under its id.
+function sampleFiles(): Map<string, string> {
+  samples ??= new Map(sampleScores().map((one) => [one.id, scoreToFile(one)]))
+  return samples
 }
 
-export function localOf(stored: Stored, noted: Noted | undefined): Local {
-  const { id, score, updated } = stored
-  const isDeleted = stored.deleted !== undefined
+// Whether a score is still to be read to tell whether it is a sample as it
+// was given, which is nobody's own and is not sent. A sample keeps its id.
+export function mayBeSample(listed: Listed, noted: Noted | undefined): boolean {
+  return noted?.rev === undefined && sampleFiles().has(listed.id)
+}
+
+export function isSample(score: Score): boolean {
+  return sampleFiles().get(score.id) === scoreToFile(score)
+}
+
+// A score as syncing sees it. `isGiven` says that it is a sample as it was
+// given.
+export function localOf(
+  listed: Listed,
+  noted: Noted | undefined,
+  isGiven: boolean,
+): Local {
+  const isDeleted = listed.deleted !== undefined
   return {
-    id,
-    score,
+    id: listed.id,
     isDeleted,
-    updated,
+    updated: listed.updated,
     rev: noted?.rev,
     // A score no place has kept is to be sent, unless it is deleted or a
     // sample.
     isChanged:
       noted?.rev === undefined
-        ? !isDeleted && !isSample(stored)
-        : !isInStep({ stored, noted }),
-    written: markOf(stored),
+        ? !isDeleted && !isGiven
+        : !isInStep({ stored: listed, noted }),
+    written: markOf(listed),
     sending: noted?.sending,
   }
+}
+
+// The music of a record, where the record is as syncing saw it.
+export function readAsSeen(
+  stored: Stored | undefined,
+  seen: Local,
+): Score | undefined {
+  return isAsSeen(stored, seen) ? stored?.score : undefined
 }
 
 // Whether a record, or that there is none, is as syncing saw it.

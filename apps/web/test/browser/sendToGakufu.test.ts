@@ -162,7 +162,8 @@ test('the userscript adds a button that covers nothing and opens the tab in Gaku
   await app.getByRole('button', { name: 'Make a score' }).click()
   await app.getByRole('heading', { name: 'Kettle & Cups', level: 1 }).waitFor()
   await app.locator('.systems svg').first().waitFor()
-  await app.getByText('The Tea Towels').first().waitFor()
+  // The composer is on the page; the top bar has it only where it has room.
+  await app.locator('.page .heading').getByText('The Tea Towels').waitFor()
   const drawn = await app.locator('.systems text').allTextContents()
   assert.deepEqual(
     drawn.filter((text) => /^(G|Em|C|D)$/.test(text)),

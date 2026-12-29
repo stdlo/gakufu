@@ -1,6 +1,11 @@
 // Changing the notes that are written.
 
-import { STEPS, type Articulation, type DurationBase } from '@gakufu/core'
+import {
+  STEPS,
+  type Articulation,
+  type DurationBase,
+  type OrnamentKind,
+} from '@gakufu/core'
 import {
   articulate,
   finger,
@@ -12,7 +17,23 @@ import {
   slur,
 } from './changes.ts'
 import { copy, cut, paste } from './clipboard.ts'
+import { grace, graceTyped } from './graceChanges.ts'
+import {
+  arpeggio,
+  breakAfter,
+  glissando,
+  tremolo,
+  tremoloBetween,
+  tremoloTyped,
+} from './figureChanges.ts'
+import {
+  ornament,
+  ornamentSign,
+  ornamentSignTyped,
+  trillLine,
+} from './ornamentChanges.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
+import { rehearsal, rehearsalAt, words, wordsAt } from './wordChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
@@ -37,6 +58,15 @@ const ARTICULATIONS: [Articulation, string][] = [
   ['accent', 'Shift+V'],
   ['tenuto', 'Shift+N'],
   ['marcato', 'Shift+O'],
+]
+
+// Each ornament with its title and what else it is called.
+const ORNAMENTS: [OrnamentKind, string, string][] = [
+  ['trill', 'Trill', 'tr shake ornament'],
+  ['mordent', 'Mordent', 'lower ornament stroke'],
+  ['invertedMordent', 'Inverted mordent', 'upper short trill ornament'],
+  ['turn', 'Turn', 'gruppetto ornament'],
+  ['invertedTurn', 'Inverted turn', 'gruppetto ornament'],
 ]
 
 // What is done to every selected note, a run of them in Normal or whole
@@ -203,10 +233,170 @@ export const NOTE_COMMANDS: Command[] = [
   {
     kind: 'marks',
     button: 'marks',
+    title: 'Staccatissimo',
+    words: 'wedge very short detached',
+    said: 'staccatissimo',
+    edit: (editor: Editor) => articulate(editor, 'staccatissimo'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Breath mark',
+    words: 'comma breathe phrase lift',
+    said: 'breath',
+    edit: (editor: Editor) => breakAfter(editor, 'breath'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Caesura',
+    words: 'railroad tracks break pause cut',
+    said: 'caesura',
+    edit: (editor: Editor) => breakAfter(editor, 'caesura'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
     title: 'Fermata',
     words: 'pause hold',
     key: 'Shift+Y',
     edit: hold,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Grace notes',
+    words: 'small acciaccatura crushed ornament before the beat',
+    typed: 'grace',
+    ask: 'Small notes before the beat, as “d” or “c# d slur”.',
+    answered: (editor) => graceTyped(editor, 'slashed'),
+    unanswered: 'Remove the grace notes',
+    edit: (editor, answer) => grace(editor, answer, 'slashed'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Appoggiatura',
+    words: 'small grace notes leaning ornament on the beat',
+    typed: 'appoggiatura',
+    ask: 'Small notes on the beat, as “d” or “c# d slur”.',
+    answered: (editor) => graceTyped(editor, 'plain'),
+    unanswered: 'Remove the appoggiatura',
+    edit: (editor, answer) => grace(editor, answer, 'plain'),
+  },
+  ...ORNAMENTS.map(([kind, title, words]): Command => ({
+    kind: 'marks',
+    button: 'marks',
+    title,
+    words,
+    said: title.toLowerCase(),
+    edit: (editor: Editor) => ornament(editor, kind),
+  })),
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Wavy line after a trill',
+    words: 'trill extension held',
+    said: 'wavy',
+    edit: trillLine,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Accidental over an ornament',
+    words: 'sharp flat natural sign trill mordent turn',
+    typed: 'ornament',
+    ask: 'The sign over the ornament: “#”, “b”, or “n”.',
+    answered: ornamentSignTyped,
+    unanswered: 'Remove the ornament’s accidental',
+    edit: ornamentSign,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Arpeggio',
+    words: 'spread rolled broken chord wavy line',
+    said: 'arpeggio',
+    edit: (editor: Editor) => arpeggio(editor, 'up'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Arpeggio downwards',
+    words: 'spread rolled broken chord arrow down',
+    said: 'arpeggio down',
+    edit: (editor: Editor) => arpeggio(editor, 'down'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Tremolo',
+    words: 'strokes through the stem repeated roll',
+    typed: 'tremolo',
+    ask: 'Strokes through the stem: 1, 2, or 3.',
+    answered: (editor) => tremoloTyped(editor, 'tremolo'),
+    unanswered: 'Remove the tremolo',
+    edit: tremolo,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Tremolo between two notes',
+    words: 'strokes alternating two chords shake',
+    typed: 'between',
+    ask: 'Strokes from this note to the next: 1, 2, or 3.',
+    answered: (editor) => tremoloTyped(editor, 'tremoloToNext'),
+    unanswered: 'Remove the tremolo between the notes',
+    edit: tremoloBetween,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Words over a note',
+    words: 'text staff technique pizz arco write',
+    typed: 'text',
+    ask: 'Words over this note. Empty removes them.',
+    answered: (editor) => wordsAt(editor, 'above'),
+    unanswered: 'Remove the words at this note',
+    edit: (editor: Editor, answer: string) => words(editor, answer, 'above'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Expression under a note',
+    words: 'text words italics dolce espressivo cresc',
+    typed: 'expression',
+    ask: 'Words under this note, in italics. Empty removes them.',
+    answered: (editor) => wordsAt(editor, 'below'),
+    unanswered: 'Remove the words at this note',
+    edit: (editor: Editor, answer: string) => words(editor, answer, 'below'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Rehearsal mark',
+    words: 'letter number section box place',
+    typed: 'rehearsal',
+    ask: 'Rehearsal mark: a letter, a number, or a name.',
+    answered: rehearsalAt,
+    unanswered: 'Remove the rehearsal mark here',
+    edit: rehearsal,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Glissando',
+    words: 'slide line gliss portamento',
+    said: 'glissando',
+    edit: (editor: Editor) => glissando(editor, 'straight'),
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Wavy glissando',
+    words: 'slide line gliss',
+    said: 'wavy glissando',
+    edit: (editor: Editor) => glissando(editor, 'wavy'),
   },
   {
     kind: 'fingers',

@@ -182,6 +182,38 @@ function stored(
   )
 }
 
+// Fails unless the library's list has every stored score as its record is:
+// its title, when it was last changed, its mark, its measures, and whether
+// it is deleted.
+async function assertListed(page: Page): Promise<void> {
+  const { records, listed } = await page.evaluate(
+    () =>
+      new Promise<{ records: unknown[]; listed: unknown[] }>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = request.result.transaction(['scores', 'listed'])
+          const scores = read.objectStore('scores').getAll()
+          const list = read.objectStore('listed').getAll()
+          read.oncomplete = () => {
+            request.result.close()
+            resolve({
+              records: scores.result.map(({ score, ...record }) => ({
+                ...record,
+                instruments: score.parts.map(
+                  (part: { instrument: string }) => part.instrument,
+                ),
+                measures: score.measures.length,
+              })),
+              listed: list.result,
+            })
+          }
+        }
+      }),
+  )
+  assert.ok(records.length > 0)
+  assert.deepEqual(listed, records)
+}
+
 // Asks `isSo` again and again until it answers yes. It is for what a page
 // answers in its own time, as its storage and its locks do: Playwright's
 // `waitForFunction` takes a promise for a yes.
@@ -364,6 +396,7 @@ test('a score made on one device is on the other, one edited on both while apart
   await kept(desk, 'Aria \\(from another device\\)')
   assert.equal(await firstNote(desk, 'Aria'), 'A5')
   assert.equal(await firstNote(desk, 'Aria (from another device)'), 'G5')
+  for (const page of [desk, phone]) await assertListed(page)
 
   await clearStorage(phone)
   assert.equal(await row(phone, 'Aria').count(), 0)
@@ -510,6 +543,45 @@ test('with a place chosen, a note typed is kept by a reload though another tab i
     ),
     [],
   )
+  await assertListed(desk)
+})
+
+test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await turnsOver(desk)
+  await desk.evaluate(() => {
+    const read: string[] = []
+    Object.assign(window, { read })
+    const { get, getAll } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.get = function (id) {
+      if (this.name === 'scores') read.push(String(id))
+      return get.call(this, id)
+    }
+    IDBObjectStore.prototype.getAll = function (...asked) {
+      if (this.name === 'scores') read.push('all')
+      return getAll.apply(this, asked)
+    }
+  })
+  const asked = desk.waitForResponse(
+    (answer) =>
+      answer.url().startsWith(`${place.address}/v1/library`) &&
+      answer.request().method() === 'GET',
+  )
+  await desk.evaluate(() => window.dispatchEvent(new Event('online')))
+  await asked
+  await turnsOver(desk)
+  const read = await desk.evaluate(
+    () => (window as unknown as { read: string[] }).read,
+  )
+  assert.deepEqual([...new Set(read)].toSorted(), [
+    'sample-guitar-study',
+    'sample-jingle-bells',
+    'sample-ode-to-joy',
+  ])
 })
 
 test('a score a newer Gakufu sealed is said to need one: an edit made here stays here and the place keeps the other, while other scores are synced', async () => {
@@ -595,6 +667,7 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
   // The deletion has been sent once the place has the score's second
   // revision.
   await notedCount(desk, 1, 2)
+  await assertListed(desk)
 
   const phone = await device()
   await getBack(phone, words)
@@ -932,13 +1005,18 @@ async function storeScores(page: Page, count: number): Promise<void> {
       new Promise<void>((resolve, reject) => {
         const request = indexedDB.open('gakufu')
         request.onsuccess = () => {
-          const write = request.result.transaction('scores', 'readwrite')
+          const stores = ['scores', 'listed']
+          const write = request.result.transaction(stores, 'readwrite')
           const scores = write.objectStore('scores')
+          const listed = write.objectStore('listed')
           for (let number = 1; number <= count; number += 1) {
             const id = `study-${number}`
             const title = `Study ${number}`
             const score = { ...music, id, title }
-            scores.put({ id, title, updated: Date.now(), score })
+            const updated = Date.now()
+            scores.put({ id, title, updated, score })
+            const shown = { instruments: ['piano'], measures: 16 }
+            listed.put({ id, title, updated, ...shown })
           }
           write.oncomplete = () => resolve()
           write.onabort = () => reject(write.error)

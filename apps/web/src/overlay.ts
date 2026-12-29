@@ -88,15 +88,17 @@ const SLOT_GAP = 6
 // Where the next finger of a note will stand, nearly: outside the staff
 // and the note on the side a piano's hand has its numbers, and left of
 // its head for a guitar's fretting finger. A rest and a recorder's note
-// take none.
+// take none, and with `onlyIfDrawn` neither does a note whose system is
+// not drawn.
 function slotBox(
   view: ScoreView,
   editor: Editor,
   { at, note: index }: FingerPlace,
+  onlyIfDrawn: boolean,
 ): Box | undefined {
   const { instrument } = partAt(editor.score, at.part)
-  const note = view.eventBox(at)
-  const staff = view.cursorBox(cursorAt(editor.score, at))
+  const note = view.eventBox(at, onlyIfDrawn)
+  const staff = view.cursorBox(cursorAt(editor.score, at), onlyIfDrawn)
   const line = linesOf(editor, at)[index]
   if (!note || !staff || line === undefined || instrument === 'recorder') {
     return undefined
@@ -135,14 +137,16 @@ export function linesOf(editor: Editor, ref: EventRef): number[] {
 // How high the mark round one picked note of a chord is, in CSS pixels.
 const PICKED_HEIGHT = 12
 
-// Where the one picked note of the selected chord is drawn.
+// Where the one picked note of the selected chord is drawn, if its system
+// is.
 function pickedBox(view: ScoreView, editor: Editor): Box | undefined {
   const one = pickedNote(editor)
   if (!one) return undefined
   const line = linesOf(editor, one.at)[one.place]
   const chord = view.eventBox(one.at, true)
-  const y = line === undefined ? undefined : view.staffLineY(one.at, line)
-  if (!chord || y === undefined) return undefined
+  if (!chord || line === undefined) return undefined
+  const y = view.staffLineY(one.at, line)
+  if (y === undefined) return undefined
   return {
     left: chord.left - 3,
     top: y - PICKED_HEIGHT / 2,
@@ -153,7 +157,9 @@ function pickedBox(view: ScoreView, editor: Editor): Box | undefined {
 
 // Lays the selection and the writing cursor over the drawn score. The
 // notation itself is not touched, so moving through a score draws
-// nothing but these boxes.
+// nothing but these boxes. With `reveal`, what the editor is at is scrolled
+// to, and its system drawn for that. Without it, nothing is drawn: what
+// is on a system far from the screen is laid over it when it comes near.
 export function drawOverlay(
   view: ScoreView,
   overlay: HTMLElement,
@@ -169,7 +175,7 @@ export function drawOverlay(
   // mode each selected note is marked.
   for (const ref of selectedMeasures(editor)) {
     const isHead = ref.staff === head?.staff && ref.measure === head.measure
-    const box = view.measureBox(ref, !isHead)
+    const box = view.measureBox(ref, !isHead || !reveal)
     if (!box) continue
     const mark = marker('measure', box, 2)
     if (isHead) focus = mark
@@ -178,7 +184,7 @@ export function drawOverlay(
   const notes = editor.mode.name === 'measures' ? [] : selected(editor)
   for (const ref of notes) {
     const isHead = ref.measure === head?.measure && ref.event === head.event
-    const box = view.eventBox(ref, !isHead)
+    const box = view.eventBox(ref, !isHead || !reveal)
     if (!box) continue
     const mark = marker('selected', box, 3)
     if (isHead) focus = mark
@@ -192,6 +198,7 @@ export function drawOverlay(
     const onto = stackedOn(editor)
     const box = view.cursorBox(
       onto ? cursorAt(editor.score, onto) : editor.cursor,
+      !reveal,
     )
     if (box) {
       focus = marker(
@@ -203,7 +210,7 @@ export function drawOverlay(
     }
   }
   const place = fingerPlace(editor)
-  const slot = place && slotBox(view, editor, place)
+  const slot = place && slotBox(view, editor, place, !reveal)
   if (slot) marks.push(marker('slot', slot))
   // Each thing to check has a tag on its measures, and a tint over a
   // measure that is unsure. A score with nothing to check has none to draw.

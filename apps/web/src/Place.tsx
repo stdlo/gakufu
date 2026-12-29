@@ -73,8 +73,11 @@ const NOTHING: AtPlace = { kept: new Set(), isUsed: false }
 
 async function readAtPlace(): Promise<AtPlace> {
   const entries = await listEntries()
+  const inStep = entries.filter(({ listed, noted }) =>
+    isInStep({ stored: listed, noted }),
+  )
   return {
-    kept: new Set(entries.filter(isInStep).map(({ stored }) => stored.id)),
+    kept: new Set(inStep.map(({ listed }) => listed.id)),
     isUsed: entries.some(({ noted }) => noted?.rev !== undefined),
   }
 }
@@ -124,7 +127,7 @@ export function OpenKeptMark(props: { id: string }) {
     return readAsKept(
       () =>
         void loadEntry(id).then(
-          (entry) => setIsKept(isInStep(entry)),
+          ({ listed, noted }) => setIsKept(isInStep({ stored: listed, noted })),
           () => undefined,
         ),
     )

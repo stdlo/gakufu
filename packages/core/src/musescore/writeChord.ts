@@ -16,7 +16,7 @@ import {
   type MuseScorePart,
   type PartStaff,
 } from './part.ts'
-import { otherEnd, type Placed, type Point } from './timeline.ts'
+import { isGraceAfter, otherEnd, type Placed, type Point } from './timeline.ts'
 import { plainText, writePitch } from './values.ts'
 
 // Where a chord is, and what it belongs to.
@@ -29,6 +29,11 @@ export type ChordPlace = {
   isAmongVoices: boolean
   measure: number
   reporter: Reporter
+  // The arpeggio sign of a chord in a voice over this one that is drawn
+  // down past a chord here.
+  arpeggioFromAbove?: XmlElement | undefined
+  // The `Breath` that stands after the chord: a breath mark or a caesura.
+  breath?: XmlElement | undefined
 }
 
 // The words an articulation's name is made of, such as those of
@@ -54,21 +59,42 @@ const ORNAMENTS: Record<string, string> = {
   ornamentShortTrill: 'inverted-mordent',
 }
 
+// The accidentals over or under an ornament, by MusicXML's name for each.
+const ACCIDENTAL_MARKS: Record<string, string> = {
+  accidentalDoubleFlat: 'flat-flat',
+  accidentalFlat: 'flat',
+  accidentalNatural: 'natural',
+  accidentalSharp: 'sharp',
+  accidentalDoubleSharp: 'double-sharp',
+}
+
 // Marks on a chord or a note that the model has no place for, by the
 // MusicXML name the report knows them under.
 const DROPPED: Record<string, string> = {
-  Arpeggio: 'arpeggiate',
-  Tremolo: 'tremolo',
-  TremoloSingleChord: 'tremolo',
-  TremoloTwoChord: 'tremolo',
+  ArpeggioBracket: 'non-arpeggiate',
   Symbol: 'symbol',
-  Glissando: 'glissando',
   ChordLine: 'falloff',
   LaissezVib: 'let-ring',
 }
 
+// A tremolo's subtype says the notes it is played in: `r8` is one stroke
+// through a stem, and `c8` one between two chords.
+const TREMOLO_STROKES: Record<string, number> = { 8: 1, 16: 2, 32: 3, 64: 4 }
+
+// The direction each subtype of an arpeggio sign that spreads its chord
+// says: the plain sign says none.
+const ARPEGGIO_DIRECTIONS: Record<string, string | undefined> = {
+  '0': undefined,
+  '1': 'up',
+  '2': 'down',
+}
+
 // What says how a chord is drawn, or is read elsewhere.
 const READ_ELSEWHERE = [
+  'Arpeggio',
+  'Tremolo',
+  'TremoloSingleChord',
+  'TremoloTwoChord',
   'Lyrics',
   'Note',
   'BeamMode',
@@ -81,17 +107,32 @@ const READ_ELSEWHERE = [
   'Events',
 ]
 
-// `fermata` is the `Fermata` that stands before the chord in its voice.
+// `fermata` is the `Fermata` that stands before the chord in its voice, and
+// `trill` the `Trill` of a trill's line that starts there.
 export function writeChord(
   place: ChordPlace,
   placed: Placed,
   fermata?: XmlElement,
+  trill?: XmlElement,
 ): XmlElement[] {
   const { element: chord, tick } = placed
   const { part, staff } = place
-  const lead = placed.grace === undefined ? [] : [element('grace')]
+  if (isGraceAfter(chord)) {
+    place.reporter.dropped(
+      'Grace notes with no note after them in their measure',
+      place.measure,
+      childrenNamed(chord, 'Note').length,
+    )
+    return []
+  }
+  // Only an acciaccatura has the stroke through its stem.
+  const isSlashed = child(chord, 'acciaccatura') !== undefined
+  const lead =
+    placed.grace === undefined
+      ? []
+      : [element('grace', isSlashed ? { slash: 'yes' } : {})]
   const written = writeLength(place, placed)
-  const marks = writeMarks(place, placed, fermata)
+  const marks = writeMarks(place, placed, fermata, trill)
   if (chord.name !== 'Chord') {
     const fillsMeasure = placed.value === undefined
     const rest = element('rest', fillsMeasure ? { measure: 'yes' } : {})
@@ -145,7 +186,15 @@ function writeLength(
     element('voice', {}, (staff.number - 1) * 4 + voice + 1),
     ...(value
       ? [
-          element('type', {}, value.type),
+          // The two chords of a tremolo between them have the length of
+          // both as their type, which is how MusicXML writes them too.
+          element(
+            'type',
+            {},
+            isInTremoloPair(chord)
+              ? (childText(chord, 'durationType') ?? value.type)
+              : value.type,
+          ),
           ...Array.from({ length: value.dots }, () => element('dot')),
         ]
       : []),
@@ -160,6 +209,12 @@ function writeLength(
     ...(isMoved ? writeStem(place, chord, move) : []),
     element('staff', {}, staff.number + move),
   ]
+}
+
+// The two chords of a tremolo between them each have, beside the type they
+// are drawn with, a length of their own.
+function isInTremoloPair(chord: XmlElement): boolean {
+  return chord.name === 'Chord' && child(chord, 'duration') !== undefined
 }
 
 // Which way a stem points, as MuseScore draws it: the way it was turned, or
@@ -250,29 +305,113 @@ function writeMarks(
   place: ChordPlace,
   placed: Placed,
   fermata: XmlElement | undefined,
+  trill: XmlElement | undefined,
 ): XmlElement[] {
   const chord = placed.element
   return [
     element('notations', {}, [
       ...(fermata ? [writeFermata(place, fermata)] : []),
+      ...(trill ? [writeTrillLine(trill)] : []),
       ...childrenNamed(chord, 'Spanner')
         .filter((spanner) => spanner.attributes['type'] === 'Slur')
         .map((spanner) => writeSlur(place, placed, spanner)),
       ...childrenNamed(chord, 'Articulation').flatMap((mark) =>
-        writeArticulation(place, childText(mark, 'subtype') ?? ''),
+        writeArticulation(place, mark),
       ),
+      ...writeTremolos(chord),
+      ...writeArpeggio(place, chord),
+      ...(place.breath ? [writeBreath(place.breath)] : []),
       ...droppedMarks(place, chord),
     ]),
     ...childrenNamed(chord, 'Lyrics').map(writeLyric),
   ]
 }
 
+// A chord's tremolo: strokes through its stem, or to the chord after it.
+// MuseScore 3 called both `Tremolo`. The second chord of a tremolo between
+// two has none of its own, and says in MusicXML where the tremolo stops.
+function writeTremolos(chord: XmlElement): XmlElement[] {
+  const marks = ['Tremolo', 'TremoloSingleChord', 'TremoloTwoChord'].flatMap(
+    (name) => childrenNamed(chord, name),
+  )
+  const written = marks.map((mark) => {
+    const [, kind, notes] =
+      /^([rc])(\d+)$/.exec(childText(mark, 'subtype') ?? '') ?? []
+    const type = kind === 'c' ? 'start' : 'single'
+    return element('tremolo', { type }, TREMOLO_STROKES[notes ?? ''] ?? 0)
+  })
+  if (isInTremoloPair(chord) && marks.length === 0) {
+    written.push(element('tremolo', { type: 'stop' }))
+  }
+  return written.length > 0 ? [element('ornaments', {}, written)] : []
+}
+
+// Every shape of caesura is the model's caesura, and every other breath
+// sign its comma.
+function writeBreath(breath: XmlElement): XmlElement {
+  const isCaesura = (childText(breath, 'symbol') ?? '').startsWith('caesura')
+  return element('articulations', {}, [
+    element(isCaesura ? 'caesura' : 'breath-mark'),
+  ])
+}
+
+// The sign before a spread chord. Only the plain sign and the two with an
+// arrow are a spread: a bracket says the notes are struck together.
+function writeArpeggio(place: ChordPlace, chord: XmlElement): XmlElement[] {
+  const own = childrenNamed(chord, 'Arpeggio')
+  const signs =
+    own.length === 0 && place.arpeggioFromAbove
+      ? [place.arpeggioFromAbove]
+      : own
+  return signs.flatMap((arpeggio) => {
+    const subtype = childText(arpeggio, 'subtype') ?? '0'
+    if (!Object.hasOwn(ARPEGGIO_DIRECTIONS, subtype)) {
+      return droppedMark(place, 'ArpeggioBracket')
+    }
+    const direction = ARPEGGIO_DIRECTIONS[subtype]
+    return [element('arpeggiate', direction ? { direction } : {})]
+  })
+}
+
+// The accidentals a file has with an ornament, each over it or under it.
+function ornamentAccidentals(ornament: XmlElement): XmlElement[] {
+  return childrenNamed(ornament, 'Accidental').map((accidental) =>
+    element(
+      'accidental-mark',
+      { placement: childText(accidental, 'placement') ?? 'above' },
+      ACCIDENTAL_MARKS[childText(accidental, 'subtype') ?? ''] ?? 'other',
+    ),
+  )
+}
+
+// A trill that a file has as a line over its note, with the accidental
+// the line's own ornament has.
+function writeTrillLine(trill: XmlElement): XmlElement {
+  const ornament = child(trill, 'Ornament')
+  return element('ornaments', {}, [
+    element('trill-mark'),
+    ...(ornament ? ornamentAccidentals(ornament) : []),
+    element('wavy-line', { type: 'start' }),
+    element('wavy-line', { type: 'stop' }),
+  ])
+}
+
+// `mark` is an `Articulation`, or an `Ornament`, which MuseScore 3 wrote as
+// an `Articulation` too.
 function writeArticulation(
   { reporter, measure }: ChordPlace,
-  name: string,
+  mark: XmlElement,
 ): XmlElement[] {
+  const name = childText(mark, 'subtype') ?? ''
   const ornament = ORNAMENTS[name]
-  if (ornament) return [element(ornament)]
+  if (ornament) {
+    return [
+      element('ornaments', {}, [
+        element(ornament),
+        ...ornamentAccidentals(mark),
+      ]),
+    ]
+  }
   const words: string[] = name.match(/(?:Soft)?[A-Z][a-z]+/g) ?? []
   const marks = Object.keys(ARTICULATIONS).filter((word) =>
     words.includes(word),
@@ -290,16 +429,25 @@ function writeArticulation(
   ]
 }
 
+// The start of a glissando from a note. MuseScore's wavy line is its
+// subtype 1, and the note after is where the model ends every one.
+function writeGlissando(spanner: XmlElement): XmlElement {
+  const isWavy = childText(child(spanner, 'Glissando'), 'subtype') === '1'
+  return element('glissando', {
+    type: 'start',
+    'line-type': isWavy ? 'wavy' : 'solid',
+  })
+}
+
 function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
   return parent.children.flatMap((mark) => {
     if (mark.name === 'Spanner') {
       const type = mark.attributes['type'] ?? ''
       if (type === 'Slur' || type === 'Tie' || !child(mark, 'next')) return []
+      if (type === 'Glissando') return [writeGlissando(mark)]
       return droppedMark(place, type)
     }
-    if (mark.name === 'Ornament') {
-      return writeArticulation(place, childText(mark, 'subtype') ?? '')
-    }
+    if (mark.name === 'Ornament') return writeArticulation(place, mark)
     // The elements of a MuseScore file have a capital, and the settings of
     // each a small letter.
     const isElement = /^[A-Z]/.test(mark.name)

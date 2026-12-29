@@ -1,10 +1,17 @@
 // Keeps the built app in the browser so it opens with no network. The
 // build puts `VERSION`, `FILES`, `LATER`, and `READER` above this code: a
-// name that changes whenever one of the app's files does, the list of the
-// files every visitor needs, the list of those fetched when they are first
-// used, which are what only the transcriber, one sampled sound, or reading a
+// name that starts with the build's own and changes whenever one of the
+// app's files does, the list of the files every visitor needs, the list of
+// those fetched when they are first used, which are what only the
+// transcriber, one sampled sound, keeping scores at a place, or reading a
 // PDF or a photo needs, a look's font, and the list of what changed, and the
 // folder of those that are for reading.
+//
+// A newer build answers for every page as soon as it is installed, so the
+// next page loaded is the newer one. A page that was open goes on running
+// the build it was loaded from, and asks for the rest of that build when
+// it first needs it, which the server no longer has: a build's files are
+// kept for as long as a page of it is open.
 
 // What was fetched later is kept here, from one version to the next.
 const KEPT = 'gakufu-kept'
@@ -58,11 +65,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      // Each file is fetched afresh, past the browser's own cache, so a
-      // new version never keeps an old page that names files now gone.
+      // The page and the other files with fixed names are fetched afresh,
+      // past the browser's own cache, so a new version never keeps an old
+      // page that names files now gone. A file under assets/ is named after
+      // its content, so the copy the browser has just fetched for the page
+      // is the same file, and is taken instead of fetching it twice.
       .then((cache) =>
         cache.addAll(
-          FILES.map((file) => new Request(file, { cache: 'reload' })),
+          FILES.map(
+            (file) =>
+              new Request(file, {
+                cache: file.startsWith('assets/') ? 'default' : 'reload',
+              }),
+          ),
         ),
       )
       // What can't be brought up to this version now is fetched when it is
@@ -81,25 +96,29 @@ async function pruneKept() {
   await Promise.all(stale.map((request) => kept.delete(request)))
 }
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            // Only Gakufu's own earlier versions: other apps on the same
-            // address keep theirs.
-            .filter(
-              (name) =>
-                name.startsWith('gakufu-') && name !== VERSION && name !== KEPT,
-            )
-            .map((name) => caches.delete(name)),
-        ),
-      )
-      .then(pruneKept)
-      .then(() => self.clients.claim()),
+// Whether a page of the build that a version is of is open. A page holds a
+// lock named after its build for as long as it is open, and the browser
+// lets go of the lock when the page is gone, however it went. Builds made
+// with no commit to name them share a name, and are kept together.
+function isOfOpenPage(version, locks) {
+  return locks.some(({ name }) => version.startsWith(`${name}-`))
+}
+
+// Drops each earlier version that no open page was loaded from, and once
+// none is left, what they fetched later. Only Gakufu's own: other apps on
+// the same address keep theirs.
+async function dropUnused() {
+  const { held } = await navigator.locks.query()
+  const earlier = (await caches.keys()).filter(
+    (name) => name.startsWith('gakufu-') && name !== VERSION && name !== KEPT,
   )
+  const unused = earlier.filter((name) => !isOfOpenPage(name, held))
+  await Promise.all(unused.map((name) => caches.delete(name)))
+  if (unused.length === earlier.length) await pruneKept()
+}
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(dropUnused().then(() => self.clients.claim()))
 })
 
 // The fetch of each folder of later files that is under way.
@@ -177,6 +196,27 @@ async function later(event) {
     : withItsFolder(request, kept)
 }
 
+// One of the app's files that is not fetched later: from this version, or
+// for a page of an earlier build from that build's, and otherwise from the
+// server.
+async function ownFile(request) {
+  const version = await caches.open(VERSION)
+  return (
+    (await version.match(request)) ??
+    (await caches.match(request)) ??
+    fetch(request)
+  )
+}
+
+// The page, which is kept as './' whatever address opened it, and is this
+// version's alone. Opening it is also when the versions that the pages
+// closed since were of are dropped.
+async function page(event) {
+  event.waitUntil(dropUnused())
+  const version = await caches.open(VERSION)
+  return (await version.match('./')) ?? fetch(event.request)
+}
+
 // The app's own files come from the cache; everything else, the import
 // service included, goes to the network untouched.
 self.addEventListener('fetch', (event) => {
@@ -188,18 +228,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(later(event))
     return
   }
-  // The page is kept as './', whatever address opened it. A link that
-  // downloads one of the app's files is a navigation too, and must get
-  // that file, not the page.
-  const page = new URL('./', self.location).pathname
+  // A link that downloads one of the app's files is a navigation too, and
+  // must get that file, not the page.
+  const folder = new URL('./', self.location).pathname
   const isPage =
     request.mode === 'navigate' &&
-    (url.pathname === page || url.pathname === `${page}index.html`)
-  const wanted = isPage ? './' : request
-  event.respondWith(
-    caches
-      .open(VERSION)
-      .then((cache) => cache.match(wanted))
-      .then((cached) => cached ?? fetch(request)),
-  )
+    (url.pathname === folder || url.pathname === `${folder}index.html`)
+  event.respondWith(isPage ? page(event) : ownFile(request))
 })

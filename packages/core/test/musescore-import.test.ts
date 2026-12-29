@@ -123,24 +123,18 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 10: Chord diagrams',
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
       'an empty lower staff',
-    'dropped 1 from measure 0: Rehearsal marks',
-    'dropped 1 from measure 0: Breath marks',
-    'dropped 1 from measure 2: Arpeggio signs',
-    'dropped 1 from measure 2: Tremolos',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
     'changed 4 from measure 4: Values past a whole or a 64th, or with three dots, rewritten',
     'dropped 1 from measure 7: Barlines inside a measure',
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
-    'dropped 1 from measure 9: Text directions',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
     'changed 1 from measure 0: The part Piano, now a piano part with ' +
       'an empty lower staff',
     'dropped 1 from measure 0: Dashed lines',
     'dropped 1 from measure 1: Ties that let a note ring on',
-    'dropped 2 from measure 1: Tremolos',
   ])
   assert.deepEqual(lines(importReport('capo')), [
     'dropped 1 from measure 0: Capos (the notes keep their pitch)',
@@ -253,4 +247,176 @@ test('a fermata goes on the note after it, and one with no note after it is repo
   assert.deepEqual(lines(report), [
     'dropped 1 from measure 0: Fermatas on a barline',
   ])
+})
+
+test('a trill, a mordent, and a turn are kept, and a trill written as a line is a trill with its line and its accidental', () => {
+  const chord = (marks: string) =>
+    `<Chord><durationType>quarter</durationType>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const ornament = (subtype: string) =>
+    `<Ornament><subtype>${subtype}</subtype></Ornament>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          ${chord(ornament('ornamentTrill'))}
+          ${chord('<Articulation><subtype>ornamentMordent</subtype></Articulation>')}
+          ${chord(ornament('ornamentTurnInverted'))}
+          <Spanner type="Trill"><Trill><subtype>trill</subtype>
+            <Ornament><Accidental><subtype>accidentalFlat</subtype>
+              <placement>above</placement></Accidental>
+              <subtype>ornamentTrill</subtype></Ornament></Trill>
+            <next><location><fractions>1/4</fractions></location></next>
+          </Spanner>
+          ${chord('')}
+          <Spanner type="Trill">
+            <prev><location><fractions>-1/4</fractions></location></prev>
+          </Spanner>
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ ornament: read }) => read),
+    [
+      { kind: 'trill' },
+      { kind: 'mordent' },
+      { kind: 'invertedTurn' },
+      { kind: 'trill', alter: -1, line: true },
+    ],
+  )
+  assert.deepEqual(lines(report), [])
+})
+
+test('an arpeggio, a tremolo, a tremolo between two chords, and a glissando are read, and an arpeggio drawn past its voice is the chord’s under it too', () => {
+  const chord = (marks: string, noteMarks = '') =>
+    `<Chord><durationType>quarter</durationType>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc>${noteMarks}</Note></Chord>`
+  const half = (marks: string) =>
+    `<Chord><durationType>half</durationType><duration>1/4</duration>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><Staff/><trackName>Piano</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          ${chord('<Arpeggio><subtype>0</subtype><span>5</span></Arpeggio>')}
+          ${chord('<TremoloSingleChord><subtype>r16</subtype></TremoloSingleChord>')}
+          ${half('<TremoloTwoChord><subtype>c32</subtype></TremoloTwoChord>')}
+          ${half('')}
+        </voice></Measure><Measure><voice>
+          ${chord('<Arpeggio><subtype>2</subtype></Arpeggio>')}
+          ${chord(
+            '',
+            `<Spanner type="Glissando"><Glissando><subtype>1</subtype></Glissando>
+              <next><location><fractions>1/4</fractions></location></next>
+            </Spanner>`,
+          )}
+          ${chord(
+            '',
+            `<Spanner type="Glissando">
+              <prev><location><fractions>-1/4</fractions></location></prev>
+            </Spanner>`,
+          )}
+          ${chord('')}
+        </voice></Measure></Staff>
+        <Staff id="2"><Measure><voice>
+          ${chord('')}${chord('')}${chord('')}${chord('')}
+        </voice></Measure><Measure><voice>
+          ${chord('')}${chord('')}${chord('')}${chord('')}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const marks = (staff: number) =>
+    [0, 1].map((measure) =>
+      score.parts[0]?.staves[staff]?.measures[measure]?.voices[0]?.events.map(
+        ({ arpeggio, tremolo, tremoloToNext, glissando }) =>
+          arpeggio ?? tremolo ?? tremoloToNext ?? glissando ?? '',
+      ),
+    )
+  assert.deepEqual(marks(0), [
+    ['up', 2, 3, ''],
+    ['down', 'wavy', '', ''],
+  ])
+  assert.deepEqual(marks(1), [
+    ['up', '', '', ''],
+    ['', '', '', ''],
+  ])
+  assert.deepEqual(lines(report), [])
+})
+
+test('a breath mark and a caesura are the note’s they stand after, and sfz and a staccatissimo are kept', () => {
+  const chord = (marks = '') =>
+    `<Chord><durationType>quarter</durationType>${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const breath = (symbol: string) =>
+    `<Breath><symbol>${symbol}</symbol></Breath>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          <Dynamic><subtype>sfz</subtype><velocity>112</velocity></Dynamic>
+          ${chord()}
+          ${breath('breathMarkComma')}
+          ${chord('<Articulation><subtype>articStaccatissimoAbove</subtype></Articulation>')}
+          ${chord()}
+          ${chord()}
+          ${breath('caesura')}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ dynamic, articulations, breakAfter }) => [
+      dynamic,
+      articulations,
+      breakAfter,
+    ]),
+    [
+      ['sfz', undefined, 'breath'],
+      [undefined, ['staccatissimo'], undefined],
+      [undefined, undefined, undefined],
+      [undefined, undefined, 'caesura'],
+    ],
+  )
+  assert.deepEqual(lines(report), [])
+})
+
+test('staff text is words over its note, expression is words under it, and a rehearsal mark is its measure’s', () => {
+  const chord = `<Chord><durationType>quarter</durationType>
+    <Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          <RehearsalMark><text>A</text></RehearsalMark>
+          <StaffText><text>pizz.</text></StaffText>
+          ${chord}
+          <Expression><text><i>dolce</i></text></Expression>
+          ${chord}
+          <StaffText><style>expression</style><text>legato</text></StaffText>
+          ${chord}
+          ${chord}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ words, wordsBelow }) => [words, wordsBelow]),
+    [
+      ['pizz.', undefined],
+      ['dolce', true],
+      ['legato', true],
+      [undefined, undefined],
+    ],
+  )
+  assert.equal(score.measures[0]?.rehearsal, 'A')
+  assert.deepEqual(lines(report), [])
 })

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { produce } from 'immer'
 import {
+  eventAt,
   guitarStudy,
   importGuitarText,
   importMidi,
@@ -14,8 +15,18 @@ import {
   scoreToFile,
   staffMeasureAt,
   setClef,
+  setGraceNotes,
+  setOrnament,
+  setTremoloToNext,
+  setTremolo,
+  setGlissando,
+  setArpeggio,
+  toggleArticulation,
+  setDynamic,
+  setBreak,
   setLyric,
   setMeasureMeta,
+  setWords,
   setSound,
   toggleOctaveLine,
   toggleSlur,
@@ -26,6 +37,7 @@ import {
   writeTake,
   type Event,
   type Instrument,
+  type Pitch,
   type Score,
 } from '../src/index.ts'
 
@@ -130,7 +142,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 4 },
+    score: { ...odeToJoy(), schemaVersion: 5 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -248,8 +260,10 @@ function savedIn(version: number): string {
   )
 }
 
-test('a file saved in the first version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(3))
+test('a file saved in an earlier version opens, and saves the same in this one', () => {
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(4))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(4))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(4))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all
@@ -296,6 +310,162 @@ test('how long a syllable is held is kept in a file, and a hold over no whole nu
       message: 'This Gakufu file is damaged.',
     })
   }
+})
+
+test('the small notes before a note are kept in a file, and a rest has none', () => {
+  const pitch: Pitch = { step: 'D', alter: 1, octave: 5 }
+  const grace = { pitches: [pitch], slashed: true, slurred: true }
+  const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+  const graced = setGraceNotes(odeToJoy(), first, grace)
+  const opened = scoreFromFile(scoreToFile(graced), graced.id)
+  assert.deepEqual(eventAt(opened, first).grace, grace)
+  assert.deepEqual(opened, graced)
+  const beforeRest = scoreToFile(graced).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}]',
+    '"notes":[]',
+  )
+  assert.notEqual(beforeRest, scoreToFile(graced))
+  assert.throws(() => scoreFromFile(beforeRest, 'id'), ScoreFileError)
+  const tooMany = setGraceNotes(odeToJoy(), first, {
+    pitches: Array.from({ length: 9 }, () => pitch),
+  })
+  assert.throws(() => scoreFromFile(scoreToFile(tooMany), 'id'), ScoreFileError)
+})
+
+const FIRST_EVENT = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+
+test('an ornament is kept in a file, and a rest or a wavy line with no trill has none', () => {
+  const first = FIRST_EVENT
+  const ornament = { kind: 'trill', alter: -1, line: true } as const
+  const trilled = setOrnament(odeToJoy(), [first], ornament)
+  const opened = scoreFromFile(scoreToFile(trilled), trilled.id)
+  assert.deepEqual(eventAt(opened, first).ornament, ornament)
+  assert.deepEqual(opened, trilled)
+  const overRest = scoreToFile(trilled).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}]',
+    '"notes":[]',
+  )
+  assert.notEqual(overRest, scoreToFile(trilled))
+  assert.throws(() => scoreFromFile(overRest, 'id'), ScoreFileError)
+  const turnWithLine = scoreToFile(trilled).replace('"trill"', '"turn"')
+  assert.throws(() => scoreFromFile(turnWithLine, 'id'), ScoreFileError)
+})
+
+test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando are kept in a file, and a rest has none', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setGlissando(
+    setTremoloToNext(
+      setTremolo(setArpeggio(odeToJoy(), [at(0)], 'down'), [at(1)], 3),
+      at(2),
+      2,
+    ),
+    at(3),
+    'wavy',
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1, 2, 3].map((event) => {
+      const { arpeggio, tremolo, tremoloToNext, glissando } = eventAt(
+        opened,
+        at(event),
+      )
+      return { arpeggio, tremolo, tremoloToNext, glissando }
+    }),
+    [
+      {
+        arpeggio: 'down',
+        tremolo: undefined,
+        tremoloToNext: undefined,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: 3,
+        tremoloToNext: undefined,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: undefined,
+        tremoloToNext: 2,
+        glissando: undefined,
+      },
+      {
+        arpeggio: undefined,
+        tremolo: undefined,
+        tremoloToNext: undefined,
+        glissando: 'wavy',
+      },
+    ],
+  )
+  const onRest = scoreToFile(marked).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}],"arpeggio"',
+    '"notes":[],"arpeggio"',
+  )
+  assert.notEqual(onRest, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(onRest, 'id'), ScoreFileError)
+  const fourStrokes = scoreToFile(marked).replace('"tremolo":3', '"tremolo":4')
+  assert.notEqual(fourStrokes, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(fourStrokes, 'id'), ScoreFileError)
+})
+
+test('a breath mark, a caesura, a staccatissimo, and an sfz are kept in a file, and a rest has no breath mark after it', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setDynamic(
+    toggleArticulation(
+      setBreak(setBreak(odeToJoy(), [at(0)], 'breath'), [at(1)], 'caesura'),
+      [at(2)],
+      'staccatissimo',
+    ),
+    at(3),
+    'sfz',
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1, 2, 3].map((event) => {
+      const { breakAfter, articulations, dynamic } = eventAt(opened, at(event))
+      return [breakAfter, articulations, dynamic]
+    }),
+    [
+      ['breath', undefined, undefined],
+      ['caesura', undefined, undefined],
+      [undefined, ['staccatissimo'], undefined],
+      [undefined, undefined, 'sfz'],
+    ],
+  )
+  const afterRest = scoreToFile(marked).replace(
+    '"notes":[{"step":"E","alter":0,"octave":4}],"breakAfter":"breath"',
+    '"notes":[],"breakAfter":"breath"',
+  )
+  assert.notEqual(afterRest, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(afterRest, 'id'), ScoreFileError)
+})
+
+test('words at a note and a rehearsal mark are kept in a file, and words are under the staff only where there are words', () => {
+  const at = (event: number) => ({ ...FIRST_EVENT, event })
+  const marked = setMeasureMeta(
+    setWords(setWords(odeToJoy(), at(0), 'dolce', 'below'), at(1), 'pizz.'),
+    1,
+    { rehearsal: 'A' },
+  )
+  const opened = scoreFromFile(scoreToFile(marked), marked.id)
+  assert.deepEqual(opened, marked)
+  assert.deepEqual(
+    [0, 1].map((event) => {
+      const { words, wordsBelow } = eventAt(opened, at(event))
+      return [words, wordsBelow]
+    }),
+    [
+      ['dolce', true],
+      ['pizz.', undefined],
+    ],
+  )
+  assert.equal(opened.measures[1]?.rehearsal, 'A')
+  const underNothing = scoreToFile(marked).replace('"words":"dolce",', '')
+  assert.notEqual(underNothing, scoreToFile(marked))
+  assert.throws(() => scoreFromFile(underNothing, 'id'), ScoreFileError)
 })
 
 test('a clef that changes inside a measure is kept in a file', () => {
@@ -618,8 +788,8 @@ test('a text or a list longer than any real score has is refused', () => {
       { event: { lyrics: Array.from({ length: 21 }, () => lyric(1)) } },
     ],
     [
-      { event: { articulations: Array.from({ length: 4 }, () => 'accent') } },
       { event: { articulations: Array.from({ length: 5 }, () => 'accent') } },
+      { event: { articulations: Array.from({ length: 6 }, () => 'accent') } },
     ],
     [
       { meta: { ending: Array.from({ length: 99 }, () => 1) } },

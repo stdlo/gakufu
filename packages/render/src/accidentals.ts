@@ -15,28 +15,39 @@ import { tiesFrom, type NotePlace } from './ties.ts'
 // an accidental of the measure before no longer holds.
 export type Accidental = 'needed' | 'courtesy' | undefined
 
-type Placed = Omit<NotePlace, 'staff'>
+// A note of a measure, or one of the small notes before an event, which
+// `note` then counts among.
+type Placed = Omit<NotePlace, 'staff'> & { isGrace?: true }
 
 function placeKey({ voice, event, note }: Placed): string {
   return `${voice}:${event}:${note}`
 }
 
-// A measure's notes in the order they sound, across its voices.
+// A measure's notes in the order they sound, across its voices, the small
+// notes before an event ahead of its own.
 function inOrder(score: Score, slot: StaffSlot, measure: number): Placed[] {
   return (measuresOf(score, slot)[measure]?.voices ?? [])
     .flatMap((inVoice, voice) => {
       const starts = eventStarts(inVoice)
-      return inVoice.events.map(({ notes }, event) => ({
+      return inVoice.events.map(({ notes, grace }, event) => ({
         voice,
         event,
         notes,
+        grace: grace?.pitches ?? [],
         start: starts[event] ?? 0,
       }))
     })
     .toSorted((a, b) => a.start - b.start)
-    .flatMap(({ voice, event, notes }) =>
-      notes.map((pitch, note) => ({ voice, event, note, pitch })),
-    )
+    .flatMap(({ voice, event, notes, grace }) => [
+      ...grace.map((pitch, note): Placed => ({
+        voice,
+        event,
+        note,
+        pitch,
+        isGrace: true,
+      })),
+      ...notes.map((pitch, note) => ({ voice, event, note, pitch })),
+    ])
 }
 
 // The places on the staff whose last note in a measure was raised or
@@ -72,25 +83,31 @@ function tiedInto(score: Score, slot: StaffSlot, measure: number): Set<string> {
   return new Set(ends.map(placeKey))
 }
 
-// The accidental of each note of each event of each voice of a measure.
-// One lasts to the end of its measure, on its own line or space. A note a
-// tie leads to takes none and changes nothing for the notes after it.
+// The accidental of each note of each event of each voice of a measure,
+// and of each small note before each event. One lasts to the end of its
+// measure, on its own line or space. A note a tie leads to takes none and
+// changes nothing for the notes after it.
 export function accidentalsOf(
   score: Score,
   slot: StaffSlot,
   measure: number,
   key: KeySignature,
-): Accidental[][][] {
+): { notes: Accidental[][][]; grace: Accidental[][][] } {
   const voices = measuresOf(score, slot)[measure]?.voices ?? []
-  const shown = voices.map(({ events }) =>
-    events.map(({ notes }) => notes.map((): Accidental => undefined)),
+  const notes = voices.map(({ events }) =>
+    events.map((event) => event.notes.map((): Accidental => undefined)),
+  )
+  const grace = voices.map(({ events }) =>
+    events.map((event) =>
+      (event.grace?.pitches ?? []).map((): Accidental => undefined),
+    ),
   )
   const tied = tiedInto(score, slot, measure)
   const before = alteredIn(score, slot, measure - 1)
   const inForce = new Map<number, Alter>()
   for (const place of inOrder(score, slot, measure)) {
-    if (tied.has(placeKey(place))) continue
-    const { voice, event, note, pitch } = place
+    if (!place.isGrace && tied.has(placeKey(place))) continue
+    const { pitch } = place
     const position = staffPosition(pitch)
     const now = inForce.get(position)
     let accidental: Accidental
@@ -100,8 +117,8 @@ export function accidentalsOf(
       accidental = before.get(position) === pitch.alter ? undefined : 'courtesy'
     }
     inForce.set(position, pitch.alter)
-    const notes = shown[voice]?.[event]
-    if (notes) notes[note] = accidental
+    const shown = (place.isGrace ? grace : notes)[place.voice]?.[place.event]
+    if (shown) shown[place.note] = accidental
   }
-  return shown
+  return { notes, grace }
 }

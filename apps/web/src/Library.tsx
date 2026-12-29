@@ -1,16 +1,21 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import {
   clearDeleted,
+  listLists,
   listScores,
   restoreScore,
   storeScore,
+  type Listed,
   type Stored,
 } from './db.ts'
-import { Help } from './Help.tsx'
 import { HelpAt } from './HelpAt.tsx'
+import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
+import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
+import { Lists } from './Lists.tsx'
+import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { useAtPlace } from './Place.tsx'
@@ -27,6 +32,7 @@ import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
+import { listingOf } from './stored.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 function open(id: string): void {
@@ -38,7 +44,8 @@ export function Library(props: {
   refusal: string | undefined
   onImported: (id: string, report: ImportReport) => void
 }) {
-  const [scores, setScores] = useState<Stored[]>()
+  const [scores, setScores] = useState<Listed[]>()
+  const [lists, setLists] = useState<ScoreList[]>([])
   // The scores deleted since the library was opened.
   const [justDeleted, setJustDeleted] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -55,6 +62,9 @@ export function Library(props: {
   >(props.refusal ? { why: props.refusal } : undefined)
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
+  // What Help holds, once it is fetched.
+  const [HelpEntries, setHelpEntries] =
+    useState<ComponentType<HelpEntriesProps>>()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   const place = usePlace()
@@ -100,6 +110,18 @@ export function Library(props: {
     onClose: () => setProblem((now) => (now?.popover === id ? undefined : now)),
   })
 
+  // What Help holds is most of the editor, so it is fetched when Help is
+  // opened, and again each time until it has come.
+  function fetchHelp() {
+    if (HelpEntries) return
+    loadHelpEntries().then(
+      (Entries) => setHelpEntries(() => Entries),
+      (error: unknown) =>
+        refuse(error instanceof Error ? error.message : String(error)),
+    )
+  }
+  const refusingHelp = refusing('help')
+
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
   }, [])
@@ -117,6 +139,8 @@ export function Library(props: {
         chooseSetting('samples', 'given')
         setScores(await listScores())
       })
+      .then(listLists)
+      .then(setLists)
       .catch((error: unknown) =>
         refuse(
           'The library could not be opened. ' +
@@ -124,6 +148,11 @@ export function Library(props: {
         ),
       )
   }, [])
+
+  const isListed = scores !== undefined
+  useEffect(() => {
+    if (isListed) loadEditingWhenIdle()
+  }, [isListed])
 
   // Opens one score. An .mxl file may come with the .omr file made with it.
   async function openFiles(files: File[]) {
@@ -169,7 +198,7 @@ export function Library(props: {
     }
   })
 
-  async function restore({ id, title }: Stored) {
+  async function restore({ id, title }: Listed) {
     try {
       const isThere = await restoreScore(id)
       setScores(await listScores())
@@ -184,14 +213,14 @@ export function Library(props: {
 
   // One deleted just now says so where it was, whether or not it was found
   // by searching. The others are listed after the scores.
-  const isDeletedBefore = ({ id, deleted }: Stored) =>
+  const isDeletedBefore = ({ id, deleted }: Listed) =>
     deleted !== undefined && !justDeleted.includes(id)
   const sorted = (scores ?? []).toSorted((a, b) => b.updated - a.updated)
   const deletedBefore = sorted.filter(isDeletedBefore)
   const shown = sorted.filter(
-    (stored) =>
-      !isDeletedBefore(stored) &&
-      stored.title.toLowerCase().includes(search.trim().toLowerCase()),
+    (listed) =>
+      !isDeletedBefore(listed) &&
+      listed.title.toLowerCase().includes(search.trim().toLowerCase()),
   )
 
   // The sample scores that are not in the library, as in one that was begun
@@ -199,18 +228,29 @@ export function Library(props: {
   const lacking = scores
     ? sampleScores().filter(
         ({ id }) =>
-          !sorted.some((stored) => stored.id === id && !stored.deleted),
+          !sorted.some((listed) => listed.id === id && !listed.deleted),
       )
     : []
 
-  function deletedRow(stored: Stored, isJustNow: boolean) {
+  function deletedRow(listed: Listed, isJustNow: boolean) {
     return (
       <DeletedRow
-        key={stored.id}
-        title={stored.title}
+        key={listed.id}
+        title={listed.title}
         isJustNow={isJustNow}
-        onUndo={() => void restore(stored)}
+        onUndo={() => void restore(listed)}
       />
+    )
+  }
+
+  // Lists one score as it was just read. The others are left as they are,
+  // which takes no longer the more scores there are. One that is no longer
+  // there was deleted in another tab, or cleared since: the whole list is
+  // read again, which says which.
+  async function listAgain(id: string, stored: Stored | undefined) {
+    if (!stored) return setScores(await listScores())
+    setScores((list) =>
+      list?.map((listed) => (listed.id === id ? listingOf(stored) : listed)),
     )
   }
 
@@ -304,21 +344,37 @@ export function Library(props: {
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
-      <Help />
+      <Help
+        Entries={HelpEntries}
+        {...refusingHelp}
+        onOpen={() => {
+          refusingHelp.onOpen()
+          fetchHelp()
+        }}
+      />
       {refusalIn(undefined)}
+      {scores && (
+        <Lists
+          lists={lists}
+          library={scores}
+          onChanged={() => listLists().then(setLists)}
+          onRefused={refuse}
+        />
+      )}
       <ul className="rows">
-        {shown.map((stored) =>
-          stored.deleted !== undefined ? (
-            deletedRow(stored, true)
+        {shown.map((listed) =>
+          listed.deleted !== undefined ? (
+            deletedRow(listed, true)
           ) : (
             <ScoreRow
-              key={stored.id}
-              stored={stored}
-              isKept={atPlace.kept.has(stored.id)}
+              key={listed.id}
+              listed={listed}
+              isKept={atPlace.kept.has(listed.id)}
               onChanged={() => listScores().then(setScores)}
+              onRead={(stored) => listAgain(listed.id, stored)}
               onDeleted={async () => {
                 forgetProblem()
-                setJustDeleted((all) => [...all, stored.id])
+                setJustDeleted((all) => [...all, listed.id])
                 setScores(await listScores())
               }}
             />
@@ -335,7 +391,7 @@ export function Library(props: {
           <h2 id="deleted">Deleted</h2>
           <p>Each can be put back for two days.</p>
           <ul className="rows">
-            {deletedBefore.map((stored) => deletedRow(stored, false))}
+            {deletedBefore.map((listed) => deletedRow(listed, false))}
           </ul>
         </section>
       )}

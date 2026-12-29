@@ -6,6 +6,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
+- A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
 - The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
 - “Split words” in the verses’ text puts a hyphen at each syllable of the words that have none, and “Hold along slurs” holds a syllable along each slur.
@@ -70,6 +72,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- The dynamics `ppp`, `fff`, `fp`, `sf`, `sfz`, `fz`, and `rfz`, each played as it is meant, and `staccatissimo`, `breath`, and `caesura`, typed on the `:` line or chosen in Marks: drawn and kept through MusicXML and MuseScore files, where an import left them out.
+- An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
+- Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
+- Grace notes before a note or a chord, with a stroke through the stem or without: typed as `grace d` or `appoggiatura c# d slur` on the `:` line or in Marks, drawn, played before the beat or on it, and kept through MusicXML and MuseScore files, where an import left them out.
+- Marks has a “?” that opens Help at how marks are played.
 - Octave lines have a tool on the editing bar, an 8va beside the pedal: it opens 8va, 8vb, 15ma, 15mb, and “Fewer ledger lines here”, which were in Marks. A phone’s “More” lists it too.
 - A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - The `:` line takes a dynamic, as `mf`.
@@ -88,6 +95,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
+- The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.
+- The words of a measure before a change of key or time are set in rows that end before the warning of it at the end of their line.
 - A clef that changes inside a measure is drawn small before the note or rest it changes at, with a staff space after it, and the notes after it stand where the new clef puts them, in every voice of the staff.
 - The button of the mode that is on is in that mode's own colour alone, the same as the mode's block on the status line.
 - What is said on the status line is a sentence in ordinary letters.
@@ -205,6 +215,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them.
+- A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
+- Lists, in the library: a named list of scores for a lesson or a session, ordered by dragging or with the arrow keys, which opens on its first score for reading, says where you are, as “3 of 8”, and goes to the score before and after from an arrow in each corner, a finger drawn sideways, or `Shift+PgDn` and `Shift+PgUp`. Each score comes back at the line it was left at.
+- Read, on the top bar while viewing, or `R`: the bars go, the music takes the width of the screen, and the screen stays awake where the browser can keep it so. A tap at the right or the left of the page, `PgDn` and `PgUp`, or the arrow keys turn a screen on or back, with the last line that was in sight at the top; a tap in the middle or `Esc` brings the bars back.
+- `PgDn` and `PgUp` turn the page a screen on and back in every mode.
 - While Help is open, only the button that opened it looks pressed, where every “?” in sight did.
 - The typed line’s “?” opens Help over the line, which has what was typed and the keyboard again when Help closes, where the line closed and lost it.
 - The Treatise look’s round label keeps the line that names the build clear of its black foot in a narrower window.
@@ -224,6 +238,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Under a contrast theme of Windows, the score's title and composer in Firefox, and a fingering's drawing in every browser, are in the look's ink on the look's ground, where a theme chosen against the system's left them white on white or black on black.
 - A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
 - The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
+- A library of many scores opens sooner, and a score's menu opens without a pause: the library lists its scores from a small record kept for each, where it read every score whole.
+- The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened. A score opened before they are there shows its title and that it is opening, with the way back to the library.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
 - Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.

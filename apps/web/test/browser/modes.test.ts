@@ -13,9 +13,10 @@ import {
   type Step,
 } from '@gakufu/core'
 import { engine } from '@gakufu/test-browser'
-import type { Page } from 'playwright'
+import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
   assertPageShown,
@@ -849,7 +850,7 @@ test('a library stored before syllables said how long they are held has each hel
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.locator('.systems .vf-extender').count(), 1)
   const kept = await savedScore(page, 'Sung')
-  assert.equal(kept.schemaVersion, 3)
+  assert.equal(kept.schemaVersion, 4)
   assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
     { verse: 1, text: 'oh', heldOver: 1 },
   ])
@@ -991,7 +992,7 @@ function topWords(page: Page): Promise<string[]> {
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
   ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
-  ...['Fingering', 'This score', 'View', 'Edit'],
+  ...['Fingering', 'This score', 'Read', 'View', 'Edit'],
 ]
 
 test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
@@ -1003,9 +1004,12 @@ test('the top bar is whole at every width with something to check or nothing, an
       await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
       await bar.getByRole('button', { name: '4 to check' }).waitFor()
     } else await openSample(page, 'Ode to Joy')
-    const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1)
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
+      // Read has a place on the bar from 840 pixels up.
+      const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1).filter(
+        (word) => word !== 'Read' || width >= 840,
+      )
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
       const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
@@ -1043,7 +1047,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), all.length)
+    assert.equal(counts.at(-1), hasChecks ? 11 : 10)
   }
   assert.deepEqual(errors, [])
 })
@@ -1233,6 +1237,48 @@ test('the status line says that the score is playing, and Escape stops it and go
   assert.deepEqual(errors, [])
 })
 
+declare global {
+  interface Window {
+    // How many frames the page asks for while the browser shows so many,
+    // where a test counts them.
+    framesAskedIn?: (frames: number) => Promise<number>
+  }
+}
+
+test('an open score asks for no frames until it plays, and then follows the sound', async () => {
+  // Counts the frames the page asks the browser for, but for those the
+  // test itself waits for.
+  const { page, errors } = await openApp(() => {
+    const ask = window.requestAnimationFrame.bind(window)
+    let asked = 0
+    window.requestAnimationFrame = (callback) => {
+      asked += 1
+      return ask(callback)
+    }
+    window.framesAskedIn = async (frames) => {
+      const before = asked
+      for (let shown = 0; shown < frames; shown += 1) await new Promise(ask)
+      return asked - before
+    }
+  })
+  // How many frames the page asks for while the browser shows thirty.
+  const framesAsked = () => page.evaluate(() => window.framesAskedIn?.(30))
+  await openSample(page, 'Ode to Joy')
+  // What opening the score asked for is over.
+  await laidOut(page)
+  assert.equal(await framesAsked(), 0)
+  await page.keyboard.press('Space')
+  await page.locator('.playhead').waitFor()
+  assert.ok(((await framesAsked()) ?? 0) > 5)
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  await page.locator('.playhead').waitFor({ state: 'hidden' })
+  // The bar is fitted again in the frame after its Play button is back.
+  await page.evaluate(() => window.framesAskedIn?.(2))
+  assert.equal(await framesAsked(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the command list while viewing finds an editing command and says what it needs', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -1414,8 +1460,11 @@ function forget(page: Page, id: string): Promise<void> {
       new Promise<void>((resolve, reject) => {
         const request = indexedDB.open('gakufu')
         request.onsuccess = () => {
-          const transaction = request.result.transaction('scores', 'readwrite')
-          transaction.objectStore('scores').delete(wanted)
+          const stores = ['scores', 'listed']
+          const transaction = request.result.transaction(stores, 'readwrite')
+          for (const name of stores) {
+            transaction.objectStore(name).delete(wanted)
+          }
           transaction.oncomplete = () => resolve()
           transaction.onabort = () => reject(transaction.error)
         }
@@ -1552,6 +1601,116 @@ test("a score's menu is for the score as another tab left it", async () => {
   await page.getByRole('menuitem', { name: 'Change to guitar' }).waitFor()
   await page.getByText('piano · 8 measures').waitFor()
   assert.deepEqual(errors, [])
+})
+
+// A browser whose storage fails to read a score from `failReads()` on.
+function storageThatFails(): void {
+  const transaction = IDBDatabase.prototype.transaction
+  let isFailing = false
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (isFailing && names === 'scores') {
+      throw new DOMException('No store', 'UnknownError')
+    }
+    return transaction.call(this, names, ...rest)
+  }
+  Object.assign(window, {
+    failReads: () => {
+      isFailing = true
+    },
+  })
+}
+
+test('an export from a menu whose score could not be read says so, and hands over no older copy', async () => {
+  const { page, errors } = await openApp(storageThatFails)
+  const row = page.getByRole('listitem').filter({ hasText: 'Study in A minor' })
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Change to piano' }).click()
+  await page.getByText('piano · 8 measures').waitFor()
+  await page.evaluate(() => {
+    const { failReads } = window as { failReads?: () => void }
+    failReads?.()
+  })
+  const downloads: Download[] = []
+  page.on('download', (download) => downloads.push(download))
+  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+  assert.equal(
+    await row.getByRole('alert').innerText(),
+    'It couldn’t be read from storage. Reload the page.',
+  )
+  assert.equal(downloads.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score another tab deleted goes to the deleted ones when its menu is opened', async () => {
+  const { page, errors } = await openApp()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await other.getByRole('menuitem', { name: 'Delete' }).click()
+  await other.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor({
+    state: 'detached',
+  })
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Ode to Joy”.').waitFor()
+  assert.equal(await page.getByRole('link', { name: /Study/ }).count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('scores stored before the library kept a list of them are listed, and the deleted one among the deleted', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  // A page at the app's address that does not start the app.
+  await page.goto(new URL('icon.svg', address).href)
+  await page.evaluate(
+    (score) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu', 2)
+        request.onupgradeneeded = () => {
+          for (const name of ['scores', 'sources', 'checked']) {
+            request.result.createObjectStore(name, { keyPath: 'id' })
+          }
+        }
+        request.onsuccess = () => {
+          const database = request.result
+          const writing = database.transaction('scores', 'readwrite')
+          const { id, title } = score
+          const scores = writing.objectStore('scores')
+          scores.put({ id, title, updated: 0, score })
+          scores.put({
+            id: 'gone',
+            title: 'Gone',
+            updated: 0,
+            score: { ...score, id: 'gone', title: 'Gone' },
+            deleted: Date.now(),
+          })
+          writing.oncomplete = () => {
+            database.close()
+            resolve()
+          }
+          writing.onerror = () => reject(writing.error)
+        }
+        request.onerror = () => reject(request.error)
+      }),
+    guitarStudy(),
+  )
+  await page.goto(address)
+  const study = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Study in A minor' })
+  await study.getByText('guitar · 8 measures').waitFor()
+  // The library was not empty, so it was given no samples, and the score
+  // that was deleted then is among the deleted ones, to be put back.
+  assert.equal(await page.getByRole('link', { name: /measures/ }).count(), 1)
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  await deleted.getByText('Deleted “Gone”.').waitFor()
+  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^Gone/ }).waitFor()
+  await study.getByRole('link').click()
+  await page.locator('.systems .vf-notehead').first().waitFor()
 })
 
 test('a whole measure selected with M is fingered note by note for guitar and recorder', async () => {

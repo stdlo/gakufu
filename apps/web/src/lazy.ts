@@ -1,0 +1,118 @@
+// The parts of the app that are fetched when first used, each in files of
+// its own, so the library starts without them.
+
+import type { ComponentType } from 'react'
+import type { HelpEntriesProps } from './HelpPopover.tsx'
+
+// Whether the server no longer has the build this page was loaded from: a
+// newer one has been published since. This script is one of the build's
+// files, named after what it holds. Only its headers are asked for, which
+// the service worker leaves to the server.
+async function isBuildReplaced(): Promise<boolean> {
+  try {
+    const answer = await fetch(import.meta.url, {
+      method: 'HEAD',
+      cache: 'no-store',
+    })
+    return answer.status === 404
+  } catch {
+    return false
+  }
+}
+
+// Has the service worker fetch the newer build now, so that the notice of
+// it comes and a reload shows it. A page with no service worker gets the
+// newer build from the server by reloading.
+function fetchNewerBuild(): void {
+  if (!('serviceWorker' in navigator)) return
+  void navigator.serviceWorker
+    .getRegistration()
+    .then((registration) => registration?.update())
+    .catch(() => undefined)
+}
+
+// Why a part of the app was not fetched, in words to show.
+export class NotFetched extends Error {}
+
+// Fetches a part of the app. One that can't be fetched is refused in
+// `unfetched`, the words for a network that failed, unless the server has
+// a newer build in place of this one: then that is said, and the newer
+// build is asked for.
+async function fetched<Part>(
+  fetchPart: () => Promise<Part>,
+  unfetched: string,
+): Promise<Part> {
+  try {
+    return await fetchPart()
+  } catch (error) {
+    if (!(await isBuildReplaced())) {
+      throw new NotFetched(unfetched, { cause: error })
+    }
+    fetchNewerBuild()
+    throw new NotFetched('Reload for the new build.', { cause: error })
+  }
+}
+
+// The editor, with the notation it draws and the music fonts. It is most of
+// the app, and the library uses none of it.
+export function loadEditing(): Promise<typeof import('./editing.ts')> {
+  return fetched(
+    () => import('./editing.ts'),
+    'The editor didn’t load. Check the network, then open it.',
+  )
+}
+
+// How long a browser with no way to say it is idle is given to show the
+// library, in milliseconds.
+const SETTLE_MS = 200
+
+// Fetches the editor once the page has nothing else to do, so the first
+// score opens without waiting for it. A fetch that fails is tried again
+// when a score is opened, which says so if it fails then too.
+export function loadEditingWhenIdle(): void {
+  const load = () => void loadEditing().catch(() => undefined)
+  if ('requestIdleCallback' in window) requestIdleCallback(load)
+  else setTimeout(load, SETTLE_MS)
+}
+
+// The readers of other programs' files. Most visits open none.
+export function loadReaders(): Promise<typeof import('./readers.ts')> {
+  return fetched(
+    () => import('./readers.ts'),
+    'What reads files didn’t load. Check the network, then open it.',
+  )
+}
+
+// The guitar's chord shapes, which only a chord sheet that is made into
+// strummed chords is given. They are asked of their own file: the package
+// whole would bring them to wherever any of it is used.
+export async function loadChordShapes(): Promise<
+  typeof import('@gakufu/theory/strumShapes').chordShapes
+> {
+  const { chordShapes } = await fetched(
+    () => import('@gakufu/theory/strumShapes'),
+    'The chord shapes didn’t load. Check the network, then try again.',
+  )
+  return chordShapes
+}
+
+// What makes a link that holds a score, and reads one. Most visits do
+// neither.
+export function loadLinks(): Promise<typeof import('@gakufu/core/link')> {
+  return fetched(
+    () => import('@gakufu/core/link'),
+    'Links didn’t load. Check the network, then try again.',
+  )
+}
+
+// What Help holds. It is read from the table of every command, which is
+// most of the editor.
+export async function loadHelpEntries(): Promise<
+  ComponentType<HelpEntriesProps>
+> {
+  const { HelpEntries } = await fetched(
+    () => import('./Help.tsx'),
+    'Help didn’t load. Check the network, then open it.',
+  )
+  return HelpEntries
+}

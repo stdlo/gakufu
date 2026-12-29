@@ -128,6 +128,22 @@ test('playback stops by itself at the end and goes back to the start', async () 
   assert.equal(seen.position, 0)
 })
 
+test('a listener is told when playing starts and when it stops, by a pause or at the end', async () => {
+  const { page } = await openPage()
+  assert.deepEqual((await observe(page)).told, [])
+  await page.getByRole('button', { name: 'Play' }).click()
+  await page.waitForFunction(() => window.playback.observe().isPlaying)
+  assert.deepEqual((await observe(page)).told, [true])
+  await page.evaluate(() => window.playback.player.pause())
+  assert.deepEqual((await observe(page)).told, [true, false])
+  // Pausing what is paused changes nothing, so nothing is told.
+  await page.evaluate(() => window.playback.player.pause())
+  assert.deepEqual((await observe(page)).told, [true, false])
+  await page.evaluate(() => window.playback.player.play(35.2))
+  await page.waitForFunction(() => window.playback.observe().told.length >= 4)
+  assert.deepEqual((await observe(page)).told, [true, false, true, false])
+})
+
 test('a recorder takes a breath between two notes, and a piano rings on', async (t) => {
   const { page } = await openPage()
   const recorder = await page.evaluate(() =>

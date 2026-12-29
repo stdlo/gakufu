@@ -33,14 +33,14 @@ export type DrawnSystem = { measures: DrawnMeasure[]; ties: DrawnTie[] }
 export function readSystem(svg: Element): DrawnSystem {
   const numbers = (path: Element | null) =>
     (path?.getAttribute('d')?.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)
+  const glyphOf = (text: Element): Glyph[] =>
+    Array.from(text.textContent, (character) => ({
+      code: character.codePointAt(0)?.toString(16) ?? '',
+      x: Number(text.getAttribute('x')),
+      y: Number(text.getAttribute('y')),
+    }))
   const glyphs = (parent: Element): Glyph[] =>
-    [...parent.querySelectorAll('text')].flatMap((text) =>
-      Array.from(text.textContent, (character) => ({
-        code: character.codePointAt(0)?.toString(16) ?? '',
-        x: Number(text.getAttribute('x')),
-        y: Number(text.getAttribute('y')),
-      })),
-    )
+    [...parent.querySelectorAll('text')].flatMap(glyphOf)
   const stem = (element: Element): Stem => {
     const [x = NaN, from = NaN, , to = NaN] = numbers(
       element.querySelector('path'),
@@ -80,12 +80,19 @@ export function readSystem(svg: Element): DrawnSystem {
       measure?.staves.at(-1)?.time.push(...glyphs(element))
     } else if (kind === 'vf-stavenote') {
       isInStaves = false
-      const own = element.querySelector('.vf-stem')
+      // The small notes before a note are drawn inside it, each a note of
+      // its own and several under a beam of their own, and are none of the
+      // note's heads, stem, or flag.
+      const ownOf = (name: string) =>
+        [...element.querySelectorAll(name)].filter(
+          (part) => part.closest('.vf-stavenote, .vf-beam') === element,
+        )
+      const [own] = ownOf('.vf-stem')
       measure?.notes.push({
-        glyphs: [...element.querySelectorAll('.vf-notehead')].flatMap(glyphs),
+        glyphs: ownOf('.vf-notehead text').flatMap(glyphOf),
         stem: own ? stem(own) : undefined,
-        flags: [...element.querySelectorAll('.vf-flag')]
-          .flatMap(glyphs)
+        flags: ownOf('.vf-flag text')
+          .flatMap(glyphOf)
           .map(({ code }) => code),
       })
     } else if (kind === 'vf-beam') {

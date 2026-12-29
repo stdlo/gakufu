@@ -2,7 +2,7 @@
 // and its own menu while it is open both read, so the two never offer
 // different things.
 
-import type { Instrument, Part, Score } from '@gakufu/core'
+import type { Instrument, Score } from '@gakufu/core'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { INSTRUMENTS } from './instrument.ts'
 
@@ -39,9 +39,9 @@ export const UNCHANGING_ACTIONS: ScoreAction[] = [
   { label: 'Export PDF', command: 'print', does: 'print' },
 ]
 
-// What makes a part one for each of the other instruments.
-export function instrumentActions(part: Part): ScoreAction[] {
-  return INSTRUMENTS.filter((instrument) => instrument !== part.instrument).map(
+// What makes a part that is for one instrument one for each of the others.
+export function instrumentActions(now: Instrument): ScoreAction[] {
+  return INSTRUMENTS.filter((instrument) => instrument !== now).map(
     (instrument) => ({
       label: `Change to ${instrument}`,
       command: `instrument-${instrument}`,
@@ -51,13 +51,15 @@ export function instrumentActions(part: Part): ScoreAction[] {
   )
 }
 
-// Everything the library offers for one of its scores, in its order. A score
-// of several parts is changed part by part, in its own menu. Deleting is the
-// library's alone, since an open score is not deleted from under its editor.
+// Everything the library offers for one of its scores, in its order, from the
+// instrument of each of its parts: the library lists a score without reading
+// it. A score of several parts is changed part by part, in its own menu.
+// Deleting is the library's alone, since an open score is not deleted from
+// under its editor.
 export function libraryActions(
-  score: Score,
+  instruments: Instrument[],
 ): (ScoreAction | { label: string; does: 'delete' })[] {
-  const [only, ...others] = score.parts
+  const [only, ...others] = instruments
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
     ...UNCHANGING_ACTIONS,

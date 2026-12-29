@@ -3,18 +3,10 @@
 // is for other programs; this is for Gakufu.
 
 import {
-  ARTICULATIONS,
-  DYNAMICS,
   FASTEST_TEMPO,
-  fingersOf,
-  HAIRPINS,
-  HIGHEST_OCTAVE,
   JUMP_WORDS,
-  LOWEST_OCTAVE,
   OCTAVE_LINE_KINDS,
-  PLUCKING_FINGERS,
   SCHEMA_VERSION,
-  SIDES,
   SLOWEST_TEMPO,
   SOUNDS,
   type Duration,
@@ -29,16 +21,24 @@ import {
   type StaffMeasure,
   type StaffTime,
 } from './model.ts'
+import {
+  isObject,
+  isOneOf,
+  isLine,
+  isOptional,
+  isPitch,
+  isText,
+  isWithin,
+  LONGEST_TEXT,
+  MOST,
+  MOST_VERSES,
+} from './fileValues.ts'
 import { dropUnknownFields } from './knownFields.ts'
+import { fitsEventMarks, fitsNoteMarks } from './markTable.ts'
 import { areOctaveLines } from './octaveLines.ts'
 import { fromOlderVersion } from './olderScores.ts'
-import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
-import {
-  DURATION_BASES,
-  isSupportedTuplet,
-  TICKS_PER_QUARTER,
-} from './ticks.ts'
+import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 
 // Thrown when a file is not a score Gakufu can open. Its message is for
 // the person who chose the file.
@@ -67,76 +67,6 @@ export function scoreToFile(score: Score): string {
   })
 }
 
-type Json = Record<string, unknown>
-
-function isObject(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isOneOf<T extends string | number>(
-  value: unknown,
-  choices: readonly T[],
-): value is T {
-  return choices.some((choice) => choice === value)
-}
-
-function isOptional(value: unknown, type: 'string' | 'number' | 'boolean') {
-  return value === undefined || typeof value === type
-}
-
-// A whole number within limits. The limits below are far past any real
-// score, and keep a file from asking the editor to draw or play
-// something that would hang it.
-function isWithin(
-  value: unknown,
-  least: number,
-  most: number,
-): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= least &&
-    value <= most
-  )
-}
-
-// How many verses a note can have words of.
-export const MOST_VERSES = 20
-
-const MOST = {
-  measures: 10_000,
-  // An imported orchestral score or a MIDI file of many tracks has more
-  // parts than anyone writes here, and must still save and open.
-  parts: 64,
-  staves: 2,
-  voices: 2,
-  events: 256,
-  notes: 12,
-  // Of the whole score. A piano piece of 333 measures has 4,069.
-  eventsInScore: 200_000,
-  strings: 12,
-  fret: 36,
-  capo: 24,
-  verse: MOST_VERSES,
-  ending: 99,
-  beats: 64,
-  tupletNotes: 64,
-  // The ticks of the longest measure, 64 whole notes.
-  measureTicks: 64 * 4 * TICKS_PER_QUARTER,
-  // A measure has few things to check: its length, its range, a jump.
-  passed: 8,
-}
-
-// The longest texts, in characters. A lyric can be a whole line of a chord
-// sheet. Tempo words have a limit of their own.
-export const LONGEST_TEXT = {
-  title: 1000,
-  composer: 1000,
-  lyric: 1000,
-  chordSymbol: 200,
-  finding: 200,
-}
-
 // The words of one note as far as a file can hold them: those of the first
 // verses, each cut to the longest there is.
 export function lyricsWithin(lyrics: Lyric[]): Lyric[] {
@@ -146,10 +76,6 @@ export function lyricsWithin(lyrics: Lyric[]): Lyric[] {
       ...lyric,
       text: lyric.text.slice(0, LONGEST_TEXT.lyric),
     }))
-}
-
-function isText(value: unknown, longest: number): value is string {
-  return typeof value === 'string' && value.length <= longest
 }
 
 const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
@@ -173,41 +99,13 @@ function isDuration(value: unknown): value is Duration {
   )
 }
 
-// Whether a note's fingers are ones its instrument has. Only a piano's
-// finger has a side to be printed on, and only a guitar's note is plucked,
-// by a finger whose letter has one.
-function hasOwnFingers(note: Json, instrument: Instrument): boolean {
-  const { finger, fingerSide, pluck, pluckSide } = note
-  return (
-    (finger === undefined || isOneOf(finger, fingersOf(instrument))) &&
-    (fingerSide === undefined ||
-      (instrument === 'piano' &&
-        finger !== undefined &&
-        isOneOf(fingerSide, SIDES))) &&
-    (pluck === undefined ||
-      (instrument === 'guitar' && isOneOf(pluck, PLUCKING_FINGERS))) &&
-    (pluckSide === undefined ||
-      (pluck !== undefined && isOneOf(pluckSide, SIDES)))
-  )
-}
-
 function isNote(value: unknown, instrument: Instrument): value is Note {
-  return (
-    isObject(value) &&
-    isOneOf(value.step, STEPS) &&
-    isOneOf(value.alter, [-2, -1, 0, 1, 2]) &&
-    isWithin(value.octave, LOWEST_OCTAVE, HIGHEST_OCTAVE) &&
-    isOptional(value.tieToNext, 'boolean') &&
-    (value.string === undefined || isWithin(value.string, 1, MOST.strings)) &&
-    (value.fret === undefined || isWithin(value.fret, 0, MOST.fret)) &&
-    hasOwnFingers(value, instrument)
-  )
+  return isPitch(value) && fitsNoteMarks(value, instrument)
 }
 
 function isEvent(value: unknown, instrument: Instrument): value is Event {
   if (!isObject(value)) return false
-  const { notes, articulations, lyrics, fermata, fermataSide } = value
-  const { hairpinStart, pedalStart, pedalEnd } = value
+  const { notes } = value
   return (
     isDuration(value.duration) &&
     Array.isArray(notes) &&
@@ -216,36 +114,7 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
     // Only a rest that carries nothing can be left unprinted.
     (value.hidden === undefined ||
       (value.hidden === true && Object.keys(value).length === 3)) &&
-    (articulations === undefined ||
-      (Array.isArray(articulations) &&
-        articulations.length <= ARTICULATIONS.length &&
-        articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&
-    (value.dynamic === undefined || isOneOf(value.dynamic, DYNAMICS)) &&
-    (value.chordSymbol === undefined ||
-      isText(value.chordSymbol, LONGEST_TEXT.chordSymbol)) &&
-    (lyrics === undefined ||
-      (Array.isArray(lyrics) &&
-        lyrics.length <= MOST.verse &&
-        lyrics.every(
-          (lyric) =>
-            isObject(lyric) &&
-            isWithin(lyric.verse, 1, MOST.verse) &&
-            isText(lyric.text, LONGEST_TEXT.lyric) &&
-            isOptional(lyric.hyphenAfter, 'boolean') &&
-            (lyric.heldOver === undefined ||
-              isWithin(lyric.heldOver, 1, MOST.eventsInScore)),
-        ))) &&
-    isOptional(value.slurStart, 'boolean') &&
-    isOptional(value.slurEnd, 'boolean') &&
-    isOptional(fermata, 'boolean') &&
-    (fermataSide === undefined ||
-      (fermata === true && isOneOf(fermataSide, SIDES))) &&
-    (hairpinStart === undefined || isOneOf(hairpinStart, HAIRPINS)) &&
-    isOptional(value.hairpinEnd, 'boolean') &&
-    // Only a piano has a sustain pedal.
-    (instrument === 'piano'
-      ? isOptional(pedalStart, 'boolean') && isOptional(pedalEnd, 'boolean')
-      : pedalStart === undefined && pedalEnd === undefined)
+    fitsEventMarks(value, instrument)
   )
 }
 
@@ -396,6 +265,8 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
       isWithin(value.recognized, 0, MOST.measures)) &&
     (tempoWords === undefined ||
       (typeof tempoWords === 'string' && areTempoWords(tempoWords))) &&
+    (value.rehearsal === undefined ||
+      isLine(value.rehearsal, LONGEST_TEXT.rehearsal)) &&
     isOptional(value.segno, 'boolean') &&
     isOptional(value.coda, 'boolean') &&
     isOptional(value.toCoda, 'boolean') &&

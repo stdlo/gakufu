@@ -2,7 +2,6 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { odeToJoy } from '@gakufu/core'
 import { libraryActions, UNCHANGING_ACTIONS } from '../src/scoreActions.ts'
 import { aboutLink } from '../src/sharing.ts'
 
@@ -59,7 +58,7 @@ test('nothing offered for a score from a link works on the library', () => {
     'print',
   ])
   assert.deepEqual(
-    libraryActions(odeToJoy()).map(({ label }) => label),
+    libraryActions(['piano']).map(({ label }) => label),
     [
       'Change to recorder',
       'Change to guitar',

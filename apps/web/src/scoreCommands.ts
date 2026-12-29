@@ -1,6 +1,6 @@
 // What is set for the score, and what the app does with the whole of it.
 
-import { eventAt, setDynamic, setPickup, type Dynamic } from '@gakufu/core'
+import { DYNAMICS, eventAt, setDynamic, setPickup } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
   changeInstrument,
@@ -21,7 +21,6 @@ import { tooLongFor } from './names.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
-const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
 // The distances a score is transposed by, in semitones, and their names.
 export const DISTANCES = new Map([
   [1, 'a semitone'],

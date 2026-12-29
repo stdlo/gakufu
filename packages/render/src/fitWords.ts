@@ -5,18 +5,21 @@ import {
   joinLyrics,
   type Event,
   type Lyric,
+  type Score,
   type StaffMeasure,
   type Voice,
 } from '@gakufu/core'
 import { lyricRows, ROW_BREAK } from './lyrics.ts'
+import { staffSlots } from './staff.ts'
 
 // How many letters a row may have, tried one after another: a word that is
 // longer has a row to itself.
 export const ROW_LENGTHS = [15, 12, 9, 1]
 
 // Whether something is drawn at a rest besides the one centred rest.
-function isMarked({ chordSymbol, dynamic, lyrics, fermata }: Event): boolean {
-  return Boolean(chordSymbol || dynamic || lyrics || fermata)
+function isMarked(event: Event): boolean {
+  const { chordSymbol, words, dynamic, lyrics, fermata } = event
+  return Boolean(chordSymbol || words || dynamic || lyrics || fermata)
 }
 
 // The words of a voice of rests, together under the chord name they are sung
@@ -79,4 +82,30 @@ export function withWordsInRows(
         voices: measure.voices.map((voice) => inRows(voice, longest)),
       }
     : measure
+}
+
+// The score with other staves in some of its measures, given from the top
+// staff down.
+export function withStaves(
+  score: Score,
+  changed: Map<number, StaffMeasure[]>,
+): Score {
+  const slots = staffSlots(score)
+  return {
+    ...score,
+    parts: score.parts.map((part, partIndex) => ({
+      ...part,
+      staves: part.staves.map((staff, staffIndex) => {
+        const slot = slots.findIndex(
+          (one) => one.part === partIndex && one.staff === staffIndex,
+        )
+        return {
+          ...staff,
+          measures: staff.measures.map(
+            (measure, index) => changed.get(index)?.[slot] ?? measure,
+          ),
+        }
+      }),
+    })),
+  }
 }

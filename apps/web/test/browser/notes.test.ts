@@ -2,7 +2,15 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { odeToJoy, scoreToFile, type Score } from '@gakufu/core'
+import {
+  newScore,
+  odeToJoy,
+  scoreToFile,
+  toggleHairpin,
+  type Event,
+  type Score,
+  type Step,
+} from '@gakufu/core'
 import type { Page } from 'playwright'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
 import type { Command, Place } from '../../src/command.ts'
@@ -11,6 +19,7 @@ import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_LINES, FOUR_TO_CHECK } from './fourToCheck.ts'
+import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
   EMPTY_STAVES,
@@ -1154,11 +1163,9 @@ test('while the words are typed as text the list stands clear of them, Enter the
   assert.deepEqual(errors, [])
 })
 
-test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
-  const context = await newContext()
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
+// A piano score read from a page, with where its first three measures are
+// on that page. The engine was unsure of the first two.
+function readFromAPage() {
   const score = odeToJoy()
   const read = {
     ...score,
@@ -1176,6 +1183,15 @@ test('a score read from pages before its measures to check were kept in it has t
     confidence,
   }))
   const layout = { pages: [{ width: 300, height: 100, measures: boxes }] }
+  return { read, layout }
+}
+
+test('a score read from pages before its measures to check were kept in it has them marked when the library is next opened, but for those already passed', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const { read, layout } = readFromAPage()
   // The library as the version before stored it: the second measure was
   // passed as right, in a store of its own.
   await page.addInitScript(
@@ -1200,7 +1216,7 @@ test('a score read from pages before its measures to check were kept in it has t
     { read, layout },
   )
   await page.goto(address)
-  await page.getByRole('link', { name: new RegExp(score.title) }).click()
+  await page.getByRole('link', { name: new RegExp(read.title) }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('!')
   assert.deepEqual(await checkLines(page), [
@@ -1217,6 +1233,875 @@ test('a score read from pages before its measures to check were kept in it has t
         }
       }),
   )
-  assert.deepEqual(stores, ['reports', 'scores', 'sources'])
+  assert.deepEqual(stores, [
+    'listed',
+    'lists',
+    'noted',
+    'reports',
+    'scores',
+    'sources',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+// What each store of the library holds, by the name of the store.
+type Library = Record<string, { id: string; [field: string]: unknown }[]>
+
+// A page at the app's address with the library an earlier version of the app
+// left: its stores and what each holds, each record of `sources` with one
+// page of three bytes. The app has not started in it.
+async function pageWithLibrary(
+  version: number,
+  library: Library,
+): Promise<{ page: Page; errors: string[] }> {
+  const context = await newContext()
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(new URL('icon.svg', address).href)
+  await page.evaluate(
+    ({ version, library }) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('gakufu', version)
+        request.onupgradeneeded = () => {
+          for (const [name, records] of Object.entries(library)) {
+            const store = request.result.createObjectStore(name, {
+              keyPath: 'id',
+            })
+            for (const record of records) {
+              const bytes = new Uint8Array([1, 2, 3]).buffer
+              const pages = [{ type: 'image/png', bytes }]
+              store.put(name === 'sources' ? { ...record, pages } : record)
+            }
+          }
+        }
+        request.onsuccess = () => {
+          request.result.close()
+          resolve()
+        }
+        request.onerror = () => reject(request.error)
+      }),
+    { version, library },
+  )
+  return { page, errors }
+}
+
+// What the library holds now, with each page of `sources` as how many bytes
+// it has.
+function libraryNow(page: Page): Promise<Library> {
+  return page.evaluate(
+    () =>
+      new Promise<Library>((resolve, reject) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const database = request.result
+          const names = [...database.objectStoreNames]
+          const reading = database.transaction(names)
+          const all = names.map((name) => reading.objectStore(name).getAll())
+          reading.oncomplete = () => {
+            const sized = (source: { pages: { bytes: ArrayBuffer }[] }) => ({
+              ...source,
+              pages: source.pages.map(({ bytes }) => bytes.byteLength),
+            })
+            const held = names.map((name, index) => {
+              const records = all[index]?.result ?? []
+              return [name, name === 'sources' ? records.map(sized) : records]
+            })
+            database.close()
+            resolve(Object.fromEntries(held))
+          }
+          reading.onerror = () => reject(reading.error)
+        }
+        request.onerror = () => reject(request.error)
+      }),
+  )
+}
+
+test('a library that kept what an import left out, and no list of its scores, is listed, and its scores, its pages, and what was left out are as they were', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  // In the order of their ids, as the library hands them over.
+  const scores = [
+    {
+      id: 'gone',
+      title: 'Gone',
+      updated: 0,
+      score: { ...read, id: 'gone', title: 'Gone' },
+      deleted,
+    },
+    { id, title, updated: 1, score: read },
+  ]
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+  const credits = {
+    what: 'Credits other than the composer',
+    outcome: 'dropped',
+    count: 1,
+    firstMeasure: 0,
+  }
+  const reports = [{ id, numbers, items: [credits] }]
+  const { page, errors } = await pageWithLibrary(3, {
+    scores,
+    sources: [{ id, layout }],
+    reports,
+  })
+  await page.goto(address)
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  await page
+    .getByRole('region', { name: 'Deleted' })
+    .getByText('Deleted “Gone”.')
+    .waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    listed: [
+      {
+        id: 'gone',
+        title: 'Gone',
+        updated: 0,
+        instruments: ['piano'],
+        measures: 16,
+        deleted,
+      },
+      { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+    ],
+    lists: [],
+    noted: [],
+    reports,
+    scores,
+    sources: [{ id, layout, pages: [3] }],
+  })
+
+  await row.getByRole('link').click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('!')
+  const list = page.getByLabel('To check', { exact: true })
+  await list.getByText('Import report').click()
+  await list.getByText('Credits other than the composer').waitFor()
+  assert.equal(await page.locator('.source-page').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a library with its syllables held as they are now, and no list of its scores, is listed, the deleted one too, and its scores are as they were', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const deleted = Date.now()
+  const scores = [
+    {
+      id: 'gone',
+      title: 'Gone',
+      updated: 0,
+      score: { ...score, id: 'gone', title: 'Gone' },
+      deleted,
+    },
+    { id, title, updated: 1, score },
+  ]
+  const { page, errors } = await pageWithLibrary(4, {
+    scores,
+    sources: [],
+    reports: [],
+  })
+  await page.goto(address)
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  await page
+    .getByRole('region', { name: 'Deleted' })
+    .getByText('Deleted “Gone”.')
+    .waitFor()
+  const listing = { instruments: ['piano'], measures: 16 }
+  assert.deepEqual(await libraryNow(page), {
+    listed: [
+      { id: 'gone', title: 'Gone', updated: 0, ...listing, deleted },
+      { id, title, updated: 1, ...listing },
+    ],
+    lists: [],
+    noted: [],
+    reports: [],
+    scores,
+    sources: [],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a library with lists, and scores from before grace notes, has the same lists and scores, each brought up to now', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const listed = [
+    { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+  ]
+  const lists = [{ id: 'evening', name: 'Evening', scores: [id] }]
+  const { page, errors } = await pageWithLibrary(6, {
+    listed,
+    lists,
+    reports: [],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 3 } }],
+    sources: [],
+  })
+  await page.goto(address)
+  await page.getByRole('link', { name: /Evening/ }).waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    listed,
+    lists,
+    noted: [],
+    reports: [],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 4 } }],
+    sources: [],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a library with lists, from before it noted what a place has of its scores, is as it was', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  const listing = { updated: 1, instruments: ['piano'], measures: 16 }
+  const gone = { id: 'gone', title: 'Gone' }
+  const before = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { id, title, ...listing },
+    ],
+    lists: [{ id: 'evening', name: 'Evening', scores: ['gone', id] }],
+    reports: [{ id, numbers: [1, 2, 3], items: [] }],
+    scores: [
+      { ...gone, updated: 1, score: { ...read, ...gone }, deleted },
+      { id, title, updated: 1, score: read },
+    ],
+  }
+  const { page, errors } = await pageWithLibrary(7, {
+    ...before,
+    sources: [{ id, layout }],
+  })
+  await page.goto(address)
+  await page
+    .getByRole('link', { name: /Evening/ })
+    .getByText('1 score')
+    .waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    ...before,
+    noted: [],
+    sources: [{ id, layout, pages: [3] }],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a library that lists its scores, from before scores were put in lists, is as it was, and a list is made in it', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  const listing = { updated: 1, instruments: ['piano'], measures: 16 }
+  const gone = { id: 'gone', title: 'Gone' }
+  const before = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { id, title, ...listing },
+    ],
+    reports: [{ id, numbers: [1, 2, 3], items: [] }],
+    scores: [
+      { ...gone, updated: 1, score: { ...read, ...gone }, deleted },
+      { id, title, updated: 1, score: read },
+    ],
+  }
+  const { page, errors } = await pageWithLibrary(5, {
+    ...before,
+    sources: [{ id, layout }],
+  })
+  await page.goto(address)
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  const sources = [{ id, layout, pages: [3] }]
+  assert.deepEqual(await libraryNow(page), {
+    ...before,
+    lists: [],
+    noted: [],
+    sources,
+  })
+
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: `Add ${title}` }).click()
+  await page
+    .getByRole('button', { name: `Move ${title}`, exact: true })
+    .waitFor()
+  const { lists, ...others } = await libraryNow(page)
+  assert.deepEqual(
+    lists?.map(({ name, scores }) => ({ name, scores })),
+    [{ name: 'Evening', scores: [id] }],
+  )
+  assert.deepEqual(others, { ...before, noted: [], sources })
+  assert.deepEqual(errors, [])
+})
+
+test('a library that kept a list of its scores, and the measures passed as right apart from them, has those marked in its scores, and its list and its pages are as they were', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const listed = [
+    { id, title, updated: 1, instruments: ['piano'], measures: 16 },
+  ]
+  const { page, errors } = await pageWithLibrary(3, {
+    scores: [{ id, title, updated: 1, score: read }],
+    listed,
+    sources: [{ id, layout }],
+    checked: [{ id, measures: [1] }],
+  })
+  await page.goto(address)
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  const { scores, ...others } = await libraryNow(page)
+  assert.deepEqual(others, {
+    listed,
+    lists: [],
+    noted: [],
+    reports: [],
+    sources: [{ id, layout, pages: [3] }],
+  })
+  assert.deepEqual(
+    scores?.map((stored) => stored.id),
+    [id],
+  )
+
+  await row.getByRole('link').click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('!')
+  assert.deepEqual(await checkLines(page), [
+    'Measure 1: the import was unsure of these notes.',
+  ])
+  assert.equal(await page.locator('.source-page > .unsure').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+// Measures of quarter notes for a piano's right hand, or of chords of these
+// notes, which a page 700 wide breaks over several lines.
+function quarters(title: string, count: number, steps: Step[] = ['C']): Score {
+  const empty = newScore({
+    id: title.toLowerCase(),
+    title,
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: count,
+  })
+  const [piano] = empty.parts
+  const [right, left] = piano?.staves ?? []
+  assert.ok(piano && right && left)
+  const quarter = (): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: steps.map((step) => ({ step, alter: 0, octave: 5 })),
+  })
+  const measures = right.measures.map((measure) => ({
+    ...measure,
+    voices: [{ events: [quarter(), quarter(), quarter(), quarter()] }],
+  }))
+  return { ...empty, parts: [{ ...piano, staves: [{ measures }, left] }] }
+}
+
+async function openQuarters(page: Page, score: Score): Promise<void> {
+  await page.setViewportSize({ width: 700, height: 1000 })
+  await page.locator('input[type=file]').setInputFiles({
+    name: `${score.id}.gakufu`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems .system').last().locator('svg').waitFor()
+}
+
+test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {
+  // Nine measures, with a crescendo from the first note to the last.
+  const at = (measure: number, event: number) => ({
+    part: 0,
+    staff: 0,
+    voice: 0,
+    measure,
+    event,
+  })
+  const score = toggleHairpin(
+    quarters('Swell', 9),
+    at(0, 0),
+    at(8, 3),
+    'crescendo',
+  )
+
+  const { page, errors } = await openApp()
+  await openQuarters(page, score)
+  const lines = page.locator('.systems .system')
+  const hairpins = () =>
+    lines.evaluateAll((systems) =>
+      systems.map((system) => system.querySelectorAll('.vf-hairpin').length),
+    )
+  // The lines between the first and the last hold neither of its ends.
+  const drawn = await hairpins()
+  assert.ok(drawn.length >= 3, `${drawn.length} lines`)
+  assert.deepEqual(new Set(drawn), new Set([1]))
+
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').first().click({ force: true })
+  // The last head on a line is the left hand's rest, and the one before it
+  // the right hand's last note.
+  const heads = lines.last().locator('.vf-notehead')
+  await heads
+    .nth((await heads.count()) - 2)
+    .click({ force: true, modifiers: ['Shift'] })
+  await page.keyboard.press('<')
+  assert.deepEqual(new Set(await hairpins()), new Set([0]))
+  await page.keyboard.press('u')
+  assert.deepEqual(await hairpins(), drawn)
+  assert.deepEqual(errors, [])
+})
+
+// What the open score shows once it is left for the library and opened
+// again, when no drawing of it is there to be kept.
+async function drawnAnew(page: Page, title: string): Promise<string[]> {
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await openSample(page, title)
+  await laidOut(page)
+  return drawings(page)
+}
+
+async function typeLine(page: Page, line: string): Promise<void> {
+  await page.keyboard.press(':')
+  await page.getByRole('textbox', { name: 'Typed line' }).waitFor()
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+}
+
+test('a clef changed in the middle of a measure leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Clefs', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the third note of the second line's first measure, so the measures
+  // after it, on that line and the ones under it, are in the bass clef too.
+  await page.keyboard.press('e')
+  await lines.nth(1).locator('.vf-notehead').nth(2).click({ force: true })
+  await typeLine(page, 'clef bass')
+  const changed = await drawings(page)
+  assert.equal(changed[0], opened[0])
+  assert.notEqual(changed[1], opened[1])
+  assert.notEqual(changed.at(-1), opened.at(-1))
+  assert.deepEqual(await drawnAnew(page, 'Clefs'), changed)
+  assert.deepEqual(errors, [])
+})
+
+test('an octave line put over notes on three lines, taken off, and put back leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Octaves', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the first line's third note to the third line's second.
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').nth(2).click({ force: true })
+  await lines
+    .nth(2)
+    .locator('.vf-notehead')
+    .nth(1)
+    .click({ force: true, modifiers: ['Shift'] })
+  await typeLine(page, '8va')
+  const under = await drawings(page)
+  for (const line of [0, 1, 2]) assert.notEqual(under[line], opened[line])
+
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), opened)
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), under)
+  assert.deepEqual(await drawnAnew(page, 'Octaves'), under)
+  assert.deepEqual(errors, [])
+})
+
+test('words typed as a verse’s text are drawn on their line and no other while they are typed, and cancelled leave every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Words', 12))
+  // Wider than four measures need, so words under them move none to the
+  // next line.
+  await page.setViewportSize({ width: 780, height: 1000 })
+  await laidOut(page)
+  const lines = page.locator('.systems .system')
+  assert.equal(await lines.count(), 3)
+  const opened = await drawings(page)
+
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').first().click({ force: true })
+  await openVersesAsText(page)
+  await page.keyboard.type('la la mi')
+  await lines.first().getByText('mi').waitFor()
+  const typed = await drawings(page)
+  assert.notEqual(typed[0], opened[0])
+  assert.deepEqual(typed.slice(1), opened.slice(1))
+
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.deepEqual(await drawings(page), opened)
+  assert.deepEqual(await drawnAnew(page, 'Words'), opened)
+  assert.deepEqual(errors, [])
+})
+
+// Puts words under the whole voice as its text, from the open score's first
+// note on, and keeps them.
+async function setWords(page: Page, words: string): Promise<void> {
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  await openVersesAsText(page)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type(words)
+  await page.keyboard.press('Control+Enter')
+  await versesBox(page).waitFor({ state: 'detached' })
+}
+
+// How many lines after held syllables each line of the open score has.
+function heldLines(page: Page): Promise<number[]> {
+  return page
+    .locator('.systems .system')
+    .evaluateAll((systems) =>
+      systems.map((system) => system.querySelectorAll('.vf-extender').length),
+    )
+}
+
+test('a syllable held on to the next line, and held no more, has its line drawn on both and taken off both, and leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Held', 12))
+  // Four measures of four notes on each line, words and all.
+  await page.setViewportSize({ width: 780, height: 1000 })
+  await laidOut(page)
+  const lines = page.locator('.systems .system')
+  assert.equal(await lines.count(), 3)
+  // From the first note of the first line to the second of the second line,
+  // with nothing sung between them, or the first syllable held up to there.
+  const apart = `la${' *'.repeat(16)} mi`
+  const joined = `la${' _'.repeat(16)} mi`
+
+  await page.keyboard.press('e')
+  await setWords(page, apart)
+  const unheld = await drawings(page)
+  assert.deepEqual(await heldLines(page), [0, 0, 0])
+
+  await setWords(page, joined)
+  const held = await drawings(page)
+  assert.deepEqual(await heldLines(page), [1, 1, 0])
+  assert.equal(held[2], unheld[2])
+  assert.deepEqual(await drawnAnew(page, 'Held'), held)
+
+  await page.keyboard.press('e')
+  await setWords(page, apart)
+  assert.deepEqual(await drawings(page), unheld)
+  assert.deepEqual(await drawnAnew(page, 'Held'), unheld)
+  assert.deepEqual(errors, [])
+})
+
+test('a word put under a note that a syllable is held over ends its line there and on the lines after, whose notes are as they were, and undone gives it back', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Cut short', 12))
+  // Four measures of four notes on each line, words and all.
+  await page.setViewportSize({ width: 780, height: 1000 })
+  await laidOut(page)
+  const lines = page.locator('.systems .system')
+  assert.equal(await lines.count(), 3)
+  // From the first note to the sixth of the third line. The second line has
+  // no word of its own, and so no room for the words' lines.
+  await page.keyboard.press('e')
+  await setWords(page, `la${' _'.repeat(36)} mi`)
+  assert.deepEqual(await heldLines(page), [1, 0, 1])
+  const held = await drawings(page)
+
+  // Under the first note of the second line's second measure, which has the
+  // four notes and the left hand's rest of the first before it.
+  await lines.nth(1).locator('.vf-notehead').nth(5).click({ force: true })
+  await page.keyboard.press('w')
+  await page.keyboard.type('oh')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await heldLines(page), [1, 1, 0])
+  const cut = await drawings(page)
+
+  await page.keyboard.press('u')
+  assert.deepEqual(await drawings(page), held)
+  await page.keyboard.press('Shift+U')
+  assert.deepEqual(await drawings(page), cut)
+  assert.deepEqual(await drawnAnew(page, 'Cut short'), cut)
+  assert.deepEqual(errors, [])
+})
+
+test('a measure passed as right loses its tag, comes by it again when that is undone, and every line is as the score opened anew shows it', async () => {
+  const score = quarters('Passed', 12)
+  const [piano] = score.parts
+  const [right, left] = piano?.staves ?? []
+  assert.ok(piano && right && left)
+  // The tenth measure is a beat short.
+  const measures = right.measures.map((measure, index) => {
+    const [voice] = measure.voices
+    return index === 9 && voice
+      ? { ...measure, voices: [{ events: voice.events.slice(1) }] }
+      : measure
+  })
+  const short = {
+    ...score,
+    parts: [{ ...piano, staves: [{ measures }, left] }],
+  }
+  const { page, errors } = await openApp()
+  await openQuarters(page, short)
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+  const tags = page.locator('.overlay .check-tag')
+  assert.deepEqual(await tags.allTextContents(), ['short'])
+
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  await page.keyboard.press('Enter')
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'Passed as right. Nothing left to check.',
+  )
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('u')
+  assert.deepEqual(await tags.allTextContents(), ['short'])
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('Shift+U')
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(await drawnAnew(page, 'Passed'), opened)
+  assert.equal(await tags.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a dark theme, and a score left on its light paper under it, change how the lines look and nothing of what is drawn, which is as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Paper', 12))
+  const opened = await drawings(page)
+  const filters = () =>
+    page
+      .locator('.systems svg')
+      .evaluateAll((all) => all.map((svg) => getComputedStyle(svg).filter))
+  const count = opened.length
+  assert.ok(count >= 3, `${count} lines`)
+  assert.deepEqual(await filters(), Array(count).fill('none'))
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  assert.deepEqual(
+    await filters(),
+    Array(count).fill('invert(1) hue-rotate(180deg)'),
+  )
+  assert.deepEqual(await drawings(page), opened)
+  const choice = page.getByRole('group', { name: 'Score when dark' })
+  await choice.getByLabel('On its paper').check()
+  assert.deepEqual(await filters(), Array(count).fill('none'))
+  assert.deepEqual(await drawings(page), opened)
+  await choice.getByLabel('As the app').check()
+  assert.deepEqual(
+    await filters(),
+    Array(count).fill('invert(1) hue-rotate(180deg)'),
+  )
+  assert.deepEqual(await drawings(page), opened)
+
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Paper'), opened)
+  assert.deepEqual(errors, [])
+})
+
+test('the music made larger, and smaller again, leaves every line as the score opened anew at that size shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Sizes', 12))
+  const opened = await drawings(page)
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  const size = page.getByRole('group', { name: 'Music size' })
+  await size.getByLabel('Large').check()
+  await laidOut(page)
+  const large = await drawings(page)
+  assert.notEqual(large[0], opened[0])
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Sizes'), large)
+
+  await page.getByRole('button', { name: 'Options' }).click()
+  await size.getByLabel('Medium').check()
+  await laidOut(page)
+  assert.deepEqual(await drawings(page), opened)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawnAnew(page, 'Sizes'), opened)
+  assert.deepEqual(errors, [])
+})
+
+// Marks past pitch and length, each put at a note of the first line and
+// taken off again by what is typed, with the lines it changes: its own, and
+// for a glissando at the end of the line the next, which it comes in on.
+const MARKS: {
+  name: string
+  on: string[]
+  off: string
+  at: 'inside' | 'last'
+  changes: number[]
+}[] = [
+  {
+    name: 'small notes',
+    on: ['grace d e slur'],
+    off: 'grace',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a small note with an accidental at the end of a line',
+    on: ['grace c#'],
+    off: 'grace',
+    at: 'last',
+    changes: [0],
+  },
+  {
+    name: 'a trill with its line and its accidental',
+    on: ['trill', 'wavy', 'ornament b'],
+    off: 'trill',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a mordent',
+    on: ['mordent'],
+    off: 'mordent',
+    at: 'inside',
+    changes: [0],
+  },
+  { name: 'a turn', on: ['turn'], off: 'turn', at: 'inside', changes: [0] },
+  {
+    name: 'an arpeggio sign',
+    on: ['arpeggio down'],
+    off: 'arpeggio down',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a tremolo',
+    on: ['tremolo 3'],
+    off: 'tremolo',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a tremolo between two notes',
+    on: ['between 2'],
+    off: 'between',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a glissando',
+    on: ['glissando'],
+    off: 'glissando',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a glissando on to the next line',
+    on: ['wavy glissando'],
+    off: 'wavy glissando',
+    at: 'last',
+    changes: [0, 1],
+  },
+  { name: 'a sforzando', on: ['sfz'], off: 'sfz', at: 'inside', changes: [0] },
+  {
+    name: 'a staccatissimo',
+    on: ['staccatissimo'],
+    off: 'staccatissimo',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a breath mark',
+    on: ['breath'],
+    off: 'breath',
+    at: 'last',
+    changes: [0],
+  },
+  {
+    name: 'a caesura',
+    on: ['caesura'],
+    off: 'caesura',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'words over the staff that run past their note',
+    on: ['text dolce'],
+    off: 'text',
+    at: 'last',
+    changes: [0],
+  },
+  {
+    name: 'words under the staff',
+    on: ['expression dolce'],
+    off: 'expression',
+    at: 'inside',
+    changes: [0],
+  },
+  {
+    name: 'a rehearsal mark',
+    on: ['rehearsal A'],
+    off: 'rehearsal',
+    at: 'last',
+    changes: [0],
+  },
+]
+
+// Opens a score of three lines of four measures of chords, wide enough that
+// the room a mark takes moves no measure to the next line.
+async function openThreeLines(page: Page, title: string): Promise<void> {
+  await openQuarters(page, quarters(title, 12, ['C', 'E']))
+  await page.setViewportSize({ width: 820, height: 1000 })
+  await laidOut(page)
+  assert.equal(await page.locator('.systems .system').count(), 3)
+}
+
+// Selects the first chord of the open score, to be edited, or the last one
+// on its first line, after which that line has the left hand's rest.
+async function selectOnFirstLine(
+  page: Page,
+  at: 'inside' | 'last',
+): Promise<void> {
+  await page.keyboard.press('e')
+  const heads = page.locator('.systems .system').first().locator('.vf-notehead')
+  const index = at === 'last' ? (await heads.count()) - 2 : 1
+  await heads.nth(index).click({ force: true })
+}
+
+// The lines that show something else than they did, by their numbers.
+function changedLines(before: string[], after: string[]): number[] {
+  return after.flatMap((line, index) => (line === before[index] ? [] : [index]))
+}
+
+for (const { name, on, off, at, changes } of MARKS) {
+  test(`${name} put on a drawn score, and taken off, changes the lines it is drawn on and no other, and leaves every line as the score opened anew shows it`, async () => {
+    const { page, errors } = await openApp()
+    await openThreeLines(page, 'Marks')
+    const opened = await drawings(page)
+
+    await selectOnFirstLine(page, at)
+    for (const line of on) await typeLine(page, line)
+    const marked = await drawings(page)
+    assert.deepEqual(changedLines(opened, marked), changes)
+    assert.deepEqual(await drawnAnew(page, 'Marks'), marked)
+
+    await selectOnFirstLine(page, at)
+    await typeLine(page, off)
+    assert.deepEqual(await drawings(page), opened)
+    await page.keyboard.press('u')
+    assert.deepEqual(await drawings(page), marked)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a small note lowered at the end of a line has the same note natural on the next, and taken off has it plain again, and leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openThreeLines(page, 'Natural')
+  // The last chord of the line leaves E, which the next line starts with.
+  await selectOnFirstLine(page, 'last')
+  await page.keyboard.press('ArrowDown')
+  const plain = await drawings(page)
+
+  await typeLine(page, 'grace eb')
+  const lowered = await drawings(page)
+  assert.deepEqual(changedLines(plain, lowered), [0, 1])
+  assert.deepEqual(await drawnAnew(page, 'Natural'), lowered)
+
+  await selectOnFirstLine(page, 'last')
+  await typeLine(page, 'grace')
+  assert.deepEqual(await drawings(page), plain)
   assert.deepEqual(errors, [])
 })

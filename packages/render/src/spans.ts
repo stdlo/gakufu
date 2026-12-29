@@ -9,6 +9,7 @@ import {
   type Event,
   type Hairpin,
   type Score,
+  type StaffMeasure,
   voiceTicks,
 } from '@gakufu/core'
 import type { RenderContext } from 'vexflow/bravura'
@@ -58,6 +59,66 @@ function runningInto<Start extends Run['start']>(
 
 const HAIRPIN = { start: 'hairpinStart', end: 'hairpinEnd' } as const
 const PEDAL = { start: 'pedalStart', end: 'pedalEnd' } as const
+
+const RUNS = [HAIRPIN, PEDAL]
+
+// What one measure of a staff does to the runs of its voices: for each
+// start or end in it, in order, which voice's which run it is and what the
+// run is at after it, undefined for an end.
+type Turn = { run: number; at: unknown }
+
+// A score is nearly all the same measures from one edit to the next, so
+// what a measure does is read from its notes once.
+const turnsOf = new WeakMap<StaffMeasure, Turn[]>()
+
+function turnsIn(measure: StaffMeasure): Turn[] {
+  const kept = turnsOf.get(measure)
+  if (kept) return kept
+  const turns: Turn[] = []
+  measure.voices.slice(0, MAX_VOICES).forEach(({ events }, voice) => {
+    RUNS.forEach(({ start, end }, run) => {
+      for (const event of events) {
+        if (!event[end] && !event[start]) continue
+        const at = event[end] ? undefined : event[start]
+        turns.push({ run: voice * RUNS.length + run, at })
+      }
+    })
+  })
+  turnsOf.set(measure, turns)
+  return turns
+}
+
+// The hairpins and the pedals under way where each measure of a score
+// starts, as `runningInto` finds them, in one text for each measure in
+// turn. The room a system has and what is drawn on it depend on what runs
+// into its first measure, which the measures before it decide.
+//
+// `stavesAt` gives a measure's notes on each of the score's `staves`. It
+// is asked for a measure only when the text for the next one is, so a
+// score can be followed as far as its measures are settled.
+export function* runningAlong(
+  staves: number,
+  count: number,
+  stavesAt: (measure: number) => (StaffMeasure | undefined)[],
+): Generator<string, void> {
+  // What each run of each voice of each staff is at, or undefined for none.
+  const running: unknown[] = Array.from({
+    length: staves * MAX_VOICES * RUNS.length,
+  })
+  let into = running.join()
+  for (let index = 0; index < count; index += 1) {
+    yield into
+    // Most measures change nothing, and then the text is the one before.
+    let isChanged = false
+    stavesAt(index).forEach((measure, staff) => {
+      for (const { run, at } of measure ? turnsIn(measure) : []) {
+        running[staff * MAX_VOICES * RUNS.length + run] = at
+        isChanged = true
+      }
+    })
+    if (isChanged) into = running.join()
+  }
+}
 
 function hasMark(
   score: Score,

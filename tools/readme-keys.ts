@@ -21,6 +21,7 @@ const INTRO =
 // share a table under this heading.
 function headingOf(command: Command): string {
   if (command.in === 'any') return 'In every mode'
+  if (command.reading) return 'While reading'
   if (command.in === undefined) return 'While editing, in every mode but View'
   const words = [command.in].flat().map((mode) => MODE_WORD[mode])
   const modes =

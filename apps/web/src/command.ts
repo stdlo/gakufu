@@ -30,6 +30,12 @@ export type Shell = {
   shareLink: () => void
   saveCopy: () => void
   closeScore: () => void
+  // Turns the page a screenful on or back, and in a list goes on to the
+  // next score from the end of one, or back from its start.
+  turnPage: (direction: 1 | -1) => void
+  // Opens the next score of the list the open one is read in, or the one
+  // before.
+  openNeighbour: (direction: 1 | -1) => void
   openHelp: () => void
 }
 
@@ -83,6 +89,9 @@ export type Command = {
   chordKeys?: 'staff'
   // It is not for a lyric of several words, where its key is typed as text.
   isForOneWord?: boolean
+  // It is offered only while reading, where the keys a page-turning pedal
+  // sends turn the page.
+  reading?: true
   title: string
   kind: Kind
   // Where its button stands. Moving and selecting have none, since a

@@ -34,10 +34,10 @@ import { seal, SealError, unseal } from './sealing.ts'
 // write from another device's.
 export type Sending = { rev: number; hash: string; written: string }
 
-// A score of the browser's library, as syncing sees it.
+// A score of the browser's library, as syncing sees it: all but the music,
+// which is read when it is needed.
 export type Local = {
   id: string
-  score: Score
   isDeleted: boolean
   // When its owner last changed it, on whichever device.
   updated: number
@@ -61,6 +61,9 @@ export type KeptScore = { score: Score; updated: number }
 // it was: an edit made in between is never written over.
 export type LocalLibrary = {
   list(): Promise<Local[]>
+  // The music of a score, or none where the score has been written since it
+  // was as `seen` has it, or is deleted.
+  read(seen: Local): Promise<Score | undefined>
   // Whether a score is open in an editor, which saves over what is stored.
   isOpen(id: string): Promise<boolean>
   // Stores what the place has as revision `rev`: a score, or none for one
@@ -270,7 +273,10 @@ export async function sync(
       // An edit made here outlives a deletion made elsewhere.
       return library.standOn(local, held.rev, local.isDeleted)
     }
-    if (written(theirs.score) === written(local.score)) {
+    // Written here since, the score is met as it is then.
+    const ours = await library.read(local)
+    if (!ours) return false
+    if (written(theirs.score) === written(ours)) {
       return library.standOn(local, held.rev, true)
     }
     const { score } = theirs
@@ -304,14 +310,18 @@ export async function sync(
     // The last write's answer never came: what became of it is found out
     // first, and the score is sent in the next round.
     if (local.sending) return meet(local.id, local)
+    const { id, updated } = local
     const rev = (local.rev ?? 0) + 1
-    const body = local.isDeleted
-      ? await seal(sealing, { id: local.id, rev, kind: 'deleted' }, '')
-      : await seal(
+    const score = local.isDeleted ? undefined : await library.read(local)
+    // Written here since, the score is sent as it is then.
+    if (!score && !local.isDeleted) return false
+    const body = score
+      ? await seal(
           sealing,
-          { id: local.id, rev, kind: 'score' },
-          sealedText(local),
+          { id, rev, kind: 'score' },
+          sealedText({ score, updated }),
         )
+      : await seal(sealing, { id, rev, kind: 'deleted' }, '')
     const sending = { rev, hash: await hashOf(body), written: local.written }
     if (!(await library.noteSending(local, sending))) return false
     try {

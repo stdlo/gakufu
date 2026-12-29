@@ -36,6 +36,8 @@ const PEDAL_LINE = 3
 // The height of a segno or a coda sign over the line its words are on.
 const SIGNS_ROOM = 3.6
 const PEDAL_ROOM = 2.2
+// The room a row of words at the notes takes, over a staff or under it.
+const WORDS_ROOM = 2.2
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
 // An octave line's number and hook both reach from it back toward the
@@ -209,6 +211,8 @@ export function staffRows(
   // How many rows of words each verse has, by its number less one.
   const verseRows: number[] = []
   let hasChordSymbols = false
+  let hasWordsAbove = false
+  let hasWordsBelow = false
   // A hairpin runs along the line the dynamics are on.
   let hasDynamics = place.hasHairpin === true
   for (const measure of measures) {
@@ -219,6 +223,8 @@ export function staffRows(
       }
       for (const event of voice.events) {
         hasChordSymbols ||= event.chordSymbol !== undefined
+        hasWordsAbove ||= event.words !== undefined && !event.wordsBelow
+        hasWordsBelow ||= event.words !== undefined && event.wordsBelow === true
         hasDynamics ||= event.dynamic !== undefined
         for (const lyric of event.lyrics ?? []) {
           const rows = lyricRows(lyric.text).length
@@ -248,6 +254,10 @@ export function staffRows(
     )
   const signsRoom = isTop && metas.some(hasSigns) ? SIGNS_ROOM : 0
   const chordRoom = hasChordSymbols ? 2.2 : 0
+  // Words at the notes are the row nearest them on their side: under the
+  // chord symbols over a staff, and over the sung words under it.
+  const wordsAbove = hasWordsAbove ? WORDS_ROOM : 0
+  const wordsBelow = hasWordsBelow ? WORDS_ROOM : 0
   // Dynamics stand under a staff, but between the staves of a piano, and
   // over sung notes, clear of the words.
   const areDynamicsAbove = isLower || verses > 0
@@ -264,6 +274,7 @@ export function staffRows(
   const hasRowsAbove =
     lineAbove !== undefined ||
     hasChordSymbols ||
+    hasWordsAbove ||
     (hasDynamics && areDynamicsAbove) ||
     hasMarks ||
     signsRoom > 0 ||
@@ -271,6 +282,7 @@ export function staffRows(
   const hasRowsBelow =
     lineBelow !== undefined ||
     verses > 0 ||
+    hasWordsBelow ||
     (hasDynamics && !areDynamicsAbove) ||
     place.hasPedal === true ||
     hasNoteNames ||
@@ -292,21 +304,25 @@ export function staffRows(
   const dynamicsAbove = hasDynamics && areDynamicsAbove ? 2.5 : 0
   const dynamicsBelow = hasDynamics && !areDynamicsAbove ? 2.5 : 0
   const marksRoom = hasMarks ? 3 : 0
-  // Chord symbols keep clear of the stems and beams they stand over too.
-  const stemsAbove = hasChordSymbols
-    ? Math.max(
-        0,
-        ...measures.map((measure, index) => {
-          const meta = metas[index]
-          return meta ? stemsPast(measure, meta, 'above') / 2 : 0
-        }),
-      )
-    : 0
+  // Chord symbols and words keep clear of the stems and beams they stand
+  // over too.
+  const stemsAbove =
+    hasChordSymbols || hasWordsAbove
+      ? Math.max(
+          0,
+          ...measures.map((measure, index) => {
+            const meta = metas[index]
+            return meta ? stemsPast(measure, meta, 'above') / 2 : 0
+          }),
+        )
+      : 0
   const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
+  const overText = overNotes + wordsAbove
   const lyricsRoom = verses > 0 ? (rowsOver[verses] ?? 0) * VERSE_STEP + 1.2 : 0
   // The pedal's line runs nearest the notes of the staves it is under.
   const pedalRoom = place.hasPedal ? PEDAL_ROOM : 0
-  const belowText = notesBelow + 2.5 + pedalRoom + dynamicsBelow + lyricsRoom
+  const belowText =
+    notesBelow + 2.5 + pedalRoom + dynamicsBelow + wordsBelow + lyricsRoom
   // The learner's rows start clear of the stems too.
   const hasRows = hasNoteNames || hasFingerings
   const rowsTop = hasRows
@@ -317,20 +333,28 @@ export function staffRows(
   const fingeringsRoom = hasFingerings ? FINGERING_HEIGHT + 1 : 0
   return {
     above:
-      (overNotes + 1 + chordRoom + marksRoom + signsRoom + (hasSetup ? 2 : 0)) *
+      (overNotes +
+        1 +
+        wordsAbove +
+        chordRoom +
+        marksRoom +
+        signsRoom +
+        (hasSetup ? 2 : 0)) *
       SPACE,
     below: (rowsTop + namesRoom + fingeringsRoom) * SPACE,
     verses,
     text: {
-      setup: -(overNotes + chordRoom + marksRoom + signsRoom + 0.5),
-      chordSymbols: -overNotes,
-      marks: -(overNotes + chordRoom + 2.4),
-      signs: -(overNotes + chordRoom + marksRoom + 0.8),
+      setup: -(overText + chordRoom + marksRoom + signsRoom + 0.5),
+      wordsAbove: -overNotes,
+      chordSymbols: -overText,
+      marks: -(overText + chordRoom + 2.4),
+      signs: -(overText + chordRoom + marksRoom + 0.8),
       dynamics: areDynamicsAbove
         ? -(notesAbove + 1.7)
         : 4 + notesBelow + pedalRoom + 2.8,
       pedal: 4 + notesBelow + PEDAL_LINE,
-      lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
+      wordsBelow: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
+      lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + wordsBelow + 2.6,
       rowsOver,
       noteNames: 4 + rowsTop + 0.6,
       fingerings: 4 + rowsTop + namesRoom,

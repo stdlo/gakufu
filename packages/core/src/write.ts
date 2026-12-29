@@ -17,16 +17,17 @@ import {
 import {
   measureMetaAt,
   staffMeasureAt,
-  unfingered,
   type Duration,
   type Event,
   type MeasureRef,
+  type Note,
   type Score,
   type TimeSignature,
   type Tuplet,
   type Voice,
   type VoiceRef,
 } from './model.ts'
+import { keepPieceMarks } from './markTable.ts'
 import { repairVoice } from './repair.ts'
 import {
   durationTicks,
@@ -169,9 +170,7 @@ function overwrite(
 
 // One event cut into the note values that fill a span, tied together.
 // What marks the event's start stays on its first piece, and what marks
-// its end on its last. A note is fingered where it is struck, on the first
-// piece, and held where it ends, so a fermata goes on the last. A hairpin
-// and a pedal start with the first piece and end with the last.
+// its end on its last, as the table of marks says of each.
 export function tiedPieces(
   event: Event,
   durations: Duration[],
@@ -183,28 +182,14 @@ export function tiedPieces(
     const last = isEnd && index === durations.length - 1
     const piece: Event = {
       duration,
-      notes: event.notes.map((note) => {
-        const held = first ? { ...note } : unfingered(note)
-        return last ? held : { ...held, tieToNext: true }
+      notes: event.notes.map(({ step, alter, octave }) => {
+        const held: Note = { step, alter, octave }
+        if (!last) held.tieToNext = true
+        return held
       }),
     }
     if (event.hidden) piece.hidden = true
-    if (first) {
-      if (event.articulations) piece.articulations = [...event.articulations]
-      if (event.dynamic) piece.dynamic = event.dynamic
-      if (event.chordSymbol) piece.chordSymbol = event.chordSymbol
-      if (event.lyrics) piece.lyrics = event.lyrics.map((l) => ({ ...l }))
-      if (event.slurStart) piece.slurStart = true
-      if (event.hairpinStart) piece.hairpinStart = event.hairpinStart
-      if (event.pedalStart) piece.pedalStart = true
-    }
-    if (last && event.slurEnd) piece.slurEnd = true
-    if (last && event.hairpinEnd) piece.hairpinEnd = true
-    if (last && event.pedalEnd) piece.pedalEnd = true
-    if (last && event.fermata) {
-      piece.fermata = true
-      if (event.fermataSide) piece.fermataSide = event.fermataSide
-    }
+    keepPieceMarks(event, piece, first, last)
     return piece
   })
 }

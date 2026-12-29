@@ -39,6 +39,28 @@
     0 8px 24px var(--shadow-far);
 }
 
+/* While a score is read, the sheet has the screen's whole width and the
+   music is drawn as large as that allows: `ScoreSurface.tsx` has how wide a
+   full sheet's lines are from the width and the padding above. A finger
+   drawn sideways there goes to another score of a list, so only up and down
+   scrolls. */
+.editor[data-reading] .sheet {
+  padding: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.editor[data-reading] .page {
+  max-width: none;
+  padding-inline: var(--space-12);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Nothing is selected to be worked on while reading, so no note is marked. */
+.editor[data-reading] .overlay {
+  display: none;
+}
+
 /* What the browser draws on a light sheet, as the caret of a lyric, is for a
    light ground whatever the page around it is. */
 .page:not([data-dark]) {
@@ -51,7 +73,7 @@
 }
 
 .heading h2 {
-  font-family: Academico, Georgia, serif;
+  font-family: var(--title-font);
   font-size: var(--text-title);
   font-weight: 400;
 }
@@ -59,7 +81,7 @@
 .heading p {
   margin: var(--space-4) 0 0;
   text-align: right;
-  font-family: Academico, Georgia, serif;
+  font-family: var(--title-font);
   font-style: italic;
 }
 

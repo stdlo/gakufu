@@ -20,7 +20,9 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
+import { drawBreaks } from './breaks.ts'
 import { drawSlurs, drawTies } from './curves.ts'
+import { drawGlissandos, drawTremolo } from './figures.ts'
 import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
@@ -111,6 +113,19 @@ function heldOn(
   )
 }
 
+// For each staff of a system and each of its voices, the held syllables
+// whose lines are on the system. The measures before it and after it decide
+// them too, so they are worked out apart from the rest of its plan.
+export function heldLines(
+  score: Score,
+  rows: StaffRows[],
+  line: Line,
+): HeldSyllable[][][] {
+  return staffSlots(score).map((slot, index) =>
+    rows[index]?.verses ? heldOn(score, slot, line.first, line.count) : [],
+  )
+}
+
 // Where each staff of a system goes and how tall the system is, from the
 // notes alone.
 export function planSystem(
@@ -142,9 +157,7 @@ export function planSystem(
       octaveLineRows(score, slot, first, widths.length),
     )
   })
-  const held = slots.map((slot, index) =>
-    rows[index]?.verses ? heldOn(score, slot, first, widths.length) : [],
-  )
+  const line = { first, count: widths.length }
   const tops: number[] = []
   const tabs: SystemPlan['tabs'] = []
   let y = 0
@@ -163,7 +176,7 @@ export function planSystem(
     }
   })
   return {
-    line: { first, count: widths.length },
+    line,
     first,
     widths,
     rows,
@@ -171,7 +184,7 @@ export function planSystem(
     tabs,
     height: y + SYSTEM_GAP,
     warningWidth,
-    held,
+    held: heldLines(score, rows, line),
   }
 }
 
@@ -358,6 +371,8 @@ export function drawSystem(
     for (const voice of voices) voice.draw(ctx)
     for (const { engraved } of drawn) {
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
+      for (const tremolo of engraved.tremolos) tremolo.setContext(ctx).draw()
+      for (const struck of engraved.struck) drawTremolo(ctx, struck)
     }
     connect(ctx, parts, score, index, offset === 0)
 
@@ -448,6 +463,24 @@ export function drawSystem(
   const slurs = played.map((voices) =>
     voices.flatMap((events) => drawSlurs(ctx, events)),
   )
+  const [firstMeasure, lastMeasure] = [
+    geometry.measures[0],
+    geometry.measures.at(-1),
+  ]
+  if (firstMeasure && lastMeasure) {
+    const edges = { left: firstMeasure.noteStart, right: lastMeasure.noteEnd }
+    played.forEach((voices, k) => {
+      const before = slots[k] && measuresOf(score, slots[k])[plan.first - 1]
+      voices.forEach((events, v) => {
+        // Only a voice that starts with the system has one coming in.
+        const entering =
+          events[0]?.measure === plan.first
+            ? before?.voices[v]?.events.at(-1)?.glissando
+            : undefined
+        drawGlissandos(ctx, events, edges, entering)
+      })
+    })
+  }
   const ties = score.parts.map((part, partIndex) => {
     const own = notes.map((staves) =>
       staves.filter((_, k) => slots[k]?.part === partIndex),
@@ -457,6 +490,7 @@ export function drawSystem(
   slots.forEach(({ part }, k) => {
     const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
     drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
+    drawBreaks(ctx, marked[k] ?? [])
   })
   return geometry
 }

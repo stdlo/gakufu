@@ -1,38 +1,37 @@
 // Giving a score to someone as a link that holds it, and opening such a link.
-// What makes and reads links is fetched when it is first wanted, since most
-// visits do neither.
+// What makes and reads links is fetched when it is first wanted.
 
 import { LinkError, type Score } from '@gakufu/core'
 import { findLike, type Named } from './db.ts'
 import { fileName } from './download.ts'
+import { loadLinks, NotFetched } from './lazy.ts'
 
-type Links = typeof import('@gakufu/core/link')
+type Links = Awaited<ReturnType<typeof loadLinks>>
 
 let links: Links | undefined
 
-async function loadLinks(): Promise<Links> {
+// What makes and reads links, fetched, or why there is no link.
+async function fetchLinks(): Promise<Links> {
   try {
-    links = await import('@gakufu/core/link')
+    links = await loadLinks()
     return links
   } catch (error) {
-    throw new LinkError(
-      'Links didn’t load. Check the network, then try again.',
-      { cause: error },
-    )
+    if (!(error instanceof NotFetched)) throw error
+    throw new LinkError(error.message, { cause: error })
   }
 }
 
 // Fetches what makes links before it is wanted, since a phone shares only
 // within the press that asks for it. A fetch that fails is tried again then.
 export function prepareToShare(): void {
-  loadLinks().catch(() => undefined)
+  fetchLinks().catch(() => undefined)
 }
 
 // A score from a link, and the one of the library that it seems to be.
 export type Linked = { score: Score; alreadyThere: Named | undefined }
 
 export async function openLink(fragment: string): Promise<Linked> {
-  const { scoreFromLink } = links ?? (await loadLinks())
+  const { scoreFromLink } = links ?? (await fetchLinks())
   const score = scoreFromLink(fragment)
   // A library that can't be read keeps nobody from seeing the score.
   const alreadyThere = await findLike(score).catch(() => undefined)
@@ -94,7 +93,7 @@ export function aboutLink(link: string): string {
 export async function shareLink(score: Score): Promise<SharedAs | undefined> {
   let link: string
   try {
-    const { scoreToLink } = links ?? (await loadLinks())
+    const { scoreToLink } = links ?? (await fetchLinks())
     link = scoreToLink(score, location.origin + location.pathname)
   } catch (error) {
     if (!(error instanceof LinkError)) throw error

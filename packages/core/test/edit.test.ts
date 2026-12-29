@@ -24,6 +24,11 @@ import {
   setDurations,
   setFinger,
   setFingerSide,
+  setGraceNotes,
+  setOrnament,
+  setTremoloToNext,
+  setTremolo,
+  setGlissando,
   setInstrument,
   setLyric,
   setPickup,
@@ -351,6 +356,26 @@ test('the pieces of a note cut by a barline are found from any of them', () => {
   assert.deepEqual(tiedChain(score, FIRST), [FIRST])
 })
 
+test('a tie into a note moved off its pitch goes, after a measure is put in before both', () => {
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 20160 }
+  const half = {
+    duration: { base: 'half' as const, dots: 0 as const },
+    notes: [{ step: 'G' as const, alter: 0 as const, octave: 4 }],
+  }
+  const tied = writeEvents(melody(), start, [half]).score
+  const from = { ...FIRST, event: 3 }
+  const to = { ...FIRST, measure: 1, event: 0 }
+  // An edit that leaves the tie has read where its notes are.
+  const edited = shiftSteps(tied, [FIRST], 1)
+  assert.equal(eventAt(edited, from).notes[0]?.tieToNext, true)
+  const later = insertMeasures(edited, 0, 1)
+  const moved = shiftSteps(later, [{ ...to, measure: 2 }], 1)
+  assert.equal(
+    eventAt(moved, { ...from, measure: 1 }).notes[0]?.tieToNext,
+    undefined,
+  )
+})
+
 test('a slur across a place where a measure is deleted goes with it', () => {
   const from = { ...FIRST, event: 3 }
   const to = { ...FIRST, measure: 1, event: 0 }
@@ -500,6 +525,43 @@ test('a fermata that comes off takes the side it was printed on with it', () => 
   assert.deepEqual(eventAt(toggleFermata(under, [FIRST]), FIRST), {
     duration: { base: 'half', dots: 0 },
     notes: C_AND_E,
+  })
+})
+
+test('the small notes before a note are transposed with it, and stay when it moves a step', () => {
+  const graced = setGraceNotes(
+    chord('piano', [{ step: 'C', alter: 0, octave: 4 }]),
+    FIRST,
+    { pitches: [{ step: 'B', alter: 0, octave: 3 }], slashed: true },
+  )
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeEvents(graced, [FIRST], tone), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4 }],
+    grace: { pitches: [{ step: 'C', alter: 1, octave: 4 }], slashed: true },
+  })
+  assert.deepEqual(eventAt(transposeScore(graced, tone), FIRST).grace, {
+    pitches: [{ step: 'C', alter: 1, octave: 4 }],
+    slashed: true,
+  })
+  assert.deepEqual(eventAt(shiftSteps(graced, [FIRST], 1), FIRST).grace, {
+    pitches: [{ step: 'B', alter: 0, octave: 3 }],
+    slashed: true,
+  })
+})
+
+test('the accidental over an ornament is transposed as the note it is for', () => {
+  const trilled = setOrnament(
+    chord('piano', [{ step: 'A', alter: 0, octave: 4 }]),
+    [FIRST],
+    { kind: 'trill', alter: -1, line: true },
+  )
+  // The B flat over the A is a C natural over the B.
+  const tone = { steps: 1, semitones: 2 }
+  assert.deepEqual(eventAt(transposeEvents(trilled, [FIRST], tone), FIRST), {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'B', alter: 0, octave: 4 }],
+    ornament: { kind: 'trill', alter: 0, line: true },
   })
 })
 
@@ -1368,4 +1430,52 @@ test('no edit leaves a staff with an octave line that has one end, runs backward
       )
     }
   }
+})
+
+test('a glissando goes with the note it led to, and a tremolo between two notes when they are no longer of one length', () => {
+  const at = (event: number) => ({
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    event,
+  })
+  const marked = setGlissando(
+    setTremoloToNext(odeToJoy(), at(0), 3),
+    at(2),
+    'straight',
+  )
+  assert.equal(eventAt(marked, at(0)).tremoloToNext, 3)
+  assert.equal(eventAt(marked, at(2)).glissando, 'straight')
+  const shorter = setDuration(marked, at(1), { base: 'eighth', dots: 0 })
+  assert.equal(eventAt(shorter, at(0)).tremoloToNext, undefined)
+  const rested = deleteEvents(marked, [at(3)])
+  assert.equal(eventAt(rested, at(2)).glissando, undefined)
+  assert.equal(eventAt(rested, at(0)).tremoloToNext, 3)
+})
+
+test('a tremolo between two notes takes the place of the strokes on either stem, and is refused where the next note is not of the same length', () => {
+  const at = (event: number) => ({
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    event,
+  })
+  const struck = setTremolo(odeToJoy(), [at(0), at(1)], 2)
+  const between = setTremoloToNext(struck, at(0), 1)
+  assert.deepEqual(
+    [0, 1].map((event) => {
+      const { tremolo, tremoloToNext } = eventAt(between, at(event))
+      return [tremolo, tremoloToNext]
+    }),
+    [
+      [undefined, 1],
+      [undefined, undefined],
+    ],
+  )
+  const uneven = setDuration(odeToJoy(), at(1), { base: 'eighth', dots: 0 })
+  assert.throws(() => setTremoloToNext(uneven, at(0), 1), RangeError)
+  const last = { ...at(3), measure: odeToJoy().measures.length - 1 }
+  assert.throws(() => setGlissando(odeToJoy(), last, 'straight'), RangeError)
 })

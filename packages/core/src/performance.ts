@@ -1,9 +1,16 @@
 // A score as it sounds: repeats unrolled, ties joined, and every note
 // given its time in seconds.
 
-import { DYNAMIC_VELOCITIES, loudness } from './loudness.ts'
+import {
+  accented,
+  DEFAULT_VELOCITY,
+  dynamicMarks,
+  isAccent,
+  loudness,
+} from './loudness.ts'
 import {
   measureMetaAt,
+  partAt,
   voiceAt,
   type Event,
   type EventRef,
@@ -13,7 +20,12 @@ import {
   type Sound,
   type Voice,
 } from './model.ts'
-import { DEFAULT_TEMPO, measureTempos, type TempoStep } from './pace.ts'
+import {
+  DEFAULT_TEMPO,
+  measureTempos,
+  tempoAtStart,
+  type TempoStep,
+} from './pace.ts'
 import { midiNumber } from './pitch.ts'
 import {
   holdByPedal,
@@ -21,6 +33,13 @@ import {
   swellsOf,
   type PedalSpan,
 } from './playedSpans.ts'
+import { graceOffsets } from './playedGrace.ts'
+import {
+  betweenEvents,
+  figured,
+  isFigured,
+  type Figuring,
+} from './performedFigures.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -194,7 +213,7 @@ export function ticksPlayed(
 
 function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
-  const tempos = measureTempos(score.measures, ticks)
+  const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
   let start = 0
   return playedOrder(score.measures).map((measure) => {
     const end = ticks[measure] ?? 0
@@ -222,6 +241,9 @@ export type Played = {
   source: EventRef
   start: number
   end: number
+  // The playing of its measure that it is in, and its tick there.
+  measure: PerformedMeasure
+  tick: number
 }
 
 // A part's events through the whole performance, in the order they start.
@@ -246,6 +268,8 @@ function playedEvents(
             },
             start: secondsAt(played, starts[index] ?? 0),
             end: secondsAt(played, starts[index + 1] ?? 0),
+            measure: played,
+            tick: starts[index] ?? 0,
           }))
         }),
       ),
@@ -296,16 +320,71 @@ function slursOver(events: Played[]): Map<Played, PerformedNote['slur']> {
   )
 }
 
-// A part's notes in the order they start, each with those tied to it joined
-// into it.
-function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
+// When the small notes before an event are played, and when its own notes
+// then start, in seconds. Those before the first beat of a measure are
+// played at the measure's tempo, in the end of the measure before. Nothing
+// comes before the start of the performance, so there they take their time
+// from the note.
+function graceTimes(
+  played: Played,
+): { starts: number[]; note: number } | undefined {
+  const { event, measure, tick } = played
+  if (!event.grace) return undefined
+  const offsets = graceOffsets(event.grace, event.duration)
+  const before = (ticks: number) =>
+    measure.start - ticksToSeconds(ticks, measure.tempo)
+  const earliest = tick + (offsets.starts[0] ?? 0)
+  const late = earliest < 0 && before(-earliest) < 0 ? -earliest : 0
+  const at = (offset: number) => {
+    const from = tick + offset + late
+    return from >= 0 ? secondsAt(measure, from) : before(-from)
+  }
+  return { starts: offsets.starts.map(at), note: at(offsets.note) }
+}
+
+// The small notes before an event as they are played, each until the next
+// starts.
+function graceNotes(
+  played: Played,
+  times: { starts: number[]; note: number },
+  instrument: Instrument,
+): PerformedNote[] {
+  const pitches = played.event.grace?.pitches ?? []
+  return pitches.map((pitch, index) => {
+    const start = times.starts[index] ?? times.note
+    const end = times.starts[index + 1] ?? times.note
+    return {
+      start,
+      length: end - start,
+      midi: midiNumber(pitch),
+      instrument,
+      source: played.source,
+    }
+  })
+}
+
+// A part's notes in the order they are written, each with those tied to it
+// joined into it, the small notes before a note ahead of it, and in place
+// of a note with an ornament, a tremolo, or a glissando, or of a spread
+// chord, the notes that makes of it.
+function joinTied(
+  events: Played[],
+  instrument: Instrument,
+  figuring: Figuring,
+): PerformedNote[] {
   const performed: PerformedNote[] = []
+  // The notes whose event has a figure, each with its place in its chord.
+  const figures = new Map<PerformedNote, { played: Played; place: number }>()
   const slurs = slursOver(events)
   let tied: Tie[] = []
   for (const played of events) {
-    const { event, source, start, end } = played
+    const { event, source, end } = played
     const slur = slurs.get(played)
-    for (const written of event.notes) {
+    const grace = graceTimes(played)
+    if (grace) performed.push(...graceNotes(played, grace, instrument))
+    const start = grace?.note ?? played.start
+    const hasFigure = isFigured(played, figuring)
+    for (const [place, written] of event.notes.entries()) {
       const midi = midiNumber(written)
       // A tie goes to the note of the same sound that starts as it ends:
       // the one in its own voice, or if there is none, one in another voice
@@ -338,32 +417,54 @@ function joinTied(events: Played[], instrument: Instrument): PerformedNote[] {
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
         performed.push(note)
+        if (hasFigure) figures.set(note, { played, place })
       }
       if (written.tieToNext) tied.push({ note, from: played })
     }
-    tied = tied.filter(({ from }) => from.end > start - SAME_TIME)
+    tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
-  return performed
+  return performed.flatMap((note) => {
+    const figure = figures.get(note)
+    if (!figure) return [note]
+    return figured(note, figure.place, figure.played, figuring)
+  })
 }
 
 function performPart(
-  part: Part,
+  score: Score,
   index: number,
   measures: PerformedMeasure[],
+  tempoScale: number,
 ): { notes: PerformedNote[]; pedals: PedalSpan[] } {
+  const part = partAt(score, index)
   const events = playedEvents(part, index, measures)
   const turns = turnsOf(measures)
-  const notes = joinTied(events, part.instrument)
+  const notes = joinTied(events, part.instrument, {
+    keyAt: (measure) => measureMetaAt(score, measure).key,
+    tempoScale,
+    events,
+    ...betweenEvents(events),
+  })
   if (part.sound) for (const note of notes) note.sound = part.sound
   const pedals = pedalsOf(events, turns)
   holdByPedal(notes, pedals)
-  const dynamics = events.flatMap(({ event: { dynamic }, start }) =>
-    dynamic ? [{ time: start, velocity: DYNAMIC_VELOCITIES[dynamic] }] : [],
+  const marked = events.flatMap(({ event: { dynamic }, start, end }) =>
+    dynamic ? [{ dynamic, start, end }] : [],
   )
+  const dynamics = marked
+    .flatMap(({ dynamic, start, end }) => dynamicMarks(dynamic, start, end))
+    .toSorted((a, b) => a.time - b.time)
+  const accents = marked
+    .filter(({ dynamic }) => isAccent(dynamic))
+    .map(({ start }) => start)
   const loudnessAt = loudness(dynamics, swellsOf(events, turns))
   for (const note of notes) {
     const velocity = loudnessAt(note.start)
-    if (velocity !== undefined) note.velocity = velocity
+    const isStruckHard = accents.some(
+      (time) => Math.abs(time - note.start) < SAME_TIME,
+    )
+    if (isStruckHard) note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
+    else if (velocity !== undefined) note.velocity = velocity
   }
   return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
 }
@@ -371,16 +472,16 @@ function performPart(
 // The tempo a measure starts at, in quarter notes a minute: what the last
 // number or words at or before it make it.
 export function tempoAt(score: Score, measure: number): number {
-  const ticks = score.measures.map((_, index) => playedTicks(score, index))
-  const [first] = measureTempos(score.measures, ticks)[measure] ?? []
-  return first?.tempo ?? DEFAULT_TEMPO
+  return tempoAtStart(score.measures, measure, (index) =>
+    playedTicks(score, index),
+  )
 }
 
 // `tempoScale` multiplies every tempo: 0.5 is half speed.
 export function performScore(score: Score, tempoScale = 1): Performance {
   const measures = performMeasures(score, tempoScale)
-  const parts = score.parts.map((part, index) =>
-    performPart(part, index, measures),
+  const parts = score.parts.map((_, index) =>
+    performPart(score, index, measures, tempoScale),
   )
   const notes = parts
     .flatMap((part) => part.notes)

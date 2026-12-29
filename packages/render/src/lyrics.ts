@@ -150,13 +150,21 @@ export function drawExtenders(
   }
 }
 
-// What the lines after held syllables are drawn from, as text: the same text
-// is the same lines.
-export function heldLinesKey(held: HeldSyllable[]): string {
-  return held
-    .filter(({ lyric }) => !lyric.hyphenAfter)
-    .map(({ lyric, from, to }) =>
-      [lyric.verse, from.measure, from.event, to.measure, to.event].join(' '),
-    )
-    .join('|')
+// What the lines after held syllables are drawn from, given those of each
+// staff and voice, as text: the same text is the same lines.
+export function heldLinesKey(held: HeldSyllable[][][]): string {
+  const lines = held.map((voices) =>
+    voices.map((syllables) =>
+      syllables
+        .filter(({ lyric }) => !lyric.hyphenAfter)
+        .map(({ lyric: { verse }, from, to }) => [
+          verse,
+          from.measure,
+          from.event,
+          to.measure,
+          to.event,
+        ]),
+    ),
+  )
+  return JSON.stringify(lines)
 }

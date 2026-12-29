@@ -2,7 +2,7 @@
 // and what each thing its owner does to it makes of the record. Nothing
 // here touches the browser's storage.
 
-import type { Score } from '@gakufu/core'
+import type { Instrument, Score } from '@gakufu/core'
 
 export type Stored = {
   id: string
@@ -17,6 +17,41 @@ export type Stored = {
   // read it tells by this whether it is still as they read it. A record
   // from before there were marks has none.
   written?: string
+}
+
+// What the library shows of a stored score. It is kept beside the score
+// and written with it, so the library lists every score without reading
+// any: a long score is megabytes.
+export type Listed = {
+  id: string
+  title: string
+  updated: number
+  // Each part's instrument, in order.
+  instruments: Instrument[]
+  measures: number
+  // When it was deleted, for one that can still be put back.
+  deleted?: number
+  // The mark of the record it is of, for a record that has one.
+  written?: string
+}
+
+export function listingOf({
+  id,
+  title,
+  updated,
+  score,
+  deleted,
+  written,
+}: Stored): Listed {
+  return {
+    id,
+    title,
+    updated,
+    instruments: score.parts.map((part) => part.instrument),
+    measures: score.measures.length,
+    ...(deleted === undefined ? {} : { deleted }),
+    ...(written === undefined ? {} : { written }),
+  }
 }
 
 // What syncing with a place has noted of a score, under the score's id. It
@@ -41,14 +76,23 @@ export type Entry = { stored: Stored | undefined; noted: Noted | undefined }
 // The records a write of syncing's leaves, of the two a score has.
 export type Left = { stored?: Stored; noted?: Noted }
 
+// What has a record's mark: the record, and what the library shows of it.
+type Marked = Pick<Stored, 'written'>
+
 // The mark of a record, which is the same for every record without one and
 // where there is no record.
-export function markOf(stored: Stored | undefined): string {
+export function markOf(stored: Marked | undefined): string {
   return stored?.written ?? ''
 }
 
 // Whether a place has the score as its record is.
-export function isInStep({ stored, noted }: Entry): boolean {
+export function isInStep({
+  stored,
+  noted,
+}: {
+  stored: Marked | undefined
+  noted: Noted | undefined
+}): boolean {
   return noted?.rev !== undefined && noted.holds === markOf(stored)
 }
 
