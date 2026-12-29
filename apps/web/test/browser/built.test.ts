@@ -797,8 +797,11 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts.
-test('the scripts the page starts with are under 300,000 bytes gzipped', async () => {
+// editor, the notation, or the music fonts. Its scripts are 173,000 bytes
+// now, and the limit leaves a tenth over that for what the library gains:
+// more than that is to be looked at, and the limit moved only with a
+// reason.
+test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')
   const scripts = [
     ...page.matchAll(/<script[^>]+src="([^"]+)"/g),
@@ -809,7 +812,7 @@ test('the scripts the page starts with are under 300,000 bytes gzipped', async (
   for (const script of scripts) {
     bytes += gzipSync(await readFile(join(dist, script))).length
   }
-  assert.ok(bytes < 300_000, `${bytes} bytes`)
+  assert.ok(bytes < 190_000, `${bytes} bytes`)
 })
 
 test('the built app starts and draws a score with every other host refused, and asks none for anything', async () => {
