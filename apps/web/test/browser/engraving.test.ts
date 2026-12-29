@@ -2039,20 +2039,21 @@ test('an 8va over four notes writes them an octave lower, under a plain 8 and a 
   const [first] = heads
   const [barline] = barlines(system)
   assert.ok(staff && number && line && hook && first && barline)
-  // The line runs 2.7 spaces over the staff: the G half a space over it,
-  // 0.7 of a space clear, and the number, a space and a half high, which
-  // hangs from the line at the left edge of the first note.
+  // The line runs 3.2 spaces over the staff: the G in the space over it
+  // reaches a space up, then 0.7 of a space clear, and the number, a space
+  // and a half high, which hangs from the line at the left edge of the
+  // first note.
   assert.deepEqual(
     [number.text, number.x - first.x, number.y - staff.top],
-    [OTTAVA, 0, -12],
+    [OTTAVA, 0, -17],
   )
-  assert.deepEqual(pointsFrom(line.path, first.x, staff.top)[0], [16, -27])
+  assert.deepEqual(pointsFrom(line.path, first.x, staff.top)[0], [16, -32])
   // It ends a space before the barline, with a hook a space long toward
   // the staff, and only the line is dashed.
-  assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -27])
+  assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -32])
   assert.deepEqual(pointsFrom(hook.path, barline.x, staff.top), [
-    [-10, -27],
-    [-10, -17],
+    [-10, -32],
+    [-10, -22],
   ])
   assert.deepEqual(dashesOf(line), [6.6, 6.6])
   assert.equal(hook.dashes, '')
@@ -2088,19 +2089,19 @@ test('an 8vb under a left hand writes it an octave higher, over an 8 that stands
   const last = heads.at(-1)
   const lastBarline = barlines(system).at(-1)
   assert.ok(lower && number && line && hook && first && last && lastBarline)
-  // The line runs 4.7 spaces under the staff: the B two and a half spaces
-  // under it, 0.7 of a space clear, and the number, which stands on the
-  // line.
+  // The line runs 5.2 spaces under the staff: the B hangs two and a half
+  // spaces under it and reaches three, then 0.7 of a space clear, and the
+  // number, which stands on the line.
   assert.deepEqual(
     [number.text, number.x - first.x, number.y - lower.bottom],
-    [OTTAVA, 0, 47],
+    [OTTAVA, 0, 52],
   )
-  assert.deepEqual(pointsFrom(line.path, first.x, lower.bottom)[0], [16, 47])
+  assert.deepEqual(pointsFrom(line.path, first.x, lower.bottom)[0], [16, 52])
   const [right = NaN] = hook.path
   assert.equal(right, line.path[2])
   assert.deepEqual(pointsFrom(hook.path, right, lower.bottom), [
-    [0, 47],
-    [0, 37],
+    [0, 52],
+    [0, 42],
   ])
   assert.ok(right > last.x + HEAD_WIDTH && right < lastBarline.x)
   assert.deepEqual(dashesOf(line), [6.6, 6.6])
@@ -2334,17 +2335,17 @@ test('an 8va runs as near its notes as their slurs and fingers let it, by quarte
       true,
     )
   }
-  // The highest quarter is on the top line and the highest eighth half a
-  // space over it. A line is 2.2 spaces from the notes' own shapes: 0.7
-  // clear, and the number a space and a half. A slur may rise two spaces
-  // over the heads, which are half a space high, and a finger takes a
-  // space and a half over them or over the slur.
+  // The highest quarter is on the top line and reaches half a space over
+  // it, and the highest eighth half a space more. A line is 2.2 spaces from
+  // the notes' own shapes: 0.7 clear, and the number a space and a half. A
+  // slur may rise two spaces over the heads, and a finger takes a space and
+  // a half over them or over the slur.
   assert.deepEqual(heights, {
-    'quarters, plain': 2.2,
+    'quarters, plain': 2.7,
     'quarters, slurred': 4.7,
     'quarters, fingered': 4.2,
     'quarters, slurred and fingered': 6.2,
-    'eighths, plain': 2.7,
+    'eighths, plain': 3.2,
     'eighths, slurred': 5.2,
     'eighths, fingered': 4.7,
     'eighths, slurred and fingered': 6.7,
@@ -2373,8 +2374,8 @@ test('an 8vb runs as near the notes under it as it would alone, whatever stands 
     assert.ok(lower && line)
     return (line.y - lower.bottom) / 10
   }
-  // The B is written two and a half spaces under the staff, and an A0 with
-  // no line of its own six and a half.
-  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 4.7)
-  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 4.7)
+  // The B is written two and a half spaces under the staff and reaches
+  // three, and an A0 with no line of its own six and a half.
+  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 5.2)
+  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 5.2)
 })

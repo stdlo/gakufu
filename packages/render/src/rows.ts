@@ -43,6 +43,8 @@ const STEM = 7
 export const OCTAVE_NUMBER = 1.5
 export const OCTAVE_LINE_HOOK = 1
 const OCTAVE_LINE_GAP = 0.7
+// How far a head reaches over and under the line or space it is on.
+const HALF_HEAD = 0.5
 
 // An octave line's part on a system, and how far out from its staff it
 // runs there, in spaces from the staff's line on the line's side.
@@ -162,7 +164,7 @@ export function octaveLineReach(
       events.flatMap(({ notes }) =>
         notes.map((note) => {
           const line = staffLine(clef, note)
-          return (side === 'above' ? -line : line - 8) / 2
+          return (side === 'above' ? -line : line - 8) / 2 + HALF_HEAD
         }),
       ),
     ),
