@@ -7,6 +7,7 @@ export {
   type Output,
   SoundOff,
   setAudioSession,
+  soundState,
   turnOn,
   whenStill,
 } from './output.ts'

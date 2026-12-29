@@ -3,10 +3,12 @@ import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { HelpOpener } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { hintsIn } from './keys.ts'
 import { whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { pressedBy, type By, type Told } from './pointer.ts'
+import { isOfSound } from './soundNotices.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -117,6 +119,7 @@ export function StatusLine(props: {
           {notice}
         </span>
       )}
+      {notice && isOfSound(notice) && <HelpAt topic="silence" />}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
       <Offer run={props.run} />

@@ -347,6 +347,52 @@ test('a score whose sound is taken while it plays is paused and says so, and Pla
   assert.deepEqual(errors, [])
 })
 
+test('Play that can’t work says why within moments, with a “?” to the state of the sound, which can be copied', async () => {
+  const { page, errors, play } = await playWith(() => undefined)
+  await page.addInitScript(breakableSound)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await play.click()
+  await lineMoves(page)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.evaluate(() => {
+    window.sound.breaksAll = true
+    window.sound.breakAs('interrupted')
+  })
+  await play.click()
+  await page
+    .getByText('Another app may have the sound. End it, then Play.')
+    .waitFor()
+  await play.waitFor()
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (text) => {
+      document.body.dataset.copied = text
+      return Promise.resolve()
+    }
+  })
+  await page
+    .getByRole('button', { name: 'Help: When Play does nothing' })
+    .click()
+  await page.getByRole('button', { name: 'Copy the sound’s state' }).click()
+  await page.getByText('The state is copied.').waitFor()
+  const copied = await page.evaluate(() => document.body.dataset.copied ?? '')
+  assert.match(copied, /^Gakufu dev, in a browser\noutput 2: interrupted, /)
+  assert.match(copied, /\nclock: 0\.00 s, moved 0\.00 s in 0\.3 s\n/)
+  assert.match(copied, /\nsession: /)
+  assert.match(copied, /\n\d\d:\d\d:\d\d output 1 given up: interrupted\n/)
+  assert.doesNotMatch(copied, /Ode to Joy/)
+
+  // Once the other app is done, the next press plays.
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    window.sound.breaksAll = false
+  })
+  await play.click()
+  await lineMoves(page)
+  assert.deepEqual(errors, [])
+})
+
 test('the speed slider says how fast the score will play', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

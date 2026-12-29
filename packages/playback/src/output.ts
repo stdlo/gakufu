@@ -10,8 +10,8 @@
 // word, and a press that finds a dead output opens another.
 
 import type { Sound } from '@gakufu/core'
-import { fetchSamples, samplesOf } from './samples.ts'
-import { noteSound } from './soundLog.ts'
+import { fetchSamples, recordingsHeld, samplesOf } from './samples.ts'
+import { noteSound, soundLog } from './soundLog.ts'
 import { isSampled } from './sounds.ts'
 import { createMaster } from './voices.ts'
 
@@ -248,4 +248,31 @@ export function whenStill(
     callback()
   }, WATCH_MILLISECONDS)
   signal.addEventListener('abort', () => clearInterval(watching))
+}
+
+const MEASURED_MILLISECONDS = 300
+
+async function outputInWords(): Promise<string[]> {
+  if (!output) return ['no output yet']
+  const { context } = output
+  const before = context.currentTime
+  await new Promise((resolve) => setTimeout(resolve, MEASURED_MILLISECONDS))
+  const moved = (context.currentTime - before).toFixed(2)
+  return [
+    `output ${opened}: ${context.state}, ${context.sampleRate} Hz`,
+    `clock: ${context.currentTime.toFixed(2)} s, ` +
+      `moved ${moved} s in ${MEASURED_MILLISECONDS / 1000} s`,
+  ]
+}
+
+// The state of the page's sound, a line for each thing, and what happened
+// to it lately, the newest last.
+export async function soundState(): Promise<string[]> {
+  const session = navigator.audioSession
+  return [
+    ...(await outputInWords()),
+    `session: ${session ? `${session.type}, ${session.state}` : 'none here'}`,
+    `recordings: ${recordingsHeld().join(', ') || 'none'}`,
+    ...soundLog(),
+  ]
 }

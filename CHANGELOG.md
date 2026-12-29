@@ -119,6 +119,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Playing
 
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
+- When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.
 - Each part has a sound, chosen in “This score” or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.
 - On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.

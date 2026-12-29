@@ -27,6 +27,12 @@ export function samplesOf(sound: SampledSound): Sample[] | undefined {
   return ready.get(sound)
 }
 
+// The sounds whose recordings are here or on their way, in words.
+export function recordingsHeld(): string[] {
+  const onTheirWay = [...coming.keys()].filter((sound) => !ready.has(sound))
+  return [...ready.keys(), ...onTheirWay.map((sound) => `${sound} coming`)]
+}
+
 // The channels of a recording mixed into one, which is what a phone's
 // speaker plays in any case, and takes half the memory.
 function mixed(decoded: AudioBuffer): Float32Array {

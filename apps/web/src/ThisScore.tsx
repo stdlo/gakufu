@@ -4,6 +4,7 @@ import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import { Icon } from './icons.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { commandById } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { Opener, Popover } from './Popover.tsx'
@@ -13,6 +14,7 @@ import {
   type ScoreAction,
 } from './scoreActions.ts'
 import { prepareToShare } from './sharing.ts'
+import { isOfSound } from './soundNotices.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
@@ -103,6 +105,7 @@ export function ThisScore(props: {
             <p className="notice" role="status">
               {notice}
             </p>
+            {isOfSound(notice) && <HelpAt topic="silence" />}
             <Offer run={run} />
           </div>
         )

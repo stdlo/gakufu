@@ -5,6 +5,7 @@ export const TOPIC_NAMES = [
   'keeping',
   'files',
   'sounds',
+  'silence',
   'keys',
   'tab',
   'pdf',
@@ -41,6 +42,14 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'They are fetched when it is first heard or chosen, then kept on this device.',
       '“Made here” needs nothing fetched.',
       'Export MIDI names the part’s instrument, not its sound.',
+    ],
+  },
+  silence: {
+    title: 'When Play does nothing',
+    lines: [
+      'Press Play again. Each press starts the sound afresh, so there is no need to reload.',
+      'A call, an alarm, or another app can hold the sound. End it, then press Play.',
+      'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
     ],
   },
   keys: {

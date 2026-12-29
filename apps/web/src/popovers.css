@@ -362,3 +362,11 @@ ol.help-rows {
 .popover-body details > .help-rows {
   padding-bottom: var(--space-12);
 }
+
+/* The sound's state, whose long lines go on under themselves. */
+.sound-state {
+  margin: 0 0 var(--space-8);
+  font-family: ui-monospace, monospace;
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+}
