@@ -1,5 +1,6 @@
-// A score as the library stores it, and what each thing its owner does to
-// it makes of the record. Nothing here touches the browser's storage.
+// A score as the library stores it, what syncing with a place notes of it,
+// and what each thing its owner does to it makes of the record. Nothing
+// here touches the browser's storage.
 
 import type { Score } from '@gakufu/core'
 
@@ -11,53 +12,68 @@ export type Stored = {
   score: Score
   // When it was deleted, for one that can still be put back.
   deleted?: number
-  // How many times it has been written in this browser: edited, deleted,
-  // put back, or replaced by what a place had. Whoever read it tells by
-  // this whether it is still as they read it.
-  writes?: number
-  // The revision a place has that this was last in step with, for a score
-  // that a place has kept.
+  // A mark made anew each time the record is written in this browser:
+  // edited, deleted, put back, or replaced by what a place had. Whoever
+  // read it tells by this whether it is still as they read it. A record
+  // from before there were marks has none.
+  written?: string
+}
+
+// What syncing with a place has noted of a score, under the score's id. It
+// is a record of its own, so that storing a score is one write that reads
+// nothing and leaves this as it is.
+export type Noted = {
+  id: string
+  // The place's revision the score was last brought into step with, if it
+  // ever was.
   rev?: number
-  // Whether it has changed since, so that the place is still to be told.
-  changed?: boolean
+  // The mark of the record that revision is of. With another mark on the
+  // record, or none noted, the place is still to be told of the score.
+  holds?: string
   // The write to the place whose answer has not come: the revision it
-  // makes, the hash of what was sent, and what `writes` was then.
-  sending?: { rev: number; hash: string; writes: number }
+  // makes, the hash of what was sent, and the mark of the record sent.
+  sending?: { rev: number; hash: string; written: string }
 }
 
-export function writesOf(stored: Stored | undefined): number {
-  return stored?.writes ?? 0
+// A score's record and what syncing has noted of it, read at one moment.
+export type Entry = { stored: Stored | undefined; noted: Noted | undefined }
+
+// The records a write of syncing's leaves, of the two a score has.
+export type Left = { stored?: Stored; noted?: Noted }
+
+// The mark of a record, which is the same for every record without one and
+// where there is no record.
+export function markOf(stored: Stored | undefined): string {
+  return stored?.written ?? ''
 }
 
-// A score as it is first stored.
+// Whether a place has the score as its record is.
+export function isInStep({ stored, noted }: Entry): boolean {
+  return noted?.rev !== undefined && noted.holds === markOf(stored)
+}
+
+// A mark no other write has. It is random, since a write that reads
+// nothing has nothing to count on from.
+function newMark(): string {
+  return crypto.getRandomValues(new Uint32Array(2)).join('-')
+}
+
+// A score as it is stored now, over whatever is there.
 export function storedNew(score: Score): Stored {
-  return { id: score.id, title: score.title, updated: Date.now(), score }
-}
-
-// What a record that its owner writes again keeps: that it was written
-// once more, and for one a place has kept, that it has changed since.
-function writtenAgain(
-  stored: Stored,
-): Pick<Stored, 'writes' | 'rev' | 'changed' | 'sending'> {
-  const { rev, sending } = stored
   return {
-    writes: writesOf(stored) + 1,
-    ...(rev !== undefined && { rev, changed: true }),
-    ...(sending && { sending }),
+    id: score.id,
+    title: score.title,
+    updated: Date.now(),
+    score,
+    written: newMark(),
   }
 }
 
-// A score stored over what is there, if anything is. One that was deleted
-// is in the library again.
-export function savedOver(stored: Stored | undefined, score: Score): Stored {
-  return { ...storedNew(score), ...(stored && writtenAgain(stored)) }
-}
-
 export function deletedNow(stored: Stored): Stored {
-  return { ...stored, ...writtenAgain(stored), deleted: Date.now() }
+  return { ...stored, deleted: Date.now(), written: newMark() }
 }
 
 // A deleted score put back as it is stored.
 export function putBack({ deleted: _, ...stored }: Stored): Stored {
-  return { ...stored, ...writtenAgain(stored) }
+  return { ...stored, written: newMark() }
 }

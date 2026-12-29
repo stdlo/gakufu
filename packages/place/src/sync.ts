@@ -29,10 +29,10 @@ import { MOST_CHANGES, type Change } from './contract.ts'
 import { seal, SealError, unseal } from './sealing.ts'
 
 // A write to the place whose answer has not come: the revision it makes,
-// the hash of what was sent, and how many times the score had been written
-// here when it was sealed. When the answer never comes, these tell the
-// device's own write from another device's.
-export type Sending = { rev: number; hash: string; writes: number }
+// the hash of what was sent, and the mark the score's record had here when
+// it was sealed. When the answer never comes, these tell the device's own
+// write from another device's.
+export type Sending = { rev: number; hash: string; written: string }
 
 // A score of the browser's library, as syncing sees it.
 export type Local = {
@@ -45,9 +45,10 @@ export type Local = {
   rev: number | undefined
   // Whether the place is still to be told of it as it is.
   isChanged: boolean
-  // How many times it has been written here: edited, deleted, put back, or
-  // replaced by what a place had. It tells whether it has been since.
-  writes: number
+  // The mark of its record here, which each write of it makes anew:
+  // edited, deleted, put back, or replaced by what a place had. It tells
+  // whether it has been written since.
+  written: string
   sending: Sending | undefined
 }
 
@@ -194,14 +195,14 @@ export async function sync(
       then?.rev === sending.rev && (await hashOf(then.body)) === sending.hash
     if (!isOwn) return local
     await library.standOn(
-      { ...local, writes: sending.writes },
+      { ...local, written: sending.written },
       sending.rev,
       true,
     )
     return {
       ...local,
       rev: sending.rev,
-      isChanged: local.writes !== sending.writes,
+      isChanged: local.written !== sending.written,
       sending: undefined,
     }
   }
@@ -281,7 +282,7 @@ export async function sync(
           { id: local.id, rev, kind: 'score' },
           sealedText(local),
         )
-    const sending = { rev, hash: await hashOf(body), writes: local.writes }
+    const sending = { rev, hash: await hashOf(body), written: local.written }
     if (!(await library.noteSending(local, sending))) return false
     try {
       await place.write(local.id, body, local.rev, local.isDeleted)

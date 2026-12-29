@@ -7,9 +7,12 @@ import { askToKeep } from './keeping.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
   deletedNow,
+  isInStep,
   putBack,
-  savedOver,
   storedNew,
+  type Entry,
+  type Left,
+  type Noted,
   type Stored,
 } from './stored.ts'
 
@@ -34,7 +37,9 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-const STORES = ['scores', 'sources', 'reports'] as const
+// Each is kept under a score's id: the score, the pages it was read from,
+// what its import left out, and what syncing with a place has noted of it.
+const STORES = ['scores', 'sources', 'reports', 'noted'] as const
 type StoreName = (typeof STORES)[number]
 
 // Where, before the measures to check were marked in the score itself, the
@@ -83,7 +88,7 @@ let opened: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('gakufu', 3)
+    const request = indexedDB.open('gakufu', 4)
     request.onupgradeneeded = () => {
       const names = request.result.objectStoreNames
       for (const name of STORES) {
@@ -138,6 +143,28 @@ export function listScores(): Promise<Stored[]> {
   return run<Stored[]>('scores', 'readonly', (store) => store.getAll())
 }
 
+// Every score with what syncing has noted of it, read at one moment.
+export async function listEntries(): Promise<(Entry & { stored: Stored })[]> {
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(['scores', 'noted'], 'readonly')
+    const scores: IDBRequest<Stored[]> = transaction
+      .objectStore('scores')
+      .getAll()
+    const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
+    transaction.oncomplete = () => {
+      const noted = new Map(notes.result.map((one) => [one.id, one]))
+      resolve(
+        scores.result.map((stored) => ({
+          stored,
+          noted: noted.get(stored.id),
+        })),
+      )
+    }
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 // A score, unless it is deleted.
 export async function loadScore(id: string): Promise<Stored | undefined> {
   const stored = await run<Stored | undefined>('scores', 'readonly', (store) =>
@@ -161,8 +188,10 @@ function tellOfChange(): void {
 
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
+// It is one write that reads nothing, with or without a place: a page that
+// is going away gets no second step.
 export async function storeScore(score: Score): Promise<void> {
-  await writeStored(score.id, (stored) => savedOver(stored, score))
+  await run('scores', 'readwrite', (store) => store.put(storedNew(score)))
 }
 
 // Stores a score the library lacks, as a sample score that is asked for
@@ -252,14 +281,13 @@ export async function keepScore(
   return kept
 }
 
-// Changes a stored record, or stores one where there is none, in one
-// transaction, so nothing another tab saved between the read and the write
-// is lost. It resolves with whether a record was written: `change` gives
-// none to leave things as they are. When `change` throws, they are left too
-// and the error passed on.
-export async function writeStored(
+// Changes a stored record in one transaction, so nothing another tab saved
+// between the read and the write is lost. It resolves with whether a record
+// was changed: `change` gives none to leave it as it is. When `change`
+// throws, the record is left too and the error passed on.
+async function changeStored(
   id: string,
-  change: (stored: Stored | undefined) => Stored | undefined,
+  change: (stored: Stored) => Stored | undefined,
 ): Promise<boolean> {
   const database = await open()
   return new Promise((resolve, reject) => {
@@ -268,6 +296,7 @@ export async function writeStored(
     const read: IDBRequest<Stored | undefined> = store.get(id)
     let isChanged = false
     read.onsuccess = () => {
+      if (!read.result) return
       try {
         const changed = change(read.result)
         if (!changed) return
@@ -283,12 +312,48 @@ export async function writeStored(
   })
 }
 
-// Changes a record that is stored, and leaves alone one that is not.
-function changeStored(
+// Changes a score's record, what syncing has noted of it, or both, in one
+// transaction. `change` is given the two as they are, and gives those it
+// writes anew, or nothing to leave both as they are; it resolves with
+// whether anything was written. The commit is asked for with the writes:
+// left to itself it waits for the page to be told of their success, and a
+// tab the browser suspends just then would store them only when it wakes,
+// over whatever was done since. When `change` throws, both are left and
+// the error passed on.
+export async function writeEntry(
   id: string,
-  change: (stored: Stored) => Stored | undefined,
+  change: (entry: Entry) => Left | undefined,
 ): Promise<boolean> {
-  return writeStored(id, (stored) => stored && change(stored))
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(['scores', 'noted'], 'readwrite')
+    const scores = transaction.objectStore('scores')
+    const notes = transaction.objectStore('noted')
+    const stored: IDBRequest<Stored | undefined> = scores.get(id)
+    const noted: IDBRequest<Noted | undefined> = notes.get(id)
+    let isWritten = false
+    noted.onsuccess = () => {
+      try {
+        const left = change({ stored: stored.result, noted: noted.result })
+        if (!left) return
+        if (left.stored) scores.put(left.stored)
+        if (left.noted) notes.put(left.noted)
+        transaction.commit()
+        isWritten = true
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)))
+        transaction.abort()
+      }
+    }
+    transaction.oncomplete = () => resolve(isWritten)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
+// Drops what syncing has noted of every score: none is in step with any
+// place any longer.
+export async function forgetNoted(): Promise<void> {
+  await run('noted', 'readwrite', (store) => store.clear())
 }
 
 // What a stored score was and what it was changed to.
@@ -305,7 +370,7 @@ export async function changeScore(
     if (stored.deleted !== undefined) return undefined
     const after = change(stored.score)
     made = { before: stored.score, after }
-    return savedOver(stored, after)
+    return storedNew(after)
   })
   if (made) tellOfChange()
   return made
@@ -333,13 +398,20 @@ export async function clearDeleted(): Promise<void> {
   const database = await open()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORES, 'readwrite')
-    const read: IDBRequest<Stored[]> = transaction
+    const scores: IDBRequest<Stored[]> = transaction
       .objectStore('scores')
       .getAll()
-    read.onsuccess = () => {
+    const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
+    notes.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
-      for (const { id, deleted, changed } of read.result) {
-        if (deleted === undefined || deleted > latest || changed) continue
+      const noted = new Map(notes.result.map((one) => [one.id, one]))
+      for (const stored of scores.result) {
+        const { id, deleted } = stored
+        if (deleted === undefined || deleted > latest) continue
+        const told = noted.get(id)
+        const isToBeTold =
+          told?.rev !== undefined && !isInStep({ stored, noted: told })
+        if (isToBeTold) continue
         for (const name of STORES) transaction.objectStore(name).delete(id)
       }
     }

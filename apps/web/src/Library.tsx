@@ -13,6 +13,7 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
+import { useAtPlace } from './Place.tsx'
 import { onSynced, standingWords, usePlace } from './place.ts'
 import { Options } from './Options.tsx'
 import {
@@ -59,9 +60,7 @@ export function Library(props: {
   const place = usePlace()
   const standing = place.address !== undefined && standingWords(place)
   // Until a place has kept a score, the library is this browser's alone.
-  const isAtPlace =
-    place.address !== undefined &&
-    (scores ?? []).some(({ rev }) => rev !== undefined)
+  const atPlace = useAtPlace()
   // What syncing with a place brought is listed as it comes.
   useEffect(() => onSynced(() => void listScores().then(setScores)), [])
   // A score that was to be printed and never opened is not printed the
@@ -315,6 +314,7 @@ export function Library(props: {
             <ScoreRow
               key={stored.id}
               stored={stored}
+              isKept={atPlace.kept.has(stored.id)}
               onChanged={() => listScores().then(setScores)}
               onDeleted={async () => {
                 forgetProblem()
@@ -339,7 +339,7 @@ export function Library(props: {
           </ul>
         </section>
       )}
-      {isAtRisk && !isAtPlace && (
+      {isAtRisk && !atPlace.isUsed && (
         <p className="at-risk">
           Only in this browser. Save a copy. <HelpAt topic="keeping" />
         </p>

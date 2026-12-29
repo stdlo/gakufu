@@ -171,7 +171,8 @@ async function holdSends(context: BrowserContext) {
   return { held: first.promise, release: gate.resolve }
 }
 
-// What the library has stored for a score, besides the score.
+// What the library has stored for a score, besides the score: when it was
+// last changed, and the place's revision that syncing has noted for it.
 function stored(
   page: Page,
   title: string,
@@ -181,18 +182,46 @@ function stored(
       new Promise((resolve, reject) => {
         const request = indexedDB.open('gakufu')
         request.onsuccess = () => {
-          const all = request.result
-            .transaction('scores')
-            .objectStore('scores')
-            .getAll()
-          all.onsuccess = () => {
-            const found = all.result.find(({ title }) => title === wanted)
+          const read = request.result.transaction(['scores', 'noted'])
+          const scores = read.objectStore('scores').getAll()
+          const notes = read.objectStore('noted').getAll()
+          read.oncomplete = () => {
+            const found = scores.result.find(({ title }) => title === wanted)
             if (!found) return reject(new Error(`No score ${wanted}`))
-            resolve({ updated: found.updated, rev: found.rev })
+            const noted = notes.result.find(({ id }) => id === found.id)
+            resolve({ updated: found.updated, rev: noted?.rev })
           }
         }
       }),
     title,
+  )
+}
+
+// Waits until syncing has noted as many scores as `count`, at the place's
+// revision `rev` where one is given.
+async function notedCount(
+  page: Page,
+  count: number,
+  rev?: number,
+): Promise<void> {
+  await page.waitForFunction(
+    ([count, rev]) =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const notes = request.result
+            .transaction('noted')
+            .objectStore('noted')
+            .getAll()
+          notes.onsuccess = () => {
+            const counted = notes.result.filter(
+              (noted) => rev === undefined || noted.rev === rev,
+            )
+            resolve(counted.length === count)
+          }
+        }
+      }),
+    [count, rev],
   )
 }
 
@@ -418,22 +447,7 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
   sends.release()
   // The deletion has been sent once the place has the score's second
   // revision.
-  await desk.waitForFunction(
-    () =>
-      new Promise((resolve) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => {
-          const all = request.result
-            .transaction('scores')
-            .objectStore('scores')
-            .getAll()
-          all.onsuccess = () =>
-            resolve(
-              all.result.some(({ rev, changed }) => rev === 2 && !changed),
-            )
-        }
-      }),
-  )
+  await notedCount(desk, 1, 2)
 
   const phone = await device()
   await getBack(phone, words)
@@ -688,20 +702,7 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
   await desk.waitForFunction(
     () => localStorage.getItem('gakufu.place') === null,
   )
-  await desk.waitForFunction(
-    () =>
-      new Promise((resolve) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => {
-          const all = request.result
-            .transaction('scores')
-            .objectStore('scores')
-            .getAll()
-          all.onsuccess = () =>
-            resolve(all.result.every(({ rev }) => rev === undefined))
-        }
-      }),
-  )
+  await notedCount(desk, 0)
   await closePanel(desk)
   await startKeeping(desk)
   await kept(desk, 'Aria')

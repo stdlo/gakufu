@@ -26,13 +26,21 @@ import {
 } from '../../../services/place/test/testPlace.ts'
 import {
   added,
-  forgotten,
   localOf,
   sendingNoted,
   stoodOn,
   taken,
 } from '../src/place/records.ts'
-import { deletedNow, putBack, savedOver, type Stored } from '../src/stored.ts'
+import {
+  deletedNow,
+  isInStep,
+  putBack,
+  storedNew,
+  type Entry,
+  type Left,
+  type Noted,
+  type Stored,
+} from '../src/stored.ts'
 
 let running: TestPlace
 before(async () => {
@@ -50,20 +58,29 @@ function device(
   place: Place = placeOf(running.address, identity),
 ) {
   const stored = new Map<string, Stored>()
+  const noted = new Map<string, Noted>()
   const open = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
-  // Changes a record as the browser's storage does: only where the change
-  // gives one.
-  function write(
-    id: string,
-    change: (now: Stored | undefined) => Stored | undefined,
-  ): boolean {
-    const changed = change(stored.get(id))
-    if (changed) stored.set(id, changed)
-    return changed !== undefined
+  const entry = (id: string): Entry => ({
+    stored: stored.get(id),
+    noted: noted.get(id),
+  })
+  // Writes what syncing leaves as the browser's storage does: the records
+  // it gives, and nothing where it gives none.
+  function write(id: string, change: (now: Entry) => Left | undefined) {
+    const left = change(entry(id))
+    if (left?.stored) stored.set(id, left.stored)
+    if (left?.noted) noted.set(id, left.noted)
+    return left !== undefined
+  }
+  // Changes a record as its owner does, which leaves what is noted of it.
+  function change(id: string, changed: (now: Stored) => Stored): void {
+    const now = stored.get(id)
+    if (now) stored.set(id, changed(now))
   }
   const library: LocalLibrary = {
-    list: async () => [...stored.values()].map(localOf),
+    list: async () =>
+      [...stored.values()].map((one) => localOf(one, noted.get(one.id))),
     isOpen: async (id) => open.has(id),
     take: async (id, kept, rev, seen) =>
       !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
@@ -74,15 +91,13 @@ function device(
     async add(id, kept) {
       write(id, (now) => added(now, id, kept))
     },
-    async forget() {
-      for (const [id, now] of stored) stored.set(id, forgotten(now))
-    },
+    forget: async () => noted.clear(),
   }
   return {
     open,
-    save: (saved: Score) => write(saved.id, (now) => savedOver(now, saved)),
-    delete: (id: string) => write(id, (now) => now && deletedNow(now)),
-    putBack: (id: string) => write(id, (now) => now && putBack(now)),
+    save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
+    delete: (id: string) => change(id, deletedNow),
+    putBack: (id: string) => change(id, putBack),
     // What leaving a place does here: no score is tied to it any longer.
     async leave(): Promise<void> {
       await library.forget()
@@ -101,9 +116,11 @@ function device(
     scores: () =>
       [...stored.values()]
         .filter(({ deleted }) => deleted === undefined)
-        .map(
-          ({ title, rev, changed }) => `${title} @${rev}${changed ? '*' : ''}`,
-        )
+        .map(({ id, title }) => {
+          const { rev } = noted.get(id) ?? {}
+          const isToBeTold = rev !== undefined && !isInStep(entry(id))
+          return `${title} @${rev}${isToBeTold ? '*' : ''}`
+        })
         .toSorted(),
     deleted: () =>
       [...stored.values()]

@@ -3,10 +3,11 @@
 // popover holds is fetched when it is first opened.
 
 import { useEffect, useState, type ComponentType } from 'react'
-import { loadScore, onLibraryChange, type Stored } from './db.ts'
+import { listEntries, onLibraryChange } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
 import { onSynced, standingWords, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
+import { isInStep } from './stored.ts'
 
 // Where the library is kept: this browser alone, or a place as well. It
 // is a line of Options and not one of its settings, which are each a choice.
@@ -65,31 +66,27 @@ export function Place(props: { standsUnder?: string }) {
   )
 }
 
-function isKept(stored: Stored | undefined): boolean {
-  return stored?.rev !== undefined && !stored.changed
+// What a place has of the library: the ids of the scores it has as they
+// are here, and whether it has ever had one.
+type AtPlace = { kept: ReadonlySet<string>; isUsed: boolean }
+const NOTHING: AtPlace = { kept: new Set(), isUsed: false }
+
+async function readAtPlace(): Promise<AtPlace> {
+  const entries = await listEntries()
+  return {
+    kept: new Set(entries.filter(isInStep).map(({ stored }) => stored.id)),
+    isUsed: entries.some(({ noted }) => noted?.rev !== undefined),
+  }
 }
 
-// The mark of a score that the place has as it is here. With no place
-// there is none.
-export function KeptMark(props: { stored: Stored | undefined }) {
+// What the place has of the library, read again when a score is stored and
+// when the place has been told. With no place nothing is read.
+export function useAtPlace(): AtPlace {
   const { address } = usePlace()
-  if (!address || !isKept(props.stored)) return null
-  return (
-    <span className="kept-mark" role="img" aria-label="Kept at the place">
-      ✓
-    </span>
-  )
-}
-
-// The same mark for the open score, read again when the score is saved and
-// when the place has been told.
-export function OpenKeptMark(props: { id: string }) {
-  const { id } = props
-  const { address } = usePlace()
-  const [stored, setStored] = useState<Stored>()
+  const [atPlace, setAtPlace] = useState(NOTHING)
   useEffect(() => {
     if (!address) return
-    const read = () => void loadScore(id).then(setStored, () => undefined)
+    const read = () => void readAtPlace().then(setAtPlace, () => undefined)
     read()
     const stopLibrary = onLibraryChange(read)
     const stopSynced = onSynced(read)
@@ -97,6 +94,20 @@ export function OpenKeptMark(props: { id: string }) {
       stopLibrary()
       stopSynced()
     }
-  }, [address, id])
-  return <KeptMark stored={stored} />
+  }, [address])
+  return address ? atPlace : NOTHING
+}
+
+// The mark of a score that the place has as it is here.
+export function KeptMark() {
+  return (
+    <span className="kept-mark" role="img" aria-label="Kept at the place">
+      ✓
+    </span>
+  )
+}
+
+// The same mark for the open score.
+export function OpenKeptMark(props: { id: string }) {
+  return useAtPlace().kept.has(props.id) && <KeptMark />
 }

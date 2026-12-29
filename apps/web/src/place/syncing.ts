@@ -21,7 +21,13 @@ import {
   type Place,
   type Synced,
 } from '@gakufu/place'
-import { listScores, onLibraryChange, writeStored } from '../db.ts'
+import {
+  forgetNoted,
+  listEntries,
+  listScores,
+  onLibraryChange,
+  writeEntry,
+} from '../db.ts'
 import {
   choosePlace,
   openLock,
@@ -38,14 +44,7 @@ import {
   type Kept,
 } from './identity.ts'
 import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
-import {
-  added,
-  forgotten,
-  localOf,
-  sendingNoted,
-  stoodOn,
-  taken,
-} from './records.ts'
+import { added, localOf, sendingNoted, stoodOn, taken } from './records.ts'
 
 // A place is written to a few seconds after the last change, not at every
 // one: a free place takes only so many writes a day.
@@ -97,30 +96,31 @@ function libraryWhile(
   goOn: () => Promise<void>,
   stopped: AbortSignal,
 ): LocalLibrary {
-  const write: typeof writeStored = async (id, change) => {
+  const write: typeof writeEntry = async (id, change) => {
     await goOn()
-    return writeStored(id, (stored) => {
+    return writeEntry(id, (entry) => {
       stopped.throwIfAborted()
-      return change(stored)
+      return change(entry)
     })
   }
   return {
-    list: async () => (await listScores()).map(localOf),
+    list: async () =>
+      (await listEntries()).map(({ stored, noted }) => localOf(stored, noted)),
     isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
     take: (id, kept, rev, seen) =>
       withClosed(
         id,
         async (isClosed) =>
-          isClosed && write(id, (stored) => taken(stored, id, kept, rev, seen)),
+          isClosed && write(id, (entry) => taken(entry, id, kept, rev, seen)),
       ),
     standOn: (seen, rev, isSent) =>
-      write(seen.id, (stored) => stoodOn(stored, seen, rev, isSent)),
+      write(seen.id, (entry) => stoodOn(entry, seen, rev, isSent)),
     noteSending: (seen, sending) =>
-      write(seen.id, (stored) => sendingNoted(stored, seen, sending)),
+      write(seen.id, (entry) => sendingNoted(entry, seen, sending)),
     async add(id, kept) {
-      await write(id, (stored) => added(stored, id, kept))
+      await write(id, (entry) => added(entry, id, kept))
     },
-    forget: forgetRevisions,
+    forget: forgetNoted,
   }
 }
 
@@ -244,14 +244,6 @@ export async function startSyncing(): Promise<void> {
   await syncNow()
 }
 
-// Unties every score from the place's revisions: none is in step with any
-// place any longer.
-async function forgetRevisions(): Promise<void> {
-  for (const { id } of await listScores()) {
-    await writeStored(id, (stored) => stored && forgotten(stored))
-  }
-}
-
 // Whether a place knows the person the secret is.
 export async function isKnownAt(
   address: string,
@@ -274,7 +266,7 @@ export async function joinPlace(
   const identity = await identityOf(secret)
   await placeOf(place.address, identity).makeKnown()
   await inTurn(async () => {
-    await forgetRevisions()
+    await forgetNoted()
     const reached = { since: 0, store: undefined }
     await saveKept({ ...place, ...identity, ...reached, hasPasskey })
     choosePlace(place.address)
@@ -299,6 +291,6 @@ export async function leavePlace(): Promise<void> {
   const told: Told = { stop: true }
   tabs.postMessage(told)
   choosePlace(undefined)
-  await takeTurn(forgetRevisions)
+  await takeTurn(forgetNoted)
   tellSynced()
 }

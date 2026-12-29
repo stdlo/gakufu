@@ -26,6 +26,8 @@ function withInstrument(score: Score, instrument: Instrument): Score {
 // nothing, is said in the row.
 export function ScoreRow(props: {
   stored: Stored
+  // Whether a place has the score as it is here.
+  isKept: boolean
   // The library has changed, and is to be read again.
   onChanged: () => Promise<void>
   onDeleted: () => Promise<void>
@@ -127,7 +129,7 @@ export function ScoreRow(props: {
           {score.measures.length === 1 ? 'measure' : 'measures'}
           {' · '}
           {new Date(stored.updated).toLocaleDateString()}
-          <KeptMark stored={stored} />
+          {props.isKept && <KeptMark />}
         </span>
       </a>
       <Menu
