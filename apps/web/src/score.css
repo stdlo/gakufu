@@ -51,7 +51,7 @@
 }
 
 .heading h2 {
-  font-family: Academico, Georgia, serif;
+  font-family: var(--title-font);
   font-size: var(--text-title);
   font-weight: 400;
 }
@@ -59,7 +59,7 @@
 .heading p {
   margin: var(--space-4) 0 0;
   text-align: right;
-  font-family: Academico, Georgia, serif;
+  font-family: var(--title-font);
   font-style: italic;
 }
 

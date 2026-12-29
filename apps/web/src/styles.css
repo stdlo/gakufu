@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'Academico of the page';
+  font-display: swap;
+  src: url('./fonts/academico.woff2') format('woff2');
+}
+
 /* Every colour and size comes from variables: those of every look are
    here, and each look gives its own in a stylesheet of its own in `looks`,
    which is fetched when the look is chosen. `settings.ts` puts the user's
@@ -37,6 +43,10 @@
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
   --control: max(34px, 2.25rem);
+  /* The letters of the app's name and of titles. The music's scripts bring
+     them as Academico, after the library is shown, so until then the page
+     has them from a file. */
+  --title-font: Academico, 'Academico of the page', Georgia, serif;
   font-family: system-ui, sans-serif;
   /* 15 pixels in a browser whose letters are as large as they come, and more
      where its user has asked for larger ones. Every other size follows. */
