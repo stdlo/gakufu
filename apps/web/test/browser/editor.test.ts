@@ -1824,6 +1824,29 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   assert.deepEqual(errors, [])
 })
 
+// Gives the browser the audio session an iPhone's has, which is for
+// whatever the page turns out to play until the page says.
+function audioSession(): void {
+  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+}
+
+test('a browser with an audio session is told the sound is for listening to once it is asked for, and not before', async () => {
+  const { page, errors, play } = await playWith(audioSession)
+  await play.waitFor({ state: 'hidden' })
+  assert.equal(
+    await page.evaluate(() => navigator.audioSession?.type),
+    'playback',
+  )
+
+  const untouched = await openApp(audioSession)
+  await openSample(untouched.page, 'Ode to Joy')
+  assert.equal(
+    await untouched.page.evaluate(() => navigator.audioSession?.type),
+    'auto',
+  )
+  assert.deepEqual([...errors, ...untouched.errors], [])
+})
+
 test('the speed slider says how fast the score will play', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -3276,6 +3299,23 @@ test('the delay is measured once for the speakers in use, and again for others',
   })
   await page.getByRole('button', { name: 'Start' }).click()
   await measuring.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a browser with an audio session is told the page records as well as plays while the microphone is open, and only then', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await page.addInitScript(audioSession)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await newRecorderScore(page, 'Session')
+  await page.evaluate(() => window.standIn.allow())
+  const session = () => page.evaluate(() => navigator.audioSession?.type)
+  await startFromMicrophone(page)
+  await page.getByText('Measuring how late the microphone').waitFor()
+  assert.equal(await session(), 'play-and-record')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  assert.equal(await session(), 'playback')
   assert.deepEqual(errors, [])
 })
 

@@ -17,8 +17,36 @@ export function audioOutput(): Output {
   if (!output) {
     const context = new AudioContext()
     output = { context, master: createMaster(context) }
+    setAudioSession('playback')
   }
   return output
+}
+
+// The Audio Session API, which only Safari has so far, so TypeScript's
+// own types leave it out.
+declare global {
+  interface Navigator {
+    readonly audioSession?: {
+      type:
+        | 'auto'
+        | 'playback'
+        | 'transient'
+        | 'transient-solo'
+        | 'ambient'
+        | 'play-and-record'
+    }
+  }
+}
+
+// Says what the page's sound is for, where the browser asks. An iPhone or
+// iPad takes sound from the Web Audio API for sound that goes with
+// something else, which the silent switch turns off, unless the page says
+// it is what is being listened to. With a microphone open it has to say
+// that it both plays and records, or it is given no microphone. The cost
+// is the same as for any music app: other apps' sound stops while this
+// page plays.
+export function setAudioSession(type: 'playback' | 'play-and-record'): void {
+  if (navigator.audioSession) navigator.audioSession.type = type
 }
 
 // Asks the browser for sound now, for what will be played once its

@@ -5,7 +5,7 @@
 // page.
 
 import { clickDelay, LONGEST_DELAY_SECONDS } from '@gakufu/core'
-import { Click } from '@gakufu/playback'
+import { Click, setAudioSession } from '@gakufu/playback'
 // The build keeps the worklet a file of its own, which every browser
 // loads; a file this small would otherwise be folded into the script.
 import captureUrl from './capture.worklet.js?url&no-inline'
@@ -38,17 +38,27 @@ export async function openMicrophone(
   onGone: () => void,
   signal: AbortSignal,
 ): Promise<Microphone> {
+  // An iPhone gives a microphone only to a page that says it records as
+  // well as plays, and it says so until the microphone is let go.
+  setAudioSession('play-and-record')
+  const closeSession = () => setAudioSession('playback')
   // The browser's own clean-up is made for speech, and bends or gates
   // the sound of an instrument.
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: false,
-      noiseSuppression: false,
-      autoGainControl: false,
-    },
-  })
+  const stream = await navigator.mediaDevices
+    .getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    })
+    .catch((error: unknown) => {
+      closeSession()
+      throw error
+    })
   const release = () => {
     for (const track of stream.getTracks()) track.stop()
+    closeSession()
   }
   signal.addEventListener('abort', release)
   if (signal.aborted) release()

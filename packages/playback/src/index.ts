@@ -5,6 +5,7 @@ export {
   expectSound,
   fetchSounds,
   SoundOff,
+  setAudioSession,
 } from './output.ts'
 export * from './player.ts'
 export { sampleFilesOf } from './sampleFiles.ts'
