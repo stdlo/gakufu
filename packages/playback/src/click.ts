@@ -4,7 +4,7 @@
 // speakers during a take has no pitch to take for a note.
 
 import type { ClickBeat } from '@gakufu/core'
-import { audioOutput, type Output } from './output.ts'
+import { audioOutput, turnOn, type Output } from './output.ts'
 
 // Clicks go to the audio clock this many seconds ahead, as a player's
 // notes do, and for the same reason.
@@ -39,8 +39,9 @@ export class Click {
   // zero by the length of what is counted in. `beats` gives the clicks
   // from one time up to, but not at, another. It has to be called from a
   // click or a key press, or the browser keeps the sound off. Settles
-  // with the time on the audio clock of the downbeat. Aborting the signal
-  // stops the clicks, or keeps them from starting.
+  // with the time on the audio clock of the downbeat, and rejects when the
+  // sound can't be turned on. Aborting the signal stops the clicks, or
+  // keeps them from starting.
   async start(
     beats: (from: number, to: number) => ClickBeat[],
     from: number,
@@ -48,7 +49,7 @@ export class Click {
   ): Promise<number> {
     this.stop()
     const output = audioOutput()
-    await output.context.resume()
+    await turnOn(output.context)
     signal.throwIfAborted()
     signal.addEventListener('abort', () => this.stop(), { once: true })
     const mix = new GainNode(output.context)

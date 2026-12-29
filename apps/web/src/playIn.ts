@@ -9,7 +9,7 @@ import {
   type PlayedNote,
   type TakeGrid,
 } from '@gakufu/core'
-import { audioOutput } from '@gakufu/playback'
+import { audioOutput, expectSound, turnOn } from '@gakufu/playback'
 import { refuseWhileViewing } from './editor.ts'
 import { toggleNotes } from './modes.ts'
 import { playNote } from './entry.ts'
@@ -252,8 +252,9 @@ async function takeFromMidi(
 ): Promise<void> {
   const { context } = audioOutput()
   // Sound is turned on while the press of Start still counts as the
-  // owner's, before the browser asks about the instrument.
-  void context.resume()
+  // owner's, before the browser asks about the instrument. Why it can't
+  // be is said when the click starts.
+  expectSound()
   const notes: { midi: number; start: number; end: number | undefined }[] = []
   const onKey = ({ midi, isDown, time }: MidiKey) => {
     const heard = heardAt(context, time)
@@ -278,7 +279,7 @@ async function takeFromMicrophone(
   const editor = getEditor()
   const part = editor.score.parts[takeStart(editor).part]
   if (!part) throw new Error('The take starts in no part of the score')
-  await context.resume()
+  await turnOn(context)
   const gone = () => {
     setPlayIn({ message: MICROPHONE_GONE })
     stopPlayIn()

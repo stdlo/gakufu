@@ -2,7 +2,7 @@
 // hold: chords, and two hands.
 
 import { playedNotes } from '@gakufu/core'
-import { audioOutput } from '@gakufu/playback'
+import { audioOutput, turnOn } from '@gakufu/playback'
 import { openMicrophone } from './microphone.ts'
 import type { PlayInChoices } from './playIn.ts'
 import {
@@ -40,7 +40,7 @@ export async function takeFromRecording(
   const base = getEditor()
   const part = base.score.parts[takeStart(base).part]
   if (!part) throw new Error('The take starts in no part of the score')
-  await context.resume()
+  await turnOn(context)
   setPlayIn({ phase: 'fetching' })
   const transcriber = openTranscriber(signal)
   await transcriber.ready

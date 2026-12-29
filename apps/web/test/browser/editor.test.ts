@@ -4320,6 +4320,37 @@ test('playing in is found, started, and stopped with the keys alone', async () =
 function tonePlayingA5(): void {
   Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
     value: async () => {
+test('a take whose sound never starts says so, and Start can be pressed again', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.evaluate(() => {
+    AudioContext.prototype.resume = () => new Promise(() => undefined)
+  })
+  await newRecorderScore(page, 'Silent')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('the browser couldn’t start it').waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'Start' }).isEnabled(),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('sound the browser refuses is no fault of a take that has no instrument', async () => {
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      value: () => Promise.resolve({ inputs: new Map() }),
+    })
+    AudioContext.prototype.resume = () =>
+      Promise.reject(new DOMException('No device', 'InvalidStateError'))
+  })
+  await newRecorderScore(page, 'Refused')
+  await openPlayIn(page)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByText('No MIDI instrument is connected.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
       const room = new AudioContext()
       await room.resume()
       const tone = new OscillatorNode(room, {
