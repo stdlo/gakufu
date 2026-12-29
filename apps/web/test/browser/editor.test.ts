@@ -427,6 +427,111 @@ test('lines broken anew on the screen as the window narrows are never shown with
   assert.deepEqual(errors, [])
 })
 
+// Selects the first note of the first line that is whole on the screen, so
+// that nothing scrolls to show the selection.
+async function selectOnFirstWholeLine(page: Page): Promise<void> {
+  const line = await page.evaluateHandle(() => {
+    const top = document.querySelector('.sheet')?.getBoundingClientRect().top
+    const lines = [...document.querySelectorAll('.systems .system')]
+    return lines.find(
+      (system) => system.getBoundingClientRect().top > (top ?? 0),
+    )
+  })
+  const shown = line.asElement()
+  assert.ok(shown)
+  await (await shown.waitForSelector('.vf-notehead')).click({ force: true })
+}
+
+// How far under the top of the screen the line with the selected note
+// starts, in whole pixels.
+function topOfSelectedLine(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => {
+    const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
+    const mark = document
+      .querySelector('.overlay .selected')
+      ?.getBoundingClientRect()
+    if (!sheet || !mark) return undefined
+    const middle = (mark.top + mark.bottom) / 2
+    const line = [...document.querySelectorAll('.systems .system')]
+      .map((system) => system.getBoundingClientRect())
+      .find(({ top, bottom }) => middle >= top && middle < bottom)
+    return line && Math.round(line.top - sheet.top)
+  })
+}
+
+test('widening the window near the end of a long score, which shortens the page, leaves the line at the top of the screen there', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 700, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight * 0.8
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await laidOut(page)
+  const after = await topOfSelectedLine(page)
+  assert.ok(after !== undefined)
+  assert.ok(Math.abs(after - before) <= 1, `from ${before} to ${after}`)
+  assert.deepEqual(errors, [])
+})
+
+// Keeps what the page would do when idle waiting from `holdIdle(true)`
+// until `holdIdle(false)`.
+function idleWorkOnRequest(): void {
+  const request = window.requestIdleCallback.bind(window)
+  const waiting: IdleRequestCallback[] = []
+  let isHeld = false
+  window.requestIdleCallback = (run) => {
+    if (!isHeld) return request(run)
+    waiting.push(run)
+    return 0
+  }
+  Object.assign(window, {
+    holdIdle: (held: boolean) => {
+      isHeld = held
+      if (!held) for (const run of waiting.splice(0)) request(run)
+    },
+  })
+}
+
+function holdIdle(page: Page, held: boolean): Promise<void> {
+  return page.evaluate((held) => {
+    const { holdIdle } = window as { holdIdle?: (held: boolean) => void }
+    holdIdle?.(held)
+  }, held)
+}
+
+test('narrowing the window before a transposed long score is laid out again leaves the line at the top of the screen there', async () => {
+  const { page, errors } = await openApp(idleWorkOnRequest)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight * 0.7
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  await holdIdle(page, true)
+  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 800, height: 720 })
+  await page.waitForTimeout(300)
+  const narrowed = await topOfSelectedLine(page)
+  assert.ok(narrowed !== undefined)
+  assert.ok(Math.abs(narrowed - before) <= 1, `from ${before} to ${narrowed}`)
+  await holdIdle(page, false)
+  await laidOut(page)
+  const after = await topOfSelectedLine(page)
+  assert.ok(after !== undefined)
+  assert.ok(Math.abs(after - before) <= 1, `from ${before} to ${after}`)
+  assert.deepEqual(errors, [])
+})
+
 test('a long score taken to its end keeps only the drawings near the screen, and every line its height', async () => {
   const { page, errors } = await openApp()
   const file = fileURLToPath(
