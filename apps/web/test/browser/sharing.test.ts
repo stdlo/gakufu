@@ -10,6 +10,7 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
+  setSound,
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
@@ -351,6 +352,38 @@ test('a score from a link is not edited until it is kept, and what is shown unde
     title: 'Linked',
     parts: [{ ...piano, showNoteNames: true }],
   })
+  assert.deepEqual(errors, [])
+})
+
+test('a score in an imported sound that comes by a link says the soundfont is not there, and has the sound’s name once it is kept, and in a copy that is saved', async () => {
+  const imported = setSound({ ...odeToJoy(), id: 'linked' }, 0, {
+    font: '4b2-9zk1f',
+    fontName: 'Test tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  const { page, errors } = await openLink(linkTo(imported))
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  await openFrom(page, 'This score')
+  await page
+    .getByRole('button', { name: 'Pluck, Not in this browser' })
+    .waitFor()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save a copy' }).click(),
+  ])
+  const copy = scoreFromFile(await readFile(await download.path(), 'utf8'), 'a')
+  assert.deepEqual(copy.parts, imported.parts)
   assert.deepEqual(errors, [])
 })
 

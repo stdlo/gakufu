@@ -17,6 +17,7 @@ import {
   setGraceNotes,
   setMeasureMeta,
   setOrnament,
+  setSound,
   setTremolo,
   setTremoloToNext,
   setWords,
@@ -918,6 +919,23 @@ test('a score with grace notes, ornaments, and words comes back from the place e
   await desk.leave()
   assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
   assert.deepEqual(desk.scores(), ['Aria @1'])
+})
+
+test('a score played in a sound of a soundfont comes back from the place with the sound’s name, and is neither sent again nor made a second score', async () => {
+  const { phone, desk } = await twoDevices()
+  const imported = setSound(score('a', 'Aria'), 0, {
+    font: '4b2-9zk1f',
+    fontName: 'Test tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  phone.save(imported)
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.scoreOf('a'), imported)
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(phone.scores(), ['Aria @1'])
 })
 
 test('a score sealed before a score’s file had grace notes is taken as this Gakufu holds it, and is not sent again', async () => {
