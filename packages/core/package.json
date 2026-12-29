@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./guitarText": "./src/guitarText.ts",
     "./link": "./src/link.ts",
     "./sheetFragment": "./src/sheetFragment.ts"
   },

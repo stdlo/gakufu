@@ -1,7 +1,6 @@
 import {
   holdsChordSheet,
   holdsTab,
-  importGuitarText,
   isSheetLink,
   sheetFromLink,
   LinkError,
@@ -13,7 +12,7 @@ import { chordTones } from '@gakufu/theory'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
-import { loadChordShapes } from './lazy.ts'
+import { loadChordShapes, loadGuitarText } from './lazy.ts'
 import { tooLongFor } from './names.ts'
 
 // What a box says that is left for the text to fill.
@@ -100,7 +99,10 @@ export function PasteTab(props: {
     setProblem(tooLong)
     if (tooLong) return
     try {
-      const shapes = isStrummed ? await loadChordShapes() : undefined
+      const [importGuitarText, shapes] = await Promise.all([
+        loadGuitarText(),
+        isStrummed ? loadChordShapes() : undefined,
+      ])
       const { score, report } = importGuitarText(text, newId(), chordTones, {
         ...options,
         shapes,

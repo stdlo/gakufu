@@ -83,6 +83,18 @@ export function loadReaders(): Promise<typeof import('./readers.ts')> {
   )
 }
 
+// What makes a score of a pasted tab or chord sheet. Most visits paste
+// neither. It is asked of its own file, as the chord shapes below are.
+export async function loadGuitarText(): Promise<
+  typeof import('@gakufu/core/guitarText').importGuitarText
+> {
+  const { importGuitarText } = await fetched(
+    () => import('@gakufu/core/guitarText'),
+    'What reads a tab didn’t load. Check the network, then try again.',
+  )
+  return importGuitarText
+}
+
 // The guitar's chord shapes, which only a chord sheet that is made into
 // strummed chords is given. They are asked of their own file: the package
 // whole would bring them to wherever any of it is used.
