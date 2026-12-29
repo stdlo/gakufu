@@ -121,13 +121,22 @@ export function TopBar(props: {
           pressed={props.sidePanel}
         />
         <Opener
-          popover="options"
+          popover="this-score"
           className="tool"
-          label="Options"
+          title="This score: what is shown under its staves"
+          onPointerDown={keepFocus}
+        >
+          <Icon name="sheet" />
+          <span>This score</span>
+        </Opener>
+        <Opener
+          popover="options"
+          className="tool app-options"
           title={hint(commandById('options'))}
           onPointerDown={keepFocus}
         >
           <Icon name="sliders" />
+          <span>Options</span>
         </Opener>
         <Tool
           id="palette"

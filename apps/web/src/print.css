@@ -21,6 +21,7 @@
   :root:root:root {
     color-scheme: light !important;
     --paper: #fff;
+    --ink: #000;
   }
 
   :root:root body {

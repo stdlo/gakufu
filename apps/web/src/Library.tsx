@@ -342,7 +342,9 @@ export function Library(props: {
         </svg>
         <span>Gakufu sheet music</span>
         <span>Piano, recorder, guitar</span>
-        <span>Pressing {__BUILD__}</span>
+        <Opener popover="changelog" title="What changed">
+          Pressing {__BUILD__}
+        </Opener>
       </aside>
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore onMade={open} />
@@ -387,7 +389,7 @@ export function Library(props: {
         )}
       </ul>
       {scores && shown.length === 0 && (
-        <p>
+        <p className="empty">
           {search.trim()
             ? 'No score matches.'
             : 'No scores yet. Start one with “New score”, or open a file.'}

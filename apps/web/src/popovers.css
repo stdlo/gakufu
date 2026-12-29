@@ -142,18 +142,44 @@
   display: none;
 }
 
-/* A setting with many choices has them in even columns. */
-[data-setting='accent'] .segmented {
+/* What changed: under each kind of thing, a line a change. The kind's name
+   stays in sight while its lines scroll. */
+#changelog h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#changelog h4 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: var(--space-12) 0 var(--space-4);
+  background: var(--paper);
+  color: var(--soft);
+  font-weight: 400;
+}
+
+#changelog ul {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+  margin: 0;
+  padding-left: var(--space-16);
 }
 
-[data-setting='accent'] .segmented > :nth-child(3n + 1) {
-  border-left: none;
+#changelog code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--text-small);
+  white-space: nowrap;
 }
 
-[data-setting='accent'] .segmented > :nth-child(n + 4) {
-  border-top: 1px solid var(--edge);
+/* A newer build is ready, with its reload. */
+#changelog .newer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--accent);
+  font-size: 1rem;
 }
 
 /* A pair of opposites takes the width between them. */

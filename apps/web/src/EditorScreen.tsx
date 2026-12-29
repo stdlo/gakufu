@@ -16,7 +16,7 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { commit, partAtSelection, refuse } from './editor.ts'
+import { commit, refuse } from './editor.ts'
 import { select } from './selection.ts'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -39,6 +39,7 @@ import {
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
+import { ThisScore } from './ThisScore.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
@@ -119,9 +120,6 @@ export function EditorScreen(props: {
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
-  )
-  const part = useEditor(
-    (editor) => editor.score.parts[partAtSelection(editor)],
   )
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
@@ -309,25 +307,8 @@ export function EditorScreen(props: {
       <StatusLine hints={settings.hints === 'shown'} />
       {mode !== 'view' && <TransposePanel run={run} />}
       <PlayIn />
-      <Options
-        rows={[
-          {
-            label: 'Guitar tablature under the staff',
-            shown: part?.showTab === true,
-            toggle: () => run(commandById('tablature')),
-          },
-          {
-            label: 'Recorder fingerings under the notes',
-            shown: part?.showFingerings === true,
-            toggle: () => run(commandById('fingerings')),
-          },
-          {
-            label: 'Note names under the notes',
-            shown: part?.showNoteNames === true,
-            toggle: () => run(commandById('noteNames')),
-          },
-        ]}
-      />
+      <ThisScore run={run} />
+      <Options standsUnder="this-score" />
       {palette && (
         <Palette
           listed={palette}

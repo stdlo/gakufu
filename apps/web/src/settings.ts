@@ -2,14 +2,17 @@
 // is one choice from a short list, kept in the browser.
 
 import { useSyncExternalStore } from 'react'
+import { loadLook, LOOK_NAMES, LOOKS } from './looks.ts'
 
 export const CHOICES = {
-  // The whole look: a printed label's, or the plain one.
-  look: ['label', 'plain'],
+  look: LOOK_NAMES,
   theme: ['system', 'light', 'dark'],
-  accent: ['vermilion', 'blue', 'teal', 'violet', 'rose', 'amber'],
-  paper: ['white', 'cream'],
+  // In the order of the colour wheel.
+  accent: ['vermilion', 'amber', 'teal', 'blue', 'violet', 'rose'],
+  paper: ['white', 'cream', 'grey'],
   scoreSize: ['small', 'medium', 'large'],
+  // Options no longer offers it, and a device that chose compact buttons
+  // keeps them.
   density: ['comfortable', 'compact'],
   measureNumbers: ['shown', 'hidden'],
   octaveMarks: ['shown', 'hidden'],
@@ -104,17 +107,32 @@ let current = load()
 // refuses, and a choice then lasts until the page is closed.
 let isKept = true
 
-// Puts the settings on the page, where the stylesheet reads them. A dark
-// page is marked as such, whether chosen or taken from the system, so
-// the drawn music can be turned over to match.
+// Whether the page is dark: as chosen, or as the system is. A look with a
+// ground of its own has that one.
+function isDark({ look, theme }: Settings): boolean {
+  if (LOOKS[look].ground === 'light') return false
+  return theme === 'dark' || (theme === 'system' && prefersDark.matches)
+}
+
+// Puts the settings on the page, where the stylesheets read them. A dark
+// page is marked as such, so the drawn music can be turned over to match.
+// The look is put on once its stylesheet is there, and the page wears the
+// one before it until then; a stylesheet that can't be fetched leaves it
+// so.
 function apply(): void {
   const root = document.documentElement
-  const dark =
-    current.theme === 'dark' ||
-    (current.theme === 'system' && prefersDark.matches)
-  root.style.colorScheme = dark ? 'dark' : 'light'
-  root.toggleAttribute('data-dark', dark)
-  root.dataset.look = current.look
+  const { look } = current
+  void loadLook(look).then(
+    () => {
+      // Another may have been chosen meanwhile.
+      if (current.look !== look) return
+      const dark = isDark(current)
+      root.style.colorScheme = dark ? 'dark' : 'light'
+      root.toggleAttribute('data-dark', dark)
+      root.dataset.look = look
+    },
+    () => undefined,
+  )
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
   root.dataset.density = current.density
@@ -149,6 +167,22 @@ window.addEventListener('storage', (event) => {
 
 export function getSettings(): Settings {
   return current
+}
+
+// The attributes that dress an element as the page is dressed, with some
+// of the settings changed: a picture of a choice in Options has them.
+export function dressedAs(settings: Settings): Record<
+  `data-${'look' | 'accent' | 'paper'}`,
+  string
+> & {
+  'data-dark': true | undefined
+} {
+  return {
+    'data-look': settings.look,
+    'data-accent': settings.accent,
+    'data-paper': settings.paper,
+    'data-dark': isDark(settings) || undefined,
+  }
 }
 
 export function useSettings(): Settings {

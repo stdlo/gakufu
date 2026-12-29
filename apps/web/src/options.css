@@ -1,0 +1,296 @@
+/* The app's options: each setting's choices are pictures of what they
+   give, side by side in one row that never wraps. */
+.pictures {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* A choice is its picture with its name under it. Its radio button is not
+   shown: it covers the choice, so it sticks out of nothing, and takes the
+   press. */
+.pictures > label {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--control);
+  cursor: pointer;
+}
+
+.pictures > label > input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pictures .name {
+  font-size: var(--text-small);
+  color: var(--soft);
+}
+
+.pictures input:checked + .name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The chosen picture has a ring of ink round it, and the one the keyboard
+   is on a ring of the colour. */
+.pictures .name + * {
+  outline: 1px solid var(--edge);
+  outline-offset: 2px;
+}
+
+.pictures input:checked + .name + * {
+  outline: 2px solid var(--ink);
+}
+
+.pictures input:focus-visible + .name + * {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* A look, as the app in small: a bar with a pressed tool, the paper with
+   two staves on its desk, and the foot with the mode's block. A look's
+   own stylesheet draws the parts its way. */
+.miniature {
+  display: grid;
+  grid-template-rows: 9px 1fr 7px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--desk);
+  border-radius: var(--round-small);
+}
+
+.miniature .mini-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  background: var(--chrome);
+  border-bottom: 1px solid var(--edge);
+}
+
+.miniature .mini-bar i {
+  width: 9px;
+  height: 3px;
+  background: var(--soft);
+}
+
+.miniature .mini-bar .pressed {
+  height: 100%;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent);
+}
+
+.miniature .mini-desk {
+  display: grid;
+  padding: var(--space-4) var(--space-8) 0;
+}
+
+.miniature .mini-paper {
+  display: grid;
+  align-content: space-evenly;
+  padding: 0 var(--space-4);
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--shadow-near);
+}
+
+/* A staff: five lines, a pixel apart. */
+.miniature .mini-paper i {
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--ink) 0 1px,
+    transparent 1px 2px
+  );
+}
+
+.miniature .mini-foot {
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+}
+
+.miniature .mini-foot i {
+  display: block;
+  width: 16px;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Light, dark, or as the system is: the look's ground with a line of its
+   ink on it, and for the system half of each. */
+.ground {
+  display: flex;
+  width: 100%;
+  height: var(--control);
+  border-radius: var(--round-small);
+  overflow: hidden;
+}
+
+.ground > span {
+  flex: 1;
+  background: var(--paper);
+}
+
+/* Its name is written on it, in its own ink, where both halves show
+   under it. */
+[data-setting='theme'] .pictures > label {
+  display: grid;
+  place-items: center;
+}
+
+[data-setting='theme'] .pictures > label > :is(.name, .ground) {
+  grid-area: 1 / 1;
+}
+
+[data-setting='theme'] .ground {
+  justify-self: stretch;
+}
+
+[data-setting='theme'] .name {
+  z-index: 1;
+  padding: 0 var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--round-small);
+}
+
+/* A colour: a disc of it. */
+[data-setting='accent'] .pictures {
+  gap: 0;
+}
+
+[data-setting='accent'] .pictures > label {
+  justify-content: center;
+}
+
+/* Its name is for a screen reader and the tooltip. */
+[data-setting='accent'] .name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.pictures .name + .swatch {
+  outline: none;
+}
+
+.pictures input:checked + .name + .swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* A paper: a sheet of it with a measure on it. */
+.sheet-of {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-8) 0;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--round-small);
+}
+
+/* The size of the music: the same measure at each size, standing on one
+   line. */
+[data-setting='scoreSize'] .pictures {
+  align-items: end;
+}
+
+[data-setting='scoreSize'] .measure {
+  max-width: 100%;
+  outline: none;
+}
+
+[data-setting='scoreSize'] input:checked + .name + .measure {
+  outline: none;
+}
+
+[data-setting='scoreSize'] label:has(input:checked) {
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.measure {
+  display: block;
+  height: auto;
+}
+
+/* Two settings side by side where there is room for both. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.pair > fieldset {
+  flex: 1 1 150px;
+}
+
+.pair .pictures {
+  gap: var(--space-4);
+}
+
+/* The switches stand in a row, and so do the build and the licences. */
+.checks,
+#options .detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-16);
+}
+
+/* The build is set like the words before it. */
+#options .detail button {
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+/* Which score this is. */
+#this-score .detail {
+  overflow-wrap: anywhere;
+}
+
+/* What is done with the open score: buttons two abreast, each as wide as
+   the other. */
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.actions .tool {
+  background: var(--paper);
+  border-color: var(--edge);
+}
+
+/* The way to the app's own options is ruled off from the score's. */
+.popover-body .of-the-app {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--edge);
+}
+
+.of-the-app .aside {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}

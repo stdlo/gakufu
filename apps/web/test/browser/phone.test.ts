@@ -382,11 +382,13 @@ test('the command list outlives the keyboard being put away, and closes at a tap
   assert.deepEqual(errors, [])
 })
 
-test('Options and Transpose have a button that closes them', async () => {
+test('“This score”, Options, and Transpose have a button that closes them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
-  for (const name of ['Options', 'Transpose']) {
+  for (const name of ['This score', 'Options', 'Transpose']) {
+    // The app's options open from the foot of the score's menu.
+    if (name === 'Options') await press(page, 'This score')
     await press(page, name)
     await page.getByRole('heading', { name, exact: true }).waitFor()
     await press(page, 'Close')
@@ -419,8 +421,8 @@ test('an option is applied where the browser refuses to store it', async () => {
     }
   })
   await press(page, 'Options')
-  await page.getByText('Dark', { exact: true }).tap()
-  await page.getByText('Teal', { exact: true }).tap()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => ({
       accent: document.documentElement.dataset.accent,
@@ -512,8 +514,13 @@ for (const width of [390, 360]) {
     await assertUsable(page, 'Play in')
     await page.getByLabel('From').selectOption('microphone')
     await assertUsable(page, 'Play in from the microphone')
-    await press(page, 'Close', 'Options')
+    await press(page, 'Close', 'This score')
+    await assertUsable(page, 'This score')
+    await press(page, 'Options')
     await assertUsable(page, 'Options')
+    await press(page, 'build dev')
+    await page.getByRole('heading', { name: 'On a phone' }).waitFor()
+    await assertUsable(page, 'What changed')
     assert.deepEqual(errors, [])
   })
 }
@@ -903,7 +910,7 @@ for (const [width, gap] of [
       // Half a pixel forgives where the browser rounds.
       assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
     }
-    await press(page, 'Options', 'Close')
+    await press(page, 'This score', 'Close')
     await assertUsable(page, 'Viewing')
     await press(page, 'Edit')
     assert.deepEqual(await topBar(page), viewing)
@@ -1012,6 +1019,110 @@ test('keys are named in the command list on a tablet, and not on a phone', async
   assert.equal(await key.isVisible(), false)
   await page.setViewportSize({ width: 820, height: 1180 })
   assert.equal(await key.isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
+// What can be slid in what is open over the page: sideways never, and up
+// and down only when it is taller than the screen leaves it.
+function slides(page: Page, id: string) {
+  return page.locator(`#${id} .popover-body`).evaluate((body) => ({
+    sideways: body.scrollWidth > body.clientWidth,
+    upAndDown: body.scrollHeight > body.clientHeight,
+  }))
+}
+
+test('the colours stand in one row on the narrowest phone, each large enough for a finger', async () => {
+  const { page, errors } = await openApp(320)
+  await press(page, 'Options')
+  const swatches = await page
+    .getByRole('group', { name: 'Colour' })
+    .locator('label')
+    .evaluateAll((labels) =>
+      labels.map((label) => {
+        const { top, width, height } = label.getBoundingClientRect()
+        return { top, isLarge: width >= 44 && height >= 44 }
+      }),
+    )
+  assert.equal(swatches.length, 6)
+  assert.deepEqual(
+    swatches.map(({ isLarge }) => isLarge),
+    [true, true, true, true, true, true],
+  )
+  assert.equal(new Set(swatches.map(({ top }) => top)).size, 1)
+  assert.equal((await slides(page, 'options')).sideways, false)
+  assert.deepEqual(await sliding(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('Options and “This score” are whole on a phone’s screen, with nothing to slide', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Options')
+  assert.deepEqual(await slides(page, 'options'), {
+    sideways: false,
+    upAndDown: false,
+  })
+  await press(page, 'Close')
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'This score')
+  assert.deepEqual(await slides(page, 'this-score'), {
+    sideways: false,
+    upAndDown: false,
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('an open score is saved and exported from its own menu, each file within the tap', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // Safari may refuse a file saved after the tap. The print window can't
+  // be driven, so the page notes that it was asked for, and when.
+  await page.evaluate(() => {
+    const saved: string[] = []
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function save() {
+      saved.push(`${window.event?.type} ${this.href}`)
+      document.body.dataset.saved = saved.join('\n')
+      click.call(this)
+    }
+    window.print = () => {
+      document.body.dataset.printed = window.event?.type
+    }
+  })
+  await press(page, 'This score')
+  for (const [item, name] of [
+    ['Save a copy', 'Ode to Joy.gakufu'],
+    ['Export MusicXML', 'Ode to Joy.musicxml'],
+    ['Export MIDI', 'Ode to Joy.mid'],
+  ] as const) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      press(page, item),
+    ])
+    assert.equal(download.suggestedFilename(), name)
+  }
+  await press(page, 'Export PDF')
+  assert.deepEqual(
+    await page.evaluate(async () => ({
+      printed: document.body.dataset.printed,
+      saved: await Promise.all(
+        (document.body.dataset.saved ?? '').split('\n').map(async (line) => {
+          const [during, address = ''] = line.split(' ')
+          const text = await (await fetch(address)).text()
+          return { during, starts: text.trimStart().slice(0, 5) }
+        }),
+      ),
+    })),
+    {
+      printed: 'click',
+      saved: [
+        { during: 'click', starts: '{"for' },
+        { during: 'click', starts: '<?xml' },
+        { during: 'click', starts: 'MThd\0' },
+      ],
+    },
+  )
+  // The menu is still open, for the next thing done with the score.
+  await page.getByRole('heading', { name: 'This score' }).waitFor()
   assert.deepEqual(errors, [])
 })
 

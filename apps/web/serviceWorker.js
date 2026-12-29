@@ -1,25 +1,40 @@
 // Keeps the built app in the browser so it opens with no network. The
-// build puts `VERSION`, `FILES`, and `LATER` above this code: a name that
-// changes whenever one of the app's files does, the list of the files
-// every visitor needs, and the list of those that only the transcriber
-// needs, which are large and so are fetched when it is first used.
+// build puts `VERSION`, `FILES`, `LATER`, and `ALONE` above this code: a
+// name that changes whenever one of the app's files does, the list of the
+// files every visitor needs, the list of those that only the transcriber
+// needs, which are large and so are fetched together when it is first
+// used, and the list of those fetched each by itself when it is first
+// used, such as a look's font.
 
 // What was fetched later is kept here, from one version to the next.
 const KEPT = 'gakufu-kept'
 const LATER_ADDRESSES = new Set(LATER.map(addressOf))
+const ALONE_ADDRESSES = new Set(ALONE.map(addressOf))
 
 function addressOf(file) {
   return new URL(file, self.location).href
 }
 
-// Brings what is kept up to this version, in a browser that has used the
-// transcriber: once fetched, it goes on working with no network.
+// A file's address without the part of its name that changes with its
+// contents, by which a kept file is known again in the next version.
+function lastingName(address) {
+  return address.replace(/-[\w-]{8}(?=\.[^./]+$)/, '')
+}
+
+// Brings what is kept up to this version, so that what was fetched once
+// goes on working with no network: the transcriber's files in a browser
+// that has used it, and each file used alone that was kept before.
 async function renewKept() {
   const kept = await caches.open(KEPT)
-  const had = await kept.keys()
-  if (had.length === 0) return
-  const have = new Set(had.map((request) => request.url))
-  await kept.addAll(LATER.filter((file) => !have.has(addressOf(file))))
+  const had = (await kept.keys()).map((request) => request.url)
+  const have = new Set(had)
+  const names = new Set(had.map(lastingName))
+  const hadLater = LATER.some((file) => names.has(lastingName(addressOf(file))))
+  const wanted = [
+    ...(hadLater ? LATER : []),
+    ...ALONE.filter((file) => names.has(lastingName(addressOf(file)))),
+  ]
+  await kept.addAll(wanted.filter((file) => !have.has(addressOf(file))))
 }
 
 self.addEventListener('install', (event) => {
@@ -42,7 +57,8 @@ self.addEventListener('install', (event) => {
 async function pruneKept() {
   const kept = await caches.open(KEPT)
   const stale = (await kept.keys()).filter(
-    (request) => !LATER_ADDRESSES.has(request.url),
+    (request) =>
+      !LATER_ADDRESSES.has(request.url) && !ALONE_ADDRESSES.has(request.url),
   )
   await Promise.all(stale.map((request) => kept.delete(request)))
 }
@@ -89,6 +105,18 @@ async function later(request) {
   return (await kept.match(request)) ?? fetch(request)
 }
 
+// A file used alone, from what is kept, or else fetched and kept. In a
+// browser that won't keep it, it is fetched each time.
+async function alone(request) {
+  const kept = await caches.open(KEPT)
+  const cached = await kept.match(request)
+  if (cached) return cached
+  const response = await fetch(request)
+  if (response.ok)
+    await kept.put(request, response.clone()).catch(() => undefined)
+  return response
+}
+
 // The app's own files come from the cache; everything else, the import
 // service included, goes to the network untouched.
 self.addEventListener('fetch', (event) => {
@@ -98,6 +126,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (LATER_ADDRESSES.has(url.href)) {
     event.respondWith(later(request))
+    return
+  }
+  if (ALONE_ADDRESSES.has(url.href)) {
+    event.respondWith(alone(request))
     return
   }
   // The page is kept as './', whatever address opened it. A link that

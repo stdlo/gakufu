@@ -246,9 +246,95 @@ test('the licences, opened from Options, name every package in the app with the 
     'with Reserved Font Name "Bravura".',
     'with Reserved Font Name "Academico".',
     'Copyright 2021 The Shippori Mincho Project Authors',
+    'Copyright 2020 The Jost Project Authors',
+    'Copyright 2022 The Bricolage Grotesque Project Authors',
   ]) {
     assert.ok(licences.includes(notice), `“${notice}” is not there`)
   }
+  await page.context().close()
+})
+
+// The files fetched each by itself that the server was asked for, without
+// the part of each name that changes with its contents.
+function askedAlone(): string[] {
+  return asked
+    .filter((file) => file.startsWith('alone/'))
+    .map((file) => file.replace(/-[\w-]{8}\./, '.'))
+    .toSorted()
+}
+
+test('what changed is the changelog, fetched when it is first opened, and opens again with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.deepEqual(askedAlone(), [])
+  await page.getByRole('button', { name: 'build dev' }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes.getByRole('listitem').first().waitFor()
+  assert.deepEqual(askedAlone(), ['alone/CHANGELOG.md'])
+
+  // Every heading and every line of the file, in its order, with the
+  // marks round a key taken off.
+  const file = await readFile(
+    fileURLToPath(new URL('../../../../CHANGELOG.md', import.meta.url)),
+    'utf8',
+  )
+  const written = file
+    .split('\n')
+    .filter((line) => /^(##|###|-) /.test(line))
+    .map((line) => line.replace(/^\S+ /, '').replaceAll('`', ''))
+  assert.deepEqual(
+    await changes.locator('h3, h4, li').allTextContents(),
+    written,
+  )
+  assert.ok(written.length > 100)
+
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'build dev' }).click()
+  await changes.getByRole('listitem').first().waitFor()
+  await page.context().close()
+})
+
+test('what changed says so with no network, when it was never opened before', async () => {
+  const page = await openControlled()
+  await page.context().setOffline(true)
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'build dev' }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes
+    .getByRole('alert')
+    .getByText('The list of changes could not be fetched.')
+    .waitFor()
+  await page.keyboard.press('Escape')
+  await page.context().setOffline(false)
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'build dev' }).click()
+  await changes.getByRole('listitem').first().waitFor()
+  await page.context().close()
+})
+
+test("a look's font is fetched when the look is first worn, not before, and is there with no network", async () => {
+  asked.length = 0
+  const page = await openControlled()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.locator('.miniature[data-look=treatise] .mini-bar').waitFor()
+  assert.deepEqual(askedAlone(), [])
+  await page.getByRole('radio', { name: 'Treatise' }).check()
+  await page.locator(':root[data-look=treatise]').waitFor()
+  const hasFont = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready
+      return document.fonts.check('1rem Jost')
+    })
+  assert.equal(await hasFont(), true)
+  assert.deepEqual(askedAlone(), ['alone/jost-latin-wght-normal.woff2'])
+
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(await hasFont(), true)
   await page.context().close()
 })
 
@@ -271,8 +357,8 @@ test('the built page and its music are light or dark as chosen, or as the system
   for (const [system, chosen, shown] of [
     ['dark', 'Light', light],
     ['light', 'Dark', dark],
-    ['light', 'System', light],
-    ['dark', 'System', dark],
+    ['light', 'As the system', light],
+    ['dark', 'As the system', dark],
   ] as const) {
     const context = await browser.newContext({ colorScheme: system })
     const page = await context.newPage()
@@ -280,7 +366,7 @@ test('the built page and its music are light or dark as chosen, or as the system
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
     await page.getByRole('button', { name: 'Options' }).click()
-    await page.getByText(chosen, { exact: true }).click()
+    await page.getByRole('radio', { name: chosen }).check()
     assert.deepEqual(
       await page.evaluate(() => {
         const style = (selector: string) => {
@@ -331,7 +417,11 @@ test('a tab is told when a newer build is published, and reloads into it', async
     await registration?.update()
   })
   await page.getByText('A newer Gakufu is ready.').waitFor()
-  await page.getByRole('button', { name: 'Reload' }).click()
+  // What changed says so too, with the same reload.
+  await page.getByRole('button', { name: 'Pressing dev' }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes.getByText('A newer Gakufu is ready.').waitFor()
+  await changes.getByRole('button', { name: 'Reload' }).click()
   await page.getByText('Pressing newer00').waitFor()
   served = dist
   await page.context().close()

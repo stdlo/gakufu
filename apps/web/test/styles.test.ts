@@ -52,6 +52,88 @@ function hasOwnColour({ property, value }: Declaration): boolean {
   )
 }
 
+// What every look gives a value: the shared stylesheets read these and
+// give them none.
+const EVERY_LOOK_SETS = [
+  '--chrome',
+  '--desk',
+  '--edge',
+  '--field-edge',
+  '--ink',
+  '--paper',
+  '--round',
+  '--round-large',
+  '--round-small',
+  '--small-case',
+  '--small-font',
+  '--small-spacing',
+  '--soft',
+  '--text-label',
+  '--warn',
+]
+
+// The name of every look, and every stylesheet shared by them all.
+async function stylesheets(): Promise<{ looks: string[]; shared: string[] }> {
+  const looks: string[] = []
+  const shared: string[] = []
+  for await (const name of glob('**/*.css', { cwd: SOURCE })) {
+    const [, look] = /^looks\/(\w+)\.css$/.exec(name) ?? []
+    if (look) looks.push(look)
+    else shared.push(name)
+  }
+  return { looks: looks.toSorted(), shared }
+}
+
+// The variables a stylesheet gives a value, anywhere in it.
+function variablesSet(css: string): string[] {
+  return declarationsIn(css)
+    .map(({ property }) => property)
+    .filter((property) => property.startsWith('--'))
+}
+
+// The variables a stylesheet reads with nothing to fall back on.
+function variablesRead(css: string): string[] {
+  return [...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name = '']) => name)
+}
+
+test('every look gives a value to each variable the shared stylesheets leave to a look', async () => {
+  const { looks } = await stylesheets()
+  assert.deepEqual(looks, ['label', 'plain', 'riso', 'treatise'])
+  for (const look of looks) {
+    const css = await readFile(`${SOURCE}looks/${look}.css`, 'utf8')
+    const [, own = ''] =
+      new RegExp(`\\n\\[data-look='${look}'\\] \\{([^}]*)\\}`).exec(css) ?? []
+    const set = variablesSet(`{${own}}`)
+    assert.deepEqual(
+      EVERY_LOOK_SETS.filter((variable) => !set.includes(variable)),
+      [],
+      `${look} does not set these`,
+    )
+  }
+})
+
+test('no stylesheet reads a variable that nothing it is shown with sets', async () => {
+  const { looks, shared } = await stylesheets()
+  let sharedCss = ''
+  for (const name of shared) sharedCss += await readFile(SOURCE + name, 'utf8')
+  const setByAll = [...variablesSet(sharedCss), ...EVERY_LOOK_SETS]
+  assert.deepEqual(
+    variablesRead(sharedCss).filter((name) => !setByAll.includes(name)),
+    [],
+  )
+  // A look reads what all share and what it sets itself, never what
+  // another look sets.
+  for (const look of looks) {
+    const css = await readFile(`${SOURCE}looks/${look}.css`, 'utf8')
+    const known = [...setByAll, ...variablesSet(css)]
+    assert.deepEqual(
+      variablesRead(css).filter((name) => !known.includes(name)),
+      [],
+      look,
+    )
+  }
+})
+
 test('every gap, padding, and margin is a step of the scale', async () => {
   // The desk and the paper take more on a wide window, and the paper ends
   // with room to scroll its last line up.

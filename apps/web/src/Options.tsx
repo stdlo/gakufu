@@ -1,64 +1,80 @@
 import type { ReactNode } from 'react'
-import { Popover } from './Popover.tsx'
+import { useEffect, useState } from 'react'
+import { Changelog } from './Changelog.tsx'
+import { loadEveryLook, LOOKS } from './looks.ts'
+import { Measure } from './Measure.tsx'
+import { Opener, Popover } from './Popover.tsx'
 import {
   CHOICES,
   chooseSetting,
+  dressedAs,
+  SCORE_SCALE,
   useSettings,
   type Settings,
 } from './settings.ts'
 
-type Setting = { key: keyof Settings; label: string; names: string[] }
+const THEME_NAMES: Record<Settings['theme'], string> = {
+  system: 'As the system',
+  light: 'Light',
+  dark: 'Dark',
+}
 
-// Each setting with its label and the name shown for each of its
-// choices, in the order `CHOICES` lists them.
-const APPEARANCE: Setting[] = [
-  { key: 'look', label: 'Style', names: ['Label', 'Plain'] },
-  { key: 'theme', label: 'Theme', names: ['System', 'Light', 'Dark'] },
-  {
-    key: 'accent',
-    label: 'Colour',
-    names: ['Vermilion', 'Blue', 'Teal', 'Violet', 'Rose', 'Amber'],
-  },
-  { key: 'paper', label: 'Paper', names: ['White', 'Cream'] },
-  {
-    key: 'scoreSize',
-    label: 'Music size',
-    names: ['Small', 'Medium', 'Large'],
-  },
-  { key: 'density', label: 'Buttons', names: ['Roomy', 'Compact'] },
-  {
-    key: 'measureNumbers',
-    label: 'Measure numbers',
-    names: ['Shown', 'Hidden'],
-  },
-  {
-    key: 'octaveMarks',
-    label: 'The 8 on a guitar or recorder clef',
-    names: ['Shown', 'Hidden'],
-  },
-  {
-    key: 'hints',
-    label: 'Key hints at the bottom',
-    names: ['Shown', 'Hidden'],
-  },
-]
+const ACCENT_NAMES: Record<Settings['accent'], string> = {
+  vermilion: 'Vermilion',
+  amber: 'Amber',
+  teal: 'Teal',
+  blue: 'Blue',
+  violet: 'Violet',
+  rose: 'Rose',
+}
 
-function Choice(props: { setting: Setting; settings: Settings }) {
-  const { key, label, names } = props.setting
-  const choices: readonly string[] = CHOICES[key]
+const PAPER_NAMES: Record<Settings['paper'], string> = {
+  white: 'White',
+  cream: 'Cream',
+  grey: 'Grey',
+}
+
+const SIZE_NAMES: Record<Settings['scoreSize'], string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+}
+
+// What is drawn or not, each a switch.
+const SHOWN = [
+  { key: 'measureNumbers', label: 'Measure numbers' },
+  { key: 'octaveMarks', label: 'The 8 on a guitar or recorder clef' },
+  { key: 'hints', label: 'Key hints at the bottom' },
+] as const
+
+type Pictured = 'look' | 'theme' | 'accent' | 'paper' | 'scoreSize'
+
+// One setting: its name, and a picture of each of its choices to pick
+// from. A choice's name comes before its picture, for a screen reader,
+// and is drawn under it, or not at all where the picture says it.
+function Pictures<Choice extends string>(props: {
+  setting: Pictured
+  label: string
+  choices: readonly Choice[]
+  chosen: Choice
+  names: Record<Choice, string>
+  picture: (choice: Choice) => ReactNode
+}) {
+  const { setting, names } = props
   return (
-    <fieldset data-setting={key}>
-      <legend>{label}</legend>
-      <div className="segmented">
-        {choices.map((choice, index) => (
-          <label key={choice}>
+    <fieldset data-setting={setting}>
+      <legend>{props.label}</legend>
+      <div className="pictures">
+        {props.choices.map((choice) => (
+          <label key={choice} title={names[choice]}>
             <input
               type="radio"
-              name={key}
-              checked={props.settings[key] === choice}
-              onChange={() => chooseSetting(key, choice)}
+              name={setting}
+              checked={props.chosen === choice}
+              onChange={() => chooseSetting(setting, choice)}
             />
-            <span>{names[index]}</span>
+            <span className="name">{names[choice]}</span>
+            {props.picture(choice)}
           </label>
         ))}
       </div>
@@ -66,45 +82,170 @@ function Choice(props: { setting: Setting; settings: Settings }) {
   )
 }
 
-// How the app looks on this device, and at the foot which build it is and
-// the licences of what is in it. It opens from an Options button.
-export function Options(props: {
-  // With a score open, what can be shown under the staff of the part the
-  // selection is in.
-  rows?: { label: string; shown: boolean; toggle: () => void }[]
-  refusal?: ReactNode
-  onOpen?: () => void
-  onClose?: () => void
-}) {
-  const settings = useSettings()
+// The app in small: its top bar with a pressed tool, the paper with two
+// staves on its desk, and the status line with the mode's block. Each look
+// draws it its own way.
+function Miniature(props: { settings: Settings }) {
   return (
-    <Popover
-      id="options"
-      title="Options"
-      refusal={props.refusal}
-      onOpen={props.onOpen}
-      onClose={props.onClose}
-    >
-      {props.rows && (
-        <fieldset>
-          <legend>This score</legend>
-          {props.rows.map(({ label, shown, toggle }) => (
-            <label key={label} className="check">
-              <input type="checkbox" checked={shown} onChange={toggle} />
+    <span className="miniature" {...dressedAs(props.settings)}>
+      <span className="mini-bar">
+        <i />
+        <i className="pressed" />
+        <i />
+      </span>
+      <span className="mini-desk">
+        <span className="mini-paper">
+          <i />
+          <i />
+        </span>
+      </span>
+      <span className="mini-foot">
+        <i />
+      </span>
+    </span>
+  )
+}
+
+// Every setting of the app, each choice a picture of what it gives, and at
+// the foot which build this is and the licences of what is in it. It is
+// made when Options is first opened, which is when the pictures of the
+// looks have every look's stylesheet fetched.
+function Choices() {
+  const settings = useSettings()
+  const [hasLooks, setHasLooks] = useState(false)
+  useEffect(() => {
+    void loadEveryLook().then(
+      () => setHasLooks(true),
+      () => undefined,
+    )
+  }, [])
+  return (
+    <>
+      <p>How Gakufu looks on this device, whatever score is open.</p>
+      <Pictures
+        setting="look"
+        choices={CHOICES.look}
+        chosen={settings.look}
+        label="Look"
+        names={{
+          label: LOOKS.label.name,
+          plain: LOOKS.plain.name,
+          treatise: LOOKS.treatise.name,
+          riso: LOOKS.riso.name,
+        }}
+        picture={(look) =>
+          hasLooks || look === settings.look ? (
+            <Miniature settings={{ ...settings, look }} />
+          ) : (
+            <span className="miniature" />
+          )
+        }
+      />
+      {LOOKS[settings.look].ground === 'either' && (
+        <Pictures
+          setting="theme"
+          choices={CHOICES.theme}
+          chosen={settings.theme}
+          label="Light or dark"
+          names={THEME_NAMES}
+          picture={(theme) =>
+            theme === 'system' ? (
+              <span className="ground both">
+                <span {...dressedAs({ ...settings, theme: 'light' })} />
+                <span {...dressedAs({ ...settings, theme: 'dark' })} />
+              </span>
+            ) : (
+              <span className="ground">
+                <span {...dressedAs({ ...settings, theme })} />
+              </span>
+            )
+          }
+        />
+      )}
+      <Pictures
+        setting="accent"
+        choices={CHOICES.accent}
+        chosen={settings.accent}
+        label="Colour"
+        names={ACCENT_NAMES}
+        picture={(accent) => (
+          <span className="swatch" {...dressedAs({ ...settings, accent })} />
+        )}
+      />
+      <div className="pair">
+        <Pictures
+          setting="paper"
+          choices={CHOICES.paper}
+          chosen={settings.paper}
+          label="Paper"
+          names={PAPER_NAMES}
+          picture={(paper) => (
+            <span className="sheet-of" {...dressedAs({ ...settings, paper })}>
+              <Measure />
+            </span>
+          )}
+        />
+        <Pictures
+          setting="scoreSize"
+          choices={CHOICES.scoreSize}
+          chosen={settings.scoreSize}
+          label="Music size"
+          names={SIZE_NAMES}
+          picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
+        />
+      </div>
+      <fieldset>
+        <legend>Shown</legend>
+        <div className="checks">
+          {SHOWN.map(({ key, label }) => (
+            <label key={key} className="check" data-setting={key}>
+              <input
+                type="checkbox"
+                checked={settings[key] === 'shown'}
+                onChange={(event) =>
+                  chooseSetting(key, event.target.checked ? 'shown' : 'hidden')
+                }
+              />
               <span>{label}</span>
             </label>
           ))}
-        </fieldset>
-      )}
-      {APPEARANCE.map((setting) => (
-        <Choice key={setting.key} setting={setting} settings={settings} />
-      ))}
+        </div>
+      </fieldset>
       <p className="detail">
-        Gakufu, build {__BUILD__}
+        Gakufu,{' '}
+        <Opener popover="changelog" title="What changed">
+          build {__BUILD__}
+        </Opener>
         <a href="licences.txt" target="_blank">
           Licences of what it is made with
         </a>
       </p>
-    </Popover>
+    </>
+  )
+}
+
+// The app's own options: how Gakufu looks and works on this device,
+// whatever score is open. A choice shows on the page behind at once. It
+// opens from an Options button.
+export function Options(props: {
+  standsUnder?: string
+  refusal?: ReactNode
+  onOpen?: () => void
+  onClose?: () => void
+}) {
+  return (
+    <>
+      <Popover
+        id="options"
+        title="Options"
+        standsUnder={props.standsUnder}
+        refusal={props.refusal}
+        onOpen={props.onOpen}
+        onClose={props.onClose}
+      >
+        <Choices />
+      </Popover>
+      <Changelog />
+    </>
   )
 }

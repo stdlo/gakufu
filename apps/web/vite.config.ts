@@ -8,14 +8,27 @@ const WORKER = 'sw.js'
 // Where the build puts what only the transcriber needs: its worker, the
 // model, and the model's runtime, which are fetched when it is first used.
 const LATER = 'later/'
+// Where the build puts what is fetched by itself when it is first used: a
+// look's font, and the list of what changed.
+const ALONE = 'alone/'
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
+
+// Whether a file the build is putting out is one of those: a font in a
+// look's folder, or the changelog.
+function isUsedAlone(sources: string[]): boolean {
+  return sources.some(
+    (source) =>
+      source.includes('src/looks/fonts/') || source.endsWith('CHANGELOG.md'),
+  )
+}
 
 // Writes the service worker into the finished build, with the list of
 // the build's files to keep for offline use and a name made from their
 // contents, so an installed app fetches them again whenever any of them
 // has changed: the page and the icon as much as the scripts. The files
-// fetched later are listed apart, to be kept once they have been used.
+// fetched later are listed apart, to be kept once they have been used:
+// those the transcriber needs together, and those used alone.
 function serviceWorker(): Plugin {
   let outDir = ''
   return {
@@ -34,10 +47,13 @@ function serviceWorker(): Plugin {
       for (const file of built) {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
+      const isLater = (file: string) =>
+        file.startsWith(LATER) || file.startsWith(ALONE)
       const files = built
-        .filter((file) => !file.startsWith(LATER) && file !== LICENCES)
+        .filter((file) => !isLater(file) && file !== LICENCES)
         .map((file) => (file === 'index.html' ? './' : file))
       const later = built.filter((file) => file.startsWith(LATER))
+      const alone = built.filter((file) => file.startsWith(ALONE))
       const worker = readFileSync(
         new URL('./serviceWorker.js', import.meta.url),
         'utf8',
@@ -46,7 +62,8 @@ function serviceWorker(): Plugin {
         join(outDir, WORKER),
         `const VERSION = ${JSON.stringify(`gakufu-${hash.digest('hex').slice(0, 12)}`)}\n` +
           `const FILES = ${JSON.stringify(files)}\n` +
-          `const LATER = ${JSON.stringify(later)}\n${worker}`,
+          `const LATER = ${JSON.stringify(later)}\n` +
+          `const ALONE = ${JSON.stringify(alone)}\n${worker}`,
       )
     },
   }
@@ -64,6 +81,14 @@ export default defineConfig({
     __BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
   },
   plugins: [react(), serviceWorker()],
+  build: {
+    rolldownOptions: {
+      output: {
+        assetFileNames: ({ originalFileNames }) =>
+          `${isUsedAlone(originalFileNames) ? ALONE : 'assets/'}[name]-[hash][extname]`,
+      },
+    },
+  },
   worker: {
     rolldownOptions: {
       output: {

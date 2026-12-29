@@ -1,0 +1,458 @@
+/* The riso look, after a print from a risograph: two inks on warm paper,
+   each laid down as flat shapes that never quite meet, and a third
+   colour wherever they cross. The colour chosen in Options picks the pair
+   of inks. Nothing has an outline but a field; what is pressed or chosen
+   is flooded with the first ink, and the second shows at an edge, out of
+   register. The paper owns the ground, so the look has no dark page. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('./fonts/bricolage-grotesque-latin-wght-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-A3, U+A5-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
+    U+300-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
+    U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+
+[data-look='riso'] {
+  --paper: #fcf8ee;
+  --desk: #f1ead9;
+  /* The dark where both inks are laid down, which the pair chosen gives. */
+  --ink: #123038;
+  --chrome: var(--paper);
+  --edge: color-mix(in srgb, var(--ink) 30%, var(--paper));
+  --field-edge: var(--ink);
+  --soft: color-mix(in srgb, var(--ink) 76%, var(--paper));
+  --warn: #9c2a00;
+  --round-small: 4px;
+  --round: 12px;
+  --round-large: 18px;
+  --small-font: 'Bricolage Grotesque', system-ui, sans-serif;
+  --text-label: 0.8rem;
+  --small-case: none;
+  --small-spacing: 0.01em;
+  /* A flood of the first ink behind ink-coloured words. */
+  --accent-soft: var(--riso-first);
+  /* How far the second ink is out of register. */
+  --riso-slip: 3px;
+  /* A screen of dots, which is how one ink is printed lighter. */
+  --riso-screen: radial-gradient(
+    circle at 50% 50%,
+    var(--riso-second) 0 1.2px,
+    transparent 1.5px
+  );
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 500;
+}
+
+[data-look='riso'][data-paper='cream'] {
+  --paper: #f8eed3;
+  --desk: #ecdfbd;
+}
+
+[data-look='riso'][data-paper='grey'] {
+  --paper: #eceae2;
+  --desk: #dddad0;
+}
+
+/* The pairs of inks: the first as it floods a shape, the colour itself
+   dark enough to be read as words, the second ink, and the dark where
+   both are laid down, which is what words are printed in. Words on the
+   colour are the paper showing through. */
+[data-look='riso'][data-accent] {
+  --on-accent: var(--paper);
+}
+
+[data-look='riso'][data-accent='rose'] {
+  --accent: #b80f66;
+  --riso-first: #ff6fbe;
+  --riso-second: #4f8ae8;
+  --ink: #1d1a5c;
+}
+
+[data-look='riso'][data-accent='vermilion'] {
+  --accent: #b42b17;
+  --riso-first: #ff7a5c;
+  --riso-second: #2fb3aa;
+  --ink: #123038;
+}
+
+[data-look='riso'][data-accent='amber'] {
+  --accent: #8a5200;
+  --riso-first: #ffc21f;
+  --riso-second: #ff6fbe;
+  --ink: #33251f;
+}
+
+[data-look='riso'][data-accent='teal'] {
+  --accent: #076e65;
+  --riso-first: #3fcbbb;
+  --riso-second: #ff8a4f;
+  --ink: #2b2413;
+}
+
+[data-look='riso'][data-accent='blue'] {
+  --accent: #1a5fd0;
+  --riso-first: #6ea5ff;
+  --riso-second: #ffd21f;
+  --ink: #14234d;
+}
+
+[data-look='riso'][data-accent='violet'] {
+  --accent: #6540cc;
+  --riso-first: #b497ff;
+  --riso-second: #ff8a4f;
+  --ink: #2c1a4d;
+}
+
+@media screen {
+  /* The second ink, screened, fades in from a corner of the ground. */
+  [data-look='riso'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--riso-screen) 0 0 / 7px 7px;
+    mask-image: radial-gradient(circle at 100% 0, var(--ink), transparent 55%);
+  }
+
+  /* A button is a slab of bare paper with the second ink at its edge. A
+     press prints it in register. */
+  [data-look='riso'] :is(button, .button) {
+    border: none;
+    border-radius: 999px;
+    box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
+    font-weight: 600;
+  }
+
+  [data-look='riso'] button:active:not(:disabled) {
+    box-shadow: none;
+    translate: var(--riso-slip) var(--riso-slip);
+  }
+
+  [data-look='riso'] :is(input, select, textarea) {
+    border: 2px solid var(--ink);
+  }
+
+  [data-look='riso'] input[type='range'] {
+    border: none;
+  }
+
+  /* The primary button, and what is pressed or chosen, is flooded with the
+     first ink, with its words in the dark of both. */
+  [data-look='riso']
+    :is(
+      button.primary,
+      button:is([aria-pressed='true'], [aria-expanded='true'])
+    ) {
+    background: var(--riso-first);
+    color: var(--ink);
+  }
+
+  [data-look='riso'] button:is([aria-pressed='true'], [aria-expanded='true']) {
+    box-shadow: none;
+  }
+
+  /* The library's buttons stand closer, to keep to one row, and one that
+     has opened something is flooded like any other. */
+  [data-look='riso'] .library > header > button {
+    padding: 0 var(--space-8);
+  }
+
+  [data-look='riso'] .library > header button[aria-expanded='true'] {
+    background: var(--riso-first);
+  }
+
+  /* A button that is a drawing, as of a chord's shape, keeps the corners
+     of a card and lies flat. */
+  [data-look='riso'] .side button:has(svg:not(.icon)) {
+    border-radius: var(--round);
+    box-shadow: none;
+  }
+
+  /* A tool of the bars, and the quiet button of a row, lie flat. */
+  [data-look='riso'] :is(.tool, .menu > button, .wordmark, .sticker button),
+  [data-look='riso'] .menu [role='menuitem'] {
+    box-shadow: none;
+    translate: none;
+  }
+
+  [data-look='riso'] .menu [role='menuitem'] {
+    border-radius: var(--round);
+  }
+
+  /* What is done with the open score is a row of buttons like any other. */
+  [data-look='riso'] .actions .tool {
+    box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
+  }
+
+  [data-look='riso'] .segmented {
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+  }
+
+  [data-look='riso'] .segmented > * + *,
+  [data-look='riso'] .segmented > button + button {
+    border-left: 2px solid var(--ink);
+  }
+
+  [data-look='riso'] .segmented > button {
+    border-radius: 0;
+    box-shadow: none;
+    translate: none;
+  }
+
+  /* The bars are bare paper, ruled off with both inks. */
+  [data-look='riso'] .bar,
+  [data-look='riso'] .report {
+    border-bottom: 3px solid var(--riso-second);
+    box-shadow: 0 3px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] :is(.status, .typed-line, .bar.touch) {
+    border-top: 3px solid var(--riso-second);
+    border-bottom: none;
+    box-shadow: 0 -3px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .bar.edit .group + .group {
+    border-left-width: 2px;
+    border-left-color: var(--riso-second);
+  }
+
+  [data-look='riso'] .bar.touch .tool {
+    border: 2px solid var(--ink);
+    border-radius: 0;
+  }
+
+  [data-look='riso'] .bar.touch .tool + .tool {
+    border-left: none;
+  }
+
+  [data-look='riso'] .status {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  /* The mode's word is on a label stuck on a little askew. */
+  [data-look='riso'] .status .mode {
+    margin: var(--space-4) 0 var(--space-4) var(--space-8);
+    border-radius: 999px;
+    box-shadow: var(--riso-slip) var(--riso-slip) 0 var(--riso-second);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    rotate: -2deg;
+  }
+
+  /* The name is printed in both inks, the first one out of register. */
+  [data-look='riso'] .wordmark {
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-weight: 800;
+    font-size: 2.4rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-shadow: 3px 2px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .wordmark svg {
+    height: 2.2rem;
+    filter: drop-shadow(3px 2px 0 var(--riso-first));
+  }
+
+  @media (hover: hover) {
+    [data-look='riso'] .library .wordmark:hover {
+      color: var(--ink);
+      text-shadow: 3px 2px 0 var(--riso-second);
+    }
+  }
+
+  /* Each score is a card, with one ink or the other showing behind it. */
+  [data-look='riso'] .library .rows {
+    gap: var(--space-16);
+  }
+
+  [data-look='riso'] .library .rows > li {
+    border: none;
+    box-shadow: 5px 5px 0 var(--riso-second);
+  }
+
+  [data-look='riso'] .library .rows > li:nth-child(even) {
+    box-shadow: 5px 5px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .library .rows > li .title {
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+
+  [data-look='riso'] .library .empty {
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+
+  /* Beside the scores, where a wide window leaves room, a disc of each ink
+     rises from the foot, and the round label is printed twice at the top:
+     where the inks cross, the third colour. */
+  @media (min-width: 1180px) {
+    [data-look='riso'] .library::before,
+    [data-look='riso'] .library::after {
+      content: '';
+      position: fixed;
+      z-index: -1;
+      left: calc(50% + 440px);
+      bottom: -22vmin;
+      width: 52vmin;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--riso-first);
+      mix-blend-mode: multiply;
+    }
+
+    [data-look='riso'] .library::after {
+      background: var(--riso-second);
+      translate: 38% -30%;
+    }
+
+    [data-look='riso'] .sticker {
+      position: absolute;
+      top: 4px;
+      right: -196px;
+      display: grid;
+      place-content: start center;
+      justify-items: center;
+      gap: var(--space-2);
+      width: 164px;
+      padding-top: var(--space-24);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--riso-first);
+      font: 800 0.62rem/1.4 var(--small-font);
+      text-align: center;
+      text-transform: uppercase;
+      white-space: nowrap;
+      rotate: -9deg;
+    }
+
+    [data-look='riso'] .sticker::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: 50%;
+      background: var(--riso-second);
+      mix-blend-mode: multiply;
+      translate: 12% 64%;
+    }
+
+    [data-look='riso'] .sticker svg {
+      width: 44px;
+      fill: currentColor;
+    }
+  }
+
+  /* The paper lies on a flood of the first ink that it does not quite
+     cover. */
+  [data-look='riso'] .page {
+    box-shadow: 9px 9px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .heading :is(h2, p) {
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-style: normal;
+  }
+
+  [data-look='riso'] .heading h2 {
+    font-weight: 800;
+    font-size: 2.3rem;
+    letter-spacing: -0.03em;
+  }
+
+  [data-look='riso'] .heading p {
+    font-weight: 600;
+  }
+
+  /* What opens over the page is a card on a flood of the second ink, with
+     a band of the first, screened, behind its heading. */
+  [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
+    border: 2px solid var(--ink);
+    box-shadow: 8px 8px 0 var(--riso-second);
+  }
+
+  [data-look='riso'] .popover-heading {
+    border-bottom: 2px solid var(--ink);
+    background: var(--riso-screen) 0 0 / 6px 6px;
+  }
+
+  [data-look='riso'] .popover-heading h2 {
+    padding: 0 var(--space-8);
+    border-radius: 999px;
+    background: var(--paper);
+    font-weight: 800;
+    font-size: 1.2rem;
+  }
+
+  [data-look='riso'] .popover-body {
+    padding-top: var(--space-12);
+  }
+
+  [data-look='riso'] .popover-body legend,
+  [data-look='riso'] .field > span {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  [data-look='riso'] .palette li[aria-selected='true'] {
+    border-radius: 999px;
+  }
+
+  /* Its picture in Options, and a colour as its pair of inks. */
+  .miniature[data-look='riso'] .mini-bar {
+    border-bottom: 2px solid var(--riso-second);
+  }
+
+  .miniature[data-look='riso'] .mini-bar .pressed {
+    height: 5px;
+    border: none;
+    border-radius: 999px;
+  }
+
+  .miniature[data-look='riso'] .mini-paper {
+    box-shadow: 3px 3px 0 var(--riso-first);
+  }
+
+  .miniature[data-look='riso'] .mini-foot {
+    border-top: 2px solid var(--riso-second);
+  }
+
+  .miniature[data-look='riso'] .mini-foot i {
+    border-radius: 999px;
+  }
+
+  .swatch[data-look='riso'] {
+    background: linear-gradient(
+      135deg,
+      var(--riso-first) 50%,
+      var(--riso-second) 50%
+    );
+  }
+}
+
+/* What opens over the page drops into register. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-look='riso'] .popover:popover-open {
+    animation: riso-register 110ms ease-out;
+  }
+}
+
+@keyframes riso-register {
+  from {
+    box-shadow: 16px 16px 0 var(--riso-second);
+    translate: -5px -5px;
+  }
+}

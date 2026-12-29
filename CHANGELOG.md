@@ -6,6 +6,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- `A` in Measures mode holds a measure's chord for one measure more, and `Shift+A` for one less.
+- `{` and `}` select a measure back and on, `Shift+Home` and `Shift+End` to the first and the last measure, and `Ctrl+A` every measure on every staff of the part.
+- `Shift+M` makes one voice of a staff's two in the selected measures, which also takes the voices of nothing but rests off a score already in the library, and names the measures that need both with the reason of each.
+- `Shift+R` holds every selected note through the rests after it, `Shift+X` cuts every selected note in half with a rest after it, and a length key gives its length to every selected note, each in one step for Undo. In Measures `3` to `7` give a length to every note of the measures.
+- Delete pressed on a rest takes it out: one of the first voice goes into the note before it, which is held through it, and one of a second voice is no longer printed. A second voice with no note left is gone. The status line says what each press did, and a key held down, or pressed once too often, takes no note after the rest.
 - The composer is set with `:` and `composer`, or with “Name the composer” in the command list.
 - With the cursor in a measure that does not add up, the status line says how much of it is filled, and the line that follows the sound is no longer in the colour of a problem.
 - Repeat signs and endings are put on measures with `R`, `1`, and `2` in Measures only, which keep to what print has; the four older commands for a lone sign or ending are gone, and `R` takes a third ending off too.
@@ -30,14 +35,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Transposing the whole score with its key signatures, or the selected notes.
 - Lyrics typed under the notes, in verses.
 - Writing a score from the keyboard: notes, rests, chords, and tuplets typed over what is there, lengths, pitches, ties, slurs, articulations, dynamics, chord symbols, measures, keys, times, clefs, repeats, and endings, with undo for every change.
-- Delete pressed on a rest takes it out: one of the first voice goes into the note before it, which is held through it, and one of a second voice is no longer printed. A second voice with no note left is gone. The status line says what each press did, and a key held down, or pressed once too often, takes no note after the rest.
-- `Shift+R` holds every selected note through the rests after it, `Shift+X` cuts every selected note in half with a rest after it, and a length key gives its length to every selected note, each in one step for Undo. In Measures `3` to `7` give a length to every note of the measures.
-- `Shift+M` makes one voice of a staff's two in the selected measures, which also takes the voices of nothing but rests off a score already in the library, and names the measures that need both with the reason of each.
-- `{` and `}` select a measure back and on, `Shift+Home` and `Shift+End` to the first and the last measure, and `Ctrl+A` every measure on every staff of the part.
-- `A` in Measures mode holds a measure's chord for one measure more, and `Shift+A` for one less.
 
 ### Marks and fingers
 
+- A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - The `:` line takes a dynamic, as `mf`.
 - Jumps: segno, coda, To Coda, Fine, D.C., and D.S. with al Fine or al Coda are set on a measure, typed as `dc al fine`, files keep them, and playing follows them.
 - Tempo words: "Allegro", "rit.", "a tempo", and the like stand over a measure, typed as `tempo Allegro` or `rit`, files keep them, and they set and change the speed when played. Those that give no speed, such as "Moderately", are kept and drawn.
@@ -51,7 +52,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Fingers mode on `#`: a digit puts a finger on the note and goes on to the next, a chord takes one for each note from the lowest, `~` or `X` puts a piano's number on the other side of the staff, and on a guitar `0` to `4` fret and `P`, `I`, `M`, and `A` pluck. Every finger is tinted while the mode is on, and on a touch screen the fingers are keys under the score.
 - Fermatas over a note or rest, or under a lower voice's: set with "Fermata: on or off", kept from an opened MusicXML or MuseScore file, written to MusicXML, and held when the score plays and in an exported MIDI file, where the time under one passes at half speed for every voice and staff alike.
 - Finger numbers on a piano's notes, and a guitar's fretting numbers and plucking letters p, i, m, and a: typed with "Finger for this note", kept from an opened MusicXML or MuseScore file, written to MusicXML, and drawn clear of the notes, the slurs, and the rows under the staff.
-- A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 
 ### How the page is drawn
 
@@ -99,6 +99,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
+- Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.
+- In a chord sheet each chord written is one measure, and the last of three on a line is held for a second. The import says how many that adds, and tints them until each is changed or passed.
+- A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
+- A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests. A rest a file hides is not printed there either.
 - MusicXML files say which way the stems of two voices point, so other programs know the upper one.
 - An imported score, such as one read from a PDF, has one voice where the page shows one: a voice of nothing but rests is taken off, voices that take turns are joined, and of two the upper is the first. The import report names the measures.
 - The original pages go to the selected measure at once, with no sliding.
@@ -119,14 +124,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Exporting a score as a MIDI file, with its repeats written out as they are played.
 - Opening MuseScore's own files (`.mscz` and `.mscx`), saved by MuseScore 3 or 4, with the same report.
 - Importing MusicXML (`.musicxml` and `.mxl`) with a report of what was dropped or changed, and exporting it.
-- A second voice can come in during a measure and end before the barline with no rests printed there, and MusicXML keeps that on import and export: the time such a voice leaves empty in an imported file is no longer filled with printed rests. A rest a file hides is not printed there either.
-- A long note from a MIDI file, or one cut at a barline, is tied where a reader needs to see the beat: at the middle of a measure in 4/4, and at each dotted beat in 6/8.
-- In a chord sheet each chord written is one measure, and the last of three on a line is held for a second. The import says how many that adds, and tints them until each is changed or passed.
-- Up to three words before the first chord of a chord sheet's line are sung in the measure before, where they had one to themselves, and a chord that stands well before a word is played before it.
-- Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
 
 ### Fingerings, the panel, and the instruments
 
+- The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
@@ -138,10 +139,14 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Guitar tablature under the staff of any score, not only a guitar's: for a piano, its right hand's line.
 - On a guitar score, the neck beside the score with each note's string and fret, and tablature under the staff that can be hidden.
 - A chord panel: how to play a chord or a note on guitar, piano, and recorder, with chord look-up and transposing.
-- The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 
 ### The library and the app
 
+- Two more looks in Options. Treatise, after a graphic score of the 1960s: black on one white page, a heavy line under the top, two empty staves at the foot, and the colour kept for the cursor, the mode, and a notice. Riso, after a two-colour print: the colour picks a pair of inks, and the page is always light. Each fetches its font when it is first chosen.
+- Options is the app's alone, and shows each choice as a picture of what it gives: the four looks, light or dark, the colours in one row, three papers with a new dimmer grey, and the music at each size. The choice between roomy and compact buttons is gone from it; a device that chose compact buttons keeps them.
+- “This score”, in the top bar of an open score, saves a copy, exports MusicXML, MIDI, or a PDF, changes the instrument, and has the switches for what is shown under the staves, which were in Options. A score's menu in the library offers the same things, and Delete.
+- A press on the build, in Options or on the round label, opens what changed, by the kind of thing and the newest first, with the reload when a newer build is ready. The list is fetched when it is first opened, and then opens with no network.
+- Blue, teal, rose, and amber are a little darker on a light page, where a notice in them was too faint to read on some papers.
 - When showing the page fails, it says so with a button to reload, and the score is saved as it was left, where the page went blank.
 - Options links to the licences of what the app is made with.
 - Keys have one name each everywhere: `Esc`, `←`, `→`, `↑`, `↓`, `⌫`, and on a Mac `⌘` for `Ctrl`. In the key hints they stand out from what they do.

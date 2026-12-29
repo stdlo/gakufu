@@ -44,10 +44,19 @@ export function Opener(props: {
   )
 }
 
+// The button a popover stands under: its own opener that is in sight, or
+// else that of the popover it is opened from, which closes as this one
+// opens.
 function openerOf(box: HTMLElement): HTMLElement | null {
-  return document.querySelector<HTMLElement>(
-    `[popovertarget="${box.id}"]:not([popovertargetaction])`,
-  )
+  const own = [
+    ...document.querySelectorAll<HTMLElement>(
+      `[popovertarget="${box.id}"]:not([popovertargetaction])`,
+    ),
+  ]
+  const inSight = own.find((opener) => opener.checkVisibility())
+  if (inSight) return inSight
+  const from = document.getElementById(box.dataset.under ?? '')
+  return from ? openerOf(from) : (own[0] ?? null)
 }
 
 // Puts a popover under its opener: from the opener's left edge, or up to
@@ -105,6 +114,10 @@ export function Popover(props: {
   staysOpen?: boolean
   // Work goes on in it, which opening another does not end.
   isHeld?: boolean
+  // The popover it is also opened from, which closes as this one opens.
+  // Where none of its own openers is in sight, it stands where that one
+  // stood.
+  standsUnder?: string
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
   onOpen?: () => void
@@ -142,8 +155,13 @@ export function Popover(props: {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement) || !box.contains(focused)) return
     focused.blur()
-    const opener = openerOf(box)
-    if (focusBefore.current === opener) opener?.focus()
+    // Back to the button the keyboard opened it from: the one it stands
+    // under, or another of its own.
+    const before = focusBefore.current
+    const opens =
+      before === openerOf(box) ||
+      before?.getAttribute('popovertarget') === box.id
+    if (opens && before instanceof HTMLElement) before.focus()
   }
 
   return (
@@ -154,6 +172,7 @@ export function Popover(props: {
       role="dialog"
       aria-label={props.title}
       data-held={isHeld || undefined}
+      data-under={props.standsUnder}
       onKeyDown={staysOpen ? undefined : keepTabInside}
       onBeforeToggle={onBeforeToggle}
       onToggle={(event) => {

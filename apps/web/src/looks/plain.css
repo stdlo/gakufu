@@ -1,0 +1,49 @@
+/* The plain look: the system's own letters, quiet greys, and round
+   corners. */
+[data-look='plain'] {
+  --paper: #ffffff;
+  --desk: #ecece8;
+  --ink: #1b1b1a;
+  --chrome: #fafaf8;
+  --edge: #dcdcd6;
+  --field-edge: #83837c;
+  --soft: #6b6b66;
+  --warn: #c4321c;
+  --round-small: 6px;
+  --round: 8px;
+  --round-large: 12px;
+  --small-font: inherit;
+  --text-label: var(--text-small);
+  --small-case: none;
+  --small-spacing: normal;
+}
+
+[data-look='plain'][data-paper='cream'] {
+  --paper: #fbf5e6;
+}
+
+[data-look='plain'][data-paper='grey'] {
+  --paper: #eeeeeb;
+}
+
+@media screen {
+  [data-look='plain'][data-dark] {
+    --paper: #1c1d20;
+    --desk: #101113;
+    --ink: #e9e9e6;
+    --chrome: #202226;
+    --edge: #35373c;
+    --field-edge: #74777e;
+    --soft: #9c9c98;
+    --warn: #ff8a75;
+  }
+
+  /* The plain look has no cream of its own on a dark page. */
+  [data-look='plain'][data-dark][data-paper='cream'] {
+    --paper: #1c1d20;
+  }
+
+  [data-look='plain'][data-dark][data-paper='grey'] {
+    --paper: #232427;
+  }
+}

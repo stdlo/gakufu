@@ -126,11 +126,6 @@
     width: max-content;
     max-width: 94vw;
   }
-
-  /* It changes nothing here. */
-  [data-setting='density'] {
-    display: none;
-  }
 }
 
 /* Under the score, the neck at a finger's size takes half of the room for
@@ -164,7 +159,7 @@
   screen and (pointer: coarse) and (max-height: 500px) {
   kbd,
   .status .hints,
-  [data-setting='hints'] {
+  .check[data-setting='hints'] {
     display: none;
   }
 }
@@ -202,6 +197,12 @@
   }
 
   .bar.top > .speed {
+    display: none;
+  }
+
+  /* The bar has no room for the app's options, which open from the foot
+     of "This score". */
+  .bar.top > .app-options {
     display: none;
   }
 

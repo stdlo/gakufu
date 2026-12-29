@@ -44,6 +44,25 @@
   }
 }
 
+/* What names this copy of the app, as a record's round label does. Each
+   look that has one draws it its own way. */
+.sticker {
+  display: none;
+}
+
+/* The build on it opens what changed, and is set like the print around
+   it. */
+.sticker button {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: underline;
+  background: none;
+  border: none;
+}
+
 .library input[type='search'] {
   flex: 1;
   min-width: 12ch;
