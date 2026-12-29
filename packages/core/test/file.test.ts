@@ -443,3 +443,122 @@ test('a rest that is not printed is kept by a file, and refused where no voice h
     )
   }
 })
+
+// The sample as a file, with these fields put into its first event, its first
+// measure, and the score itself.
+function fileWith(change: {
+  event?: object
+  meta?: object
+  score?: object
+}): string {
+  const score = structuredClone(odeToJoy())
+  const [meta] = score.measures
+  const event = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]
+  assert.ok(meta && event)
+  Object.assign(event, change.event)
+  Object.assign(meta, change.meta)
+  return JSON.stringify({
+    format: 'gakufu',
+    score: { ...score, ...change.score },
+  })
+}
+
+test('a text or a list longer than any real score has is refused', () => {
+  const lyric = (length: number) => ({ verse: 1, text: 'a'.repeat(length) })
+  for (const [longest, tooLong] of [
+    [
+      { score: { title: 'a'.repeat(1000) } },
+      { score: { title: 'a'.repeat(1001) } },
+    ],
+    [
+      { score: { composer: 'a'.repeat(1000) } },
+      { score: { composer: 'a'.repeat(1001) } },
+    ],
+    [
+      { event: { lyrics: [lyric(1000)] } },
+      { event: { lyrics: [lyric(1001)] } },
+    ],
+    [
+      { event: { chordSymbol: 'a'.repeat(200) } },
+      { event: { chordSymbol: 'a'.repeat(201) } },
+    ],
+    [
+      { event: { lyrics: Array.from({ length: 20 }, () => lyric(1)) } },
+      { event: { lyrics: Array.from({ length: 21 }, () => lyric(1)) } },
+    ],
+    [
+      { event: { articulations: Array.from({ length: 4 }, () => 'accent') } },
+      { event: { articulations: Array.from({ length: 5 }, () => 'accent') } },
+    ],
+    [
+      { meta: { ending: Array.from({ length: 99 }, () => 1) } },
+      { meta: { ending: Array.from({ length: 100 }, () => 1) } },
+    ],
+  ]) {
+    assert.doesNotThrow(() => scoreFromFile(fileWith(longest ?? {}), 'id'))
+    assert.throws(() => scoreFromFile(fileWith(tooLong ?? {}), 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
+})
+
+test('a score of more than 200,000 notes and rests is refused, though each of its parts is not too long', () => {
+  const tune = newScore({
+    id: 'long',
+    title: 'Long',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 10_000,
+  })
+  const [part] = tune.parts
+  assert.ok(part)
+  const parts = (count: number) =>
+    scoreToFile({ ...tune, parts: Array.from({ length: count }, () => part) })
+  assert.equal(scoreFromFile(parts(20), 'id').parts.length, 20)
+  assert.throws(() => scoreFromFile(parts(21), 'id'), {
+    message: 'This Gakufu file is damaged.',
+  })
+})
+
+test('a file with fields that Gakufu does not have opens without them, wherever they are', () => {
+  const junk = { junk: { of: ['a', 'later', 'Gakufu'] } }
+  const score = structuredClone(odeToJoy())
+  const spoil = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(spoil)
+    if (typeof value !== 'object' || value === null) return value
+    const fields = Object.entries(value).map(([name, held]) => [
+      name,
+      spoil(held),
+    ])
+    return { ...Object.fromEntries(fields), ...junk }
+  }
+  const spoilt = JSON.stringify({ format: 'gakufu', score: spoil(score) })
+  assert.deepEqual(scoreFromFile(spoilt, score.id), score)
+  // JSON can name this one, and an edit would take it for the event's own.
+  const event = '{"duration":'
+  const text = scoreToFile(score).replace(
+    event,
+    `{"__proto__":{"lyrics":"none"},"duration":`,
+  )
+  assert.notEqual(text, scoreToFile(score))
+  const first = scoreFromFile(text, score.id).parts[0]?.staves[0]?.measures[0]
+  assert.equal(
+    Object.hasOwn(first?.voices[0]?.events[0] ?? {}, '__proto__'),
+    false,
+  )
+})
+
+test('a title and a composer are opened on one line and in their own order', () => {
+  const opened = scoreFromFile(
+    fileWith({
+      score: {
+        title: 'Ode\r\nto\u0000Joy',
+        composer: '\u202eLudwig\u2066 van',
+      },
+    }),
+    'id',
+  )
+  assert.equal(opened.title, 'Ode to Joy')
+  assert.equal(opened.composer, 'Ludwig van')
+})

@@ -22,6 +22,7 @@ import {
   type Score,
   type StaffMeasure,
 } from './model.ts'
+import { dropUnknownFields } from './knownFields.ts'
 import { STEPS } from './pitch.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
@@ -33,7 +34,7 @@ export class ScoreFileError extends Error {}
 // Thrown when a file is whole but this Gakufu is too old for it.
 export class NewerFileError extends ScoreFileError {}
 
-// The largest score opened, in bytes. A long score is well under a megabyte.
+// The largest file opened, in bytes. A long score's is well under a megabyte.
 export const LARGEST_SCORE_FILE = 20 * 1024 * 1024
 
 const FORMAT = 'gakufu'
@@ -84,6 +85,8 @@ const MOST = {
   voices: 2,
   events: 256,
   notes: 12,
+  // Of the whole score. A piano piece of 333 measures has 4,069.
+  eventsInScore: 200_000,
   strings: 12,
   fret: 36,
   capo: 24,
@@ -91,6 +94,14 @@ const MOST = {
   ending: 99,
   beats: 64,
   tupletNotes: 64,
+}
+
+// The longest texts, in characters. A lyric can be a whole line of a chord
+// sheet. Tempo words have a limit of their own.
+const LONGEST = { title: 1000, composer: 1000, lyric: 1000, chordSymbol: 200 }
+
+function isText(value: unknown, longest: number): value is string {
+  return typeof value === 'string' && value.length <= longest
 }
 
 const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
@@ -158,16 +169,19 @@ function isEvent(value: unknown, instrument: Instrument): value is Event {
       (value.hidden === true && Object.keys(value).length === 3)) &&
     (articulations === undefined ||
       (Array.isArray(articulations) &&
+        articulations.length <= ARTICULATIONS.length &&
         articulations.every((mark) => isOneOf(mark, ARTICULATIONS)))) &&
     (value.dynamic === undefined || isOneOf(value.dynamic, DYNAMICS)) &&
-    isOptional(value.chordSymbol, 'string') &&
+    (value.chordSymbol === undefined ||
+      isText(value.chordSymbol, LONGEST.chordSymbol)) &&
     (lyrics === undefined ||
       (Array.isArray(lyrics) &&
+        lyrics.length <= MOST.verse &&
         lyrics.every(
           (lyric) =>
             isObject(lyric) &&
             isWithin(lyric.verse, 1, MOST.verse) &&
-            typeof lyric.text === 'string' &&
+            isText(lyric.text, LONGEST.lyric) &&
             isOptional(lyric.hyphenAfter, 'boolean'),
         ))) &&
     isOptional(value.slurStart, 'boolean') &&
@@ -264,6 +278,7 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
     isOptional(value.repeatEnd, 'boolean') &&
     (ending === undefined ||
       (Array.isArray(ending) &&
+        ending.length <= MOST.ending &&
         ending.every((pass) => isWithin(pass, 1, MOST.ending)))) &&
     (value.recognized === undefined ||
       isWithin(value.recognized, 0, MOST.measures)) &&
@@ -282,19 +297,43 @@ function isScore(value: unknown): value is Score {
   const { measures, parts } = value
   return (
     typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    isOptional(value.composer, 'string') &&
+    isText(value.title, LONGEST.title) &&
+    (value.composer === undefined ||
+      isText(value.composer, LONGEST.composer)) &&
     Array.isArray(measures) &&
     isWithin(measures.length, 1, MOST.measures) &&
     measures.every(isMeasureMeta) &&
     Array.isArray(parts) &&
     isWithin(parts.length, 1, MOST.parts) &&
-    parts.every((part) => isPart(part, measures.length))
+    parts.every((part) => isPart(part, measures.length)) &&
+    eventCount(parts) <= MOST.eventsInScore
   )
 }
 
-// The score in a Gakufu file, under a new id so that opening a copy never
-// replaces the score it was copied from.
+function eventCount(parts: Part[]): number {
+  let count = 0
+  for (const { staves } of parts) {
+    for (const { measures } of staves) {
+      for (const { voices } of measures) {
+        for (const { events } of voices) count += events.length
+      }
+    }
+  }
+  return count
+}
+
+// A title or a name on one line and in its own order: with no control
+// characters, and none of those that turn the direction of the text round
+// them, by which it could be shown as another than it is.
+function plain(text: string): string {
+  return text
+    .replaceAll(/\p{Cc}+/gu, ' ')
+    .replaceAll(/[\u202a-\u202e\u2066-\u2069]/g, '')
+}
+
+// The score in a Gakufu file, with only what the model has of it. It is under
+// a new id, so that opening a copy never replaces the score it was copied
+// from.
 export function scoreFromFile(text: string, id: string): Score {
   let file: unknown
   try {
@@ -315,5 +354,12 @@ export function scoreFromFile(text: string, id: string): Score {
   if (version !== SCHEMA_VERSION || !isScore(score)) {
     throw new ScoreFileError('This Gakufu file is damaged.')
   }
-  return { ...score, id }
+  dropUnknownFields(score)
+  const { title, composer } = score
+  return {
+    ...score,
+    id,
+    title: plain(title),
+    ...(composer !== undefined && { composer: plain(composer) }),
+  }
 }

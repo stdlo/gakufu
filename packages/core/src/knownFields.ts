@@ -1,0 +1,149 @@
+// The fields the model has. A file can hold others: a later Gakufu may have
+// written them, or anyone. They are taken out as it is opened, so the score
+// opens and nothing goes along that was not checked. A field whose loss would
+// change the music comes with a new `SCHEMA_VERSION`, which an older Gakufu
+// refuses in words.
+
+import type {
+  Duration,
+  Event,
+  KeySignature,
+  Lyric,
+  MeasureMeta,
+  Note,
+  Part,
+  Score,
+  Staff,
+  StaffMeasure,
+  TimeSignature,
+  Tuplet,
+  Voice,
+} from './model.ts'
+
+// Every field of a type, each of which has to be named.
+type Fields<T> = Record<keyof Required<T>, true>
+
+const SCORE: Fields<Score> = {
+  id: true,
+  schemaVersion: true,
+  title: true,
+  composer: true,
+  parts: true,
+  measures: true,
+}
+const MEASURE_META: Fields<MeasureMeta> = {
+  time: true,
+  key: true,
+  tempo: true,
+  tempoBeat: true,
+  pickup: true,
+  repeatStart: true,
+  repeatEnd: true,
+  ending: true,
+  tempoWords: true,
+  segno: true,
+  coda: true,
+  toCoda: true,
+  fine: true,
+  jump: true,
+  recognized: true,
+}
+const TIME: Fields<TimeSignature> = { beats: true, beatType: true }
+const KEY: Fields<KeySignature> = { fifths: true, mode: true }
+const PART: Fields<Part> = {
+  instrument: true,
+  staves: true,
+  tuning: true,
+  capo: true,
+  recorder: true,
+  showTab: true,
+  showFingerings: true,
+  showNoteNames: true,
+}
+const RECORDER: Fields<NonNullable<Part['recorder']>> = {
+  size: true,
+  system: true,
+}
+const STAFF: Fields<Staff> = { measures: true }
+const STAFF_MEASURE: Fields<StaffMeasure> = {
+  clef: true,
+  voices: true,
+  unsureOf: true,
+}
+const VOICE: Fields<Voice> = { events: true }
+const EVENT: Fields<Event> = {
+  duration: true,
+  notes: true,
+  hidden: true,
+  articulations: true,
+  dynamic: true,
+  chordSymbol: true,
+  lyrics: true,
+  slurStart: true,
+  slurEnd: true,
+  fermata: true,
+  fermataSide: true,
+  hairpinStart: true,
+  hairpinEnd: true,
+  pedalStart: true,
+  pedalEnd: true,
+}
+const DURATION: Fields<Duration> = { base: true, dots: true, tuplet: true }
+const TUPLET: Fields<Tuplet> = { actual: true, normal: true }
+const LYRIC: Fields<Lyric> = { verse: true, text: true, hyphenAfter: true }
+const NOTE: Fields<Note> = {
+  step: true,
+  alter: true,
+  octave: true,
+  tieToNext: true,
+  string: true,
+  fret: true,
+  finger: true,
+  fingerSide: true,
+  pluck: true,
+  pluckSide: true,
+}
+
+function dropOthers<T extends object>(value: T, fields: Fields<T>): void {
+  for (const name of Object.keys(value)) {
+    if (!Object.hasOwn(fields, name)) Reflect.deleteProperty(value, name)
+  }
+}
+
+function dropFromDuration(duration: Duration): void {
+  dropOthers(duration, DURATION)
+  if (duration.tuplet) dropOthers(duration.tuplet, TUPLET)
+}
+
+function dropFromEvent(event: Event): void {
+  dropOthers(event, EVENT)
+  dropFromDuration(event.duration)
+  for (const note of event.notes) dropOthers(note, NOTE)
+  for (const lyric of event.lyrics ?? []) dropOthers(lyric, LYRIC)
+}
+
+// Takes every field that the model does not have out of a score that was just
+// read, and is nobody else's yet.
+export function dropUnknownFields(score: Score): void {
+  dropOthers(score, SCORE)
+  for (const meta of score.measures) {
+    dropOthers(meta, MEASURE_META)
+    dropOthers(meta.time, TIME)
+    dropOthers(meta.key, KEY)
+    if (meta.tempoBeat) dropFromDuration(meta.tempoBeat)
+  }
+  for (const part of score.parts) {
+    dropOthers(part, PART)
+    if (part.recorder) dropOthers(part.recorder, RECORDER)
+    for (const staff of part.staves) {
+      dropOthers(staff, STAFF)
+      for (const measure of staff.measures) {
+        dropOthers(measure, STAFF_MEASURE)
+        for (const voice of measure.voices) {
+          dropOthers(voice, VOICE)
+          voice.events.forEach(dropFromEvent)
+        }
+      }
+    }
+  }
+}
