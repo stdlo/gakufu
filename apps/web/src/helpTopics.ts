@@ -3,6 +3,7 @@
 
 export const TOPIC_NAMES = [
   'keeping',
+  'place',
   'files',
   'sounds',
   'keys',
@@ -20,10 +21,24 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
   keeping: {
     title: 'Keeping scores',
     lines: [
-      'Scores are kept in this browser alone, and a browser may delete them.',
+      'With no place, scores are kept in this browser alone, and a browser may delete them.',
       'Safari does after seven days of use without Gakufu, unless Gakufu is on the Home Screen.',
       '“Save a copy”, in a score’s menu, makes a file to keep.',
       'A deleted score can be put back for two days.',
+    ],
+  },
+  place: {
+    title: 'A place for scores',
+    lines: [
+      'A place keeps your scores beyond this browser, on all your devices. Options, “Place”, takes its address.',
+      'A score is sealed here before it is sent, so the place cannot read it.',
+      'There is no account. A secret made here is who you are, and a passkey or 24 words bring it back.',
+      'With neither, what the place keeps can never be opened again. Write the words down.',
+      'A ✓ marks a score the place has as it is here.',
+      'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
+      'A score that is open takes another device’s change once it is closed.',
+      'Scanned pages stay on the device that read them.',
+      '“Leave the place” stops syncing. The scores stay here, and at the place.',
     ],
   },
   files: {

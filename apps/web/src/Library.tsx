@@ -13,6 +13,7 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
+import { onSynced, STANDING_WORDS, usePlace } from './place.ts'
 import { Options } from './Options.tsx'
 import {
   PasteTab,
@@ -55,6 +56,9 @@ export function Library(props: {
   const [isAtRisk, setAtRisk] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
+  const place = usePlace()
+  // What syncing with a place brought is listed as it comes.
+  useEffect(() => onSynced(() => void listScores().then(setScores)), [])
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])
@@ -330,11 +334,17 @@ export function Library(props: {
           </ul>
         </section>
       )}
-      {isAtRisk && (
-        <p className="at-risk">
-          Only in this browser. Save a copy. <HelpAt topic="keeping" />
-        </p>
-      )}
+      {place.address === undefined
+        ? isAtRisk && (
+            <p className="at-risk">
+              Only in this browser. Save a copy. <HelpAt topic="keeping" />
+            </p>
+          )
+        : place.standing && (
+            <p className="at-risk" role="status">
+              {STANDING_WORDS[place.standing]} <HelpAt topic="place" />
+            </p>
+          )}
     </main>
   )
 }

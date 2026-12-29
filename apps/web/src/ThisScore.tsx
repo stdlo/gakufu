@@ -6,6 +6,7 @@ import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
 import { Offer } from './Offer.tsx'
+import { OpenKeptMark } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
   instrumentActions,
@@ -120,6 +121,7 @@ export function ThisScore(props: {
           {[score.title, score.composer].filter(Boolean).join(' · ')}
         </span>
         {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
+        <OpenKeptMark id={score.id} />
       </p>
       <fieldset>
         <legend>Share, save, or export</legend>

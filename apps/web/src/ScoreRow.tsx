@@ -7,6 +7,7 @@ import {
   rangeNotice,
 } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
+import { KeptMark } from './Place.tsx'
 import { printWhenOpen } from './print.ts'
 import { libraryActions } from './scoreActions.ts'
 import { SharedNote } from './SharedNote.tsx'
@@ -126,6 +127,7 @@ export function ScoreRow(props: {
           {score.measures.length === 1 ? 'measure' : 'measures'}
           {' · '}
           {new Date(stored.updated).toLocaleDateString()}
+          <KeptMark stored={stored} />
         </span>
       </a>
       <Menu

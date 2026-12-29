@@ -580,6 +580,31 @@ function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
 
+test('what keeps scores at a place is fetched when its panel is first opened, not before, and opens again with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByText('This browser', { exact: true }).waitFor()
+  assert.deepEqual(askedLater(), [])
+
+  await page.getByRole('button', { name: 'Place', exact: true }).click()
+  await page.getByLabel('Address').waitFor()
+  // The build makes two files of what syncs: one only hands on what the
+  // other holds.
+  assert.deepEqual(askedLater(), [
+    'later/place/PlacePanel.js',
+    'later/place/syncing.js',
+    'later/place/syncing.js',
+  ])
+
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'Place', exact: true }).click()
+  await page.getByLabel('Address').waitFor()
+  await page.context().close()
+})
+
 test('the licences, opened from Options, name every package in the app with the licence it came with', async () => {
   const page = await openControlled()
   asked.length = 0

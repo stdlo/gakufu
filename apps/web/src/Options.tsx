@@ -4,6 +4,7 @@ import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
 import { HelpAt } from './HelpAt.tsx'
+import { KeptAt, Place } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
 import {
@@ -321,6 +322,7 @@ function Choices() {
           <HelpAt topic="keys" />
         </div>
       </fieldset>
+      <KeptAt />
       <div className="detail">
         <span className="build">
           Gakufu,{' '}
@@ -359,6 +361,7 @@ export function Options(props: {
         <Choices />
       </Popover>
       <Changelog />
+      <Place standsUnder={props.standsUnder} />
     </>
   )
 }
