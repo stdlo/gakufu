@@ -303,3 +303,54 @@ test('a piano’s fingers are the score’s own where it gives them', () => {
   const crossed = scoreOf('piano', [[played('E4 F4(1) G4 A4')]])
   assert.deepEqual(keys(crossed, 0), ['1: E4(none) F4(1) G4(3) A4(4)'])
 })
+
+// Gives events their marks, in order.
+function withMarks(events: Event[], marks: Partial<Event>[]): Event[] {
+  return events.map((event, index) => ({ ...event, ...marks[index] }))
+}
+
+test('grace notes, ornaments, tremolos, arpeggios, and glissandos leave a guitar’s shapes as their notes make them', () => {
+  // The small notes are at the twelfth fret, far from every shape.
+  const far = { step: 'E', alter: 0, octave: 5 } as const
+  const score = scoreOf('guitar', [
+    [
+      withMarks(picked('5:0 4:2 3:2 2:1 1:0 2:1 3:2 4:2'), [
+        { grace: { pitches: [far], slashed: true } },
+        { ornament: { kind: 'trill', line: true } },
+        { tremolo: 3 },
+        { glissando: 'straight' },
+        { ornament: { kind: 'turn', alter: 1 }, breakAfter: 'breath' },
+      ]),
+    ],
+    [
+      [
+        ...withMarks(picked('5:3+4:2+3:0+2:1+1:0', 'half'), [
+          { arpeggio: 'down', grace: { pitches: [far] } },
+        ]),
+        ...withMarks(picked('2:1 1:0', 'quarter'), [{ tremoloToNext: 2 }]),
+      ],
+    ],
+  ])
+  assert.deepEqual(shapes(score), ['1: x 0 2 2 1 0 (Am)', '2: x 3 2 0 1 0 (C)'])
+})
+
+test('grace notes, ornaments, tremolos, arpeggios, and glissandos leave a piano’s position as its notes make it', () => {
+  const score = scoreOf('piano', [
+    [
+      withMarks(played('C4 E4 G4 C5'), [
+        { grace: { pitches: [{ step: 'B', alter: 0, octave: 2 }] } },
+        { ornament: { kind: 'trill' }, glissando: 'wavy' },
+        { tremoloToNext: 3 },
+      ]),
+    ],
+    [
+      withMarks(played('A4+C5+E5+A5'), [
+        { arpeggio: 'up', tremolo: 1, ornament: { kind: 'mordent' } },
+      ]),
+    ],
+  ])
+  assert.deepEqual(keys(score, 0), [
+    '1: C4(1) E4(2) G4(3) C5(5)',
+    '2: A4(1) C5(2) E5(3) A5(5)',
+  ])
+})

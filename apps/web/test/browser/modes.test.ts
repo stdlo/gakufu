@@ -8,6 +8,11 @@ import {
   newScore,
   odeToJoy,
   scoreToFile,
+  setGlissando,
+  setGraceNotes,
+  setOrnament,
+  setTremolo,
+  setTremoloToNext,
   type Event,
   type Score,
   type Step,
@@ -23,12 +28,14 @@ import {
   clickAfter,
   firstLine,
   firstVoice,
+  linkTo,
   melodyIn,
   minuetPages,
   minuetScore,
   newRecorderScore,
   openApp,
   openFrom,
+  openLink,
   openSample,
   openVersesAsText,
   versesBox,
@@ -190,6 +197,39 @@ test('the last measure is deleted while it sounds, and the fingering panel goes 
   await page.getByText('Measure 15 of 15').waitFor()
   assert.ok(await playing.isVisible())
   await page.getByRole('heading', { name: 'Now and next' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// The study with a mark of each kind that plays more notes than are written,
+// all in its first two measures.
+function markedStudy(): Score {
+  const at = (measure: number, event: number) => ({
+    part: 0,
+    staff: 0,
+    measure,
+    voice: 0,
+    event,
+  })
+  const pitch = { step: 'E', alter: 0, octave: 5 } as const
+  let score = setGraceNotes(guitarStudy(), at(0, 0), { pitches: [pitch] })
+  score = setGraceNotes(score, at(1, 0), { pitches: [pitch], slashed: true })
+  score = setOrnament(score, [at(0, 1)], { kind: 'trill' })
+  score = setTremolo(score, [at(0, 2)], 3)
+  score = setTremoloToNext(score, at(0, 3), 2)
+  return setGlissando(score, at(0, 5), 'straight')
+}
+
+test('while grace notes, a trill, tremolos, and a glissando play, the shapes are those of the written notes', async () => {
+  const { page, errors } = await openLink(linkTo(markedStudy()))
+  await page.locator('.systems svg').first().waitFor()
+  const written = { names: [AM, C, G, EM, AM, C, G, AM], present: AM, next: C }
+  assert.deepEqual(await shapesOver(page), written)
+  await page.keyboard.press('Space')
+  await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
+  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.shapes li:nth-child(1)[aria-current]').waitFor()
+  assert.deepEqual(await shapesOver(page), written)
   assert.deepEqual(errors, [])
 })
 
