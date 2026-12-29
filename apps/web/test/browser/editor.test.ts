@@ -2997,6 +2997,15 @@ test('the 8va beside the pedal on the editing bar opens the four octave lines an
     tools.slice(tools.indexOf('Pedal'), tools.indexOf('Marks')),
     ['Pedal', 'Octave lines'],
   )
+  // Where the mode offers none of them, its tooltip says which modes do.
+  const tool = page.getByRole('button', { name: 'Octave lines' })
+  assert.equal(await tool.getAttribute('title'), 'Octave lines')
+  await page.keyboard.press('n')
+  assert.equal(
+    await tool.getAttribute('title'),
+    'Octave lines, in Normal or Measures',
+  )
+  await page.keyboard.press('Escape')
   await openFrom(page, 'Octave lines')
   const menu = page.getByRole('dialog', { name: 'Octave lines' })
   assert.deepEqual(await menu.locator('.choices button').allTextContents(), [

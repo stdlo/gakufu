@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { KIND_WORD } from './kinds.ts'
-import { isOffered, whereOf } from './lookup.ts'
+import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { getEditor, useEditor } from './store.ts'
 import { CommandTool, keepFocus, type Run } from './Tool.tsx'
@@ -25,25 +25,26 @@ function nameOf(command: Command): string {
 
 // A button of a bar that opens the menu of a place, with the menu's name on
 // it, or a sign of the music font that says it. Like a tool, it keeps its
-// place and is dimmed where the mode offers nothing of its menu; it still
-// opens, and each command there says where it works.
+// place and is dimmed where the mode offers nothing of its menu, and its
+// tooltip says where the menu's commands work; it still opens.
 export function MenuOpener(props: {
   place: Place
   glyph?: string
   children: string
 }) {
   const { glyph, children: name } = props
+  const commands = commandsAt(props.place)
+  const [first] = commands
   const offered = useEditor((editor) =>
-    commandsAt(props.place).some((command) =>
-      isOffered(command, whereOf(editor)),
-    ),
+    commands.some((command) => isOffered(command, whereOf(editor))),
   )
+  const where = first && !offered ? offeredWhen(first) : undefined
   return (
     <Opener
       popover={menuId(props.place)}
       className={glyph ? 'tool glyph low' : 'tool'}
       label={glyph && name}
-      title={glyph && name}
+      title={where ? `${name}, ${where}` : glyph && name}
       dimmed={!offered}
       onPointerDown={keepFocus}
     >
