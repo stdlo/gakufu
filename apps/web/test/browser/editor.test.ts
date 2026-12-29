@@ -6871,16 +6871,16 @@ test('every command the table gives a button has it on the screen: on the top an
   assert.deepEqual(errors, [])
 })
 
-test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {
-  // Nine measures of quarter notes for a piano's right hand, with a
-  // crescendo from the first note to the last.
+// Measures of quarter notes for a piano's right hand, which a page 700 wide
+// breaks over several lines.
+function quarters(title: string, count: number): Score {
   const empty = newScore({
-    id: 'swell',
-    title: 'Swell',
+    id: title.toLowerCase(),
+    title,
     instrument: 'piano',
     key: { fifths: 0, mode: 'major' },
     time: { beats: 4, beatType: 4 },
-    measures: 9,
+    measures: count,
   })
   const [piano] = empty.parts
   const [right, left] = piano?.staves ?? []
@@ -6893,10 +6893,21 @@ test('a hairpin taken off, and put back, is taken off and put back on every line
     ...measure,
     voices: [{ events: [quarter(), quarter(), quarter(), quarter()] }],
   }))
-  const plain = {
-    ...empty,
-    parts: [{ ...piano, staves: [{ measures }, left] }],
-  }
+  return { ...empty, parts: [{ ...piano, staves: [{ measures }, left] }] }
+}
+
+async function openQuarters(page: Page, score: Score): Promise<void> {
+  await page.setViewportSize({ width: 700, height: 1000 })
+  await page.locator('input[type=file]').setInputFiles({
+    name: `${score.id}.gakufu`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems .system').last().locator('svg').waitFor()
+}
+
+test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {
+  // Nine measures, with a crescendo from the first note to the last.
   const at = (measure: number, event: number) => ({
     part: 0,
     staff: 0,
@@ -6904,17 +6915,16 @@ test('a hairpin taken off, and put back, is taken off and put back on every line
     measure,
     event,
   })
-  const score = toggleHairpin(plain, at(0, 0), at(8, 3), 'crescendo')
+  const score = toggleHairpin(
+    quarters('Swell', 9),
+    at(0, 0),
+    at(8, 3),
+    'crescendo',
+  )
 
   const { page, errors } = await openApp()
-  await page.setViewportSize({ width: 700, height: 1000 })
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'swell.gakufu',
-    mimeType: 'application/json',
-    buffer: Buffer.from(scoreToFile(score)),
-  })
+  await openQuarters(page, score)
   const lines = page.locator('.systems .system')
-  await lines.last().locator('svg').waitFor()
   const hairpins = () =>
     lines.evaluateAll((systems) =>
       systems.map((system) => system.querySelectorAll('.vf-hairpin').length),
@@ -6936,5 +6946,83 @@ test('a hairpin taken off, and put back, is taken off and put back on every line
   assert.deepEqual(new Set(await hairpins()), new Set([0]))
   await page.keyboard.press('u')
   assert.deepEqual(await hairpins(), drawn)
+  assert.deepEqual(errors, [])
+})
+
+// What each line of the open score shows, as it is in the page. VexFlow
+// numbers what it draws as it goes, so those numbers are left out.
+function drawings(page: Page): Promise<string[]> {
+  return page
+    .locator('.systems .system')
+    .evaluateAll((systems) =>
+      systems.map((system) =>
+        (system.querySelector('svg')?.outerHTML ?? '').replace(
+          / id="[^"]*"/g,
+          '',
+        ),
+      ),
+    )
+}
+
+// What the open score shows once it is left for the library and opened
+// again, when no drawing of it is there to be kept.
+async function drawnAnew(page: Page, title: string): Promise<string[]> {
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await openSample(page, title)
+  await laidOut(page)
+  return drawings(page)
+}
+
+async function typeLine(page: Page, line: string): Promise<void> {
+  await page.keyboard.press(':')
+  await page.getByRole('textbox', { name: 'Typed line' }).waitFor()
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+}
+
+test('a clef changed in the middle of a measure leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Clefs', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the third note of the second line's first measure, so the measures
+  // after it, on that line and the ones under it, are in the bass clef too.
+  await page.keyboard.press('e')
+  await lines.nth(1).locator('.vf-notehead').nth(2).click({ force: true })
+  await typeLine(page, 'clef bass')
+  const changed = await drawings(page)
+  assert.equal(changed[0], opened[0])
+  assert.notEqual(changed[1], opened[1])
+  assert.notEqual(changed.at(-1), opened.at(-1))
+  assert.deepEqual(await drawnAnew(page, 'Clefs'), changed)
+  assert.deepEqual(errors, [])
+})
+
+test('an octave line put over notes on three lines, taken off, and put back leaves every line as the score opened anew shows it', async () => {
+  const { page, errors } = await openApp()
+  await openQuarters(page, quarters('Octaves', 12))
+  const lines = page.locator('.systems .system')
+  assert.ok((await lines.count()) >= 3, `${await lines.count()} lines`)
+  const opened = await drawings(page)
+
+  // From the first line's third note to the third line's second.
+  await page.keyboard.press('e')
+  await lines.first().locator('.vf-notehead').nth(2).click({ force: true })
+  await lines
+    .nth(2)
+    .locator('.vf-notehead')
+    .nth(1)
+    .click({ force: true, modifiers: ['Shift'] })
+  await typeLine(page, '8va')
+  const under = await drawings(page)
+  for (const line of [0, 1, 2]) assert.notEqual(under[line], opened[line])
+
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), opened)
+  await typeLine(page, '8va')
+  assert.deepEqual(await drawings(page), under)
+  assert.deepEqual(await drawnAnew(page, 'Octaves'), under)
   assert.deepEqual(errors, [])
 })
