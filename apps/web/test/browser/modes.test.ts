@@ -992,7 +992,7 @@ function topWords(page: Page): Promise<string[]> {
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
   ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
-  ...['Fingering', 'This score', 'View', 'Edit'],
+  ...['Fingering', 'This score', 'Read', 'View', 'Edit'],
 ]
 
 test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
@@ -1004,9 +1004,12 @@ test('the top bar is whole at every width with something to check or nothing, an
       await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
       await bar.getByRole('button', { name: '4 to check' }).waitFor()
     } else await openSample(page, 'Ode to Joy')
-    const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1)
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
+      // Read has a place on the bar from 840 pixels up.
+      const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1).filter(
+        (word) => word !== 'Read' || width >= 840,
+      )
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
       const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
@@ -1044,7 +1047,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), all.length)
+    assert.equal(counts.at(-1), hasChecks ? 11 : 10)
   }
   assert.deepEqual(errors, [])
 })

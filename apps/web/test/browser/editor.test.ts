@@ -945,8 +945,8 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
   const viewing = await listed(page)
   assert.deepEqual(viewing.slice(0, 3), [
     'Edit the scoreE',
+    'ReadR',
     'Select this measureM',
-    'Every key of this mode?',
   ])
   // Nothing that changes the score has a key while viewing.
   assert.equal(viewing.includes('Delete⌫'), false)

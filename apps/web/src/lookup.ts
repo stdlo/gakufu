@@ -13,6 +13,7 @@ import {
   type ModeName,
 } from './editor.ts'
 import { keyName } from './keyNames.ts'
+import { isReading } from './modes.ts'
 
 // A command's keys, the first before the one nearer the hand.
 export function keysOf(command: Command): string[] {
@@ -22,10 +23,10 @@ export function keysOf(command: Command): string[] {
 // A command's keys as the arrows are read, which is what the app shows: those
 // of `keysOf`, or with the arrows doing what the letters do, no arrow that
 // counts as a letter, but each arrow that counts as one of the command's. A
-// text box keeps its own arrows.
+// text box keeps its own arrows, and so does reading.
 export function keysNow(command: Command, arrows: Where['arrows']): string[] {
   const keys = keysOf(command)
-  if (arrows !== 'letters' || command.box) return keys
+  if (arrows !== 'letters' || command.box || command.reading) return keys
   const asLetters = Object.entries(ARROWS_AS_LETTERS)
   return [
     ...asLetters
@@ -84,14 +85,16 @@ export type KeyPress = Pick<
 
 // Where a key is pressed, as far as it decides what the key does: the
 // mode, the instrument of the part the selection is in, in Lyrics whether
-// the note has several words already, as those of a chord sheet do, and how
-// Options has one note of a chord reached and the arrow keys read.
+// the note has several words already, as those of a chord sheet do, how
+// Options has one note of a chord reached and the arrow keys read, and
+// whether the score is being read.
 export type Where = {
   mode: ModeName
   instrument: Instrument
   hasSeveralWords?: boolean
   chordKeys?: 'own' | 'staff'
   arrows?: 'notation' | 'letters'
+  isReading?: boolean
 }
 
 // What an arrow key counts as while Options has the arrows do what the
@@ -106,10 +109,13 @@ const ARROWS_AS_LETTERS: Record<string, string> = {
   'Shift+ArrowUp': 'Shift+K',
 }
 
-// What a key counts as where the editor is.
+// What a key counts as where the editor is. While reading, an arrow is
+// what a pedal sends to turn the page, so it stays an arrow.
 export function countedAs(key: string, where: Where): string {
   const isLetter =
-    where.arrows === 'letters' && !TEXT_BOXES.includes(where.mode)
+    where.arrows === 'letters' &&
+    !TEXT_BOXES.includes(where.mode) &&
+    !where.isReading
   return isLetter ? (ARROWS_AS_LETTERS[key] ?? key) : key
 }
 
@@ -121,6 +127,7 @@ export function keyAt(event: KeyPress, where: Where): string {
 export function whereOf(editor: Editor): Where {
   const { score, mode, selection } = editor
   const { instrument } = partAt(score, partAtSelection(editor))
+  if (isReading(editor)) return { mode: mode.name, instrument, isReading: true }
   if (mode.name !== 'lyrics' || !selection) {
     return { mode: mode.name, instrument }
   }
@@ -144,6 +151,7 @@ export function listed(join: 'and' | 'or', names: string[]): string {
 // Where a command is offered, in words: 'in Notes', 'while editing'.
 export function offeredWhen(command: Command): string | undefined {
   if (command.in === 'any') return undefined
+  if (command.reading) return 'while reading'
   if (command.in === undefined) return 'while editing'
   const modes = [command.in].flat().map((mode) => MODE_WORD[mode])
   const staff = command.on
@@ -183,6 +191,7 @@ export function isOffered(command: Command, where: Where): boolean {
   }
   if (command.isForOneWord && where.hasSeveralWords) return false
   if (command.chordKeys && command.chordKeys !== where.chordKeys) return false
+  if (command.reading && !where.isReading) return false
   if (command.in === 'any') return true
   if (command.in === undefined) return where.mode !== 'view'
   return [command.in].flat().includes(where.mode)

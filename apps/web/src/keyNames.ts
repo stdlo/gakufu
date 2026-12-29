@@ -9,6 +9,8 @@ const KEY_NAMES: Record<string, string> = {
   ArrowRight: '→',
   ArrowUp: '↑',
   ArrowDown: '↓',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
 }
 
 // The same keys in words.
@@ -19,6 +21,8 @@ const KEY_WORDS: Record<string, string> = {
   ArrowRight: 'Right arrow',
   ArrowUp: 'Up arrow',
   ArrowDown: 'Down arrow',
+  PageUp: 'Page Up',
+  PageDown: 'Page Down',
 }
 
 // What Ctrl is called on this device: a Mac's keyboard has the Command key

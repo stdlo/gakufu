@@ -69,6 +69,7 @@ import {
   enterChords,
   enterLyrics,
   setEditing,
+  setReading,
   toggleStacking,
   toggleNotes,
   toNormal,
@@ -809,6 +810,29 @@ test("a mode's own key is the one that runs there", () => {
   assert.equal(titleIn('lyrics', 'h'), undefined)
 })
 
+test('while reading, the keys a page-turning pedal sends turn the page', () => {
+  const titleAt = (where: Where, key: string) =>
+    commandFor(press(key), where)?.title
+  const reading: Where = { ...at('view'), isReading: true }
+  for (const key of ['PageDown', 'ArrowRight', 'ArrowDown']) {
+    assert.equal(titleAt(reading, key), 'Next screen', key)
+  }
+  for (const key of ['PageUp', 'ArrowLeft', 'ArrowUp']) {
+    assert.equal(titleAt(reading, key), 'Previous screen', key)
+  }
+  // A pedal knows nothing of how Options has the arrows read.
+  const asLetters: Where = { ...reading, arrows: 'letters' }
+  assert.equal(titleAt(asLetters, 'ArrowRight'), 'Next screen')
+  assert.equal(titleAt(reading, 'Escape'), 'Stop reading')
+  // With the bars in sight the arrows are the editor's own, and the page
+  // keys, which were nobody's, turn in every mode.
+  assert.equal(titleAt(at('view'), 'ArrowRight'), 'Next note')
+  assert.equal(titleAt(at('view'), 'ArrowDown'), undefined)
+  assert.equal(titleAt(at('view'), 'Escape'), undefined)
+  assert.equal(titleAt(at('view'), 'PageDown'), 'Next screen')
+  assert.equal(titleAt(at('normal'), 'PageUp'), 'Previous screen')
+})
+
 test("a mode's keys are listed with its own first, each key once", () => {
   assert.deepEqual(
     keysIn(at('lyrics')).map(({ command, keys }) => [
@@ -864,6 +888,7 @@ function hintsAt(where: Where): string[] {
 test('the key hints are made from the same commands as the keys', () => {
   assert.deepEqual(hintsAt(at('view')), [
     'E edits',
+    'R reads',
     'M selects the measure',
     '? every key',
     'H L go from note to note',
@@ -1496,6 +1521,19 @@ test('editing is turned on and off again, and the selection stays', () => {
   const moved = pitchSteps(editing, 1)
   assert.notEqual(moved.score, editing.score)
   assert.equal(setEditing(moved, false).mode.name, 'view')
+})
+
+test('reading is a way of viewing, which Escape or editing ends', () => {
+  const viewing = openScore(type(toggleNotes(blank()), 'G').score)
+  const reading = keyed(viewing, 'r')
+  assert.deepEqual(reading.mode, { name: 'view', reading: true })
+  assert.deepEqual(keyed(reading, 'Escape').mode, { name: 'view' })
+  assert.deepEqual(keyed(reading, 'r').mode, { name: 'view' })
+  assert.deepEqual(keyed(reading, 'e').mode, { name: 'normal' })
+  // While editing, R is no way to read: it is another mode's key.
+  const editing = setEditing(viewing, true)
+  assert.equal(setReading(editing, true), editing)
+  assert.deepEqual(keyed(editing, 'r').mode, { name: 'normal' })
 })
 
 test('a part changed to an alto in Notes takes the next note beside the moved one', () => {
@@ -5175,8 +5213,10 @@ test('Help finds each thing by what a newcomer calls it', () => {
     ['headphones', ['playIn']],
     ['audiveris', ['pdf']],
     ['ultimate guitar', ['tab']],
-    ['safari', ['keeping', 'playIn']],
+    ['safari', ['keeping', 'playIn', 'reading']],
     ['typed line', ['line']],
+    ['setlist', ['lists']],
+    ['pedal', ['playIn', 'reading']],
     ['hemidemisemiquaver', []],
     [' ', []],
   ] as const) {

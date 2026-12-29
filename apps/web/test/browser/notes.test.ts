@@ -18,7 +18,7 @@ import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_LINES, FOUR_TO_CHECK } from './fourToCheck.ts'
-import { laidOut } from './laidOut.ts'
+import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
   EMPTY_STAVES,
@@ -1232,7 +1232,7 @@ test('a score read from pages before its measures to check were kept in it has t
         }
       }),
   )
-  assert.deepEqual(stores, ['listed', 'reports', 'scores', 'sources'])
+  assert.deepEqual(stores, ['listed', 'lists', 'reports', 'scores', 'sources'])
   assert.deepEqual(errors, [])
 })
 
@@ -1356,6 +1356,7 @@ test('a library that kept what an import left out, and no list of its scores, is
       },
       { id, title, updated: 1, instruments: ['piano'], measures: 16 },
     ],
+    lists: [],
     reports,
     scores,
     sources: [{ id, layout, pages: [3] }],
@@ -1403,10 +1404,53 @@ test('a library with its syllables held as they are now, and no list of its scor
       { id: 'gone', title: 'Gone', updated: 0, ...listing, deleted },
       { id, title, updated: 1, ...listing },
     ],
+    lists: [],
     reports: [],
     scores,
     sources: [],
   })
+  assert.deepEqual(errors, [])
+})
+
+test('a library that lists its scores, from before scores were put in lists, is as it was, and a list is made in it', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  const listing = { updated: 1, instruments: ['piano'], measures: 16 }
+  const gone = { id: 'gone', title: 'Gone' }
+  const before = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { id, title, ...listing },
+    ],
+    reports: [{ id, numbers: [1, 2, 3], items: [] }],
+    scores: [
+      { ...gone, updated: 1, score: { ...read, ...gone }, deleted },
+      { id, title, updated: 1, score: read },
+    ],
+  }
+  const { page, errors } = await pageWithLibrary(5, {
+    ...before,
+    sources: [{ id, layout }],
+  })
+  await page.goto(address)
+  const row = page.getByRole('listitem').filter({ hasText: title })
+  await row.getByText('piano · 16 measures').waitFor()
+  const sources = [{ id, layout, pages: [3] }]
+  assert.deepEqual(await libraryNow(page), { ...before, lists: [], sources })
+
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: `Add ${title}` }).click()
+  await page
+    .getByRole('button', { name: `Move ${title}`, exact: true })
+    .waitFor()
+  const { lists, ...others } = await libraryNow(page)
+  assert.deepEqual(
+    lists?.map(({ name, scores }) => ({ name, scores })),
+    [{ name: 'Evening', scores: [id] }],
+  )
+  assert.deepEqual(others, { ...before, sources })
   assert.deepEqual(errors, [])
 })
 
@@ -1428,6 +1472,7 @@ test('a library that kept a list of its scores, and the measures passed as right
   const { scores, ...others } = await libraryNow(page)
   assert.deepEqual(others, {
     listed,
+    lists: [],
     reports: [],
     sources: [{ id, layout, pages: [3] }],
   })
@@ -1523,21 +1568,6 @@ test('a hairpin taken off, and put back, is taken off and put back on every line
   assert.deepEqual(await hairpins(), drawn)
   assert.deepEqual(errors, [])
 })
-
-// What each line of the open score shows, as it is in the page. VexFlow
-// numbers what it draws as it goes, so those numbers are left out.
-function drawings(page: Page): Promise<string[]> {
-  return page
-    .locator('.systems .system')
-    .evaluateAll((systems) =>
-      systems.map((system) =>
-        (system.querySelector('svg')?.outerHTML ?? '').replace(
-          / id="[^"]*"/g,
-          '',
-        ),
-      ),
-    )
-}
 
 // What the open score shows once it is left for the library and opened
 // again, when no drawing of it is there to be kept.

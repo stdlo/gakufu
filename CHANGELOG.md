@@ -208,6 +208,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
+- Lists, in the library: a named list of scores for a lesson or a session, ordered by dragging or with the arrow keys, which opens on its first score for reading, says where you are, as “3 of 8”, and goes to the score before and after from an arrow in each corner, a finger drawn sideways, or `Shift+PgDn` and `Shift+PgUp`. Each score comes back at the line it was left at.
+- Read, on the top bar while viewing, or `R`: the bars go, the music takes the width of the screen, and the screen stays awake where the browser can keep it so. A tap at the right or the left of the page, `PgDn` and `PgUp`, or the arrow keys turn a screen on or back, with the last line that was in sight at the top; a tap in the middle or `Esc` brings the bars back.
+- `PgDn` and `PgUp` turn the page a screen on and back in every mode.
 - While Help is open, only the button that opened it looks pressed, where every “?” in sight did.
 - The typed line’s “?” opens Help over the line, which has what was typed and the keyboard again when Help closes, where the line closed and lost it.
 - The Treatise look’s round label keeps the line that names the build clear of its black foot in a narrower window.

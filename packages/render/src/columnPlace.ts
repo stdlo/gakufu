@@ -46,7 +46,7 @@ export class PagePlace {
   }
 
   // How far down the systems the screen starts and ends.
-  private screen(): { top: number; bottom: number } {
+  screen(): { top: number; bottom: number } {
     const screen = this.scroller.getBoundingClientRect()
     const top = this.root.getBoundingClientRect().top
     return { top: screen.top - top, bottom: screen.bottom - top }
