@@ -1062,6 +1062,10 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
     await openWithKeys(page, 'Options')
+    // The button is told that its popover opened a moment after it shows.
+    await page
+      .getByRole('button', { name: 'Options', exact: true, expanded: true })
+      .waitFor()
     assert.equal(await ground('Options'), await ground('Edit'), look)
     const outlineOf = (selector: string) =>
       page
