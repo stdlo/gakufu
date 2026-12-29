@@ -13,6 +13,7 @@
     "@gakufu/core": "workspace:*",
     "@gakufu/omr-client": "workspace:*",
     "@gakufu/omr-file": "workspace:*",
+    "@gakufu/place": "workspace:*",
     "@gakufu/playback": "workspace:*",
     "@gakufu/reader": "workspace:*",
     "@gakufu/render": "workspace:*",

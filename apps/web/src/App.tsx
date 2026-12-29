@@ -16,6 +16,7 @@ import {
 import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
+import { setOpenScore } from './place.ts'
 import { closePlayback } from './playback.ts'
 import { openLink } from './sharing.ts'
 import { closeSource, openSource } from './source.ts'
@@ -72,6 +73,9 @@ export function App() {
 
     async function openFromLibrary(from: string) {
       const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
+      // Said before the score is read, so that a place's change to it is
+      // either read here or left until the score is closed.
+      setOpenScore(id)
       const stored = await loadScore(id)
       if (!stored) {
         location.hash = '#/'
@@ -110,6 +114,7 @@ export function App() {
       cancelled = true
       closePlayback()
       stopSaving?.()
+      setOpenScore(undefined)
       closeSource()
       setOpened(undefined)
       setEditor(undefined)

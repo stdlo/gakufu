@@ -5,6 +5,7 @@ import { App } from './App.tsx'
 import { Failure } from './Failure.tsx'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
+import { startPlace } from './place.ts'
 import { dressed } from './settings.ts'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
@@ -30,6 +31,7 @@ await Promise.all([loadFonts(), dressed])
 if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 closeOnPressOutside()
+startPlace()
 
 createRoot(root).render(
   <StrictMode>

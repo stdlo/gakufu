@@ -44,6 +44,12 @@ function folderOf(sources: string[]): string {
   return alone ? `${LATER}${parse(alone).name.toLowerCase()}/` : 'assets/'
 }
 
+// What keeps scores at a place is fetched once a place is chosen, or its
+// panel opened, and by nobody else.
+function isOfPlace(module: string): boolean {
+  return module.includes('/src/place/') || module.includes('/packages/place/')
+}
+
 function isFetchedLater(file: string): boolean {
   return file.startsWith(LATER) || file.startsWith(READER)
 }
@@ -160,6 +166,10 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        // A chunk that only hands on what another holds has no modules of
+        // its own, and is told by the module it stands for.
+        chunkFileNames: ({ facadeModuleId, moduleIds }) =>
+          `${[facadeModuleId ?? '', ...moduleIds].some(isOfPlace) ? `${LATER}place/` : 'assets/'}[name]-[hash].js`,
         assetFileNames: ({ originalFileNames }) =>
           `${folderOf(originalFileNames)}[name]-[hash][extname]`,
       },

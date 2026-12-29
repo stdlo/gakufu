@@ -13,6 +13,11 @@ export type Stored = {
   score: Score
   // When it was deleted, for one that can still be put back.
   deleted?: number
+  // The revision a place has that this was last in step with, for a score
+  // that a place has kept.
+  rev?: number
+  // Whether it has changed since, so that the place is still to be told.
+  changed?: boolean
 }
 
 // How long a deleted score can be put back: until the evening after the next,
@@ -150,10 +155,32 @@ function storedNow(score: Score): Stored {
   return { id: score.id, title: score.title, updated: Date.now(), score }
 }
 
+// What is told when the user changes a score of the library, so that a
+// place that keeps it can be told too.
+const listeners = new Set<() => void>()
+
+export function onLibraryChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function tellOfChange(): void {
+  for (const listener of listeners) listener()
+}
+
+// What a record that is written again says of the place: one a place has
+// kept has changed since.
+function sinceKept({ rev }: Stored): Pick<Stored, 'rev' | 'changed'> {
+  return rev === undefined ? {} : { rev, changed: true }
+}
+
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
 export async function storeScore(score: Score): Promise<void> {
-  await run('scores', 'readwrite', (store) => store.put(storedNow(score)))
+  await writeStored(score.id, (stored) => ({
+    ...storedNow(score),
+    ...(stored && sinceKept(stored)),
+  }))
 }
 
 // Stores a score the library lacks, as a sample score that is asked for
@@ -162,7 +189,7 @@ export async function storeScore(score: Score): Promise<void> {
 // written in one transaction, so another tab can't store the score in between.
 export async function storeLacking(score: Score): Promise<void> {
   const database = await open()
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction('scores', 'readwrite')
     const store = transaction.objectStore('scores')
     const read: IDBRequest<Stored | undefined> = store.get(score.id)
@@ -172,16 +199,18 @@ export async function storeLacking(score: Score): Promise<void> {
         return
       }
       const { deleted, ...stored } = read.result
-      if (deleted !== undefined) store.put(stored)
+      if (deleted !== undefined) store.put({ ...stored, ...sinceKept(stored) })
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
   })
+  tellOfChange()
 }
 
 // Stores a score of the user's own, which makes the library worth keeping.
 export async function saveScore(score: Score): Promise<void> {
   await storeScore(score)
+  tellOfChange()
   // The score is stored whatever the browser answers.
   void askToKeep().catch(() => undefined)
 }
@@ -236,17 +265,21 @@ export async function keepScore(
     },
   )
   // The score is stored whatever the browser answers.
-  if (kept.keptAs) void askToKeep().catch(() => undefined)
+  if (kept.keptAs) {
+    tellOfChange()
+    void askToKeep().catch(() => undefined)
+  }
   return kept
 }
 
-// Changes a stored record in one transaction, so nothing another tab saved
-// between the read and the write is lost. It resolves with whether a record
-// was changed: `change` gives none to leave it as it is. When `change`
-// throws, the record is left too and the error passed on.
-async function changeStored(
+// Changes a stored record, or stores one where there is none, in one
+// transaction, so nothing another tab saved between the read and the write
+// is lost. It resolves with whether a record was written: `change` gives
+// none to leave things as they are. When `change` throws, they are left too
+// and the error passed on.
+export async function writeStored(
   id: string,
-  change: (stored: Stored) => Stored | undefined,
+  change: (stored: Stored | undefined) => Stored | undefined,
 ): Promise<boolean> {
   const database = await open()
   return new Promise((resolve, reject) => {
@@ -255,7 +288,6 @@ async function changeStored(
     const read: IDBRequest<Stored | undefined> = store.get(id)
     let isChanged = false
     read.onsuccess = () => {
-      if (!read.result) return
       try {
         const changed = change(read.result)
         if (!changed) return
@@ -269,6 +301,14 @@ async function changeStored(
     transaction.oncomplete = () => resolve(isChanged)
     transaction.onabort = () => reject(transaction.error)
   })
+}
+
+// Changes a record that is stored, and leaves alone one that is not.
+function changeStored(
+  id: string,
+  change: (stored: Stored) => Stored | undefined,
+): Promise<boolean> {
+  return writeStored(id, (stored) => stored && change(stored))
 }
 
 // What a stored score was and what it was changed to.
@@ -285,25 +325,37 @@ export async function changeScore(
     if (stored.deleted !== undefined) return undefined
     const after = change(stored.score)
     made = { before: stored.score, after }
-    return { id, title: after.title, updated: Date.now(), score: after }
+    return { ...storedNow(after), ...sinceKept(stored) }
   })
+  if (made) tellOfChange()
   return made
 }
 
 // Takes a score out of the library. It is kept with its pages, to be put
 // back, until `clearDeleted` finds it was deleted long enough ago.
 export async function deleteScore(id: string): Promise<void> {
-  await changeStored(id, (stored) => ({ ...stored, deleted: Date.now() }))
+  await changeStored(id, (stored) => ({
+    ...stored,
+    ...sinceKept(stored),
+    deleted: Date.now(),
+  }))
+  tellOfChange()
 }
 
 // Puts a deleted score back as it is stored, which is how another tab may
 // have saved it since. It resolves with whether it was still there.
-export function restoreScore(id: string): Promise<boolean> {
-  return changeStored(id, ({ deleted: _, ...stored }) => stored)
+export async function restoreScore(id: string): Promise<boolean> {
+  const isThere = await changeStored(id, ({ deleted: _, ...stored }) => ({
+    ...stored,
+    ...sinceKept(stored),
+  }))
+  tellOfChange()
+  return isThere
 }
 
 // Clears the scores that were deleted too long ago to be put back, and all
-// that is kept with them.
+// that is kept with them. One whose deletion a place is still to be told of
+// stays until it has been.
 export async function clearDeleted(): Promise<void> {
   const database = await open()
   return new Promise((resolve, reject) => {
@@ -313,8 +365,8 @@ export async function clearDeleted(): Promise<void> {
       .getAll()
     read.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
-      for (const { id, deleted } of read.result) {
-        if (deleted === undefined || deleted > latest) continue
+      for (const { id, deleted, changed } of read.result) {
+        if (deleted === undefined || deleted > latest || changed) continue
         for (const name of STORES) transaction.objectStore(name).delete(id)
       }
     }
