@@ -27,12 +27,15 @@ import {
 } from '@gakufu/playback'
 import { refuse, selected, type Selection } from './editor.ts'
 import { instrumentOf, notLoadedNotice } from './sounds.ts'
-import { getEditor, update } from './store.ts'
+import { getEditor, isHeld, update } from './store.ts'
 import type { Told } from './pointer.ts'
 
 const player = new Player()
 // Chords heard from the panel, which don't stop the score.
 const auditions = new Player()
+// The piano's keys, each with a player of its own, so that keys pressed
+// together sound together and one struck again starts anew.
+const keyPlayers = new Map<number, Player>()
 let performance: Performance | undefined
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
@@ -133,6 +136,7 @@ export function closePlayback(): void {
   stopPlayback()
   asked = undefined
   auditions.stop()
+  for (const key of keyPlayers.values()) key.stop()
   player.setTempoScale(1)
 }
 
@@ -199,9 +203,18 @@ export function soundingEvents(): NoteGroup[] | undefined {
   return [...events.values()]
 }
 
-// Plays notes by themselves, without stopping the score.
-function playAlone(notes: Omit<PerformedNote, 'source'>[]): Promise<void> {
-  auditions.load({
+// Plays notes by themselves, without stopping the score. A take would hear
+// them and write them as played, so while one is on they are refused, which
+// `update` says.
+async function playAlone(
+  alone: Player,
+  notes: Omit<PerformedNote, 'source'>[],
+): Promise<void> {
+  if (isHeld()) {
+    update((editor) => editor)
+    return
+  }
+  alone.load({
     notes: notes.map((note) => ({
       ...note,
       source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
@@ -210,18 +223,18 @@ function playAlone(notes: Omit<PerformedNote, 'source'>[]): Promise<void> {
     pedals: [],
     length: Math.max(...notes.map((note) => note.start + note.length)),
   })
-  return auditions.play(0)
+  await alone.play(0)
 }
 
 const AUDITION_SECONDS = 1.5
 
-// Plays a few notes together once, to hear a chord from the chord panel in
-// the sound of its part. The recordings of a sampled sound are not fetched
-// for it: until they are here for another reason, the chord is in the
+// Plays a few notes together once. The recordings of a sampled sound are not
+// fetched for it: until they are here for another reason, the notes are in the
 // app's own sound.
-export function audition(notes: Pitch[], sound: Sound): void {
+function playOnce(alone: Player, notes: Pitch[], sound: Sound): void {
   void sounding(() =>
     playAlone(
+      alone,
       notes.map((note) => ({
         start: 0,
         length: AUDITION_SECONDS,
@@ -231,6 +244,20 @@ export function audition(notes: Pitch[], sound: Sound): void {
       })),
     ),
   )
+}
+
+// Plays a chord from the chord panel in the sound of its part, in place of
+// the one before.
+export function audition(notes: Pitch[], sound: Sound): void {
+  playOnce(auditions, notes, sound)
+}
+
+// Plays a key of the piano keyboard, over the others that still sound.
+export function soundKey(note: Pitch, sound: Sound): void {
+  const midi = midiNumber(note)
+  const key = keyPlayers.get(midi) ?? new Player()
+  keyPlayers.set(midi, key)
+  playOnce(key, [note], sound)
 }
 
 type PhraseNote = Pick<PerformedNote, 'start' | 'length' | 'midi' | 'slur'>
@@ -305,6 +332,9 @@ export function hearSound(sound: Sound): Promise<void> {
     if (!(await broughtFor(sound, notLoadedNotice([sound])))) return
     const instrument = instrumentOf(sound)
     const phrase = PHRASES[instrument]
-    await playAlone(phrase.map((note) => ({ ...note, instrument, sound })))
+    await playAlone(
+      auditions,
+      phrase.map((note) => ({ ...note, instrument, sound })),
+    )
   })
 }

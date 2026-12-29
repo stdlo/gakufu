@@ -3613,6 +3613,37 @@ test('a browser with no sound output says so', async () => {
   assert.deepEqual(errors, [])
 })
 
+// A piano note made in the page: its pitch, and when it starts and is over on
+// the page's audio clock.
+type PianoNote = { hertz: number; start: number; end: number }
+
+// Notes each piano note the page makes, and its end again when it is cut off.
+function pianoNoted(): void {
+  const made: PianoNote[] = []
+  window.pianoNotes = made
+  const byString = new WeakMap<AudioScheduledSourceNode, PianoNote>()
+  const start = OscillatorNode.prototype.start
+  OscillatorNode.prototype.start = function startNoted(when = 0) {
+    // A piano's string is its one triangle wave.
+    if (this.type === 'triangle') {
+      const note = { hertz: this.frequency.value, start: when, end: Infinity }
+      byString.set(this, note)
+      made.push(note)
+    }
+    start.call(this, when)
+  }
+  const stop = OscillatorNode.prototype.stop
+  OscillatorNode.prototype.stop = function stopNoted(when = 0) {
+    const note = byString.get(this)
+    if (note) note.end = when
+    stop.call(this, when)
+  }
+}
+
+function pianoNotes(page: Page): Promise<PianoNote[]> {
+  return page.evaluate(() => window.pianoNotes ?? [])
+}
+
 // Counts the notes the page starts, apart by how each is made.
 function notesCounted(): void {
   const started = { recorded: 0, made: 0 }
@@ -4839,6 +4870,8 @@ declare global {
     // How many notes the page has started from recordings, and how many
     // it has made itself, where a test counts them.
     started?: { recorded: number; made: number }
+    // The piano notes the page has made, where a test notes them.
+    pianoNotes?: PianoNote[]
   }
 }
 
@@ -6506,6 +6539,123 @@ test('the piano keys are shown in every mode, View too, light what is selected o
   await piano.waitFor()
   await button.click()
   assert.equal(await piano.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a piano key sounds and changes nothing in any mode but Notes, whatever is selected, nor in a score from a link', async () => {
+  const { page, errors } = await openApp(pianoNoted)
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  const mode = page.locator('.status .mode')
+  const assertOnlySounds = async (on: Page, where: string) => {
+    const before = (await pianoNotes(on)).length
+    await on
+      .getByRole('group', { name: 'Piano keys' })
+      .getByRole('button', { name: 'A4', exact: true })
+      .click()
+    const made = (await pianoNotes(on)).slice(before)
+    assert.deepEqual(
+      made.map(({ hertz }) => hertz),
+      [440],
+      where,
+    )
+    assert.equal(await on.locator('.status .notice').count(), 0, where)
+  }
+  await assertOnlySounds(page, 'View')
+  for (const [name, keys] of [
+    ['Normal', ['e']],
+    ['Fingers', ['#']],
+    ['Lyrics', ['Escape', 'w']],
+    ['Chords', ['Escape', 'q']],
+    ['Measures', ['Escape', 'm']],
+    ['Select', ['Escape', 'v', 'l']],
+  ] as const) {
+    for (const key of keys) await page.keyboard.press(key)
+    assert.equal(await mode.textContent(), name)
+    await assertOnlySounds(page, name)
+  }
+  await page.keyboard.press('Escape')
+  const { leftHand } = await firstLine(page)
+  const [low] = leftHand
+  assert.ok(low)
+  await page.mouse.click(low.x, low.y)
+  await page.locator('.overlay .picked').first().waitFor()
+  await assertOnlySounds(page, 'one note of a chord')
+
+  // The words as text have the room under the score to themselves.
+  await openVersesAsText(page)
+  await versesBox(page).waitFor()
+  assert.equal(await page.getByRole('group', { name: 'Piano keys' }).count(), 0)
+  assert.deepEqual(
+    (await savedScore(page, 'Ode to Joy')).parts,
+    odeToJoy().parts,
+  )
+
+  const linked = await openLink(linkTo(odeToJoy()))
+  await linked.page.evaluate(pianoNoted)
+  await linked.page.locator('.systems svg').first().waitFor()
+  await linked.page.getByRole('button', { name: /^Piano keys/ }).click()
+  await assertOnlySounds(linked.page, 'a score from a link')
+  await linked.page.getByRole('button', { name: 'Keep in my library' }).click()
+  await linked.page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  assert.deepEqual(
+    (await savedScore(linked.page, 'Ode to Joy')).parts,
+    odeToJoy().parts,
+  )
+  assert.deepEqual([...errors, ...linked.errors], [])
+})
+
+test('a piano key sounds as it goes down, and keys pressed one after another sound together', async () => {
+  const { page, errors } = await openApp(pianoNoted)
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  const piano = page.getByRole('group', { name: 'Piano keys' })
+  await piano.getByRole('button', { name: 'C4', exact: true }).hover()
+  await page.mouse.down()
+  assert.equal((await pianoNotes(page)).length, 1)
+  await page.mouse.up()
+  for (const name of ['E4', 'G4']) {
+    await piano.getByRole('button', { name, exact: true }).click()
+  }
+  const notes = await pianoNotes(page)
+  assert.deepEqual(
+    notes.map(({ hertz }) => Math.round(hertz)),
+    [262, 330, 392],
+  )
+  // Each has its second and a half, whatever is pressed after it.
+  for (const { start, end } of notes) assert.ok(end - start >= 1.5)
+  assert.deepEqual(errors, [])
+})
+
+test('while a take is played in, a piano key makes no sound a microphone could hear, and says why', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(pianoNoted)
+  await newPianoScore(page, 'Quiet')
+  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  const key = page
+    .getByRole('group', { name: 'Piano keys' })
+    .getByRole('button', { name: 'A4', exact: true })
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  const reason = page
+    .locator('.status')
+    .getByText('Playing in. Stop or Esc ends the take.')
+  for (const phase of ['Measuring the microphone’s delay', 'Counting in']) {
+    await page.getByText(phase).waitFor()
+    await key.click()
+    await reason.waitFor()
+  }
+  await page.locator('.playhead').waitFor()
+  await key.click()
+  assert.deepEqual(await pianoNotes(page), [])
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await takeIsOver(page)
+  assert.deepEqual(staffMeasures(await savedScore(page, 'Quiet')), EMPTY_STAVES)
+  await key.click()
+  assert.equal((await pianoNotes(page)).length, 1)
   assert.deepEqual(errors, [])
 })
 

@@ -185,7 +185,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
-- The piano keys under the score are shown and hidden from the top bar in every mode, and while viewing: they light the selected notes or those that sound, and a key writes a note only in Notes and elsewhere just sounds.
+- The piano keys under the score are shown and hidden from the top bar in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.

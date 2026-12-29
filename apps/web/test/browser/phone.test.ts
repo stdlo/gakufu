@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
+import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
@@ -1965,6 +1965,89 @@ test('the piano keys go to the octave of a clef that changes inside a measure', 
   assert.equal(after.includes('C3') && after.includes('B3'), true)
   assert.deepEqual(errors, [])
 })
+
+// Opens a piano score of two half notes, C4 and C6, with the piano keys shown
+// while viewing. The two are further apart than a phone is wide.
+async function openTwoOctaves(page: Page): Promise<void> {
+  const half = (octave: number) => ({
+    duration: { base: 'half' as const, dots: 0 as const },
+    notes: [{ step: 'C' as const, alter: 0 as const, octave }],
+  })
+  const { score } = writeEvents(
+    emptyScore({
+      id: 'apart',
+      title: 'Apart',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [half(4), half(6)],
+  )
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'Apart.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(score)),
+    })
+  await page
+    .getByRole('heading', { name: 'Apart', level: 1 })
+    .waitFor({ state: 'attached' })
+  await press(page, 'Commands')
+  await page
+    .getByRole('combobox', { name: 'Search commands' })
+    .fill('piano keys')
+  await page.getByRole('option', { name: 'Piano keys' }).tap()
+  await page.locator('.entry-piano').waitFor()
+}
+
+test('the piano keys slide to the notes that sound while the score plays, and to the note at the cursor when it moves', async () => {
+  const { page, errors } = await openApp()
+  await openTwoOctaves(page)
+  assert.equal((await keysInSight(page)).includes('C6'), false)
+  await press(page, 'Play')
+  await page.locator('.entry-piano [data-lit][data-midi="84"]').waitFor()
+  assert.equal((await keysInSight(page)).includes('C6'), true)
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+
+  // Slid away by hand, they come back for a next note of the same pitch.
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Edit', 'Notes')
+  await page.locator('.entry-piano').evaluate((keys) => {
+    keys.scrollLeft = 0
+  })
+  assert.equal((await keysInSight(page)).includes('E4'), false)
+  await press(page, 'Next note')
+  assert.equal((await keysInSight(page)).includes('E4'), true)
+  assert.deepEqual(errors, [])
+})
+
+test(
+  'the piano keys do not slide from under a finger while the score plays',
+  chromiumOnly('Only Chromium lets a test hold a finger on the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openTwoOctaves(page)
+    const { x, y } = await pianoKey(page, 'E4')
+    const start = await places(page)
+    await press(page, 'Play')
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y }],
+    })
+    await page.locator('.entry-piano [data-lit][data-midi="84"]').waitFor()
+    assert.deepEqual(moved(start, await places(page)), [])
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('the piano keys stay put under a finger that presses the one at their edge', async () => {
   const { page, errors } = await openApp()

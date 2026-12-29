@@ -9,10 +9,11 @@ import {
   type KeySignature,
   type Range,
 } from '@gakufu/core'
+import { expectSound } from '@gakufu/playback'
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { partAtSelection, selected, type Editor } from './editor.ts'
 import { clefHere, nearPitch, pitchName, typePitch } from './entry.ts'
-import { audition } from './playback.ts'
+import { soundKey } from './playback.ts'
 import { useSounding } from './sounding.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { keepFocus } from './Tool.tsx'
@@ -40,19 +41,23 @@ function keysOver({ lowest, highest }: Range): PianoKey[] {
   })
 }
 
-// Writes a key's note where notes are written. In any other mode the key
-// only sounds, in the sound of the part the keyboard is for, and the score
-// is left as it is.
-function press(midi: number): void {
+// Whether a key writes its note. In any mode but Notes it only sounds, and the
+// score is left as it is.
+function isWriting(): boolean {
+  return getEditor().mode.name === 'notes'
+}
+
+function write(midi: number): void {
+  update((editor) => typePitch(editor, midi))
+}
+
+// Sounds a key in the sound of the part the keyboard is for.
+function sound(midi: number): void {
   const editor = getEditor()
-  if (editor.mode.name === 'notes') {
-    update((now) => typePitch(now, midi))
-    return
-  }
   const { score } = editor
   const { key } = measureMetaAt(score, measureOf(editor))
   const part = partAt(score, partAtSelection(editor))
-  audition([pitchFromMidi(midi, key)], soundOf(part))
+  soundKey(pitchFromMidi(midi, key), soundOf(part))
 }
 
 // The measure the selection is in, or else the cursor.
@@ -63,9 +68,10 @@ function measureOf({ selection, cursor, score }: Editor): number {
   )
 }
 
-// It is pressed when the finger is lifted, and not at the click, which a
-// browser does not give for the second of two fingers that overlap. A finger
-// that slides the keyboard is taken over by the browser before that.
+// A key sounds when it goes down, as a piano's does. It writes when the finger
+// is lifted, since a finger that slides the keyboard is taken over by the
+// browser before that and is to write nothing. Neither waits for the click,
+// which a browser does not give for the second of two fingers that overlap.
 const Key = memo(function Key(props: {
   midi: number
   from: number
@@ -88,17 +94,24 @@ const Key = memo(function Key(props: {
       tabIndex={-1}
       onPointerDown={(event) => {
         keepFocus(event)
-        if (event.button === 0) pointer.current = event.pointerId
+        if (event.button !== 0) return
+        if (isWriting()) pointer.current = event.pointerId
+        else sound(midi)
       }}
       onPointerUp={(event) => {
-        if (pointer.current === event.pointerId) press(midi)
+        if (pointer.current === event.pointerId) write(midi)
+        // A browser may let a finger turn the sound on only as it is lifted.
+        // The key that went down is then heard.
+        if (!isWriting()) expectSound()
         lift()
       }}
       onPointerCancel={lift}
       onPointerLeave={lift}
       onClick={(event) => {
         // Pressed by something that is no pointer, such as a screen reader.
-        if (event.detail === 0) press(midi)
+        if (event.detail !== 0) return
+        if (isWriting()) write(midi)
+        else sound(midi)
       }}
     >
       <span>{midi % 12 === 0 && name}</span>
@@ -127,15 +140,49 @@ function isInSight(box: HTMLElement, midi: number): boolean {
   return middle >= 0 && middle <= box.clientWidth
 }
 
-// Slides the keyboard to the octave a note is in, from its C to its B.
-function showOctave(box: HTMLElement, midi: number): void {
-  const c = midi - (midi % 12)
-  const ends = [keyOn(box, c), keyOn(box, midi), keyOn(box, c + 11)].filter(
-    (key) => key !== null,
-  )
-  const left = Math.min(...ends.map((key) => key.offsetLeft))
-  const right = Math.max(...ends.map((key) => key.offsetLeft + key.offsetWidth))
-  if (ends.length > 0) box.scrollLeft = (left + right - box.clientWidth) / 2
+// Where some keys begin and end, from the left of the whole keyboard.
+function edgesOf(
+  box: HTMLElement,
+  midis: number[],
+): { left: number; right: number } | undefined {
+  const keys = midis
+    .map((midi) => keyOn(box, midi))
+    .filter((key) => key !== null)
+  if (keys.length === 0) return undefined
+  return {
+    left: Math.min(...keys.map((key) => key.offsetLeft)),
+    right: Math.max(...keys.map((key) => key.offsetLeft + key.offsetWidth)),
+  }
+}
+
+function fits(box: HTMLElement, midis: number[]): boolean {
+  const edges = edgesOf(box, midis)
+  return edges !== undefined && edges.right - edges.left <= box.clientWidth
+}
+
+// One key, and as many of the others as there is room for beside it, the
+// nearest first.
+function fittingWith(
+  box: HTMLElement,
+  first: number,
+  others: number[],
+): number[] {
+  return others
+    .toSorted((a, b) => Math.abs(a - first) - Math.abs(b - first))
+    .reduce(
+      (shown, midi) => (fits(box, [...shown, midi]) ? [...shown, midi] : shown),
+      [first],
+    )
+}
+
+// Slides the keyboard to some keys, with the whole of the octave the lowest is
+// in, from its C to its B, where there is room for it.
+function show(box: HTMLElement, midis: number[]): void {
+  const lowest = Math.min(...midis)
+  const c = lowest - (lowest % 12)
+  const withOctave = [c, ...midis, c + 11]
+  const edges = edgesOf(box, fits(box, withOctave) ? withOctave : midis)
+  if (edges) box.scrollLeft = (edges.left + edges.right - box.clientWidth) / 2
 }
 
 // The piano keyboard under the score. In Notes mode it writes notes: a key
@@ -184,22 +231,41 @@ export function EntryPiano() {
   const [lowestWritten] = written.map((note) => midiNumber(note))
 
   const box = useRef<HTMLDivElement>(null)
+  const isTouched = useRef(false)
+  const followTouch = (event: React.TouchEvent<HTMLElement>) => {
+    const keyboard = event.currentTarget
+    isTouched.current = [...event.nativeEvent.touches].some(
+      ({ target }) => target instanceof Node && keyboard.contains(target),
+    )
+  }
   // On another staff, under another clef, or for another instrument, it goes to
   // the octave that the next note is likely in.
   useLayoutEffect(() => {
-    if (box.current) showOctave(box.current, startingKey(getEditor()))
+    if (box.current) show(box.current, [startingKey(getEditor())])
   }, [partIndex, staff, clef, lowest])
-  // A note that is gone to is brought into sight. One that was written from
-  // the keyboard is in sight already, and nothing moves under the finger.
+  // The lit keys are brought into sight as they change, but not from under a
+  // finger, which is still down as the key it pressed writes a note. Where
+  // there is no room for all, the highest that sounds is, which is most often
+  // the melody, or the lowest of the selected note or chord, with those near it.
   useLayoutEffect(() => {
-    if (!box.current || lowestWritten === undefined) return
-    if (!isInSight(box.current, lowestWritten)) {
-      showOctave(box.current, lowestWritten)
-    }
-  }, [lowestWritten])
+    const first = sounding ? Math.max(...lit) : lowestWritten
+    if (!box.current || isTouched.current) return
+    if (first === undefined || lit.length === 0) return
+    const keyboard = box.current
+    const shown = fittingWith(keyboard, first, lit)
+    if (!shown.every((midi) => isInSight(keyboard, midi))) show(keyboard, shown)
+  }, [sounding, lit, lowestWritten])
 
   return (
-    <div className="entry-piano" role="group" aria-label="Piano keys" ref={box}>
+    <div
+      className="entry-piano"
+      role="group"
+      aria-label="Piano keys"
+      ref={box}
+      onTouchStart={followTouch}
+      onTouchEnd={followTouch}
+      onTouchCancel={followTouch}
+    >
       <div>
         {keys.map(({ midi, from, name }) => (
           <Key

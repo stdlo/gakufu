@@ -65,6 +65,11 @@ export function holdEditor(notice: string | undefined): void {
   held = notice
 }
 
+// Whether a take keeps the open editor from changing.
+export function isHeld(): boolean {
+  return held !== undefined
+}
+
 // Changes the open editor with one of the functions in `editor.ts`. Whatever
 // makes the change, the words of an open text are kept before it when it
 // would lose them.
