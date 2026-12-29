@@ -5,13 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./imported": "./src/imported.ts",
     "./build": "./samples/plugin.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@gakufu/core": "workspace:*"
+    "@gakufu/core": "workspace:*",
+    "@gakufu/soundfont": "workspace:*"
   },
   "devDependencies": {
     "@gakufu/test-browser": "workspace:*",

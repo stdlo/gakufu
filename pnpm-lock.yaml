@@ -199,6 +199,9 @@ importers:
       '@gakufu/render':
         specifier: workspace:*
         version: link:../../packages/render
+      '@gakufu/soundfont':
+        specifier: workspace:*
+        version: link:../../packages/soundfont
       '@gakufu/theory':
         specifier: workspace:*
         version: link:../../packages/theory
@@ -268,6 +271,9 @@ importers:
       '@gakufu/core':
         specifier: workspace:*
         version: link:../core
+      '@gakufu/soundfont':
+        specifier: workspace:*
+        version: link:../soundfont
     devDependencies:
       '@gakufu/test-browser':
         specifier: workspace:*

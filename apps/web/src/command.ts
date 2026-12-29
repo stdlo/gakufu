@@ -9,6 +9,8 @@ export type Shell = {
   togglePlayback: () => void
   // Fetches what the sound that was just chosen is played from.
   fetchSound: (sound: Sound) => void
+  // Asks for a soundfont's file, to import a sound from.
+  importSound: () => void
   openPalette: () => void
   // Lists the keys of the mode the editor is in.
   openKeys: () => void

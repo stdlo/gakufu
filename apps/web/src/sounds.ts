@@ -1,9 +1,15 @@
 // The sounds a part can be played in: what the app calls each, how large
 // those played from recordings are, and the choosing of one.
 
-import { setSound, type Instrument, type Sound } from '@gakufu/core'
+import {
+  setSound,
+  type ImportedSound,
+  type Instrument,
+  type Sound,
+} from '@gakufu/core'
 import { isSampled, OWN_SOUND, sampleFilesOf } from '@gakufu/playback'
 import { display, partAtSelection, type Editor } from './editor.ts'
+import { sizeOf } from './sizeOf.ts'
 
 // Each sound in the order it is listed: an instrument's own first, then
 // the recordings of that instrument.
@@ -34,7 +40,7 @@ export const SOUND_NAMES: Record<Sound, string> = {
 // played from recordings.
 export function detailOf(sound: Sound): string {
   if (!isSampled(sound)) return 'Made here'
-  return `Loads ${(sampleFilesOf(sound).bytes / 1_000_000).toFixed(1)} MB`
+  return `Loads ${sizeOf(sampleFilesOf(sound).bytes)}`
 }
 
 // The instrument whose notes show a sound off: its own, or the one whose
@@ -46,7 +52,10 @@ export function instrumentOf(sound: Sound): Instrument {
 // Chooses the sound of the part the selection is in. It is how the score
 // is played and no edit of the music, so it works while viewing and undo
 // doesn't step through it.
-export function chooseSound(editor: Editor, sound: Sound): Editor {
+export function chooseSound(
+  editor: Editor,
+  sound: Sound | ImportedSound,
+): Editor {
   const part = partAtSelection(editor)
   return display(editor, (score) => setSound(score, part, sound))
 }

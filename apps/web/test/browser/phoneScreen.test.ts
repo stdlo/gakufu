@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
@@ -90,11 +91,21 @@ test('what is chosen besides leaves the buttons as the device has them, and room
   assert.deepEqual(errors, [])
 })
 
-test("a part's sounds fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
+const TONES = fileURLToPath(
+  new URL(
+    '../../../../packages/soundfont/test/fixtures/tones.sf2',
+    import.meta.url,
+  ),
+)
+
+test("a part's sounds, an imported soundfont's among them, fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'This score')
-  const rows = await page.locator('.sounds > div').evaluateAll((all) =>
+  await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
+  const imported = page.getByRole('region', { name: 'Test tones' })
+  await imported.waitFor()
+  const rows = await page.locator('.sound').evaluateAll((all) =>
     all.map((row) => {
       const [choose, hear] = [...row.querySelectorAll('button')].map((button) =>
         button.getBoundingClientRect(),
@@ -107,7 +118,8 @@ test("a part's sounds fit a phone: each on a row of its own, as high as a finger
       }
     }),
   )
-  assert.equal(rows.length, 8)
+  // The app's own eight, and the fourteen of the soundfont.
+  assert.equal(rows.length, 22)
   for (const row of rows) {
     assert.ok(row.height >= 44)
     assert.ok(row.left >= 0 && row.right <= 390)

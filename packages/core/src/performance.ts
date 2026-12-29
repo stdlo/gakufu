@@ -7,6 +7,7 @@ import {
   voiceAt,
   type Event,
   type EventRef,
+  type ImportedSound,
   type Instrument,
   type Part,
   type Score,
@@ -53,7 +54,7 @@ export type PerformedNote = {
   instrument: Instrument
   // The sound chosen for its part, when one is: without one it is played
   // in its instrument's own.
-  sound?: Sound
+  sound?: Sound | ImportedSound
   // The event the note is written in: the first one, when it is tied.
   source: EventRef
   // For a note under a slur: whether the slur joins it to the note
@@ -359,7 +360,8 @@ function performPart(
   const events = playedEvents(part, index, measures)
   const turns = turnsOf(measures)
   const notes = joinTied(events, part.instrument)
-  if (part.sound) for (const note of notes) note.sound = part.sound
+  const sound = part.importedSound ?? part.sound
+  if (sound) for (const note of notes) note.sound = sound
   const pedals = pedalsOf(events, turns)
   holdByPedal(notes, pedals)
   const dynamics = events.flatMap(({ event: { dynamic }, start }) =>

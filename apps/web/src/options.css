@@ -349,7 +349,8 @@
   gap: var(--space-8);
 }
 
-.actions .tool {
+.actions .tool,
+.import-sound .tool {
   background: var(--paper);
   border-color: var(--edge);
 }

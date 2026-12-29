@@ -3,12 +3,21 @@
 // straight to samples.
 
 import { odeToJoy, performScore, type Sound } from '@gakufu/core'
-import { isSampled, Player } from '../../src/index.ts'
+import { openSoundfont, type Soundfont } from '@gakufu/soundfont'
+import {
+  soundfontBytes,
+  type WrittenSample,
+  type Zone,
+} from '../../../soundfont/test/soundfontFile.ts'
+import { bringLayers, forgetFont } from '../../src/imported.ts'
+import { areReady, isSampled, Player } from '../../src/index.ts'
+import { layersFor, startLayers } from '../../src/layers.ts'
 import { fetchSamples } from '../../src/samples.ts'
 import { createMaster, startVoice } from '../../src/voices.ts'
 
 const player = new Player()
-player.load(performScore(odeToJoy()))
+const ode = performScore(odeToJoy())
+player.load(ode)
 
 let started = 0
 let speakers: AnalyserNode | undefined
@@ -137,18 +146,13 @@ function amountOf(samples: Float32Array, midi: number): number {
   return Math.hypot(real, imaginary) / samples.length
 }
 
-// Renders one note of a sound by itself, held for some seconds from a
-// tenth of a second, and says how loud it is soon after it starts, a
-// second in, and just before it is let go; the largest step from one
-// sample to the next in its first second and a half and from then until
-// it is let go; and which of its pitch and the semitones either side of
-// it the sound has most of.
-async function renderHeld(sound: Sound, midi: number, seconds: number) {
-  const context = new OfflineAudioContext(1, (seconds + 1) * 44100, 44100)
-  await fetched(sound, context)
+// What is heard of a note that starts at a tenth of a second and is held for
+// some seconds: how loud it is soon after it starts, a second in, and just
+// before it is let go; the largest step from one sample to the next in its
+// first second and a half and from then until it is let go; and which of its
+// pitch and the semitones either side of it the sound has most of.
+function heardOf(samples: Float32Array, midi: number, seconds: number) {
   const end = 0.1 + seconds
-  startVoice(context, context.destination, { sound, midi, start: 0.1, end })
-  const samples = (await context.startRendering()).getChannelData(0)
   const between = (from: number, to: number) =>
     samples.subarray(Math.round(from * 44100), Math.round(to * 44100))
   const jumps = samples.map((value, index) => value - (samples[index - 1] ?? 0))
@@ -169,7 +173,124 @@ async function renderHeld(sound: Sound, midi: number, seconds: number) {
   }
 }
 
-const page = { player, observe, render, renderRun, renderHeld }
+// Renders one note of a sound by itself.
+async function renderHeld(sound: Sound, midi: number, seconds: number) {
+  const context = new OfflineAudioContext(1, (seconds + 1) * 44100, 44100)
+  await fetched(sound, context)
+  const end = 0.1 + seconds
+  startVoice(context, context.destination, { sound, midi, start: 0.1, end })
+  const samples = (await context.startRendering()).getChannelData(0)
+  return heardOf(samples, midi, seconds)
+}
+
+const TONES = {
+  'tones.sf2': new URL(
+    '../../../soundfont/test/fixtures/tones.sf2',
+    import.meta.url,
+  ),
+  'tones.sf3': new URL(
+    '../../../soundfont/test/fixtures/tones.sf3',
+    import.meta.url,
+  ),
+}
+
+// One of the soundfonts made for the tests, or one with a single sound, made
+// of what is given.
+async function fontOf(
+  made: keyof typeof TONES | { zone: Zone; sample: WrittenSample },
+): Promise<Soundfont> {
+  if (typeof made === 'string') {
+    const response = await fetch(TONES[made])
+    return openSoundfont(new File([await response.blob()], made))
+  }
+  const bytes = soundfontBytes({
+    presets: [{ name: 'One', program: 0, zones: [[[41, 0]]] }],
+    instruments: [[[...made.zone, [53, 0]]]],
+    samples: [made.sample],
+  })
+  return openSoundfont(new File([bytes], 'made.sf2'))
+}
+
+// Brings what one note of a soundfont's sound is played from.
+async function bringNote(
+  made: Parameters<typeof fontOf>[0],
+  program: number,
+  note: { midi: number; velocity?: number },
+) {
+  const font = await fontOf(made)
+  const sound = font.presets.find((preset) => preset.program === program)
+  if (!sound) throw new Error(`No sound ${program}`)
+  await bringLayers([{ sound, font, notes: [note] }])
+  return sound
+}
+
+// Renders one note of a soundfont's sound by itself.
+async function renderImported(
+  made: Parameters<typeof fontOf>[0],
+  program: number,
+  note: { midi: number; velocity?: number },
+  seconds: number,
+) {
+  const sound = await bringNote(made, program, note)
+  const context = new OfflineAudioContext(1, (seconds + 1) * 44100, 44100)
+  startLayers(context, context.destination, layersFor(sound, note) ?? [], {
+    midi: note.midi,
+    start: 0.1,
+    end: 0.1 + seconds,
+    level: 1,
+    breathSeconds: 0,
+  })
+  const samples = (await context.startRendering()).getChannelData(0)
+  return {
+    ...heardOf(samples, note.midi, seconds),
+    // Every tenth of a second, from the first of the note.
+    levels: Array.from({ length: (seconds + 0.5) * 10 }, (_, tenth) =>
+      loudnessOf(samples.subarray((tenth + 1) * 4410, (tenth + 2) * 4410)),
+    ),
+  }
+}
+
+// Why the notes of a sound can't be brought, in the words the user is told.
+function refusalOf(
+  made: Parameters<typeof fontOf>[0],
+): Promise<string | undefined> {
+  return bringNote(made, 0, { midi: 60 }).then(
+    () => undefined,
+    (error: unknown) => (error instanceof Error ? error.message : undefined),
+  )
+}
+
+// Which of two notes, one after the other, are ready to be played once the
+// first has been brought, and once its soundfont has been let go of.
+async function readyAfter(first: number, second: number) {
+  const sound = await bringNote('tones.sf2', 0, { midi: first })
+  const ready = () =>
+    [first, second].map((midi) =>
+      areReady([{ instrument: 'piano', sound, midi }]),
+    )
+  const brought = ready()
+  forgetFont(sound.font)
+  return { brought, forgotten: ready() }
+}
+
+// Gives the player Ode to Joy in a soundfont's sound that was not brought.
+async function loadUnbrought(): Promise<void> {
+  const [sound] = (await fontOf('tones.sf2')).presets
+  if (!sound) throw new Error('No sound')
+  player.load({ ...ode, notes: ode.notes.map((note) => ({ ...note, sound })) })
+}
+
+const page = {
+  player,
+  observe,
+  render,
+  renderRun,
+  renderHeld,
+  renderImported,
+  refusalOf,
+  readyAfter,
+  loadUnbrought,
+}
 
 declare global {
   interface Window {

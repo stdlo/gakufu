@@ -3,9 +3,9 @@
 // name that starts with the build's own and changes whenever one of the
 // app's files does, the list of the files every visitor needs, the list of
 // those fetched when they are first used, which are what only the
-// transcriber, one sampled sound, or reading a PDF or a photo needs, a
-// look's font, and the list of what changed, and the folder of those that
-// are for reading.
+// transcriber, one sampled sound, reading a soundfont, or reading a PDF or a
+// photo needs, a look's font, and the list of what changed, and the folder
+// of those that are for reading a PDF or a photo.
 //
 // A newer build answers for every page as soon as it is installed, so the
 // next page loaded is the newer one. A page that was open goes on running
@@ -41,10 +41,10 @@ function laterIn(folder) {
 }
 
 // Brings what is kept up to this version, in a browser that has used the
-// transcriber, a sampled sound, a look's font, or the list of what changed:
-// once fetched, it goes on working with no network. What has never been used
-// is still not fetched. Nor are the reader's files, which are many times the
-// size: a new one is fetched when a page is next read.
+// transcriber, a sampled sound, a soundfont, a look's font, or the list of
+// what changed: once fetched, it goes on working with no network. What has
+// never been used is still not fetched. Nor are the reader's files, which are
+// many times the size: a new one is fetched when a page is next read.
 async function renewKept() {
   const kept = await caches.open(KEPT)
   const have = new Set((await kept.keys()).map((request) => request.url))

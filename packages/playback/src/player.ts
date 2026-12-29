@@ -12,8 +12,10 @@ import {
   timeAt,
   type Anchor,
 } from './schedule.ts'
+import { layersFor, startLayers } from './layers.ts'
+import { isImported } from './sounds.ts'
 import type { Voice } from './voice.ts'
-import { startVoice } from './voices.ts'
+import { breathOf, startVoice } from './voices.ts'
 
 // Notes go to the audio clock this many seconds ahead, so a busy main
 // thread doesn't hold them up. A background tab's timers fire only once a
@@ -201,14 +203,33 @@ function sound(run: Run, note: PerformedNote): void {
   const start = Math.max(timeAt(run.anchor, note.start), earliest)
   const end = timeAt(run.anchor, soundingEnd(note))
   if (end <= start) return
-  const { instrument, midi, slur } = note
-  const voice = startVoice(context, run.mix, {
-    sound: note.sound ?? instrument,
+  run.voices.push({ note, voice: started(run, note, start, end) })
+}
+
+function started(
+  { output, mix }: Run,
+  note: PerformedNote,
+  start: number,
+  end: number,
+): Voice {
+  const { instrument, sound: chosen = instrument, midi, slur } = note
+  const played = {
     midi,
     start,
     end,
     level: levelOf(note),
     ...(slur ? { slur } : {}),
-  })
-  run.voices.push({ note, voice })
+  }
+  if (!isImported(chosen)) {
+    return startVoice(output.context, mix, { ...played, sound: chosen })
+  }
+  const layers = layersFor(chosen, note)
+  if (layers) {
+    return startLayers(output.context, mix, layers, {
+      ...played,
+      breathSeconds: breathOf(instrument),
+    })
+  }
+  // Without its soundfont it is heard in its instrument's own sound.
+  return startVoice(output.context, mix, { ...played, sound: instrument })
 }

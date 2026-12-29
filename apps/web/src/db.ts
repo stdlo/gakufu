@@ -72,7 +72,14 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-const STORES = ['scores', 'listed', 'sources', 'reports'] as const
+// A soundfont that the user imported: its own name, and its file. It is kept as
+// it is, which a browser leaves on the disk until some of it is read. Safari
+// keeps no file in a private window, and refuses.
+export type KeptSoundfont = { id: string; name: string; file: File }
+
+// What is kept under a score's id.
+const SCORE_STORES = ['scores', 'listed', 'sources', 'reports'] as const
+const STORES = [...SCORE_STORES, 'soundfonts'] as const
 type StoreName = (typeof STORES)[number]
 
 // Where, before the measures to check were marked in the score itself, the
@@ -144,8 +151,8 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // kept what an import left out and marked the measures to check in the
 // scores, and version 4 the scores with their held syllables. Test builds
 // had a version 3 and a version 4 of their own with the list of scores.
-// This one keeps all of that.
-const VERSION = 5
+// Version 5 kept all of that, and this one keeps the user's soundfonts too.
+const VERSION = 6
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
@@ -421,7 +428,7 @@ export function restoreScore(id: string): Promise<boolean> {
 export async function clearDeleted(): Promise<void> {
   const database = await open()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORES, 'readwrite')
+    const transaction = database.transaction(SCORE_STORES, 'readwrite')
     // The list says when each was deleted, so no score is read for it.
     const read: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
@@ -430,7 +437,9 @@ export async function clearDeleted(): Promise<void> {
       const latest = Date.now() - DELETED_FOR
       for (const { id, deleted } of read.result) {
         if (deleted === undefined || deleted > latest) continue
-        for (const name of STORES) transaction.objectStore(name).delete(id)
+        for (const name of SCORE_STORES) {
+          transaction.objectStore(name).delete(id)
+        }
       }
       transaction.commit()
     }
@@ -480,6 +489,28 @@ export function loadReport(id: string): Promise<KeptReport | undefined> {
 
 export async function saveReport(report: KeptReport): Promise<void> {
   await run('reports', 'readwrite', (store) => store.put(report))
+}
+
+export function listSoundfonts(): Promise<KeptSoundfont[]> {
+  return run<KeptSoundfont[]>('soundfonts', 'readonly', (store) =>
+    store.getAll(),
+  )
+}
+
+export function loadSoundfont(id: string): Promise<KeptSoundfont | undefined> {
+  return run<KeptSoundfont | undefined>('soundfonts', 'readonly', (store) =>
+    store.get(id),
+  )
+}
+
+export async function saveSoundfont(soundfont: KeptSoundfont): Promise<void> {
+  await run('soundfonts', 'readwrite', (store) => store.put(soundfont))
+  // It is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
+export async function deleteSoundfont(id: string): Promise<void> {
+  await run('soundfonts', 'readwrite', (store) => store.delete(id))
 }
 
 // An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is

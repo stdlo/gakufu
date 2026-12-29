@@ -16,6 +16,7 @@
     "@gakufu/playback": "workspace:*",
     "@gakufu/reader": "workspace:*",
     "@gakufu/render": "workspace:*",
+    "@gakufu/soundfont": "workspace:*",
     "@gakufu/theory": "workspace:*",
     "@gakufu/transcribe": "workspace:*",
     "react": "^19.3.1",
