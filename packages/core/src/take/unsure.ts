@@ -5,7 +5,7 @@
 
 import { produce, type Draft } from 'immer'
 import { hashOf } from '../hash.ts'
-import type { MeasureRef, Score, StaffMeasure } from '../model.ts'
+import type { MeasureRef, Score, StaffMeasure, UnsureFrom } from '../model.ts'
 
 // A number that stands for a measure's notes: the same for the same
 // pitches and lengths, whatever else is written with them, and all but
@@ -32,21 +32,34 @@ function isUnsure(measure: StaffMeasure): boolean {
   )
 }
 
-// The score with these measures marked unsure, as their notes are now.
-export function markUnsure(score: Score, measures: MeasureRef[]): Score {
+// The score with these measures marked unsure, as their notes are now, and
+// with what left them so.
+export function markUnsure(
+  score: Score,
+  measures: MeasureRef[],
+  from: UnsureFrom,
+): Score {
   return produce(score, (draft) => {
     for (const { part, staff, measure } of measures) {
       const marked = draft.parts[part]?.staves[staff]?.measures[measure]
-      if (marked) marked.unsureOf = fingerprint(marked)
+      if (!marked) continue
+      marked.unsureOf = fingerprint(marked)
+      marked.unsureFrom = from
     }
   })
 }
 
-// The score with these measures no longer marked, as they are written anew.
+function unmark(measure: Draft<StaffMeasure> | undefined): void {
+  delete measure?.unsureOf
+  delete measure?.unsureFrom
+}
+
+// The score with these measures no longer marked, as they are written anew
+// or passed as right.
 export function clearUnsure(score: Score, measures: MeasureRef[]): Score {
   return produce(score, (draft) => {
     for (const { part, staff, measure } of measures) {
-      delete draft.parts[part]?.staves[staff]?.measures[measure]?.unsureOf
+      unmark(draft.parts[part]?.staves[staff]?.measures[measure])
     }
   })
 }
@@ -79,6 +92,14 @@ function measuresThat(
   )
 }
 
+// What left a measure unsure, for one that still is: 'unknown' in a score
+// from before that was kept.
+export function unsureFrom(
+  measure: StaffMeasure,
+): UnsureFrom | 'unknown' | undefined {
+  return isUnsure(measure) ? (measure.unsureFrom ?? 'unknown') : undefined
+}
+
 // Every measure that is unsure.
 export function unsureOfTakes(score: Score): MeasureRef[] {
   return measuresThat(score, isUnsure)
@@ -91,13 +112,4 @@ export function dropStaleMarks(score: Score): Score {
     (measure) => measure.unsureOf !== undefined && !isUnsure(measure),
   )
   return clearUnsure(score, stale)
-}
-
-// The score with one measure passed as right, on every staff.
-export function passUnsure(score: Score, measure: number): Score {
-  return produce(score, (draft) => {
-    for (const part of draft.parts) {
-      for (const staff of part.staves) delete staff.measures[measure]?.unsureOf
-    }
-  })
 }

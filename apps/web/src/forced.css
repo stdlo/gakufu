@@ -34,6 +34,12 @@
     border: 2px solid ButtonText !important;
   }
 
+  /* What can be done about a thing to check, and closing the list: a look
+     may show a button by its ground alone. */
+  .check-list button:not(.check-line) {
+    border: 1px solid ButtonText !important;
+  }
+
   button:is(:disabled, [aria-disabled='true']) {
     border-color: GrayText !important;
     color: GrayText !important;

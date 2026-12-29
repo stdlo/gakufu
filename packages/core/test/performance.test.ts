@@ -931,29 +931,23 @@ test('a D.S. inside a repeat is taken on the last pass, and the coda takes its o
 
 test('a score whose jumps cannot be followed plays straight through and says why', () => {
   const broken: [Partial<MeasureMeta>[], string][] = [
-    [
-      [{}, {}, {}, { jump: 'ds' }],
-      'its D.S. has no segno before it to go back to.',
-    ],
+    [[{}, {}, {}, { jump: 'ds' }], 'the D.S. has no segno before it.'],
     [
       [{}, { toCoda: true }, {}, { jump: 'dcAlCoda' }],
-      'its To Coda has no coda sign after it to go to.',
+      'the To Coda has no coda sign after it.',
     ],
-    [
-      [{}, {}, {}, { jump: 'dcAlFine' }],
-      'it is played back to a Fine that is not there.',
-    ],
+    [[{}, {}, {}, { jump: 'dcAlFine' }], 'there is no Fine to play back to.'],
     [
       [{ coda: true }, {}, {}, { jump: 'dsAlCoda', segno: true }],
-      'it is played back to a To Coda that is not there.',
+      'there is no To Coda to play back to.',
     ],
     [
       [{}, { jump: 'dc' }, {}, { jump: 'dc' }],
-      'it has more than one D.C. or D.S.',
+      'there is more than one D.C. or D.S.',
     ],
     [
       [{ segno: true }, { segno: true }, {}, { jump: 'ds' }],
-      'it has more than one segno.',
+      'there is more than one segno.',
     ],
     [
       [
@@ -962,7 +956,7 @@ test('a score whose jumps cannot be followed plays straight through and says why
         { ending: [2] },
         { jump: 'dcAlFine' },
       ],
-      'its Fine is under an ending that is not played again after the jump.',
+      'the Fine is under an ending the jump skips.',
     ],
     [
       [
@@ -971,7 +965,7 @@ test('a score whose jumps cannot be followed plays straight through and says why
         { ending: [2], jump: 'dcAlCoda' },
         { coda: true },
       ],
-      'its To Coda is under an ending that is not played again after the jump.',
+      'the To Coda is under an ending the jump skips.',
     ],
     [
       [
@@ -980,7 +974,7 @@ test('a score whose jumps cannot be followed plays straight through and says why
         { ending: [2] },
         { jump: 'ds' },
       ],
-      'its segno is under an ending that is not played again after the jump.',
+      'the segno is under an ending the jump skips.',
     ],
   ]
   for (const [marks, why] of broken) {

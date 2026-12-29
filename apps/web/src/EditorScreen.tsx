@@ -1,4 +1,4 @@
-import { measureNumbers, passUnsure, type ImportReport } from '@gakufu/core'
+import { measureNumbers, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
@@ -19,8 +19,8 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { commit, holdsSelecting, refuse } from './editor.ts'
-import { goToMeasure, select } from './selection.ts'
+import { goToCheck } from './checking.ts'
+import { refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -45,8 +45,7 @@ import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
-  markChecked,
-  problemMeasures,
+  showSource,
   toggleSourceShown,
   useSource,
 } from './source.ts'
@@ -55,6 +54,8 @@ import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { UnderBar } from './UnderBar.tsx'
+import { ToCheckPanel } from './ToCheck.tsx'
+import { toCheck, type Check } from './toCheck.ts'
 import { VerseText } from './VerseText.tsx'
 import { dropVerseText, keepVerseText, openText } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
@@ -69,35 +70,30 @@ let saidOfJumps: string | undefined
 // and it is played straight through.
 function sayJumpNotice(): void {
   const { score } = getEditor()
-  const notice = jumpNotice(score)
+  // A jump that was passed as right to leave as written is not spoken of.
+  const isToCheck = toCheck(score).some(({ kind }) => kind === 'jump')
+  const notice = isToCheck ? jumpNotice(score) : undefined
   if (!notice || saidOfJumps === `${score.id} ${notice}`) return
   saidOfJumps = `${score.id} ${notice}`
   update((editor) => refuse(editor, notice))
 }
 
-// Selects the first note of the next measure that wants a look, going
-// round from the end to the start. While selecting is held on, the selection
-// goes on to that measure.
-function goToProblem(direction: 1 | -1): void {
-  const editor = getEditor()
-  const problems = problemMeasures(editor.score)
-  const from = editor.selection?.head.measure ?? -1
-  const measure =
-    direction === 1
-      ? (problems.find((problem) => problem > from) ?? problems[0])
-      : (problems.findLast((problem) => problem < from) ?? problems.at(-1))
-  if (measure === undefined) {
-    update((current) => refuse(current, NO_PROBLEMS))
-    return
+// Changes the open score or moves in it, with a lyric or chord symbol being
+// typed, or the words of an open text, kept first.
+function keepingTyped(change: (editor: Editor) => Editor): void {
+  const typing = document.activeElement
+  if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
+    typing.blur()
   }
-  update((current) =>
-    holdsSelecting(current)
-      ? goToMeasure(current, measure)
-      : select(current, { part: 0, staff: 0, measure, voice: 0, event: 0 }),
-  )
+  update((editor) => change(keepVerseText(editor)))
 }
 
-const NO_PROBLEMS = 'Nothing left to check.'
+// Goes to a thing to check that was pressed, in the score and on the
+// original pages where it has them.
+function goTo(check: Check): void {
+  keepingTyped((editor) => goToCheck(editor, check))
+  showSource()
+}
 
 const ALWAYS_PIANO = 'On a touch screen the piano keys stay.'
 
@@ -154,11 +150,15 @@ export function EditorScreen(props: {
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
   const [playing, setPlaying] = useState(false)
-  // The fingering panel starts open on a guitar score, where it shows
-  // the neck. On a narrow screen it would take half the music's room, so
-  // there it waits to be asked for.
-  const [sidePanel, setSidePanel] = useState(
-    () => hasGuitar && window.matchMedia('(min-width: 801px)').matches,
+  // What is beside the score. The fingering panel starts open on a guitar
+  // score, where it shows the neck. On a narrow screen it would take half
+  // the music's room, so there it waits to be asked for.
+  const [sidePanel, setSidePanel] = useState<
+    'fingering' | 'checks' | undefined
+  >(() =>
+    hasGuitar && window.matchMedia('(min-width: 801px)').matches
+      ? 'fingering'
+      : undefined,
   )
   // The piano keys for a mouse, when they are asked for. A finger has them
   // whenever notes are written, but where the guitar's neck, which writes
@@ -167,7 +167,12 @@ export function EditorScreen(props: {
   const isTouch = pressedBy() === 'touch'
   const showsPiano =
     mode === 'notes' &&
-    (isTouch ? !(sidePanel && instrument === 'guitar') : piano)
+    (isTouch ? !(sidePanel === 'fingering' && instrument === 'guitar') : piano)
+  const toggleSide = (panel: 'fingering' | 'checks') =>
+    setSidePanel((shown) => (shown === panel ? undefined : panel))
+  const leftToCheck = useEditor((editor) => toCheck(editor.score).length)
+  // The import report is a way in to the list until the list is open.
+  const wayInToChecks = sidePanel === 'checks' ? 0 : leftToCheck
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -204,7 +209,8 @@ export function EditorScreen(props: {
     },
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
-    toggleSidePanel: () => setSidePanel((shown) => !shown),
+    toggleSidePanel: () => toggleSide('fingering'),
+    toggleChecks: () => toggleSide('checks'),
     togglePiano: () => {
       if (isTouch) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
@@ -212,20 +218,8 @@ export function EditorScreen(props: {
     openOptions: () => document.getElementById('options')?.showPopover(),
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
-    goToProblem,
-    passMeasure: () => {
-      const { score, selection } = getEditor()
-      const measure = selection?.head.measure
-      const recognized =
-        measure === undefined ? undefined : score.measures[measure]?.recognized
-      if (recognized !== undefined) markChecked(recognized)
-      // A measure a take was unsure of is marked in the score itself, so
-      // passing it is a change like any other, with its step for Undo.
-      const passed = measure === undefined ? score : passUnsure(score, measure)
-      if (passed !== score) update((editor) => commit(editor, passed, {}))
-      goToProblem(1)
-    },
     toggleSource: toggleSourceShown,
+    showSource,
     detachSource: () => void detachSource(),
     exportMusicXml: () => saveMusicXml(getEditor().score),
     exportMidi: () => saveMidi(getEditor().score),
@@ -275,16 +269,7 @@ export function EditorScreen(props: {
       update((editor) => refuse(editor, notice))
       return
     }
-    if (edit) {
-      // A lyric or chord symbol being typed is kept before the command
-      // changes the score or moves the selection from its note.
-      const typing = document.activeElement
-      if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
-        typing.blur()
-      }
-      // So are the words of an open text.
-      update((editor) => edit(keepVerseText(editor), answer))
-    }
+    if (edit) keepingTyped((editor) => edit(editor, answer))
     act?.(shell)
   }
 
@@ -351,7 +336,8 @@ export function EditorScreen(props: {
       <TopBar
         run={run}
         playing={playing}
-        sidePanel={sidePanel}
+        sidePanel={sidePanel === 'fingering'}
+        checks={sidePanel === 'checks'}
         piano={piano}
         listing={palette !== undefined}
       />
@@ -372,17 +358,31 @@ export function EditorScreen(props: {
           onClose={() => setSharedAs(undefined)}
         />
       )}
-      {props.report && props.report.items.length > 0 && (
+      {props.report && (props.report.items.length > 0 || wayInToChecks > 0) && (
         <ImportedChanges
           items={props.report.items}
           numbers={numbers}
+          toCheck={wayInToChecks}
+          onOpen={() => setSidePanel('checks')}
           onClose={props.onReportClosed}
         />
       )}
       <div className="work">
         {source?.shown && <SourcePane source={source} />}
-        <ScoreSurface />
-        {sidePanel && <SidePanel />}
+        <ScoreSurface
+          onCheck={(check) => {
+            setSidePanel('checks')
+            goTo(check)
+          }}
+        />
+        {sidePanel === 'fingering' && <SidePanel />}
+        {sidePanel === 'checks' && (
+          <ToCheckPanel
+            onGo={goTo}
+            onFix={keepingTyped}
+            onClose={() => setSidePanel(undefined)}
+          />
+        )}
       </div>
       {isTextOpen && <VerseText />}
       {mode !== 'view' && !isTextOpen && (

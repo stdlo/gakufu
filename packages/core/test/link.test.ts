@@ -8,6 +8,7 @@ import {
   newScore,
   odeToJoy,
   scoreToFile,
+  passAsRight,
   setClef,
   toggleOctaveLine,
   unsureOfTakes,
@@ -183,8 +184,11 @@ test('a link leaves out what a take or an import was unsure of and the places on
   const first = { part: 0, staff: 0, measure: 0, voice: 0 }
   const heard = writeTake(odeToJoy(), take, first)
   assert.equal(unsureOfTakes(heard).length, 1)
+  const passed = passAsRight(heard, [
+    { at: { part: 0, staff: 0, measure: 1 }, finding: 'short 3 of 4' },
+  ])
   const read = {
-    ...heard,
+    ...passed,
     measures: heard.measures.map((meta, recognized) => ({
       ...meta,
       recognized,
@@ -192,6 +196,11 @@ test('a link leaves out what a take or an import was unsure of and the places on
   }
   const opened = scoreFromLink(fragmentOf(read))
   assert.deepEqual(unsureOfTakes(opened), [])
+  const measures = opened.parts[0]?.staves[0]?.measures ?? []
+  assert.deepEqual(
+    measures.filter(({ unsureFrom, passed }) => unsureFrom || passed),
+    [],
+  )
   assert.deepEqual(opened.measures, odeToJoy().measures)
   assert.deepEqual(
     opened.parts[0]?.staves[0]?.measures[0]?.voices,

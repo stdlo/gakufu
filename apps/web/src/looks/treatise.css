@@ -116,8 +116,10 @@
   }
 
   /* A tool of the bars has no line until it is pressed, nor has the quiet
-     button at the end of a score's row. */
-  [data-look='treatise'] :is(.tool, .menu > button, .wordmark) {
+     button at the end of a score's row, nor what is to check, in the list or
+     on the page. */
+  [data-look='treatise']
+    :is(.tool, .menu > button, .wordmark, .check-line, .check-mark) {
     border-bottom-color: transparent;
   }
 

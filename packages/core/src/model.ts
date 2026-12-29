@@ -148,7 +148,15 @@ export type StaffMeasure = {
   // that number, nobody has changed one, and the measure is shown as
   // unsure.
   unsureOf?: number
+  // What left it unsure: the reading of a page, a take, or a measure an
+  // import added as a guess. A score from before this was kept has none.
+  unsureFrom?: UnsureFrom
+  // What was found to check in this measure and passed as right as it is
+  // written, each by the words the finding is known by. A finding is not
+  // shown again while it stays as it was passed.
+  passed?: string[]
 }
+export type UnsureFrom = 'page' | 'take' | 'guess'
 
 // An octave line as it is said. Under 8va and 15ma the notes are written one
 // and two octaves below where they sound, with the line over the staff; under

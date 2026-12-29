@@ -15,6 +15,21 @@
     clip-path: inset(50%);
   }
 
+  /* The row is full, so the way in to what is left to check stands in the
+     place of Fingering for as long as there is something to check, and what
+     comes after it stays where it is. */
+  .bar.top:has(> .to-check) > .fingering {
+    display: none;
+  }
+
+  .bar.top > .fingering ~ * {
+    order: 1;
+  }
+
+  .bar.top > .to-check {
+    order: 0;
+  }
+
   .bar.top > :is(.speed, .for-mouse) {
     display: none;
   }
@@ -210,11 +225,17 @@
     line-clamp: 2;
   }
 
-  .status .notice {
+  /* What is to check where the selection is has a row of its own too. */
+  .status :is(.notice, .checking) {
     flex-basis: 100%;
     max-width: none;
     order: 1;
     padding: var(--space-4) var(--space-12);
+  }
+
+  /* The open list says it already. */
+  .editor:has(.check-list) .status .checking {
+    display: none;
   }
 
   /* Of what is selected only how much is said, so that the page stays

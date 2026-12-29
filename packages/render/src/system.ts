@@ -51,7 +51,6 @@ import {
 import {
   connect,
   dressedStave,
-  flagFullness,
   placeTempo,
   signsWidth,
   tempoRoom,
@@ -359,10 +358,6 @@ export function drawSystem(
       for (const beam of engraved.beams) beam.setContext(ctx).draw()
     }
     connect(ctx, parts, score, index, offset === 0)
-    drawn.forEach(({ stave }, k) => {
-      const slot = slots[k]
-      if (slot) flagFullness(ctx, stave, written, { ...slot, measure: index })
-    })
 
     geometry.measures.push({
       measure: index,

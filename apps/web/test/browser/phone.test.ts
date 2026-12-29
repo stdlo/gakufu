@@ -8,6 +8,7 @@ import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
 import { chromiumOnly, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
+import { FOUR_TO_CHECK } from './fourToCheck.ts'
 import { savedScore } from './savedScore.ts'
 
 let server: ViteDevServer
@@ -1147,6 +1148,38 @@ for (const [width, gap] of [
   })
 }
 
+for (const [width, gap] of [
+  [390, 4],
+  [360, 4],
+  [320, 2],
+] as const) {
+  test(`the count of what is left to check stands in the top bar's one row in Fingering's place, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
+    await openSample(page, 'Ode to Joy')
+    const without = await topBar(page)
+    await page.goBack()
+    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+    const count = page.locator('.bar.top .to-check')
+    await count.waitFor()
+    await page.locator('.systems svg').first().waitFor()
+    const places = await topBar(page)
+    assert.deepEqual(
+      places.toSorted((one, other) => one.left - other.left),
+      without,
+    )
+    for (const [index, { right }] of without.slice(0, -1).entries()) {
+      const next = without[index + 1]?.left ?? 0
+      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
+    }
+    assert.equal(
+      await page.locator('.bar.top').getByText('Fingering').isVisible(),
+      false,
+    )
+    await assertUsable(page, 'To check')
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('a narrow phone shows the half of View and Edit that is not on, whose name says both', async () => {
   const { page, errors } = await openApp(320)
   await openSample(page, 'Ode to Joy')
@@ -2214,5 +2247,33 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'A notice with its button')
   await offer.tap()
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  assert.deepEqual(errors, [])
+})
+
+test('on a phone a score with four things to check is walked down to none by taps', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('.systems svg').first().waitFor()
+  const wayIn = page.locator('.bar.top .to-check')
+  assert.equal(await wayIn.textContent(), '4 to check')
+  assert.deepEqual(await troubles(page), [])
+  await wayIn.tap()
+  const list = page.getByLabel('To check')
+  const lines = list.locator('.check-line')
+  assert.equal(await lines.count(), 4)
+  await page.getByRole('button', { name: SWITCH.Edit }).tap()
+
+  // A tap on a mark on the page goes to it, and its line has the buttons.
+  await page.locator('.overlay .check-mark', { hasText: 'short' }).tap()
+  await list.getByRole('button', { name: 'Fill with rests' }).tap()
+  assert.equal(await lines.count(), 3)
+  await lines.first().tap()
+  await list.getByRole('button', { name: 'Right as written' }).tap()
+  await list.getByRole('button', { name: 'Right as written' }).tap()
+  assert.equal(await wayIn.textContent(), '1 to check')
+  await list.getByRole('button', { name: 'Leave as written' }).tap()
+  await list.getByText('Nothing left to check.').waitFor()
+  assert.equal(await wayIn.count(), 0)
+  assert.equal(await page.locator('.overlay .check-tag').count(), 0)
   assert.deepEqual(errors, [])
 })

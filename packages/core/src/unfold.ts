@@ -141,19 +141,19 @@ function routeOf(measures: MeasureMeta[]): Route | string | undefined {
   const [coda, ...moreCodas] = marked(measures, 'coda')
   const [toCoda, ...moreToCodas] = marked(measures, 'toCoda')
   const [fine, ...moreFines] = marked(measures, 'fine')
-  if (moreJumps.length > 0) return 'it has more than one D.C. or D.S.'
-  if (moreSegnos.length > 0) return 'it has more than one segno.'
-  if (moreCodas.length > 0) return 'it has more than one coda sign.'
-  if (moreToCodas.length > 0) return 'it has more than one To Coda.'
-  if (moreFines.length > 0) return 'it has more than one Fine.'
+  if (moreJumps.length > 0) return 'there is more than one D.C. or D.S.'
+  if (moreSegnos.length > 0) return 'there is more than one segno.'
+  if (moreCodas.length > 0) return 'there is more than one coda sign.'
+  if (moreToCodas.length > 0) return 'there is more than one To Coda.'
+  if (moreFines.length > 0) return 'there is more than one Fine.'
   if (toCoda !== undefined && (coda === undefined || coda <= toCoda)) {
-    return 'its To Coda has no coda sign after it to go to.'
+    return 'the To Coda has no coda sign after it.'
   }
   const jump = from === undefined ? undefined : measures[from]?.jump
   if (from === undefined || !jump) return undefined
   const goesToSegno = GOES_TO_SEGNO.includes(jump)
   if (goesToSegno && (segno === undefined || segno > from)) {
-    return 'its D.S. has no segno before it to go back to.'
+    return 'the D.S. has no segno before it.'
   }
   const to = goesToSegno && segno !== undefined ? segno : 0
   const isBetween = (measure: number | undefined): measure is number =>
@@ -161,11 +161,11 @@ function routeOf(measures: MeasureMeta[]): Route | string | undefined {
   // On the way back only the last ending of a repeat is played.
   const playedBack = repeatedOrder(measures, true)
   const passedBy = (sign: string) =>
-    `its ${sign} is under an ending that is not played again after the jump.`
+    `the ${sign} is under an ending the jump skips.`
   if (goesToSegno && !playedBack.includes(to)) return passedBy('segno')
   if (GOES_TO_CODA.includes(jump)) {
     if (!isBetween(toCoda) || coda === undefined) {
-      return 'it is played back to a To Coda that is not there.'
+      return 'there is no To Coda to play back to.'
     }
     return playedBack.includes(toCoda)
       ? { from, to, until: { kind: 'coda', toCoda, coda } }
@@ -179,12 +179,12 @@ function routeOf(measures: MeasureMeta[]): Route | string | undefined {
       : passedBy('Fine')
   }
   return STOPS_AT_FINE.includes(jump)
-    ? 'it is played back to a Fine that is not there.'
+    ? 'there is no Fine to play back to.'
     : { from, to, until: { kind: 'end' } }
 }
 
-// Why a score's jumps cannot be followed, as the end of a sentence that
-// starts with the score, or undefined when they can or it has none. Such a
+// Why a score's jumps cannot be followed, as a sentence that goes on after a
+// colon, or undefined when they can or it has none. Such a
 // score is played straight through, its repeats taken and its jumps not.
 export function jumpProblem(measures: MeasureMeta[]): string | undefined {
   const route = routeOf(measures)

@@ -1,10 +1,10 @@
 import { measureNumbers } from '@gakufu/core'
 import { Fragment, useMemo } from 'react'
+import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf, type Where } from './lookup.ts'
-import { lengthNotice } from './measures.ts'
 import { pressedBy, type By, type Told } from './pointer.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
@@ -85,7 +85,9 @@ export function StatusLine(props: {
     return mode.name === 'notes' ? cursor.measure : selection?.head.measure
   })
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
-  const uneven = useEditor(lengthNotice)
+  // What is to check where the selection is, in the words of its line in
+  // the list.
+  const toCheck = useEditor((editor) => currentCheck(editor)?.says)
   return (
     <footer className="status">
       <strong className={isSelecting ? 'mode selecting' : 'mode'}>
@@ -122,8 +124,8 @@ export function StatusLine(props: {
           />
         </span>
       )}
-      {uneven && <span className="place problem">{uneven}</span>}
-      {!uneven && measure !== undefined && (
+      {toCheck && <span className="checking problem">{toCheck}</span>}
+      {measure !== undefined && (
         <span className="place">
           {numbers[measure] === 0
             ? 'Pickup measure'

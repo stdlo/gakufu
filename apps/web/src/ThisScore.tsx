@@ -51,12 +51,12 @@ const OTHERS = commandsAt('score').filter((command) => !hasOwnControl(command))
 const GROUPS: [string | undefined, Command[]][] = [
   ['Title and composer', OTHERS.filter(({ ask }) => ask)],
   [undefined, OTHERS.filter(({ oneOf }) => oneOf)],
-  ['What was imported', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
+  ['To check', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
 ]
 
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, and exporting it, its title and composer, what an
-// import was unsure of, and for the part the selection is in its instrument,
+// it is, sharing, saving, and exporting it, its title and composer, what is
+// left to check in it, and for the part the selection is in its instrument,
 // what is shown under its staves, and the sound it is played in. A field or a
 // list that sets something closes the menu, as in every menu of commands.
 // What another choice did, or why it did nothing, is said under the heading,

@@ -1,14 +1,6 @@
 import type { ImportReport } from '@gakufu/core'
 import { HelpAt } from './HelpAt.tsx'
 import { measureList } from './measures.ts'
-import { keyName } from './keyNames.ts'
-import { inWords, type Told } from './pointer.ts'
-
-// How the measures that hold a guess are gone through.
-const TINTED: Told = {
-  keys: `Tinted: ${keyName('F8')} goes to the next.`,
-  touch: 'Tinted: “Next problem”, in “This score”, goes on.',
-}
 
 type Item = ImportReport['items'][number]
 
@@ -32,24 +24,27 @@ function whereOf(item: Item, numbers: number[]): string {
     : `, ${count} times, first in ${measure}`
 }
 
-// What an import could not take from the file as it was, in a bar over the
-// score: what it added as a guess, which the score has tinted, in plain
-// sight, and the rest under a line that unfolds.
+// What came of an import, in a bar over the score: the way in to what it
+// left to check, what it added as a guess, in plain sight, and under a line
+// that unfolds, what it left out or changed for good, which is only to know.
 export function ImportedChanges(props: {
   items: Item[]
   // Each measure's number as it is printed.
   numbers: number[]
+  // How many things are left to check in the score, for as long as the bar
+  // is a way in to them.
+  toCheck: number
+  onOpen: () => void
   onClose: () => void
 }) {
   const guesses = props.items.filter(({ outcome }) => outcome === 'guessed')
   const items = props.items.filter(({ outcome }) => outcome !== 'guessed')
   return (
-    <aside className="report" aria-label="Import report">
+    <aside className="report offers" aria-label="Import report">
       <div>
+        {props.toCheck > 0 && <p>Some of what was imported may be wrong.</p>}
         {guesses.map(({ what }) => (
-          <p key={what}>
-            {what}. {inWords(TINTED)}
-          </p>
+          <p key={what}>{what}.</p>
         ))}
         {items.length > 0 && (
           <details>
@@ -78,7 +73,12 @@ export function ImportedChanges(props: {
         )}
       </div>
       <HelpAt topic="checking" />
-      <button onClick={props.onClose}>Close</button>
+      <div className="choices">
+        {props.toCheck > 0 && (
+          <button onClick={props.onOpen}>{props.toCheck} to check</button>
+        )}
+        <button onClick={props.onClose}>Close</button>
+      </div>
     </aside>
   )
 }

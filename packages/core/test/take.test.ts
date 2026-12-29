@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 import {
   ACCIDENTAL_TEXT,
   newScore,
-  passUnsure,
+  clearUnsure,
   playedNotes,
   setChordSymbol,
   setInstrument,
@@ -561,9 +561,10 @@ describe('a take marks the measures it was unsure of', () => {
   test('or until the measure is passed as right, which leaves the other measures unsure', () => {
     const both = notes.map((note) => ({ ...note, isUnsure: true }))
     const score = writeTake(altoScore(2), { ...take, notes: both }, FIRST)
-    assert.deepEqual(unsureOfTakes(passUnsure(score, 1)), [
-      { part: 0, staff: 0, measure: 0 },
-    ])
+    assert.deepEqual(
+      unsureOfTakes(clearUnsure(score, [{ part: 0, staff: 0, measure: 1 }])),
+      [{ part: 0, staff: 0, measure: 0 }],
+    )
   })
 })
 

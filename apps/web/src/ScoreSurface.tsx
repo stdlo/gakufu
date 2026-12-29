@@ -7,21 +7,29 @@ import { isPlaying, playhead } from './playback.ts'
 import { takePlayhead } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { SCORE_SCALE, useSettings } from './settings.ts'
-import { useSource } from './source.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { TextEntry } from './TextEntry.tsx'
-import { openText, shownScore } from './verseText.ts'
+import type { Check } from './toCheck.ts'
 import { useScorePointer } from './useScorePointer.ts'
+import { openText, shownScore } from './verseText.ts'
 
-export function ScoreSurface() {
+export function ScoreSurface(props: {
+  // A press on a mark for a thing to check.
+  onCheck: (check: Check) => void
+}) {
   // With the words of an open text laid on it, to show what they will do.
   const score = useEditor(shownScore)
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
-  // A passed measure loses its tint.
-  const source = useSource()
+  const checking = useEditor((editor) => editor.checking)
+  // The marks call what is given now, though they were made before.
+  const onCheck = useRef(props.onCheck)
+  useEffect(() => {
+    onCheck.current = props.onCheck
+  })
+  const pressCheck = (check: Check) => onCheck.current(check)
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
@@ -50,7 +58,7 @@ export function ScoreSurface() {
     if (!root || !scroller) return
     const created = new ScoreView(root, scroller, () => {
       if (overlay.current) {
-        drawOverlay(created, overlay.current, getEditor(), false)
+        drawOverlay(created, overlay.current, getEditor(), false, pressCheck)
       }
     })
     view.current = created
@@ -62,7 +70,7 @@ export function ScoreSurface() {
       const isLower = scroller.clientHeight < height
       height = scroller.clientHeight
       if (!isLower || !overlay.current) return
-      drawOverlay(created, overlay.current, getEditor(), true)
+      drawOverlay(created, overlay.current, getEditor(), true, pressCheck)
       const { activeElement } = document
       if (activeElement?.matches('.text-entry')) {
         activeElement.scrollIntoView({ block: 'nearest' })
@@ -82,9 +90,9 @@ export function ScoreSurface() {
 
   useLayoutEffect(() => {
     if (width > 0 && view.current && overlay.current) {
-      drawOverlay(view.current, overlay.current, getEditor(), true)
+      drawOverlay(view.current, overlay.current, getEditor(), true, pressCheck)
     }
-  }, [score, width, look, selection, cursor, mode, source])
+  }, [score, width, look, selection, cursor, mode, checking])
 
   useLayoutEffect(() => {
     const isTyping = mode.name === 'lyrics' || mode.name === 'chords'

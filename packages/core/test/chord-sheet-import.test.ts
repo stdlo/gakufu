@@ -4,7 +4,7 @@ import {
   durationTicks,
   holdsChordSheet,
   importGuitarText,
-  passUnsure,
+  clearUnsure,
   setChordSymbol,
   STANDARD_GUITAR_TUNING,
   TabError,
@@ -598,7 +598,10 @@ describe('a line of three chords held for four measures', () => {
     const unsure = (marked: Score) =>
       unsureOfTakes(marked).map(({ measure }) => measure + 1)
     assert.deepEqual(unsure(score), [4, 8])
-    assert.deepEqual(unsure(passUnsure(score, 3)), [8])
+    assert.deepEqual(
+      unsure(clearUnsure(score, [{ part: 0, staff: 0, measure: 3 }])),
+      [8],
+    )
     const second = { part: 0, staff: 0, measure: 7, voice: 0, event: 0 }
     assert.deepEqual(unsure(setChordSymbol(score, second, 'D')), [4])
     assert.deepEqual(unsure(read('E  G  A').score), [])

@@ -170,6 +170,8 @@
       :is(button, .button):not(
         .tool,
         .wordmark,
+        .check-line,
+        .check-mark,
         .menu > *,
         [role='menuitem'],
         .sticker *,

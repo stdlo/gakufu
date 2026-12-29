@@ -30,6 +30,7 @@ import {
 } from '@gakufu/core'
 import { brokenJump } from './jumps.ts'
 import { inWords, type Told } from './pointer.ts'
+import { withoutStalePasses } from './toCheck.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -129,6 +130,9 @@ export type Editor = Snapshot & {
   // The command that would have worked, named for the button the notice
   // has beside it.
   offer?: string
+  // The thing to check that was last gone to, by its key. It is the one
+  // being checked for as long as the selection stays in its measures.
+  checking: string | undefined
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -166,6 +170,7 @@ export function openScore(score: Score): Editor {
     clipboard: [],
     copiedFrom: undefined,
     notice: undefined,
+    checking: undefined,
     past: [],
     future: [],
   }
@@ -357,8 +362,9 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
-// events the new score has. A measure a take was unsure of is no longer
-// marked once its notes are changed. An octave line is held to the notes
+// events the new score has. A measure that was unsure is no longer marked
+// once its notes are changed, and what was passed as right is passed only
+// while it stays as it was. An octave line is held to the notes
 // that are left under it, and goes when none is. An edit that leaves a jump
 // that cannot be followed, such as by deleting its coda, says so, and
 // otherwise one that took an octave line off does. One that would write a
@@ -371,7 +377,7 @@ export function commit(
   const settled =
     changed === editor.score
       ? { score: changed, removed: 0 }
-      : settleOctaveLines(dropStaleMarks(changed))
+      : settleOctaveLines(withoutStalePasses(dropStaleMarks(changed)))
   const { score } = settled
   const next = {
     ...editor,

@@ -16,7 +16,7 @@ import {
 } from '@gakufu/core'
 import { readPages } from '@gakufu/omr-file'
 import { newId, saveScore, saveSource } from './db.ts'
-import { tiedToPages } from './source.ts'
+import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
 const MEGABYTE = 1024 * 1024
 // The most of an .omr file that is opened. A page's image in one is somewhat
@@ -90,6 +90,6 @@ export async function saveOpened(
     ),
     layout,
   })
-  await saveScore(tiedToPages(titled))
+  await saveScore(withUnsureOfPages(tiedToPages(titled), layout))
   return { id: titled.id, ...(report && { report }) }
 }

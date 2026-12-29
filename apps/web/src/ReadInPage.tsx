@@ -11,7 +11,7 @@ import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
 import { deleteScore, newId, saveScore, saveSource } from './db.ts'
 import { ReadFailed, readInPage } from './pageReader.ts'
-import { tiedToPages } from './source.ts'
+import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
 function statusOf(progress: ReadProgress): string {
   if (progress.kind === 'fetching') return 'Fetching the reader…'
@@ -54,7 +54,7 @@ async function saveRead(
     await saveScore(worded.score)
     return [...worded.items, left(NO_ROOM)]
   }
-  await saveScore(tiedToPages(worded.score))
+  await saveScore(withUnsureOfPages(tiedToPages(worded.score), layout))
   return worded.items
 }
 

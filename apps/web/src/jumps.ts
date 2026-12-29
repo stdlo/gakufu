@@ -3,7 +3,7 @@
 import { jumpProblem, type Score } from '@gakufu/core'
 
 function straightThrough(problem: string): string {
-  return `This score is played straight through: ${problem}`
+  return `Played straight through: ${problem}`
 }
 
 // Why a score is played straight through, or nothing when its jumps are

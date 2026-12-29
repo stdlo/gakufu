@@ -5,11 +5,13 @@ import { withMarksOfGone } from './marksLeft.ts'
 import {
   measureMetaAt,
   SCHEMA_VERSION,
+  staffMeasureAt,
   STANDARD_GUITAR_TUNING,
   type Clef,
   type Instrument,
   type KeySignature,
   type MeasureMeta,
+  type MeasureRef,
   type Part,
   type Score,
   type StaffMeasure,
@@ -25,7 +27,12 @@ import { withMeasures, withoutMeasures } from './repeats.ts'
 import { cutAtMeasures } from './spans.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { eventStarts, measureTicks } from './ticks.ts'
-import { emptyStaffMeasure, endedVoice, restsFor } from './fill.ts'
+import {
+  asFirstVoice,
+  emptyStaffMeasure,
+  endedVoice,
+  restsFor,
+} from './fill.ts'
 
 // The clefs a new part for each instrument is written on, a staff each.
 export const HOME_CLEFS: Record<Instrument, Clef[]> = {
@@ -194,6 +201,19 @@ export function isEmpty(measure: StaffMeasure): boolean {
         !event.pedalEnd,
     ),
   )
+}
+
+// Fills the first voice of each of these measures out to its barline with
+// rests.
+export function fillWithRests(score: Score, measures: MeasureRef[]): Score {
+  return produce(score, (draft) => {
+    for (const ref of measures) {
+      const { time } = measureMetaAt(draft, ref.measure)
+      const [first] = staffMeasureAt(draft, ref).voices
+      if (!first) continue
+      first.events = asFirstVoice(first.events, measureTicks(time), time)
+    }
+  })
 }
 
 // Sets the time signature from a measure on, up to the next change. A

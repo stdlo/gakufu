@@ -118,6 +118,8 @@ const MOST = {
   tupletNotes: 64,
   // The ticks of the longest measure, 64 whole notes.
   measureTicks: 64 * 4 * TICKS_PER_QUARTER,
+  // A measure has few things to check: its length, its range, a jump.
+  passed: 8,
 }
 
 // The longest texts, in characters. A lyric can be a whole line of a chord
@@ -127,6 +129,7 @@ export const LONGEST_TEXT = {
   composer: 1000,
   lyric: 1000,
   chordSymbol: 200,
+  finding: 200,
 }
 
 function isText(value: unknown, longest: number): value is string {
@@ -135,6 +138,7 @@ function isText(value: unknown, longest: number): value is string {
 
 const INSTRUMENTS: Instrument[] = ['piano', 'recorder', 'guitar']
 const CLEFS = ['treble', 'bass', 'treble8vb', 'treble8va']
+const UNSURE_FROM = ['page', 'take', 'guess']
 const JUMPS = Object.keys(JUMP_WORDS)
 
 function isDuration(value: unknown): value is Duration {
@@ -258,6 +262,14 @@ function isStaffMeasure(
     isOneOf(value.clef, CLEFS) &&
     areClefChanges(value.clefChanges, value.clef) &&
     isOptional(value.unsureOf, 'number') &&
+    (value.unsureFrom === undefined ||
+      isOneOf(value.unsureFrom, UNSURE_FROM)) &&
+    (value.passed === undefined ||
+      (Array.isArray(value.passed) &&
+        value.passed.length <= MOST.passed &&
+        value.passed.every((finding) =>
+          isText(finding, LONGEST_TEXT.finding),
+        ))) &&
     isWithin(value.voices.length, 1, MOST.voices) &&
     value.voices.every(
       (voice) =>

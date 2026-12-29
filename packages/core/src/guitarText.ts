@@ -313,7 +313,7 @@ export function importGuitarText(
     held.map((measure) => ({ part: 0, staff: 0, measure: first + measure })),
   )
   return {
-    score: markUnsure(written, added),
+    score: markUnsure(written, added, 'guess'),
     report: {
       items: [
         ...reporter.report.items,

@@ -55,7 +55,10 @@ function forLink(score: Score): Score {
       ...part,
       staves: part.staves.map((staff) => ({
         ...staff,
-        measures: staff.measures.map(({ unsureOf: _, ...measure }) => measure),
+        measures: staff.measures.map(
+          ({ unsureOf: _, unsureFrom: _from, passed: _passed, ...measure }) =>
+            measure,
+        ),
       })),
     })),
   }

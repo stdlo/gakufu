@@ -139,6 +139,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
+- Everything that may be wrong in a score is in one list, "To check", opened by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
+- Each mark on the page for something to check is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
+- Notes a recorder or a guitar cannot play, and a jump that cannot be followed, are listed to check with the rest.
+- `F8` and `Shift+F8` are "Next to check" and "Previous to check", `Enter` passes the one the selection is in as right, and `!` shows or hides the list.
+- A measure read from a PDF that the engine was unsure of is no longer unsure once its notes are changed, and passing it as right is a step for Undo.
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.
 - "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of and a short first one tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.

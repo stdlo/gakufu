@@ -15,6 +15,8 @@ import {
   setSound,
   toggleOctaveLine,
   toggleSlur,
+  markUnsure,
+  passAsRight,
   unsureOfTakes,
   writeEvents,
   writeTake,
@@ -75,6 +77,16 @@ test('a score keeps the measures a take was unsure of', () => {
   const score = writeTake(odeToJoy(), take, first)
   const opened = scoreFromFile(scoreToFile(score), score.id)
   assert.deepEqual(unsureOfTakes(opened), [{ part: 0, staff: 0, measure: 0 }])
+})
+
+test('a score keeps what left a measure unsure and what was passed as right in it', () => {
+  const first = { part: 0, staff: 0, measure: 0 }
+  const marked = markUnsure(odeToJoy(), [first], 'page')
+  const score = passAsRight(marked, [{ at: first, finding: 'short 3 of 4' }])
+  const opened = scoreFromFile(scoreToFile(score), score.id)
+  const kept = opened.parts[0]?.staves[0]?.measures[0]
+  assert.equal(kept?.unsureFrom, 'page')
+  assert.deepEqual(kept?.passed, ['short 3 of 4'])
 })
 
 test('a score keeps which rows are shown under its staff', () => {

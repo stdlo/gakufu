@@ -1,5 +1,5 @@
 // What is laid over the drawn score: the selection, the writing cursor, and
-// the measures that want a look.
+// the marks for what is left to check.
 
 import {
   clefOf,
@@ -7,10 +7,10 @@ import {
   eventAt,
   partAt,
   staffLine,
-  unsureOfTakes,
   type EventRef,
 } from '@gakufu/core'
 import { type Box, type ScoreView } from '@gakufu/render'
+import { currentCheck, tagClass, TAGS } from './checking.ts'
 import {
   hasEvent,
   pickedNote,
@@ -26,7 +26,7 @@ import {
   type FingerPlace,
 } from './fingers.ts'
 import { writtenPitchAt } from './octaveLineChanges.ts'
-import { getSource, unsureMeasures } from './source.ts'
+import { isUnsureKind, toCheck, type Check } from './toCheck.ts'
 
 export function place(element: HTMLElement, box: Box, pad = 0): void {
   element.style.left = `${box.left - pad}px`
@@ -39,6 +39,44 @@ function marker(className: string, box: Box, pad = 0): HTMLDivElement {
   const element = document.createElement('div')
   element.className = className
   place(element, box, pad)
+  return element
+}
+
+// How far apart two tags on one measure stand, one over the other, in CSS
+// pixels.
+const TAG_STEP = 18
+
+// A mark over a measure for a thing to check: a word for its kind, and the
+// whole of what is wrong for whoever points at it. A press goes to it. The
+// word stands at the foot of its button, which a finger has more of.
+function tag(
+  check: Check,
+  box: Box,
+  level: number,
+  isCurrent: boolean,
+  onPress: (check: Check) => void,
+): HTMLButtonElement {
+  const element = document.createElement('button')
+  const word = document.createElement('span')
+  word.className = tagClass(check.kind) + (isCurrent ? ' current' : '')
+  word.textContent = TAGS[check.kind]
+  element.className = 'check-mark'
+  element.append(word)
+  element.title = check.says
+  element.setAttribute('aria-label', check.says)
+  // The keys stay with the score, which has its own for going through
+  // what is to check.
+  element.tabIndex = -1
+  element.style.left = `${box.left}px`
+  element.style.top = `${box.top - TAG_STEP * level}px`
+  element.addEventListener('pointerdown', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+  })
+  element.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onPress(check)
+  })
   return element
 }
 
@@ -121,6 +159,8 @@ export function drawOverlay(
   overlay: HTMLElement,
   editor: Editor,
   reveal: boolean,
+  // What a press on a mark for a thing to check does.
+  onCheck: (check: Check) => void,
 ): void {
   const marks: HTMLElement[] = []
   const head = editor.selection?.head
@@ -165,14 +205,23 @@ export function drawOverlay(
   const place = fingerPlace(editor)
   const slot = place && slotBox(view, editor, place)
   if (slot) marks.push(marker('slot', slot))
-  const source = getSource()
-  for (const measure of source ? unsureMeasures(editor.score, source) : []) {
-    const box = view.measureBox({ part: 0, staff: 0, measure }, true)
-    if (box) marks.push(marker('unsure', box, 4))
-  }
-  for (const ref of unsureOfTakes(editor.score)) {
-    const box = view.measureBox(ref, true)
-    if (box) marks.push(marker('unsure', box, 4))
+  // Each thing to check has a tag on its measures, and a tint over a
+  // measure that is unsure. A score with nothing to check has none to draw.
+  const checking = currentCheck(editor)
+  const tagged = new Map<number, number>()
+  for (const check of toCheck(editor.score)) {
+    let measure: number | undefined
+    for (const at of check.at) {
+      const box = view.measureBox(at, true)
+      if (!box) continue
+      if (isUnsureKind(check.kind)) marks.push(marker('unsure', box, 4))
+      // One tag for a measure, on the first of its staves the line is for.
+      if (at.measure === measure) continue
+      measure = at.measure
+      const level = tagged.get(measure) ?? 0
+      tagged.set(measure, level + 1)
+      marks.push(tag(check, box, level, check === checking, onCheck))
+    }
   }
   overlay.replaceChildren(...marks)
   if (reveal) focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })

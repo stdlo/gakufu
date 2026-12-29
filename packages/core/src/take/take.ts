@@ -165,7 +165,7 @@ function writeStaves(
         measure: at.measure + barAt(bars, start),
       })),
   )
-  return unsure.length > 0 ? markUnsure(written, unsure) : written
+  return unsure.length > 0 ? markUnsure(written, unsure, 'take') : written
 }
 
 // Writes a take into one voice of one staff, from the measure of `at` on.

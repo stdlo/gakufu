@@ -21,6 +21,24 @@
     white-space: nowrap;
   }
 
+  /* How many are left to check stands over its word, as wide as a tool. */
+  .bar.top > .to-check {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    line-height: 1.1;
+  }
+
+  .bar.top > .to-check > span {
+    font-size: 11px;
+    letter-spacing: normal;
+  }
+
+  .bar.top > .to-check .to {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
   .speed input {
     width: 64px;
   }
@@ -53,6 +71,13 @@
   :root:has(.editor, .popover:popover-open) {
     overflow: hidden;
     overscroll-behavior: none;
+  }
+
+  /* A finger has a whole control to press over a mark on the page, which
+     reaches up from the staff and leaves the measure's notes free. */
+  .overlay .check-mark {
+    min-width: var(--control);
+    min-height: var(--control);
   }
 
   /* Safari on a phone zooms the page into a text box or a choice whose
