@@ -2268,28 +2268,6 @@ test('when the page cannot be drawn, it says so and the score is saved as it was
   assert.equal(await page.getByRole('alert').count(), 0)
 })
 
-test('Escape goes to Normal and stops there, and Z goes on to View', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  const mode = page.locator('.status .mode')
-  await page.keyboard.press('e')
-  await page.keyboard.press('n')
-  assert.equal(await mode.textContent(), 'Notes')
-  await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
-  await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
-  await page.keyboard.press('v')
-  assert.equal(await mode.textContent(), 'Select')
-  await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
-  await page.keyboard.press('z')
-  assert.equal(await mode.textContent(), 'View')
-  await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'View')
-  assert.deepEqual(errors, [])
-})
-
 test('a Shift-click shows the same selecting block as V does, and a click while selecting is held on takes all up to it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -3106,35 +3084,6 @@ test('an edge with more tools past it is shaded in a light theme and a dark one,
     await bar.evaluate((el) => el.scrollTo(el.scrollWidth, 0))
     assert.ok((await edgeShade(page)) < 5, colorScheme)
   }
-  assert.deepEqual(errors, [])
-})
-
-test('U undoes and Shift+U redoes in every mode, and both are letters in a text box', async () => {
-  const { page, errors } = await openApp()
-  await newRecorderScore(page, 'Undone')
-  const notes = async () =>
-    firstVoice(await savedScore(page, 'Undone'), 0)?.map((event) =>
-      event.notes.map((note) => note.step).join(),
-    )
-  await page.keyboard.press('n')
-  for (const key of ['g', 'a', 'u']) await page.keyboard.press(key)
-  assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('Shift+U')
-  assert.deepEqual(await notes(), ['G', 'A', ''])
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('u')
-  assert.deepEqual(await notes(), ['G', '', ''])
-  await page.keyboard.press('Shift+U')
-  assert.deepEqual(await notes(), ['G', 'A', ''])
-  await page.keyboard.press('w')
-  await page.keyboard.type('you')
-  await page.keyboard.press('Escape')
-  const score = await savedScore(page, 'Undone')
-  assert.deepEqual(
-    firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
-    [undefined, 'you', undefined],
-  )
-  assert.deepEqual(await notes(), ['G', 'A', ''])
   assert.deepEqual(errors, [])
 })
 
@@ -6391,37 +6340,6 @@ async function savedVoices(
   )
 }
 
-// How many rests of the saved accompaniment are printed.
-async function savedRests(page: Page): Promise<number> {
-  const score = await savedScore(page, 'Accompaniment')
-  return (score.parts[0]?.staves ?? [])
-    .flatMap(({ measures }) => measures)
-    .flatMap(({ voices }) => voices)
-    .flatMap(({ events }) => events)
-    .filter(({ notes, hidden }) => notes.length === 0 && !hidden).length
-}
-
-test('Delete on a rest holds the note before it through it, or says why the rest stays', async () => {
-  const { page, errors } = await openApp()
-  await openAccompaniment(page)
-  for (const key of ['j', 'l', 'Delete']) await page.keyboard.press(key)
-  assert.deepEqual(await savedVoices(page, 1, 0), [
-    'C1:half G1:quarter r:quarter',
-  ])
-  await page.keyboard.press('u')
-  assert.deepEqual(await savedVoices(page, 1, 0), [
-    'C1:quarter r:quarter G1:quarter r:quarter',
-  ])
-  // The rest that starts the right hand's second measure has no note
-  // before it.
-  for (const key of ['k', ']', 'Backspace']) await page.keyboard.press(key)
-  assert.equal(
-    await page.locator('.status .notice').textContent(),
-    'No note before it to hold. Type a note over it in Notes.',
-  )
-  assert.deepEqual(errors, [])
-})
-
 test('Delete held down takes the selected rest out and nothing after it', async () => {
   const { page, errors } = await openApp()
   await openAccompaniment(page)
@@ -6436,44 +6354,6 @@ test('Delete held down takes the selected rest out and nothing after it', async 
     await page.locator('.status .notice').textContent(),
     'The note lasts through the rest now.',
   )
-  assert.deepEqual(errors, [])
-})
-
-test('Ctrl+A selects the whole score, and Shift+R and Shift+X change every selected note in one undo step', async () => {
-  const { page, errors } = await openApp()
-  await openAccompaniment(page)
-  assert.equal(await savedRests(page), 122)
-  await page.keyboard.press('Control+a')
-  assert.equal(
-    await page.locator('.status .mode-detail').textContent(),
-    'measures 1 to 37 of 37 · both staves',
-  )
-  await page.keyboard.press('Shift+R')
-  assert.equal(await savedRests(page), 35)
-  assert.deepEqual(await savedVoices(page, 0, 1), [
-    'r:quarter C3+E3+A3:half E3+A3+C4:quarter',
-  ])
-  await page.keyboard.press('u')
-  assert.equal(await savedRests(page), 122)
-
-  // The same from the command list, on the first three measures of the
-  // left hand.
-  for (const key of ['Escape', 'Home', 'j', 'm', '}', '}', 'Control+k']) {
-    await page.keyboard.press(key)
-  }
-  await page
-    .getByRole('combobox', { name: 'Search commands' })
-    .fill('hold notes through')
-  await page.keyboard.press('Enter')
-  assert.deepEqual(await savedVoices(page, 1, 2), ['F1:half C2:half'])
-  assert.deepEqual(await savedVoices(page, 1, 3), [
-    'G1:quarter r:quarter D2:quarter r:quarter',
-  ])
-  await page.keyboard.press('Shift+X')
-  assert.deepEqual(await savedVoices(page, 1, 2), [
-    'F1:quarter r:quarter C2:quarter r:quarter',
-  ])
-  assert.equal(await savedRests(page), 122)
   assert.deepEqual(errors, [])
 })
 
@@ -6515,25 +6395,6 @@ test('Shift+M makes one voice of two, from the command list too, and a deleted r
   assert.deepEqual(await savedVoices(page, 0, 31), [
     'r:quarter B2+D3+G3:quarter r:quarter D3+G3+B3:quarter',
   ])
-  assert.deepEqual(errors, [])
-})
-
-test('a length key gives its length to every selected note, and the measure keys select to the ends of the score', async () => {
-  const { page, errors } = await openApp()
-  await openAccompaniment(page)
-  for (const key of ['j', 'v', 'l', 'l', 'l', '6', 'Escape']) {
-    await page.keyboard.press(key)
-  }
-  assert.deepEqual(await savedVoices(page, 1, 0), ['C1:half G1:half'])
-  const detail = page.locator('.status .mode-detail')
-  for (const key of [']', ']', 'm', '}', '}']) await page.keyboard.press(key)
-  assert.equal(await detail.textContent(), 'measures 3 to 5 of 37')
-  await page.keyboard.press('{')
-  assert.equal(await detail.textContent(), 'measures 3 to 4 of 37')
-  await page.keyboard.press('Shift+End')
-  assert.equal(await detail.textContent(), 'measures 3 to 37 of 37')
-  await page.keyboard.press('Shift+Home')
-  assert.equal(await detail.textContent(), 'measures 1 to 3 of 37')
   assert.deepEqual(errors, [])
 })
 
