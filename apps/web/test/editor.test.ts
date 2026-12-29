@@ -584,20 +584,17 @@ test('each letter key runs what it stands for', () => {
       'Up a step',
       'Previous measure',
       'Next measure',
-      'Measures mode, where whole measures are selected',
-      'Notes mode, where letters write notes: on or off',
+      'Measures mode',
+      'Notes mode',
       'Undo',
-      'Lyrics mode, for the words under the notes',
-      'Chords mode, for a chord symbol over the note',
+      'Lyrics mode',
+      'Chords mode',
       'Every key of this mode',
     ],
   )
   // Stacking is a switch of Notes mode, so its key is live only there.
   assert.equal(commandFor(press('o'), at('normal')), undefined)
-  assert.equal(
-    commandFor(press('o'), at('notes'))?.title,
-    'Stacking, where notes go into one chord: on or off',
-  )
+  assert.equal(commandFor(press('o'), at('notes'))?.title, 'Stack')
 })
 
 const MODES = Object.keys(MODE_WORD) as ModeName[]
@@ -761,10 +758,7 @@ test("a mode's own key is the one that runs there", () => {
     commandFor(press(key), at(mode))?.title
   // Backspace deletes a note, and in a text box it is the box's.
   assert.equal(titleIn('normal', 'Backspace'), 'Delete')
-  assert.equal(
-    titleIn('lyrics', 'Backspace'),
-    'In an empty box, go back to the note before',
-  )
+  assert.equal(titleIn('lyrics', 'Backspace'), 'Empty box: note before')
   // A box has the keyboard for its text: a key of every mode is no
   // command there.
   assert.equal(titleIn('normal', 'h'), 'Previous note')
@@ -778,14 +772,14 @@ test("a mode's keys are listed with its own first, each key once", () => {
       command.title,
     ]),
     [
-      [' ', 'Keep the word and go to the next note, unless several are there'],
-      ['Tab', 'Keep the words and go to the next note'],
-      ['-', 'Carry the word on to the next note with a hyphen'],
+      [' ', 'Keep word, next note'],
+      ['Tab', 'Keep words, next note'],
+      ['-', 'Carry word on with a hyphen'],
       ['ArrowDown', 'Next verse'],
       ['ArrowUp', 'Previous verse'],
-      ['Shift+Tab', 'Keep the text and go to the note before'],
-      ['Backspace', 'In an empty box, go back to the note before'],
-      ['Escape,Enter', 'Keep the text and go back to Normal'],
+      ['Shift+Tab', 'Keep text, note before'],
+      ['Backspace', 'Empty box: note before'],
+      ['Escape,Enter', 'Keep text, back to Normal'],
     ],
   )
   // Under a note with several words a space and a hyphen are typed as text.
@@ -826,9 +820,9 @@ test('the key hints are made from the same commands as the keys', () => {
     'M selects the measure',
     '? every key',
     'H L go from note to note',
-    '^ $ go to the first and the last measure',
+    '^ $ first and last measure',
     'J K change staff',
-    'Space plays from the selected note',
+    'Space plays',
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.
@@ -1879,10 +1873,7 @@ test('the dot is refused in Measures, with the modes where it is one', () => {
   const start = ode()
   const editor = keyed(start, 'm', '.')
   assert.equal(editor.score, start.score)
-  assert.equal(
-    editor.notice,
-    'Not in Measures: . is “Dot: on or off” in Normal or Notes.',
-  )
+  assert.equal(editor.notice, 'Not in Measures: . is “Dot” in Normal or Notes.')
 })
 
 test('delete and slur in Measures act on every selected staff, and U and Shift+U work there', () => {
@@ -2196,7 +2187,7 @@ function commandTitled(title: string) {
 }
 
 test('the fermata command holds the selected notes and rests, and lets them go again', () => {
-  const { edit, key } = commandTitled('Fermata: on or off')
+  const { edit, key } = commandTitled('Fermata')
   assert.equal(key, 'Shift+Y')
   let editor = toggleNotes(type(toggleNotes(blank()), 'G', 'A'))
   editor = select(select(editor, eventOf(0, 1)), eventOf(0, 2), true)
@@ -2626,7 +2617,7 @@ test('on a piano staff M and P are not fingers, so M still goes to Measures', ()
   assert.equal(keyed(fiveNotes(), '#', 'm').mode.name, 'measures')
   assert.equal(
     commandFor(press('p'), at('fingers', 'piano'))?.title,
-    'Fingering: show or hide',
+    'Fingering',
   )
 })
 
@@ -3107,8 +3098,7 @@ test('the line takes tempo words after "tempo", and "rit", "accel", and "a tempo
   assert.equal(plain.score.measures[1]?.tempoWords, 'Moderately')
   assert.equal(
     plain.notice,
-    '“Moderately” gives no speed of its own. Type the beats a minute to set ' +
-      'one, as in “tempo 72”.',
+    '“Moderately” sets no speed. Type one, as “tempo 72”.',
   )
   const numbered = typedLine(start, 'tempo 72')
   assert.equal(typedLine(numbered, 'tempo Moderately').notice, undefined)
@@ -3272,8 +3262,7 @@ test('< and > put a hairpin over the selected notes and Shift+P the pedal, in No
   assert.equal(recorder.score, tune.score)
   assert.equal(
     recorder.notice,
-    'Not in Normal: Shift+P is “Pedal: on or off” in Normal or Measures on ' +
-      'a piano staff.',
+    'Not in Normal: Shift+P is “Pedal” in Normal or Measures on a piano staff.',
   )
 })
 
@@ -3287,13 +3276,10 @@ test('the keys of the hairpins and the pedal do nothing in the other modes, and 
     return after.notice
   }
   const inBoth = 'in Normal or Measures'
-  assert.equal(
-    refused('n', '<'),
-    `Not in Notes: < is “Crescendo: on or off” ${inBoth}.`,
-  )
+  assert.equal(refused('n', '<'), `Not in Notes: < is “Crescendo” ${inBoth}.`)
   assert.equal(
     refused('#', '>'),
-    `Not in Fingers: > is “Diminuendo: on or off” ${inBoth}.`,
+    `Not in Fingers: > is “Diminuendo” ${inBoth}.`,
   )
   for (const [way, mode] of [
     ['n', 'Notes'],
@@ -3301,7 +3287,7 @@ test('the keys of the hairpins and the pedal do nothing in the other modes, and 
   ] as const) {
     assert.equal(
       refused(way, 'Shift+P'),
-      `Not in ${mode}: Shift+P is “Pedal: on or off” ${inBoth} on a piano staff.`,
+      `Not in ${mode}: Shift+P is “Pedal” ${inBoth} on a piano staff.`,
     )
   }
   for (const key of ['<', '>', 'Shift+P'])
@@ -3598,10 +3584,7 @@ test('the typed line takes 8va, 8vb, 15ma, and 15mb, and says which line before 
       [['15mb 0:0-0:3'], []],
     ],
   )
-  assert.equal(
-    readLine('15MA', three).says,
-    '15ma, a line of two octaves over the staff: on or off',
-  )
+  assert.equal(readLine('15MA', three).says, '15ma')
   assert.deepEqual(
     typedLine(typedLine(three, '15mb'), '15mb').score,
     three.score,
@@ -4150,8 +4133,7 @@ test('with the keys of the staves going through a chord, K and J pick its notes 
   const where = { ...at('normal', 'piano'), chordKeys: 'staff' } as const
   assert.equal(
     commandFor(press('k'), where)?.title,
-    'The next note up of the chord, then the staff above (being ' +
-      'tried, from Options)',
+    'Note above, then staff above',
   )
   assert.equal(
     commandFor(press('k'), at('normal', 'piano'))?.title,
@@ -4175,10 +4157,7 @@ test('with the arrows as the letters, an arrow does what its letter does, and Sh
   )
   assert.equal(titled('ArrowUp', { shift: true }), 'Up a step')
   assert.equal(titled('ArrowDown', { shift: true }), 'Down a step')
-  assert.equal(
-    titled('ArrowRight', { shift: true }),
-    'Select on to the next note',
-  )
+  assert.equal(titled('ArrowRight', { shift: true }), 'Select to next note')
   // As other notation programs have them, up and down change the pitch.
   assert.equal(
     commandFor(press('ArrowUp'), at('normal', 'piano'))?.title,
@@ -4849,12 +4828,12 @@ test('both staves are offered wherever the button for them works, and a mode it 
 
 test('Help finds each thing by what a newcomer calls it', () => {
   const firstFor: [string, string][] = [
-    ['louder', 'Crescendo: on or off'],
-    ['volume', 'Crescendo: on or off'],
-    ['dynamics', 'Crescendo: on or off'],
-    ['bigger', 'Options: how the app looks'],
-    ['size', 'Options: how the app looks'],
-    ['zoom', 'Options: how the app looks'],
+    ['louder', 'Crescendo'],
+    ['volume', 'Crescendo'],
+    ['dynamics', 'Crescendo'],
+    ['bigger', 'Options'],
+    ['size', 'Options'],
+    ['zoom', 'Options'],
     ['speed', 'Tempo words here'],
     ['slower', 'Tempo words here'],
     ['natural', 'Sharpen'],
@@ -4874,7 +4853,7 @@ test('Help finds each thing by what a newcomer calls it', () => {
   assert.ok(titles('louder').some((title) => title.startsWith('Dynamic')))
   // A whole word comes before one it only starts.
   const bars = titles('bar')
-  assert.ok(bars.includes('Add a measure after this one'))
+  assert.ok(bars.includes('Add a measure after'))
   assert.equal(bars.at(-1), 'Recorder fingering')
   assert.deepEqual(titles('xyzzy'), [])
   assert.equal(linesFound(' '), undefined)
@@ -4886,9 +4865,7 @@ test('each line of Help is there once, with the keys other modes have for it', (
     titles.filter((title, index) => titles.indexOf(title) !== index),
     [],
   )
-  const back = LINES.find(
-    ({ title }) => title === 'Select back to the previous measure',
-  )
+  const back = LINES.find(({ title }) => title === 'Select to previous measure')
   assert.ok(back)
   assert.deepEqual(otherKeysTold(back, 'notation'), ['Shift+←, in Measures'])
 })

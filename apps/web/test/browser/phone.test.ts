@@ -718,21 +718,19 @@ test('the tools that work in a mode come first in the editing bar, in one order 
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit')
-  const spans = [
-    ...['Crescendo: on or off', 'Diminuendo: on or off', 'Pedal: on or off'],
-  ]
+  const spans = [...['Crescendo', 'Diminuendo', 'Pedal']]
   const whole = [
     ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
     ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
     ...['Length: 32nd note', 'Length: 64th note'],
-    ...['Dot: on or off', 'Triplet: on or off'],
+    ...['Dot', 'Triplet'],
     ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Marks'],
-    ...['Voice 1', 'Voice 2', 'Add a measure after this one'],
+    ...['Voice 1', 'Voice 2', 'Add a measure after'],
     ...['Measure', 'Line', 'Transpose', 'Play in'],
   ]
   const marks = ['Slur', 'Marks', 'Voice 1', 'Voice 2']
   const always = [
-    ...['Add a measure after this one', 'Measure', 'Line'],
+    ...['Add a measure after', 'Measure', 'Line'],
     ...['Transpose', 'Play in'],
   ]
   const working = {
@@ -980,7 +978,7 @@ test('in Measures the repeat signs and the endings have their keys under the sco
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit', 'Measures')
-  await press(page, 'Repeat signs around the selected measures: on or off')
+  await press(page, 'Repeat signs')
   await press(page, 'Next measure')
   await press(page, 'Next measure', 'Next measure')
   await page.getByRole('button', { name: /^First ending/ }).tap()

@@ -32,7 +32,7 @@ export const FINGER_COMMANDS: Command[] = [
     id: 'otherSide',
     in: 'fingers',
     on: 'piano',
-    title: 'The next number on the other side of the staff: on or off',
+    title: 'Next finger, other side',
     key: '~',
     // On some keyboards ~ waits for a letter to stand on. X is for the
     // hand that crosses.

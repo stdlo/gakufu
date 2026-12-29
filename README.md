@@ -105,17 +105,17 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | Key | What it does |
 | --- | --- |
 | `?` | Every key of this mode |
-| `Z` | View mode, where nothing can change the score |
+| `Z` | View mode |
 | `←` or `H` | Previous note |
 | `→` or `L` | Next note |
-| `Shift+←` | Select back to the previous note |
-| `Shift+→` | Select on to the next note |
+| `Shift+←` | Select to previous note |
+| `Shift+→` | Select to next note |
 | `Ctrl+←` or `[` | Previous measure |
 | `Ctrl+→` or `]` | Next measure |
-| `{` | Select back to the previous measure |
-| `}` | Select on to the next measure |
-| `Shift+Home` | Select back to the first measure |
-| `Shift+End` | Select on to the last measure |
+| `{` | Select to previous measure |
+| `}` | Select to next measure |
+| `Shift+Home` | Select to first measure |
+| `Shift+End` | Select to last measure |
 | `^` or `Home` | First measure |
 | `$` or `End` | Last measure |
 | `Ctrl+Alt+1` | Voice 1 |
@@ -124,48 +124,48 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Alt+↑` or `K` | Staff above |
 | `Ctrl+C` | Copy |
 | `Space` | Play or pause |
-| `P` | Fingering: show or hide |
-| `Ctrl+K` | The command list: every command and its key |
-| `Ctrl+,` | Options: how the app looks |
-| `F1` | Help: where everything is, and its key |
+| `P` | Fingering |
+| `Ctrl+K` | Command list |
+| `Ctrl+,` | Options |
+| `F1` | Help |
 | `Ctrl+P` | Print, or export PDF |
 | `F8` | Next problem |
 | `Shift+F8` | Previous problem |
-| `Ctrl+S` | Save a copy as a Gakufu file |
+| `Ctrl+S` | Save a copy |
 
 #### While editing, in every mode but View
 
 | Key | What it does |
 | --- | --- |
-| `:` | Type a line: a key, a time, a clef, a tempo, a mark, or a name |
-| `N` or `I` | Notes mode, where letters write notes: on or off |
-| `#` | Fingers mode, where a key fingers a note and goes on |
-| `W` | Lyrics mode, for the words under the notes |
-| `Q` | Chords mode, for a chord symbol over the note |
-| `M` | Measures mode, where whole measures are selected |
-| `Esc` | Back a step: from one note of a chord to the chord, or else out of selecting, or else to Normal |
+| `:` | Type a line |
+| `N` or `I` | Notes mode |
+| `#` | Fingers mode |
+| `W` | Lyrics mode |
+| `Q` | Chords mode |
+| `M` | Measures mode |
+| `Esc` | Back a step |
 | `S` | Slur |
-| `Shift+S` | Staccato: on or off |
-| `Shift+V` | Accent: on or off |
-| `Shift+N` | Tenuto: on or off |
-| `Shift+O` | Marcato: on or off |
-| `Shift+Y` | Fermata: on or off |
-| `Ctrl+A` | Go to Measures with every measure selected, on every staff |
+| `Shift+S` | Staccato |
+| `Shift+V` | Accent |
+| `Shift+N` | Tenuto |
+| `Shift+O` | Marcato |
+| `Shift+Y` | Fermata |
+| `Ctrl+A` | Select every measure |
 | `Ctrl+Z` or `U` | Undo |
 | `Shift+U` or `Ctrl+Shift+Z` | Redo |
-| `Ctrl+B` | Add a measure after this one |
-| `Enter` | This measure is right: go to the next problem |
+| `Ctrl+B` | Add a measure after |
+| `Enter` | This measure is right |
 
 #### In Normal and Measures
 
 | Key | What it does |
 | --- | --- |
-| `V` | Selecting, where each move takes more or fewer: on or off |
-| `Shift+R` | Hold notes through the rests after them |
-| `Shift+X` | Halve notes, with a rest after each |
+| `V` | Select |
+| `Shift+R` | Hold through rests |
+| `Shift+X` | Halve, rest after each |
 | `Shift+M` | Make this staff one voice |
-| `<` | Crescendo: on or off |
-| `>` | Diminuendo: on or off |
+| `<` | Crescendo |
+| `>` | Diminuendo |
 
 #### View mode
 
@@ -185,7 +185,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `E` | Note E |
 | `F` | Note F |
 | `G` | Note G |
-| `O` | Stacking, where notes go into one chord: on or off |
+| `O` | Stack |
 | `0` | Rest |
 
 #### Fingers mode, on a piano staff
@@ -197,7 +197,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `3` | Finger 3 |
 | `4` | Finger 4 |
 | `5` | Finger 5 |
-| `~` or `X` | The next number on the other side of the staff: on or off |
+| `~` or `X` | Next finger, other side |
 
 #### Fingers mode, on a guitar staff
 
@@ -224,9 +224,9 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Space` | Keep the word and go to the next note, unless several are there |
-| `Tab` | Keep the words and go to the next note |
-| `-` | Carry the word on to the next note with a hyphen |
+| `Space` | Keep word, next note |
+| `Tab` | Keep words, next note |
+| `-` | Carry word on with a hyphen |
 | `↓` | Next verse |
 | `↑` | Previous verse |
 
@@ -234,31 +234,31 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Tab` | Keep the symbol and go to the next note |
-| `Space` | From an empty box, go to the next note |
+| `Tab` | Keep symbol, next note |
+| `Space` | Empty box: next note |
 
 #### In Lyrics and Chords
 
 | Key | What it does |
 | --- | --- |
-| `Shift+Tab` | Keep the text and go to the note before |
-| `⌫` | In an empty box, go back to the note before |
-| `Esc` or `Enter` | Keep the text and go back to Normal |
+| `Shift+Tab` | Keep text, note before |
+| `⌫` | Empty box: note before |
+| `Esc` or `Enter` | Keep text, back to Normal |
 
 #### Measures mode
 
 | Key | What it does |
 | --- | --- |
-| `M` | Both staves of the part, or one |
+| `M` | Both staves, or one |
 | `←` or `H` | Previous measure |
 | `→` or `L` | Next measure |
-| `Shift+←` | Select back to the previous measure |
-| `Shift+→` | Select on to the next measure |
-| `A` | Hold this measure’s chord for one measure more |
-| `Shift+A` | Hold this measure’s chord for one measure less |
-| `R` | Repeat signs around the selected measures: on or off |
-| `1` | First ending on the selected measures, with its repeat sign and a second ending after it: on or off |
-| `2` | Second ending on the selected measures: on or off |
+| `Shift+←` | Select to previous measure |
+| `Shift+→` | Select to next measure |
+| `A` | Hold chord a measure more |
+| `Shift+A` | Hold chord a measure less |
+| `R` | Repeat signs |
+| `1` | First ending |
+| `2` | Second ending |
 
 #### In Normal and Notes
 
@@ -266,8 +266,8 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | --- | --- |
 | `1` | Length: 64th note |
 | `2` | Length: 32nd note |
-| `.` | Dot: on or off |
-| `Ctrl+3` | Triplet: on or off |
+| `.` | Dot |
+| `Ctrl+3` | Triplet |
 | `Shift+C` | Add C to the chord |
 | `Shift+D` | Add D to the chord |
 | `Shift+E` | Add E to the chord |
@@ -275,10 +275,10 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Shift+G` | Add G to the chord |
 | `Shift+A` | Add A to the chord |
 | `Shift+B` | Add B to the chord |
-| `Alt+↓` or `J` | The next note down of the chord, then the staff below (being tried, from Options) |
-| `Alt+↑` or `K` | The next note up of the chord, then the staff above (being tried, from Options) |
-| `;` | One note of the chord, the next one up, to change alone |
-| `,` | One note of the chord, the next one down, to change alone |
+| `Alt+↓` or `J` | Note below, then staff below |
+| `Alt+↑` or `K` | Note above, then staff above |
+| `;` | One note: next up |
+| `,` | One note: next down |
 
 #### In Normal, Notes, and Measures
 
@@ -310,7 +310,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 
 | Key | What it does |
 | --- | --- |
-| `Shift+P` | Pedal: on or off |
+| `Shift+P` | Pedal |
 
 ## Layout
 

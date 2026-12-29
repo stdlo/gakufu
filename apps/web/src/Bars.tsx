@@ -113,7 +113,7 @@ export function TopBar(props: {
           popover="speed"
           className="tool speed-opener"
           label={speedName}
-          title="How fast the score plays"
+          title="Speed"
           onPointerDown={keepFocus}
         >
           {percent(speed)}
@@ -128,7 +128,7 @@ export function TopBar(props: {
         <Opener
           popover="this-score"
           className="tool"
-          title="This score: share, save, or export it, name it, change its instrument and sound, and choose what is shown under its staves"
+          title="This score"
           onPointerDown={keepFocus}
         >
           <Icon name="sheet" />
@@ -175,7 +175,7 @@ function SpeedSlider(props: {
 }) {
   const { speed, onSpeed, onPicked } = props
   return (
-    <label className="speed" title="How fast the score plays">
+    <label className="speed">
       <span>Speed</span>
       <input
         type="range"
@@ -302,7 +302,7 @@ export function EditBar(props: {
       <Opener
         popover="more"
         className="tool more-opener"
-        title="More: the tools at the far end of this row"
+        title="More tools"
         onPointerDown={keepFocus}
       >
         More
@@ -336,7 +336,7 @@ function TransposeOpener() {
     <Opener
       popover="transpose"
       className="tool"
-      title="Transpose the score, or what is selected"
+      title="Transpose"
       onPointerDown={keepFocus}
     >
       Transpose
@@ -363,10 +363,7 @@ export function TransposePanel(props: { run: Run }) {
   const { run } = props
   return (
     <Popover id="transpose" title="Transpose" staysOpen>
-      <p>
-        The whole score with its key signatures, or only what is selected:
-        several notes, or whole measures in Measures mode.
-      </p>
+      <p>What is selected, or the whole score.</p>
       {[...DISTANCES.keys()].map((semitones) => (
         <div key={semitones} className="segmented">
           <Tool

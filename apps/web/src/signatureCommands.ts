@@ -60,8 +60,8 @@ const TIMES = [
 const CLEFS: [Clef, string, string][] = [
   ['treble', 'treble', 'treble'],
   ['bass', 'bass', 'bass'],
-  ['treble8vb', 'treble, an octave lower (guitar)', 'guitar'],
-  ['treble8va', 'treble, an octave higher (soprano recorder)', 'soprano'],
+  ['treble8vb', 'treble 8vb (guitar)', 'guitar'],
+  ['treble8va', 'treble 8va (soprano)', 'soprano'],
 ]
 
 // Changes the score at the first of the selected measures, which is where
@@ -181,7 +181,7 @@ export const SIGNATURE_COMMANDS: Command[] = [
     name: 'Tempo',
     title: 'Tempo here',
     typed: 'tempo',
-    ask: 'Tempo, in beats a minute or in words such as Allegro (empty removes it)',
+    ask: 'Tempo: beats a minute, or a word. Empty removes it.',
     answered: tempoAt,
     words: 'speed slower faster bpm metronome',
     unanswered: 'Remove the tempo here',
