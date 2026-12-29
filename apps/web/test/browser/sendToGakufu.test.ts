@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { launch } from '@gakufu/test-browser'
+import { clipboardPermissions, launch } from '@gakufu/test-browser'
 import type { Browser, Page } from 'playwright'
 import { build } from 'vite'
 
@@ -283,7 +283,7 @@ test('a bookmark’s address is one line in every browser, with nothing in it th
 
 test('“Paste a tab” says how to bring a tab from its page, with the script and the bookmark’s code', async () => {
   const page = await openTabPage()
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {
+  await page.context().grantPermissions(clipboardPermissions, {
     origin: new URL(gakufu).origin,
   })
   await page.goto(gakufu)

@@ -2474,10 +2474,15 @@ test('M twice selects the measure on both staves, and the fingering panel then s
 test('a double click on a note selects its whole measure', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
+  const note = page.locator('.systems .vf-notehead').nth(2)
+  const drawn = await note.getAttribute('id')
   await page.keyboard.press('p')
+  // The panel takes room from the music, which is drawn again narrower a
+  // moment later: the click waits for the note it is to land on.
+  await page.locator(`[id="${drawn}"]`).waitFor({ state: 'detached' })
   // The selection's overlay lies over the notes, so the click is made at
   // the note's place whatever is on top.
-  await page.locator('.systems .vf-notehead').nth(2).dblclick({ force: true })
+  await note.dblclick({ force: true })
   await page
     .getByRole('img', {
       name: 'Tablature: string 1 fret 0, string 1 fret 0, string 1 fret 1, string 1 fret 3',
@@ -3145,7 +3150,7 @@ test('a score from a link is not edited until it is kept, and what is shown unde
 test('“This score” offers for a score from a link only what works without keeping it, and shares it', async () => {
   const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
   const { page, errors } = await openLink(link)
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.context().grantPermissions(clipboardPermissions)
   await page.locator('.systems svg').first().waitFor()
   await openFrom(page, 'This score')
   const menu = page.getByRole('dialog', { name: 'This score' })
@@ -4403,7 +4408,7 @@ function tonePlayingA5(): void {
 function microphoneAskedTwice(): void {
   Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
   let isFirst = true
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: () =>
       new Promise((_, reject) => {
         if (!isFirst) return

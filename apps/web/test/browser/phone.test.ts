@@ -1483,55 +1483,63 @@ for (const [width, height] of [
   [390, 844],
   [320, 568],
 ] as const) {
-  test(`a swipe moves the tools sideways, the score up, and nothing else, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width, height)
-    await openSample(page, 'Ode to Joy')
-    await press(page, 'Edit', 'Notes')
-    const start = await places(page)
-    const undo = '.bar.edit [aria-label="Undo"]'
-    for (const [box, way] of [
-      ...[undo, '.bar.edit .modes', '.bar.top', '.bar.under', '.status'].map(
-        (bar) => [bar, UP] as const,
-      ),
-      ...['.bar.edit .modes', '.bar.top', '.bar.under', '.heading'].map(
-        (bar) => [bar, LEFT] as const,
-      ),
-      ['.entry-piano', UP] as const,
-    ]) {
-      await swipeOn(page, box, way)
-      assert.deepEqual(moved(start, await places(page)), [], `${box}`)
-    }
-    await swipeOn(page, '.overlay .cursor', UP)
-    const read = await places(page)
-    assert.deepEqual(moved(start, read), ['sheet down'])
-    await swipeOn(page, '.bar.edit [aria-label="Length: half note"]', LEFT)
-    const slid = await places(page)
-    assert.deepEqual(moved(read, slid), ['bar edit across'])
-    await swipeOn(page, '.entry-piano', LEFT)
-    assert.deepEqual(moved(slid, await places(page)), ['entry-piano across'])
-    assert.deepEqual(errors, [])
-  })
+  test(
+    `a swipe moves the tools sideways, the score up, and nothing else, on a screen ${width} wide`,
+    chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+    async () => {
+      const { page, errors } = await openApp(width, height)
+      await openSample(page, 'Ode to Joy')
+      await press(page, 'Edit', 'Notes')
+      const start = await places(page)
+      const undo = '.bar.edit [aria-label="Undo"]'
+      for (const [box, way] of [
+        ...[undo, '.bar.edit .modes', '.bar.top', '.bar.under', '.status'].map(
+          (bar) => [bar, UP] as const,
+        ),
+        ...['.bar.edit .modes', '.bar.top', '.bar.under', '.heading'].map(
+          (bar) => [bar, LEFT] as const,
+        ),
+        ['.entry-piano', UP] as const,
+      ]) {
+        await swipeOn(page, box, way)
+        assert.deepEqual(moved(start, await places(page)), [], `${box}`)
+      }
+      await swipeOn(page, '.overlay .cursor', UP)
+      const read = await places(page)
+      assert.deepEqual(moved(start, read), ['sheet down'])
+      await swipeOn(page, '.bar.edit [aria-label="Length: half note"]', LEFT)
+      const slid = await places(page)
+      assert.deepEqual(moved(read, slid), ['bar edit across'])
+      await swipeOn(page, '.entry-piano', LEFT)
+      assert.deepEqual(moved(slid, await places(page)), ['entry-piano across'])
+      assert.deepEqual(errors, [])
+    },
+  )
 }
 
-test('what is open over the page scrolls up and down alone, and the page behind it stays put', async () => {
-  const { page, errors } = await openApp(320, 480)
-  await press(page, 'Options')
-  const start = await places(page)
-  const body = '#options .popover-body'
-  await swipeOn(page, '#options .popover-heading', UP)
-  assert.deepEqual(moved(start, await places(page)), [])
-  await swipeOn(page, body, LEFT)
-  assert.deepEqual(moved(start, await places(page)), [])
-  for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
-  assert.deepEqual(moved(start, await places(page)), ['popover-body down'])
-  for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
-  assert.deepEqual(moved(start, await places(page)), [])
-  await press(page, 'Close')
-  // The page is longer than the screen, and scrolls again.
-  await swipeOn(page, '.library .rows', UP)
-  assert.deepEqual(moved(start, await places(page)), ['page down'])
-  assert.deepEqual(errors, [])
-})
+test(
+  'what is open over the page scrolls up and down alone, and the page behind it stays put',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp(320, 480)
+    await press(page, 'Options')
+    const start = await places(page)
+    const body = '#options .popover-body'
+    await swipeOn(page, '#options .popover-heading', UP)
+    assert.deepEqual(moved(start, await places(page)), [])
+    await swipeOn(page, body, LEFT)
+    assert.deepEqual(moved(start, await places(page)), [])
+    for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
+    assert.deepEqual(moved(start, await places(page)), ['popover-body down'])
+    for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
+    assert.deepEqual(moved(start, await places(page)), [])
+    await press(page, 'Close')
+    // The page is longer than the screen, and scrolls again.
+    await swipeOn(page, '.library .rows', UP)
+    assert.deepEqual(moved(start, await places(page)), ['page down'])
+    assert.deepEqual(errors, [])
+  },
+)
 
 for (const [width, height] of [
   [320, 568],
@@ -1768,35 +1776,39 @@ test('the piano keys stay put under a finger that presses the one at their edge'
   assert.deepEqual(errors, [])
 })
 
-test('a finger that slides the piano keys writes nothing, and two that overlap write two notes', async () => {
-  const { page, errors } = await openApp()
-  await newScore(page, 'Fingers')
-  await press(page, 'Notes')
-  await swipeOn(page, '.entry-piano', { across: -150 })
-  assert.equal((await keysInSight(page)).includes('C4'), false)
-  assert.equal((await keysInSight(page)).includes('C5'), true)
-  await press(page, 'Rest')
-  const [c, e] = [await pianoKey(page, 'C5'), await pianoKey(page, 'E5')]
-  const session = await page.context().newCDPSession(page)
-  const send = (
-    type: 'touchStart' | 'touchEnd',
-    at: (Point & { id: number })[],
-  ) => session.send('Input.dispatchTouchEvent', { type, touchPoints: at })
-  await send('touchStart', [{ ...c, id: 0 }])
-  await send('touchStart', [
-    { ...c, id: 0 },
-    { ...e, id: 1 },
-  ])
-  await send('touchEnd', [{ ...c, id: 0 }])
-  await send('touchEnd', [])
-  assert.deepEqual(await stored(page, 'Fingers'), [
-    'rest quarter',
-    'C5 quarter',
-    'E5 quarter',
-    'rest quarter',
-  ])
-  assert.deepEqual(errors, [])
-})
+test(
+  'a finger that slides the piano keys writes nothing, and two that overlap write two notes',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await newScore(page, 'Fingers')
+    await press(page, 'Notes')
+    await swipeOn(page, '.entry-piano', { across: -150 })
+    assert.equal((await keysInSight(page)).includes('C4'), false)
+    assert.equal((await keysInSight(page)).includes('C5'), true)
+    await press(page, 'Rest')
+    const [c, e] = [await pianoKey(page, 'C5'), await pianoKey(page, 'E5')]
+    const session = await page.context().newCDPSession(page)
+    const send = (
+      type: 'touchStart' | 'touchEnd',
+      at: (Point & { id: number })[],
+    ) => session.send('Input.dispatchTouchEvent', { type, touchPoints: at })
+    await send('touchStart', [{ ...c, id: 0 }])
+    await send('touchStart', [
+      { ...c, id: 0 },
+      { ...e, id: 1 },
+    ])
+    await send('touchEnd', [{ ...c, id: 0 }])
+    await send('touchEnd', [])
+    assert.deepEqual(await stored(page, 'Fingers'), [
+      'rest quarter',
+      'C5 quarter',
+      'E5 quarter',
+      'rest quarter',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
 
 for (const [width, height] of [
   [390, 664],
@@ -1923,18 +1935,22 @@ test('with “Select” on, a tap on a second note takes every note from the fir
   assert.deepEqual(errors, [])
 })
 
-test('with “Select” on, a finger drawn sideways goes on from what is selected, and two quick taps take the rest of the measure', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Select')
-  const third = await notehead(page, 2)
-  await page.touchscreen.tap(third.x, third.y)
-  await page.touchscreen.tap(third.x, third.y)
-  assert.equal(await selectedCount(page), 4)
-  await swipe(page, { from: await notehead(page, 3), to: third })
-  assert.equal(await selectedCount(page), 3)
-  assert.deepEqual(errors, [])
-})
+test(
+  'with “Select” on, a finger drawn sideways goes on from what is selected, and two quick taps take the rest of the measure',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit', 'Select')
+    const third = await notehead(page, 2)
+    await page.touchscreen.tap(third.x, third.y)
+    await page.touchscreen.tap(third.x, third.y)
+    assert.equal(await selectedCount(page), 4)
+    await swipe(page, { from: await notehead(page, 3), to: third })
+    assert.equal(await selectedCount(page), 3)
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('“One note” goes down a chord a note at a time, and the arrows under the score then move that note alone', async () => {
   const { page, errors } = await openApp()
@@ -1967,63 +1983,74 @@ test('“One note” goes down a chord a note at a time, and the arrows under th
   assert.deepEqual(errors, [])
 })
 
-test('a finger that rests on a note selects from the selected note on to it', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit')
-  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
-  await page.touchscreen.tap(first.x, first.y)
-  assert.equal(await selectedCount(page), 1)
-  const session = await page.context().newCDPSession(page)
-  await session.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [fourth],
-  })
-  await page.waitForTimeout(700)
-  await session.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  })
-  assert.equal(await selectedCount(page), 4)
-  assert.deepEqual(
-    await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
-    ['Select', '4 notes'],
-  )
-  // Lifting the finger is no tap: the four stay selected and unchanged.
-  assert.deepEqual(await stored(page, 'Ode to Joy'), [
-    'E4 quarter',
-    'E4 quarter',
-    'F4 quarter',
-    'G4 quarter',
-  ])
-  assert.deepEqual(errors, [])
-})
-
-test('a finger that rests on a note and then scrolls selects nothing, and neither does one resting while viewing', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
-  const session = await page.context().newCDPSession(page)
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', by?: number) =>
-    session.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: by === undefined ? [] : [{ ...fourth, y: fourth.y + by }],
+test(
+  'a finger that rests on a note selects from the selected note on to it',
+  chromiumOnly('Only Chromium lets a test rest a finger on the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Edit')
+    const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+    await page.touchscreen.tap(first.x, first.y)
+    assert.equal(await selectedCount(page), 1)
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [fourth],
     })
-  await page.touchscreen.tap(first.x, first.y)
-  await touch('touchStart', 0)
-  await page.waitForTimeout(700)
-  await touch('touchEnd')
-  assert.equal(await selectedCount(page), 1)
+    await page.waitForTimeout(700)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    assert.equal(await selectedCount(page), 4)
+    assert.deepEqual(
+      await page.locator('.status :is(.mode, .mode-detail)').allTextContents(),
+      ['Select', '4 notes'],
+    )
+    // Lifting the finger is no tap: the four stay selected and unchanged.
+    assert.deepEqual(await stored(page, 'Ode to Joy'), [
+      'E4 quarter',
+      'E4 quarter',
+      'F4 quarter',
+      'G4 quarter',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
 
-  await press(page, 'Edit')
-  await page.touchscreen.tap(first.x, first.y)
-  await touch('touchStart', 0)
-  await page.waitForTimeout(700)
-  for (const by of [-20, -60, -100]) await touch('touchMove', by)
-  await touch('touchEnd')
-  assert.equal(await selectedCount(page), 1)
-  assert.deepEqual(errors, [])
-})
+test(
+  'a finger that rests on a note and then scrolls selects nothing, and neither does one resting while viewing',
+  chromiumOnly('Only Chromium lets a test rest a finger on the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    const [first, fourth] = [await notehead(page, 0), await notehead(page, 3)]
+    const session = await page.context().newCDPSession(page)
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      by?: number,
+    ) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: by === undefined ? [] : [{ ...fourth, y: fourth.y + by }],
+      })
+    await page.touchscreen.tap(first.x, first.y)
+    await touch('touchStart', 0)
+    await page.waitForTimeout(700)
+    await touch('touchEnd')
+    assert.equal(await selectedCount(page), 1)
+
+    await press(page, 'Edit')
+    await page.touchscreen.tap(first.x, first.y)
+    await touch('touchStart', 0)
+    await page.waitForTimeout(700)
+    for (const by of [-20, -60, -100]) await touch('touchMove', by)
+    await touch('touchEnd')
+    assert.equal(await selectedCount(page), 1)
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('Help says to drag a note only where a mouse can', async () => {
   const { page } = await openApp()

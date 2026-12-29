@@ -370,9 +370,13 @@ test('a clef that changes where only the second voice has a note reaches the fir
   const [changed, ...others] = clefChanges(system)
   assert.deepEqual([changed?.text, others.length], [G_CLEF, 0])
   assert.ok((quarters[0]?.box.right ?? Infinity) < (changed?.box.left ?? 0))
-  // A staff space stands between the clef and its note.
-  const room = (quarters[1]?.box.left ?? 0) - (changed?.box.right ?? 0)
-  assert.ok(room > 9 && room < 11, `${room}`)
+  // A staff space stands between the clef and its note: 10, by the boxes
+  // Chromium draws round the two. A box is as wide as its browser makes it,
+  // and Firefox has them 8 apart and WebKit 12, so the room is read from
+  // where the clef's letter ends to where the head's starts, which is 12 in
+  // all three.
+  const room = (quarters[1]?.x ?? 0) - (changed?.textEnd ?? 0)
+  assert.ok(room > 11 && room < 13, `${room}`)
 })
 
 test('a clef that changed inside the last measure of a line is not drawn again at its end, and the next line starts with it', async () => {
@@ -2173,6 +2177,17 @@ function dashesOf(mark: Mark): number[] {
     .map((length) => Math.round(Number(length) * 10) / 10)
 }
 
+// Where the app takes the left edge of a notehead to be, from where it is:
+// 6 left of the head's middle, for a head 12 wide. WebKit does not round the
+// width of a letter to whole units, and has the head 11.8 wide, so there the
+// app's edge is 0.1 left of the head's own.
+const HEAD_EDGE = engine === 'webkit' ? -0.1 : 0
+
+// How far right of a notehead's left edge something starts, to a tenth.
+function rightOfEdge(x: number, head: Mark): number {
+  return Math.round((x - head.x) * 10) / 10
+}
+
 test('an 8va over four notes writes them an octave lower, under a plain 8 and a dashed line that ends with a hook down a space before the barline', async () => {
   const score = toggleOctaveLine(
     written([['C6/q D6/q E6/q G6/q', 'C5/w']]),
@@ -2198,10 +2213,14 @@ test('an 8va over four notes writes them an octave lower, under a plain 8 and a 
   // and a half high, which hangs from the line at the left edge of the
   // first note.
   assert.deepEqual(
-    [number.text, number.x - first.x, number.y - staff.top],
-    [OTTAVA, 0, -17],
+    [number.text, rightOfEdge(number.x, first), number.y - staff.top],
+    [OTTAVA, HEAD_EDGE, -17],
   )
-  assert.deepEqual(pointsFrom(line.path, first.x, staff.top)[0], [16, -32])
+  // The line starts 0.3 of a space after the number.
+  assert.deepEqual(
+    pointsFrom(line.path, number.textEnd, staff.top)[0],
+    [3, -32],
+  )
   // It ends a space before the barline, with a hook a space long toward
   // the staff, and only the line is dashed.
   assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -32])
@@ -2247,10 +2266,13 @@ test('an 8vb under a left hand writes it an octave higher, over an 8 that stands
   // spaces under it and reaches three, then 0.7 of a space clear, and the
   // number, which stands on the line.
   assert.deepEqual(
-    [number.text, number.x - first.x, number.y - lower.bottom],
-    [OTTAVA, 0, 52],
+    [number.text, rightOfEdge(number.x, first), number.y - lower.bottom],
+    [OTTAVA, HEAD_EDGE, 52],
   )
-  assert.deepEqual(pointsFrom(line.path, first.x, lower.bottom)[0], [16, 52])
+  assert.deepEqual(
+    pointsFrom(line.path, number.textEnd, lower.bottom)[0],
+    [3, 52],
+  )
   const [right = NaN] = hook.path
   assert.equal(right, line.path[2])
   assert.deepEqual(pointsFrom(hook.path, right, lower.bottom), [
@@ -2279,7 +2301,7 @@ test('an octave line that crosses a line break runs to the end of the line with 
   const sixth = marksIn(first, 'notehead')[5]
   const lastBarline = barlines(first).at(-1)
   assert.ok(before.number && before.line && sixth && lastBarline)
-  assert.equal(before.number.x, sixth.x)
+  assert.equal(rightOfEdge(before.number.x, sixth), HEAD_EDGE)
   assert.equal(before.line.path[2], lastBarline.x)
   assert.equal(before.hook, undefined)
   // On the second it starts where the notes do, after the clef and before
