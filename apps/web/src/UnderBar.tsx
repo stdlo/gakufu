@@ -1,5 +1,6 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
 import { NOTE_CHANGING } from './command.ts'
+import { MenuOpener } from './CommandMenu.tsx'
 import { whereOf } from './lookup.ts'
 import { useEditor } from './store.ts'
 import { REST, Tool, type Run } from './Tool.tsx'
@@ -7,17 +8,21 @@ import { REST, Tool, type Run } from './Tool.tsx'
 // The music font's repeat signs at the start and the end.
 const REPEAT_SIGNS = '\uE040 \uE041'
 
-// The bar under the score that stands in for a keyboard while editing on
-// a touch screen; the stylesheet shows it only there. It holds what a
-// keyboard's arrows and Backspace do, where they do it, and a mode's own
-// keys: the letters in Notes, the fingers in Fingers, and in Measures a
-// chord held longer or shorter, the repeat signs, and the endings.
-export function TouchBar(props: { run: Run }) {
+// The bar under the score, which does to the selection what a keyboard's
+// keys do, for a finger or a mouse: it goes from note to note, moves the
+// selected notes, deletes, copies, and pastes them, where the mode does,
+// opens what can be done to their rests, and holds a mode's own keys: the
+// letters in Notes, the fingers in Fingers, and in Measures a chord held
+// longer or shorter, the repeat signs, and the endings.
+export function UnderBar(props: { run: Run }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const otherSide = useEditor(
     (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
+  )
+  const stacking = useEditor(
+    (editor) => editor.mode.name === 'notes' && editor.mode.stacking,
   )
   const fingering = mode === 'fingers' && instrument !== 'recorder'
   // In Measures the arrows go from measure to measure, as its keys do.
@@ -26,7 +31,7 @@ export function TouchBar(props: { run: Run }) {
       ? ['previousMeasure', 'nextMeasure']
       : ['previous', 'next']
   return (
-    <div className="bar touch" role="toolbar" aria-label="Notes">
+    <div className="bar under" role="toolbar" aria-label="Notes">
       {mode === 'notes' && (
         <div className="keys">
           {STEPS.map((step) => (
@@ -58,7 +63,18 @@ export function TouchBar(props: { run: Run }) {
           <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
           <Tool id="firstEnding" run={run} symbol="1." />
           <Tool id="secondEnding" run={run} symbol="2." />
+        </div>
+      )}
+      {(mode === 'normal' || mode === 'measures') && (
+        <div className="keys">
           <Tool id="selectAll" run={run} text="All" />
+          <Tool id="copy" run={run} text="Copy" />
+          <Tool id="cut" run={run} text="Cut" />
+          <Tool id="paste" run={run} text="Paste" />
+          {mode === 'normal' && (
+            <Tool id="addAbove" run={run} text="Add note" />
+          )}
+          <MenuOpener place="rests">Rests</MenuOpener>
         </div>
       )}
       <div className="keys">
@@ -78,6 +94,9 @@ export function TouchBar(props: { run: Run }) {
             <Tool id="octaveDown" run={run} icon="down" symbol="8" />
             <Tool id="delete" run={run} icon="erase" />
           </>
+        )}
+        {mode === 'notes' && (
+          <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
         )}
       </div>
     </div>

@@ -33,12 +33,15 @@ import { brokenJump } from './jumps.ts'
 // the staff is done. It is held here, so that it goes when the selection
 // does, and undo brings back the one that belongs to the score. `landed`
 // says that deleting rests left the selection where it is, so that pressing
-// Delete once too often doesn't take a note nobody selected.
+// Delete once too often doesn't take a note nobody selected. `picked` is
+// the one note of the head's chord, counted from the lowest, that a step,
+// an accidental, or Delete changes alone.
 export type Selection = {
   anchor: EventRef
   head: EventRef
   note?: number
   landed?: true
+  picked?: number
 }
 
 type Snapshot = {
@@ -104,6 +107,9 @@ export type Editor = Snapshot & {
   copiedFrom: Instrument | undefined
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
+  // The command that would have worked, named for the button the notice
+  // has beside it.
+  offer?: string
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -302,9 +308,15 @@ export function commit(
   change: Partial<Editor>,
 ): Editor {
   const score = changed === editor.score ? changed : dropStaleMarks(changed)
-  const next = { ...editor, ...change, score, notice: undefined }
+  const next = {
+    ...editor,
+    ...change,
+    score,
+    notice: undefined,
+    offer: undefined,
+  }
   if (score === editor.score) return next
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const head = next.selection && nearest(score, next.selection.head)
   const anchor = next.selection && nearest(score, next.selection.anchor)
   const { score: old, selection, cursor } = editor
@@ -325,18 +337,19 @@ export const KEEP_FIRST =
 
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {
-  return refuse(editor, VIEW_ONLY)
+  return refuse(editor, VIEW_ONLY, 'edit')
 }
 
-// The editor unchanged but for saying why a key press did nothing.
-export function refuse(editor: Editor, notice: string): Editor {
-  return { ...editor, notice }
+// The editor unchanged but for saying why a key press did nothing, and
+// offering the command that would have done it when there is one.
+export function refuse(editor: Editor, notice: string, offer?: string): Editor {
+  return { ...editor, notice, offer }
 }
 
 export function undo(editor: Editor): Editor {
   const snapshot = editor.past.at(-1)
   if (!snapshot) return editor
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -355,7 +368,7 @@ function restored(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   const snapshot = editor.future.at(-1)
   if (!snapshot) return editor
-  if (editor.mode.name === 'view') return refuse(editor, VIEW_ONLY)
+  if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const { score, selection, cursor } = editor
   return restored({
     ...editor,
@@ -401,7 +414,7 @@ export function lastEventOf(
 // The printed event of a voice at a tick of its measure, or the last before
 // it, or else the first after it. It is one of the first voice when that
 // voice has none.
-function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
+export function eventAtTick(score: Score, at: Cursor): EventRef | undefined {
   const { part, staff, measure } = at
   const { voices } = staffMeasureAt(score, at)
   for (const voice of [at.voice, 0]) {
@@ -438,4 +451,22 @@ export function commitInPlace(editor: Editor, changed: Score): Editor {
 // a lyric, a chord symbol, a key, a time, a tempo.
 export function apply(editor: Editor, edit: (score: Score) => Score): Editor {
   return commit(editor, edit(editor.score), {})
+}
+
+// Takes the measures the selection is in on every staff of its part, in
+// Measures mode.
+export function selectBothStaves(editor: Editor): Editor {
+  const { selection } = editor
+  if (!selection) return editor
+  const whole = { voice: 0, event: 0 }
+  const anchor = { ...selection.anchor, ...whole }
+  const head = { ...selection.head, ...whole }
+  if (!hasEvent(editor.score, anchor) || !hasEvent(editor.score, head)) {
+    return editor
+  }
+  return {
+    ...editor,
+    selection: { anchor, head },
+    mode: { name: 'measures', staves: 'part' },
+  }
 }

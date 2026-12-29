@@ -21,6 +21,8 @@ export function Opener(props: {
   // Its name, when it has no words on it.
   label?: string
   title?: string
+  // Whether nothing it opens works where the editor is. It still opens.
+  dimmed?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
   children: ReactNode
 }) {
@@ -36,6 +38,7 @@ export function Opener(props: {
       popoverTarget={props.popover}
       aria-expanded={isOpen}
       aria-label={props.label}
+      aria-disabled={props.dimmed ? true : undefined}
       title={props.title}
       onPointerDown={props.onPointerDown}
     >

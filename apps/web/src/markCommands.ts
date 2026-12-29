@@ -105,6 +105,8 @@ const JUMPS = Object.keys(JUMP_WORDS) as Jump[]
 
 export const MARK_COMMANDS: Command[] = [
   {
+    kind: 'marks',
+    button: 'edit',
     id: 'crescendo',
     in: OVER_SELECTION,
     title: 'Crescendo: on or off',
@@ -112,6 +114,8 @@ export const MARK_COMMANDS: Command[] = [
     edit: (editor) => swell(editor, 'crescendo'),
   },
   {
+    kind: 'marks',
+    button: 'edit',
     id: 'diminuendo',
     in: OVER_SELECTION,
     title: 'Diminuendo: on or off',
@@ -119,6 +123,8 @@ export const MARK_COMMANDS: Command[] = [
     edit: (editor) => swell(editor, 'diminuendo'),
   },
   {
+    kind: 'marks',
+    button: 'edit',
     id: 'pedal',
     in: OVER_SELECTION,
     on: 'piano',
@@ -127,22 +133,34 @@ export const MARK_COMMANDS: Command[] = [
     edit: pedal,
   },
   {
+    kind: 'signature',
+    button: 'measure',
+    name: 'Tempo words',
     title: 'Tempo words here',
     ask: 'Words such as Allegro, rit., or a tempo (empty removes them)',
     unanswered: 'Remove the tempo words here',
     edit: setTempoWords,
   },
   ...['rit.', 'accel.', 'a tempo'].map((words): Command => ({
+    kind: 'signature',
+    button: 'measure',
+    name: words,
     title: `Tempo words here: ${words}, on or off`,
     said: words.replace('.', ''),
     edit: toggleTempoWords(words),
   })),
   ...SIGNS.map(([sign, name, said]): Command => ({
+    kind: 'repeats',
+    button: 'measure',
+    name,
     title: `${name} here: on or off`,
     said,
     edit: toggleSign(sign),
   })),
   ...JUMPS.map((jump): Command => ({
+    kind: 'repeats',
+    button: 'measure',
+    name: JUMP_WORDS[jump],
     title: `${JUMP_WORDS[jump]} here: on or off`,
     said: JUMP_WORDS[jump].replaceAll('.', '').toLowerCase(),
     edit: toggleJump(jump),

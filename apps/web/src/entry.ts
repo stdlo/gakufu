@@ -18,6 +18,8 @@ import {
   removeTies,
   setNotes,
   staffMeasureAt,
+  staffPosition,
+  stepInKey,
   tiedChain,
   toggleTie,
   touchingEvent,
@@ -30,6 +32,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type KeySignature,
   type MeasureRef,
   type Note,
   type Pitch,
@@ -336,6 +339,46 @@ export function typeChordNote(editor: Editor, step: Step): Editor {
     head,
     isAbove ? near : { ...near, octave: near.octave + 1 },
   )
+}
+
+const ADDS_TO_ONE = 'A note is added to one note, chord, or rest: select one.'
+
+// The first pitch from one on, going up the key, that is on no staff line
+// or space these notes are on.
+function freeFrom(pitch: Pitch, notes: Note[], key: KeySignature): Pitch {
+  const isTaken = notes.some(
+    (note) => staffPosition(note) === staffPosition(pitch),
+  )
+  return isTaken ? freeFrom(stepInKey(pitch, 1, key), notes, key) : pitch
+}
+
+// Adds a note to the selected event with a button, for a pointer: a third
+// above the picked note or the top one, and on a rest a note in the middle
+// of the staff. The new note is picked, so that the next step moves it
+// alone to where it belongs.
+export function addAbove(editor: Editor): Editor {
+  const { selection, score } = editor
+  const head = selection?.head
+  if (!selection || !head || !sameEvent(selection.anchor, head)) {
+    return refuse(editor, ADDS_TO_ONE)
+  }
+  const { notes } = eventAt(score, head)
+  const { key } = measureMetaAt(score, head.measure)
+  const under = notes[selection.picked ?? notes.length - 1]
+  const middle = MIDDLE[clefAt(score, head)]
+  const pitch = under
+    ? freeFrom(stepInKey(under, 2, key), notes, key)
+    : { ...middle, alter: keyAlter(key, middle.step) }
+  const added = addToEvent(editor, head, pitch)
+  const at = added.selection
+  if (!at || added.score === score) return added
+  const chord = eventAt(added.score, at.head).notes
+  const picked = chord.findIndex(
+    (note) => staffPosition(note) === staffPosition(pitch),
+  )
+  return chord.length > 1 && picked !== -1
+    ? { ...added, selection: { ...at, picked } }
+    : added
 }
 
 // Ties the selected note to the next when that is the same pitch, and takes

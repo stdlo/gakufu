@@ -15,6 +15,7 @@ import {
   setMeasureMeta,
   setRecorderSize,
   setTime,
+  staffLine,
   staffMeasureAt,
   unsureOfTakes,
   voiceAt,
@@ -66,11 +67,18 @@ import {
   move,
   moveMeasure,
   moveStaff,
+  pick,
+  pickNext,
+  pressOn,
   select,
   selectMeasure,
+  selectTowards,
   setVoice,
+  PICK_NEEDS_CHORD,
+  REST_HERE,
 } from '../src/selection.ts'
 import {
+  addAbove,
   insertNotes,
   pickOnNeck,
   placeNote,
@@ -97,7 +105,7 @@ import {
 } from '../src/lookup.ts'
 import { fingersDetail } from '../src/fingers.ts'
 import { keyName } from '../src/keyNames.ts'
-import { hintsIn, keysIn, unboundNotice } from '../src/keys.ts'
+import { hintsIn, keysIn, unboundNotice, unboundOffer } from '../src/keys.ts'
 import { readLine } from '../src/line.ts'
 import { lengthNotice, measureList, measuresDetail } from '../src/measures.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
@@ -3421,4 +3429,159 @@ test('selecting on to a note of the other staff says how both are selected', () 
   const both = select(keyed(measures, 'm'), { ...lower, measure: 2 }, true)
   assert.equal(both.notice, undefined)
   assert.equal(selectedMeasures(both).length, 6)
+})
+
+// The left hand's first chord of Ode to Joy, C, E, and G, while editing.
+const LEFT_HAND: EventRef = {
+  part: 0,
+  staff: 1,
+  measure: 0,
+  voice: 0,
+  event: 0,
+}
+
+function editingOde(): Editor {
+  return setEditing(openScore(odeToJoy()), true)
+}
+
+// The notes of the left hand's first chord, lowest first.
+function leftHand(editor: Editor): string {
+  return eventAt(editor.score, LEFT_HAND)
+    .notes.map(
+      (note) => note.step + ['b', '', '#'][note.alter + 1] + note.octave,
+    )
+    .join('+')
+}
+
+// The staff lines the notes of that chord are on, as a press reads them.
+function leftHandLines(editor: Editor): number[] {
+  const { clef } = staffMeasureAt(editor.score, LEFT_HAND)
+  return eventAt(editor.score, LEFT_HAND).notes.map((note) =>
+    staffLine(clef, note),
+  )
+}
+
+test('a press on one head of a chord picks that note, and a step, an accidental, and Delete change it alone', () => {
+  const editor = editingOde()
+  const lines = leftHandLines(editor)
+  const pressed = pressOn(editor, LEFT_HAND, lines, lines[1] ?? NaN)
+  assert.equal(pressed.selection?.picked, 1)
+  const up = pitchSteps(pressed, 1)
+  assert.equal(leftHand(up), 'C3+F3+G3')
+  assert.equal(up.selection?.picked, 1)
+  assert.equal(leftHand(pitchAlter(up, 1)), 'C3+F#3+G3')
+  assert.equal(leftHand(pitchOctave(pressed, 1)), 'C3+G3+E4')
+  const gone = remove(up)
+  assert.equal(leftHand(gone), 'C3+G3')
+  assert.equal(gone.selection?.picked, undefined)
+  assert.equal(leftHand(undo(up)), 'C3+E3+G3')
+})
+
+test('a press beside the heads of a chord takes it whole, and outside Normal a press picks nothing', () => {
+  const editor = editingOde()
+  const lines = leftHandLines(editor)
+  const beside = pressOn(editor, LEFT_HAND, lines, (lines[2] ?? NaN) - 4)
+  assert.equal(beside.selection?.picked, undefined)
+  assert.equal(leftHand(pitchSteps(beside, 1)), 'D3+F3+A3')
+  const viewing = pressOn(
+    openScore(odeToJoy()),
+    LEFT_HAND,
+    lines,
+    lines[1] ?? NaN,
+  )
+  assert.equal(viewing.selection?.picked, undefined)
+})
+
+test('a press on a rest in Normal selects it and offers Notes', () => {
+  const rested = remove(select(editingOde(), eventOf(0, 1)))
+  const pressed = pressOn(rested, eventOf(0, 1), [], 4)
+  assert.deepEqual(pressed.selection?.head, eventOf(0, 1))
+  assert.equal(pressed.notice, REST_HERE)
+  assert.equal(pressed.offer, 'notes')
+})
+
+test('the pick key goes up a chord a note at a time, and then to the whole chord', () => {
+  const whole = select(editingOde(), LEFT_HAND)
+  const picks = [1, 2, 3, 4].map(
+    (presses) =>
+      Array.from({ length: presses }).reduce<Editor>(pickNext, whole).selection
+        ?.picked,
+  )
+  assert.deepEqual(picks, [0, 1, 2, undefined])
+  const alone = pickNext(select(editingOde(), eventOf(0, 0)))
+  assert.equal(alone.notice, PICK_NEEDS_CHORD)
+})
+
+test('a picked note moved onto its neighbour becomes one note with it', () => {
+  const low = pick(editingOde(), LEFT_HAND, 0)
+  const joined = pitchSteps(pitchSteps(low, 1), 1)
+  assert.equal(leftHand(joined), 'E3+G3')
+  assert.equal(joined.selection?.picked, 0)
+})
+
+test('Add note puts a note a third above the top one and picks it, and on a rest one in the middle of the staff', () => {
+  const added = addAbove(select(editingOde(), LEFT_HAND))
+  assert.equal(leftHand(added), 'C3+E3+G3+B3')
+  assert.equal(added.selection?.picked, 3)
+  assert.equal(leftHand(pitchSteps(added, 1)), 'C3+E3+G3+C4')
+  const between = addAbove(pick(editingOde(), LEFT_HAND, 0))
+  assert.equal(leftHand(between), 'C3+E3+F3+G3')
+  const rested = remove(select(editingOde(), eventOf(0, 1)))
+  assert.deepEqual(written(addAbove(rested).score, 0), [
+    'E4:quarter',
+    'B4:quarter',
+    'F4:quarter',
+    'G4:quarter',
+  ])
+  const run = select(select(editingOde(), eventOf(0, 0)), eventOf(0, 2), true)
+  assert.equal(addAbove(run).score, run.score)
+})
+
+test('selecting on towards the other staff stays on its own staff, and offers both staves', () => {
+  const first = select(editingOde(), eventOf(0, 1))
+  const towards = selectTowards(first, { ...LEFT_HAND, measure: 2 })
+  assert.deepEqual(towards.selection, {
+    anchor: eventOf(0, 1),
+    head: eventOf(2, 0),
+  })
+  assert.equal(
+    towards.notice,
+    'A selection stays on one staff: press M twice for both.',
+  )
+  assert.equal(towards.offer, 'bothStaves')
+  const both = commandById('bothStaves').edit?.(towards, '')
+  assert.ok(both)
+  assert.deepEqual(both.mode, { name: 'measures', staves: 'part' })
+  assert.equal(selectedMeasures(both).length, 6)
+  // On its own staff, it selects as a click with Shift always has.
+  const along = selectTowards(first, eventOf(1, 0))
+  assert.equal(along.notice, undefined)
+  assert.equal(selected(along).length, 4)
+})
+
+test('what a refused key or command is told comes with the way to where it works', () => {
+  assert.equal(unboundOffer(press('a'), at('normal', 'piano')), 'notes')
+  assert.equal(unboundOffer(press('r'), at('normal', 'piano')), 'measures')
+  assert.equal(unboundOffer(press('a'), at('view', 'piano')), 'edit')
+  assert.equal(unboundOffer(press('z'), at('normal', 'piano')), undefined)
+  const normal = melody()
+  const refused = refuseUnoffered(commandById('rest'), normal)
+  assert.equal(refused.offer, 'notes')
+  assert.equal(
+    refuseUnoffered(commandById('rest'), keyed(normal, 'v')).offer,
+    'edit',
+  )
+  // The offer goes with what was said, at the next edit.
+  assert.equal(pitchSteps(refused, 1).offer, undefined)
+})
+
+test('every command has a button, or another command’s that does the same, unless it moves, selects, or is a key of a text box', () => {
+  const without = COMMANDS.filter(
+    ({ button, via, box, kind }) =>
+      !button && !via && !box && kind !== 'moving',
+  ).map(({ title }) => title)
+  assert.deepEqual(without, [])
+  for (const { via, title } of COMMANDS) {
+    if (via) assert.ok(commandById(via).button, title)
+  }
 })

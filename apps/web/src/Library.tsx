@@ -26,6 +26,7 @@ import {
   saveSource,
   type Stored,
 } from './db.ts'
+import { Help } from './Help.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { NewScore } from './NewScore.tsx'
@@ -339,6 +340,7 @@ export function Library(props: {
         <Opener popover="import-pdf">Import PDF</Opener>
         <Opener popover="paste-tab">Paste a tab</Opener>
         <Opener popover="options">Options</Opener>
+        <Opener popover="help">Help</Opener>
       </header>
       <aside className="sticker" aria-label="This copy of Gakufu">
         <svg viewBox={KANJI_BOX} aria-hidden="true">
@@ -371,6 +373,7 @@ export function Library(props: {
         <PasteTab key={pasted} text={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
+      <Help />
       {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((stored) =>

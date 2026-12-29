@@ -6,10 +6,15 @@ import { NORMAL, single, VIEW, withSelection, type Editor } from './editor.ts'
 // Goes between viewing and editing. The selection stays.
 export function setEditing(editor: Editor, editing: boolean): Editor {
   if (!editing) {
-    return { ...withSelection(editor), mode: VIEW, notice: undefined }
+    return {
+      ...withSelection(editor),
+      mode: VIEW,
+      notice: undefined,
+      offer: undefined,
+    }
   }
   return editor.mode.name === 'view'
-    ? { ...editor, mode: NORMAL, notice: undefined }
+    ? { ...editor, mode: NORMAL, notice: undefined, offer: undefined }
     : editor
 }
 

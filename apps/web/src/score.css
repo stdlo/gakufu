@@ -309,3 +309,10 @@
     fill: var(--accent-soft);
   }
 }
+
+/* One note of a chord that is picked to be changed alone: a line in the
+   mode's colour round its head, inside the tint over the chord. */
+.overlay .picked {
+  outline: 2px solid var(--mode);
+  border-radius: var(--round-small);
+}

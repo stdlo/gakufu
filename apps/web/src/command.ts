@@ -27,7 +27,41 @@ export type Shell = {
   shareLink: () => void
   saveCopy: () => void
   closeScore: () => void
+  openHelp: () => void
 }
+
+// What a command is for, which is the part of Help that lists it.
+export type Kind =
+  | 'modes'
+  | 'moving'
+  | 'notes'
+  | 'lengths'
+  | 'rests'
+  | 'chords'
+  | 'lyrics'
+  | 'fingers'
+  | 'marks'
+  | 'measures'
+  | 'repeats'
+  | 'signature'
+  | 'playing'
+  | 'files'
+  | 'score'
+  | 'app'
+
+// Where a command's button stands: in a bar, or in what a button of a bar
+// opens.
+export type Place =
+  | 'top'
+  | 'edit'
+  | 'under'
+  | 'measure'
+  | 'score'
+  | 'marks'
+  | 'rests'
+  | 'transpose'
+  | 'options'
+  | 'help'
 
 export type Command = {
   // A name for the toolbar to find the command by.
@@ -44,6 +78,18 @@ export type Command = {
   // It is not for a lyric of several words, where its key is typed as text.
   isForOneWord?: boolean
   title: string
+  kind: Kind
+  // Where its button stands. Moving and selecting have none, since a
+  // pointer does them on the page, and neither has a key of a text box.
+  button?: Place
+  // The command whose button does the same for a pointer, when this one
+  // has no button of its own.
+  via?: string
+  // A word or two for it on a button, where its title is too long for one.
+  name?: string
+  // The choice it is one answer of, as 'Key from here': the answers are
+  // shown as one list to choose from.
+  oneOf?: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
   // A second key for it, nearer the hand than the first.

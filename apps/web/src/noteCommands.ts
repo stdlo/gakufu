@@ -19,12 +19,14 @@ import {
   move,
   moveMeasure,
   moveStaff,
+  pickNext,
+  selectBothStaves,
   setVoice,
 } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { selectAll } from './measures.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
-import { tie, typeChordNote } from './entry.ts'
+import { addAbove, tie, typeChordNote } from './entry.ts'
 
 // The number keys, shortest note first, as notation programs have them.
 const BASES: DurationBase[] = [
@@ -50,6 +52,8 @@ const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
 export const NOTE_COMMANDS: Command[] = [
   ...BASES.map((base, index): Command => ({
+    kind: 'lengths',
+    button: 'edit',
     id: `length-${base}`,
     // In Measures 1 and 2 are the endings, so the two shortest are not
     // offered there.
@@ -60,6 +64,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (editor: Editor) => setBase(editor, base),
   })),
   {
+    kind: 'lengths',
+    button: 'edit',
     id: 'dot',
     in: ['normal', 'notes'],
     title: 'Dot: on or off',
@@ -67,6 +73,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: toggleDot,
   },
   {
+    kind: 'lengths',
+    button: 'edit',
     id: 'triplet',
     in: ['normal', 'notes'],
     title: 'Triplet: on or off',
@@ -75,11 +83,15 @@ export const NOTE_COMMANDS: Command[] = [
   },
   ...STEPS.map((step): Command => ({
     in: ['normal', 'notes'],
+    kind: 'chords',
+    via: 'addAbove',
     title: `Add ${step} to the chord`,
     key: `Shift+${step}`,
     edit: (editor: Editor) => typeChordNote(editor, step),
   })),
   {
+    kind: 'notes',
+    button: 'under',
     id: 'up',
     in: NOTE_CHANGING,
     title: 'Up a step',
@@ -88,6 +100,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchSteps(e, 1),
   },
   {
+    kind: 'notes',
+    button: 'under',
     id: 'down',
     in: NOTE_CHANGING,
     title: 'Down a step',
@@ -96,6 +110,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchSteps(e, -1),
   },
   {
+    kind: 'notes',
+    button: 'under',
     id: 'octaveUp',
     in: NOTE_CHANGING,
     title: 'Up an octave',
@@ -103,6 +119,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchOctave(e, 1),
   },
   {
+    kind: 'notes',
+    button: 'under',
     id: 'octaveDown',
     in: NOTE_CHANGING,
     title: 'Down an octave',
@@ -110,6 +128,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchOctave(e, -1),
   },
   {
+    kind: 'notes',
+    button: 'edit',
     id: 'sharpen',
     in: NOTE_CHANGING,
     title: 'Sharpen',
@@ -117,6 +137,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchAlter(e, 1),
   },
   {
+    kind: 'notes',
+    button: 'edit',
     id: 'flatten',
     in: NOTE_CHANGING,
     title: 'Flatten',
@@ -124,6 +146,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => pitchAlter(e, -1),
   },
   {
+    kind: 'lengths',
+    button: 'edit',
     id: 'tie',
     in: ['normal', 'notes', 'fingers'],
     title: 'Tie',
@@ -131,6 +155,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: tie,
   },
   {
+    kind: 'rests',
+    button: 'rests',
     id: 'holdThrough',
     in: OVER_SELECTION,
     title: 'Hold notes through the rests after them',
@@ -138,6 +164,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: holdThrough,
   },
   {
+    kind: 'rests',
+    button: 'rests',
     id: 'halve',
     in: OVER_SELECTION,
     title: 'Halve notes, with a rest after each',
@@ -145,20 +173,41 @@ export const NOTE_COMMANDS: Command[] = [
     edit: halve,
   },
   {
+    kind: 'rests',
+    button: 'rests',
     id: 'oneVoice',
     in: OVER_SELECTION,
     title: 'Make this staff one voice',
     key: 'Shift+M',
     edit: oneVoice,
   },
-  { id: 'slur', title: 'Slur', key: 'S', edit: slur },
+  {
+    kind: 'marks',
+    button: 'edit',
+    id: 'slur',
+    title: 'Slur',
+    key: 'S',
+    edit: slur,
+  },
   ...ARTICULATIONS.map(([articulation, key]) => ({
+    kind: 'marks' as const,
+    button: 'marks' as const,
+    name: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}`,
     title: `${articulation[0]?.toUpperCase()}${articulation.slice(1)}: on or off`,
     key,
     edit: (editor: Editor) => articulate(editor, articulation),
   })),
-  { title: 'Fermata: on or off', key: 'Shift+U', edit: hold },
   {
+    kind: 'marks',
+    button: 'marks',
+    name: 'Fermata',
+    title: 'Fermata: on or off',
+    key: 'Shift+U',
+    edit: hold,
+  },
+  {
+    kind: 'fingers',
+    via: 'fingers',
     title: 'Finger for this note',
     typed: 'finger',
     ask:
@@ -168,6 +217,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: finger,
   },
   {
+    kind: 'moving',
+    button: 'under',
     id: 'previous',
     in: 'any',
     title: 'Previous note',
@@ -177,6 +228,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => move(e, 'left'),
   },
   {
+    kind: 'moving',
+    button: 'under',
     id: 'next',
     in: 'any',
     title: 'Next note',
@@ -187,6 +240,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select back to the previous note',
     key: 'Shift+ArrowLeft',
     alsoKey: 'Shift+H',
@@ -194,6 +248,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select on to the next note',
     key: 'Shift+ArrowRight',
     alsoKey: 'Shift+L',
@@ -201,6 +256,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Previous measure',
     key: 'Ctrl+ArrowLeft',
     alsoKey: '[',
@@ -208,6 +264,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Next measure',
     key: 'Ctrl+ArrowRight',
     alsoKey: ']',
@@ -215,29 +272,35 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select back to the previous measure',
     key: '{',
     edit: (e) => moveMeasure(e, -1, true),
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select on to the next measure',
     key: '}',
     edit: (e) => moveMeasure(e, 1, true),
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select back to the first measure',
     key: 'Shift+Home',
     edit: (e) => goToMeasure(e, 0, true),
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Select on to the last measure',
     key: 'Shift+End',
     edit: (e) => goToMeasure(e, e.score.measures.length - 1, true),
   },
   {
+    kind: 'moving',
+    button: 'under',
     id: 'selectAll',
     title: 'Select every measure, on every staff of this part',
     key: 'Ctrl+A',
@@ -245,6 +308,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'First measure',
     key: '^',
     // On some keyboards ^ waits for a letter to stand on.
@@ -254,6 +318,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Last measure',
     key: '$',
     alsoKey: 'End',
@@ -261,6 +326,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => goToMeasure(e, e.score.measures.length - 1),
   },
   {
+    kind: 'rests',
+    button: 'edit',
     id: 'voice1',
     in: 'any',
     title: 'Voice 1',
@@ -268,6 +335,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => setVoice(e, 0),
   },
   {
+    kind: 'rests',
+    button: 'edit',
     id: 'voice2',
     in: 'any',
     title: 'Voice 2',
@@ -276,6 +345,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Staff below',
     key: 'Alt+ArrowDown',
     alsoKey: 'J',
@@ -284,6 +354,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     in: 'any',
+    kind: 'moving',
     title: 'Staff above',
     key: 'Alt+ArrowUp',
     alsoKey: 'K',
@@ -291,6 +362,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: (e) => moveStaff(e, -1),
   },
   {
+    kind: 'notes',
+    button: 'under',
     id: 'delete',
     in: NOTE_CHANGING,
     title: 'Delete',
@@ -299,6 +372,33 @@ export const NOTE_COMMANDS: Command[] = [
     edit: remove,
   },
   {
+    kind: 'chords',
+    button: 'under',
+    id: 'addAbove',
+    in: 'normal',
+    title: 'Add a note: above the others in a chord, or on a rest',
+    name: 'Add note',
+    edit: addAbove,
+  },
+  {
+    kind: 'moving',
+    id: 'pickNote',
+    in: 'normal',
+    title: 'One note of the chord, the next one up, to change alone',
+    key: ';',
+    edit: pickNext,
+  },
+  {
+    kind: 'moving',
+    id: 'bothStaves',
+    in: 'normal',
+    title: 'The selected measures, on both staves',
+    name: 'Both staves',
+    edit: selectBothStaves,
+  },
+  {
+    kind: 'app',
+    button: 'edit',
     id: 'undo',
     title: 'Undo',
     key: 'Ctrl+Z',
@@ -307,6 +407,8 @@ export const NOTE_COMMANDS: Command[] = [
     edit: undo,
   },
   {
+    kind: 'app',
+    button: 'edit',
     id: 'redo',
     title: 'Redo',
     key: 'Ctrl+Shift+Z',
@@ -314,7 +416,32 @@ export const NOTE_COMMANDS: Command[] = [
     hint: 'redoes',
     edit: redo,
   },
-  { in: 'any', title: 'Copy', key: 'Ctrl+C', edit: copy },
-  { in: NOTE_CHANGING, title: 'Cut', key: 'Ctrl+X', once: true, edit: cut },
-  { in: NOTE_CHANGING, title: 'Paste', key: 'Ctrl+V', edit: paste },
+  {
+    kind: 'notes',
+    button: 'under',
+    id: 'copy',
+    in: 'any',
+    title: 'Copy',
+    key: 'Ctrl+C',
+    edit: copy,
+  },
+  {
+    kind: 'notes',
+    button: 'under',
+    id: 'cut',
+    in: NOTE_CHANGING,
+    title: 'Cut',
+    key: 'Ctrl+X',
+    once: true,
+    edit: cut,
+  },
+  {
+    kind: 'notes',
+    button: 'under',
+    id: 'paste',
+    in: NOTE_CHANGING,
+    title: 'Paste',
+    key: 'Ctrl+V',
+    edit: paste,
+  },
 ]

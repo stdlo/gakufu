@@ -58,7 +58,9 @@ export function update(change: (editor: Editor) => Editor): void {
     return
   }
   // What the last key press was told is gone before the next one acts.
-  const next = change(editor.notice ? { ...editor, notice: undefined } : editor)
+  const next = change(
+    editor.notice ? { ...editor, notice: undefined, offer: undefined } : editor,
+  )
   const wouldEdit = next.mode.name !== 'view' || next.notice === VIEW_ONLY
   setEditor(unkept && wouldEdit ? refuse(editor, KEEP_FIRST) : next)
 }

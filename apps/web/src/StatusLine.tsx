@@ -2,16 +2,21 @@ import { measureNumbers } from '@gakufu/core'
 import { Fragment, useMemo } from 'react'
 import { MODE_WORD, type Editor } from './editor.ts'
 import { fingersDetail } from './fingers.ts'
+import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
-import { whereOf } from './lookup.ts'
+import { commandById, whereOf } from './lookup.ts'
 import { lengthNotice, measuresDetail } from './measures.ts'
 import { useEditor } from './store.ts'
+import { CommandTool, type Run } from './Tool.tsx'
 
 // What a mode's word on the status line is followed by: what of the mode
 // can differ while it is on.
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
   if (mode.name === 'notes' && mode.stacking) return 'stack'
+  if (mode.name === 'normal' && editor.selection?.picked !== undefined) {
+    return 'one note of the chord'
+  }
   if (mode.name === 'lyrics') return `verse ${mode.verse}`
   if (mode.name === 'fingers') return fingersDetail(editor)
   if (mode.name === 'measures') return measuresDetail(editor)
@@ -21,7 +26,7 @@ function modeDetail(editor: Editor): string | undefined {
 // The line at the bottom: the mode, what its keys do, where the selection
 // is, and anything that needs saying. The mode's word stands in a block of
 // the mode's colour and is no key hint, so hiding the hints leaves it.
-export function StatusLine(props: { hints: boolean }) {
+export function StatusLine(props: { hints: boolean; run: Run }) {
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   // Read from the whole table of commands, so only when it can differ.
@@ -35,6 +40,11 @@ export function StatusLine(props: { hints: boolean }) {
   )
   const detail = useEditor(modeDetail)
   const notice = useEditor((editor) => editor.notice)
+  // The command that would have worked, as a button beside what was said.
+  // It is named by all the command does, so that no two buttons on the
+  // screen have one name.
+  const offer = useEditor((editor) => editor.offer)
+  const offered = notice && offer ? commandById(offer) : undefined
   // Measures says its measures beside its word.
   const measure = useEditor(({ mode, cursor, selection }) => {
     if (mode.name === 'measures') return undefined
@@ -62,6 +72,16 @@ export function StatusLine(props: { hints: boolean }) {
           {notice}
         </span>
       )}
+      {offered && (
+        <span className="offer">
+          <CommandTool
+            command={offered}
+            run={props.run}
+            text={offered.name ?? offered.title}
+            label={offered.title}
+          />
+        </span>
+      )}
 
       {uneven && <span className="place problem">{uneven}</span>}
       {!uneven && measure !== undefined && (
@@ -71,6 +91,7 @@ export function StatusLine(props: { hints: boolean }) {
             : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
         </span>
       )}
+      <HelpOpener />
     </footer>
   )
 }

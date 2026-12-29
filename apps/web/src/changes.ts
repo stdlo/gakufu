@@ -15,10 +15,13 @@ import {
   partAt,
   PLUCKING_FINGERS,
   previousEvent,
+  repitchNote,
   setFinger,
+  setNotes,
   setPluck,
   shiftSteps,
   slurOver,
+  stepInKey,
   tiedChain,
   toggleArticulation,
   toggleFermata,
@@ -26,6 +29,7 @@ import {
   togglePedal,
   toggleSlur,
   transposeEvents,
+  transposePitch,
   transposeScoreBy,
   type Articulation,
   type EventRef,
@@ -33,6 +37,7 @@ import {
   type Hairpin,
   type Instrument,
   type Interval,
+  type Pitch,
   type PluckingFinger,
   type Score,
   type Stretch,
@@ -106,7 +111,56 @@ function repitchSelected(
   )
 }
 
+// The one note of the selected chord that is picked, when one is: where the
+// chord is, and which of its notes counted from the lowest.
+function pickedNote(
+  editor: Editor,
+): { at: EventRef; place: number } | undefined {
+  const { selection, score } = editor
+  const place = selection?.picked
+  if (!selection || place === undefined) return undefined
+  const at = selection.head
+  return hasEvent(score, at) && eventAt(score, at).notes[place]
+    ? { at, place }
+    : undefined
+}
+
+function isPitch(a: Pitch, b: Pitch): boolean {
+  return a.step === b.step && a.alter === b.alter && a.octave === b.octave
+}
+
+// Moves the picked note of a chord alone, with the pieces it is tied into,
+// and keeps it picked where it lands among the others.
+function repitchPicked(
+  editor: Editor,
+  { at, place }: { at: EventRef; place: number },
+  to: (note: Pitch) => Pitch,
+): Editor {
+  const from = eventAt(editor.score, at).notes[place]
+  if (!from) return editor
+  const landed = to(from)
+  const score = tiedChain(editor.score, at).reduce((moved, ref) => {
+    const index = eventAt(moved, ref).notes.findIndex((note) =>
+      isPitch(note, from),
+    )
+    return index === -1 ? moved : repitchNote(moved, ref, index, to)
+  }, editor.score)
+  const changed = commit(editor, score, { lastPitch: landed })
+  const { selection } = changed
+  if (!selection || changed.score === editor.score) return changed
+  const notes = eventAt(changed.score, selection.head).notes
+  const picked = notes.findIndex((note) => isPitch(note, landed))
+  return notes.length > 1 && picked !== -1
+    ? { ...changed, selection: { ...selection, picked } }
+    : changed
+}
+
 export function pitchSteps(editor: Editor, steps: number): Editor {
+  const one = pickedNote(editor)
+  if (one) {
+    const { key } = measureMetaAt(editor.score, one.at.measure)
+    return repitchPicked(editor, one, (note) => stepInKey(note, steps, key))
+  }
   return repitchSelected(editor, (score, refs) =>
     shiftSteps(score, refs, steps),
   )
@@ -117,6 +171,10 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
     steps: OCTAVE.steps * by,
     semitones: OCTAVE.semitones * by,
   }
+  const one = pickedNote(editor)
+  if (one) {
+    return repitchPicked(editor, one, (note) => transposePitch(note, interval))
+  }
   return repitchSelected(editor, (score, refs) =>
     transposeEvents(score, refs, interval),
   )
@@ -125,6 +183,11 @@ export function pitchOctave(editor: Editor, by: 1 | -1): Editor {
 // Sharpens or flattens the selected notes by a semitone, keeping each on
 // its staff line.
 export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
+  const one = pickedNote(editor)
+  if (one) {
+    const sharpened = { steps: 0, semitones: by }
+    return repitchPicked(editor, one, (note) => transposePitch(note, sharpened))
+  }
   return repitchSelected(editor, (score, refs) => alterNotes(score, refs, by))
 }
 
@@ -299,9 +362,28 @@ function stretches(voices: EventRef[][]): Stretch[] {
   })
 }
 
+// Takes the picked note out of its chord, and out of the pieces it is tied
+// into, and leaves the chord's other notes selected.
+function removePicked(
+  editor: Editor,
+  { at, place }: { at: EventRef; place: number },
+): Editor {
+  const taken = eventAt(editor.score, at).notes[place]
+  if (!taken) return editor
+  const score = tiedChain(editor.score, at).reduce((left, ref) => {
+    const { notes } = eventAt(left, ref)
+    const others = notes.filter((note) => !isPitch(note, taken))
+    return others.length > 0 && others.length < notes.length
+      ? setNotes(left, ref, others)
+      : left
+  }, editor.score)
+  return commit(editor, score, {})
+}
+
 // Turns the selected notes into rests, or deletes the rests when rests are
-// all that is selected. Where that left the selection on a note, the note is
-// kept until it is selected. In Notes mode it takes back the event before the
+// all that is selected. With one note of a chord picked, only it goes. Where
+// that left the selection on a note, the note is kept until it is selected.
+// In Notes mode it takes back the event before the
 // cursor instead, and the cursor returns to it.
 export function remove(editor: Editor): Editor {
   if (editor.mode.name === 'notes') {
@@ -316,6 +398,8 @@ export function remove(editor: Editor): Editor {
       selection,
     })
   }
+  const one = pickedNote(editor)
+  if (one) return removePicked(editor, one)
   const refs = selected(editor)
   const areRests =
     refs.length > 0 &&

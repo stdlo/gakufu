@@ -13,12 +13,14 @@ import {
   type EventRef,
 } from '@gakufu/core'
 import {
+  eventAtTick,
   firstEvent,
   hasEvent,
   here,
   isPrinted,
   lastEventOf,
   printedAt,
+  refuse,
   sameEvent,
   single,
   type Editor,
@@ -128,6 +130,106 @@ export function select(
     // The next typed note is placed near the one selected, or near the
     // middle of its staff when a rest is.
     lastPitch: eventAt(editor.score, ref).notes.at(-1),
+  }
+}
+
+// Selects a chord with one of its notes picked, counted from the lowest,
+// as a press on that note's head does. An event of one note or none is
+// selected whole.
+export function pick(editor: Editor, ref: EventRef, note: number): Editor {
+  const chosen = select(editor, ref)
+  const { selection } = chosen
+  const count = hasEvent(editor.score, ref)
+    ? eventAt(editor.score, ref).notes.length
+    : 0
+  if (!selection || count < 2 || note < 0 || note >= count) return chosen
+  return {
+    ...chosen,
+    selection: { ...selection, picked: note },
+    lastPitch: eventAt(editor.score, ref).notes[note],
+  }
+}
+
+export const REST_HERE =
+  'A rest is selected. “Notes” writes a note in its place.'
+
+// Selects what a press on the music is on. In Normal a press on the head
+// of one note of a chord picks that note, one beside the heads takes the
+// chord whole, and one on a rest says how a note is written there.
+// `lines` are the staff lines the event's notes are on, lowest note first,
+// and `staffLine` the one that was pressed.
+export function pressOn(
+  editor: Editor,
+  ref: EventRef,
+  lines: number[],
+  staffLine: number,
+): Editor {
+  if (editor.mode.name !== 'normal') return select(editor, ref)
+  if (lines.length === 0) return refuse(select(editor, ref), REST_HERE, 'notes')
+  const away = lines.map((line) => Math.abs(line - staffLine))
+  const nearest = away.indexOf(Math.min(...away))
+  return (away[nearest] ?? Infinity) <= 1
+    ? pick(editor, ref, nearest)
+    : select(editor, ref)
+}
+
+export const PICK_NEEDS_CHORD =
+  'One chord is selected first, and this picks one note of it.'
+
+// Picks the next note up of the selected chord, from the lowest, and after
+// the highest the whole chord again.
+export function pickNext(editor: Editor): Editor {
+  const { selection, score } = editor
+  const head = selection?.head
+  if (!selection || !head || !sameEvent(selection.anchor, head)) {
+    return refuse(editor, PICK_NEEDS_CHORD)
+  }
+  const count = eventAt(score, head).notes.length
+  if (count < 2) return refuse(editor, PICK_NEEDS_CHORD)
+  const next = selection.picked === undefined ? 0 : selection.picked + 1
+  return next < count ? pick(editor, head, next) : select(editor, head)
+}
+
+// Selects on from the anchor to what a pointer chose. On another staff of
+// the anchor's part, where `select` would leave the run for that one event,
+// the run goes as far along its own staff, and what is said offers the
+// measures on both.
+export function selectTowards(editor: Editor, ref: EventRef): Editor {
+  const { mode, score, selection } = editor
+  const anchor = selection?.anchor
+  const isOnEveryStaff = mode.name === 'measures' && mode.staves === 'part'
+  const isOtherStaff = anchor?.part === ref.part && anchor.staff !== ref.staff
+  if (!anchor || !isOtherStaff || isOnEveryStaff) {
+    return select(editor, ref, true)
+  }
+  const { tick } = cursorAt(score, ref)
+  const { part, staff, voice } = anchor
+  const to = eventAtTick(score, {
+    part,
+    staff,
+    voice,
+    measure: ref.measure,
+    tick,
+  })
+  const run = to?.voice === voice ? select(editor, to, true) : editor
+  return refuse(run, oneStaff(mode), 'bothStaves')
+}
+
+// Takes the measures the selection is in on every staff of its part, in
+// Measures mode.
+export function selectBothStaves(editor: Editor): Editor {
+  const { selection } = editor
+  if (!selection) return editor
+  const whole = { voice: 0, event: 0 }
+  const anchor = { ...selection.anchor, ...whole }
+  const head = { ...selection.head, ...whole }
+  if (!hasEvent(editor.score, anchor) || !hasEvent(editor.score, head)) {
+    return editor
+  }
+  return {
+    ...editor,
+    selection: { anchor, head },
+    mode: { name: 'measures', staves: 'part' },
   }
 }
 

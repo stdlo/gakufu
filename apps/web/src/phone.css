@@ -51,7 +51,7 @@
     font-size: 16px;
   }
 
-  .bar.touch {
+  .bar.under {
     display: grid;
     gap: var(--space-2);
     padding: var(--space-2);
@@ -59,14 +59,14 @@
     border-bottom: none;
   }
 
-  .bar.touch .keys {
-    display: flex;
+  .bar.under .keys {
+    gap: 0;
     justify-content: center;
   }
 
   /* The keys of a row share its width and touch, one edge between two, so
      eight of them are as wide as a finger on a small phone. */
-  .bar.touch .tool {
+  .bar.under .tool {
     flex: 1;
     min-width: 0;
     max-width: 72px;
@@ -76,17 +76,12 @@
     border-color: var(--edge);
   }
 
-  .bar.touch .tool + .tool {
+  .bar.under .tool + .tool {
     border-left: none;
   }
 
-  .bar.touch .tool.glyph:not(.centred) {
+  .bar.under .tool.glyph:not(.centred) {
     padding-top: var(--space-16);
-  }
-
-  /* The bar under the score has it. */
-  .bar.edit .rest {
-    display: none;
   }
 
   .segmented > button,
@@ -144,16 +139,16 @@
 /* Eight keys in a row this narrow would be thinner than a finger, so they
    stand in two rows of four. */
 @media screen and (pointer: coarse) and (max-width: 351px) {
-  .bar.touch .keys:has(> .tool:nth-child(8)) {
+  .bar.under .keys:has(> .tool:nth-child(8)) {
     flex-wrap: wrap;
   }
 
-  .bar.touch .keys:has(> .tool:nth-child(8)) > .tool {
+  .bar.under .keys:has(> .tool:nth-child(8)) > .tool {
     flex-basis: 25%;
     max-width: none;
   }
 
-  .bar.touch .keys:has(> .tool:nth-child(8)) > .tool:nth-child(5) {
+  .bar.under .keys:has(> .tool:nth-child(8)) > .tool:nth-child(5) {
     border-left: 1px solid var(--edge);
   }
 }
@@ -171,12 +166,12 @@
 
 /* A phone on its side has room for one row of keys. */
 @media screen and (pointer: coarse) and (max-height: 500px) {
-  .bar.touch {
+  .bar.under {
     display: flex;
     justify-content: safe center;
   }
 
-  .bar.touch .tool {
+  .bar.under .tool {
     min-width: var(--control);
   }
 
@@ -194,6 +189,25 @@
     justify-content: space-between;
     gap: var(--space-4);
     padding: var(--space-6) var(--space-2);
+  }
+
+  /* The first row is full, so the Score menu opens from the editing bar,
+     and Help from the end of the status line, which is as high as a finger
+     for it. */
+  .bar.top :is(.score-menu, .help-opener) {
+    display: none;
+  }
+
+  .status {
+    padding-right: 0;
+  }
+
+  .status .help-opener {
+    display: inline-flex;
+  }
+
+  .bar.edit .score-menu {
+    display: inline-flex;
   }
 
   .bar.top .score-name {
@@ -268,7 +282,7 @@
   }
 
   .bar.edit > :not(.modes) .tool,
-  .bar.edit :is(.lengths, .rest),
+  .bar.edit .lengths,
   .bar.edit > .segmented {
     grid-row: 2;
     order: 3;
@@ -299,7 +313,7 @@
   }
 
   .bar.edit > :not(.modes) .tool[aria-disabled='true'],
-  .bar.edit :is(.lengths, .rest):has([aria-disabled='true']) {
+  .bar.edit .lengths:has([aria-disabled='true']) {
     order: 5;
   }
 
@@ -329,17 +343,21 @@
   }
 
   .status .mode {
+    display: flex;
+    align-items: center;
     align-self: stretch;
   }
 
-  /* The row is one line: what is said of the mode is cut short before its
-     word is. */
+  /* The row is as high as Help's button, so what is said of the mode has two
+     lines there, and is cut short after them before the mode's word is. */
   .status .mode-detail {
+    display: -webkit-box;
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .status .notice {

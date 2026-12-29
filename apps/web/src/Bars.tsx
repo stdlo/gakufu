@@ -6,7 +6,9 @@ import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
-import { hint, keepFocus, REST, Tool, type Run } from './Tool.tsx'
+import { MenuOpener, menuId } from './CommandMenu.tsx'
+import { HelpOpener } from './Help.tsx'
+import { hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
 // Each length's note in the music font, shortest first as the number
 // keys have them. The two shortest are apart, since Measures does not offer
@@ -33,8 +35,12 @@ const CRESCENDO = '\uE53E'
 const DIMINUENDO = '\uE53F'
 const PEDAL = '\uE650'
 
+// What the button of the Score menu says it opens.
+const SCORE_MENU = 'The score: its title, instrument, printing, and files'
+
 // The bar every score has: where you are, viewing or editing, playing,
-// and the way to everything else.
+// and the way to everything else. A phone's has no room for Score and
+// Help, which are on its editing bar and its status line.
 export function TopBar(props: {
   run: Run
   playing: boolean
@@ -121,6 +127,15 @@ export function TopBar(props: {
           pressed={props.sidePanel}
         />
         <Opener
+          popover={menuId('score')}
+          className="tool score-menu"
+          title={SCORE_MENU}
+          onPointerDown={keepFocus}
+        >
+          <Icon name="page" />
+          <span>Score</span>
+        </Opener>
+        <Opener
           popover="options"
           className="tool"
           label="Options"
@@ -136,6 +151,7 @@ export function TopBar(props: {
           text="Commands"
           opened={props.listing}
         />
+        <HelpOpener />
       </header>
       <Popover id="speed" title={speedName}>
         <SpeedSlider speed={speed} onSpeed={changeSpeed} />
@@ -178,7 +194,7 @@ function SpeedSlider(props: {
 // The bar for changing the score, shown only while editing. Every tool has
 // one place, whatever the mode: first those that work in every mode, then
 // the length of the next note and the marks a note can carry, which some
-// modes dim.
+// modes dim. What is wanted less often is in the menus its buttons open.
 export function EditBar(props: {
   run: Run
   // Whether the typed line is open.
@@ -186,9 +202,6 @@ export function EditBar(props: {
 }) {
   const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
-  const stacking = useEditor(
-    ({ mode }) => mode.name === 'notes' && mode.stacking,
-  )
   // The length shown pressed: the selected note's own, or in Notes mode
   // the one the next note gets.
   const duration = useEditor((editor) => {
@@ -232,7 +245,12 @@ export function EditBar(props: {
         />
       </div>
       <div className="group always">
-        <Tool id="addMeasure" run={run} icon="plus" text="Measure" />
+        <Tool id="addMeasure" run={run} icon="plus" />
+        <MenuOpener place="measure">Measure</MenuOpener>
+        {/* A phone's top bar has no room for it. */}
+        <MenuOpener place="score" className="score-menu" title={SCORE_MENU}>
+          Score
+        </MenuOpener>
         <Tool id="line" run={run} text="Line" opened={props.lining} />
         <Opener
           popover="transpose"
@@ -282,10 +300,6 @@ export function EditBar(props: {
           glyphKind="small"
           pressed={duration.tuplet !== undefined}
         />
-        <div className="rest">
-          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-        </div>
-        <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
@@ -295,6 +309,7 @@ export function EditBar(props: {
         <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="low" />
         <Tool id="diminuendo" run={run} glyph={DIMINUENDO} glyphKind="low" />
         <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="low" />
+        <MenuOpener place="marks">Marks</MenuOpener>
       </div>
       <div className="group segmented" role="group" aria-label="Voice">
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
@@ -303,9 +318,6 @@ export function EditBar(props: {
     </div>
   )
 }
-
-// The distances the Transpose button offers, in semitones.
-const TRANSPOSITIONS = [1, 2, 12]
 
 // Transposing by the usual distances, which stays open to go on from one to
 // the next and to select something else to move.
@@ -317,7 +329,7 @@ export function TransposePanel(props: { run: Run }) {
         The whole score with its key signatures, or only what is selected:
         several notes, or whole measures in Measures mode.
       </p>
-      {TRANSPOSITIONS.map((semitones) => (
+      {[...DISTANCES.keys()].map((semitones) => (
         <div key={semitones} className="segmented">
           <Tool
             id={`transpose-${semitones}`}
@@ -331,7 +343,6 @@ export function TransposePanel(props: { run: Run }) {
           />
         </div>
       ))}
-      <p>Other distances are in the command list: type “transpose”.</p>
     </Popover>
   )
 }

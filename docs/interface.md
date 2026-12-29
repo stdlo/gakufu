@@ -39,6 +39,9 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What works in every mode comes before what some modes dim, so a narrow window cuts off only the latter. An edge with more past it is shaded, plainly in a light theme and a dark one.
 - A phone has room for about seven tools, so there the ones the mode offers come first, and the dimmed ones after them. The offered ones have one order in every mode: undo and redo, the lengths and what goes with them, the marks, the voices, then Measure, Line, Transpose, and Play in.
 - A tool has a word or a sign of music on it, and a tooltip with its command's name and key.
+- What is wanted less often is in a menu: Measure and Marks open from the editing bar, Rests from the bar under the score, since it changes what is selected, and Score, which is about the score as a whole and works while viewing, from the top bar. A phone's top bar is full, so there Score opens from the editing bar. A menu is a popover that lists the commands the table of commands places there, sorted by what each is for, and closes when one is chosen.
+- The bar under the score does to the selection what the keys do, for a mouse or a finger, and holds the mode's own keys. It changes with the mode, as the keys do.
+- Every command has a button, in a bar or a menu, unless it moves or selects, which a pointer does on the page, or is a key of a text box; a test reads the table for it. A command names where its button stands, and Help reads that.
 
 ## What opens over the page
 
@@ -47,13 +50,14 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Escape closes it, and so does a press outside. That press does nothing else, wherever it falls, unless it is on the button of something else that opens, which opens in its place. `closeOnPressOutside` holds this for the whole page. What was typed in it is still there when it is opened again.
 - Tab goes round inside a popover, as in any dialog that covers the page, since the page's keys do nothing until it closes. In the two that leave the score its keys, Tab goes out and on. In a menu, Tab closes it and goes on from its button. The command list and the typed line have one place for the keyboard, where Tab stays. These are the patterns for a dialog and a menu in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), which say of Tab in a dialog: “If focus is on the last tabbable element inside the dialog, moves focus to the first tabbable element inside the dialog”, and in a menu: “move focus out of the menu or menubar, and close all menus and submenus”.
 - Two stay open while the score is worked on, and leave it its keys: Transpose and Play in.
+- Help is a popover: a search, what is done first, the modes, and each kind of thing folded under its heading, every line read from the table of commands. Its button is always in sight: on the top bar, in the library, and on a phone, whose top bar is full, at the end of the status line, which is as high as a finger there and has two lines for what is said of the mode.
 - The command list, the typed line, and a score's menu have no heading. Each has one place for the keyboard, and closes by `useLeaving`.
 
 ## Messages
 
 - What happened, then what to do, in one or two sentences, each with a full stop. After a colon comes a small letter.
 - The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
-- A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, and Escape clears it.
+- A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
