@@ -13,6 +13,15 @@ function subscribe(listener: () => void): () => void {
   return () => document.removeEventListener('toggle', listener, true)
 }
 
+// The opener whose press is being answered, which the popover it opens
+// reads as it opens.
+let pressed: HTMLElement | undefined
+
+// What each popover was last opened from: the button it stands under, and
+// what the keyboard goes back to once it closes.
+type Opening = { opener: HTMLElement | null; before?: HTMLElement }
+const opened = new WeakMap<Element, Opening>()
+
 // The button that opens a popover, and closes it again. It looks pressed
 // while the popover is open.
 export function Opener(props: {
@@ -38,16 +47,18 @@ export function Opener(props: {
       aria-label={props.label}
       title={props.title}
       onPointerDown={props.onPointerDown}
+      onClick={(event) => {
+        pressed = event.currentTarget
+      }}
     >
       {props.children}
     </button>
   )
 }
 
-// The button a popover stands under: its own opener that is in sight, or
-// else that of the popover it is opened from, which closes as this one
-// opens.
-function openerOf(box: HTMLElement): HTMLElement | null {
+// The button for a popover that a command opened: its own opener that is in
+// sight, or else that of the popover that has its opener.
+function openerInSight(box: HTMLElement): HTMLElement | null {
   const own = [
     ...document.querySelectorAll<HTMLElement>(
       `[popovertarget="${box.id}"]:not([popovertargetaction])`,
@@ -56,15 +67,29 @@ function openerOf(box: HTMLElement): HTMLElement | null {
   const inSight = own.find((opener) => opener.checkVisibility())
   if (inSight) return inSight
   const from = document.getElementById(box.dataset.under ?? '')
-  return from ? openerOf(from) : (own[0] ?? null)
+  return from ? openerInSight(from) : (own[0] ?? null)
+}
+
+// What a popover is opened from, given the opener that was pressed, if one
+// was. One pressed inside another popover, which has closed, stands for the
+// button that one was opened from. The keyboard goes back only to an opener
+// that it was on.
+function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
+  const outer = by?.closest('.popover')
+  const outers = outer && opened.get(outer)
+  if (outers) return outers
+  const opener = by ?? openerInSight(box)
+  const focused = document.activeElement
+  const wasOnOpener =
+    focused instanceof HTMLElement &&
+    (focused === opener || focused.getAttribute('popovertarget') === box.id)
+  return { opener, ...(wasOnOpener && { before: focused }) }
 }
 
 // Puts a popover under its opener: from the opener's left edge, or up to
 // its right edge when the opener is in the right half of the window. The
 // stylesheet keeps it on the screen.
-function placeUnderOpener(box: HTMLElement): void {
-  const opener = openerOf(box)
-  if (!opener) return
+function placeUnder(box: HTMLElement, opener: HTMLElement): void {
   const { left, right, bottom } = opener.getBoundingClientRect()
   const isOnRight = left + right > window.innerWidth
   // It does not hang out of the column its opener is in, as in the library.
@@ -100,10 +125,11 @@ function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
 }
 
 // What opens over the page from an `Opener` or a command. One is open at a
-// time, but for one that is held, which stays. The keyboard goes to its first control, and once it closes back to
-// its opener, if that is what the keyboard was on, or to the page. It is
-// closed by its Close button, which a phone needs, having no Escape key, by
-// Escape, by its opener, or by a press outside it.
+// time, but for one that is held, which stays. The keyboard goes to its
+// first control, and once it closes back to its opener, if that is what the
+// keyboard was on, or to the page. It is closed by its Close button, which a
+// phone needs, having no Escape key, by Escape, by its opener, or by a press
+// outside it.
 export function Popover(props: {
   id: string
   title: string
@@ -114,9 +140,8 @@ export function Popover(props: {
   staysOpen?: boolean
   // Work goes on in it, which opening another does not end.
   isHeld?: boolean
-  // The popover it is also opened from, which closes as this one opens.
-  // Where none of its own openers is in sight, it stands where that one
-  // stood.
+  // The popover that has its opener where the page has no room for one: a
+  // command then opens this one where that one stands.
   standsUnder?: string
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
@@ -126,25 +151,27 @@ export function Popover(props: {
 }) {
   const { staysOpen = false, isHeld = false } = props
   const body = useRef<HTMLDivElement>(null)
-  const focusBefore = useRef<Element>(null)
   // What is in it is made when it is first opened, and kept, so that what
   // was typed in it is there the next time.
   const [wasOpened, setWasOpened] = useState(false)
 
   function onBeforeToggle(event: React.ToggleEvent<HTMLDivElement>) {
     const box = event.currentTarget
+    const by = pressed
+    pressed = undefined
     if (event.newState === 'open') {
       for (const other of document.querySelectorAll<HTMLElement>(
         '.popover:popover-open:not([data-held])',
       )) {
         other.hidePopover()
       }
-      focusBefore.current = document.activeElement
-      placeUnderOpener(box)
+      const isWithScore = staysOpen && document.activeElement === document.body
+      const opening = openingOf(box, by)
+      opened.set(box, opening)
+      if (opening.opener) placeUnder(box, opening.opener)
       // The browser gives the focus to what is marked for it as it opens the
       // popover, before the next key, so it has to be there by then.
       flushSync(() => setWasOpened(true))
-      const isWithScore = staysOpen && focusBefore.current === document.body
       const first = isWithScore
         ? undefined
         : body.current?.querySelector(FIRST_CONTROL)
@@ -155,13 +182,7 @@ export function Popover(props: {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement) || !box.contains(focused)) return
     focused.blur()
-    // Back to the button the keyboard opened it from: the one it stands
-    // under, or another of its own.
-    const before = focusBefore.current
-    const opens =
-      before === openerOf(box) ||
-      before?.getAttribute('popovertarget') === box.id
-    if (opens && before instanceof HTMLElement) before.focus()
+    opened.get(box)?.before?.focus()
   }
 
   return (

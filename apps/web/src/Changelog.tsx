@@ -102,7 +102,6 @@ export function Changelog() {
       id="changelog"
       title="What changed"
       isWide
-      standsUnder="options"
       onOpen={() => setOpened((times) => times + 1)}
     >
       <Changes key={opened} />
