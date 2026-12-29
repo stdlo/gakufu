@@ -176,6 +176,43 @@ export function sungNeighbour(
     : places.findLast((ref) => isBefore(ref, from))
 }
 
+// Puts an underscore in a text of verses wherever a syllable would land on
+// a note that a slur joins to the one before, so that the syllable before
+// is held along the slur, as one is sung.
+export function holdAlongSlurs(
+  score: Score,
+  places: EventRef[],
+  text: string,
+): string {
+  const [first] = places
+  if (!first) return text
+  const joined = new Set(
+    placesIn(score, first)
+      .filter(({ isJoined }) => isJoined)
+      .map(({ ref }) => `${ref.measure} ${ref.event}`),
+  )
+  const isJoined = (index: number) => {
+    const place = places[index]
+    return place !== undefined && joined.has(`${place.measure} ${place.event}`)
+  }
+  let held = text
+  for (;;) {
+    const sung = readVerses(held)
+      .flatMap((tokens) =>
+        tokens.filter(
+          ({ kind }, index) =>
+            kind === 'syllable' &&
+            isJoined(index) &&
+            tokens[index - 1]?.kind !== 'passed',
+        ),
+      )
+      .at(0)
+    if (!sung) return held
+    const end = held.slice(0, sung.at).trimEnd().length
+    held = `${held.slice(0, end)}_${held.slice(end)}`
+  }
+}
+
 function lyricOf(event: Event, verse: number): Lyric | undefined {
   return event.lyrics?.find((lyric) => lyric.verse === verse)
 }

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  holdAlongSlurs,
   layVerses,
   newScore,
   readVerses,
   setLyric,
   shiftVerse,
   sungNeighbour,
+  splitWords,
   sungPlaces,
   versesText,
   type DurationBase,
@@ -239,4 +241,39 @@ test('each token says where it is written in the text', () => {
     ],
     [{ kind: 'syllable', text: 'Oh', hyphenAfter: false, at: 9 }],
   ])
+})
+
+test('a syllable is held along each slur where the text is asked to be, in every verse', () => {
+  const places = sungPlaces(GRACE, VOICE)
+  const held = holdAlongSlurs(
+    GRACE,
+    places,
+    'A-ma-zing grace how\n\n’Twas grace that taught my',
+  )
+  assert.equal(held, 'A-ma-zing_ grace how\n\n’Twas grace that_ taught my')
+  assert.equal(holdAlongSlurs(GRACE, places, held), held)
+  // Inside a word the underscore goes after the hyphen.
+  assert.equal(holdAlongSlurs(GRACE, places, 'O glo-ri-a'), 'O glo-ri-_a')
+})
+
+test('words without hyphens are cut into the syllables they are sung to', () => {
+  assert.equal(
+    splitWords(
+      'Amazing grace, how sweet the sound that saved a wretch like me',
+    ),
+    'A-ma-zing grace, how sweet the sound that saved a wretch like me',
+  )
+  assert.equal(
+    splitWords('how precious did that grace appear the hour I first believed'),
+    'how pre-cious did that grace ap-pear the hour I first be-lieved',
+  )
+  assert.equal(
+    splitWords('Glory, holy table; dying voices surely comes they'),
+    'Glo-ry, ho-ly ta-ble; dy-ing voi-ces sure-ly comes they',
+  )
+})
+
+test('a word that says how it is sung is not cut again', () => {
+  const said = "A-mazing heav’n o'er pow_ so~lovely \\-wonder *"
+  assert.equal(splitWords(said), said)
 })
