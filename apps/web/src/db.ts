@@ -182,7 +182,6 @@ export async function storeScore(score: Score): Promise<void> {
     const { transaction, put } = writing(database)
     put(storedNow(score))
     transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
 }
