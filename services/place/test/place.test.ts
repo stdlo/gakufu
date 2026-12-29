@@ -196,7 +196,9 @@ for (const [runtime, start] of [
     test('refuses a request signed more than five minutes from its clock, and says that the clock is why', async () => {
       const identity = await someone()
       const now = Math.floor(Date.now() / 1000)
-      for (const at of [now - 301, now + 301]) {
+      // Ten seconds past the five minutes, so that a second gone by
+      // between this clock and the place's changes nothing.
+      for (const at of [now - 310, now + 310]) {
         const answered = await signed(identity, 'PUT', '/v1/library/a', {
           body: bytes(1),
           at,

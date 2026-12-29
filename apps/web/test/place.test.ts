@@ -330,6 +330,33 @@ test('a score whose write reached the place but whose answer was lost stays one 
   assert.equal(await held(identity, 'b'), 'Bourrée in A @3')
 })
 
+test('a write that never reached the place is sent again, for a new score and for an edit', async () => {
+  const identity = await identityOf(newSecret())
+  let isDown = true
+  const phone = device(
+    identity,
+    otherwise(identity, ({ write }) => ({
+      async write(...sent) {
+        if (isDown) throw new PlaceError('The place was not reached')
+        await write(...sent)
+      },
+    })),
+  )
+  phone.save(score('a', 'Aria'))
+  await assert.rejects(phone.sync(), PlaceError)
+  isDown = false
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
+  assert.deepEqual(phone.scores(), ['Aria @1'])
+
+  isDown = true
+  phone.save(score('a', 'Aria in G'))
+  await assert.rejects(phone.sync(), PlaceError)
+  isDown = false
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Aria in G @2'])
+  assert.equal(await held(identity, 'a'), 'Aria in G @2')
+})
+
 // A place for one test, with nothing in it.
 async function anotherPlace(t: TestContext): Promise<string> {
   const place = await startOnNode()

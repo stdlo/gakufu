@@ -75,8 +75,9 @@ export type LocalLibrary = {
   // it when `isSent`, or still to be sent in its place. No write to the
   // place is under way for it any longer.
   standOn(seen: Local, rev: number, isSent: boolean): Promise<boolean>
-  // Notes the write that is about to be sent for a score.
-  noteSending(seen: Local, sending: Sending): Promise<boolean>
+  // Notes the write that is about to be sent for a score, or that none is
+  // under way for it any longer.
+  noteSending(seen: Local, sending: Sending | undefined): Promise<boolean>
   // Adds a score that is to be sent as a new one, unless its id is there.
   add(id: string, kept: KeptScore): Promise<void>
   // Unties every score from the place's revisions, so that each is met
@@ -168,27 +169,35 @@ export async function sync(
     }
   }
 
+  // Whether what the place holds of a score is this device's own write,
+  // the one whose answer never came.
+  async function isOwn(held: Held, { sending }: Local): Promise<boolean> {
+    return (
+      sending !== undefined &&
+      held.rev === sending.rev &&
+      (await hashOf(held.body)) === sending.hash
+    )
+  }
+
+  // Notes that a score stands on the write of its own that arrived: in
+  // step with it, unless it was written here after that was sealed.
+  function standOnOwn(local: Local, sending: Sending): Promise<boolean> {
+    return library.standOn(
+      { ...local, writes: sending.writes },
+      sending.rev,
+      true,
+    )
+  }
+
   // Brings one score into step with what the place has of it, and resolves
   // with whether that was done. What is still to be sent stays so.
   async function meet(id: string, local: Local | undefined): Promise<boolean> {
     const held = await place.read(id)
+    if (held && local?.sending && (await isOwn(held, local))) {
+      return standOnOwn(local, local.sending)
+    }
     if (!held || (local?.rev !== undefined && held.rev < local.rev)) {
       throw new PlaceLies('The place no longer has what it had')
-    }
-    if (local?.sending) {
-      // A write of this device's own whose answer never came: it arrived,
-      // and the score stands on it, or it did not, and is sent again.
-      const { sending } = local
-      const isOwn =
-        held.rev === sending.rev && (await hashOf(held.body)) === sending.hash
-      if (isOwn) {
-        return library.standOn(
-          { ...local, writes: sending.writes },
-          held.rev,
-          true,
-        )
-      }
-      if (held.rev === local.rev) return library.standOn(local, held.rev, false)
     }
     const theirs = await opened(id, held)
     if (!local) {
@@ -233,9 +242,16 @@ export async function sync(
   }
 
   async function send(local: Local): Promise<boolean> {
-    // What the place has is found out first, where the last write's answer
-    // never came, and the score is sent in the next round.
-    if (local.sending) return meet(local.id, local)
+    if (local.sending) {
+      // The last write's answer never came. Where the write arrived, the
+      // score stands on it; where it did not, it is sent in the next
+      // round as if it had never been tried.
+      const held = await place.read(local.id)
+      if (held && (await isOwn(held, local))) {
+        return standOnOwn(local, local.sending)
+      }
+      return library.noteSending(local, undefined)
+    }
     const rev = (local.rev ?? 0) + 1
     const body = local.isDeleted
       ? await seal(sealing, { id: local.id, rev, kind: 'deleted' }, '')
@@ -254,6 +270,8 @@ export async function sync(
       const reason = error instanceof PlaceError && REFUSALS[error.status ?? 0]
       if (!reason) throw error
       refused ??= reason
+      // The place took nothing, so no write is under way.
+      await library.noteSending(local, undefined)
       return false
     }
     return library.standOn(local, rev, true)

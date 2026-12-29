@@ -14,7 +14,6 @@ import {
   signerOf,
   type Changes,
   type Description,
-  type Reason,
   type Refused,
 } from '@gakufu/place/protocol'
 import type { Database, Value } from './database.ts'
@@ -151,13 +150,11 @@ export function createPlace(
       now(),
     )
     if ('refused' in signed) {
-      const reasons: Record<typeof signed.refused, Reason | undefined> = {
-        clock: 'clock',
-        unsigned: undefined,
-      }
-      throw new Refusal(401, 'Not signed for this request, here and now', {
-        reason: reasons[signed.refused],
-      })
+      throw new Refusal(
+        401,
+        'Not signed for this request, here and now',
+        signed.refused === 'clock' ? { reason: 'clock' } : {},
+      )
     }
     const { key } = signed
     const blocked = await count(

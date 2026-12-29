@@ -76,12 +76,16 @@ export function stoodOn(
   return { ...rest, rev, changed: !isSent || !isAsSeen(stored, seen) }
 }
 
+// The record once it holds the write that is about to be sent for it, or
+// none.
 export function sendingNoted(
   stored: Stored | undefined,
   seen: Local,
-  sending: Sending,
+  sending: Sending | undefined,
 ): Stored | undefined {
-  return stored && isAsSeen(stored, seen) ? { ...stored, sending } : undefined
+  if (!stored || !isAsSeen(stored, seen)) return undefined
+  const { sending: _, ...rest } = stored
+  return sending ? { ...rest, sending } : rest
 }
 
 // The record of a score added under `id`, to be sent as a new one, where

@@ -441,10 +441,12 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
 })
 
 test('leaving a place ends the send another tab has under way, and lets no tab send again', async () => {
+  // A place chosen in one tab is the other tab's too.
   const desk = await device()
-  await startKeeping(desk)
   const second = await desk.context().newPage()
   await second.goto(app)
+  await second.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await startKeeping(desk)
   await second.getByText('Kept at the place.').waitFor()
 
   // The second tab is sending the first of two scores when the first

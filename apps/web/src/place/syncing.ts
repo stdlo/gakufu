@@ -65,8 +65,9 @@ let timer: number | undefined
 // Ends the sync this tab has under way.
 let stopping = new AbortController()
 
-// Whether a score is not open in any tab, asked by taking for a moment
-// the lock an editor holds.
+// Does `then`, told whether a score is open in no tab's editor. That is
+// asked by taking the lock an editor holds, and where it is taken it is
+// kept until `then` is done, so that no editor opens the score meanwhile.
 function withClosed<T>(id: string, then: (isClosed: boolean) => Promise<T>) {
   return navigator.locks.request(openLock(id), { ifAvailable: true }, (lock) =>
     then(lock !== null),
@@ -84,8 +85,6 @@ function libraryUntil(stopped: AbortSignal): LocalLibrary {
   return {
     list: async () => (await listScores()).map(localOf),
     isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
-    // The lock is held while the score is replaced, so that an editor
-    // opening it meanwhile reads it afterwards.
     take: (id, kept, rev, seen) =>
       withClosed(
         id,
