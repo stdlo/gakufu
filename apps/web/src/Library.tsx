@@ -4,7 +4,7 @@ import {
   odeToJoy,
   type ImportReport,
 } from '@gakufu/core'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import {
   clearDeleted,
   listingOf,
@@ -15,6 +15,7 @@ import {
   type Stored,
 } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
+import { Help } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle } from './lazy.ts'
@@ -34,23 +35,16 @@ import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
-// Help is read from the table of every command, which is most of the
-// editor, so it is fetched after the library is shown. Until it is there,
-// and where it can't be fetched, its popover says so.
-function HelpWaiting({ words }: { words: string }) {
-  return (
-    <Popover id="help" title="Help">
-      <p role="status">{words}</p>
-    </Popover>
-  )
-}
-
-const Help = lazy(() =>
+// What Help holds is most of the editor, so it is fetched when Help is
+// first opened. Where it can't be, Help says so.
+const HelpEntries = lazy(() =>
   import('./Help.tsx').then(
-    ({ Help }) => ({ default: Help }),
+    ({ HelpEntries }) => ({ default: HelpEntries }),
     () => ({
       default: () => (
-        <HelpWaiting words="Help didn’t load. Check the network, then reload the page." />
+        <p role="alert">
+          Help didn’t load. Check the network, then reload the page.
+        </p>
       ),
     }),
   ),
@@ -334,9 +328,7 @@ export function Library(props: {
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
       <Options {...refusing('options')} />
-      <Suspense fallback={<HelpWaiting words="Fetching Help." />}>
-        <Help />
-      </Suspense>
+      <Help Entries={HelpEntries} />
       {refusalIn(undefined)}
       <ul className="rows">
         {shown.map((listed) =>

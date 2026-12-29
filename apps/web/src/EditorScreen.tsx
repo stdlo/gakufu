@@ -2,7 +2,8 @@ import { measureNumbers, passUnsure, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
-import { Help } from './Help.tsx'
+import { HelpEntries } from './Help.tsx'
+import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
@@ -393,7 +394,7 @@ export function EditorScreen(props: {
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}
-      <Help run={run} />
+      <Help run={run} Entries={HelpEntries} />
       <PlayIn />
       <ThisScore run={run} isLinked={props.linked !== undefined} />
       <Options standsUnder="this-score" />

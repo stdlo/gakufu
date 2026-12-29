@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, type ModeName } from './editor.ts'
-import { takeAskedTopic } from './HelpAt.tsx'
 import {
   keysTold,
   LINES,
@@ -15,9 +14,10 @@ import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
-import { Opener, Popover } from './Popover.tsx'
+import type { HelpEntriesProps } from './HelpPopover.tsx'
+import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
-import { CommandTool, hint, keepFocus, type Run } from './Tool.tsx'
+import { CommandTool, hint, keepFocus } from './Tool.tsx'
 import { pressedBy } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.
@@ -183,16 +183,14 @@ function Entry(props: { topic: Topic; isOpen: boolean }) {
   )
 }
 
-// Where everything is: what each mode is for, and each kind of thing with
-// its key, its button, and its typed word side by side. All of it is read
-// from the table of commands, so it says what the keys and the bars do.
-// `run` is what runs a command where a score is open.
-export function Help(props: { run?: Run }) {
-  const { run } = props
+// What Help holds. Where everything is: what each mode is for, and each kind
+// of thing with its key, its button, and its typed word side by side. All of
+// it is read from the table of commands, so it says what the keys and the
+// bars do. `run` is what runs a command where a score is open. `asked` is the
+// entry a panel's “?” asked for, open and in sight.
+export function HelpEntries(props: HelpEntriesProps) {
+  const { run, text, asked } = props
   const { arrows } = useSettings()
-  const [text, setText] = useState('')
-  // The entry a panel's “?” asked for, open and in sight until Help closes.
-  const [asked, setAsked] = useState<Topic>()
   useEffect(() => {
     if (asked) document.getElementById(`help-${asked}`)?.scrollIntoView()
   }, [asked])
@@ -201,26 +199,14 @@ export function Help(props: { run?: Run }) {
   // A finger that is drawn up or down a note scrolls the page.
   const canDrag = pressedBy() === 'keys'
   return (
-    <Popover
-      id="help"
-      title="Help"
-      isWide
-      onOpen={() => {
-        const topic = takeAskedTopic()
-        if (!topic) return
-        // A search would hide the entry.
-        setText('')
-        setAsked(topic)
-      }}
-      onClose={() => setAsked(undefined)}
-    >
+    <>
       <input
         type="search"
         aria-label="Search Help"
         placeholder="A note, a rest, a key…"
         autoComplete="off"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => props.onType(event.target.value)}
       />
       {found ? (
         <>
@@ -348,7 +334,7 @@ export function Help(props: { run?: Run }) {
           ))}
         </>
       )}
-    </Popover>
+    </>
   )
 }
 
