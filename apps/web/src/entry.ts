@@ -156,6 +156,14 @@ function keyAtCursor(editor: Editor): KeySignature {
   return measureMetaAt(editor.score, measureAtCursor(editor).measure).key
 }
 
+// The clef of the note or rest that is selected, or else of the cursor's place.
+export function clefHere(editor: Editor): Clef {
+  const { score, cursor, selection } = editor
+  if (selection) return clefOf(score, selection.head)
+  const { measure } = measureAtCursor(editor)
+  return clefUnder(score, { ...cursor, measure })
+}
+
 // The pitch the next note is likely near: the last one written, or the
 // middle of the staff.
 export function nearPitch(editor: Editor): Pitch {

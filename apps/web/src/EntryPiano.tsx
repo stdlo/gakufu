@@ -5,13 +5,12 @@ import {
   midiNumber,
   partAt,
   pitchFromMidi,
-  staffMeasureAt,
   type KeySignature,
   type Range,
 } from '@gakufu/core'
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Editor } from './editor.ts'
-import { nearPitch, pitchName, typePitch } from './entry.ts'
+import { clefHere, nearPitch, pitchName, typePitch } from './entry.ts'
 import { useSounding } from './sounding.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { keepFocus } from './Tool.tsx'
@@ -133,7 +132,7 @@ export function EntryPiano() {
   const staff = useEditor((editor) => editor.cursor.staff)
   const part = partAt(score, partIndex)
   const { fifths, mode } = measureMetaAt(score, measure).key
-  const { clef } = staffMeasureAt(score, { part: partIndex, staff, measure })
+  const clef = useEditor(clefHere)
   const range = instrumentRange(part)
   const { lowest, highest } = range
   const sounding = useSounding()
@@ -155,8 +154,8 @@ export function EntryPiano() {
   const [lowestWritten] = written.map((note) => midiNumber(note))
 
   const box = useRef<HTMLDivElement>(null)
-  // On another staff, or for another instrument, it goes to the octave that
-  // the next note is likely in.
+  // On another staff, under another clef, or for another instrument, it goes to
+  // the octave that the next note is likely in.
   useLayoutEffect(() => {
     if (box.current) showOctave(box.current, startingKey(getEditor()))
   }, [partIndex, staff, clef, lowest])

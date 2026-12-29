@@ -12,6 +12,7 @@ import {
   SLOWEST_TEMPO,
   tempoBeatOf,
   type Clef,
+  type Cursor,
   type Score,
 } from '@gakufu/core'
 import type { Command } from './command.ts'
@@ -72,18 +73,24 @@ export function atMeasure(
     apply(editor, (score) => change(score, selectedSpan(editor).first))
 }
 
+// Where a clef set from here on starts: at the first selected measure in
+// Measures, on the staff the selection was begun on when both are selected, and
+// otherwise at the first selected note or rest, before which it is drawn.
+function clefPlace(editor: Editor): Omit<Cursor, 'voice'> | undefined {
+  const at = here(editor)
+  if (editor.mode.name === 'measures') {
+    return at && { ...at, measure: selectedSpan(editor).first, tick: 0 }
+  }
+  const [first = at] = selected(editor)
+  return first && cursorAt(editor.score, first)
+}
+
 // Sets the clef of the selection's staff from where the selection starts, up
-// to the staff's next change of clef: from the first selected measure in
-// Measures, and otherwise from the first selected note or rest, before which
-// the new clef is drawn.
+// to the staff's next change of clef.
 function setClefHere(editor: Editor, clef: Clef): Editor {
-  const [first = here(editor)] = selected(editor)
-  if (!first) return editor
-  const from =
-    editor.mode.name === 'measures'
-      ? { measure: selectedSpan(editor).first, tick: 0 }
-      : cursorAt(editor.score, first)
-  const place = { part: first.part, staff: first.staff, measure: from.measure }
+  const from = clefPlace(editor)
+  if (!from) return editor
+  const place = { part: from.part, staff: from.staff, measure: from.measure }
   const changed = setClef(editor.score, place, clef, from.tick)
   return changed === editor.score
     ? refuse(editor, 'This staff is in that clef here already.')

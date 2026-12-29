@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
 import { chromium, type Browser, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { savedScore } from './savedScore.ts'
@@ -1637,6 +1638,48 @@ test('the piano keys open at the octave of the note at the cursor, follow it, an
   await press(page, 'Notes')
   assert.deepEqual(await lit(), ['C3', 'E3', 'G3'])
   assert.equal(await has('C3', 'B3'), true)
+  assert.deepEqual(errors, [])
+})
+
+test('the piano keys go to the octave of a clef that changes inside a measure', async () => {
+  const { page, errors } = await openApp()
+  const score = emptyScore({
+    id: 'turned',
+    title: 'Turned',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  // Two half rests, the second in the bass clef.
+  const measure = score.parts[0]?.staves[0]?.measures[0]
+  assert.ok(measure)
+  measure.clefChanges = [{ at: 13440, clef: 'bass' }]
+  measure.voices = [
+    {
+      events: [0, 1].map(() => ({
+        duration: { base: 'half', dots: 0 },
+        notes: [],
+      })),
+    },
+  ]
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'Turned.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(score)),
+    })
+  await page
+    .getByRole('heading', { name: 'Turned', level: 1 })
+    .waitFor({ state: 'attached' })
+  await press(page, 'Edit', 'Notes')
+  const opened = await keysInSight(page)
+  assert.equal(opened.includes('C4') && opened.includes('B4'), true)
+  await press(page, 'Next note')
+  const after = await keysInSight(page)
+  assert.equal(after.includes('C3') && after.includes('B3'), true)
   assert.deepEqual(errors, [])
 })
 
