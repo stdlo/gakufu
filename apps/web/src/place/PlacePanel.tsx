@@ -58,6 +58,9 @@ function whyNot(error: unknown): string {
   if (error instanceof PlaceLies) return wordsOf('wrong')
   if (error instanceof PlaceError) {
     if (error.status === undefined) return 'The place was not reached.'
+    // No room, for another passkey as for another score, is the place's
+    // answer and not a fault of its own: trying again later changes nothing.
+    if (error.status === 507) return wordsOf('full')
     if (error.status >= 500) return 'The place is down. Try again later.'
     return wordsOf(error.reason ?? 'refused')
   }

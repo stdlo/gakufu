@@ -1055,3 +1055,26 @@ test(
     await page.getByText('Passkey added.').waitFor()
   },
 )
+
+test(
+  'a place with no room for another passkey is said to be full, not down',
+  chromiumOnly('only Chromium gives a test a passkey'),
+  async () => {
+    const page = await device()
+    await authenticator(page, { hasPrf: true })
+    await startKeeping(page)
+    await page.route(`${place.address}/v1/keys/*`, (route) =>
+      route.fulfill({
+        status: 507,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: {
+          error: 'This key has no room for another passkey here',
+          protocol: 1,
+        },
+      }),
+    )
+    await openPanel(page)
+    await page.getByRole('button', { name: 'Add a passkey' }).click()
+    await page.getByRole('alert').getByText('The place is full.').waitFor()
+  },
+)
