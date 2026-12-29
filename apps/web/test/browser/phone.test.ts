@@ -1032,7 +1032,7 @@ test('while words are typed, the keys under the score move the box and change no
       'Earlier',
       'Later',
       'As text',
-      'Carry the word on to the next note with a hyphen',
+      'Carry word on with a hyphen',
       'Previous note',
       'Next note',
     ],
@@ -1255,7 +1255,7 @@ test('the keys under the score carry a word on, change the verse, and move a ver
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit', 'Lyrics')
   await page.keyboard.insertText('Joy')
-  await press(page, 'Carry the word on to the next note with a hyphen')
+  await press(page, 'Carry word on with a hyphen')
   assert.equal(await focused(page), 'Lyric, verse 1')
   await page.keyboard.insertText('ful')
   // A new verse starts under the first word of the one over it.
@@ -1283,12 +1283,12 @@ test('the verses are typed as text with a button for each mark, which leaves the
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Edit', 'Lyrics', 'As text')
-  assert.equal(await focused(page), 'Words of the verses')
+  assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText('Joy')
-  await press(page, 'A hyphen: the word goes on under the next note')
+  await press(page, 'Hyphen: next syllable')
   await page.keyboard.insertText('ful')
-  await press(page, 'An underscore: the syllable is held for one more note')
-  assert.equal(await focused(page), 'Words of the verses')
+  await press(page, 'Underscore: hold a note')
+  assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText(' sing')
   assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing')
   assert.deepEqual(await troubles(page), [])

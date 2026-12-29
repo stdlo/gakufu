@@ -56,7 +56,7 @@ import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { UnderBar } from './UnderBar.tsx'
 import { VerseText } from './VerseText.tsx'
-import { keepVerseText, openText } from './verseText.ts'
+import { dropVerseText, keepVerseText, openText } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
@@ -318,6 +318,12 @@ export function EditorScreen(props: {
       if (event.key === 'Escape' && isPlaying()) {
         stopPlayback()
         setPlaying(false)
+        return
+      }
+      // It leaves the verses' text as Cancel does, with the focus on one of
+      // the text's buttons too.
+      if (event.key === 'Escape' && openText(getEditor())) {
+        update(dropVerseText)
         return
       }
       const where = whereNow()

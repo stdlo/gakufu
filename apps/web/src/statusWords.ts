@@ -5,10 +5,12 @@ import { eventAt } from '@gakufu/core'
 import { MODE_WORD, pickedNote, type Editor } from './editor.ts'
 import { pitchName } from './entry.ts'
 import { fingersDetail } from './fingers.ts'
+import { keyName } from './keyNames.ts'
 import { measuresDetail } from './measures.ts'
 import { isStacking } from './modes.ts'
 import type { By, Told } from './pointer.ts'
 import { selectingInWords } from './selecting.ts'
+import { KEEP_TEXT, openText } from './verseText.ts'
 
 export type Status = {
   // The mode's word, or Select while selecting in Normal or Measures.
@@ -54,9 +56,7 @@ function pickedInWords(editor: Editor, by: By): Partial<Status> | undefined {
 function modeDetail(editor: Editor): string | undefined {
   const { mode } = editor
   if (isStacking(editor)) return 'notes go into one chord'
-  if (mode.name === 'lyrics') {
-    return mode.text ? 'as text' : `verse ${mode.verse}`
-  }
+  if (mode.name === 'lyrics') return `verse ${mode.verse}`
   if (mode.name === 'fingers') return fingersDetail(editor)
   if (mode.name === 'measures') return measuresDetail(editor)
   return undefined
@@ -64,6 +64,19 @@ function modeDetail(editor: Editor): string | undefined {
 
 export function statusOf(editor: Editor, by: By): Status {
   const { name } = editor.mode
+  // The verses' text has the keyboard, so nothing else is said of the mode. A
+  // finger has its Keep and Cancel in sight.
+  if (openText(editor)) {
+    return {
+      word: MODE_WORD[name],
+      isSelecting: false,
+      part: 'As text',
+      ...(by === 'keys' && {
+        does: `${keyName(KEEP_TEXT)} keeps.`,
+        ends: 'Esc cancels.',
+      }),
+    }
+  }
   const selecting = selectingInWords(editor, by)
   // In Normal and Measures selecting is all there is to do with what is
   // selected, so it stands in the mode's place. Any other mode's own keys

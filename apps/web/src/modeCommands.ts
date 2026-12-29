@@ -86,8 +86,7 @@ export const MODE_COMMANDS: Command[] = [
     kind: 'lyrics',
     button: 'under',
     id: 'verseText',
-    title: 'The words of the verses as text, to type, paste, or mend whole',
-    key: 'Shift+W',
+    title: 'Words as text',
     edit: openVerseText,
   },
   {

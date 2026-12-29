@@ -23,6 +23,9 @@ import {
 } from './editor.ts'
 import { select } from './selection.ts'
 
+// The key that keeps the open text.
+export const KEEP_TEXT = 'Ctrl+Enter'
+
 // The verses' text while it is open.
 export function openText(editor: Editor): VerseText | undefined {
   return editor.mode.name === 'lyrics' ? editor.mode.text : undefined
@@ -43,10 +46,7 @@ export function openVerseText(editor: Editor): Editor {
   const range = sameEvent(anchor, head) ? undefined : { from, to }
   const places = sungPlaces(score, head, range)
   if (places.length === 0) {
-    return refuse(
-      editor,
-      'There are no notes here to put words under: write the notes first.',
-    )
+    return refuse(editor, 'No notes here. Write some first.')
   }
   const was = versesText(score, places)
   const verse = mode.name === 'lyrics' ? mode.verse : 1
@@ -119,7 +119,7 @@ export function fitOf(text: VerseText): { says: string; isOver: boolean } {
     const over = tokens.length - notes
     if (over > 0) {
       const more = counted(over, 'syllable')
-      return `${verse} has ${more} more than notes, left out.`
+      return `${verse}: ${more} too many, left out.`
     }
     if (over === 0) return `${verse} fills all ${counted(notes, 'note')}.`
     return `${verse} stops ${counted(-over, 'note')} before the last.`
@@ -175,11 +175,14 @@ export function moveVerse(editor: Editor, by: 1 | -1): Editor {
   const moved = from ? shiftVerse(score, from, mode.verse, by) : score
   if (moved === score) return editor
   if (moved) return commit(editor, moved, {})
+  if (by === 1) {
+    return refuse(editor, 'The last note has a word. Remove it first.')
+  }
   return refuse(
     editor,
-    by === 1
-      ? 'The last note has a word, so the words cannot move later: remove it first.'
-      : 'The note before has a word, or there is none, so the words cannot move earlier.',
+    sungNeighbour(score, head, -1)
+      ? 'The note before has a word. Remove it first.'
+      : 'The words start at the first note.',
   )
 }
 

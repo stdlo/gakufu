@@ -10,6 +10,7 @@ export const TOPIC_NAMES = [
   'pdf',
   'playIn',
   'line',
+  'words',
   'checking',
 ] as const
 
@@ -104,6 +105,19 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'A mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line as “8va”, or a jump as “dc al fine”.',
       '“tab” shows or hides a guitar’s tablature.',
       'Fingers for a chord: one for each note from the lowest, with spaces between.',
+    ],
+  },
+  words: {
+    title: 'Words as text',
+    lines: [
+      'A word goes on a note. A hyphen ends a syllable, and the next goes on the next note: “A-ma-zing”.',
+      '_ holds a syllable for one more note. * passes a note with nothing sung.',
+      '~ joins words sung on one note: “sweet~the”. A backslash before a mark writes the mark.',
+      'A blank line starts the next verse. A line break is a space.',
+      'A note tied from the one before takes no word and needs no mark.',
+      '“Split words” goes by English spelling. Some words come out wrong: put them right in the text.',
+      '“Hold along slurs” puts _ at each note a slur joins to the one before.',
+      'With several notes selected, the text is of those notes alone.',
     ],
   },
   checking: {

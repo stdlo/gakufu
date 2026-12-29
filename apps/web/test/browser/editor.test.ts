@@ -2320,7 +2320,13 @@ async function wordsSaved(page: Page, verse = 1): Promise<string> {
 const NO_WORDS = '. . . | . . . | . . . | .'
 
 function versesBox(page: Page) {
-  return page.getByRole('textbox', { name: 'Words of the verses' })
+  return page.getByRole('textbox', { name: 'Words as text' })
+}
+
+// Opens the verses as text from the box of the selected note.
+async function openVersesAsText(page: Page): Promise<void> {
+  await page.keyboard.press('w')
+  await page.keyboard.press('Shift+Enter')
 }
 
 // Puts the caret right after these words of the verses' text, as a click
@@ -2336,7 +2342,7 @@ async function clickAfter(page: Page, words: string): Promise<void> {
 test('two verses pasted as text are split and held along the slurs by a button each, drawn before they are kept, and kept as one change', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
-  await page.keyboard.press('Shift+W')
+  await openVersesAsText(page)
   await page.keyboard.insertText(
     'Holy, holy are you, Lord\n\nGlory, glory to your name',
   )
@@ -2386,7 +2392,7 @@ test('two verses pasted as text are split and held along the slurs by a button e
 test('a mistake in the middle of a verse is mended in its text, where the caret’s note is the selected one, and Escape leaves the words as they were', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
-  await page.keyboard.press('Shift+W')
+  await openVersesAsText(page)
   await page.keyboard.type('Ho-ly, ho-ly are you, Lord')
   await page.keyboard.press('Control+Enter')
   const early = 'Ho- ly, ho- | ly are you, | . . Lord | .'
@@ -2420,10 +2426,35 @@ test('a mistake in the middle of a verse is mended in its text, where the caret�
   assert.deepEqual(errors, [])
 })
 
+test('the “?” of the verses’ text opens Help at what its marks mean, and Escape then goes back to the text, and out of it with the words as they were', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('Ho-ly')
+  const status = page.locator('.status')
+  assert.equal(await status.locator('.mode').textContent(), 'Lyrics · As text')
+  assert.equal(
+    await status.locator('.said').textContent(),
+    'Ctrl+Enter keeps. Esc cancels.',
+  )
+  await page.getByRole('button', { name: 'Help: Words as text' }).click()
+  const entry = page.locator('#help-words')
+  assert.equal(await entry.getAttribute('open'), '')
+  assert.match((await entry.textContent()) ?? '', /_ holds a syllable/)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#help').isVisible(), false)
+  assert.equal(await versesBox(page).inputValue(), 'Ho-ly')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.verse-text').count(), 0)
+  assert.equal(await status.locator('.mode').textContent(), 'Lyrics')
+  assert.equal(await wordsSaved(page), NO_WORDS)
+  assert.deepEqual(errors, [])
+})
+
 test('Alt with an arrow moves a verse’s words, from the note on, a note later or earlier, and says why when it cannot', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
-  await page.keyboard.press('Shift+W')
+  await openVersesAsText(page)
   await page.keyboard.type('Ho-ly, ho-ly are you')
   await page.keyboard.press('Control+Enter')
   await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
@@ -2439,7 +2470,7 @@ test('Alt with an arrow moves a verse’s words, from the note on, a note later 
   await page.keyboard.press('Alt+ArrowLeft')
   assert.equal(
     await page.locator('.status .notice').textContent(),
-    'The note before has a word, or there is none, so the words cannot move earlier.',
+    'The note before has a word. Remove it first.',
   )
   assert.equal(await wordsSaved(page), 'Ho- ly, ho- | ly are you | . . . | .')
   // A key of the box is done from the command list too.
@@ -4057,7 +4088,7 @@ test('the words of a chord sheet open as text, those of one strum joined, and an
   await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
-  await page.keyboard.press('Shift+W')
+  await openVersesAsText(page)
   assert.equal(
     await versesBox(page).inputValue(),
     'Amazing~grace,~how sweet~the sound',

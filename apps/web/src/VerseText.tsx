@@ -1,6 +1,7 @@
 import { holdAlongSlurs, splitWords } from '@gakufu/core'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { sameEvent } from './editor.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { keyName } from './keyNames.ts'
 import { select } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -9,20 +10,19 @@ import {
   caretAt,
   dropVerseText,
   fitOf,
+  KEEP_TEXT,
   keepVerseText,
   openText,
   typeVerseText,
   whereAt,
 } from './verseText.ts'
 
-const KEEP = 'Ctrl+Enter'
-
 // The marks of a verse's text, for a phone, whose keyboard has them three
 // taps away.
 const MARKS = [
-  { mark: '-', does: 'A hyphen: the word goes on under the next note' },
-  { mark: '_', does: 'An underscore: the syllable is held for one more note' },
-  { mark: '*', does: 'A star: a note is passed with nothing sung' },
+  { mark: '-', does: 'Hyphen: next syllable' },
+  { mark: '_', does: 'Underscore: hold a note' },
+  { mark: '*', does: 'Star: pass a note' },
 ]
 
 // Selects the note that the caret's syllable goes on.
@@ -115,12 +115,8 @@ export function VerseText() {
       <textarea
         ref={box}
         autoFocus
-        aria-label="Words of the verses"
-        placeholder={
-          'Words, with a hyphen in a word at each note it is sung over. ' +
-          '_ holds a syllable for one more note, * passes a note, and a ' +
-          'blank line starts the next verse.'
-        }
+        aria-label="Words as text"
+        placeholder="- splits, _ holds, * passes"
         rows={4}
         autoCapitalize="none"
         autoComplete="off"
@@ -138,8 +134,7 @@ export function VerseText() {
           if (event.key === 'Escape') update(dropVerseText)
           else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             update(keepVerseText)
-          } else if (event.key !== 'Tab') return
-          // The text has one place for the keyboard.
+          } else return
           event.preventDefault()
         }}
       />
@@ -147,6 +142,7 @@ export function VerseText() {
         <output className={fit.isOver ? 'problem' : undefined}>
           {fit.says}
         </output>
+        <HelpAt topic="words" />
         <span className="marks">
           {MARKS.map(({ mark, does }) => (
             <button
@@ -161,16 +157,11 @@ export function VerseText() {
             </button>
           ))}
         </span>
-        <button
-          type="button"
-          title="Put a hyphen at each syllable of the words that have none"
-          onClick={() => rewrite(splitWords(text.now))}
-        >
+        <button type="button" onClick={() => rewrite(splitWords(text.now))}>
           Split words
         </button>
         <button
           type="button"
-          title="Hold a syllable along each slur, with an underscore"
           onClick={() =>
             rewrite(holdAlongSlurs(getEditor().score, text.places, text.now))
           }
@@ -180,7 +171,7 @@ export function VerseText() {
         <button type="button" onClick={() => update(dropVerseText)}>
           Cancel
         </button>
-        <button className="primary" title={`Keep (${keyName(KEEP)})`}>
+        <button className="primary" title={`Keep (${keyName(KEEP_TEXT)})`}>
           Keep
         </button>
       </div>

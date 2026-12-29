@@ -6,11 +6,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
-- The words of the verses typed, pasted, or mended as one text, with `Shift+W`, or `Shift+Enter` in the lyric box: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
-- "Split words" in the verses' text puts a hyphen at each syllable of the words that have none, and "Hold along slurs" holds a syllable along each slur.
-- `Alt` with `Right` or `Left` in Lyrics moves a verse's words, from the note on, one note later or earlier.
+- The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
+- “Split words” in the verses’ text puts a hyphen at each syllable of the words that have none, and “Hold along slurs” holds a syllable along each slur.
+- `Alt` with `Right` or `Left` in Lyrics moves a verse’s words, from the note on, one note later or earlier.
 - In Lyrics a space or `Tab` goes past a rest and a note tied from the one before, what is typed under a note takes the place of its word, and a new verse starts under the first word.
-- In Lyrics the bar under the score has keys for the hyphen, the verses, moving a verse's words, and the verses as text, which a phone's keyboard has none for.
+- In Lyrics the bar under the score has keys for the hyphen, the verses, moving a verse’s words, and the verses as text, which a phone's keyboard has none for.
 - A key of the lyric box chosen from the command list is done, where it was refused.
 - “More”, at the right end of a phone’s editing bar, lists what stands furthest along it: Measure, Marks, Line, Transpose, Play in, and the voices.
 - Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
