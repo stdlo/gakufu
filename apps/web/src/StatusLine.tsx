@@ -9,6 +9,11 @@ import { statusOf, type By, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
+const PLAYING = 'Playing. Space or “Pause” pauses it, and Escape stops it.'
+
+const NOT_KEPT =
+  'Not saved here. Keep it, with the button above it, to edit it.'
+
 // One of the status's words, read alone since a new set of them is made at
 // every reading.
 function useStatus<Key extends keyof Status>(key: Key, by: By): Status[Key] {
@@ -21,6 +26,9 @@ function useStatus<Key extends keyof Status>(key: Key, by: By): Status[Key] {
 export function StatusLine(props: {
   hints: boolean
   chordKeys: Where['chordKeys']
+  playing: boolean
+  // Whether the score is from a link and not kept yet.
+  linked: boolean
   run: Run
 }) {
   const { chordKeys } = props
@@ -47,6 +55,18 @@ export function StatusLine(props: {
   const does = useStatus('does', by)
   const ends = useStatus('ends', by)
   const held = useEditor(holdsSelecting)
+  // What is said of the state: of playing before anything else, and
+  // nothing while a notice has the line. A drag changes it at every note,
+  // so it is no announcement.
+  const ofState = does ? (
+    <>
+      <span className="does">{does} </span>
+      {ends}
+    </>
+  ) : undefined
+  const ofScore = props.linked ? NOT_KEPT : undefined
+  const unlessTold = props.playing ? PLAYING : (ofState ?? ofScore)
+  const said = notice ? undefined : unlessTold
   // The command that would have worked, as a button beside what was said.
   // It is named by all the command does, so that no two buttons on the
   // screen have one name.
@@ -63,10 +83,11 @@ export function StatusLine(props: {
     <footer className="status">
       <strong className={isSelecting ? 'mode selecting' : 'mode'}>
         {word}
+        {props.linked && ' · From a link'}
         {part && ` · ${part}`}
       </strong>
       {detail && <span className="mode-detail">{detail}</span>}
-      {hints && !does && (
+      {hints && !said && (
         <span className="hints">
           {hints.map(({ keys, does }, index) => (
             <Fragment key={does}>
@@ -83,12 +104,7 @@ export function StatusLine(props: {
         </span>
       )}
       {/* A drag changes it at every note, so it is no announcement. */}
-      {!notice && does && (
-        <span className={held ? 'run held' : 'run'}>
-          <span className="does">{does} </span>
-          {ends}
-        </span>
-      )}
+      {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
       {offered && (
         <span className="offer">
           <CommandTool

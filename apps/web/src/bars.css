@@ -386,7 +386,7 @@
   display: none;
 }
 
-.status :is(.notice, .run) {
+.status :is(.notice, .said) {
   min-width: 0;
   color: var(--ink);
 }

@@ -30,7 +30,12 @@ import { unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { Palette, type Listed } from './Palette.tsx'
-import { fetchSound, isPlaying, togglePlayback } from './playback.ts'
+import {
+  fetchSound,
+  isPlaying,
+  stopPlayback,
+  togglePlayback,
+} from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
@@ -293,6 +298,12 @@ export function EditorScreen(props: {
       // the focus is. What stays open while the score is worked on leaves
       // it its keys.
       if (belongsToControl(event) || isCovered()) return
+      // Escape stops what is playing before it goes back a step.
+      if (event.key === 'Escape' && isPlaying()) {
+        stopPlayback()
+        setPlaying(false)
+        return
+      }
       const where = whereNow()
       const command = commandFor(event, where)
       if (!command) {
@@ -369,6 +380,8 @@ export function EditorScreen(props: {
       <StatusLine
         hints={settings.hints === 'shown'}
         chordKeys={settings.chordKeys}
+        playing={playing}
+        linked={props.linked !== undefined}
         run={run}
       />
       {mode !== 'view' && <TransposePanel run={run} />}

@@ -2086,6 +2086,22 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
+test('the status line says that the score is playing, and Escape stops it and goes no further', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'm', 'Space']) await page.keyboard.press(key)
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  const said = page.getByText(
+    'Playing. Space or “Pause” pauses it, and Escape stops it.',
+  )
+  await said.waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  assert.equal(await said.count(), 0)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Measures')
+  assert.deepEqual(errors, [])
+})
+
 test('the command list while viewing finds an editing command and says what it needs', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -3009,6 +3025,14 @@ test('a score from a link is not edited until it is kept, and what is shown unde
     linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' }),
   )
   await page.locator('.systems svg').first().waitFor()
+  // The status line says where the score is from, and that it is not kept.
+  assert.equal(
+    await page.locator('.status .mode').textContent(),
+    'View · From a link',
+  )
+  await page
+    .getByText('Not saved here. Keep it, with the button above it, to edit it.')
+    .waitFor()
   const told = page.getByText(
     'Viewing only: keep the score, with the button above it, then edit it.',
   )
@@ -5333,7 +5357,7 @@ test('notes dragged across are all given the length a button names, and copied b
   const status = page.locator('.status')
   assert.equal(await status.locator('.mode').textContent(), 'Select')
   assert.equal(await status.locator('.mode-detail').textContent(), '4 notes')
-  const dragged = await status.locator('.run').textContent()
+  const dragged = await status.locator('.said').textContent()
   assert.equal(
     dragged,
     'A length, a hold, a step up or down, Copy, or Delete applies to all ' +
