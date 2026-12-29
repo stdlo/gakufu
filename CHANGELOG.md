@@ -7,6 +7,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Writing music
 
 - A guitar’s hammer-ons, pull-offs, and slides from one note to the next: `hammer`, `pull`, and `slide` put them on the selected notes, both notes on one string, with a slur on the staff and an arc, a letter, or a line on the tablature, they are played with no new stroke, and MusicXML and MuseScore files keep theirs.
+- A guitar’s slides into a note from no other and off it to none: `slide in up`, `slide in down`, `slide out up`, and `slide out down`, by the way the pitch goes, drawn as a short line by the head and the fret, played, and kept by MusicXML and MuseScore files.
 - A glissando is drawn on a guitar’s tablature too.
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.

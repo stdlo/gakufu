@@ -5855,6 +5855,23 @@ test('a hammer-on, a pull-off, or a slide that cannot be made says why, and chan
   assert.equal(said(onPiano, 'hammer'), 'A hammer-on is for a guitar part.')
 })
 
+test('a slide into a note or off it is typed with the way the pitch goes, goes when typed again, and an open string has none', () => {
+  const note = picking('D', 'E')
+  const into = typedLine(note, 'slide in up')
+  const both = typedLine(into, 'slide out down')
+  const [slid] = eventAt(both.score, eventOf(0, 0)).notes
+  assert.deepEqual([slid?.slideIn, slid?.slideOut], ['up', 'down'])
+  const from = typedLine(both, 'slide in down')
+  assert.equal(eventAt(from.score, eventOf(0, 0)).notes[0]?.slideIn, 'down')
+  const off = typedLine(from, 'slide in down')
+  assert.equal(eventAt(off.score, eventOf(0, 0)).notes[0]?.slideIn, undefined)
+  // E is the open first string.
+  assert.equal(
+    readLine('slide in up', select(note, eventOf(0, 1))).says,
+    'An open string has no slide.',
+  )
+})
+
 test('a hammer-on is copied with both its notes and moved with them, and goes, with a word, when its next note is put on another string or deleted', () => {
   const up = typedLine(picking('C', 'D'), 'hammer')
   const both = {

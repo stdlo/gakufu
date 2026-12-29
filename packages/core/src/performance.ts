@@ -439,9 +439,12 @@ function joinTied(
     tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
   const performed = neck
-    ? onStrings([...strung.values()], figuring.next, neck, (played) =>
-        ringsPlainly(played, figuring),
-      )
+    ? onStrings([...strung.values()], {
+        next: figuring.next,
+        neck,
+        tempoScale: figuring.tempoScale,
+        ringsPlainly: (played) => ringsPlainly(played, figuring),
+      })
     : [...strung.keys()]
   return [
     ...small,

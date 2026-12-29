@@ -73,7 +73,6 @@ const ACCIDENTAL_MARKS: Record<string, string> = {
 const DROPPED: Record<string, string> = {
   ArpeggioBracket: 'non-arpeggiate',
   Symbol: 'symbol',
-  ChordLine: 'falloff',
   LaissezVib: 'let-ring',
 }
 
@@ -92,6 +91,7 @@ const ARPEGGIO_DIRECTIONS: Record<string, string | undefined> = {
 // What says how a chord is drawn, or is read elsewhere.
 const READ_ELSEWHERE = [
   'Arpeggio',
+  'ChordLine',
   'Tremolo',
   'TremoloSingleChord',
   'TremoloTwoChord',
@@ -167,6 +167,7 @@ export function writeChord(
           ),
       ...written,
       ...writeNoteMarks(place, note),
+      ...writeChordLines(chord),
       ...(index === 0 ? marks : []),
     ])
   })
@@ -427,6 +428,24 @@ function writeArticulation(
       marks.map((word) => element(ARTICULATIONS[word] ?? word)),
     ),
   ]
+}
+
+// The slides into a chord or off it by MuseScore's number for each.
+const CHORD_LINES: Record<string, string> = {
+  1: 'falloff',
+  2: 'doit',
+  3: 'plop',
+  4: 'scoop',
+}
+
+// MuseScore has these lines on a chord, and MusicXML on each of its notes.
+function writeChordLines(chord: XmlElement): XmlElement[] {
+  const lines = childrenNamed(chord, 'ChordLine').map((line) =>
+    element(CHORD_LINES[childText(line, 'subtype') ?? ''] ?? 'falloff'),
+  )
+  return lines.length > 0
+    ? [element('notations', {}, [element('articulations', {}, lines)])]
+    : []
 }
 
 // The start of a glissando from a note. MuseScore's wavy line is its

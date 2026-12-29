@@ -18,6 +18,7 @@ import {
   type Ornament,
   type OrnamentKind,
   type Pitch,
+  type SlideWay,
   type TremoloStrokes,
   type Tuplet,
   type Voice,
@@ -273,6 +274,7 @@ function writeEvent(
       ...(note && event.arpeggio ? [arpeggiate(event.arpeggio)] : []),
       ...(note && isTop ? glissandos(event, glidesIn, place) : []),
       ...(note ? slides(note, ledTo) : []),
+      ...(note ? slidesOfItsOwn(note) : []),
       ...(note ? technical(note, ledTo, place) : []),
     ]
     return element('note', {}, [
@@ -419,6 +421,27 @@ function slides(note: Note, ledTo: Map<number, Legato>): XmlElement[] {
   return [
     ...(leadsTo(note, ledTo) === 'slide' ? [slide('stop')] : []),
     ...(note.legato === 'slide' ? [slide('start')] : []),
+  ]
+}
+
+const SLIDE_IN: Record<SlideWay, string> = { up: 'scoop', down: 'plop' }
+const SLIDE_OUT: Record<SlideWay, string> = { up: 'doit', down: 'falloff' }
+
+// A slide from no note into this one, and one off it to none, which MusicXML
+// has among the articulations.
+function slidesOfItsOwn({ slideIn, slideOut }: Note): XmlElement[] {
+  const names = [
+    ...(slideIn ? [SLIDE_IN[slideIn]] : []),
+    ...(slideOut ? [SLIDE_OUT[slideOut]] : []),
+  ]
+  if (names.length === 0) return []
+  const straight = { 'line-shape': 'straight' }
+  return [
+    element(
+      'articulations',
+      {},
+      names.map((name) => element(name, straight)),
+    ),
   ]
 }
 

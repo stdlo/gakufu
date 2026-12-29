@@ -47,6 +47,26 @@ export function readLegato(
   return true
 }
 
+const SLIDES_OF_ITS_OWN: Record<string, Pick<Note, 'slideIn' | 'slideOut'>> = {
+  scoop: { slideIn: 'up' },
+  plop: { slideIn: 'down' },
+  doit: { slideOut: 'up' },
+  falloff: { slideOut: 'down' },
+}
+
+// Reads a slide into a guitar's note from none, or off it to none. Gives back
+// whether the mark was one.
+export function readSlideOfItsOwn(
+  { part }: MeasureReader,
+  mark: XmlElement,
+  note: Note,
+): boolean {
+  const slide = SLIDES_OF_ITS_OWN[mark.name]
+  if (part.instrument !== 'guitar' || !slide) return false
+  Object.assign(note, slide)
+  return true
+}
+
 // The notes of an event that go on to another pitch in the next: all but
 // those the next event has too.
 function changingNotes(event: RawEvent, next: RawEvent | undefined): Note[] {
@@ -91,7 +111,10 @@ export function attachLegatos(
         note && offset === 0
           ? [note]
           : changingNotes(raw, line[first + offset + 1])
-      for (const one of notes) one.legato ??= legato
+      for (const one of notes) {
+        one.legato ??= legato
+        delete one.slideOut
+      }
       leading.add(first + offset)
     })
   }

@@ -1,25 +1,31 @@
 // The marks for how a guitarist's fretting hand sounds a note: hammer-ons,
-// pull-offs, and slides from the selected notes to the next.
+// pull-offs, and slides from the selected notes to the next, and slides into
+// them and off them.
 
 import {
   eventAt,
+  fretAt,
   legatoTarget,
   midiNumber,
   partAt,
   setLegato,
+  setSlideIn,
+  setSlideOut,
   tiedChain,
   touchingEvent,
   type EventRef,
   type Legato,
+  type SlideWay,
 } from '@gakufu/core'
 import { LEGATO_WORD } from './legatoWords.ts'
 import { apply, pickedNote, refuse, selected, type Editor } from './editor.ts'
 
 type NotePlace = { ref: EventRef; note: number }
 
-// The selected notes, or the one that is picked of a chord, each on the last
-// piece it is tied into, from which it leads on.
-function endsOfSelected(editor: Editor): NotePlace[] {
+// The selected notes, or the one that is picked of a chord, each on a piece of
+// those it is tied into: the first, where it is struck, or the last, from
+// which it leads on.
+function selectedNotes(editor: Editor, piece: 'first' | 'last'): NotePlace[] {
   const { score } = editor
   const picked = pickedNote(editor)
   const places = picked
@@ -27,14 +33,28 @@ function endsOfSelected(editor: Editor): NotePlace[] {
     : selected(editor).flatMap((ref) =>
         [...eventAt(score, ref).notes.keys()].map((note) => ({ ref, note })),
       )
-  const last = places.filter(
-    ({ ref, note }) => eventAt(score, ref).notes[note]?.tieToNext !== true,
-  )
-  if (last.length > 0) return last
-  return places.map(({ ref, note }) => ({
-    ref: tiedChain(score, ref).at(-1) ?? ref,
+  const pieces = places.map(({ ref, note }) => ({
+    ref: tiedChain(score, ref).at(piece === 'first' ? 0 : -1) ?? ref,
     note,
   }))
+  const seen = new Set<string>()
+  return pieces.filter(({ ref, note }) => {
+    const key = `${ref.voice}:${ref.measure}:${ref.event}:${note}`
+    return !seen.has(key) && seen.add(key)
+  })
+}
+
+// Refuses what is done to notes of a guitar where the selection has none.
+function refuseWithout(editor: Editor, name: string): Editor | undefined {
+  const part = editor.selection?.head.part
+  if (part === undefined) return editor
+  if (partAt(editor.score, part).instrument !== 'guitar') {
+    return refuse(editor, `${name} is for a guitar part.`)
+  }
+  const hasNote = selected(editor).some(
+    (ref) => eventAt(editor.score, ref).notes.length > 0,
+  )
+  return hasNote ? undefined : refuse(editor, `${name} goes on a note.`)
 }
 
 // Why a note does not lead to the next in this way.
@@ -61,16 +81,11 @@ function cannotLead(editor: Editor, at: NotePlace, legato: Legato): string {
 // place of how it led there, or takes that away when all of them do so.
 export function legato(editor: Editor, kind: Legato): Editor {
   const { score } = editor
-  const part = editor.selection?.head.part
-  if (part === undefined) return editor
-  if (partAt(score, part).instrument !== 'guitar') {
-    return refuse(editor, `A ${LEGATO_WORD[kind]} is for a guitar part.`)
-  }
-  const notes = endsOfSelected(editor)
+  const refused = refuseWithout(editor, `A ${LEGATO_WORD[kind]}`)
+  if (refused) return refused
+  const notes = selectedNotes(editor, 'last')
   const [first] = notes
-  if (!first) {
-    return refuse(editor, `A ${LEGATO_WORD[kind]} goes on a note.`)
-  }
+  if (!first) return editor
   const able = notes.filter(({ ref, note }) =>
     legatoTarget(score, ref, note, kind),
   )
@@ -86,5 +101,34 @@ export function legato(editor: Editor, kind: Legato): Editor {
         ? setLegato(edited, ref, note, kind)
         : edited
     }, before),
+  )
+}
+
+// Slides into the selected notes from no other, or off them to none, the way
+// the pitch goes, or takes the slide away where all of them have it. A string
+// has to be pressed to be slid along.
+export function slideAlone(
+  editor: Editor,
+  end: 'slideIn' | 'slideOut',
+  way: SlideWay,
+): Editor {
+  const refused = refuseWithout(editor, 'A slide')
+  if (refused) return refused
+  const { score } = editor
+  const notes = selectedNotes(editor, end === 'slideIn' ? 'first' : 'last')
+  const pressed = notes.filter(({ ref, note }) => fretAt(score, ref, note))
+  if (pressed.length === 0) {
+    return refuse(editor, 'An open string has no slide.')
+  }
+  const allHave = pressed.every(
+    ({ ref, note }) => eventAt(score, ref).notes[note]?.[end] === way,
+  )
+  const set = end === 'slideIn' ? setSlideIn : setSlideOut
+  return apply(editor, (before) =>
+    pressed.reduce(
+      (edited, { ref, note }) =>
+        set(edited, ref, note, allHave ? undefined : way),
+      before,
+    ),
   )
 }

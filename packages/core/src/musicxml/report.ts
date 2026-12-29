@@ -95,6 +95,8 @@ export function createReporter(): Reporter {
   }
 }
 
+const SLIDES_OF_NO_NOTE = 'Falls, scoops, and other slides off a note'
+
 const ELEMENT_NAMES: Record<string, string> = {
   'accordion-registration': 'Accordion registrations',
   bracket: 'Brackets',
@@ -104,13 +106,16 @@ const ELEMENT_NAMES: Record<string, string> = {
   coda: 'Coda signs',
   dashes: 'Dashed lines',
   bend: 'Bends',
-  falloff: 'Falls, scoops, and other slides off a note',
+  doit: SLIDES_OF_NO_NOTE,
+  falloff: SLIDES_OF_NO_NOTE,
   'figured-bass': 'Figured bass',
   'hammer-on': 'Hammer-ons',
   'let-ring': 'Ties that let a note ring on',
   'non-arpeggiate': 'Non-arpeggio brackets',
   'other-dynamics': 'Text written as a dynamic',
+  plop: SLIDES_OF_NO_NOTE,
   'pull-off': 'Pull-offs',
+  scoop: SLIDES_OF_NO_NOTE,
   segno: 'Segno signs',
   spiccato: 'Spiccato marks',
   symbol: 'Symbols of other kinds',

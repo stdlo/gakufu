@@ -421,7 +421,7 @@ test('staff text is words over its note, expression is words under it, and a reh
   assert.deepEqual(lines(report), [])
 })
 
-test('a guitar’s hammer-on and pull-off over a group of notes, and its slide under a slur, are read', () => {
+test('a guitar’s hammer-on and pull-off over a group of notes, its slide under a slur, and its slides into notes and off them, are read', () => {
   const spanner = (type: string, side: 'next' | 'prev', fractions: string) =>
     `<Spanner type="${type}">${side === 'next' ? `<${type}/>` : ''}
       <${side}><location><fractions>${fractions}</fractions></location></${side}>
@@ -444,6 +444,8 @@ test('a guitar’s hammer-on and pull-off over a group of notes, and its slide u
           ${note(62, 16, spanner('Slur', 'prev', '-1/4'), spanner('Glissando', 'prev', '-1/4'))}
           ${note(60, 14, '', spanner('Glissando', 'next', '1/4'))}
           ${note(62, 16, '', spanner('Glissando', 'prev', '-1/4'))}
+        </voice></Measure><Measure><voice>
+          ${[4, 3, 2, 1].map((line) => note(62, 16, `<ChordLine><subtype>${line}</subtype><straight>1</straight></ChordLine>`)).join('')}
         </voice></Measure></Staff></Score></museScore>`,
     },
     'test',
@@ -457,6 +459,17 @@ test('a guitar’s hammer-on and pull-off over a group of notes, and its slide u
     [
       ['hammerOn', 'pullOff', '', ''],
       ['slide', '', 'straight', ''],
+    ],
+  )
+  assert.deepEqual(
+    score.parts[0]?.staves[0]?.measures[2]?.voices[0]?.events.map(
+      ({ notes }) => [notes[0]?.slideIn, notes[0]?.slideOut],
+    ),
+    [
+      ['up', undefined],
+      ['down', undefined],
+      [undefined, 'up'],
+      [undefined, 'down'],
     ],
   )
   assert.deepEqual(lines(report), [])

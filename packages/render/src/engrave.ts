@@ -39,11 +39,13 @@ import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
+import { addShortSlides } from './shortSlides.ts'
 import { SpacedText } from './spacedText.ts'
 import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
   addAccidentals,
   addArticulations,
+  headIndexes,
   measureRest,
   staveNote,
   struct,
@@ -179,9 +181,16 @@ function tabNotes(
   capo: number | undefined,
 ): (TabNote | undefined)[] {
   return voice.events.map((event) => {
-    const positions = tabPositions(event.notes, tuning, capo)
-      .filter((position) => position !== undefined)
-      .map((position) => ({ str: position.string, fret: position.fret }))
+    const placed = tabPositions(event.notes, tuning, capo).flatMap(
+      (position, index) => {
+        const written = event.notes[index]
+        return position && written ? [{ position, written }] : []
+      },
+    )
+    const positions = placed.map(({ position }) => ({
+      str: position.string,
+      fret: position.fret,
+    }))
     if (positions.length === 0) return undefined
     const note = new TabNote({ ...struct(event), positions })
     const top = positions.at(-1)
@@ -189,6 +198,7 @@ function tabNotes(
       addGraceFrets(note, event.grace, top.str, tuning, capo)
     }
     addArpeggio(note, event)
+    placed.forEach(({ written }, place) => addShortSlides(note, written, place))
     return note
   })
 }
@@ -364,7 +374,13 @@ export function engraveStaff(
         const isLower = voices > 1 && voiceIndex > 0
         addGraceNotes(note, event.grace, clef, isLower, signs)
       }
-      if (instrument === 'guitar') addFrettingFingers(note, event, clef)
+      if (instrument === 'guitar') {
+        addFrettingFingers(note, event, clef)
+        const heads = headIndexes(event)
+        event.notes.forEach((written, index) => {
+          addShortSlides(note, written, heads[index] ?? 0)
+        })
+      }
       addArpeggio(note, event)
       if (event.tremolo) {
         const beams = BEAMS[event.duration.base] ?? 0

@@ -29,7 +29,7 @@ import {
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
-import { readLegato } from './readLegato.ts'
+import { readLegato, readSlideOfItsOwn } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
@@ -480,7 +480,9 @@ function readNotations(
         // Only a note has a breath mark or a caesura after it.
         else if (breakAfter && !child(note, 'rest')) {
           raw.event.breakAfter = breakAfter
-        } else drop(mark)
+        } else if (!played || !readSlideOfItsOwn(reader, mark, played)) {
+          drop(mark)
+        }
       }
     } else if (notation.name === 'dynamics') {
       const staff = reader.raw.staves.findIndex((events) =>

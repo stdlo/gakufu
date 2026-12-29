@@ -19,6 +19,8 @@ import {
   setInstrument,
   setLegato,
   setNotes,
+  setSlideIn,
+  setSlideOut,
   settleLegatos,
   setTremolo,
   soundedNotes,
@@ -303,4 +305,86 @@ test('hammer-ons, pull-offs, and slides survive export and import, over a barlin
     /<string>2<\/string>\s*<fret>1<\/fret>\s*<hammer-on number="2" type="start">H<\/hammer-on>/,
   )
   assert.equal(xml.match(/<slur [^>]*type="start"/g)?.length, 2)
+})
+
+// D on the second string, slid into from below, and slid off downwards.
+const SLID = setSlideOut(
+  setSlideIn(guitar(...events('half', [D4], [G4])), at(0), 0, 'up'),
+  at(0),
+  0,
+  'down',
+)
+
+test('a slide into a note starts it three half steps off and arrives at once, and one off it leaves its pitch as it ends', () => {
+  assert.deepEqual(sounded(SLID), [
+    [
+      62,
+      0,
+      1,
+      [
+        [59, 0, 0],
+        [62, 0, 0.15],
+        [59, 0.85, 1],
+      ],
+    ],
+    [67, 1, 1, []],
+  ])
+  // A short note is slid through no more than a third of it.
+  const short = setSlideIn(guitar(...events('16th', [D4])), at(0), 0, 'down')
+  assert.deepEqual(sounded(short), [
+    [
+      62,
+      0,
+      0.125,
+      [
+        [65, 0, 0],
+        [62, 0, 0.042],
+      ],
+    ],
+  ])
+})
+
+test('a slide off a note takes the place of how it led to the next, and is kept as its note is transposed or cut by a barline', () => {
+  const off = setSlideOut(HAMMERED, at(0), 0, 'up')
+  assert.equal(eventAt(off, at(0)).notes[0]?.legato, undefined)
+  assert.equal(eventAt(off, at(0)).notes[0]?.slideOut, 'up')
+  const on = setLegato(off, at(0), 0, 'slide')
+  assert.equal(eventAt(on, at(0)).notes[0]?.slideOut, undefined)
+  const up = alterNotes(SLID, [at(0)], 1)
+  assert.deepEqual(eventAt(up, at(0)).notes, [
+    { step: 'D', alter: 1, octave: 4, slideIn: 'up', slideOut: 'down' },
+  ])
+  const { score } = writeEvents(guitar(), { ...START, tick: 20160 }, [
+    ...events('half', eventAt(SLID, at(0)).notes),
+  ])
+  const ends = [0, 1].map((measure) => {
+    const [note] =
+      voiceAt(score, at(0, measure)).events.find(({ notes }) => notes.length)
+        ?.notes ?? []
+    return [note?.slideIn, note?.slideOut]
+  })
+  assert.deepEqual(ends, [
+    ['up', undefined],
+    [undefined, 'down'],
+  ])
+})
+
+test('slides into notes and off them survive a file, and export and import, on each note of a chord', () => {
+  const chord = guitar(
+    ...events('half', [
+      { ...G4, octave: 3, string: 4, fret: 5, slideIn: 'down' },
+      { ...C4, string: 3, fret: 5, slideOut: 'up' },
+    ]),
+  )
+  for (const score of [SLID, chord]) {
+    assert.deepEqual(scoreFromFile(scoreToFile(score), 'test'), score)
+    const again = importMusicXml(exportMusicXml(shown(score)), 'test')
+    assert.deepEqual(again.report.items, [])
+    assert.deepEqual(again.score.parts[0]?.staves, score.parts[0]?.staves)
+  }
+  const both = scoreToFile(HAMMERED).replace(
+    '"legato":"hammerOn"',
+    '"legato":"hammerOn","slideOut":"up"',
+  )
+  assert.throws(() => scoreFromFile(both, 'test'), ScoreFileError)
 })

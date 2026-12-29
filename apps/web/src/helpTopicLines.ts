@@ -114,6 +114,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Typed: “arpeggio”, “arpeggio down”, “tremolo 3”, “between 3”, “glissando”, and “wavy glissando”.',
     'On a guitar, typed: “hammer”, “pull”, or “slide”, from a note to the next, both on one string.',
     'A note hammered on, pulled off, or slid to is not plucked again: the string rings on at its pitch.',
+    'Typed “slide in up” or “slide out down”: a slide into a note from no other, or off it to none.',
     'A slide leaves its note after two thirds of it. A glissando goes to a note that is plucked.',
     'A dynamic from ppp to fff: how hard every note from its note on is struck. fp: its note forte, then piano.',
     'sf, sfz, fz, and rfz: their note as hard as ff, or a step harder where the music is that loud; then as before.',

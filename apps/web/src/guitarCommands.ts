@@ -1,8 +1,8 @@
 // The commands for the marks of a guitarist's fretting hand.
 
-import type { Legato } from '@gakufu/core'
+import type { Legato, SlideWay } from '@gakufu/core'
 import type { Command } from './command.ts'
-import { legato } from './guitarChanges.ts'
+import { legato, slideAlone } from './guitarChanges.ts'
 
 const LEGATOS: [Legato, string, string, string][] = [
   ['hammerOn', 'Hammer-on', 'hammer', 'h ligado slur up fret'],
@@ -10,14 +10,29 @@ const LEGATOS: [Legato, string, string, string][] = [
   ['slide', 'Slide to the next note', 'slide', 'glissando along the string'],
 ]
 
-export const GUITAR_COMMANDS: Command[] = LEGATOS.map(
-  ([kind, title, said, words]): Command => ({
-    kind: 'marks',
-    button: 'marks',
-    on: 'guitar',
+const SLIDES: ['slideIn' | 'slideOut', SlideWay, string, string][] = [
+  ['slideIn', 'up', 'Slide up into the note', 'slide in up'],
+  ['slideIn', 'down', 'Slide down into the note', 'slide in down'],
+  ['slideOut', 'up', 'Slide up off the note', 'slide out up'],
+  ['slideOut', 'down', 'Slide down off the note', 'slide out down'],
+]
+
+// What every mark of a guitar's note has in common.
+const ON_A_GUITAR = { kind: 'marks', button: 'marks', on: 'guitar' } as const
+
+export const GUITAR_COMMANDS: Command[] = [
+  ...LEGATOS.map(([legatoKind, title, said, words]): Command => ({
+    ...ON_A_GUITAR,
     title,
     words,
     said,
-    edit: (editor) => legato(editor, kind),
-  }),
-)
+    edit: (editor) => legato(editor, legatoKind),
+  })),
+  ...SLIDES.map(([end, way, title, said]): Command => ({
+    ...ON_A_GUITAR,
+    title,
+    words: 'scoop doit fall from below above glissando',
+    said,
+    edit: (editor) => slideAlone(editor, end, way),
+  })),
+]

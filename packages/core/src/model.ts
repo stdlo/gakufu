@@ -45,6 +45,11 @@ export const PLUCKING_FINGERS: readonly PluckingFinger[] = ['p', 'i', 'm', 'a']
 export const LEGATOS = ['hammerOn', 'pullOff', 'slide'] as const
 export type Legato = (typeof LEGATOS)[number]
 
+// Which way the pitch goes in a slide that starts or ends at no fret in
+// particular.
+export const SLIDE_WAYS = ['up', 'down'] as const
+export type SlideWay = (typeof SLIDE_WAYS)[number]
+
 // Over or under the staff.
 export type Side = 'above' | 'below'
 export const SIDES: readonly Side[] = ['above', 'below']
@@ -67,6 +72,10 @@ export type Note = Pitch & {
   // Guitar only: how the note after it on its string is sounded without
   // being plucked. That note is one of the event that follows in its voice.
   legato?: Legato
+  // Guitar only: a slide into the note from no written one, or off it to none,
+  // the way the pitch goes. A note that leads to the next slides off to none.
+  slideIn?: SlideWay
+  slideOut?: SlideWay
 }
 
 export type Articulation =

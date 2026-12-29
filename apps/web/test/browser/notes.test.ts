@@ -2123,6 +2123,22 @@ const MARKS: {
     changes: [0, 1],
     guitar: ['D', 'C', 'D', 'C'],
   },
+  {
+    name: 'a slide into a note from none',
+    on: ['slide in up'],
+    off: 'slide in up',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a slide off a note to none',
+    on: ['slide out down'],
+    off: 'slide out down',
+    at: 'last',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
 ]
 
 // A guitar's score of so many measures of these quarter notes, with its

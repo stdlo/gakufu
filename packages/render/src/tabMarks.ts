@@ -13,7 +13,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { TabTie, type RenderContext, type TabNote } from 'vexflow/bravura'
-import { drawLine, LINE_GAP, type Edges } from './figures.ts'
+import { drawLine, LINE_GAP, type Edges, type Head } from './figures.ts'
 
 // An event of a voice with its frets on a tablature, when the neck has any of
 // its notes.
@@ -36,38 +36,32 @@ function fretOn(note: TabNote | undefined, string: number): number {
   return note?.getPositions().findIndex(({ str }) => str === string) ?? -1
 }
 
-// Where a fret is on a tablature: its string's height, and the edge of it that
-// a line leaves from or comes to.
-function placeOf(
-  note: TabNote | undefined,
-  fret: number,
-  edge: 'left' | 'right',
-): { x: number; y: number } | undefined {
+// Where a fret is on a tablature, by its place among those of its event.
+function headAt(note: TabNote | undefined, fret: number): Head | undefined {
   const y = note?.getYs()[fret]
   if (!note || y === undefined) return undefined
-  const x =
-    edge === 'right'
-      ? note.getTieRightX() + LINE_GAP
-      : note.getTieLeftX() - LINE_GAP
-  return { x, y }
+  return { y, left: note.getTieLeftX(), right: note.getTieRightX() }
 }
 
 // A line from one fret to another, slanted the way the pitch goes where both
 // are on one string. With one of them on another system it goes to the edge.
 function drawSlide(
   ctx: RenderContext,
-  from: { x: number; y: number } | undefined,
-  to: { x: number; y: number } | undefined,
+  from: Head | undefined,
+  to: Head | undefined,
   { rises, isWavy, edges }: { rises: boolean; isWavy: boolean; edges: Edges },
 ): void {
-  const start = from ?? (to && { x: edges.left, y: to.y })
-  const end = to ?? (from && { x: edges.right, y: from.y })
-  if (!start || !end || end.x <= start.x) return
-  const slant = start.y === end.y ? (rises ? SLANT : -SLANT) : 0
+  const startY = from?.y ?? to?.y
+  const endY = to?.y ?? from?.y
+  if (startY === undefined || endY === undefined) return
+  const left = from ? from.right + LINE_GAP : edges.left
+  const right = to ? to.left - LINE_GAP : edges.right
+  if (right <= left) return
+  const slant = startY === endY ? (rises ? SLANT : -SLANT) : 0
   drawLine(
     ctx,
-    { x: start.x, y: start.y + slant },
-    { x: end.x, y: end.y - slant },
+    { x: left, y: startY + slant },
+    { x: right, y: endY - slant },
     isWavy,
   )
 }
@@ -107,8 +101,8 @@ function drawLegatos(
     if (legato !== 'slide') continue
     drawSlide(
       ctx,
-      placeOf(from, fretOn(from, string), 'right'),
-      placeOf(to, fretOn(to, string), 'left'),
+      headAt(from, fretOn(from, string)),
+      headAt(to, fretOn(to, string)),
       { rises: frets.to > frets.from, isWavy: false, edges },
     )
   }
@@ -130,12 +124,11 @@ function drawGlissando(
   // The highest note is the last of an event, and the last with a fret.
   const topOf = (one: OnTab | undefined) =>
     (one?.note?.getPositions().length ?? 0) - 1
-  drawSlide(
-    ctx,
-    placeOf(from?.note, topOf(from), 'right'),
-    placeOf(to?.note, topOf(to), 'left'),
-    { rises, isWavy, edges },
-  )
+  drawSlide(ctx, headAt(from?.note, topOf(from)), headAt(to?.note, topOf(to)), {
+    rises,
+    isWavy,
+    edges,
+  })
 }
 
 // Draws what leads along the strings in one voice of a system's tablature.

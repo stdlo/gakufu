@@ -21,6 +21,8 @@ import {
   setBreak,
   setGlissando,
   setLegato,
+  setSlideIn,
+  setSlideOut,
   setTremolo,
   setTremoloToNext,
   setKey,
@@ -3048,6 +3050,42 @@ test('a guitar’s slide is a line from head to head and from fret to fret, slan
   )
   assert.equal(stacked(glided, 'glissando').length, 2)
   assert.equal(slurPaths(glided).length, 0)
+})
+
+test('a guitar’s slide into a note from none ends at its head and at its fret, outside its accidental, and one off it starts there', async () => {
+  const score = showing(written([['C#4/h D4/h']], { instrument: 'guitar' }), {
+    showTab: true,
+  })
+  const marked = setSlideOut(
+    setSlideIn(score, at(0, 0, 0), 0, 'up'),
+    at(0, 0, 1),
+    0,
+    'down',
+  )
+  const [system = []] = await draw(marked)
+  const lines = stacked(system, 'glissando').map(({ path }) => path)
+  assert.equal(lines.length, 4)
+  const sharp = system.find(({ text }) => text === SHARP)
+  const [first, second] = fretsOf(system)
+  const [, half] = headsOn(system, 'e0a3', staffLines(system)[0] ?? [])
+  assert.ok(sharp && first && second && half)
+  // They are drawn with their notes: the staff's two and then the
+  // tablature's.
+  const [into, off, intoFret, offFret] = lines
+  assert.ok(into && off && intoFret && offFret)
+  const isNear = (x = 0, edge = 0) => Math.abs(x - edge) < 6
+  const [, , intoX = Infinity] = into
+  assert.ok(isNear(intoX, sharp.box.left) && intoX <= sharp.box.left)
+  assert.ok(isNear(intoFret[2], first.box.left))
+  assert.ok(isNear(off[0], half.box.right))
+  assert.ok(isNear(offFret[0], second.box.right))
+  const isRising = ([, from = 0, , to = 0]: number[]) => from > to
+  assert.deepEqual([into, intoFret, off, offFret].map(isRising), [
+    true,
+    true,
+    false,
+    false,
+  ])
 })
 
 const BROKEN = [['C5/q E5/q G5/q A4/q', 'C5/w']]

@@ -3,7 +3,7 @@
 // before it that goes on sounding at another pitch.
 
 import { legatoPairs, type Neck } from './legato.ts'
-import type { EventRef } from './model.ts'
+import type { EventRef, SlideWay } from './model.ts'
 import type { PerformedNote, Played } from './performance.ts'
 import { HELD_BEFORE_GLISSANDO } from './playedFigures.ts'
 
@@ -29,14 +29,60 @@ export type Strung = {
   lastPlace: number
 }
 
+// How far a slide that starts or ends at no fret in particular goes, in half
+// steps, how long it takes, in seconds, and the most of its note it takes.
+const SLIDE = { by: 3, seconds: 0.15, share: 1 / 3 }
+
+function slideSeconds({ length }: PerformedNote, tempoScale: number): number {
+  return Math.min(SLIDE.seconds / tempoScale, length * SLIDE.share)
+}
+
+// A note struck off its pitch and slid to it: from below where the pitch goes
+// up.
+function slidInto(
+  note: PerformedNote,
+  way: SlideWay,
+  tempoScale: number,
+): PitchMove[] {
+  const { start, midi } = note
+  const by = way === 'up' ? -SLIDE.by : SLIDE.by
+  const arrives = start + slideSeconds(note, tempoScale)
+  return [
+    { from: start, to: start, midi: midi + by },
+    { from: start, to: arrives, midi },
+  ]
+}
+
+// A note slid off its pitch as it ends.
+function slidOff(
+  note: PerformedNote,
+  way: SlideWay,
+  tempoScale: number,
+): PitchMove[] {
+  const { start, length, midi } = note
+  const to = start + length
+  const by = way === 'up' ? SLIDE.by : -SLIDE.by
+  return [{ from: to - slideSeconds(note, tempoScale), to, midi: midi + by }]
+}
+
 // The notes of a guitar's part as its strings sound them: each note that a
 // finger goes on to is taken into the note it goes on from. An event that is
 // not struck once to ring, as one with a tremolo is not, is left as it is.
 export function onStrings(
   strung: Strung[],
-  next: Map<Played, Played>,
-  neck: Neck,
-  ringsPlainly: (played: Played) => boolean,
+  {
+    next,
+    neck,
+    tempoScale,
+    ringsPlainly,
+  }: {
+    // The event that starts where each one ends, in its voice.
+    next: Map<Played, Played>
+    neck: Neck
+    // How many times the written tempo the score is played at.
+    tempoScale: number
+    ringsPlainly: (played: Played) => boolean
+  },
 ): PerformedNote[] {
   const byPlace = new Map<Played, Strung[]>()
   for (const one of strung) {
@@ -44,7 +90,20 @@ export function onStrings(
   }
   // The note that sounds each written note, where that is not its own.
   const soundedBy = new Map<PerformedNote, PerformedNote>()
-  for (const { note, last, lastPlace } of strung) {
+  const addTo = (note: PerformedNote, moves: PitchMove[]) => {
+    if (moves.length > 0) note.moves = [...(note.moves ?? []), ...moves]
+  }
+  for (const { note, first, firstPlace, last, lastPlace } of strung) {
+    const isLedTo = soundedBy.has(note)
+    const { slideIn } = first.event.notes[firstPlace] ?? {}
+    if (slideIn && !isLedTo && ringsPlainly(first)) {
+      addTo(note, slidInto(note, slideIn, tempoScale))
+    }
+    const { slideOut } = last.event.notes[lastPlace] ?? {}
+    if (slideOut && ringsPlainly(last)) {
+      const off = slidOff(note, slideOut, tempoScale)
+      addTo(soundedBy.get(note) ?? note, off)
+    }
     const after = next.get(last)
     if (!after || !ringsPlainly(last) || !ringsPlainly(after)) continue
     if (after.event.grace) continue
@@ -62,7 +121,7 @@ export function onStrings(
         ? note.start + note.length * HELD_BEFORE_GLISSANDO
         : to
     const { midi, source } = reached.note
-    sounding.moves = [...(sounding.moves ?? []), { from, to, midi, source }]
+    addTo(sounding, [{ from, to, midi, source }])
     sounding.length = reached.note.start + reached.note.length - sounding.start
     soundedBy.set(reached.note, sounding)
   }

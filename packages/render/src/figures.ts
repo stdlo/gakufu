@@ -249,12 +249,13 @@ export function drawSlides(
   })
 }
 
+// The height of a head or a fret, and how far its event reaches on either
+// side of it.
+export type Head = { y: number; left: number; right: number }
+
 // A head of a drawn event, by its note's place in the event: its height, and
 // how far the event reaches on either side of it.
-function headAt(
-  { event, note }: SungOver,
-  place: number,
-): { y: number; left: number; right: number } | undefined {
+function headAt({ event, note }: SungOver, place: number): Head | undefined {
   const y = note?.getYs()[headIndexes(event)[place] ?? 0]
   if (!note || y === undefined) return undefined
   return { y, left: note.getTieLeftX(), right: note.getTieRightX() }

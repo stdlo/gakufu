@@ -14,6 +14,7 @@ import {
   type Note,
   type Part,
   type Score,
+  type SlideWay,
 } from './model.ts'
 import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
@@ -168,12 +169,59 @@ export function setLegato(
       return
     }
     from.legato = legato
+    delete from.slideOut
     from.string = target.string
     from.fret = target.frets.from
     const to = eventAt(draft, target.next).notes[target.note]
     if (!to) return
     to.string = target.string
     to.fret = target.frets.to
+  })
+}
+
+// The fret a note of a guitar's part is pressed at, 0 for an open string.
+export function fretAt(
+  score: Score,
+  ref: EventRef,
+  note: number,
+): number | undefined {
+  const neck = neckOf(partAt(score, ref.part))
+  return neck && placesOf(eventAt(score, ref), neck)[note]?.fret
+}
+
+// Slides into a note of an event from no fret in particular, or with no way
+// not.
+export function setSlideIn(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  way: SlideWay | undefined,
+): Score {
+  return produce(score, (draft) => {
+    const slid = eventAt(draft, ref).notes[note]
+    if (!slid) return
+    if (way) slid.slideIn = way
+    else delete slid.slideIn
+  })
+}
+
+// Slides off a note to no fret in particular, in place of how it led to the
+// next, or with no way not.
+export function setSlideOut(
+  score: Score,
+  ref: EventRef,
+  note: number,
+  way: SlideWay | undefined,
+): Score {
+  return produce(score, (draft) => {
+    const slid = eventAt(draft, ref).notes[note]
+    if (!slid) return
+    if (way) {
+      slid.slideOut = way
+      delete slid.legato
+    } else {
+      delete slid.slideOut
+    }
   })
 }
 

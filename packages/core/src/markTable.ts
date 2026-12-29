@@ -32,6 +32,7 @@ import {
   ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
+  SLIDE_WAYS,
   TREMOLO_STROKES,
   type Event,
   type Instrument,
@@ -251,6 +252,19 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   // ends.
   legato: {
     fits: (value) => isOneOf(value, LEGATOS),
+    piece: 'last',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideIn: {
+    fits: (value) => isOneOf(value, SLIDE_WAYS),
+    piece: 'first',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideOut: {
+    fits: (value, note) =>
+      note.legato === undefined && isOneOf(value, SLIDE_WAYS),
     piece: 'last',
     only: 'guitar',
     ofItsInstrument: true,
