@@ -80,7 +80,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
-- A long score opens at once, and transposing one, changing its key, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
+- A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - A clef that changes inside a measure is drawn small before the note or rest it changes at, with a staff space after it, and the notes after it stand where the new clef puts them, in every voice of the staff.
 - The button of the mode that is on is in that mode's own colour alone, the same as the mode's block on the status line.
 - What is said on the status line is a sentence in ordinary letters.

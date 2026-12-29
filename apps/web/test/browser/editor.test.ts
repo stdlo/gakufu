@@ -482,17 +482,17 @@ test('widening the window near the end of a long score, which shortens the page,
 // until `holdIdle(false)`.
 function idleWorkOnRequest(): void {
   const request = window.requestIdleCallback.bind(window)
-  const waiting: IdleRequestCallback[] = []
+  const waiting: (() => void)[] = []
   let isHeld = false
-  window.requestIdleCallback = (run) => {
-    if (!isHeld) return request(run)
-    waiting.push(run)
+  window.requestIdleCallback = (run, options) => {
+    if (!isHeld) return request(run, options)
+    waiting.push(() => request(run, options))
     return 0
   }
   Object.assign(window, {
     holdIdle: (held: boolean) => {
       isHeld = held
-      if (!held) for (const run of waiting.splice(0)) request(run)
+      if (!held) for (const ask of waiting.splice(0)) ask()
     },
   })
 }
@@ -529,6 +529,61 @@ test('narrowing the window before a transposed long score is laid out again leav
   const after = await topOfSelectedLine(page)
   assert.ok(after !== undefined)
   assert.ok(Math.abs(after - before) <= 1, `from ${before} to ${after}`)
+  assert.deepEqual(errors, [])
+})
+
+test('a row shown or hidden under the staves of a long score is drawn on the lines on the screen at once, where they are, and on the rest when the page is idle', async () => {
+  const { page, errors } = await openApp(idleWorkOnRequest)
+  await page.setViewportSize({ width: 1000, height: 720 })
+  await openLongScore(page)
+  await page.keyboard.press('e')
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  await selectOnFirstWholeLine(page)
+  const before = await topOfSelectedLine(page)
+  assert.ok(before !== undefined)
+  // How tall the score's first line, far over the screen, and the line
+  // with the selection are.
+  const heights = () =>
+    page.locator('.systems .system').evaluateAll((systems) => {
+      const height = (system: Element | undefined) =>
+        system?.getBoundingClientRect().height
+      const selected = document.querySelector('.selected')
+      const onScreen = systems.find((system) => {
+        const { top, bottom } = system.getBoundingClientRect()
+        const at = selected?.getBoundingClientRect().top ?? NaN
+        return top <= at && at <= bottom
+      })
+      return { first: height(systems[0]), onScreen: height(onScreen) }
+    })
+  await page.getByRole('button', { name: 'This score' }).click()
+  for (const row of [
+    'Guitar tablature under the staff',
+    'Recorder fingerings under the notes',
+    'Note names under the notes',
+  ]) {
+    for (const turn of ['shown', 'hidden']) {
+      const was = await heights()
+      await holdIdle(page, true)
+      await page.getByLabel(row).click()
+      const atOnce = await heights()
+      assert.notEqual(atOnce.onScreen, was.onScreen, `${row}, ${turn}`)
+      assert.equal(atOnce.first, was.first, `${row}, ${turn}`)
+      const held = await topOfSelectedLine(page)
+      assert.ok(held !== undefined)
+      assert.ok(Math.abs(held - before) <= 1, `${row}, ${turn}: ${held}`)
+
+      await holdIdle(page, false)
+      await laidOut(page)
+      const idle = await heights()
+      assert.equal(idle.onScreen, atOnce.onScreen, `${row}, ${turn}`)
+      assert.notEqual(idle.first, was.first, `${row}, ${turn}`)
+      const after = await topOfSelectedLine(page)
+      assert.ok(after !== undefined)
+      assert.ok(Math.abs(after - before) <= 1, `${row}, ${turn}: ${after}`)
+    }
+  }
   assert.deepEqual(errors, [])
 })
 

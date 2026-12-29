@@ -32,6 +32,11 @@ export type { Look, System }
 // before, so a turn can take longer: in a score of 1,000 measures the
 // longest took twice as long.
 const TURN_MS = 8
+
+// How long a turn waits for the page to be idle before it is taken anyway.
+// Chromium was seen to give a still page no idle time at all while a score
+// was being edited, and the lines away from the screen were never laid out.
+const IDLE_WAIT_MS = 100
 // How many systems before the first one near the screen, and after the
 // last, keep their drawing: enough that scrolling a little way back and
 // forth draws nothing again.
@@ -42,8 +47,14 @@ const KEPT_DRAWN = 8
 // that can't say when it is idle runs it after a moment.
 function whenIdle(run: (milliseconds: number) => void): () => void {
   if ('requestIdleCallback' in window) {
-    const request = requestIdleCallback((deadline) =>
-      run(Math.min(deadline.timeRemaining(), TURN_MS)),
+    const request = requestIdleCallback(
+      (deadline) =>
+        run(
+          deadline.didTimeout
+            ? TURN_MS
+            : Math.min(deadline.timeRemaining(), TURN_MS),
+        ),
+      { timeout: IDLE_WAIT_MS },
     )
     return () => cancelIdleCallback(request)
   }
