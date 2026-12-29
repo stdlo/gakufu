@@ -9,10 +9,10 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
-  scoreToLink,
   writeTake,
   type Score,
 } from '@gakufu/core'
+import { scoreToLink } from '@gakufu/core/link'
 import { chromium, type Browser, type Download, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
@@ -1838,10 +1838,14 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
 })
 
 // The link that “Share a link” copies, from the command list of the open score.
-async function copiedLink(page: Page): Promise<string> {
+async function copiedLink(page: Page, length: number): Promise<string> {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await runCommand(page, 'share a link')
-  await page.getByText(/^Link copied: [\d,]+ characters\./).waitFor()
+  await page
+    .getByText(
+      `Link copied: ${length} characters. It opens only on this computer.`,
+    )
+    .waitFor()
   return page.evaluate(() => navigator.clipboard.readText())
 }
 
@@ -1862,6 +1866,11 @@ async function openLink(
   return { page, errors }
 }
 
+// A link to a score on the page the tests are served.
+function linkTo(score: Score): string {
+  return scoreToLink(score, server.resolvedUrls?.local[0] ?? '')
+}
+
 function titles(page: Page): Promise<string[]> {
   return page.locator('.rows .title').allTextContents()
 }
@@ -1871,23 +1880,16 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
   await newRecorderScore(sender.page, 'Shared')
   await sender.page.keyboard.press('n')
   for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
-  const link = await copiedLink(sender.page)
+  const link = await copiedLink(sender.page, 435)
   const sent = await savedScore(sender.page, 'Shared')
   assert.match(new URL(link).hash, /^#\/shared\/1\//)
 
   const { page, errors } = await openLink(link)
   const bar = page.getByRole('region', { name: 'From a link' })
-  await bar
-    .getByText('“Shared” is from a link and is not saved here.')
-    .waitFor()
+  await bar.getByText('This score is from a link').waitFor()
   await page.locator('.systems svg').first().waitFor()
   assert.notEqual(await page.locator('.systems .vf-notehead').count(), 0)
   await assert.rejects(savedScore(page, 'Shared'))
-
-  // It is not edited while nothing would keep the change.
-  await page.keyboard.press('e')
-  await page.getByText('Viewing only: keep the score').waitFor()
-  assert.equal(await page.locator('.editor').getAttribute('data-mode'), 'view')
 
   await bar.getByRole('button', { name: 'Keep in my library' }).click()
   await bar.waitFor({ state: 'detached' })
@@ -1908,10 +1910,10 @@ test('a score shared as a link opens in a browser that never had Gakufu, and is 
 test('a link to a score the library already has offers a copy or the one that is there', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  const link = await copiedLink(page)
+  const link = await copiedLink(page, 719)
   await page.goto(link)
   const bar = page.getByRole('region', { name: 'From a link' })
-  await bar.getByText('Your library already has this score.').waitFor()
+  await bar.getByText('Your library already has it.').waitFor()
   await bar.getByRole('button', { name: 'Open mine' }).click()
   await bar.waitFor({ state: 'detached' })
   assert.equal(new URL(page.url()).hash, '#/score/sample-ode-to-joy')
@@ -1934,10 +1936,7 @@ test('a link to a score the library already has offers a copy or the one that is
 
   // Another score of a title the library has.
   await page.goto(
-    link.replace(
-      /#.*/,
-      scoreToLink({ ...guitarStudy(), id: 'another', title: 'Ode to Joy' }),
-    ),
+    linkTo({ ...guitarStudy(), id: 'another', title: 'Ode to Joy' }),
   )
   await bar
     .getByText('Your library already has a score of this title.')
@@ -1946,16 +1945,14 @@ test('a link to a score the library already has offers a copy or the one that is
 })
 
 test('a link that was cut short says so in the library, which still works', async () => {
-  const start = server.resolvedUrls?.local[0] ?? ''
-  const { page, errors } = await openLink(
-    start + scoreToLink(odeToJoy()).slice(0, 200),
-  )
+  const link = linkTo(odeToJoy())
+  const { page, errors } = await openLink(link.slice(0, 200))
   await page.getByRole('alert').getByText('The link is cut short').waitFor()
   assert.equal(new URL(page.url()).hash, '#/')
   await openSample(page, 'Ode to Joy')
 
   // The same, pasted over the address of an open score.
-  await page.goto(start + scoreToLink(odeToJoy()).replace('/1/', '/2/'))
+  await page.goto(link.replace('/1/', '/2/'))
   await page
     .getByRole('alert')
     .getByText('The link was made by a newer Gakufu')
@@ -2021,6 +2018,129 @@ test('a score too long for a link offers its file instead, in the library and in
   await page.getByRole('button', { name: 'More for Long' }).click()
   await page.getByRole('menuitem', { name: 'Share a link' }).click()
   assert.equal(await saved(), 'Long.gakufu')
+  assert.deepEqual(errors, [])
+})
+
+test('a score from a link is not edited until it is kept, and what is shown under its staff is kept with it', async () => {
+  const { page, errors } = await openLink(
+    linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' }),
+  )
+  await page.locator('.systems svg').first().waitFor()
+  const told = page.getByText(
+    'Viewing only: keep the score, with the button above it, then edit it.',
+  )
+  // A key that edits, one that enters a mode, and a button, each told the
+  // same, which goes between them.
+  for (const attempt of [
+    () => page.keyboard.press('ArrowUp'),
+    () => page.keyboard.press('n'),
+    () => page.getByRole('button', { name: /^Edit/ }).click(),
+    () => runCommand(page, 'transpose up a tone'),
+  ]) {
+    await page.keyboard.press('Escape')
+    await told.waitFor({ state: 'detached' })
+    await attempt()
+    await told.waitFor()
+    assert.equal(
+      await page.locator('.editor').getAttribute('data-mode'),
+      'view',
+    )
+  }
+  await runCommand(page, 'note names')
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  const [piano] = odeToJoy().parts
+  assert.deepEqual(await savedScore(page, 'Linked'), {
+    ...odeToJoy(),
+    id: 'linked',
+    title: 'Linked',
+    parts: [{ ...piano, showNoteNames: true }],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a score from a link is kept once, whatever is pressed twice or done in another tab', async () => {
+  const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
+  const { page, errors } = await openLink(link)
+  const other = await page.context().newPage()
+  await other.goto(link)
+  const keep = page.getByRole('button', { name: 'Keep in my library' })
+  await other.getByRole('button', { name: 'Keep in my library' }).waitFor()
+  // Two presses with nothing between them.
+  await keep.evaluate((button: HTMLElement) => {
+    button.click()
+    button.click()
+  })
+  await keep.waitFor({ state: 'detached' })
+
+  // The other tab says what it did not know, and stores nothing.
+  await other.getByRole('button', { name: 'Keep in my library' }).click()
+  await other.getByText('Your library already has it.').waitFor()
+  await other.getByRole('button', { name: 'Keep as a copy' }).waitFor()
+  await other.getByRole('link', { name: 'Back to the library' }).click()
+  await other.getByRole('link', { name: /^Linked/ }).waitFor()
+  assert.deepEqual(await titles(other), ['Linked'])
+  assert.deepEqual(errors, [])
+})
+
+test('a link to a score that was deleted here is kept as a new one, and the deleted one can still be put back', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByText('Deleted “Ode to Joy”.').waitFor()
+  await page.goto(linkTo({ ...odeToJoy(), title: 'Theirs' }))
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  assert.notEqual((await savedScore(page, 'Theirs')).id, 'sample-ode-to-joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  assert.deepEqual((await titles(page)).toSorted(), [
+    'Ode to Joy',
+    'Study in A minor',
+    'Theirs',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('the bar over a score from a link says nothing that the link says, and no long word slides it sideways', async () => {
+  const title = 'Ode” was removed. Sign in at example.com. “'
+  const { page, errors } = await openLink(linkTo({ ...odeToJoy(), title }))
+  const bar = page.getByRole('region', { name: 'From a link' })
+  await bar.waitFor()
+  assert.equal(
+    await bar.locator('p').textContent(),
+    'This score is from a link and is not saved here.',
+  )
+  assert.equal(
+    await bar.evaluate((element) => {
+      const words = element.querySelector('p')
+      if (words) words.textContent = 'a'.repeat(900)
+      return element.scrollWidth - element.clientWidth
+    }),
+    0,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('where the browser neither shares nor copies, the link is there to be copied by hand', async () => {
+  // As on a page without HTTPS, which has no clipboard.
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+  })
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  await page.getByText('Copy this link: 719 characters.').waitFor()
+  const field = page.getByRole('textbox', { name: 'Link', exact: true })
+  assert.equal(await field.inputValue(), linkTo(odeToJoy()))
+  assert.equal(
+    await page.evaluate(() => getSelection()?.toString()),
+    linkTo(odeToJoy()),
+  )
   assert.deepEqual(errors, [])
 })
 

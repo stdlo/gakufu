@@ -11,12 +11,13 @@ import { download, fileName, saveCopy } from './download.ts'
 import {
   INSTRUMENT_NAMES,
   INSTRUMENT_REFUSALS,
-  INSTRUMENTS,
   rangeNotice,
 } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { printWhenOpen } from './print.ts'
-import { LinkError, shareLink } from './shareLink.ts'
+import { libraryActions } from './scoreActions.ts'
+import { SharedNote } from './SharedNote.tsx'
+import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 
 const GONE = 'It is no longer in the library.'
 
@@ -37,25 +38,22 @@ export function ScoreRow(props: {
 }) {
   const { stored, onChanged, onDeleted } = props
   const { id, score, title } = stored
-  const [note, setNote] = useState<{
-    text: string
-    isProblem?: boolean
-    // The way to do it instead is a file.
-    offersFile?: boolean
-  }>()
+  const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
+  // What came of the last “Share a link”, until something else is done.
+  const [sharedAs, setSharedAs] = useState<SharedAs>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
 
   // The work starts at once, within the press that asked for it.
   async function run(work: () => void | Promise<void>) {
     setNote(undefined)
+    setSharedAs(undefined)
     try {
       await work()
     } catch (error) {
       setNote({
         text: error instanceof Error ? error.message : String(error),
         isProblem: true,
-        offersFile: error instanceof LinkError,
       })
     }
   }
@@ -74,11 +72,6 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
-  async function share() {
-    const done = await shareLink(score)
-    if (done) setNote({ text: done })
-  }
-
   // Puts back the score from before the change, unless it has been
   // edited since.
   async function undoChange(made: Change) {
@@ -94,56 +87,55 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
-  const [only, ...others] = score.parts
-  const items: MenuItem[] = [
-    // A score of several parts is changed part by part, in the editor.
-    ...(only && others.length === 0
-      ? INSTRUMENTS.filter((name) => name !== only.instrument).map(
-          (instrument) => ({
-            label: `Change to ${instrument}`,
-            run: () => run(() => changeTo(instrument)),
-          }),
-        )
-      : []),
-    {
-      label: 'Share a link',
-      run: () => run(share),
-    },
-    {
-      label: 'Save a copy',
-      run: () => run(() => saveCopy(score)),
-    },
-    {
-      label: 'Export MusicXML',
-      run: () =>
-        run(() =>
-          download(
-            `${fileName(title)}.musicxml`,
-            exportMusicXml(score),
-            'application/xml',
-          ),
-        ),
-    },
-    {
-      label: 'Export MIDI',
-      run: () =>
-        run(() =>
-          download(`${fileName(title)}.mid`, exportMidi(score), 'audio/midi'),
-        ),
-    },
-    {
-      label: 'Export PDF',
-      run: () => printWhenOpen(id),
-    },
-    {
-      label: 'Delete',
-      run: () =>
-        run(async () => {
-          await deleteScore(id)
-          await onDeleted()
-        }),
-    },
-  ]
+  const items: MenuItem[] = libraryActions(score).map((action) => {
+    const { label } = action
+    switch (action.does) {
+      case 'shareLink':
+        return {
+          label,
+          run: () => run(async () => setSharedAs(await shareLink(score))),
+        }
+      case 'saveCopy':
+        return { label, run: () => run(() => saveCopy(score)) }
+      case 'exportMusicXml':
+        return {
+          label,
+          run: () =>
+            run(() =>
+              download(
+                `${fileName(title)}.musicxml`,
+                exportMusicXml(score),
+                'application/xml',
+              ),
+            ),
+        }
+      case 'exportMidi':
+        return {
+          label,
+          run: () =>
+            run(() =>
+              download(
+                `${fileName(title)}.mid`,
+                exportMidi(score),
+                'audio/midi',
+              ),
+            ),
+        }
+      case 'exportPdf':
+        return { label, run: () => printWhenOpen(id) }
+      case 'changeTo':
+        return { label, run: () => run(() => changeTo(action.instrument)) }
+      case 'delete':
+        return {
+          label,
+          run: () =>
+            run(async () => {
+              await deleteScore(id)
+              await onDeleted()
+            }),
+        }
+    }
+  })
 
   return (
     <li>
@@ -174,7 +166,10 @@ export function ScoreRow(props: {
         // It is read again here and not at an export, since a phone may
         // refuse a file that is not saved within the tap that asks for it.
         // When it can't be read, the menu is for the score as the row has it.
-        onOpen={() => void onChanged().catch(() => undefined)}
+        onOpen={() => {
+          prepareToShare()
+          void onChanged().catch(() => undefined)
+        }}
       />
       {note && (
         <p
@@ -185,12 +180,14 @@ export function ScoreRow(props: {
           {change && !note.isProblem && (
             <button onClick={() => run(() => undoChange(change))}>Undo</button>
           )}
-          {note.offersFile && (
-            <button onClick={() => run(() => saveCopy(score))}>
-              Save a copy
-            </button>
-          )}
         </p>
+      )}
+      {sharedAs && (
+        <SharedNote
+          shared={sharedAs}
+          score={score}
+          onClose={() => setSharedAs(undefined)}
+        />
       )}
     </li>
   )

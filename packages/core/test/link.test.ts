@@ -4,11 +4,10 @@ import { deflateSync, strToU8 } from 'fflate'
 import {
   guitarStudy,
   isScoreLink,
+  LinkError,
   newScore,
   odeToJoy,
-  scoreFromLink,
-  ScoreLinkError,
-  scoreToLink,
+  scoreToFile,
   unsureOfTakes,
   writeTake,
   type Event,
@@ -18,6 +17,8 @@ import {
   type Score,
 } from '../src/index.ts'
 import { hashOf } from '../src/hash.ts'
+import { scoreFromLink, scoreToLink } from '../src/link.ts'
+import { accompaniment } from './accompaniment.ts'
 
 const TIME = { beats: 4, beatType: 4 }
 const KEY = { fifths: -3, mode: 'minor' } as const
@@ -134,9 +135,16 @@ const RECORDER = marked(
   ],
 )
 
+const PAGE = 'https://example.com/gakufu/'
+
+// The part of a score's link that holds it.
+function fragmentOf(score: Score): string {
+  return scoreToLink(score, PAGE).slice(PAGE.length)
+}
+
 test('a score comes out of its link as it went in, with every mark, for each instrument', () => {
   for (const score of [PIANO, GUITAR, RECORDER, odeToJoy(), guitarStudy()]) {
-    assert.deepEqual(scoreFromLink(scoreToLink(score)), score)
+    assert.deepEqual(scoreFromLink(fragmentOf(score)), score)
   }
 })
 
@@ -149,10 +157,10 @@ test('a second voice comes out of a link with the time it leaves unprinted', () 
       { duration: quarter, notes: [{ step: 'G', alter: 0, octave: 3 }] },
     ],
   })
-  assert.deepEqual(scoreFromLink(scoreToLink(score)), score)
+  assert.deepEqual(scoreFromLink(fragmentOf(score)), score)
 })
 
-test('a link leaves out what was unsure to its writer and the places on their pages', () => {
+test('a link leaves out what a take or an import was unsure of and the places on scanned pages', () => {
   const take = {
     notes: [{ midi: 60, start: 0, end: 1, isUnsure: true }],
     tempo: 120,
@@ -168,7 +176,7 @@ test('a link leaves out what was unsure to its writer and the places on their pa
       recognized,
     })),
   }
-  const opened = scoreFromLink(scoreToLink(read))
+  const opened = scoreFromLink(fragmentOf(read))
   assert.deepEqual(unsureOfTakes(opened), [])
   assert.deepEqual(opened.measures, odeToJoy().measures)
   assert.deepEqual(
@@ -180,11 +188,11 @@ test('a link leaves out what was unsure to its writer and the places on their pa
 test('a link is a fragment of characters that no chat or address changes', () => {
   for (const score of [PIANO, GUITAR, RECORDER]) {
     assert.match(
-      scoreToLink(score),
+      fragmentOf(score),
       /^#\/shared\/1\/every-mark\/[\w-]+\/[\da-f]{8}$/,
     )
   }
-  assert.equal(isScoreLink(scoreToLink(PIANO)), true)
+  assert.equal(isScoreLink(fragmentOf(PIANO)), true)
   assert.equal(isScoreLink('#/score/every-mark'), false)
   assert.equal(isScoreLink('#/'), false)
 })
@@ -210,8 +218,6 @@ test('a link of the first format opens', () => {
   )
 })
 
-const MEGABYTE = 1024 * 1024
-
 // A link with these compressed bytes in the place of a score's, and a check
 // that fits them.
 function linkWithBytes(bytes: Uint8Array): string {
@@ -225,7 +231,7 @@ function linkWith(text: string): string {
 
 function refusal(message: string) {
   return (error: unknown) => {
-    assert.ok(error instanceof ScoreLinkError)
+    assert.ok(error instanceof LinkError)
     assert.equal(error.message, message)
     return true
   }
@@ -245,14 +251,14 @@ const NEWER = refusal(
 )
 
 test('a link cut short anywhere after its version says so', () => {
-  const link = scoreToLink(tune('piano'))
+  const link = fragmentOf(tune('piano'))
   for (let end = '#/shared/1'.length; end < link.length; end += 1) {
     assert.throws(() => scoreFromLink(link.slice(0, end)), CUT_SHORT)
   }
 })
 
 test('a link with any one character changed says so', () => {
-  const link = scoreToLink(tune('piano'))
+  const link = fragmentOf(tune('piano'))
   for (let at = '#/shared/1/tune/'.length; at < link.length; at += 1) {
     if (link[at] === '/') continue
     const other = link[at] === 'a' ? 'b' : 'a'
@@ -264,7 +270,7 @@ test('a link with any one character changed says so', () => {
 })
 
 test('a link from a newer Gakufu says so, by its own version or its score’s', () => {
-  const link = scoreToLink(odeToJoy())
+  const link = fragmentOf(odeToJoy())
   assert.throws(() => scoreFromLink(link.replace('/1/', '/2/')), NEWER)
   assert.throws(() => scoreFromLink('#/shared/12/of-another-shape'), NEWER)
   const score = { ...odeToJoy(), schemaVersion: 2 }
@@ -287,24 +293,123 @@ test('what is in a link is checked as a file is', () => {
 })
 
 test('a score is not opened under an id that could not be an address', () => {
-  const [data = ''] = scoreToLink(tune('piano')).split('/').slice(4)
+  const [data = ''] = fragmentOf(tune('piano')).split('/').slice(4)
   const held = `%ED%A0%80/${data}`
   const check = hashOf(held).toString(16).padStart(8, '0')
   assert.throws(() => scoreFromLink(`#/shared/1/${held}/${check}`), CHANGED)
 })
 
-test('a small link that would expand past the largest file is stopped there', () => {
-  // 21 MiB, where the most that is opened is 20.
-  assert.throws(() => scoreFromLink(linkWith(' '.repeat(21 * MEGABYTE))), {
-    message: 'The score in the link is too large to open.',
-  })
-  // The second half of these 64 MiB is missing, which is only noticed by
-  // reading that far.
-  const link = linkWithBytes(
-    deflateSync(strToU8(' '.repeat(64 * MEGABYTE))).slice(0, 32_000),
+const HOLDS_TOO_MUCH = refusal(
+  'The link holds more than a score sent as a link does, so it was not ' +
+    'opened. Ask for the score as a file.',
+)
+
+test('a small link that would expand past the most a link holds is stopped there', () => {
+  assert.throws(
+    () => scoreFromLink(linkWith(' '.repeat(2_000_001))),
+    HOLDS_TOO_MUCH,
   )
-  assert.ok(link.length < 45_000)
-  assert.throws(() => scoreFromLink(link), {
-    message: 'The score in the link is too large to open.',
+  // Read to its end, this many is no score, and is refused as that.
+  assert.throws(() => scoreFromLink(linkWith(' '.repeat(2_000_000))), CHANGED)
+  // The second half of these 20 million is missing, which is only noticed by
+  // reading that far.
+  const half = deflateSync(strToU8(' '.repeat(20_000_000))).slice(0, 10_000)
+  assert.throws(() => scoreFromLink(linkWithBytes(half)), HOLDS_TOO_MUCH)
+})
+
+test('a link longer than any that is made is refused by its length alone', () => {
+  // Its check is wrong too, which would be told as a change on its way.
+  const link = `#/shared/1/tune/${'A'.repeat(32_000)}/00000000`
+  assert.throws(() => scoreFromLink(link), HOLDS_TOO_MUCH)
+})
+
+test('no link is made that would not open: of a score too long, or too large when it is expanded', () => {
+  // Notes with no pattern to them, which hardly compress.
+  let seed = 1
+  const random = (most: number) => {
+    seed = (seed * 48271) % 2147483647
+    return seed % most
+  }
+  const long = structuredClone(accompaniment())
+  const steps = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
+  for (const { measures } of long.parts[0]?.staves ?? []) {
+    for (const measure of measures) {
+      measure.voices = [
+        {
+          events: Array.from({ length: 100 }, () => ({
+            duration: { base: '64th', dots: 0 },
+            notes: Array.from({ length: 4 }, () => ({
+              step: steps[random(7)] ?? 'C',
+              alter: 0,
+              octave: random(10),
+            })),
+          })),
+        },
+      ]
+    }
+  }
+  assert.throws(() => scoreToLink(long, PAGE), {
+    message:
+      'This score is too long for a link: it would be 81,851 characters, and 32,000 is the most that arrives whole. Save a copy and send the file instead.',
   })
+  // Measures that are all alike, whose link would be short.
+  const alike = newScore({
+    id: 'alike',
+    title: 'Alike',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 9000,
+  })
+  assert.ok(scoreToFile(alike).length > 2_000_000)
+  assert.throws(() => scoreToLink(alike, PAGE), {
+    message:
+      'This score is too long for a link. Save a copy and send the file instead.',
+  })
+})
+
+test('a score whose id has other characters than a link does still makes a link that opens', () => {
+  for (const [id, opened] of [
+    ['a.b/c d', 'a-b-c-d'],
+    ['é', '-'],
+    ['', '-'],
+  ] as const) {
+    assert.equal(scoreFromLink(fragmentOf({ ...odeToJoy(), id })).id, opened)
+  }
+})
+
+// The fragment a browser has after a chat or a mail program did this.
+function received(text: string): string {
+  return new URL(PAGE + text).hash
+}
+
+const SENT = fragmentOf(tune('piano'))
+const every76 = (between: string) => SENT.replaceAll(/.{76}/g, `$&${between}`)
+
+for (const [what, text] of [
+  ...['.', ',', ')', '>', '"', '!', '?', ';', ':', ']', '*', '_', '’', '/'].map(
+    (sign) => [`${sign} after it`, SENT + sign],
+  ),
+  ['%20 after it', `${SENT}%20`],
+  ['a space with no width after it', `${SENT}\u200b`],
+  ['a space every 76 characters', every76(' ')],
+  ['a line break every 76 characters', every76('\r\n')],
+  ['a soft line break of a mail every 76 characters', every76('=\r\n')],
+  ['its dashes encoded', SENT.replaceAll('-', '%2D')],
+  ['its low lines encoded', SENT.replaceAll('_', '%5f')],
+  ['its slashes encoded', `#${SENT.slice(1).replaceAll('/', '%2F')}`],
+  ['a tracker added as a query', `${SENT}?utm_source=chat`],
+  ['a tracker added to a query', `${SENT}&fbclid=IwAR0-x_1`],
+  ['the signs of italics round it', `${SENT}_*`],
+] as const) {
+  test(`a link opens with ${what}`, () => {
+    const fragment = received(text)
+    assert.equal(isScoreLink(fragment), true)
+    assert.deepEqual(scoreFromLink(fragment), tune('piano'))
+  })
+}
+
+test('a link with more after its check than a chat puts there is refused', () => {
+  assert.throws(() => scoreFromLink(`${SENT}/x`), CHANGED)
+  assert.throws(() => scoreFromLink(`${SENT}0`), CHANGED)
 })

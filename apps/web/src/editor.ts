@@ -319,6 +319,10 @@ export function commit(
 
 export const VIEW_ONLY = 'Viewing only: press Edit, or E, to change it.'
 
+// The same of a score from a link, whose changes nothing would save.
+export const KEEP_FIRST =
+  'Viewing only: keep the score, with the button above it, then edit it.'
+
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {
   return refuse(editor, VIEW_ONLY)

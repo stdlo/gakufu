@@ -1,11 +1,14 @@
 // The one editor the app has open, and the hook components read it with.
 
 import { useSyncExternalStore } from 'react'
-import { refuse, type Editor } from './editor.ts'
+import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
 
 let current: Editor | undefined
 // Why `update` changes nothing now, while a take is played into the score.
 let held: string | undefined
+// Whether the open score is from a link and not in the library, so that no
+// change of it is saved.
+let unkept = false
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -21,7 +24,20 @@ export function getEditor(): Editor {
 export function setEditor(editor: Editor | undefined): void {
   if (editor === current) return
   current = editor
+  if (!editor) unkept = false
   for (const listener of listeners) listener()
+}
+
+// Opens a score that is not in the library, for viewing only. What can be
+// changed while viewing, such as the rows shown under a staff, can be here
+// too: it is kept if the score is, and gone with it if not.
+export function setUnkeptEditor(editor: Editor): void {
+  unkept = true
+  setEditor({ ...editor, mode: VIEW })
+}
+
+export function isUnkept(): boolean {
+  return unkept
 }
 
 // Keeps the open editor from changing by `update`, which says this instead,
@@ -42,7 +58,9 @@ export function update(change: (editor: Editor) => Editor): void {
     return
   }
   // What the last key press was told is gone before the next one acts.
-  setEditor(change(editor.notice ? { ...editor, notice: undefined } : editor))
+  const next = change(editor.notice ? { ...editor, notice: undefined } : editor)
+  const wouldEdit = next.mode.name !== 'view' || next.notice === VIEW_ONLY
+  setEditor(unkept && wouldEdit ? refuse(editor, KEEP_FIRST) : next)
 }
 
 export function onChange(listener: () => void): () => void {

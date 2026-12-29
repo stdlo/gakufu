@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
+import type { Named } from './db.ts'
 import { download, fileName, saveCopy } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -29,14 +30,15 @@ import { jumpNotice } from './jumps.ts'
 import { keyInWords } from './keyNames.ts'
 import { unboundNotice } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
+import { LinkedBar } from './LinkedBar.tsx'
 import { Palette, type Listed } from './Palette.tsx'
 import { isPlaying, togglePlayback } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
-import { SharedBar, type Shared } from './SharedBar.tsx'
-import { shareLink } from './shareLink.ts'
+import { SharedNote } from './SharedNote.tsx'
+import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
@@ -116,12 +118,9 @@ function belongsToControl(event: KeyboardEvent): boolean {
   )
 }
 
-const KEEP_FIRST =
-  'Viewing only: keep the score, with the button above it, then edit it.'
-
 export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
-  shared: Shared | undefined
+  linked: { alreadyThere: Named | undefined } | undefined
   report: ImportReport | undefined
   onReportClosed: () => void
 }) {
@@ -150,10 +149,7 @@ export function EditorScreen(props: {
   const settings = useSettings()
   const print = usePrint()
   // What came of the last “Share a link”, until something else is done.
-  const [linkNote, setLinkNote] = useState<{
-    text: string
-    isProblem: boolean
-  }>()
+  const [sharedAs, setSharedAs] = useState<SharedAs>()
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -177,7 +173,10 @@ export function EditorScreen(props: {
       setPlaying(isPlaying())
       if (isPlaying()) sayJumpNotice()
     },
-    openPalette: () => setPalette('commands'),
+    openPalette: () => {
+      prepareToShare()
+      setPalette('commands')
+    },
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => setSidePanel((shown) => !shown),
@@ -211,16 +210,7 @@ export function EditorScreen(props: {
       const { score } = getEditor()
       download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
     },
-    shareLink: () => {
-      shareLink(getEditor().score).then(
-        (done) => done && setLinkNote({ text: done, isProblem: false }),
-        (error: unknown) =>
-          setLinkNote({
-            text: error instanceof Error ? error.message : String(error),
-            isProblem: true,
-          }),
-      )
-    },
+    shareLink: () => void shareLink(getEditor().score).then(setSharedAs),
     saveCopy: () => saveCopy(getEditor().score),
     closeScore: () => {
       location.hash = '#/'
@@ -231,7 +221,7 @@ export function EditorScreen(props: {
   useEffect(() => dropPlayIn, [])
 
   function run(command: Command, answer = '') {
-    setLinkNote(undefined)
+    setSharedAs(undefined)
     // The score is the take's until it ends, which `update` says.
     if (isTaking()) {
       update((editor) => editor)
@@ -258,13 +248,7 @@ export function EditorScreen(props: {
       if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
         typing.blur()
       }
-      update((editor) => {
-        const next = edit(editor, answer)
-        // Changes to a score that is kept nowhere would be lost.
-        return props.shared && next.mode.name !== 'view'
-          ? refuse(editor, KEEP_FIRST)
-          : next
-      })
+      update((editor) => edit(editor, answer))
     }
     act?.(shell)
   }
@@ -331,24 +315,13 @@ export function EditorScreen(props: {
           </button>
         </div>
       )}
-      {props.shared && <SharedBar shared={props.shared} />}
-      {linkNote && (
-        <div
-          className="report offers"
-          role={linkNote.isProblem ? 'alert' : 'status'}
-        >
-          <p className={linkNote.isProblem ? 'problem' : undefined}>
-            {linkNote.text}
-          </p>
-          <div className="choices">
-            {linkNote.isProblem && (
-              <button onClick={() => saveCopy(getEditor().score)}>
-                Save a copy
-              </button>
-            )}
-            <button onClick={() => setLinkNote(undefined)}>Close</button>
-          </div>
-        </div>
+      {props.linked && <LinkedBar {...props.linked} />}
+      {sharedAs && (
+        <SharedNote
+          shared={sharedAs}
+          score={getEditor().score}
+          onClose={() => setSharedAs(undefined)}
+        />
       )}
       {props.report && props.report.items.length > 0 && (
         <ImportedChanges

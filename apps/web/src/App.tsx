@@ -1,21 +1,14 @@
-import {
-  isScoreLink,
-  scoreFromLink,
-  ScoreLinkError,
-  type ImportReport,
-  type Score,
-} from '@gakufu/core'
+import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { autosave } from './autosave.ts'
-import { findLike, loadScore } from './db.ts'
-import { fileName } from './download.ts'
-import { openScore, VIEW } from './editor.ts'
+import { loadScore, type Named } from './db.ts'
+import { openScore } from './editor.ts'
 import { EditorScreen } from './EditorScreen.tsx'
 import { Library } from './Library.tsx'
 import { closePlayback } from './playback.ts'
-import type { Shared } from './SharedBar.tsx'
+import { openLink } from './sharing.ts'
 import { closeSource, openSource } from './source.ts'
-import { setEditor } from './store.ts'
+import { setEditor, setUnkeptEditor } from './store.ts'
 
 const IN_LIBRARY = '#/score/'
 
@@ -26,30 +19,19 @@ function scoreAddress(): string | undefined {
   return hash.startsWith(IN_LIBRARY) || isScoreLink(hash) ? hash : undefined
 }
 
-// The score an address is for, or nothing when the library no longer has it.
-async function scoreAt(
-  address: string,
-): Promise<{ score: Score; shared?: Shared } | undefined> {
-  if (!isScoreLink(address)) {
-    return loadScore(decodeURIComponent(address.slice(IN_LIBRARY.length)))
-  }
-  const linked = scoreFromLink(address)
-  const score = { ...linked, title: fileName(linked.title) }
-  // A library that can't be read keeps nobody from seeing the score.
-  const alreadyThere = await findLike(score).catch(() => undefined)
-  return { score, shared: { alreadyThere } }
+// The score that is open, and for one from a link what the library has that
+// is like it.
+type Opened = {
+  address: string
+  id: string
+  linked?: { alreadyThere: Named | undefined }
 }
 
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
-  const [opened, setOpened] = useState<{
-    address: string
-    id: string
-    // Only a score that was opened from a link has this.
-    shared: Shared | undefined
-  }>()
-  // Why the last link was not opened, which the library says.
-  const [linkProblem, setLinkProblem] = useState<string>()
+  const [opened, setOpened] = useState<Opened>()
+  // Why the last score was not opened, which the library says.
+  const [refusal, setRefusal] = useState<string>()
   // What the last import dropped or changed, shown once on its score.
   const [imported, setImported] = useState<{
     id: string
@@ -66,29 +48,43 @@ export function App() {
     if (!address) return
     let stopSaving: (() => void) | undefined
     let cancelled = false
-    async function open(from: string) {
-      const found = await scoreAt(from)
-      setLinkProblem(undefined)
-      if (!found) {
+
+    async function openFromLibrary(from: string) {
+      const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
+      const stored = await loadScore(id)
+      if (!stored) {
         location.hash = '#/'
         return
       }
-      const { score, shared } = found
-      if (!shared) await openSource(score.id)
+      await openSource(id)
       if (cancelled) return
-      // A score from a link is for viewing until it is kept, and so has
-      // nothing to save.
-      const editor = openScore(score)
-      setEditor(shared ? { ...editor, mode: VIEW } : editor)
-      if (!shared) stopSaving = autosave()
-      setOpened({ address: from, id: score.id, shared })
+      setEditor(openScore(stored.score))
+      stopSaving = autosave()
+      show({ address: from, id })
     }
-    open(address).catch((error: unknown) => {
-      if (!(error instanceof ScoreLinkError)) throw error
-      if (cancelled) return
-      setLinkProblem(error.message)
-      location.replace('#/')
-    })
+
+    // A score from a link has no pages, and nothing of it is saved.
+    async function openFromLink(link: string) {
+      try {
+        const { score, alreadyThere } = await openLink(link)
+        if (cancelled) return
+        setUnkeptEditor(openScore(score))
+        show({ address: link, id: score.id, linked: { alreadyThere } })
+      } catch (error) {
+        if (!(error instanceof LinkError)) throw error
+        if (cancelled) return
+        setRefusal(error.message)
+        location.replace('#/')
+      }
+    }
+
+    function show(next: Opened) {
+      setRefusal(undefined)
+      setOpened(next)
+    }
+
+    if (isScoreLink(address)) void openFromLink(address)
+    else void openFromLibrary(address)
     return () => {
       cancelled = true
       closePlayback()
@@ -102,7 +98,7 @@ export function App() {
   if (!address) {
     return (
       <Library
-        linkProblem={linkProblem}
+        refusal={refusal}
         onImported={(scoreId, report) => {
           setImported({ id: scoreId, report })
           location.hash = `#/score/${encodeURIComponent(scoreId)}`
@@ -113,7 +109,7 @@ export function App() {
   if (opened?.address !== address) return null
   return (
     <EditorScreen
-      shared={opened.shared}
+      linked={opened.linked}
       report={imported?.id === opened.id ? imported.report : undefined}
       onReportClosed={() => setImported(undefined)}
     />

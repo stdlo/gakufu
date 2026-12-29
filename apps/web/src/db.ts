@@ -94,16 +94,14 @@ export async function loadScore(id: string): Promise<Stored | undefined> {
   return stored?.deleted === undefined ? stored : undefined
 }
 
+function storedNow(score: Score): Stored {
+  return { id: score.id, title: score.title, updated: Date.now(), score }
+}
+
 // Stores a score and asks nothing, as for the samples of a first visit. One
 // that was deleted while it was open in another tab is in the library again.
 export async function storeScore(score: Score): Promise<void> {
-  const stored: Stored = {
-    id: score.id,
-    title: score.title,
-    updated: Date.now(),
-    score,
-  }
-  await run('scores', 'readwrite', (store) => store.put(stored))
+  await run('scores', 'readwrite', (store) => store.put(storedNow(score)))
 }
 
 // Stores a score of the user's own, which makes the library worth keeping.
@@ -113,28 +111,59 @@ export async function saveScore(score: Score): Promise<void> {
   void askToKeep().catch(() => undefined)
 }
 
+// What tells one score of the library from another.
+export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
+
 // The library's own score that one from a link seems to be: the one with its
 // id, or else with its title.
-export async function findLike(score: Score): Promise<Stored | undefined> {
-  const kept = (await listScores()).filter(
-    ({ deleted }) => deleted === undefined,
-  )
+function likeOf(library: Named[], score: Score): Named | undefined {
+  const there = library.filter(({ deleted }) => deleted === undefined)
   return (
-    kept.find(({ id }) => id === score.id) ??
-    kept.find(({ title }) => title === score.title)
+    there.find(({ id }) => id === score.id) ??
+    there.find(({ title }) => title === score.title)
   )
 }
 
-// Stores a score from a link, and resolves with the id it got. It has its own
-// unless a score here has that, a deleted one included, so that nothing of
-// the library is ever replaced.
-export async function keepScore(score: Score): Promise<string> {
-  const taken = await run('scores', 'readonly', (store) =>
-    store.getKey(score.id),
+export async function findLike(score: Score): Promise<Named | undefined> {
+  return likeOf(await listScores(), score)
+}
+
+// Stores a score from a link, and resolves with the id it is kept as. That is
+// its own unless a score here has it, a deleted one included, so that nothing
+// of the library is ever replaced. `known` is the score like it that whoever
+// keeps it has been told of. When another is found, it resolves with that and
+// stores nothing. The library is read and written in one transaction, so
+// another tab can't add the same score in between.
+export async function keepScore(
+  score: Score,
+  known: string | undefined,
+): Promise<{ keptAs?: string; found?: Named }> {
+  const database = await open()
+  const kept = await new Promise<{ keptAs?: string; found?: Named }>(
+    (resolve, reject) => {
+      const transaction = database.transaction('scores', 'readwrite')
+      const store = transaction.objectStore('scores')
+      const read: IDBRequest<Stored[]> = store.getAll()
+      let result = {}
+      read.onsuccess = () => {
+        const found = likeOf(read.result, score)
+        if (found && found.id !== known) {
+          result = { found }
+          return
+        }
+        const isTaken = read.result.some(({ id }) => id === score.id)
+        const id = isTaken ? newId() : score.id
+        store.add(storedNow({ ...score, id }))
+        result = { keptAs: id }
+      }
+      transaction.oncomplete = () => resolve(result)
+      transaction.onerror = () => reject(transaction.error)
+      transaction.onabort = () => reject(transaction.error)
+    },
   )
-  const id = taken === undefined ? score.id : newId()
-  await saveScore({ ...score, id })
-  return id
+  // The score is stored whatever the browser answers.
+  if (kept.keptAs) void askToKeep().catch(() => undefined)
+  return kept
 }
 
 // Changes a stored record in one transaction, so nothing another tab saved

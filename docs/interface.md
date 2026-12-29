@@ -55,7 +55,8 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
 - A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, and Escape clears it.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
-- What came of sharing a link is a bar over the score, with the link's length, until something else is done. In the library it is said in the score's row.
+- What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
+- A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
 - Nothing asks “Really?”. What was taken away can be put back.
 - An edit that can change nothing says why.
 - What names what can be done instead names it first, and what was wrong after it.

@@ -116,8 +116,8 @@ async function saveOpened(file: File, project: File | undefined) {
 }
 
 export function Library(props: {
-  // Why the score in a link was not opened, when the library stands in for it.
-  linkProblem: string | undefined
+  // Why the last score was not opened, when the library stands in for it.
+  refusal: string | undefined
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [scores, setScores] = useState<Stored[]>()
@@ -130,7 +130,7 @@ export function Library(props: {
   // was: that is where it is said, as the page is under it.
   const [problem, setProblem] = useState<
     { why: string; popover?: string } | undefined
-  >(props.linkProblem ? { why: props.linkProblem } : undefined)
+  >(props.refusal ? { why: props.refusal } : undefined)
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
   const filePicker = useRef<HTMLInputElement>(null)

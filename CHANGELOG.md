@@ -158,3 +158,4 @@
 - A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - Importing MusicXML keeps a guitar chord's second note of one pitch on another string, as an open string beside a fretted one has.
 - Sharing a score as a link that holds the whole of it, with nothing uploaded: whoever opens it sees the score at once and can keep it in their library.
+- A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.

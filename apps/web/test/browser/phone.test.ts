@@ -363,7 +363,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
     await press(page, 'More for Ode to Joy')
     await page.getByRole('menuitem', { name: 'Share a link' }).tap()
   }
-  await page.getByText(/^Link shared: \d+ characters\./).waitFor()
+  await page.getByText('Link shared: 719 characters.').waitFor()
   const { during, title, url } = JSON.parse(
     (await page.locator('body').getAttribute('data-shared')) ?? '',
   )
@@ -379,7 +379,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(url)
   await phone
-    .getByText('“Ode to Joy” by Ludwig van Beethoven is from a link')
+    .getByText('This score is from a link and is not saved here.')
     .waitFor()
   assert.equal(
     await phone.evaluate(() => document.documentElement.scrollWidth),

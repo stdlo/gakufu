@@ -339,6 +339,7 @@
 .report p {
   margin: 0;
   align-self: center;
+  overflow-wrap: anywhere;
 }
 
 .report div > p {
@@ -358,6 +359,11 @@
 
 .report.offers p {
   flex: 1 1 240px;
+}
+
+.report input {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .report .choices {
