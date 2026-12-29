@@ -198,7 +198,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
 - The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
 - A library of many scores opens sooner, and a score's menu opens without a pause: the library lists its scores from a small record kept for each, where it read every score whole.
-- The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened.
+- The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened. A score opened before they are there shows its title and that it is opening, with the way back to the library.
 - The app starts and draws with no other site reachable: its music fonts come with it, where it fetched them from another site at every start and stayed blank when that site could not be reached.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
 - Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.

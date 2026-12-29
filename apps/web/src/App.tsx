@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { loadScore, type Named } from './db.ts'
 import { Library } from './Library.tsx'
 import { loadEditing } from './lazy.ts'
+import { Opening } from './Opening.tsx'
 import { openLink } from './sharing.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
@@ -16,18 +17,22 @@ function scoreAddress(): string | undefined {
   return hash.startsWith(IN_LIBRARY) || isScoreLink(hash) ? hash : undefined
 }
 
-// The score that is open, the screen that shows it, and for one from a link
-// what the library has that is like it.
-type Opened = {
+// A score that is open, and for one from a link what the library has that
+// is like it.
+type Open = {
   address: string
   id: string
-  Screen: Editing['EditorScreen']
   linked?: { alreadyThere: Named | undefined }
 }
 
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
-  const [opened, setOpened] = useState<Opened>()
+  // The score that is open, and the screen that shows it.
+  const [opened, setOpened] = useState<
+    Open & { Screen: Editing['EditorScreen'] }
+  >()
+  // The title of the score that is being opened, once it is read.
+  const [opening, setOpening] = useState<{ address: string; title: string }>()
   // Why the last score was not opened, which the library says.
   const [refusal, setRefusal] = useState<string>()
   // What the last import dropped or changed, shown once on its score.
@@ -49,63 +54,83 @@ export function App() {
     // fetched.
     const fetched = loadEditing().catch(() => undefined)
 
-    // Back to the library, which says that the editor could not be fetched.
-    function refuseWithoutEditor(title: string) {
-      setRefusal(
-        `“${title}” was not opened: the editor could not be fetched. Check ` +
-          'the network, or reload the page, then open it again.',
-      )
+    // Back to the library, which says why the score was not opened.
+    function refuse(why: string) {
+      if (closing.signal.aborted) return
+      setRefusal(why)
       location.hash = '#/'
+    }
+
+    // Shows a score that was read, once the editor is fetched and `start`
+    // has made the score the open one. Until then its title stands for it.
+    async function show(
+      title: string,
+      start: (editing: Editing) => Promise<void>,
+      open: Open,
+    ) {
+      if (closing.signal.aborted) return
+      setOpening({ address: open.address, title })
+      const editing = await fetched
+      if (!editing) {
+        refuse(
+          `“${title}” was not opened: the editor could not be fetched. ` +
+            'Check the network, or reload the page, then open it again.',
+        )
+        return
+      }
+      try {
+        await start(editing)
+      } catch {
+        refuse(
+          `“${title}” was not opened: the page could not make it ready. ` +
+            'Reload the page, then open it again.',
+        )
+        return
+      }
+      if (closing.signal.aborted) return
+      setRefusal(undefined)
+      setOpened({ ...open, Screen: editing.EditorScreen })
     }
 
     async function openFromLibrary(from: string) {
       const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
-      const [stored, editing] = await Promise.all([loadScore(id), fetched])
-      if (closing.signal.aborted) return
+      const stored = await loadScore(id).catch(() => 'unread' as const)
+      if (stored === 'unread') {
+        refuse(
+          'The score was not opened: the browser could not read it from ' +
+            'its storage. Reload the page, then open it again.',
+        )
+        return
+      }
       if (!stored) {
-        location.hash = '#/'
+        if (!closing.signal.aborted) location.hash = '#/'
         return
       }
-      if (!editing) {
-        refuseWithoutEditor(stored.title)
-        return
-      }
-      await editing.edit(stored, closing.signal)
-      if (closing.signal.aborted) return
-      show({ address: from, id, Screen: editing.EditorScreen })
+      await show(
+        stored.title,
+        (editing) => editing.edit(stored, closing.signal),
+        { address: from, id },
+      )
     }
 
     // A score from a link has no pages, and nothing of it is saved.
     async function openFromLink(link: string) {
-      try {
-        const [{ score, alreadyThere }, editing] = await Promise.all([
-          openLink(link),
-          fetched,
-        ])
-        if (closing.signal.aborted) return
-        if (!editing) {
-          refuseWithoutEditor(score.title)
-          return
-        }
-        await editing.view(score, closing.signal)
-        if (closing.signal.aborted) return
-        show({
-          address: link,
-          id: score.id,
-          Screen: editing.EditorScreen,
-          linked: { alreadyThere },
-        })
-      } catch (error) {
+      const linked = await openLink(link).catch((error: unknown) => {
         if (!(error instanceof LinkError)) throw error
+        return error
+      })
+      if (linked instanceof LinkError) {
         if (closing.signal.aborted) return
-        setRefusal(error.message)
+        setRefusal(linked.message)
         location.replace('#/')
+        return
       }
-    }
-
-    function show(next: Opened) {
-      setRefusal(undefined)
-      setOpened(next)
+      const { score, alreadyThere } = linked
+      await show(
+        score.title,
+        (editing) => editing.view(score, closing.signal),
+        { address: link, id: score.id, linked: { alreadyThere } },
+      )
     }
 
     if (isScoreLink(address)) void openFromLink(address)
@@ -113,6 +138,7 @@ export function App() {
     return () => {
       closing.abort()
       setOpened(undefined)
+      setOpening(undefined)
     }
   }, [address])
 
@@ -127,7 +153,13 @@ export function App() {
       />
     )
   }
-  if (opened?.address !== address) return null
+  if (opened?.address !== address) {
+    return (
+      <Opening
+        title={opening?.address === address ? opening.title : undefined}
+      />
+    )
+  }
   return (
     <opened.Screen
       linked={opened.linked}

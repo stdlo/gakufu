@@ -4059,6 +4059,65 @@ test('a score whose editor cannot be fetched is not opened, and the library says
   assert.equal(await page.getByRole('alert').count(), 0)
 })
 
+test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
+  const context = await browser.newContext()
+  // The editor's file is held back until the test lets it go.
+  let fetchEditor = () => {}
+  const held = new Promise<void>((resolve) => {
+    fetchEditor = resolve
+  })
+  await context.route('**/src/editing.ts*', async (route) => {
+    await held
+    await route.continue()
+  })
+  const page = await context.newPage()
+  await page.goto(server.resolvedUrls?.local[0] ?? '')
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  assert.equal(
+    await page.getByRole('status').textContent(),
+    'Opening the score.',
+  )
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  fetchEditor()
+  await page.locator('.systems svg').first().waitFor()
+})
+
+// A browser whose storage fails when one of its stores is read.
+function storageWithout(store: string): void {
+  const transaction = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (names, ...rest) {
+    if (names === store) throw new DOMException('No store', 'UnknownError')
+    return transaction.call(this, names, ...rest)
+  }
+}
+
+for (const [store, refusal] of [
+  [
+    'scores',
+    'The score was not opened: the browser could not read it from its ' +
+      'storage. Reload the page, then open it again.',
+  ],
+  [
+    'sources',
+    '“Ode to Joy” was not opened: the page could not make it ready. ' +
+      'Reload the page, then open it again.',
+  ],
+] as const) {
+  test(`a score that fails to open when “${store}” cannot be read is not opened, and the library says why`, async () => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.addInitScript(storageWithout, store)
+    await page.goto(server.resolvedUrls?.local[0] ?? '')
+    await page.getByRole('link', { name: /Ode to Joy/ }).click()
+    assert.equal(await page.getByRole('alert').textContent(), refusal)
+    await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  })
+}
+
 test('a file opened when its reader cannot be fetched is refused in words', async () => {
   const page = await openWithout('readers.ts')
   await page.locator('input[type=file]').setInputFiles({

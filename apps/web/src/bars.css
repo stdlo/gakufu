@@ -319,6 +319,12 @@
   white-space: normal;
 }
 
+/* While a score is opened there is no mode yet, and the status line's
+   words have the room the mode's word has. */
+.opening .status {
+  padding: var(--space-4) var(--space-12);
+}
+
 /* The typed line, over the status line: what is typed, and what Enter
    will do with it. */
 .typed-line {
