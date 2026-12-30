@@ -46,7 +46,7 @@ export function assembleStaves(
   startClefs: Clef[],
   reporter: Reporter,
 ): { staves: Staff[]; pedals: RawPedal[] } {
-  putSlashesOnBeats(part)
+  putSlashesOnBeats(part, reporter)
   const staffVoices = startClefs.map((_, staff) =>
     keptVoices(part, staff, reporter),
   )

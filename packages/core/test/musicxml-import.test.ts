@@ -3235,6 +3235,36 @@ describe('importing slashes', () => {
     assert.deepEqual(report.items, [])
   })
 
+  test('the syllables that no slash on a beat has are reported: those between the beats, and those of a voice under it', () => {
+    const sung = (note: string, text: string) =>
+      note.replace('</note>', `<lyric><text>${text}</text></lyric></note>`)
+    const dottedQuarter = quarter('C')
+      .replace('<duration>4', '<duration>6')
+      .replace('</type>', '</type><dot/>')
+    const imported = importMusicXml(
+      document(
+        'Piano',
+        PLAIN_ATTRIBUTES + FOUR_NOTES,
+        onBeats +
+          sung(dottedQuarter, 'one') +
+          sung(eighth('D'), 'two') +
+          sung(quarter('E'), 'three') +
+          quarter('F') +
+          '<backup><duration>16</duration></backup>' +
+          sung(quarter('C', '', '2'), 'four'),
+      ),
+      'id',
+    )
+    const { events } = voiceAt(imported.score, { ...FIRST, measure: 1 })
+    assert.deepEqual(
+      events.map(({ lyrics }) => lyrics?.[0]?.text),
+      ['one', undefined, 'three', undefined],
+    )
+    assert.deepEqual(reported(imported), [
+      'dropped 2 from measure 1: Syllables under slashes on the beat',
+    ])
+  })
+
   test('a stretch with stems has its notes’ rhythm and rests, and a voice it leaves out keeps its notes', () => {
     const { score } = importMusicXml(
       document(

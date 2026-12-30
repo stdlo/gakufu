@@ -7,6 +7,7 @@ import { beatOf, durationTicks } from '../ticks.ts'
 import type { MeasureReader, PartReader, RawEvent, RawPart } from './rawPart.ts'
 import { voiceOf } from './readGrace.ts'
 import { hasChild } from './readValues.ts'
+import type { Reporter } from './report.ts'
 import { childrenNamed, childText, toNumber, type XmlElement } from './xml.ts'
 
 // The slash notation a staff is in, and the voices that keep their notes.
@@ -54,6 +55,18 @@ export function slashOf(
   return isStemless ? 'beat' : 'rhythm'
 }
 
+// Reports the syllables of notes that slashes on beats stand for and that are
+// on none of the slashes.
+export function reportSyllables(
+  reporter: Reporter,
+  measure: number,
+  count: number,
+): void {
+  if (count > 0) {
+    reporter.dropped('Syllables under slashes on the beat', measure, count)
+  }
+}
+
 // Whether a slash on a beat is in a staff's measure already where another
 // voice has one: a line of them stands for every voice under it.
 export function isSlashedThere(
@@ -72,19 +85,30 @@ export function isSlashedThere(
 
 // Puts a slash on each beat of the notes and rests that are written under
 // them, whatever their lengths. Those that start on a beat are its slash, so
-// what a slur or a syllable names is still there.
-export function putSlashesOnBeats(part: RawPart): void {
+// what a slur or a syllable names is still there. The syllables of the others
+// are reported.
+export function putSlashesOnBeats(part: RawPart, reporter: Reporter): void {
   let time: TimeSignature = { beats: 4, beatType: 4 }
-  for (const measure of part.measures) {
+  part.measures.forEach((measure, index) => {
     time = measure.meta.time ?? time
     const beat = beatOf(time)
     measure.staves = measure.staves.map((events) => {
       const voices = Map.groupBy(events, ({ voice }) => voice)
-      return [...voices.values()].flatMap((voice) =>
-        runsOfSlashes(voice).flatMap((run) => onBeats(run, beat)),
-      )
+      return [...voices.values()].flatMap((voice) => {
+        const kept = runsOfSlashes(voice).flatMap((run) => onBeats(run, beat))
+        const lost = countSyllables(voice) - countSyllables(kept)
+        reportSyllables(reporter, index, lost)
+        return kept
+      })
     })
-  }
+  })
+}
+
+function countSyllables(events: RawEvent[]): number {
+  return events.reduce(
+    (total, { event }) => total + (event.lyrics?.length ?? 0),
+    0,
+  )
 }
 
 // The events of a voice, with the slashes on beats that follow one another

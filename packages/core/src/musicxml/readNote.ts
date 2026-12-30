@@ -33,7 +33,7 @@ import {
 import { isInParentheses, readHead } from './readHead.ts'
 import { readLegato, readSlideOfItsOwn } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
-import { isSlashedThere, slashOf } from './readSlash.ts'
+import { isSlashedThere, reportSyllables, slashOf } from './readSlash.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
   moveTo,
@@ -290,7 +290,13 @@ function placeNote(
     return { raw: previous, note: undefined }
   }
   const slash = slashOf(reader, staff, element)
-  if (slash === 'beat' && isSlashedThere(events, voice, start)) return undefined
+  if (slash === 'beat' && isSlashedThere(events, voice, start)) {
+    const sung = childrenNamed(element, 'lyric').filter((lyric) =>
+      childText(lyric, 'text'),
+    )
+    reportSyllables(reporter, reader.index, sung.length)
+    return undefined
+  }
   const note =
     slash || hasChild(element, 'rest')
       ? undefined
