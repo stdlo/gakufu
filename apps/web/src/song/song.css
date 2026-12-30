@@ -301,9 +301,14 @@
   display: inline-block;
 }
 
-.song .chunk > :first-child {
+.song .chunk > .over {
   display: block;
-  padding-inline-end: var(--space-8);
+}
+
+/* Two chords close together stay two. */
+.song .chunk > :first-child,
+.song .chords-alone > .chord {
+  margin-inline-end: var(--space-8);
 }
 
 .song .under {

@@ -218,6 +218,34 @@ test('on a phone each chord stands over its syllable however its line breaks, an
   assert.deepEqual(errors, [])
 })
 
+for (const [where, viewport] of [
+  ['a phone', PHONE],
+  ['a computer', COMPUTER],
+] as const) {
+  test(`on ${where} two chords close together stand apart, over words and alone`, async () => {
+    const { page, errors } = await openApp(viewport)
+    const text = '[Verse]\n  G D\nhello there\n\n[Chorus]\n[G][D]'
+    await paste(page, `Small Hours\n\n${text}`)
+    assert.deepEqual(await chords(page), ['G', 'D', 'G', 'D'])
+    const places = await sheet(page)
+      .locator('section .chord')
+      .evaluateAll((all) =>
+        all.map((chord) => {
+          const { left, right } = chord.getBoundingClientRect()
+          return { left, right }
+        }),
+      )
+    for (const [index, isOver] of [
+      [0, 'over words'],
+      [2, 'alone'],
+    ] as const) {
+      const gap = (places[index + 1]?.left ?? 0) - (places[index]?.right ?? 0)
+      assert.ok(gap >= 6, `${gap} px between two ${isOver}`)
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('the size of the words and whose shapes are shown are chosen on the sheet, and stay as chosen', async () => {
   const { page, errors } = await openApp()
   await paste(page)
