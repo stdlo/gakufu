@@ -15,8 +15,10 @@ export const LIGHT_COLOUR = 0.62
 const LIGHTENED = 1.1
 const LEAST_LIGHT = 0.9
 // The same for an area that is printed in a darker colour, on which there may
-// be white as well as black.
-const PRINTED = 0.76
+// be white as well as black, and for one that is gray. What is darker than the
+// second is black.
+const SHADED = 0.8
+const BLACK = 0.4
 
 // Makes each pixel as light as the lightest of those from it to `span` further
 // on in its row and in its column.
@@ -57,7 +59,7 @@ function groundOf(page: Gray, span: number): Uint8Array {
 // How light an area is made whose colour looks so light, both beside the
 // lightest of its red, green, and blue.
 function lightened(looks: number): number {
-  if (looks < LIGHT_COLOUR) return PRINTED
+  if (looks < LIGHT_COLOUR) return SHADED
   return Math.min(1, Math.max(LEAST_LIGHT, looks * LIGHTENED))
 }
 
@@ -91,4 +93,21 @@ export function inOne(red: Gray, green: Gray, blue: Gray, span: number): Gray {
     one.data[at] = Math.min(255, light)
   }
   return one
+}
+
+// Whether an area is gray that is so light, as a share of the paper.
+export function isShade(light: number): boolean {
+  return light > BLACK && light < SHADED
+}
+
+// Lightens each gray area of a page that is at least `span` wide and high, with
+// all that is on it: a marker is gray on a scan of grays.
+export function lightenShades(page: Gray, paper: number, span: number): void {
+  const ground = groundOf(page, span)
+  for (let at = 0; at < ground.length; at += 1) {
+    const light = ground[at] ?? 0
+    if (!isShade(light / paper)) continue
+    const lighter = ((page.data[at] ?? 0) * SHADED * paper) / light
+    page.data[at] = Math.min(255, lighter)
+  }
 }

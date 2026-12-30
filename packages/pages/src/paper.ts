@@ -2,7 +2,7 @@
 // and its own colour are divided out, so that all of it is as light, and
 // only what is on the paper is darker.
 
-import { inOne, LIGHT_COLOUR } from './marker.ts'
+import { inOne, isShade, lightenShades, LIGHT_COLOUR } from './marker.ts'
 import { newGray, type Colours, type Gray } from './picture.ts'
 
 // How light even paper is made. It is under the most a pixel holds, so that
@@ -24,6 +24,8 @@ const LEAST_PAPER = 0.35
 // How wide and high a coloured area is at least to be a marker's, as a share of
 // a square: a pen's or a pencil's line is thinner.
 const MARKER = 0.6
+// The same for a gray one: a notehead is black, and smaller.
+const SHADE = 1.5
 // The light on the paper is taken as the same over so many rows.
 const SAME_ROWS = 4
 
@@ -255,11 +257,16 @@ export function evened(page: Colours): {
     }
     return even
   })
+  const between = shareBetween(evens, width * height)
   const [red = newGray(width, height), green, blue] = evens
   const span = Math.round(size * MARKER)
   const even = green && blue ? inOne(red, green, blue, span) : red
   // Green is most of how light a colour looks.
   const most = green ? 1 : 0
+  const isShaded = plain[most]?.some((light, at) =>
+    isShade(light / Math.max(1, paper[most]?.[at] ?? 1)),
+  )
+  if (isShaded) lightenShades(even, PAPER, Math.round(size * SHADE))
   const seen = smoothed(filled[most] ?? new Float32Array(), squares)
   const least = (lightest[most] ?? 0) * LEAST_PAPER
   const black = blackEdge(plain[most] ?? new Float32Array(), squares, least)
@@ -269,7 +276,7 @@ export function evened(page: Colours): {
   return {
     even,
     music: onPaper(even, off, squares),
-    between: shareBetween(evens, width * height),
+    between,
     isPaper,
   }
 }

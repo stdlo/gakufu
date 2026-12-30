@@ -204,6 +204,16 @@ function storedFrom(page: Colours) {
   return stored(cleaned)
 }
 
+// The page as a scanner that has no colour gives it.
+function inGrays({ width, height, data }: Colours): Colours {
+  const grays = data.slice()
+  for (let at = 0; at < data.length; at += 4) {
+    const [red = 0, green = 0, blue = 0] = data.subarray(at, at + 3)
+    grays.fill(red * 0.299 + green * 0.587 + blue * 0.114, at, at + 3)
+  }
+  return { width, height, data: grays }
+}
+
 function middle(numbers: number[]): number {
   return numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0
 }
@@ -238,7 +248,7 @@ test('lines of a red pen, a blue pencil, and a yellow one are darker than the pa
   assert.ok(yellow < 200, `${yellow}`)
 })
 
-test('notes under a marker of any colour are read through it, in a scan and in a photo', async () => {
+test('notes under a marker of any colour are read through it, in a scan, in one of grays, and in a photo', async () => {
   const markers = {
     yellow: [255, 240, 90],
     pink: [255, 150, 200],
@@ -254,7 +264,11 @@ test('notes under a marker of any colour are read through it, in a scan and in a
     const top = SPACE * (16 + staff * 18) - 6
     return { left: 200, top, right: 600, bottom: top + 44 }
   })
-  for (const how of [SCAN, PHOTO]) {
+  for (const { how, isGray, least } of [
+    { how: SCAN, isGray: false, least: 150 },
+    { how: PHOTO, isGray: false, least: 150 },
+    { how: SCAN, isGray: true, least: 80 },
+  ]) {
     // Held straight and flat, so that each place stays where it is.
     const page = seen(made, { ...how, slant: 0, curl: 0 })
     for (const [staff, colour] of Object.values(markers).entries()) {
@@ -262,7 +276,7 @@ test('notes under a marker of any colour are read through it, in a scan and in a
       assert.ok(box)
       laid(page, colour, box)
     }
-    const { picture } = await storedFrom(page)
+    const { picture } = await storedFrom(isGray ? inGrays(page) : page)
     const lightWhere = (staff: number, isWanted: (dark: number) => boolean) => {
       const { left = 0, top = 0, right = 0, bottom = 0 } = boxes[staff] ?? {}
       const light: number[] = []
@@ -277,7 +291,7 @@ test('notes under a marker of any colour are read through it, in a scan and in a
     for (const [staff, name] of Object.keys(markers).entries()) {
       const marked = lightWhere(staff, (dark) => dark === 0)
       const notes = lightWhere(staff, (dark) => dark > 0.9)
-      assert.ok(marked > 150, `${name} is ${marked}`)
+      assert.ok(marked > least, `${name} is ${marked}`)
       assert.ok(marked < 255, `${name} is not seen`)
       assert.ok(notes < 20, `the notes under ${name} are ${notes}`)
     }
@@ -325,7 +339,7 @@ test('a black banner stays black, and one in a dark colour gray, with what is wh
   }))
   const [black, ...coloured] = found
   assert.ok(black && black.ground < 20, `black is ${black?.ground}`)
-  for (const { ground } of coloured) assert.ok(ground < 180, `${ground}`)
+  for (const { ground } of coloured) assert.ok(ground < 210, `${ground}`)
   assert.deepEqual(
     found.map(({ line }) => line),
     [255, 255, 255],
