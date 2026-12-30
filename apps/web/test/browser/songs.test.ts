@@ -566,6 +566,19 @@ async function readList(page: Page, titles: string[]): Promise<void> {
   await press(button(page, 'Read'))
 }
 
+test('a line typed at a song brings its bars back, and is where the letters go', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('r')
+  await button(page, 'Undo').waitFor({ state: 'hidden' })
+  await page.keyboard.press(':')
+  await page.keyboard.type('capo 3')
+  await page.getByText('Capo 3, in the same key').waitFor()
+  await page.keyboard.press('Enter')
+  assert.match((await facts(page)) ?? '', /^Capo 3/)
+  assert.deepEqual(errors, [])
+})
+
 test('in a list a song opens with the bars away, turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page, LONG)
