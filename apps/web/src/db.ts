@@ -16,7 +16,7 @@ import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
   deletedNow,
-  isInStep,
+  isToBeTold,
   listingOf,
   putBack,
   storedNew,
@@ -574,13 +574,11 @@ export async function clearDeleted(): Promise<void> {
     notes.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
       const notedOf = new Map(notes.result.map((one) => [one.id, one]))
-      const isToBeTold = (stored: Listed) => {
-        const noted = notedOf.get(stored.id)
-        return noted?.rev !== undefined && !isInStep({ stored, noted })
-      }
       const cleared = read.result
         .filter(({ deleted }) => deleted !== undefined && deleted <= latest)
-        .filter((listed) => !isToBeTold(listed))
+        .filter(
+          (stored) => !isToBeTold({ stored, noted: notedOf.get(stored.id) }),
+        )
         .map(({ id }) => id)
       if (cleared.length === 0) return
       for (const id of cleared) {

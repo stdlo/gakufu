@@ -96,6 +96,16 @@ export function isInStep({
   return noted?.rev !== undefined && noted.holds === markOf(stored)
 }
 
+// Whether a place may still have a deleted score as it was before: it has
+// not been told, or a write to it was sent and nothing came back.
+export function isToBeTold(entry: {
+  stored: Marked | undefined
+  noted: Noted | undefined
+}): boolean {
+  const { rev, sending } = entry.noted ?? {}
+  return sending !== undefined || (rev !== undefined && !isInStep(entry))
+}
+
 // A mark no other write has. It is random, since a write that reads
 // nothing has nothing to count on from.
 function newMark(): string {

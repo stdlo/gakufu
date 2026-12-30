@@ -50,10 +50,10 @@ export function localOf(
     updated: listed.updated,
     rev: noted?.rev,
     // A score no place has kept is to be sent, unless it is deleted or a
-    // sample.
+    // sample. Of one that was sent with no answer, the place may have it.
     isChanged:
       noted?.rev === undefined
-        ? !isDeleted && !isGiven
+        ? noted?.sending !== undefined || (!isDeleted && !isGiven)
         : !isInStep({ stored: listed, noted }),
     written: markOf(listed),
     sending: noted?.sending,

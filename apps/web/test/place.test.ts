@@ -56,6 +56,7 @@ import {
 } from '../src/place/records.ts'
 import {
   deletedNow,
+  isToBeTold,
   isInStep,
   listingOf,
   putBack,
@@ -124,6 +125,7 @@ function device(
   }
   return {
     open,
+    isToBeTold: (id: string) => isToBeTold(entry(id)),
     scoreOf: (id: string) => stored.get(id)?.score,
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
     delete: (id: string) => change(id, deletedNow),
@@ -374,6 +376,33 @@ test('a score edited while another is being sent is sent once, as it was edited'
   assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée in G @1'])
   assert.equal(await held(identity, 'b'), 'Bourrée in G @1')
 })
+test('a new score whose first write got no answer, deleted before the next sync, is still to be told of until it is deleted at the place too', async () => {
+  const identity = await identityOf(newSecret())
+  for (const isReached of [true, false]) {
+    let isLosing = true
+    const id = isReached ? 'reached' : 'never reached'
+    const phone = device(
+      identity,
+      otherwise(identity, ({ write }) => ({
+        async write(...sent) {
+          if (isReached || !isLosing) await write(...sent)
+          if (isLosing) throw new PlaceError('The place was not reached')
+        },
+      })),
+    )
+    phone.save(score(id, 'Aria'))
+    await assert.rejects(phone.sync(), PlaceError)
+    phone.delete(id)
+    assert.equal(phone.isToBeTold(id), true)
+
+    isLosing = false
+    await phone.sync()
+    assert.equal(phone.isToBeTold(id), false)
+    assert.deepEqual(phone.scores(), [])
+    assert.equal(await held(identity, id), isReached ? 'deleted @2' : 'nothing')
+  }
+})
+
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {
   const identity = await identityOf(newSecret())
