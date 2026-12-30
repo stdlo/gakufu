@@ -256,9 +256,13 @@
     grid-row: 4;
   }
 
+  /* The date is wider than the build's name, so on a small disc it stands
+     over it, where the disc is wider too. */
   [data-look='label'] .sticker u {
     grid-row: 5;
     align-self: start;
+    display: flex;
+    flex-direction: column-reverse;
   }
 
   /* Where all of its print shows, the print is as large as the disc has
@@ -266,6 +270,10 @@
   @media (min-width: 1180px) {
     [data-look='label'] .library > .sticker button {
       font-size: max(0.6rem, var(--sticker) * var(--label-print));
+    }
+
+    [data-look='label'] .library > .sticker u {
+      display: block;
     }
 
     [data-look='label'] .library > .sticker svg {

@@ -20,8 +20,20 @@ export function dayAndTimeOf(at: number): string {
   return new Date(at * 1000).toLocaleString(undefined, { ...DAY, ...time })
 }
 
+// The same in numbers alone, always with the year, for where there is no room
+// for words.
+function shortDayOf(at: number): string {
+  return new Date(at * 1000).toLocaleDateString(undefined, {
+    year: '2-digit',
+    month: 'numeric',
+    day: 'numeric',
+  })
+}
+
 // A build made outside git has no date.
-export const BUILD_DAY =
-  __BUILD_DATE__ === null ? undefined : dayOf(__BUILD_DATE__)
+const BUILD_DAY = __BUILD_DATE__ === null ? undefined : dayOf(__BUILD_DATE__)
+
+export const BUILD_SHORT_DAY =
+  __BUILD_DATE__ === null ? undefined : shortDayOf(__BUILD_DATE__)
 
 export const BUILD_NAME = [__BUILD__, BUILD_DAY].filter(Boolean).join(', ')

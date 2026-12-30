@@ -1,4 +1,4 @@
-import { BUILD_DAY, BUILD_NAME } from './buildName.ts'
+import { BUILD_NAME, BUILD_SHORT_DAY } from './buildName.ts'
 import { useIsUnseen } from './news.ts'
 import { NewsMark } from './NewsMark.tsx'
 import { Opener } from './Popover.tsx'
@@ -23,7 +23,7 @@ export function RoundLabel() {
         <u>
           <span>Pressing </span>
           <b>{__BUILD__}</b>
-          {BUILD_DAY && <time>{BUILD_DAY}</time>}
+          {BUILD_SHORT_DAY && <time>{BUILD_SHORT_DAY}</time>}
         </u>
         <NewsMark />
       </Opener>

@@ -750,6 +750,49 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
   }
 })
 
+test('the build’s date is whole on the small round label where it is longest, in every look', async () => {
+  // Of the languages a browser has, Bulgarian writes the widest.
+  const longest = '30.12.26 г.'
+  const looks = [
+    ...LOOKS.map((look) => ({ look })),
+    { look: 'riso', riso: 'simple' },
+  ]
+  for (const settings of looks) {
+    const { page, errors } = await openWith(settings, {
+      locale: 'bg-BG',
+      viewport: { width: 390, height: 844 },
+    })
+    await page.locator(`:root[data-look=${settings.look}]`).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await page.getByRole('button', { name: 'Options' }).click()
+    const date = page.locator('#options .sticker time')
+    assert.match(await date.innerText(), /^\d{1,2}\.\d{1,2}\.\d\d г\.$/i)
+    const { width, reach } = await date.evaluate((time, text) => {
+      time.textContent = text
+      const label = time.closest('.sticker')
+      if (!label) throw new Error('There is no label')
+      const disc = label.getBoundingClientRect()
+      const print = document.createRange()
+      print.selectNodeContents(time)
+      const { left, right, top, bottom } = print.getBoundingClientRect()
+      const across = Math.max(
+        disc.x + disc.width / 2 - left,
+        right - disc.x - disc.width / 2,
+      )
+      const down = Math.max(
+        disc.y + disc.height / 2 - top,
+        bottom - disc.y - disc.height / 2,
+      )
+      return { width: disc.width, reach: Math.hypot(across, down) }
+    }, longest)
+    const worn = Object.values(settings).join(' ')
+    assert.equal(width, 92, worn)
+    assert.ok(reach <= 46, `${worn} reaches ${reach}`)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
 test('the round label keeps its ground under the pointer, in every look that has one', async () => {
   for (const look of ['label', 'treatise', 'riso']) {
     const { page, errors } = await openWith({ look })
