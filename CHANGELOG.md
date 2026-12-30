@@ -227,7 +227,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Fingerings, the panel, and the instruments
 
 - The fingering panel shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list on the panel and kept for that score.
-- The fingering panel stands on the left, at the bottom, or on the right, over the music or beside it, chosen on the panel and kept for an upright screen and a wide one apart. It opens over the page’s margin or the foot of the music and takes no width from the score until told to.
+- The fingering panel stands on the left, at the bottom, or on the right, over the music or beside it, chosen on the panel and kept for an upright screen and a wide one apart. It opens over the page’s margin or the foot of the music and takes no width from the score until told to. Beside the music it stands under the original pages where those are open, and the score keeps its width.
 - At the bottom of the screen the fingering panel has a longer neck and more keys, as wide as the screen.
 - “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.
 - Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering panel, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.

@@ -402,30 +402,41 @@
   background: var(--chrome);
 }
 
-/* Between the original pages and the list of issues the score would be a
-   strip, up to the width that leaves it 600 pixels there. The list stands under
-   the pages instead, and the score is as wide as with the pages alone. */
+/* Between the original pages and what stands beside the score, the score would
+   be a strip, up to the width that leaves it 600 pixels there. The list or the
+   fingering panel stands under the pages instead, and the score is as wide as
+   with the pages alone. A fingering panel at the foot of the score or over it
+   leaves it that width already. */
 @media screen and (min-width: 801px) and (max-width: 1659px) and (min-height: 501px) {
-  .work:has(> .source):has(> .issues) {
+  .work:has(> .source):has(
+      > .side:not([data-side='bottom'], [data-lies='over'])
+    ) {
     display: grid;
     grid-template:
       'source sheet' minmax(0, 1fr)
       'side sheet' minmax(0, 1fr) / 42% minmax(0, 1fr);
-  }
 
-  .work:has(> .issues) > .source {
-    grid-area: source;
-  }
+    > .source {
+      grid-area: source;
+    }
 
-  .work:has(> .issues) > .sheet {
-    grid-area: sheet;
-  }
+    > .sheet {
+      grid-area: sheet;
+    }
 
-  .work > .source ~ .issues {
-    grid-area: side;
-    border-top: var(--line) solid var(--edge);
-    border-right: var(--line) solid var(--edge);
-    border-left: none;
+    > .side {
+      grid-area: side;
+      border-top: var(--line) solid var(--edge);
+      border-right: var(--line) solid var(--edge);
+      border-left: none;
+    }
+
+    /* It ends over the bar that a click on the music opens. */
+    &:has(~ .foot > .bar.under) > .side::after {
+      content: '';
+      flex: none;
+      height: calc(var(--control) + 2 * var(--space-4));
+    }
   }
 }
 

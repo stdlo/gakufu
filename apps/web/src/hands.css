@@ -146,6 +146,15 @@
   }
 }
 
+/* From this width on the pages, the panel, and the score stand side by side. */
+@media screen and (min-width: 1660px) {
+  .work:has(> .source):has(> .hands[data-side='left'][data-lies='beside'])
+    ~ .foot
+    > .bar.under {
+    left: calc(42% + var(--side));
+  }
+}
+
 /* The line over the hands has how the panel stands, and the one under them what
    it is asked for besides. At the foot of the screen they are one line. */
 .hands > :is(.dock, .more) {

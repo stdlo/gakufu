@@ -649,6 +649,36 @@ test('beside a page with a wide enough margin the fingering panel is on the marg
   assert.deepEqual(errors, [])
 })
 
+for (const [width, side] of [
+  [1180, 'On the right'],
+  [1700, 'On the left'],
+] as const) {
+  test(`the bar that a click on the music opens covers nothing to press in a fingering panel beside a score with its original pages, ${width} wide`, async () => {
+    const { page, errors } = await openApp()
+    await page.setViewportSize({ width, height: 820 })
+    await page
+      .locator('input[type=file]')
+      .setInputFiles([minuetPages, minuetScore])
+    await assertPageShown(page)
+    await page.keyboard.press('p')
+    const panel = page.getByRole('complementary', { name: 'Fingering' })
+    for (const name of [side, 'Beside the music']) {
+      await panel.getByRole('button', { name }).click()
+    }
+    await page.keyboard.press('e')
+    await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
+    const [bar, last] = await Promise.all(
+      [
+        page.locator('.bar.under'),
+        panel.getByRole('button', { name: 'Look up a chord' }),
+      ].map((part) => part.boundingBox()),
+    )
+    assert.ok(bar && last)
+    assert.ok(last.y + last.height <= bar.y || last.x + last.width <= bar.x)
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('the note worked on is brought out from under a panel that opens over it', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1180, height: 600 })
