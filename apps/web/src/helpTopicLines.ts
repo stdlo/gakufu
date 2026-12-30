@@ -95,7 +95,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   pdf: [
     'A PDF, or photos of its pages, is read here in the browser. Nothing is sent anywhere.',
     'The first time, about 200 MB is fetched, then kept for use with no network.',
-    'A page takes about a minute and about 2 GB of memory.',
+    'A page takes about a minute and about 1 GB of memory. A phone with other tabs open may stop it.',
     'Lyrics and chord names come from a PDF that holds them as words, not from a scan or a photo.',
     'The script reads a scan’s words too. It runs Audiveris on your own computer, and sends the PDF nowhere.',
     'The first time, the script downloads Audiveris: 100 to 165 MB.',
@@ -174,6 +174,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'On a phone “Original” turns from the score to the page. A press on a measure of the page goes back to the score.',
     'Or change the notes yourself: it leaves the list once it is right.',
     'Each has a tag over its measure. “short” and “long”: the notes don’t add up to the time signature.',
+    '“Six to a beat” and “Three to a beat” play groups printed with no figure, in every measure that comes right by it.',
+    '“time”: most measures agree on another time signature than the one that was read. One press corrects it.',
     '“unsure”: an import or a take may have misread the notes, and the measure is tinted.',
     '“guess”: an import added the measure to make the line come out even. It holds the chord before it.',
     '“low”, “high”, and “range”: notes the instrument can’t play.',

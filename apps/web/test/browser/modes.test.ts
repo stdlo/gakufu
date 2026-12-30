@@ -101,6 +101,15 @@ function shapesOver(page: Page) {
     })
 }
 
+// Waits for the music to be in one measure's shape with another marked as the
+// next. Both are looked for at once, since the music goes on meanwhile.
+function playsThrough(page: Page, nth: number, next: string): Promise<void> {
+  return page
+    .locator(`.shapes:has(li:nth-child(${nth})[aria-current]) li.next`)
+    .getByRole('button', { name: next })
+    .waitFor()
+}
+
 // How many marks of each kind are on the neck.
 async function marksOnNeck(page: Page) {
   const count = (kind: string) =>
@@ -176,8 +185,7 @@ test('while the score plays the shapes go on with the music', async () => {
   await openSample(page, 'Study in A minor')
   await page.keyboard.press('Space')
   await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
-  await page.locator('.shapes li:nth-child(3)[aria-current]').waitFor()
-  assert.equal((await shapesOver(page)).next, EM)
+  await playsThrough(page, 3, EM)
   // Stopped, the panel is at the selected note again.
   await page.keyboard.press('Escape')
   await page.locator('.shapes li:nth-child(1)[aria-current]').waitFor()
@@ -196,7 +204,7 @@ test('while a passage repeats the shapes go round with it', async () => {
   await shape(1)
   await shape(2)
   await page.getByText('Repeating.').waitFor()
-  assert.equal((await shapesOver(page)).next, G)
+  await playsThrough(page, 2, G)
   assert.deepEqual(errors, [])
 })
 

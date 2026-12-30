@@ -317,19 +317,20 @@ export function pickupAfter(score: Score, measure: number): number {
 // signature, or a first voice that is too short. A pickup may be short, and
 // so may the measure that makes a whole one with it. A voice after the first
 // may end before the barline, as print lets a second voice end with its last
-// note.
+// note. It can be asked of another time signature than the measure has.
 export function measureFullness(
   score: Score,
   ref: MeasureRef,
+  time: TimeSignature = measureMetaAt(score, ref.measure).time,
 ): Exclude<Fullness, 'full'> | undefined {
   const meta = measureMetaAt(score, ref.measure)
-  const whole = measureTicks(meta.time)
+  const whole = measureTicks(time)
   const { voices } = staffMeasureAt(score, ref)
-  if (voices.some((voice) => voiceFullness(voice, meta.time) === 'over')) {
+  if (voices.some((voice) => voiceFullness(voice, time) === 'over')) {
     return 'over'
   }
   const [first] = voices
-  if (!first || voiceFullness(first, meta.time) !== 'under') return undefined
+  if (!first || voiceFullness(first, time) !== 'under') return undefined
   const isShortened =
     meta.pickup || voiceTicks(first) + pickupAfter(score, ref.measure) === whole
   return isShortened ? undefined : 'under'

@@ -23,6 +23,7 @@ import { endClef, setClefChanges } from '../clefs.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
 import { MAX_VOICES, tiedPieces } from '../write.ts'
 import { octaveLinesOf } from './assembleOctaveLines.ts'
+import { keepBeams } from './keepBeams.ts'
 import {
   inOrder,
   type Marking,
@@ -94,6 +95,7 @@ export function assembleStaves(
     const held = staves[staff]
     if (held && octaveLines.length > 0) held.octaveLines = octaveLines
   })
+  keepBeams(part, staves, staffVoices)
   return { staves, pedals: pedalsOf(part, staffVoices) }
 }
 

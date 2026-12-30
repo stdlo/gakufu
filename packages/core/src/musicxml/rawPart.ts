@@ -38,6 +38,9 @@ export type RawEvent = {
   // How large the head of each of its notes is printed, as a share of the
   // usual size.
   headSizes: Map<Note, number>
+  // Whether the longest of its beams starts, goes on, or ends at it, where
+  // the file has it under one.
+  beam: 'begin' | 'continue' | 'end' | undefined
 }
 
 // A dynamic or a chord symbol, which the file places at a time and the
