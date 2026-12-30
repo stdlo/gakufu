@@ -4,8 +4,8 @@ import type { Topic } from './helpTopics.ts'
 
 export const TOPIC_LINES: Record<Topic, string[]> = {
   library: [
-    'Every score you have, the last one changed first. A press on one opens it.',
-    '“New score” starts one. “Bring in” makes one of a file, a PDF, or a tab you have.',
+    'Every score and song you have, the last one changed first. A press on one opens it.',
+    '“New score” starts one, or a song. “Bring in” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
   ],
   keeping: [
@@ -24,7 +24,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A ✓ marks a score that is synced. A sample is synced once you change it.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
     'A change from another device shows in the open score once you pause. Undo starts again from there.',
-    'Scanned pages, books kept as pages, lists, and soundfonts stay on the device they came to.',
+    'Scanned pages, books kept as pages, songs, lists, and soundfonts stay on the device they came to.',
     '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new code.',
   ],
   files: [
@@ -85,11 +85,9 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A tap on the page beside the music leaves the music alone. One in its middle brings the bar back.',
   ],
   tab: [
-    'A tab is a line of dashes for each string, with the frets on them.',
-    'A chord sheet has its chord names on a line over the words, or in brackets among them.',
-    'A text may have both.',
-    'Neither says how long anything lasts: the rhythm and a chord sheet’s measures are a guess to put right.',
-    'A chord written twice is played for two measures.',
+    'Words with chords become a song. The chords are on a line over the words, or in brackets among them.',
+    'A tab of strings alone, a line of dashes for each with the frets on it, becomes a guitar score.',
+    'A tab doesn’t say how long a note lasts, so the rhythm of such a score is a guess to put right.',
     '“Send to Gakufu” is a small script for the pages of Ultimate Guitar.',
     'It runs only on the tab’s page you use it on, and reads what that page shows.',
     'It sends nothing anywhere but to Gakufu in your own browser.',

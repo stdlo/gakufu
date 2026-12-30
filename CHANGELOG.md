@@ -4,6 +4,16 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ## Unreleased
 
+### Songs
+
+- Words with chords over them are a song: pasted in “Paste a tab”, sent with “Send to Gakufu”, or begun empty from “New score”, it is in the library with whose it is, to be found, renamed, duplicated, deleted, and put back. It stays on this device and out of lists. A tab of strings alone is a guitar score as before, and so is every score an earlier chord sheet became.
+- A song opens to be played from, with each chord over its syllable however a line breaks, riffs that never break, large words whose size is chosen on the sheet, and the shapes of its chords at the top for guitar, for piano, or not at all, those the sheet came with first.
+- A press on a chord plays it and shows its shape, and makes it another chord, there or everywhere it stands.
+- A song moves up or down by a semitone from its sheet, takes a capo in the same key or with the same chords, and is undone and done again; `:` takes `transpose`, `capo`, and `tempo`.
+- “Edit”, or `E`, opens the words, chords, and riffs of a song as one text, beside it or over it.
+- The strum pattern of a song is drawn as arrows with the count under them, by section where there are several, and one is added from a few common ones in “This song”.
+- “Paste a tab” no longer makes a strummed score or a lead sheet of a chord sheet: it makes a song.
+
 ### Writing music
 
 - Slashes in place of notes, for “play the chord here”: `slashes` puts one on each beat of the selected notes or measures, and `rhythm slashes` one on each note of their rhythm, typed or in Marks; the same again takes them off. A slash plays the chord named over it, or the last one named, on a guitar in its usual shape. MusicXML keeps them both ways, and MuseScore files bring theirs in. A Gakufu file with one opens only in this version or a later one.

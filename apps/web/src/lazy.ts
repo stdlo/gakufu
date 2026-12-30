@@ -114,8 +114,8 @@ export function loadImportPages(): Promise<typeof import('./importPages.ts')> {
   )
 }
 
-// What makes a score of a pasted tab or chord sheet. Most visits paste
-// neither. It is asked of its own file, as the chord shapes below are.
+// What makes a score of a pasted tab. Most visits paste none. It is asked of its
+// own file: the package whole would bring it to wherever any of it is used.
 export async function loadGuitarText(): Promise<
   typeof import('@gakufu/core/guitarText').importGuitarText
 > {
@@ -124,19 +124,6 @@ export async function loadGuitarText(): Promise<
     'What reads a tab didn’t load. Check the network, then try again.',
   )
   return importGuitarText
-}
-
-// The guitar's chord shapes, which only a chord sheet that is made into
-// strummed chords is given. They are asked of their own file: the package
-// whole would bring them to wherever any of it is used.
-export async function loadChordShapes(): Promise<
-  typeof import('@gakufu/theory/strumShapes').chordShapes
-> {
-  const { chordShapes } = await fetched(
-    () => import('@gakufu/theory/strumShapes'),
-    'The chord shapes didn’t load. Check the network, then try again.',
-  )
-  return chordShapes
 }
 
 // What reads soundfonts, for a sound the user imports. Most visits import

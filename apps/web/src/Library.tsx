@@ -1,4 +1,5 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
 import { PagesRow } from './book/PagesRow.tsx'
@@ -41,8 +42,9 @@ import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
+import { SongRow } from './song/SongRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
-import { listingOf, markOf } from './stored.ts'
+import { isOfNotes, listingOf, markOf } from './stored.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 function open(id: string): void {
@@ -53,6 +55,8 @@ export function Library(props: {
   // Why the last score was not opened, when the library stands in for it.
   refusal: string | undefined
   onImported: (id: string, report: ImportReport) => void
+  // A song was read from a sheet, and what that left out of it.
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const [scores, setScores] = useState<Listed[]>()
   const [lists, setLists] = useState<ScoreList[]>([])
@@ -269,10 +273,12 @@ export function Library(props: {
     deleted !== undefined && !justDeleted.includes(id)
   const sorted = (scores ?? []).toSorted((a, b) => b.updated - a.updated)
   const deletedBefore = sorted.filter(isDeletedBefore)
+  const wanted = search.trim().toLowerCase()
+  // A song is found by its artist too, whom its row names.
+  const isWanted = ({ title, song }: Listed) =>
+    `${title}\n${song?.artist ?? ''}`.toLowerCase().includes(wanted)
   const shown = sorted.filter(
-    (listed) =>
-      !isDeletedBefore(listed) &&
-      listed.title.toLowerCase().includes(search.trim().toLowerCase()),
+    (listed) => !isDeletedBefore(listed) && isWanted(listed),
   )
   // Every deleted score that has a row, in the order of the rows.
   const deletedShown = [
@@ -329,9 +335,10 @@ export function Library(props: {
 
   function row(listed: Listed) {
     if (listed.deleted !== undefined) return deletedRow(listed, true)
-    if (listed.pages !== undefined) {
+    if (!isOfNotes(listed)) {
+      const Row = listed.song ? SongRow : PagesRow
       return (
-        <PagesRow
+        <Row
           key={listed.id}
           listed={listed}
           hasPlace={atPlace.isUsed}
@@ -456,7 +463,12 @@ export function Library(props: {
         about="tab"
         {...refusing('paste-tab')}
       >
-        <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
+        <PasteTab
+          key={number}
+          pasted={pasted}
+          onImported={props.onImported}
+          onSongRead={props.onSongRead}
+        />
       </Popover>
       <PartAsScore asked={partAsScore.asked} onMade={open} />
       <Options {...refusing('options')} />
@@ -482,7 +494,7 @@ export function Library(props: {
       </ul>
       {scores && shown.length === 0 && (
         <p className="empty">
-          {search.trim() ? 'No score matches.' : 'No scores yet.'}
+          {wanted ? 'No score matches.' : 'No scores yet.'}
         </p>
       )}
       {(deletedBefore.length > 0 || deletedShown.length > 1) && (

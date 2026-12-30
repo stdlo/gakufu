@@ -1,0 +1,430 @@
+// Song sheets: words with chords over them, from the library to the sheet that
+// is played from, and what changes one.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Locator, Page } from 'playwright'
+import { address, newContext } from './app.ts'
+
+const PHONE = { width: 390, height: 844 }
+const COMPUTER = { width: 1280, height: 820 }
+
+const PAPER_KITES = [
+  'Paper Kites',
+  'Capo 2',
+  'Tempo: 96',
+  '',
+  'F xx3211',
+  '',
+  '[Intro]',
+  'G               Em',
+  'e|---0---2---3---|---0---2---3---|---0---2---3---|---0---2---3---|',
+  'B|---1---3---5---|---1---3---5---|---1---3---5---|---1---3---5---|',
+  '',
+  '[Verse 1]',
+  'G           Em              F',
+  'Paper kites above the lane, tied to a garden chair',
+  'F                   G/B      N.C.',
+  'Hold the string and count to ten, nobody is there',
+  '',
+  '[Chorus]',
+  'F        G',
+  'Higher, higher  x2',
+  '',
+  '[Verse 2]',
+  'G              Em',
+  'Autumn has a mended tail',
+  '',
+  '[Chorus]',
+].join('\n')
+
+async function openApp(
+  viewport = COMPUTER,
+): Promise<{ page: Page; errors: string[] }> {
+  const isPhone = viewport === PHONE
+  const context = await newContext({
+    viewport,
+    hasTouch: isPhone,
+    isMobile: isPhone,
+  })
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  return { page, errors }
+}
+
+const button = (page: Page | Locator, name: string) =>
+  page.getByRole('button', { name, exact: true })
+
+// Presses with a finger on a phone, whose tools are at the foot, and else with
+// the mouse.
+function press(target: Locator): Promise<void> {
+  const isPhone = target.page().viewportSize()?.width === PHONE.width
+  return isPhone ? target.tap() : target.click()
+}
+
+// Makes a song of a text in “Paste a tab”, which opens it.
+async function paste(page: Page, text = PAPER_KITES): Promise<void> {
+  await press(button(page, 'Bring in'))
+  await press(button(page, 'Paste a tab'))
+  await page.getByLabel('Tab or chord sheet').fill(text)
+  await page.getByLabel('Artist or composer').fill('The Attic')
+  await press(button(page, 'Make it'))
+  await sheet(page).waitFor()
+}
+
+const sheet = (page: Page) => page.locator('.song > .page')
+
+// The chords over the words and the riffs of the sheet, in their order.
+function chords(page: Page): Promise<string[]> {
+  return sheet(page).locator('section .chord').allTextContents()
+}
+
+// The chords whose shapes stand at the top of the sheet.
+function shapes(page: Page): Promise<string[]> {
+  return page
+    .getByRole('list', { name: 'Chord shapes' })
+    .locator('strong')
+    .allTextContents()
+}
+
+const facts = (page: Page) => sheet(page).locator('.facts').textContent()
+
+async function toLibrary(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+}
+
+const row = (page: Page, title: string) =>
+  page.getByRole('link', { name: new RegExp(`^${title}`) })
+
+test('a pasted song is in the library as a song and by whom, is found by either, and is copied, deleted, and put back as a score is', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  assert.equal(await page.title(), 'Paper Kites · Gakufu')
+  await toLibrary(page)
+  await row(page, 'Paper Kites').getByText('Song by The Attic · ').waitFor()
+
+  const search = page.getByRole('searchbox')
+  for (const [typed, count] of [
+    ['kites', 1],
+    ['attic', 1],
+    ['cellar', 0],
+  ] as const) {
+    await search.fill(typed)
+    assert.equal(await row(page, 'Paper Kites').count(), count, typed)
+  }
+  await search.fill('')
+
+  const more = page.getByRole('button', { name: 'More for Paper Kites' })
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await row(page, 'Copy of Paper Kites').waitFor()
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await row(page, 'Paper Kites').waitFor({ state: 'detached' })
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Deleted “Paper Kites”.' })
+    .getByRole('button', { name: 'Undo' })
+    .click()
+  await row(page, 'Paper Kites').click()
+  assert.equal((await chords(page)).length, 14)
+  assert.deepEqual(errors, [])
+})
+
+test('“New score” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
+  const { page, errors } = await openApp()
+  await button(page, 'New score').click()
+  await page.getByText('Song', { exact: true }).click()
+  await button(page, 'Make a song').click()
+  assert.equal(
+    await page.getByRole('alert').textContent(),
+    'A song needs a title.',
+  )
+  await page.getByLabel('Title').fill('Small Hours')
+  await page.getByLabel('Artist').fill('The Attic')
+  await button(page, 'Make a song').click()
+  const text = page.getByLabel('Words, chords, and riffs')
+  await text.fill('[Verse 1]\nAm       C\nThe clock is slow')
+  // Each letter is on the sheet as it is typed.
+  await sheet(page).getByRole('heading', { name: 'Verse 1' }).waitFor()
+  assert.deepEqual(await chords(page), ['Am', 'C'])
+
+  await toLibrary(page)
+  await row(page, 'Small Hours').getByText('Song by The Attic').waitFor()
+  await page.reload()
+  await row(page, 'Small Hours').click()
+  assert.deepEqual(await chords(page), ['Am', 'C'])
+  assert.deepEqual(errors, [])
+})
+
+test('on a phone each chord stands over its syllable however its line breaks, and a riff is slid to and never breaks', async () => {
+  const { page, errors } = await openApp(PHONE)
+  await paste(page)
+  const placed = await sheet(page)
+    .locator('.words .chunk')
+    .evaluateAll((chunks) =>
+      chunks.map((chunk) => {
+        const chord = chunk.querySelector('.chord')
+        const under = chunk.querySelector('.under')
+        if (!chord || !under) throw new Error('A chord with no words')
+        const over = chord.getBoundingClientRect()
+        const words = under.getBoundingClientRect()
+        return {
+          chord: chord.textContent,
+          letters: under.textContent?.trim(),
+          isOver:
+            Math.abs(over.left - words.left) < 1 &&
+            over.bottom <= words.top + 1,
+        }
+      }),
+    )
+  assert.deepEqual(placed.slice(0, 6), [
+    { chord: 'G', letters: 'Paper', isOver: true },
+    { chord: 'Em', letters: 'above', isOver: true },
+    { chord: 'F', letters: 'tied', isOver: true },
+    { chord: 'F', letters: 'Hold', isOver: true },
+    { chord: 'G/B', letters: 'count', isOver: true },
+    { chord: 'N.C.', letters: 'ten,', isOver: true },
+  ])
+
+  // The words are in one column that nothing is wider than.
+  const {
+    inner,
+    page: whole,
+    rows,
+  } = await sheet(page).evaluate((page) => {
+    const riff = page.querySelector('.riff')
+    const first = page.querySelector('.words')
+    if (!riff || !first) throw new Error('No riff or no words')
+    const lineHeight = Number.parseFloat(getComputedStyle(riff).lineHeight)
+    return {
+      inner: riff.scrollWidth > riff.clientWidth,
+      page: document.documentElement.scrollWidth,
+      rows: Math.round(riff.clientHeight / lineHeight),
+    }
+  })
+  assert.deepEqual({ inner, whole, rows }, { inner: true, whole: 390, rows: 3 })
+  assert.deepEqual(errors, [])
+})
+
+test('the size of the words and whose shapes are shown are chosen on the sheet, and stay as chosen', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const size = () =>
+    sheet(page)
+      .locator('.words')
+      .first()
+      .evaluate((words) => Number.parseFloat(getComputedStyle(words).fontSize))
+  const before = await size()
+  await button(page, 'Larger words').click()
+  await button(page, 'Larger words').click()
+  const larger = await size()
+  assert.ok(larger > before * 1.15, `${before} to ${larger}`)
+
+  // The shape the sheet gives is first, as the sheet has it.
+  assert.deepEqual(await shapes(page), ['F', 'G', 'Em', 'G/B'])
+  const first = page
+    .getByRole('list', { name: 'Chord shapes' })
+    .getByRole('img')
+    .first()
+  assert.equal(await first.getAttribute('aria-label'), 'Frets x x 3 2 1 1')
+  assert.equal(await facts(page), 'Capo 2 · 96 bpm')
+
+  // A piano has no capo, so its chords are named as they sound.
+  await button(page, 'Piano').click()
+  assert.deepEqual(await shapes(page), ['G', 'A', 'F#m', 'A/C#'])
+  assert.equal(await facts(page), '96 bpm')
+
+  await button(page, 'None').click()
+  assert.deepEqual(await shapes(page), [])
+  await page.reload()
+  await sheet(page).waitFor()
+  assert.equal(await size(), larger)
+  assert.deepEqual(await shapes(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('a press on a chord shows its shape there and plays it, and a new name goes there or everywhere', async () => {
+  const { page, errors } = await openApp()
+  await page.evaluate(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function startCounted(when) {
+      document.body.dataset.played = String(
+        Number(document.body.dataset.played ?? 0) + 1,
+      )
+      start.call(this, when)
+    }
+  })
+  await paste(page)
+  const verse = sheet(page).locator('section').nth(1)
+  await button(verse, 'F').first().click()
+  const popover = page.getByRole('dialog', { name: 'Chord' })
+  assert.equal(
+    await popover.getByRole('img').getAttribute('aria-label'),
+    'Frets x x 3 2 1 1',
+  )
+  await page.locator('body[data-played="4"]').waitFor()
+
+  const name = popover.getByLabel('Make it')
+  await name.fill('H9')
+  await button(popover, 'Here').click()
+  await popover.getByText('“H9” is no chord’s name.').waitFor()
+  await name.fill('Fmaj7')
+  await button(popover, 'Here').click()
+  await popover.waitFor({ state: 'hidden' })
+  assert.deepEqual(await chords(page), [
+    ...['G', 'Em', 'G', 'Em', 'Fmaj7', 'F', 'G/B', 'N.C.', 'F', 'G'],
+    ...['G', 'Em', 'F', 'G'],
+  ])
+
+  await button(verse, 'F').click()
+  await name.fill('Fmaj7')
+  await popover.getByRole('button', { name: /^Everywhere/ }).click()
+  assert.deepEqual(await chords(page), [
+    ...['G', 'Em', 'G', 'Em', 'Fmaj7', 'Fmaj7', 'G/B', 'N.C.', 'Fmaj7', 'G'],
+    ...['G', 'Em', 'Fmaj7', 'G'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const inVerse = async () => (await chords(page)).slice(2, 5)
+  assert.deepEqual(await inVerse(), ['G', 'Em', 'F'])
+  await button(page, 'Down a semitone').click()
+  await button(page, 'Down a semitone').click()
+  assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
+  await page.keyboard.press('u')
+  await page.keyboard.press('u')
+  assert.deepEqual(await inVerse(), ['G', 'Em', 'F'])
+  assert.equal(await button(page, 'Undo').isDisabled(), true)
+  await page.keyboard.press('Shift+U')
+  assert.deepEqual(await inVerse(), ['F#', 'D#m', 'E'])
+  await page.keyboard.press('Control+z')
+
+  // The song sounds as it did, so its chords are others.
+  await page.keyboard.press(':')
+  await page.keyboard.type('capo 4')
+  await page.getByText('Capo 4, in the same key').waitFor()
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
+  assert.match((await facts(page)) ?? '', /^Capo 4/)
+
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('tempo')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('120')
+  await page.keyboard.press('Enter')
+  assert.match((await facts(page)) ?? '', /120 bpm$/)
+
+  // The other way to move a capo leaves the chords as they are.
+  await button(page, 'This song').click()
+  const song = page.getByRole('dialog', { name: 'This song' })
+  await song.getByLabel('Capo').selectOption('Fret 1')
+  await button(song, 'Same chords').click()
+  assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
+  assert.match((await facts(page)) ?? '', /^Capo 1/)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press(':')
+  await page.keyboard.type('capo 40')
+  await page.keyboard.press('Enter')
+  await page
+    .getByText('Type a fret from 1 to 12, or 0 for none.')
+    .first()
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the text of a song is changed with the song beside it, and undone as one change once it is closed', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('e')
+  const text = page.getByLabel('Words, chords, and riffs')
+  const before = await text.inputValue()
+  await text.fill(before.replace('Autumn has', 'Winter had'))
+  await sheet(page).getByText('Winter').waitFor()
+  const box = await text.boundingBox()
+  const words = await sheet(page).boundingBox()
+  assert.ok(box && words && words.x + words.width <= box.x)
+  await text.press('Escape')
+  await text.waitFor({ state: 'detached' })
+  await page.keyboard.press('u')
+  await sheet(page).getByText('Autumn').waitFor()
+  assert.equal(await sheet(page).getByText('Winter').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a strum pattern is on the sheet only once one is added, for the whole song or for a section', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const strums = sheet(page).getByRole('list', { name: 'Strum patterns' })
+  assert.equal(await strums.count(), 0)
+  await button(page, 'This song').click()
+  const song = page.getByRole('dialog', { name: 'This song' })
+  await song.getByText('Strum pattern', { exact: true }).click()
+  const add = song.getByRole('button', { name: /^1 down, / })
+  await add.first().click()
+  await strums.getByText('Whole song · 96 bpm').waitFor()
+  await song.getByLabel('Add one for').selectOption('Chorus')
+  await add.last().click()
+  await strums.getByText('Chorus · 96 bpm').waitFor()
+  assert.equal(await strums.getByRole('listitem').count(), 2)
+
+  await button(song, 'Remove Whole song').click()
+  assert.equal(await strums.getByRole('listitem').count(), 1)
+  await button(song, 'Remove Chorus').click()
+  await strums.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a song is renamed in “This song”, and its row has the new name', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await button(page, 'This song').click()
+  const song = page.getByRole('dialog', { name: 'This song' })
+  await song.getByLabel('Title').fill('Kites of Paper')
+  await song.getByLabel('Artist').fill('The Cellar')
+  await song.getByLabel('Artist').press('Enter')
+  await page.keyboard.press('Escape')
+  await toLibrary(page)
+  await row(page, 'Kites of Paper').getByText('Song by The Cellar').waitFor()
+  assert.equal(await row(page, 'Paper Kites').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('what a pasted sheet left out is said once, in a line that opens', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, `${PAPER_KITES}\n\nPlease rate this tab\n`)
+  const told = page.getByRole('complementary', { name: 'What was read' })
+  await told.locator('summary').click()
+  assert.notEqual(await told.getByRole('listitem').count(), 0)
+  await page.reload()
+  await sheet(page).waitFor()
+  assert.equal(await told.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a tap on a phone takes the bars off the song and another brings them back, with every word where it was', async () => {
+  const { page, errors } = await openApp(PHONE)
+  await paste(page)
+  const words = sheet(page).locator('.words').first()
+  const at = async () => (await words.boundingBox())?.y
+  const tools = page.getByRole('toolbar', { name: 'Song tools' })
+  const before = await at()
+  assert.equal(await tools.isVisible(), true)
+  const { x = 0, y = 0 } =
+    (await sheet(page).locator('.heading').boundingBox()) ?? {}
+  await page.touchscreen.tap(x + 5, y + 5)
+  await tools.waitFor({ state: 'hidden' })
+  assert.equal(await at(), before)
+  await page.touchscreen.tap(x + 5, y + 5)
+  await tools.waitFor()
+  assert.equal(await at(), before)
+  assert.deepEqual(errors, [])
+})

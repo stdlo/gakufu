@@ -1420,20 +1420,36 @@ const CHORD_SHEET = ['Amazing Grace', '', 'G        C', 'Amazing grace'].join(
   '\n',
 )
 
-// Opens Help, makes a strummed score of a chord sheet, and opens a score
-// from a file, each from the library: the three things there that fetch a
-// part of the app when they are first done.
+const TAB = [
+  'Two Notes',
+  '',
+  'e|-0---1---|',
+  'B|---------|',
+  'G|---------|',
+  'D|---------|',
+  'A|---------|',
+  'E|---------|',
+].join('\n')
+
+// Opens Help, makes a song of a chord sheet and a score of a tab, and opens a
+// score from a file, each from the library: the things there that fetch a part
+// of the app when they are first done.
 async function useEachLaterPart(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await page.getByRole('heading', { name: 'First things' }).waitFor()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Bring in' }).click()
-  await page.getByRole('button', { name: 'Paste a tab' }).click()
-  await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems .vf-tabnote').first().waitFor()
-  await page.getByRole('link', { name: 'Back to the library' }).click()
+  for (const [text, shown] of [
+    [CHORD_SHEET, '.song .chord'],
+    [TAB, '.systems .vf-tabnote'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Bring in' }).click()
+    await page.getByRole('button', { name: 'Paste a tab' }).click()
+    await page.getByLabel('Tab or chord sheet').fill(text)
+    await page.getByRole('button', { name: 'Make it' }).click()
+    await page.locator(shown).first().waitFor()
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+  }
 
   await page.locator('input[type=file]').setInputFiles({
     name: 'score.gakufu',
@@ -1465,7 +1481,7 @@ for (const network of ['there', 'gone'] as const) {
   test(`a page left open goes on fetching parts of its own build after a newer one is published, with the network ${network}`, async (t) => {
     firstBuildAfter(t)
     const replaced = await scriptsReplaced()
-    for (const part of ['Help', 'readers', 'guitarText', 'strumShapes']) {
+    for (const part of ['Help', 'readers', 'guitarText', 'showing']) {
       assert.ok(
         replaced.some((file) => file.startsWith(`${part}-`)),
         `${part} is in ${replaced.join(', ')}`,

@@ -6,6 +6,7 @@ import { basename } from 'node:path'
 import { test } from 'node:test'
 import {
   guitarStudy,
+  importGuitarText,
   newScore,
   odeToJoy,
   scoreFromFile,
@@ -13,6 +14,7 @@ import {
   setSound,
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
+import { chordShapes, chordTones } from '@gakufu/theory'
 import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
@@ -761,7 +763,7 @@ test('a pasted tab opens as a score with its tablature and its report', async ()
   await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
-  const make = page.getByRole('button', { name: 'Make a score' })
+  const make = page.getByRole('button', { name: 'Make it' })
 
   await box.fill('Dear Sir,\n\nI write to you about the weather.')
   await make.click()
@@ -831,16 +833,25 @@ function namesAndWords(drawn: string[]) {
   }
 }
 
-test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
-  const { page, errors } = await openApp()
-  await pasteOnPage(page, CHORD_SHEET)
-  await page.getByText('The rhythm will be a guess to put right.').waitFor()
-  const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
-  assert.equal(await box.inputValue(), CHORD_SHEET)
-  await page.getByRole('button', { name: 'Make a score' }).click()
-
+// Opens the strummed score that a chord sheet once became, which a library may
+// have still.
+async function openStrummed(page: Page): Promise<void> {
+  const { score } = importGuitarText(CHORD_SHEET, 'grace', chordTones, {
+    shapes: chordShapes,
+    fillsPhrases: true,
+  })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Amazing Grace.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
   await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
   await page.locator('.systems svg').first().waitFor()
+}
+
+test('a score that was made of a chord sheet opens strummed, with tablature in the shapes the sheet gave', async () => {
+  const { page, errors } = await openApp()
+  await openStrummed(page)
   const drawn = await page.locator('.systems text').allTextContents()
   assert.deepEqual(namesAndWords(drawn), {
     names: ['G', 'C', 'G', 'G'],
@@ -849,20 +860,6 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
   assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
-  // The guess is in plain sight, and the measure it added is tinted until it
-  // is passed.
-  const report = page.getByLabel('Import report')
-  await report.getByText('1 measure added to 3').waitFor()
-  const tinted = page.locator('.overlay .unsure')
-  assert.equal(await tinted.count(), 1)
-  await page.keyboard.press('F8')
-  await page.getByText('Measure 4: the import added this chord.').waitFor()
-  await page.keyboard.press('e')
-  await page.keyboard.press('Enter')
-  await tinted.waitFor({ state: 'detached' })
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('^')
-
   // The panel names the chord as the sheet does, with the sheet's shape first.
   const fingering = page.getByRole('button', { name: 'Fingering' })
   if ((await fingering.getAttribute('aria-pressed')) !== 'true') {
@@ -882,32 +879,9 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   assert.deepEqual(errors, [])
 })
 
-test('a chord sheet can open as chord names and words over rests, in as many measures as it has chords', async () => {
-  const { page, errors } = await openApp()
-  await pasteOnPage(page, CHORD_SHEET)
-  await page.getByText('Names over rests').click()
-  await page.getByText('As written').click()
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
-  await page.locator('.systems svg').first().waitFor()
-  const drawn = await page.locator('.systems text').allTextContents()
-  assert.deepEqual(namesAndWords(drawn), {
-    names: ['G', 'C', 'G'],
-    words: ['Amazing', 'grace,', 'how', 'sweet', 'the', 'sound'],
-  })
-  assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
-  const report = page.getByLabel('Import report')
-  await report.locator('summary').click()
-  await report.getByText('Melody: a chord sheet has none, so rests').waitFor()
-  assert.equal(await page.locator('.overlay .unsure').count(), 0)
-  assert.deepEqual(errors, [])
-})
-
 test('where a note has several words, a space and a hyphen are typed, and Tab goes to the next note', async () => {
   const { page, errors } = await openApp()
-  await pasteOnPage(page, CHORD_SHEET)
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems svg').first().waitFor()
+  await openStrummed(page)
   await page.keyboard.press('e')
   await page.keyboard.press('w')
   const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
@@ -925,9 +899,7 @@ test('where a note has several words, a space and a hyphen are typed, and Tab go
 
 test('the words of a chord sheet open as text, those of one strum joined, and another command keeps what was typed there', async () => {
   const { page, errors } = await openApp()
-  await pasteOnPage(page, CHORD_SHEET)
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems svg').first().waitFor()
+  await openStrummed(page)
   await page.keyboard.press('e')
   await openVersesAsText(page)
   assert.equal(

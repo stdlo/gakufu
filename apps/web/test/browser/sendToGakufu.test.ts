@@ -128,13 +128,13 @@ async function filledIn(app: Page): Promise<Record<string, string>> {
 const FILLED = {
   'Tab or chord sheet': TEXT,
   Title: 'Kettle & Cups',
-  Composer: 'The Tea Towels',
+  'Artist or composer': 'The Tea Towels',
   Tuning: 'E A D G B E',
   Capo: '2',
   Key: 'A',
 }
 
-test('the userscript adds a button that covers nothing and opens the tab in Gakufu, which makes a score of it in the page’s shapes', async () => {
+test('the userscript adds a button that covers nothing and opens the tab in Gakufu, which makes a song of it with the page’s shapes', async () => {
   const page = await openTabPage()
   // Every request the tab's page makes from here on.
   const requests: string[] = []
@@ -159,19 +159,25 @@ test('the userscript adds a button that covers nothing and opens the tab in Gaku
     .getByText('G 320033, Em 022000, C x32010, D xx0232', { exact: false })
     .waitFor()
 
-  await app.getByRole('button', { name: 'Make a score' }).click()
-  await app.getByRole('heading', { name: 'Kettle & Cups', level: 1 }).waitFor()
-  await app.locator('.systems svg').first().waitFor()
-  // The composer is on the page; the top bar has it only where it has room.
-  await app.locator('.page .heading').getByText('The Tea Towels').waitFor()
-  const drawn = await app.locator('.systems text').allTextContents()
-  assert.deepEqual(
-    drawn.filter((text) => /^(G|Em|C|D)$/.test(text)),
-    ['G', 'Em', 'C', 'D'],
+  await app.getByRole('button', { name: 'Make it' }).click()
+  const sheet = app.locator('.song .page')
+  await sheet.getByRole('heading', { name: 'Kettle & Cups' }).waitFor()
+  await sheet.locator('.heading').getByText('The Tea Towels').waitFor()
+  await sheet.getByText('Capo 2 · Key of A major').waitFor()
+  assert.deepEqual(await sheet.locator('section .chord').allTextContents(), [
+    ...['G', 'Em', 'C', 'D'],
+  ])
+  assert.match(
+    (await sheet.locator('.riff').textContent()) ?? '',
+    /^e\|-0-----------3---\|\nB\|-----1-----------\|\n/,
   )
-  const frets = await app.locator('.systems .vf-tabnote').allTextContents()
-  // The intro's four notes, then G, Em, C, and D as the page draws them.
-  assert.equal(frets.join(''), '0103' + '320033' + '022000' + '32010' + '0232')
+  // The page's own G has its third finger on the second string, and not the
+  // open string of the G that is known here.
+  const strings = await sheet
+    .getByRole('button', { name: 'Play G', exact: true })
+    .locator('svg')
+    .getAttribute('aria-label')
+  assert.equal(strings, 'Frets 3 2 0 0 3 3')
 })
 
 test('the bookmark opens the tab in Gakufu when it is pressed', async () => {

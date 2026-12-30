@@ -4,15 +4,15 @@ import {
   isSheetLink,
   sheetFromLink,
   LinkError,
-  type ChordSheetOptions,
   type ImportReport,
   type SentSheet,
 } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { chordTones } from '@gakufu/theory'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
-import { loadChordShapes, loadGuitarText } from './lazy.ts'
+import { loadGuitarText, loadSongs } from './lazy.ts'
 import { tooLongFor } from './names.ts'
 
 // What a box says that is left for the text to fill.
@@ -75,11 +75,12 @@ function typedIn(form: FormData, name: string): string {
   return String(form.get(name)).trim()
 }
 
-// Makes a score of a guitar tab or a chord sheet in plain text, as tab
-// sites have them.
+// Makes a song of words with chords, and a guitar score of a tab of strings
+// alone, as tab sites have them in plain text.
 export function PasteTab(props: {
   pasted: Pasted
   onImported: (id: string, report: ImportReport) => void
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const [problem, setProblem] = useState<string>()
   const { pasted } = props
@@ -87,38 +88,42 @@ export function PasteTab(props: {
   const shapes = (pasted.shapes ?? []).filter(({ name }) => chordTones(name))
   const title = useRef<HTMLInputElement>(null)
 
-  // With `isStrummed`, each chord of a chord sheet is strummed in its shape.
-  async function make(
-    text: string,
-    typed: { title: string; composer: string },
-    isStrummed: boolean,
-    options: Omit<ChordSheetOptions, 'shapes'>,
-  ) {
+  function askForTitle() {
+    setProblem('The text gives no title. Type one above.')
+    title.current?.focus()
+  }
+
+  async function makeScore(sheet: SentSheet, capo: number | undefined) {
+    const { text, title, artist, tuning, key } = sheet
+    const importGuitarText = await loadGuitarText()
+    const { score, report } = importGuitarText(text, newId(), chordTones, {
+      known: { capo, tuning, key },
+    })
+    const titled = {
+      ...score,
+      title: title || score.title,
+      composer: artist || score.composer,
+    }
+    if (!titled.title) return askForTitle()
+    await saveScore(titled)
+    props.onImported(titled.id, report)
+  }
+
+  // The capo is given apart as well: a sheet has 0 where nothing is said of
+  // it, and a 0 that was typed is none, whatever the text says.
+  async function make(sheet: SentSheet, capo: number | undefined) {
     const tooLong =
-      tooLongFor('title', typed.title) ?? tooLongFor('composer', typed.composer)
+      tooLongFor('title', sheet.title) ?? tooLongFor('composer', sheet.artist)
     setProblem(tooLong)
     if (tooLong) return
     try {
-      const [importGuitarText, shapes] = await Promise.all([
-        loadGuitarText(),
-        isStrummed ? loadChordShapes() : undefined,
-      ])
-      const { score, report } = importGuitarText(text, newId(), chordTones, {
-        ...options,
-        shapes,
-      })
-      const titled = {
-        ...score,
-        title: typed.title || score.title,
-        composer: typed.composer || score.composer,
-      }
-      if (!titled.title) {
-        setProblem('The text gives no title. Type one above.')
-        title.current?.focus()
-        return
-      }
-      await saveScore(titled)
-      props.onImported(titled.id, report)
+      const { saveSong, songOfWords } = await loadSongs()
+      const read = songOfWords(sheet, newId())
+      if (!read) return await makeScore(sheet, capo)
+      const { song, told } = read
+      if (!song.title) return askForTitle()
+      await saveSong(song)
+      props.onSongRead(song.id, told)
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
     }
@@ -132,26 +137,20 @@ export function PasteTab(props: {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
         const capo = typedIn(form, 'capo')
-        void make(
-          String(form.get('tab')),
-          {
-            title: typedIn(form, 'title'),
-            composer: typedIn(form, 'composer'),
-          },
-          form.get('chords') === 'strummed',
-          {
-            fillsPhrases: form.get('held') === 'two',
-            known: {
-              capo: capo ? Number(capo) : undefined,
-              tuning: typedIn(form, 'tuning'),
-              key: typedIn(form, 'key'),
-            },
-            shownShapes: shapes,
-          },
-        )
+        const sheet = {
+          text: String(form.get('tab')),
+          title: typedIn(form, 'title'),
+          artist: typedIn(form, 'artist'),
+          capo: Number(capo),
+          tuning: typedIn(form, 'tuning'),
+          key: typedIn(form, 'key'),
+          shapes,
+          strums: pasted.strums ?? [],
+        }
+        void make(sheet, capo ? Number(capo) : undefined)
       }}
     >
-      <p>The rhythm will be a guess to put right.</p>
+      <p>Words with chords make a song, and strings alone a score.</p>
       <label className="field">
         <span>Tab or chord sheet</span>
         <textarea
@@ -180,9 +179,9 @@ export function PasteTab(props: {
           />
         </label>
         <label className="field">
-          <span>Composer</span>
+          <span>Artist or composer</span>
           <input
-            name="composer"
+            name="artist"
             placeholder={FROM_TEXT}
             defaultValue={pasted.artist}
           />
@@ -211,39 +210,13 @@ export function PasteTab(props: {
           <input name="key" placeholder={FROM_TEXT} defaultValue={pasted.key} />
         </label>
       </div>
-      <fieldset>
-        <legend>A chord sheet’s chords</legend>
-        <div className="segmented">
-          <label>
-            <input type="radio" name="chords" value="strummed" defaultChecked />
-            <span>Strummed</span>
-          </label>
-          <label>
-            <input type="radio" name="chords" value="names" />
-            <span>Names over rests</span>
-          </label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Last of three chords lasts</legend>
-        <div className="segmented">
-          <label>
-            <input type="radio" name="held" value="two" defaultChecked />
-            <span>Two measures</span>
-          </label>
-          <label>
-            <input type="radio" name="held" value="one" />
-            <span>One, as written</span>
-          </label>
-        </div>
-      </fieldset>
       {problem && (
         <p className="problem" role="alert">
           {problem}
         </p>
       )}
       <button type="submit" className="primary">
-        Make a score
+        Make it
       </button>
     </form>
   )

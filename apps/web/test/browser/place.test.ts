@@ -750,7 +750,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await assertListed(desk)
 })
 
-test('a book kept as its pages stays on its device: nothing of it is sent, also once it is deleted for good, and its row says so while the other scores have their mark', async () => {
+test('a book kept as its pages and a song stay on their device: nothing of them is sent, also once one is deleted for good, and their rows say so while the other scores have their mark', async () => {
   const desk = await device()
   const onThisDevice = desk.getByText('On this device only')
   await desk.getByRole('button', { name: 'Bring in' }).click()
@@ -762,18 +762,28 @@ test('a book kept as its pages stays on its device: nothing of it is sent, also 
   const id = decodeURIComponent(desk.url().split('/').at(-1) ?? '')
   await toLibrary(desk)
   await desk.getByRole('link', { name: /^Printed/ }).waitFor()
+  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByLabel('Title').fill('Paper Kites')
+  await desk.getByText('Song', { exact: true }).click()
+  await desk.getByRole('button', { name: 'Make a song' }).click()
+  await desk.locator('.song').waitFor()
+  await toLibrary(desk)
+  await desk.getByRole('link', { name: /^Paper Kites/ }).waitFor()
   assert.equal(await onThisDevice.count(), 0)
 
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
   await toLibrary(desk)
   await kept(desk, 'Aria')
-  assert.equal(await onThisDevice.count(), 1)
+  assert.equal(await onThisDevice.count(), 2)
 
   const phone = await device()
   await getBack(phone, words)
   await row(phone, 'Aria').waitFor()
-  assert.equal(await phone.getByRole('link', { name: /^Printed/ }).count(), 0)
+  assert.equal(
+    await phone.getByRole('link', { name: /^(Printed|Paper Kites)/ }).count(),
+    0,
+  )
 
   // Deleted for good, it leaves no word for the server either.
   await deleteScore(desk, 'Printed')
