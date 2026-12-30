@@ -73,6 +73,20 @@ export type Section = {
 // capo, the lowest string first, and null for one that is not played.
 export type ChordShape = { name: string; frets: (number | null)[] }
 
+// How a song was written before it was moved to another key or over another
+// capo. Moved back, it is written that way again, which the names it has now
+// don't tell: the A# of one song and the Bb of another are both a B, one
+// semitone up.
+export type Unmoved = {
+  key: KeySignature
+  // Its chord names from first to last, each as often as it stood there.
+  names: string[]
+  // How many semitones higher the key is now and the names are, from 0 to 11.
+  // A capo moves one without the other.
+  keyUp: number
+  namesUp: number
+}
+
 export type Song = {
   id: string
   schemaVersion: typeof SONG_VERSION
@@ -90,6 +104,8 @@ export type Song = {
   strums?: StrumPattern[]
   // No name has two.
   shapes?: ChordShape[]
+  // Only of a song that is moved.
+  unmoved?: Unmoved
   sections: Section[]
 }
 

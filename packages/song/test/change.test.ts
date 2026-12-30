@@ -8,9 +8,12 @@ import {
   renameChordAt,
   shownName,
   SongError,
+  songFromFile,
   songText,
+  songToFile,
   transposeSong,
   withCapo,
+  withText,
   type Song,
 } from '../src/index.ts'
 import { paperKites } from './songs.ts'
@@ -39,6 +42,28 @@ test('a song with no key given is transposed from the one its chords fit', () =>
   const { song: moved } = transposeSong(song, 3)
   assert.deepEqual(moved.key, { fifths: -3, mode: 'major' })
   assert.deepEqual(chordNames(moved), ['Eb', 'Ab', 'Bb', 'Cm'])
+})
+
+test('a song moved there and back has the names it started with, however they were written', () => {
+  const song = songOf('Key: G\n\nG  Bb  A#  Eb/G  C#dim  F#\nla la la')
+  const up = transposeSong(song, 1).song
+  assert.deepEqual(chordNames(up), ['Ab', 'B', 'E/G#', 'Ddim', 'G'])
+  const kept = songFromFile(songToFile(up), 'song')
+  assert.deepEqual(transposeSong(kept, -1).song, song)
+  const overCapo = withCapo(transposeSong(up, 4).song, 5, 'sound').song
+  assert.deepEqual(withCapo(overCapo, 0, 'shapes').song, song)
+})
+
+test('a key with as many sharps as flats comes back as it was given', () => {
+  const song = songOf('Key: Gb\n\nGb  B  Db\nla la la')
+  assert.deepEqual(transposeSong(transposeSong(song, 5).song, 7).song, song)
+})
+
+test('a chord new to a moved song moves back with the others', () => {
+  const up = transposeSong(songOf('Key: G\n\nG  Bb\nla la'), 1).song
+  const edited = withText(up, 'Ab  B  Gb\nla la la').song
+  const back = transposeSong(edited, -1).song
+  assert.deepEqual(chordNames(back), ['G', 'Bb', 'F'])
 })
 
 test('transposing leaves the riffs of tab and says so', () => {

@@ -15,6 +15,7 @@ export {
   type Riff,
   type Section,
   type Song,
+  type Unmoved,
   type WordsLine,
 } from './song.ts'
 export {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { movedChordName } from '../src/chordText.ts'
 import { test } from 'node:test'
 import {
   intervalFittingKeys,
@@ -134,16 +135,29 @@ test('a chord symbol moves its root and its bass, and keeps the rest', () => {
   assert.equal(transposeChordSymbol('CmMaj7', majorSecond), 'DmMaj7')
 })
 
-test('a chord symbol moved into a key is spelled as that key has it', () => {
-  const minorThird = { steps: 2, semitones: 3 }
-  const bFlatMajor: KeySignature = { fifths: -2, mode: 'major' }
-  const moved = (symbol: string) =>
-    transposeChordSymbol(symbol, minorThird, bFlatMajor)
-  assert.equal(moved('F#m7/C#'), 'Am7/E')
-  assert.equal(moved('C/E'), 'Eb/G')
-  // A chord of another key would have a double flat.
-  assert.equal(moved('Gb'), 'A')
-  assert.equal(moved('N.C.'), 'N.C.')
+test('a chord’s name moved into a key is spelled as players write it there', () => {
+  const up3 = (name: string) => movedChordName(name, 3, E_FLAT_MAJOR)
+  // A root the key does not have is a flat, whichever way it was written.
+  assert.deepEqual(['C#', 'Db', 'Bb7', 'F#m7b5'].map(up3), [
+    'E',
+    'E',
+    'Db7',
+    'Am7b5',
+  ])
+  // Ab is a Cb of theory in E flat, and Bb a Db.
+  assert.deepEqual(['Ab', 'Fm', 'Bb'].map(up3), ['B', 'Abm', 'Db'])
+  // A bass goes by its root, or, a tritone from it, by the key.
+  assert.deepEqual(['E/G#', 'Ab/C', 'Dm/C#', 'Bb/E'].map(up3), [
+    'G/B',
+    'B/D#',
+    'Fm/E',
+    'Db/G',
+  ])
+  assert.deepEqual(['G△7/B', 'N.C.'].map(up3), ['Bb△7/D', 'N.C.'])
+  const A_MINOR: KeySignature = { fifths: 0, mode: 'minor' }
+  const F_SHARP_MAJOR: KeySignature = { fifths: 6, mode: 'major' }
+  assert.equal(movedChordName('Ebdim', -7, A_MINOR), 'G#dim')
+  assert.equal(movedChordName('Edim', 1, F_SHARP_MAJOR), 'E#dim')
 })
 
 test('text that names no chord is not transposed', () => {

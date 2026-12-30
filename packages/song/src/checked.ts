@@ -26,6 +26,7 @@ import {
   type PlacedText,
   type Section,
   type Song,
+  type Unmoved,
 } from './song.ts'
 import { DIVISIONS, STROKES, type Stroke, type StrumPattern } from './strum.ts'
 
@@ -45,6 +46,8 @@ export const MOST = {
   strings: 12,
   fret: 36,
   midi: 127,
+  // More than the largest file has room for.
+  names: 1_000_000,
 }
 
 // In characters.
@@ -292,6 +295,20 @@ function timeOf(value: unknown): TimeSignature {
   return { beats, beatType: value.beatType }
 }
 
+function unmovedOf(value: unknown): Unmoved {
+  if (!isObject(value)) return refuse('what it was before it moved is damaged')
+  return {
+    key: keyOf(value.key),
+    names: listOf(value.names, MOST.names, 'names from before', (name) =>
+      typeof name === 'string' && isChordName(name)
+        ? name
+        : refuse('a name from before it moved is no chord’s'),
+    ),
+    keyUp: whole(value.keyUp, 0, 11, 'how far its key is moved'),
+    namesUp: whole(value.namesUp, 0, 11, 'how far its chords are moved'),
+  }
+}
+
 // Standard tuning goes without saying.
 function tuningOf(value: unknown): number[] | undefined {
   const tuning = listOf(value, MOST.strings, 'strings', (string) =>
@@ -321,6 +338,7 @@ export function checkedSong(value: unknown, id: string): Song {
   const shapes = optional(value.shapes, (given) =>
     listOf(given, MOST.shapes, 'shapes of chords', shapeOf),
   )
+  const unmoved = optional(value.unmoved, unmovedOf)
   const sections = listOf(value.sections, MOST.sections, 'sections', sectionOf)
   const lines = sections.reduce((sum, section) => sum + section.lines.length, 0)
   if (lines > MOST.linesInSong) {
@@ -338,6 +356,7 @@ export function checkedSong(value: unknown, id: string): Song {
     ...(tuning && { tuning }),
     ...(strums?.length && { strums }),
     ...(shapes?.length && { shapes }),
+    ...(unmoved && { unmoved }),
     sections,
   }
 }

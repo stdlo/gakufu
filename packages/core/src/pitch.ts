@@ -234,25 +234,10 @@ export function parsePitchClass(
 const CHORD_QUALITY =
   /^(maj|Maj|ma|min|Min|mi|dim|aug|sus|add|alt|omit|no|[mM+°øoΔ-]|[#b♯♭]|\d|[()/,]|\s)*$/
 
-// A pitch as a key writes it, where the key has it. One that it has not is as
-// it is, but for a note that has a plainer name: a white key of the piano, or
-// one with a double sharp or flat.
-function asInKey(pitch: Pitch, key: KeySignature): Pitch {
-  const written = pitchFromMidi(midiNumber(pitch), key)
-  const isInKey = keyAlter(key, written.step) === written.alter
-  const isPlainer = written.alter === 0 || Math.abs(pitch.alter) > 1
-  return isInKey || isPlainer ? written : pitch
-}
-
-function transposePitchClass(
-  text: string,
-  interval: Interval,
-  key: KeySignature | undefined,
-): string {
+function transposePitchClass(text: string, interval: Interval): string {
   const parsed = parsePitchClass(text)
   if (!parsed) return text
-  const by = transposePitch(parsed.pitch, interval)
-  const moved = key ? asInKey(by, key) : by
+  const moved = transposePitch(parsed.pitch, interval)
   return moved.step + ACCIDENTAL_TEXT[moved.alter] + text.slice(parsed.length)
 }
 
@@ -281,17 +266,15 @@ export function isWrittenAsChord(text: string): boolean {
 }
 
 // A chord symbol such as "F#m7/C#" with its root and bass moved by an
-// interval, and spelled for the key it is now in where that is given. Text that
-// names no chord comes back unchanged.
+// interval. Text that names no chord comes back unchanged.
 export function transposeChordSymbol(
   symbol: string,
   interval: Interval,
-  key?: KeySignature,
 ): string {
   const parts = chordAndBass(symbol)
   if (!parts) return symbol
-  const moved = transposePitchClass(parts.chord, interval, key)
+  const moved = transposePitchClass(parts.chord, interval)
   return parts.bass === undefined
     ? moved
-    : `${moved}/${transposePitchClass(parts.bass, interval, key)}`
+    : `${moved}/${transposePitchClass(parts.bass, interval)}`
 }

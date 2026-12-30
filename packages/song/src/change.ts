@@ -1,12 +1,8 @@
 // Changes to a song, each a new song.
 
-import {
-  intervalForSemitones,
-  transposeChordSymbol,
-  type KeySignature,
-} from '@gakufu/core/chordText'
+import { movedChordName, type KeySignature } from '@gakufu/core/chordText'
 import { isChordName } from './chordNames.ts'
-import { keyMoved, keyOf, semitonesAbove } from './key.ts'
+import { inOctave, keyMoved, keyOf, semitonesAbove } from './key.ts'
 import {
   chordsOf,
   SongError,
@@ -14,6 +10,7 @@ import {
   type Line,
   type PlacedChord,
   type Song,
+  type Unmoved,
 } from './song.ts'
 import { createTeller, type Told } from './told.ts'
 
@@ -43,21 +40,81 @@ function withNames(song: Song, nameFor: (name: string) => string): Song {
   }
 }
 
-// Another name for each chord so many semitones higher, spelled for the key
-// they then are in.
-function namesMoved(
-  key: KeySignature,
-  semitones: number,
-): (name: string) => string {
-  if (semitones === 0) return (name) => name
-  const interval = intervalForSemitones(semitones, key)
-  const moved = keyMoved(key, semitones)
-  return (name) => transposeChordSymbol(name, interval, moved)
+// The key the names of the chords are in, which are of the shapes held. That of
+// a moved song is found from the key it had, so that it is the same whichever
+// way the song came there.
+function keyOfNames(song: Song): KeySignature {
+  const { unmoved = { key: keyOf(song), keyUp: 0, namesUp: 0 } } = song
+  const { key, keyUp, namesUp } = unmoved
+  const aboveBefore = semitonesAbove(song) - keyUp + namesUp
+  return keyMoved(keyMoved(key, -aboveBefore), namesUp)
 }
 
-// The key the names of the chords are in, which are of the shapes held.
-function keyOfNames(song: Song): KeySignature {
-  return keyMoved(keyOf(song), -semitonesAbove(song))
+function namesIn(song: Song): string[] {
+  const names: string[] = []
+  withNames(song, (name) => {
+    names.push(name)
+    return name
+  })
+  return names
+}
+
+// Gives each name of a moved song, from first to last, the one it had before.
+// Names that were two may be one now, as A# and Bb both are B, and then each
+// goes back to its own by the order they stand in. A name that is new since
+// has none.
+function namesBefore(
+  song: Song,
+  { names, namesUp }: Unmoved,
+): (name: string) => string | undefined {
+  const key = keyOfNames(song)
+  const before = new Map<string, string[]>()
+  for (const name of names.toReversed()) {
+    const now = namesUp === 0 ? name : movedChordName(name, namesUp, key)
+    const known = before.get(now)
+    if (known) known.push(name)
+    else before.set(now, [name])
+  }
+  return (name) => {
+    const left = before.get(name) ?? []
+    return left.length > 1 ? left.pop() : left[0]
+  }
+}
+
+// The song with its key and its chord names so many semitones higher, over the
+// capo it is then played with.
+function moved(
+  song: Song,
+  keyUp: number,
+  namesUp: number,
+  capo = song.capo,
+): Song {
+  const { unmoved, capo: _, ...others } = song
+  const first = unmoved ?? {
+    key: keyOf(song),
+    names: namesIn(song),
+    keyUp: 0,
+    namesUp: 0,
+  }
+  const now: Unmoved = {
+    ...first,
+    keyUp: inOctave(first.keyUp + keyUp),
+    namesUp: inOctave(first.namesUp + namesUp),
+  }
+  const placed: Song = {
+    ...others,
+    key: keyMoved(first.key, now.keyUp),
+    ...(capo && { capo }),
+    ...((now.keyUp !== 0 || now.namesUp !== 0) && { unmoved: now }),
+  }
+  if (now.namesUp === first.namesUp) return placed
+  const key = keyOfNames(placed)
+  const beforeOf = namesBefore(song, first)
+  return withNames(placed, (name) => {
+    const before = beforeOf(name)
+    if (before === undefined) return movedChordName(name, namesUp, key)
+    return now.namesUp === 0 ? before : movedChordName(before, now.namesUp, key)
+  })
 }
 
 function countRiffs({ sections }: Song): number {
@@ -78,9 +135,8 @@ function tellOfRiffs(song: Song): Told[] {
 // another chord held for each of its chords.
 export function transposeSong(song: Song, semitones: number): Changed {
   if (semitones === 0) return { song, told: [] }
-  const moved = withNames(song, namesMoved(keyOfNames(song), semitones))
   return {
-    song: { ...moved, key: keyMoved(keyOf(song), semitones) },
+    song: moved(song, semitones, semitones),
     told: tellOfRiffs(song),
   }
 }
@@ -96,23 +152,11 @@ export function withCapo(
   if (!Number.isInteger(capo) || capo < 0 || capo > HIGHEST_CAPO) {
     throw new SongError(`A capo goes from fret 1 to ${HIGHEST_CAPO}.`)
   }
-  const { capo: before = 0, ...others } = song
-  const placed: Song = { ...others, ...(capo > 0 && { capo }) }
-  const higher = capo - before
+  const higher = capo - (song.capo ?? 0)
   if (higher === 0) return { song, told: [] }
-  if (keep === 'shapes') {
-    return {
-      song: { ...placed, key: keyMoved(keyOf(song), higher) },
-      told: [],
-    }
-  }
-  return {
-    song: withNames(
-      { ...placed, key: keyOf(song) },
-      namesMoved(keyOfNames(song), -higher),
-    ),
-    told: tellOfRiffs(song),
-  }
+  return keep === 'shapes'
+    ? { song: moved(song, higher, 0, capo), told: [] }
+    : { song: moved(song, 0, -higher, capo), told: tellOfRiffs(song) }
 }
 
 // The name to show for each chord of a song: that of the shape that is held, as
@@ -121,9 +165,10 @@ export function shownName(
   song: Song,
   shown: 'shapes' | 'sounding',
 ): (name: string) => string {
-  return shown === 'shapes'
-    ? (name) => name
-    : namesMoved(keyOfNames(song), semitonesAbove(song))
+  const above = semitonesAbove(song)
+  if (shown === 'shapes' || above === 0) return (name) => name
+  const key = keyOf(song)
+  return (name) => movedChordName(name, above, key)
 }
 
 function checkName(name: string): void {

@@ -22,8 +22,15 @@ export function semitonesAbove({
   return semitonesAboveNames({ capo, tuning })
 }
 
+// A number of semitones as one from 0 to 11, which moves a key or a chord's name
+// just as far.
+export function inOctave(semitones: number): number {
+  return ((semitones % 12) + 12) % 12
+}
+
 export function keyMoved(key: KeySignature, semitones: number): KeySignature {
-  return transposeKey(key, intervalForSemitones(semitones, key)).key
+  const up = inOctave(semitones)
+  return up === 0 ? key : transposeKey(key, intervalForSemitones(up, key)).key
 }
 
 // The key a song sounds in: the one it gives, or else the one its chords fit.

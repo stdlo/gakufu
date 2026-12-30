@@ -11,6 +11,7 @@ export {
   nameOfKey,
 } from './chordsheet/key.ts'
 export { hasChord, readLine, type SheetLine } from './chordsheet/lines.ts'
+export { movedChordName } from './chordsheet/movedName.ts'
 export { shapesIn } from './chordsheet/shapes.ts'
 export { isObject, isOneOf, isText, isWithin, plainLine } from './fileValues.ts'
 export {
@@ -22,7 +23,6 @@ export {
   intervalForSemitones,
   isWrittenAsChord,
   pitchFromMidi,
-  transposeChordSymbol,
   transposeKey,
 } from './pitch.ts'
 export { withoutSiteMarks, type StrumOnPage } from './sheetFragment.ts'
