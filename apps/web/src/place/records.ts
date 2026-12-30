@@ -9,12 +9,9 @@ import type { KeptScore, Local, Sending } from '@gakufu/place'
 import {
   deletedNow,
   isInStep,
-  isToBeTold,
-  markHere,
   markOf,
   storedNew,
   type Entry,
-  type Gone,
   type Left,
   type Listed,
   type Noted,
@@ -63,88 +60,60 @@ export function localOf(
   }
 }
 
-// A score that is here no longer, as syncing sees it: deleted, with no time
-// left that it was changed.
-export function localGone(noted: Gone): Local {
-  return {
-    id: noted.id,
-    isDeleted: true,
-    updated: 0,
-    rev: noted.rev,
-    isChanged: isToBeTold({ stored: undefined, noted }),
-    written: noted.gone,
-    sending: noted.sending,
-  }
-}
-
 // The music of a record, where the record is as syncing saw it.
 export function readAsSeen(
   stored: Stored | undefined,
   seen: Local,
 ): Score | undefined {
-  return stored && markOf(stored) === seen.written ? stored.score : undefined
+  return isAsSeen(stored, seen) ? stored?.score : undefined
 }
 
-// Whether what is here of a score, or that there is nothing, is as syncing
-// saw it.
-function isAsSeen(entry: Entry, seen: Local | undefined): boolean {
-  return markHere(entry) === seen?.written
+// Whether a record, or that there is none, is as syncing saw it.
+function isAsSeen(
+  stored: Stored | undefined,
+  seen: Local | undefined,
+): boolean {
+  return (stored && markOf(stored)) === seen?.written
 }
 
 // What is left once the library holds what the place has as revision
 // `rev`: a score, or none for one that was deleted.
 export function taken(
-  entry: Entry,
+  { stored }: Entry,
   id: string,
   kept: KeptScore | undefined,
   rev: number,
   seen: Local | undefined,
 ): Left | undefined {
-  if (!isAsSeen(entry, seen)) return undefined
-  const { stored, noted } = entry
+  if (!isAsSeen(stored, seen)) return undefined
   const theirs = kept
     ? { ...storedNew(kept.score), updated: kept.updated }
     : stored && (stored.deleted === undefined ? deletedNow(stored) : stored)
-  if (theirs) {
-    return { stored: theirs, noted: { id, rev, holds: markOf(theirs) } }
-  }
-  // Deleted at the place, and here no longer.
-  const gone = noted?.gone
-  return gone === undefined
-    ? undefined
-    : { noted: { id, rev, holds: gone, gone } }
+  return theirs && { stored: theirs, noted: { id, rev, holds: markOf(theirs) } }
 }
 
 // What is left once a score stands on the place's revision `rev`: in step
 // with it when the record that was seen is what was sent, and still to be
 // sent otherwise, as a record written since always is.
 export function stoodOn(
-  { stored, noted }: Entry,
+  { stored }: Entry,
   seen: Local,
   rev: number,
   isSent: boolean,
 ): Left | undefined {
-  const gone = stored ? undefined : noted?.gone
-  if (!stored && gone === undefined) return undefined
-  return {
-    noted: {
-      id: seen.id,
-      rev,
-      ...(isSent && { holds: seen.written }),
-      ...(gone !== undefined && { gone }),
-    },
-  }
+  if (!stored) return undefined
+  return { noted: { id: seen.id, rev, ...(isSent && { holds: seen.written }) } }
 }
 
 // What is left once the write that is about to be sent for a score is
 // noted, or that none is under way.
 export function sendingNoted(
-  entry: Entry,
+  { stored, noted }: Entry,
   seen: Local,
   sending: Sending | undefined,
 ): Left | undefined {
-  if (!isAsSeen(entry, seen)) return undefined
-  const { sending: _, ...rest } = entry.noted ?? { id: seen.id }
+  if (!stored || !isAsSeen(stored, seen)) return undefined
+  const { sending: _, ...rest } = noted ?? { id: seen.id }
   return { noted: sending ? { ...rest, sending } : rest }
 }
 
@@ -158,10 +127,10 @@ export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
 // What is left once a score is added under `id`, to be sent as a new one,
 // where that id is free.
 export function added(
-  entry: Entry,
+  { stored }: Entry,
   id: string,
   { score, updated }: KeptScore,
 ): Left | undefined {
-  if (markHere(entry) !== undefined) return undefined
+  if (stored) return undefined
   return { stored: { ...storedNew({ ...score, id }), updated } }
 }

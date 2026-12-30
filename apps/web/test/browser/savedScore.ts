@@ -57,38 +57,6 @@ export async function scoreDeleted(page: Page, title: string): Promise<void> {
   )
 }
 
-// Where the browser keeps anything that names a score by its id, in order:
-// the stores of every database, and the keys of what is stored beside them.
-export function keptOf(page: Page, id: string): Promise<string[]> {
-  return page.evaluate(async (wanted) => {
-    const found = [localStorage, sessionStorage]
-      .flatMap((storage) => Object.entries(storage))
-      .filter((entry) => entry.join().includes(wanted))
-      .map(([key]) => key)
-    for (const { name = '' } of await indexedDB.databases()) {
-      await new Promise<void>((resolve) => {
-        const request = indexedDB.open(name)
-        request.onsuccess = () => {
-          const database = request.result
-          const stores = [...database.objectStoreNames]
-          const read = database.transaction(stores)
-          for (const store of stores) {
-            const all = read.objectStore(store).getAll()
-            all.onsuccess = () => {
-              if (JSON.stringify(all.result).includes(wanted)) found.push(store)
-            }
-          }
-          read.oncomplete = () => {
-            database.close()
-            resolve()
-          }
-        }
-      })
-    }
-    return found.toSorted()
-  }, id)
-}
-
 // The open score as the library has it once its page is hidden, which is
 // when the editor saves at once: no test waits out the moment the editor
 // leaves between a change and saving it by itself. Storage answers the read
