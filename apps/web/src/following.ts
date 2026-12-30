@@ -5,6 +5,7 @@
 // themselves, until what sounds is on the screen again.
 
 import type { Line } from '@gakufu/render'
+import { scaleOf } from '@gakufu/render/scale'
 
 // How long nothing has scrolled for once a person's scroll has come to rest,
 // in milliseconds: what a finger threw reports each frame it moves in, and a
@@ -34,6 +35,18 @@ export type Follower = {
   // anew or has another size.
   lookAgain: () => void
   stop: () => void
+}
+
+// The part of the window that shows what two fingers zoomed into: the page alone
+// where they are on the screen, and all of the app where they are on a
+// computer's trackpad, which is the browser's own zoom.
+function zoomedInto(scroller: HTMLElement): DOMRect | undefined {
+  const { visualViewport: zoomed } = window
+  if (zoomed && zoomed.scale > 1) {
+    const { offsetLeft, offsetTop, width, height } = zoomed
+    return new DOMRect(offsetLeft, offsetTop, width, height)
+  }
+  return scaleOf(scroller) > 1 ? scroller.getBoundingClientRect() : undefined
 }
 
 export function startFollowing(page: Page): Follower {
@@ -132,19 +145,20 @@ export function startFollowing(page: Page): Follower {
     // Two fingers zoom into a part of the page, which nothing but this moves
     // along the line. It goes on by a whole step once what sounds has left it.
     followZoomed(mark) {
-      const { visualViewport: zoomed } = window
-      if (!zoomed || zoomed.scale <= 1) return
+      const seen = zoomedInto(scroller)
+      if (!seen) return
       const { left, top, bottom } = mark.getBoundingClientRect()
       const isInWindow =
-        left >= zoomed.offsetLeft &&
-        left <= zoomed.offsetLeft + zoomed.width &&
-        bottom > zoomed.offsetTop &&
-        top < zoomed.offsetTop + zoomed.height
+        left >= seen.left &&
+        left <= seen.right &&
+        bottom > seen.top &&
+        top < seen.bottom
       if (isInWindow) isZoomFollowed = true
       else if (isHeld()) isZoomFollowed = false
       else if (isZoomFollowed) {
         pannedAt = performance.now()
         mark.scrollIntoView({ block: 'nearest', inline: 'start' })
+        movedTo = scroller.scrollTop
       }
     },
 

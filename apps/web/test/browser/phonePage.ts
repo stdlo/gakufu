@@ -259,6 +259,18 @@ export function slides(page: Page, id: string) {
   }))
 }
 
+// How much larger than its own size the browser shows the page, with the bars,
+// and how much larger the music or a book's pages are in it.
+export function scales(page: Page): Promise<{ page: number; music: number }> {
+  return page.evaluate(() => {
+    const music = document.querySelector<HTMLElement>('.sheet, .pages')
+    return {
+      page: window.visualViewport?.scale ?? 1,
+      music: Number(music?.dataset.larger ?? 1),
+    }
+  })
+}
+
 // Where each thing that a finger could move has been scrolled to, across and
 // down, and where the bars stand.
 export function places(page: Page): Promise<Record<string, number>> {

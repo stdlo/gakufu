@@ -20,8 +20,8 @@ export function WritingTools(props: {
   // How the pages under them are dressed.
   shade: 'light' | 'dark'
   dress: ReturnType<typeof useScoreDress>
-  // What of the pages is in sight while they are made larger.
-  sight: Sight | undefined
+  // What of what they stand on is in sight where the browser has zoomed it.
+  zoomed: Sight | undefined
   canUndo: boolean
   canRedo: boolean
   // The page that is cleared, by its name, where it has anything on it.
@@ -32,16 +32,16 @@ export function WritingTools(props: {
   // The pencil came down on them and drew a line from there.
   onDrawnFrom: (start: React.PointerEvent, now: React.PointerEvent) => void
 }) {
-  const { tools, edge, sight, clears } = props
+  const { tools, edge, zoomed, clears } = props
   const { ink, isErasing } = tools
   // As large as ever, in the middle of what is in sight.
-  const place = sight && {
-    left: (sight.left + sight.right) / 2,
-    transform: `translateX(-50%) scale(${1 / sight.scale})`,
+  const place = zoomed && {
+    left: (zoomed.left + zoomed.right) / 2,
+    transform: `translateX(-50%) scale(${1 / zoomed.scale})`,
     transformOrigin: `50% ${edge === 'top' ? 0 : 100}%`,
     ...(edge === 'top'
-      ? { top: sight.top }
-      : { top: sight.bottom, bottom: 'auto', translate: '0 -100%' }),
+      ? { top: zoomed.top }
+      : { top: zoomed.bottom, bottom: 'auto', translate: '0 -100%' }),
   }
   const start = useRef<React.PointerEvent>(undefined)
   // The last press moved too far to be one.
@@ -63,7 +63,7 @@ export function WritingTools(props: {
     if (from?.pointerId !== event.pointerId) return
     const across = event.clientX - from.clientX
     const down = event.clientY - from.clientY
-    if (Math.hypot(across, down) * (sight?.scale ?? 1) <= SLIP) return
+    if (Math.hypot(across, down) * (zoomed?.scale ?? 1) <= SLIP) return
     start.current = undefined
     hasSlipped.current = true
     if (event.pointerType === 'pen') props.onDrawnFrom(from, event)

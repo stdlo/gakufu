@@ -54,10 +54,11 @@
    screen's whole width and the music is drawn as large as that allows:
    `ScoreSurface.tsx` has how wide a full sheet's lines are from the width and
    the padding above. A finger drawn sideways there goes to another score of a
-   list, so only up and down scrolls. */
+   list, so only up and down scrolls, until the music is larger than the
+   screen. */
 .sheet.full {
   padding: 0;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .sheet.full .page {
@@ -114,10 +115,10 @@
 }
 
 /* A finger drawn sideways over the music selects notes, so only up and
-   down scrolls there, and two fingers zoom. */
+   down scrolls there. */
 .music {
   position: relative;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .music.entry {

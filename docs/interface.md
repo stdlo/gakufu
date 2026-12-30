@@ -86,6 +86,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Letters set larger in the browser make a control higher, and wider only where its row has the room. The buttons of a bar for a finger share its width, and a word on one grows no further than its row still fits, by a size capped in `vw`: at twice the size nothing slides sideways that does not at the usual one.
 - At its end a box keeps the swipe (`overscroll-behavior`), so nothing behind it moves, and the page behind what is open over it stays put.
 - While a score plays, the page moves for a line that is not whole on the screen, which goes to the top, at once, and otherwise stays still. Who scrolls what sounds off the screen has the page to themselves until it is on the screen again, and by touch the scroll bar shows for them alone. A page zoomed into with two fingers goes along a line in steps.
+- Two fingers make larger what is read, the music, a book's pages, and the original pages a score was read from, and never the app around it. A browser's own zoom takes the whole page, so `touch-action` leaves it out everywhere, and `larger.ts` answers the pinch. The words of a song take the sizes their buttons give them instead, and break into lines anew, so that none has to be slid to.
 
 ## Reading
 

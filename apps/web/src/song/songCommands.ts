@@ -5,7 +5,8 @@ import type { Song } from '@gakufu/song'
 import { CHOICES, chooseSetting } from '../settings.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
-import { changeSize, SHAPE_NAMES } from './SongTools.tsx'
+import { SHAPE_NAMES } from './SongTools.tsx'
+import { changeSize } from './wordSize.ts'
 
 export type SongCommand = {
   title: string

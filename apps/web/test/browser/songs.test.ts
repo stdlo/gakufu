@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { clipboardPermissions } from '@gakufu/test-browser'
+import { chromiumOnly, clipboardPermissions } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
+import { swipe } from './phonePage.ts'
 
 const PHONE = { width: 390, height: 844 }
 const COMPUTER = { width: 1280, height: 820 }
@@ -625,6 +626,35 @@ test('a tap on a phone takes the bars off the song and one in the middle brings 
   assert.equal(await at(), before)
   assert.deepEqual(errors, [])
 })
+
+test(
+  'two fingers on a song make its words larger, with no line wider than the screen and the bars as they are',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp(PHONE)
+    await paste(page, LONG)
+    const drawn = () =>
+      sheet(page).evaluate((page) => ({
+        size: Number.parseFloat(
+          getComputedStyle(page.querySelector('.words') ?? page).fontSize,
+        ),
+        zoom: window.visualViewport?.scale,
+        across: page.scrollWidth,
+      }))
+    const before = await drawn()
+    const bars = await tools(page).boundingBox()
+    await swipe(
+      page,
+      { from: { x: 145, y: 400 }, to: { x: 120, y: 400 } },
+      { from: { x: 245, y: 400 }, to: { x: 270, y: 400 } },
+    )
+    const { size, ...rest } = await drawn()
+    assert.equal(Math.round((size / before.size) * 100), 150)
+    assert.deepEqual(rest, { zoom: 1, across: before.across })
+    assert.deepEqual(await tools(page).boundingBox(), bars)
+    assert.deepEqual(errors, [])
+  },
+)
 
 const tools = (page: Page) => page.getByRole('toolbar', { name: 'Song tools' })
 

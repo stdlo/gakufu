@@ -1,4 +1,5 @@
 import type { ScoreView } from '@gakufu/render'
+import { scaleOf } from '@gakufu/render/scale'
 import { useEffect, useRef, type RefObject } from 'react'
 import { changePassage, passagesDrawnTo, type PassageEnd } from './passage.ts'
 import { endAcross, type PassageLine } from './passageMarks.ts'
@@ -43,8 +44,13 @@ function End(props: Page & { end: PassageEnd; line: PassageLine }) {
   const middle = line.top + line.height / 2
 
   function placeOf(event: React.PointerEvent) {
-    const root = systems.current?.getBoundingClientRect()
-    return root && { x: event.clientX - root.left, y: event.clientY - root.top }
+    if (!systems.current) return undefined
+    const { left, top } = systems.current.getBoundingClientRect()
+    const scale = scaleOf(systems.current)
+    return {
+      x: (event.clientX - left) / scale,
+      y: (event.clientY - top) / scale,
+    }
   }
 
   return (

@@ -56,6 +56,7 @@ import { THIS_SONG, ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
+import { sizeWithFingers } from './wordSize.ts'
 
 const KEEP_FIRST = 'Viewing. Keep the song to edit.'
 const UNREAD = 'The text can’t be read yet. Mend it or close it first.'
@@ -112,6 +113,10 @@ export function SongScreen(props: {
   }, [song.title])
   useEffect(() => keepAwake(), [])
   useEffect(() => hush, [])
+  useEffect(
+    () => (sheet.current ? sizeWithFingers(sheet.current) : undefined),
+    [],
+  )
   // A pressed chord is known by its place, which may be another chord's once
   // the song has changed, as by another device.
   useEffect(() => {

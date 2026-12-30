@@ -14,7 +14,14 @@ import {
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { openApp as openDesk } from './editorPage.ts'
-import { notehead, openApp, press, swipeToRest } from './phonePage.ts'
+import {
+  notehead,
+  openApp,
+  press,
+  scales,
+  swipe,
+  swipeToRest,
+} from './phonePage.ts'
 
 const QUARTERS = { base: 'quarter', count: 4 } as const
 const THIRTY_SECONDS = { base: '32nd', count: 32 } as const
@@ -292,6 +299,32 @@ test(
       seen.filter(({ isInWindow }) => !isInWindow).length <= windows.length,
     )
     assert.equal(changes(seen.map(({ left }) => left)).length, 1)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'music made larger with two fingers goes along a line in steps, and on to the next, with the bars where they are',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openPiece(page)
+    const { x, y } = await notehead(page, 0)
+    await swipe(
+      page,
+      { from: { x: x + 20, y }, to: { x, y } },
+      { from: { x: x + 60, y }, to: { x: x + 80, y } },
+    )
+    assert.deepEqual(await scales(page), { page: 1, music: 2 })
+    await play(page)
+    const seen = await frames(page, 3)
+    // Three lines, each with a step or two along it and one back.
+    const steps = changes(seen.map(({ left }) => left))
+    assert.ok(steps.length >= 4 && steps.length <= 10, steps.join('; '))
+    assert.ok(
+      seen.filter(({ isInWindow }) => !isInWindow).length <= steps.length,
+    )
+    assert.equal(changes(seen.map(({ window }) => window)).length, 1)
     assert.deepEqual(errors, [])
   },
 )

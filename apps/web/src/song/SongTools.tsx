@@ -3,23 +3,12 @@ import { Transpose } from '../chords/Transpose.tsx'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { keepFocus } from '../Tool.tsx'
 import type { Shapes } from './chordShapes.ts'
+import { changeSize, sizeFrom } from './wordSize.ts'
 
 export const SHAPE_NAMES: Record<Shapes, string> = {
   guitar: 'Guitar',
   piano: 'Piano',
   none: 'None',
-}
-
-// The size of the words that is so many steps from another, or nothing past the
-// largest and the smallest.
-function sizeFrom(size: string, steps: number): string | undefined {
-  const sizes = CHOICES.songSize
-  return sizes[sizes.findIndex((one) => one === size) + steps]
-}
-
-export function changeSize(size: string, steps: 1 | -1): void {
-  const next = sizeFrom(size, steps)
-  if (next) chooseSetting('songSize', next)
 }
 
 // How far a song is from the key it was written in, the short way round.

@@ -54,7 +54,7 @@
 /* While it is read, a press on the sheet is a tap on the page, on a chord too,
    and a finger drawn sideways goes to another song of a list. */
 .song[data-reading] {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .song[data-reading] > .page :is(.chord, .chord-shapes button) {

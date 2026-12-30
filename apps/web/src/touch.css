@@ -1,6 +1,34 @@
 /* What a finger works the app with: the bar under the score, and what stands
    in its place. It comes after the other styles, and says nothing of paper. */
 
+@media screen {
+  /* What two fingers have made larger, as `larger.ts` says by how much, in the
+     box that shows it, which it then slides in both ways. */
+  :is(.sheet, .source, .pages)[data-larger] {
+    overflow: auto;
+  }
+
+  .sheet[data-larger] {
+    touch-action: pan-x pan-y;
+  }
+
+  [data-larger] > * {
+    transform: scale(var(--larger, 1));
+    transform-origin: 0 0;
+  }
+
+  /* Drawn anew at each step it would lag behind the fingers. It is drawn sharp
+     once they are lifted. */
+  [data-pinching] > * {
+    will-change: transform;
+  }
+
+  /* Nothing is selected while a score is read. */
+  .editor[data-reading] .sheet[data-larger] .music {
+    touch-action: pan-x pan-y;
+  }
+}
+
 /* The foot of the screen, which holds all of it, so that the page over it
    stays where it is whatever comes and goes there. */
 .foot {
@@ -12,7 +40,6 @@
 .cells {
   -webkit-user-select: none;
   user-select: none;
-  touch-action: manipulation;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);

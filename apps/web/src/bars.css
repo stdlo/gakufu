@@ -21,7 +21,7 @@
   border-bottom: var(--line) solid var(--edge);
   overflow: auto hidden;
   overscroll-behavior: contain;
-  touch-action: pan-x pinch-zoom;
+  touch-action: pan-x;
   flex: none;
 }
 

@@ -129,11 +129,12 @@
 }
 
 /* A double tap never zooms the page: it selects a measure in the score,
-   and two quick presses of a button are two presses. Pinching still
-   zooms. */
+   and two quick presses of a button are two presses. Nor do two fingers,
+   which would zoom the bars and the buttons with it: `larger.ts` makes the
+   music larger under them, and nothing else. */
 * {
   box-sizing: border-box;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 
 body {

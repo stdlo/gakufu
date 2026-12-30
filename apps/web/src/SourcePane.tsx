@@ -1,6 +1,7 @@
 import type { EventRef, Score } from '@gakufu/core'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useInSight } from './inSight.ts'
+import { enlargeWithFingers } from './larger.ts'
 import { select } from './selection.ts'
 import { turnToScore, type OpenSource } from './source.ts'
 import { issuesOf } from './issues.ts'
@@ -37,6 +38,10 @@ export function SourcePane(props: { source: OpenSource }) {
   )
 
   useInSight(pane, showCurrent, recognized)
+  useEffect(
+    () => (pane.current ? enlargeWithFingers(pane.current) : undefined),
+    [],
+  )
 
   function goTo(recognizedMeasure: number) {
     const index = score.measures.findIndex(
@@ -54,32 +59,37 @@ export function SourcePane(props: { source: OpenSource }) {
       aria-label="Original pages"
       ref={pane}
     >
-      {source.layout.pages.map((page, number) => (
-        <div
-          className="source-page"
-          key={source.urls[number]}
-          style={{ aspectRatio: `${page.width} / ${page.height}` }}
-        >
-          <img src={source.urls[number]} alt={`Original page ${number + 1}`} />
-          {page.measures.map((box) => (
-            <div
-              key={box.measure}
-              className={
-                (box.measure === recognized ? 'current ' : '') +
-                (unsure.has(box.measure) ? 'unsure' : '')
-              }
-              title={unsure.get(box.measure)}
-              style={{
-                left: percent(box.left, page.width),
-                top: percent(box.top, page.height),
-                width: percent(box.right - box.left, page.width),
-                height: percent(box.bottom - box.top, page.height),
-              }}
-              onClick={() => goTo(box.measure)}
+      <div>
+        {source.layout.pages.map((page, number) => (
+          <div
+            className="source-page"
+            key={source.urls[number]}
+            style={{ aspectRatio: `${page.width} / ${page.height}` }}
+          >
+            <img
+              src={source.urls[number]}
+              alt={`Original page ${number + 1}`}
             />
-          ))}
-        </div>
-      ))}
+            {page.measures.map((box) => (
+              <div
+                key={box.measure}
+                className={
+                  (box.measure === recognized ? 'current ' : '') +
+                  (unsure.has(box.measure) ? 'unsure' : '')
+                }
+                title={unsure.get(box.measure)}
+                style={{
+                  left: percent(box.left, page.width),
+                  top: percent(box.top, page.height),
+                  width: percent(box.right - box.left, page.width),
+                  height: percent(box.bottom - box.top, page.height),
+                }}
+                onClick={() => goTo(box.measure)}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
     </aside>
   )
 }

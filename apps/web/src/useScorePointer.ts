@@ -4,6 +4,7 @@
 
 import { cursorAt, type EventRef } from '@gakufu/core'
 import type { Hit, ScoreView, Written } from '@gakufu/render'
+import { scaleOf } from '@gakufu/render/scale'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
 import {
@@ -165,8 +166,13 @@ export function useScorePointer(props: {
   }, [])
 
   function pointIn(point: Point): { x: number; y: number } | undefined {
-    const rect = systems.current?.getBoundingClientRect()
-    return rect && { x: point.clientX - rect.left, y: point.clientY - rect.top }
+    if (!systems.current) return undefined
+    const { left, top } = systems.current.getBoundingClientRect()
+    const scale = scaleOf(systems.current)
+    return {
+      x: (point.clientX - left) / scale,
+      y: (point.clientY - top) / scale,
+    }
   }
 
   function hitAt(point: Point): Hit | undefined {
@@ -288,7 +294,8 @@ export function useScorePointer(props: {
     return !isBeside && headAt(lines, hit.staffLine) !== undefined
   }
 
-  // How far one step of the selected note's staff is on the screen.
+  // How far one step of the selected note's staff is, in the music's own
+  // pixels.
   function stepHeightAt(ref: EventRef): number {
     const top = view.current?.staffLineY(ref, 0)
     const next = view.current?.staffLineY(ref, 1)
@@ -349,7 +356,8 @@ export function useScorePointer(props: {
     // A lyric or chord box keeps the keyboard through a press on the
     // music, which only moves it.
     if (name === 'lyrics' || name === 'chords') event.preventDefault()
-    // A second finger zooms, and the first then does nothing more.
+    // A second finger makes the music larger, and the first then does nothing
+    // more.
     if (event.button !== 0 || !event.isPrimary) return
     if (event.pointerType === 'mouse') {
       press(event)

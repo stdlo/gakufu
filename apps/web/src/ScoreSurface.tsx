@@ -1,4 +1,5 @@
 import { ScoreView, type Box, type Look } from '@gakufu/render'
+import { scaleOf } from '@gakufu/render/scale'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
@@ -6,6 +7,7 @@ import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { PassageMarks } from './PassageMarks.tsx'
 import { passageLines, type PassageLine } from './passageMarks.ts'
+import { enlargeWithFingers } from './larger.ts'
 import { keepPlace, leftAt } from './places.ts'
 import { playhead, usePlaying } from './playback.ts'
 import {
@@ -215,8 +217,14 @@ export function ScoreSurface(props: {
     }
   }, [props.isFootCovered, isViewing, pointer])
 
-  // How far down the page something on it starts: the score's lines, whose own
-  // coordinates start there, or the text under them.
+  useEffect(
+    () => (sheet.current ? enlargeWithFingers(sheet.current) : undefined),
+    [],
+  )
+
+  // How far down the page something on it starts, as far as the page has to be
+  // scrolled to it: the score's lines, whose own coordinates start there, or
+  // the text under them.
   function viewTop(scroller: HTMLElement, root: HTMLElement): number {
     const above =
       root.getBoundingClientRect().top - scroller.getBoundingClientRect().top
@@ -230,7 +238,7 @@ export function ScoreSurface(props: {
     const root = systems.current
     if (!scroller || !root) return
     view.current?.drawBetween(lineTop, lineTop + scroller.clientHeight)
-    scroller.scrollTop = viewTop(scroller, root) + lineTop
+    scroller.scrollTop = viewTop(scroller, root) + lineTop * scaleOf(root)
   }
 
   // What of the score is on the screen, down its own lines: all but what is
@@ -249,8 +257,9 @@ export function ScoreSurface(props: {
     const covered = scrollPaddingBottom.endsWith('%')
       ? (clientHeight * padding) / 100
       : padding
-    const top = scrollTop - viewTop(scroller, root)
-    return { top, bottom: top + clientHeight - covered }
+    const scale = scaleOf(root)
+    const top = (scrollTop - viewTop(scroller, root)) / scale
+    return { top, bottom: top + (clientHeight - covered) / scale }
   }
 
   // The bars a mouse has are over the page and a finger's under it. The music
@@ -311,21 +320,22 @@ export function ScoreSurface(props: {
       view.current.layOutAroundScreen()
       // The lines are counted from the page's top, where the title is.
       const above = viewTop(scroller, root)
+      const scale = scaleOf(root)
       const lines = view.current.lines().map(({ top, bottom }) => ({
-        top: above + top,
-        bottom: above + bottom,
+        top: above + top * scale,
+        bottom: above + bottom * scale,
       }))
       const { scrollTop, clientHeight } = scroller
       const under = textUnder.current
       const end = under
-        ? viewTop(scroller, under) + under.offsetHeight
+        ? viewTop(scroller, under) + under.offsetHeight * scale
         : (lines.at(-1)?.bottom ?? 0)
       const to =
         direction === 1
           ? turnedOn(lines, scrollTop, clientHeight, end)
           : turnedBack(lines, scrollTop, clientHeight)
       if (to === undefined) return false
-      showFrom(to - above)
+      showFrom((to - above) / scale)
       return true
     })
     return () => setTurner(undefined)
@@ -338,7 +348,7 @@ export function ScoreSurface(props: {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return
-    const at = scroller.scrollTop - viewTop(scroller, root)
+    const at = (scroller.scrollTop - viewTop(scroller, root)) / scaleOf(root)
     top.current = view.current
       ?.lines()
       .findLast((line) => line.top <= at + 2)?.first

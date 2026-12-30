@@ -46,8 +46,10 @@ export function usePagesWriting(props: {
   // cleaned: while a key asks for it, and while a finger holds it.
   isAsked: boolean
   isHeld: boolean
-  // What of it is in sight while it is made larger.
-  sight: Sight | undefined
+  // How many times larger than its own size it is seen.
+  scale: number
+  // What of the element is in sight where the browser has zoomed the page.
+  zoomed: Sight | undefined
   // How the pages are dressed, light or dark among it.
   dress: ReturnType<typeof useScoreDress>
   hand: Hand
@@ -55,7 +57,7 @@ export function usePagesWriting(props: {
   onTaken: () => void
   onFailed: () => void
 }) {
-  const { piece, element, size, screens, now, near, sight } = props
+  const { piece, element, size, screens, now, near, zoomed } = props
   const { isAsked, isHeld } = props
   const shade = props.dress['data-dark'] ? 'dark' : 'light'
   const marks = useMarks(piece.book, props.onFailed)
@@ -113,7 +115,7 @@ export function usePagesWriting(props: {
     ink: tools.ink,
     isErasing: tools.isErasing,
     isByHand: tools.isByHand,
-    scale: sight?.scale ?? 1,
+    scale: props.scale,
     onBegin(isPen, down) {
       setOutside(false)
       tools.hold()
@@ -121,8 +123,8 @@ export function usePagesWriting(props: {
       if (piece.hidesMarks) showMarks().catch(props.onFailed)
       // The hand that holds the pencil would write too.
       if (isPen && tools.isByHand) tools.writeByHand(false)
-      const share = sight
-        ? (down - sight.top) / (sight.bottom - sight.top)
+      const share = zoomed
+        ? (down - zoomed.top) / (zoomed.bottom - zoomed.top)
         : down / size.height
       if (share < NEAR_AN_EDGE) setEdge('bottom')
       else if (share > 1 - NEAR_AN_EDGE) setEdge('top')
@@ -190,7 +192,7 @@ export function usePagesWriting(props: {
           edge={edge}
           shade={shade}
           dress={props.dress}
-          sight={sight}
+          zoomed={zoomed}
           canUndo={canUndo}
           canRedo={canRedo}
           clears={cleared && `page ${cleared.index + 1}`}

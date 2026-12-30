@@ -29,6 +29,7 @@ import {
   printedPdf,
   scannedPdf,
 } from './madeBook.ts'
+import { scales } from './phonePage.ts'
 import { keptOf } from './savedScore.ts'
 import { countScreenLocks, holds } from './screenLocks.ts'
 
@@ -621,31 +622,38 @@ test('a list goes on from the last page of a score that is pages to a score of n
   await shows(page, 'Page 2')
 })
 
-test(
-  'a page made larger with a pinch is drawn as sharp as the screen',
-  chromiumOnly('Only Chromium lets a test pinch the screen.'),
-  async () => {
-    const { page } = await openApp()
-    await keepPages(page, printedPdf(2))
-    await shows(page, 'Page 1')
-    const session = await page.context().newCDPSession(page)
-    await session.send('Input.synthesizePinchGesture', {
-      x: 400,
-      y: 500,
-      scaleFactor: 3,
-    })
-    const over = page.locator('.screen.over canvas[data-drawn]')
-    await over.waitFor()
-    const { scale, sharpness } = await over.evaluate(
-      (canvas: HTMLCanvasElement) => ({
-        scale: window.visualViewport?.scale ?? 1,
-        sharpness: canvas.width / canvas.clientWidth,
-      }),
-    )
-    assert.ok(scale > 2, `${scale}`)
-    assert.ok(Math.abs(sharpness - scale) < 0.05, `${sharpness} at ${scale}`)
-  },
-)
+// What a pinch makes larger: two fingers on the screen the pages alone, and two
+// on a computer's trackpad, which are the browser's own zoom, all of the app.
+for (const [pinched, gestureSourceType, larger] of [
+  ['with two fingers', 'touch', 'music'],
+  ['on a trackpad', 'mouse', 'page'],
+] as const) {
+  test(
+    `a page made larger ${pinched} is drawn as sharp as the screen`,
+    chromiumOnly('Only Chromium lets a test pinch the screen.'),
+    async () => {
+      const { page } = await openApp()
+      await keepPages(page, printedPdf(2))
+      await shows(page, 'Page 1')
+      const session = await page.context().newCDPSession(page)
+      await session.send('Input.synthesizePinchGesture', {
+        x: 400,
+        y: 500,
+        scaleFactor: 3,
+        gestureSourceType,
+      })
+      const over = page.locator('.screen.over canvas[data-drawn]')
+      await over.waitFor()
+      const { [larger]: scale, ...round } = await scales(page)
+      const sharpness = await over.evaluate(
+        (canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth,
+      )
+      assert.ok(scale > 2, `${scale}`)
+      assert.ok(Math.abs(sharpness - scale) < 0.05, `${sharpness} at ${scale}`)
+      assert.deepEqual(Object.values(round), [1])
+    },
+  )
+}
 
 for (const phone of [PHONE, NARROW_PHONE]) {
   test(`on a phone ${phone.width} wide a book is read and named with nothing past the screen’s side`, async () => {

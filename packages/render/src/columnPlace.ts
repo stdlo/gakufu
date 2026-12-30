@@ -2,6 +2,7 @@
 // while the lines over the screen change.
 
 import { endOf, holds, startOf, type System } from './columnLine.ts'
+import { scaleOf } from './scale.ts'
 
 // How far past the screen systems are laid out and drawn, in CSS pixels.
 export const NEAR = 600
@@ -49,7 +50,11 @@ export class PagePlace {
   screen(): { top: number; bottom: number } {
     const screen = this.scroller.getBoundingClientRect()
     const top = this.root.getBoundingClientRect().top
-    return { top: screen.top - top, bottom: screen.bottom - top }
+    const scale = scaleOf(this.root)
+    return {
+      top: (screen.top - top) / scale,
+      bottom: (screen.bottom - top) / scale,
+    }
   }
 
   // Says of each system the observer has not told of yet whether it is
@@ -115,7 +120,7 @@ export class PagePlace {
     const moved = this.topOf(held.measure) - held.top
     // A scroll position may be kept in whole pixels only, and setting one
     // can end a scroll that is still gliding, so none is set for nothing.
-    this.owed += moved
+    this.owed += moved * scaleOf(this.root)
     const whole = Math.round(this.owed)
     if (whole !== 0) this.scroller.scrollTop = from + whole
     this.owed -= whole
