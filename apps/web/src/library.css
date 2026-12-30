@@ -145,9 +145,11 @@
 }
 
 /* Which build it is, which on a phone nothing else says, is large enough to
-   read whatever the look's print is. */
+   read whatever the look's print is, and not spaced out, so that the date
+   stays on a small disc. */
 .sticker u {
   font-size: max(11px, 1em);
+  letter-spacing: normal;
   line-height: 1.25;
 }
 
@@ -200,6 +202,10 @@
 
   .library > .sticker :is(span, b) {
     display: inline;
+  }
+
+  .library > .sticker u {
+    letter-spacing: inherit;
   }
 
   .library > .sticker svg {

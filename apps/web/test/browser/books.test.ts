@@ -452,6 +452,7 @@ test('a score that is pages is deleted for good from its row, and the pages of i
     pieces: 1,
   })
   await deletedRow(page, 'Printed').getByRole('button', { name: 'Undo' }).tap()
+  await page.getByRole('link', { name: 'Printed' }).waitFor()
   await openRow(page, 'Printed')
   await shows(page, 'Page 1')
 
