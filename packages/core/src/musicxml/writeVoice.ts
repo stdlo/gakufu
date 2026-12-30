@@ -1,7 +1,11 @@
 // The notes of one voice in one measure as MusicXML, with what is
 // attached to them.
 
-import { tremoloEnds, type TremoloEnd } from '../betweenNotes.ts'
+import {
+  LENGTH_OF_BOTH,
+  tremoloEnds,
+  type TremoloEnd,
+} from '../betweenNotes.ts'
 import {
   fermataSide,
   fingerSide,
@@ -9,7 +13,6 @@ import {
   type Alter,
   type Arpeggio,
   type Articulation,
-  type DurationBase,
   type Event,
   type Hairpin,
   type Instrument,
@@ -105,14 +108,6 @@ function tremoloBetween(
   const type = ends[index]
   const strokes = events[type === 'stop' ? index - 1 : index]?.tremoloToNext
   return type && strokes ? { type, strokes } : undefined
-}
-
-// The value each note of a tremolo between two notes is written with: the
-// length of both.
-const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
-  half: 'whole',
-  quarter: 'half',
-  eighth: 'quarter',
 }
 
 export function writeVoice(

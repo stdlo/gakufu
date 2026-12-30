@@ -2,6 +2,7 @@
 // signs before its heads and its articulations.
 
 import {
+  LENGTH_OF_BOTH,
   midiNumber,
   type Alter,
   type Clef,
@@ -80,14 +81,6 @@ export function struct(event: Event) {
     duration: DURATION[event.duration.base],
     dots: event.duration.dots,
   }
-}
-
-// The value each note of a tremolo between two notes is drawn with: the
-// length of both.
-const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
-  half: 'whole',
-  quarter: 'half',
-  eighth: 'quarter',
 }
 
 // `between` is the strokes of the tremolo between two notes that the event

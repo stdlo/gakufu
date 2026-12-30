@@ -34,6 +34,7 @@ import {
   type MeasureMeta,
   type Part,
   type Score,
+  type Step,
 } from '../src/index.ts'
 
 const FIRST = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
@@ -1084,6 +1085,37 @@ test('an arpeggio, a tremolo, a tremolo between two notes, and a glissando survi
   // with the length of both.
   assert.equal(xml.match(/<type>half<\/type>/g)?.length, 4)
   assert.equal(xml.match(/<tremolo type="stop">2<\/tremolo>/g)?.length, 1)
+})
+
+test('each length a tremolo between two notes may have is written as the length of both, and read back', () => {
+  for (const [base, both] of [
+    ['half', 'whole'],
+    ['quarter', 'half'],
+    ['eighth', 'quarter'],
+  ] as const) {
+    const empty = newScore({
+      id: 'test',
+      title: 'Test',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const note = (step: Step): Event => ({
+      duration: { base, dots: 0 },
+      notes: [{ step, alter: 0, octave: 5 }],
+    })
+    const { score } = writeEvents(empty, START, [
+      { ...note('C'), tremoloToNext: 2 },
+      note('E'),
+    ])
+    const xml = exportMusicXml(score)
+    const types = [...xml.matchAll(/<type>(\w+)<\/type>/g)].map(
+      ([, type]) => type,
+    )
+    assert.deepEqual(types.slice(0, 2), [both, both])
+    assert.deepEqual(importMusicXml(xml, 'test').score.parts, score.parts)
+  }
 })
 
 test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura survive export and import', () => {
