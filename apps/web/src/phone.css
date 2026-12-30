@@ -21,14 +21,14 @@
   }
 
   /* How many are left to check stands over its word, as wide as a tool. */
-  .bar.top > .to-check {
+  :is(.bar.top, .cells) > .to-check {
     flex-direction: column;
     gap: 0;
     padding: 0;
     line-height: 1.1;
   }
 
-  .bar.top > .to-check > span {
+  :is(.bar.top, .cells) > .to-check > span {
     font-size: 11px;
     letter-spacing: normal;
   }

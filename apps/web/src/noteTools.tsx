@@ -25,7 +25,7 @@ export const REPEAT_SIGNS = '\uE040 \uE041'
 
 // The length shown pressed: the selected note's own, or in Notes the one the
 // next note gets.
-export function useShownLength(): Duration {
+function useShownLength(): Duration {
   return useEditor((editor) => {
     const only =
       editor.mode.name === 'normal' &&

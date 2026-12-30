@@ -82,7 +82,7 @@
 .cells > .tool {
   height: max(48px, var(--control));
   min-width: 0;
-  padding-inline: 0;
+  padding-inline: var(--space-4);
   gap: var(--space-6);
   border-color: var(--edge);
 }

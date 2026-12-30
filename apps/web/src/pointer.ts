@@ -5,7 +5,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-export type Pointer = 'mouse' | 'touch'
+type Pointer = 'mouse' | 'touch'
 
 // Whose words a sentence uses for what is pressed.
 export type By = 'keys' | 'touch'

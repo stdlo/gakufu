@@ -722,6 +722,7 @@ test("a recorder's piano keys are its own notes, and a guitar's give way to its 
   await page.getByLabel('Title').fill('Whistle')
   await page.getByLabel('Instrument').selectOption('recorder')
   await press(page, 'Make a score')
+  await page.locator('.systems svg').first().waitFor()
   await change(page, 'Piano keys')
   const keys = page.locator('.entry-piano button')
   assert.equal(await keys.first().getAttribute('aria-label'), 'C5')

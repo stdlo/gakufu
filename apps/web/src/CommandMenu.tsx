@@ -44,7 +44,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
       dimmed={!offered}
       onPointerDown={keepFocus}
     >
-      {name}
+      <span>{name}</span>
     </Opener>
   )
 }

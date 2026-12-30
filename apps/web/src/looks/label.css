@@ -89,9 +89,7 @@
       .popover-body .choices *,
       .plus-sheet *
     ),
-  [data-look='label']
-    :is(.bar.under, .cells)
-    .tool:is([popovertarget], :has(> span)),
+  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
   [data-look='label'] .segmented > label > span {
     font-family: var(--small-font);
     font-size: var(--text-label);
@@ -102,9 +100,7 @@
 
   /* A word on a key under the score grows with the browser's letters only
      as far as a row of such keys still fits a phone, as in every look. */
-  [data-look='label']
-    :is(.bar.under, .cells)
-    .tool:is([popovertarget], :has(> span)),
+  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
   [data-look='label'] :is(.bar.under, .cells) .tool:has(> span) > span {
     font-size: min(var(--text-label), 3.75vw);
   }
@@ -114,7 +110,7 @@
   [data-look='label']
     :is(
       .bar .tool:not(.glyph),
-      :is(.bar.under, .cells) .tool:is([popovertarget], :has(> span)),
+      :is(.bar.under, .cells) .tool:has(> span),
       .library > header button:not(.wordmark)
     ) {
     letter-spacing: normal;
