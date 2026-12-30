@@ -17,6 +17,7 @@ import {
   setTremoloToNext,
   writeEvents,
   type Event,
+  type Note,
   type Score,
   type Step,
 } from '@gakufu/core'
@@ -411,6 +412,56 @@ test('a piano part of one staff has on its keys the hand that its staff is for',
     .getByRole('complementary', { name: 'Fingering' })
     .getByRole('heading', { name: 'Left hand' })
     .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a chord symbol over a melody’s note or a rest has its chord on the keys, to be heard, and notes that are a chord stay as they are written', async () => {
+  const { page, errors } = await openApp()
+  const empty = newScore({
+    id: 'lead',
+    title: 'Lead',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 3,
+  })
+  const whole = { base: 'whole', dots: 0 } as const
+  const note = (step: Step, octave: number): Note => ({
+    step,
+    alter: 0,
+    octave,
+  })
+  const { score } = writeEvents(
+    empty,
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      { duration: whole, chordSymbol: 'Cmaj7', notes: [note('E', 5)] },
+      { duration: whole, chordSymbol: 'Am7', notes: [] },
+      {
+        duration: whole,
+        chordSymbol: 'F',
+        notes: [note('A', 3), note('C', 4), note('F', 4)],
+      },
+    ],
+  )
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'lead.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('p')
+  const hand = page.getByRole('region', { name: 'Right hand' })
+  const hear = hand.getByRole('button', { name: 'Hear' })
+  for (const keys of [
+    'C4 finger 1, E4 finger 2, G4 finger 3, B4 finger 5',
+    'A4 finger 1, C5 finger 2, E5 finger 3, G5 finger 5',
+    'A3 finger 1, C4 finger 2, F4 finger 5',
+  ]) {
+    await hand.getByRole('img', { name: keys, exact: true }).waitFor()
+    assert.equal(await hear.isEnabled(), true)
+    await page.keyboard.press('l')
+  }
   assert.deepEqual(errors, [])
 })
 

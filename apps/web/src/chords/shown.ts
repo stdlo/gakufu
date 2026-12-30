@@ -1,5 +1,5 @@
-// What is played in the fingering panel and in the look-up, worked out from a chord symbol or from
-// notes, and moved by the look-up's own transposition.
+// What is played in the fingering panel and in the look-up, worked out from a
+// chord symbol or from notes, and moved by the look-up's own transposition.
 
 import {
   intervalForSemitones,

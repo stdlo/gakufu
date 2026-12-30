@@ -1,4 +1,5 @@
 import type { Note } from '@gakufu/core'
+import { nameChords, pianoShapes } from '@gakufu/theory'
 import { useMemo } from 'react'
 import { ChordNames } from './chords/ChordNames.tsx'
 import { usePickedName } from './chords/picked.ts'
@@ -98,11 +99,19 @@ export function Hand(props: Props) {
     )
   }
   if (instrument === 'piano') {
-    const onKeys = groups.flatMap((group) => group.notes)
+    const written = groups.flatMap((group) => group.notes)
+    // A chord symbol over a melody's note or a rest asks for its chord. Notes
+    // that are a chord already are the hand's own way to play it.
+    const isOfSymbol =
+      shown && 'symbol' in shown && nameChords(written).length === 0
+    const shape =
+      isOfSymbol && reading?.chord ? pianoShapes(reading.chord)[0] : undefined
+    const onKeys = shape?.pitches ?? written
     return (
       <HandOnKeys
         {...{ name, looking, part, staff, isOwn, octaves, isPassage, onHear }}
         notes={onKeys}
+        shape={shape}
         ways={
           reading &&
           (() => (
