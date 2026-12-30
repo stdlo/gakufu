@@ -1,0 +1,252 @@
+/* A score that is pages: the pages alone, as large as the screen. What is on
+   them is drawn as ink on white, which takes the colour of the paper, and on a
+   dark sheet is turned over, as the music of a score is. */
+.pages {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pinch-zoom;
+  isolation: isolate;
+}
+
+/* One that was made larger is moved with a finger. */
+.pages[data-larger] {
+  touch-action: manipulation;
+}
+
+.pages > .screen {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+}
+
+/* The next pages and those before are drawn, and not in sight. */
+.pages > .screen[aria-hidden='true']:not(.over) {
+  visibility: hidden;
+}
+
+.drawing {
+  position: absolute;
+  background: var(--paper);
+  isolation: isolate;
+}
+
+/* What lies over the page leaves it in sight until it is drawn itself. */
+.pages > .screen.over {
+  background: none;
+}
+
+.pages .over .drawing:not(:has([data-drawn])) {
+  visibility: hidden;
+}
+
+.drawing > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+
+@media screen {
+  [data-dark] > * .drawing > canvas,
+  .strip[data-dark] > img {
+    filter: invert(1);
+    mix-blend-mode: screen;
+  }
+}
+
+/* A page as it was has its own paper. */
+:is(.drawing > canvas, .strip > img)[data-as-it-was][data-as-it-was] {
+  filter: none;
+  mix-blend-mode: normal;
+}
+
+/* A book that is cut into its pieces: what is said of all of them stays in
+   sight over them, and under it each piece has its name and its part of the
+   pages. */
+.cut-page > header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: var(--space-6);
+  background: var(--chrome);
+  border: 1px solid var(--edge);
+}
+
+.cut-page > header > .book-name {
+  flex: 1 1 8ch;
+  order: 0;
+  min-width: 8ch;
+  font-weight: 600;
+}
+
+.cut-page > header > p {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.cut-page > header > progress {
+  flex: 1 0 100%;
+}
+
+.cut-page > header > .one-staff {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.cut-page .tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-width: var(--control);
+  min-height: var(--control);
+  cursor: pointer;
+}
+
+.cut-page > .hint {
+  margin: var(--space-4) 0 0;
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.cut-page .pieces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  margin: var(--space-12) 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What the keyboard goes to is scrolled to under the header, not behind
+   it. */
+.cut-page .pieces :is(button, input) {
+  scroll-margin-top: 10rem;
+}
+
+.cut-page :is(.piece-head, .piece-end) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+
+.cut-page .piece-head > input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.cut-page .piece-end > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A finger that drags it doesn't scroll the page. */
+.cut-page .handle {
+  display: grid;
+  place-items: center;
+  min-width: max(44px, var(--control));
+  min-height: max(44px, var(--control));
+  padding: 0;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cut-page .pieces p {
+  margin: 0;
+  padding: var(--space-6) var(--space-12);
+}
+
+.cut-page .strip {
+  position: relative;
+  overflow: clip;
+  background: var(--paper);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+.cut-page .strip > img {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  mix-blend-mode: multiply;
+}
+
+/* What no score is made of. */
+.cut-page .left > .strip > img {
+  opacity: 0.4;
+}
+
+/* The gap between two lines of music: all of it is the button, with a line
+   across it and its word at the page's edge. */
+.cut-page .cut {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  height: max(24px, 1.6rem);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  transform: translateY(-50%);
+}
+
+.cut-page .cut.at-top {
+  align-items: start;
+  transform: none;
+}
+
+.cut-page .cut::after {
+  flex: 1;
+  border-top: 1px dashed var(--field-edge);
+  content: '';
+}
+
+.cut-page .cut > span {
+  padding: 0 var(--space-6);
+  color: var(--ink);
+  font-size: var(--text-small);
+  background: var(--paper);
+  border: 1px solid var(--field-edge);
+}
+
+/* A mouse finds it by going over it; a finger has to see it. */
+@media (hover: hover) {
+  .cut-page .cut:not(:hover, :focus-visible)::after,
+  .cut-page .cut:not(:hover, :focus-visible) > span {
+    visibility: hidden;
+  }
+
+  .cut-page .cut:hover {
+    background: none;
+  }
+}
+
+@media screen and (pointer: coarse) {
+  .cut-page .cut {
+    height: 44px;
+  }
+}

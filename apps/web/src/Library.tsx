@@ -1,5 +1,6 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { PagesRow } from './book/PagesRow.tsx'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import {
   clearDeleted,
@@ -239,6 +240,8 @@ export function Library(props: {
       )
     : []
 
+  const listAll = () => listScores().then(setScores)
+
   function deletedRow(listed: Listed, isJustNow: boolean) {
     return (
       <DeletedRow
@@ -258,6 +261,44 @@ export function Library(props: {
     if (!stored) return setScores(await listScores())
     setScores((list) =>
       list?.map((listed) => (listed.id === id ? listingOf(stored) : listed)),
+    )
+  }
+
+  async function listDeleted(id: string) {
+    forgetProblem()
+    setJustDeleted((all) => [...all, id])
+    await listAll()
+  }
+
+  function row(listed: Listed) {
+    if (listed.deleted !== undefined) return deletedRow(listed, true)
+    if (listed.pages !== undefined) {
+      return (
+        <PagesRow
+          key={listed.id}
+          listed={listed}
+          hasPlace={atPlace.isUsed}
+          onChanged={listAll}
+          onDeleted={() => listDeleted(listed.id)}
+        />
+      )
+    }
+    return (
+      <ScoreRow
+        key={listed.id}
+        listed={listed}
+        isKept={atPlace.kept.get(listed.id) === markOf(listed)}
+        onChanged={listAll}
+        onRead={(stored) => listAgain(listed.id, stored)}
+        onTakePart={(score, instrument) =>
+          partAsScore.ask({
+            score,
+            part: 0,
+            ...(instrument && { instrument }),
+          })
+        }
+        onDeleted={() => listDeleted(listed.id)}
+      />
     )
   }
 
@@ -379,33 +420,7 @@ export function Library(props: {
           onRefused={refuse}
         />
       )}
-      <ul className="rows">
-        {shown.map((listed) =>
-          listed.deleted !== undefined ? (
-            deletedRow(listed, true)
-          ) : (
-            <ScoreRow
-              key={listed.id}
-              listed={listed}
-              isKept={atPlace.kept.get(listed.id) === markOf(listed)}
-              onChanged={() => listScores().then(setScores)}
-              onRead={(stored) => listAgain(listed.id, stored)}
-              onTakePart={(score, instrument) =>
-                partAsScore.ask({
-                  score,
-                  part: 0,
-                  ...(instrument && { instrument }),
-                })
-              }
-              onDeleted={async () => {
-                forgetProblem()
-                setJustDeleted((all) => [...all, listed.id])
-                setScores(await listScores())
-              }}
-            />
-          ),
-        )}
-      </ul>
+      <ul className="rows">{shown.map(row)}</ul>
       {scores && shown.length === 0 && (
         <p className="empty">
           {search.trim() ? 'No score matches.' : 'No scores yet.'}

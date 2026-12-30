@@ -190,6 +190,9 @@ importers:
       '@gakufu/omr-file':
         specifier: workspace:*
         version: link:../../packages/omr-file
+      '@gakufu/pages':
+        specifier: workspace:*
+        version: link:../../packages/pages
       '@gakufu/place':
         specifier: workspace:*
         version: link:../../packages/place
@@ -272,6 +275,8 @@ importers:
         specifier: ^0.8.4
         version: 0.8.4
 
+  packages/pages: {}
+
   packages/place:
     dependencies:
       '@gakufu/core':
@@ -305,6 +310,9 @@ importers:
       '@gakufu/omr-client':
         specifier: workspace:*
         version: link:../omr-client
+      '@gakufu/pages':
+        specifier: workspace:*
+        version: link:../pages
       '@gakufu/theory':
         specifier: workspace:*
         version: link:../theory

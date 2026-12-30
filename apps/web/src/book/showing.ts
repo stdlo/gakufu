@@ -1,0 +1,11 @@
+// What makes, shows, and changes the books in the library, in files of its own
+// that are fetched when one is first used.
+
+import './pages.css'
+
+export { duplicatePiece } from './changeBooks.ts'
+export { CutScreen } from './CutScreen.tsx'
+export { openCutting } from './cutting.ts'
+export { PagesWorker } from './drawing.ts'
+export { KeepPages } from './KeepPages.tsx'
+export { PagesScreen } from './PagesScreen.tsx'

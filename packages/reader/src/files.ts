@@ -10,6 +10,7 @@
 
 export const PYODIDE = 'pyodide-314.0.8/'
 export const PDFJS = 'pdfjs-dist-6.5.438/'
+export const PDFJS_FONTS = `${PDFJS}fonts/`
 export const HOMR = 'homr-1.0.0/'
 
 const PYODIDE_RELEASE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/'
@@ -157,6 +158,25 @@ export const COPIES: { to: string; from: string; files: string[] }[] = [
       'openjpeg.wasm',
       'openjpeg_nowasm_fallback.js',
       'qcms_bg.wasm',
+    ],
+  },
+  {
+    // What pdf.js draws letters with whose font a PDF names and does not hold.
+    // Those for Helvetica are under the GPL and not here: such letters are
+    // drawn in the device's own font without serifs.
+    to: PDFJS_FONTS,
+    from: 'pdfjs-dist/standard_fonts/',
+    files: [
+      'FoxitDingbats.pfb',
+      'FoxitFixed.pfb',
+      'FoxitFixedBold.pfb',
+      'FoxitFixedBoldItalic.pfb',
+      'FoxitFixedItalic.pfb',
+      'FoxitSerif.pfb',
+      'FoxitSerifBold.pfb',
+      'FoxitSerifBoldItalic.pfb',
+      'FoxitSerifItalic.pfb',
+      'FoxitSymbol.pfb',
     ],
   },
 ]

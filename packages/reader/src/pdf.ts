@@ -6,9 +6,16 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
+  type PageViewport,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
+// What else of pdf.js a document is opened and looked through with.
+export { OPS, PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
+export type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api.js'
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
-import { PDFJS } from './files.ts'
+import { PDFJS, PDFJS_FONTS } from './files.ts'
 import type { Word } from './words.ts'
 
 // What homr itself draws a PDF at, in dots an inch. A PDF's own unit is
@@ -34,8 +41,8 @@ export type PagePicture = {
 
 export type Pdf = {
   pages: number
-  // The page with this number, from 1, as a PNG.
-  draw: (page: number) => Promise<PagePicture>
+  // The page with this number, from 1, and the words it holds as text.
+  draw: (page: number) => Promise<{ canvas: OffscreenCanvas; words: Word[] }>
 }
 
 // The canvases pdf.js asks for while it draws.
@@ -82,14 +89,28 @@ export function faultOf(error: unknown): 'locked' | 'damaged' | undefined {
   return error instanceof InvalidPDFException ? 'damaged' : undefined
 }
 
-// Opens a PDF. `base` is the address of the app's `reader/`.
-export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
+// Opens a PDF for whoever draws its pages on canvases of their own. It is
+// given whole, or as what fetches each part of it when it is needed. `base`
+// is the address of the app's `reader/`.
+export function openDocument(
+  source: Pick<
+    DocumentInitParameters,
+    | 'data'
+    | 'range'
+    | 'rangeChunkSize'
+    | 'disableAutoFetch'
+    | 'disableStream'
+    | 'useWorkerFetch'
+  >,
+  base: string,
+): Promise<PDFDocumentProxy> {
   // pdf.js takes the file apart in a worker of its own, which ends when
   // this one does.
   GlobalWorkerOptions.workerPort ??= new PdfWorker()
-  const pdf = await getDocument({
-    data: file,
+  return getDocument({
+    ...source,
     wasmUrl: base + PDFJS,
+    standardFontDataUrl: base + PDFJS_FONTS,
     CanvasFactory: Canvases,
     FilterFactory: NoFilters,
     // Letters are drawn from their outlines: a worker has no document to
@@ -103,6 +124,47 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
     // The names of the fonts, by which the fonts of music are told.
     fontExtraProperties: true,
   }).promise
+}
+
+// The words a page holds as text, by where they are in a viewport of it. It is
+// asked for once the page is drawn, which brings its fonts, told by their names.
+export async function wordsOn(
+  page: PDFPageProxy,
+  viewport: PageViewport,
+): Promise<Word[]> {
+  const text = await page.getTextContent()
+  return text.items.flatMap((item): Word[] => {
+    // Words that stand upright, which marked content and turned text
+    // are not.
+    if (!('str' in item) || item.str.trim() === '') return []
+    const [across, up, , , x, y] = item.transform
+    if (up !== 0 || across <= 0) return []
+    // A notation program draws notes and clefs as the letters of a
+    // font of its own, which are no words.
+    const font: { name?: string } | undefined = page.commonObjs.has(
+      item.fontName,
+    )
+      ? page.commonObjs.get(item.fontName)
+      : undefined
+    if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
+      return []
+    }
+    const [left, baseline] = viewport.convertToViewportPoint(x, y)
+    return [
+      {
+        text: item.str,
+        left,
+        right: left + item.width * viewport.scale,
+        baseline,
+        size: item.height * viewport.scale,
+      },
+    ]
+  })
+}
+
+// Opens a PDF. `base` is the address of the app's `reader/`.
+export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
+  const pdf = await openDocument({ data: file }, base)
   return {
     pages: pdf.numPages,
     async draw(number) {
@@ -125,36 +187,9 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
           CanvasRenderingContext2D,
         viewport,
       }).promise
-      const text = await page.getTextContent()
-      const words = text.items.flatMap((item): Word[] => {
-        // Words that stand upright, which marked content and turned text
-        // are not.
-        if (!('str' in item) || item.str.trim() === '') return []
-        const [across, up, , , x, y] = item.transform
-        if (up !== 0 || across <= 0) return []
-        // A notation program draws notes and clefs as the letters of a
-        // font of its own, which are no words.
-        const font: { name?: string } | undefined = page.commonObjs.has(
-          item.fontName,
-        )
-          ? page.commonObjs.get(item.fontName)
-          : undefined
-        if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
-          return []
-        }
-        const [left, baseline] = viewport.convertToViewportPoint(x, y)
-        return [
-          {
-            text: item.str,
-            left,
-            right: left + item.width * viewport.scale,
-            baseline,
-            size: item.height * viewport.scale,
-          },
-        ]
-      })
+      const words = await wordsOn(page, viewport)
       page.cleanup()
-      return { ...(await pictureOf(canvas, { type: 'image/png' })), words }
+      return { canvas, words }
     },
   }
 }
