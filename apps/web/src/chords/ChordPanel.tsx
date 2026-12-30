@@ -99,36 +99,6 @@ export function ChordPanel(props: ChordPanelProps) {
 
   return (
     <div className="chord-panel" onKeyDown={keepButtonKeys}>
-      <div className="controls">
-        <input
-          type="search"
-          aria-label="Look up a chord"
-          placeholder="Look up a chord, such as Am7"
-          autoComplete="off"
-          spellCheck={false}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          // Escape gives the keyboard back to the score, and leaves what is
-          // looked up, which the browser would clear.
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
-            event.preventDefault()
-            event.currentTarget.blur()
-          }}
-        />
-        <Transpose semitones={semitones} onChange={setSemitones} />
-        <div role="group" aria-label="Instruments shown">
-          {ordered.map((instrument) => (
-            <button
-              key={instrument}
-              aria-pressed={!hidden.includes(instrument)}
-              onClick={() => toggle(instrument)}
-            >
-              {INSTRUMENT_NAMES[instrument]}
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="names">
         <h2 aria-live="polite">{reading && isShowing && titleOf(reading)}</h2>
         {reading && reading.names.length > 1 && (
@@ -161,6 +131,43 @@ export function ChordPanel(props: ChordPanelProps) {
             ))}
         </div>
       )}
+      <details
+        onToggle={({ currentTarget: fold }) =>
+          fold.scrollIntoView({ block: 'nearest' })
+        }
+      >
+        <summary>Look up or transpose</summary>
+        <div className="controls">
+          <input
+            type="search"
+            aria-label="Look up a chord"
+            placeholder="Look up a chord, such as Am7"
+            autoComplete="off"
+            spellCheck={false}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            // Escape gives the keyboard back to the score, and leaves what is
+            // looked up, which the browser would clear.
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              event.preventDefault()
+              event.currentTarget.blur()
+            }}
+          />
+          <Transpose semitones={semitones} onChange={setSemitones} />
+          <div role="group" aria-label="Instruments shown">
+            {ordered.map((instrument) => (
+              <button
+                key={instrument}
+                aria-pressed={!hidden.includes(instrument)}
+                onClick={() => toggle(instrument)}
+              >
+                {INSTRUMENT_NAMES[instrument]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
     </div>
   )
 }

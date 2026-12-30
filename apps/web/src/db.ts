@@ -85,7 +85,7 @@ export type StoredBook = Book & { begun?: number }
 // keeps no file in a private window, and refuses.
 export type KeptSoundfont = { id: string; name: string; file: File }
 
-// Where, before the measures to check were marked in the score itself, the
+// Where, before the unsure measures were marked in the score itself, the
 // recognized measures were kept that the user had passed as right.
 const CHECKED = 'checked'
 
@@ -151,7 +151,7 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 
 // The version of the library's database. Version 2 kept the scores, their
 // pages, and the measures passed as right in a store of their own. Version 3
-// kept what an import left out and marked the measures to check in the
+// kept what an import left out and marked the unsure measures in the
 // scores, and version 4 the scores with their held syllables. Test builds
 // had a version 3 and a version 4 of their own with the list of scores.
 // Version 5 kept all of that, version 6 the lists that scores are put in,

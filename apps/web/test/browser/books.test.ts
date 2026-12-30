@@ -34,6 +34,7 @@ async function chooseFiles(
   page: Page,
   files: ChosenFile | ChosenFile[],
 ): Promise<void> {
+  await button(page, 'Bring in').tap()
   await button(page, 'Import PDF').tap()
   await page.getByLabel('PDF or photos').setInputFiles(files)
   await button(page, 'Keep as pages').tap()
@@ -72,7 +73,7 @@ async function keepPages(
 
 async function toLibrary(page: Page): Promise<void> {
   await page.goto(address)
-  await button(page, 'Import PDF').waitFor()
+  await button(page, 'Bring in').waitFor()
 }
 
 async function openRow(page: Page, title: string): Promise<void> {
@@ -354,7 +355,6 @@ test('what only notes can do is not there on a score that is pages, and its name
       all.map((one) => one.getAttribute('title') ?? one.textContent.trim()),
     )
   assert.deepEqual(names.toSorted(), [
-    '?',
     'Close',
     'Cut into pieces',
     'Duplicate',
@@ -403,7 +403,7 @@ test('the pages of a book are cleared with the last score of it, two days after 
     now += 3 * day
     await page.clock.setFixedTime(now)
     await page.reload()
-    await button(page, 'Import PDF').waitFor()
+    await button(page, 'Bring in').waitFor()
   }
   await deleteAndWait('Copy of Printed')
   await until(async () => (await stored(page)).pieces === 1)

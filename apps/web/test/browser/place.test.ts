@@ -15,7 +15,7 @@ import {
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
-import { stopClockIn } from './editorPage.ts'
+import { openSounds, stopClockIn } from './editorPage.ts'
 import { printedPdf } from './madeBook.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 
@@ -482,7 +482,7 @@ test('a score played in an imported sound has the sound’s name on another devi
   await makeScore(desk, 'Aria')
   for (const key of ['n', 'c']) await desk.keyboard.press(key)
   const sent = requestsOf(desk.context())
-  await desk.getByRole('button', { name: 'This score' }).click()
+  await openSounds(desk)
   await desk.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   await desk.getByRole('button', { name: 'Pluck', exact: true }).click()
   await desk.getByRole('button', { name: 'Pluck, Test tones' }).waitFor()
@@ -498,7 +498,7 @@ test('a score played in an imported sound has the sound’s name on another devi
   await getBack(phone, words)
   await kept(phone, 'Aria')
   await openScore(phone, 'Aria')
-  await phone.getByRole('button', { name: 'This score' }).click()
+  await openSounds(phone)
   await phone
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()
@@ -672,6 +672,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
 test('a book kept as its pages stays on its device: nothing of it is sent, and its row says so while the other scores have their mark', async () => {
   const desk = await device()
   const onThisDevice = desk.getByText('On this device only')
+  await desk.getByRole('button', { name: 'Bring in' }).click()
   await desk.getByRole('button', { name: 'Import PDF' }).click()
   await desk.getByLabel('PDF or photos').setInputFiles(printedPdf(2))
   await desk.getByRole('button', { name: 'Keep as pages' }).click()

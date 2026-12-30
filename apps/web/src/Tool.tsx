@@ -10,9 +10,6 @@ import {
 import { getSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 
-// The music font's quarter rest.
-export const REST = '\uE4E5'
-
 // Runs a command, with the answer of one that asks.
 export type Run = (command: Command, answer?: string) => void
 
@@ -48,7 +45,7 @@ type ToolLook = {
   // mark is low over it, and a dot or a tuplet's number is small beside a
   // note, so it is drawn larger.
   glyph?: string
-  glyphKind?: 'centred' | 'low' | 'small'
+  glyphKind?: 'centred' | 'small'
   // Words on the button, which are then its name unless `label` names it.
   text?: string
   // A symbol on the button, which is named by its command or by `label`.
@@ -58,6 +55,8 @@ type ToolLook = {
   // For a tool that opens something: whether that is open.
   opened?: boolean
   disabled?: boolean
+  // For the one button of a bar that ends what is being done.
+  isMain?: boolean
   // Why the command does nothing now, though the mode offers it. The button is
   // dimmed, and the command says the same when it is pressed.
   idle?: string
@@ -70,7 +69,12 @@ export function CommandTool(props: ToolLook & { command: Command }) {
   const why = offered ? props.idle : undefined
   return (
     <button
-      className={['tool', props.glyph && 'glyph', props.glyphKind]
+      className={[
+        'tool',
+        props.glyph && 'glyph',
+        props.glyphKind,
+        props.isMain && 'primary',
+      ]
         .filter(Boolean)
         .join(' ')}
       aria-label={props.label ?? (props.text ? undefined : command.title)}

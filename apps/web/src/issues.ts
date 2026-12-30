@@ -1,7 +1,7 @@
-// Everything in a score that may be wrong and wants a look, as one list in
-// the order of the music: a time signature read wrong, measures that don't add
-// up, notes an import or a take was unsure of, a measure an import added as a
-// guess, notes the instrument cannot play, and a jump that cannot be followed.
+// The issues of a score: everything in it that may be wrong, as one list in
+// the order of the music: a time signature read wrong, measures that don't add up, notes an import or a
+// take was unsure of, a measure an import added as a guess, notes the
+// instrument cannot play, and a jump that cannot be followed.
 
 import {
   beatOf,
@@ -29,17 +29,17 @@ import {
 } from './findings.ts'
 import { rhythmOf, type Rhythm } from './rhythm.ts'
 
-export type CheckKind = FindingKind | 'time'
+export type IssueKind = FindingKind | 'time'
 
-export type Check = {
-  // The same for as long as the same thing is to check in the same place.
+export type Issue = {
+  // The same for as long as the same issue is in the same place.
   key: string
-  kind: CheckKind
+  kind: IssueKind
   // Every staff's measure it is about, in the order of the score.
   at: MeasureRef[]
   first: number
   last: number
-  // What is wrong and where, as a whole sentence.
+  // Where it is and what is wrong, for the line it has in the list.
   says: string
   // What passing it as right keeps, for a finding that is worked out from
   // the notes. An unsure measure is passed by taking its mark off.
@@ -54,10 +54,10 @@ export type Check = {
   misread?: MisreadTime
 }
 
-const UNSURE_KINDS: CheckKind[] = ['page', 'take', 'guess', 'unsure']
+const UNSURE_KINDS: IssueKind[] = ['page', 'take', 'guess', 'unsure']
 
 // Whether a finding is passed by taking the measure's mark off.
-export function isUnsureKind(kind: CheckKind): boolean {
+export function isUnsureKind(kind: IssueKind): boolean {
   return UNSURE_KINDS.includes(kind)
 }
 
@@ -76,10 +76,10 @@ const lastFound = new WeakMap<
   { decidedBy: unknown[]; findings: Finding[] }
 >()
 
-// What more than a staff's measure itself decides what is to check in it.
+// What more than a staff's measure itself decides its issues.
 type Around = { jump: BrokenJump | undefined; rhythm: Rhythm }
 
-// What is left to check in a staff's measure.
+// What is left of a staff's measure to look at.
 function findingsAt(
   score: Score,
   at: MeasureRef,
@@ -152,10 +152,10 @@ function beatsOf(ticks: number, time: TimeSignature): number {
 }
 
 function counted(count: number): string {
-  return count === 1 ? '1 note is' : `${count} notes are`
+  return count === 1 ? '1 note' : `${count} notes`
 }
 
-// What is wrong, as the end of a sentence that starts with the place.
+// What is wrong, after the place.
 function wrongWords(score: Score, finding: Finding, at: MeasureRef): string {
   const { kind, count, ticks = 0 } = finding
   const instrument = score.parts[at.part]?.instrument
@@ -165,16 +165,16 @@ function wrongWords(score: Score, finding: Finding, at: MeasureRef): string {
     case 'long': {
       const beats = beatsOf(ticks, time)
       const wanted = beatsOf(measureTicks(time), time)
-      return `${beats} ${beats === 1 ? 'beat' : 'beats'} where the time signature wants ${wanted}.`
+      return `${beats} ${beats === 1 ? 'beat' : 'beats'}, not ${wanted}.`
     }
     case 'page':
-      return 'the import was unsure of these notes.'
+      return 'notes may be misread.'
     case 'take':
-      return 'a note played in here was not heard clearly.'
+      return 'a note may be misheard.'
     case 'guess':
-      return 'this held chord is a guess.'
+      return 'the import added this chord.'
     case 'unsure':
-      return 'these notes were left unsure.'
+      return 'notes may be wrong.'
     case 'low':
       return `${counted(count)} too low for the ${instrument}.`
     case 'high':
@@ -229,18 +229,18 @@ function linesAt(score: Score, measure: number, around: Around): Line[] {
 
 // Whether measures in a row with the same finding are one line. An unsure
 // measure is looked at and passed by itself.
-function joinsRuns(kind: CheckKind): boolean {
+function joinsRuns(kind: IssueKind): boolean {
   return !isUnsureKind(kind) && kind !== 'jump'
 }
 
 function placeWords(numbers: number[], first: number, last: number): string {
-  if (numbers[first] === 0) return 'The pickup measure'
+  if (numbers[first] === 0) return 'Pickup measure'
   return first === last
     ? `Measure ${numbers[first]}`
     : `Measures ${numbers[first]} to ${numbers[last]}`
 }
 
-function checkOf(score: Score, numbers: number[], line: Line): Check[] {
+function issueOf(score: Score, numbers: number[], line: Line): Issue[] {
   const [head] = line.found
   if (!head) return []
   const at = line.found.map((found) => found.at)
@@ -276,11 +276,11 @@ function checkOf(score: Score, numbers: number[], line: Line): Check[] {
 
 // The line for a time signature that was read wrong, which stands for all the
 // measures that the right one makes right.
-function misreadCheck(
+function misreadIssue(
   score: Score,
   numbers: number[],
   { time, at }: Rhythm['misread'][number],
-): Check[] {
+): Issue[] {
   const first = at[0]?.measure
   const last = at.at(-1)?.measure
   if (first === undefined || last === undefined) return []
@@ -288,8 +288,8 @@ function misreadCheck(
   const place = placeWords(numbers, first, last)
   const beats = beatsOf(time.length, read)
   const wrong =
-    `${time.isOfAll ? 'all' : 'most'} hold ${beats} beats where the time ` +
-    `signature says ${read.beats}/${read.beatType}.`
+    `${time.isOfAll ? 'all' : 'most'} have ${beats} beats, ` +
+    `not ${read.beats}/${read.beatType}.`
   return [
     {
       key: `${time.from} time`,
@@ -307,7 +307,7 @@ function misreadCheck(
   ]
 }
 
-function build(score: Score): Check[] {
+function build(score: Score): Issue[] {
   const around = { jump: brokenJump(score), rhythm: rhythmOf(score) }
   const lines: Line[] = []
   // The lines that the next measure may still be joined to.
@@ -332,18 +332,18 @@ function build(score: Score): Check[] {
   const numbers = measureNumbers(score.measures)
   return [
     ...around.rhythm.misread.flatMap((found) =>
-      misreadCheck(score, numbers, found),
+      misreadIssue(score, numbers, found),
     ),
-    ...lines.flatMap((line) => checkOf(score, numbers, line)),
+    ...lines.flatMap((line) => issueOf(score, numbers, line)),
   ].toSorted((a, b) => a.first - b.first)
 }
 
-let last: { score: Score; list: Check[] } | undefined
+let last: { score: Score; list: Issue[] } | undefined
 
-// What is left to check in a score. It is worked out once for a score and
-// kept until the score is another, so moving about in a score costs
+// The issues left in a score. They are worked out once for a score
+// and kept until the score is another, so moving about in a score costs
 // nothing.
-export function toCheck(score: Score): Check[] {
+export function issuesOf(score: Score): Issue[] {
   if (last?.score !== score) last = { score, list: build(score) }
   return last.list
 }

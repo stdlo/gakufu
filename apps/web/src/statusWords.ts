@@ -28,7 +28,7 @@ export type Status = {
 
 const PICKED_ENDS: Told = {
   keys: 'Esc: the whole chord.',
-  touch: '“One note”: the next one down.',
+  touch: 'Tap it again: the whole chord.',
 }
 
 // What is said of the one picked note of a chord: its name, and where in

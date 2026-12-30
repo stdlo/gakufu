@@ -38,6 +38,7 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
+  --side: 360px;
   --control: max(28px, 2rem);
   /* The letters of the app's name and of titles. The music's scripts bring
      them as Academico, after the library is shown, so until then the page
@@ -198,15 +199,6 @@ select {
   }
 }
 
-/* The “?” that opens Help at what a panel leaves to it: a square beside the
-   panel's heading. */
-.help-at {
-  flex: none;
-  width: var(--control);
-  padding: 0;
-  color: var(--soft);
-}
-
 button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -249,7 +241,6 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .detail,
 .popover-body legend,
 .field > span,
-.speed span,
 #changelog h4 {
   font-family: var(--small-font);
   text-transform: var(--small-case);

@@ -225,7 +225,11 @@ export function PagesScreen(props: {
   const near = [now, now + 1, now - 1].filter((index) => screens[index])
   const isOther = isHeld || isAsked
   return (
-    <div className="editor" data-reading={isReading || undefined}>
+    <div
+      className="editor"
+      data-help="pages"
+      data-reading={isReading || undefined}
+    >
       <PagesBar
         piece={piece}
         back={list && { to: listAddress(list.id), name: list.name }}

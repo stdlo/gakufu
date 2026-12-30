@@ -197,7 +197,7 @@ export function SidePanel() {
     />
   )
   return (
-    <aside className="side" aria-label="Fingering">
+    <aside className="side" aria-label="Fingering" data-help="hands">
       {guitarPart && <HandSection title="On the neck">{neck}</HandSection>}
       {isPiano && (
         <HandOnKeys

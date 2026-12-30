@@ -63,7 +63,7 @@ function selectedStretches(
 
 const ONE_STAFF: Told = {
   keys: 'An octave line is for one staff. M selects one.',
-  touch: 'An octave line is for one staff. “Measures” selects one.',
+  touch: 'An octave line is for one staff. “Whole measure” selects one.',
 }
 
 const NEEDS_A_NOTE = 'An octave line needs a note to go over.'
@@ -118,7 +118,7 @@ const UNSUITED: Record<OctaveLineKind, string> = {
 function noneNeeded(where: string): Told {
   return {
     keys: `No notes ${where} need an octave line. “:8va” puts one.`,
-    touch: `No notes ${where} need an octave line. “8va” puts one.`,
+    touch: `No notes ${where} need an octave line. “Octave lines” puts one.`,
   }
 }
 

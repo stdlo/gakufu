@@ -1,7 +1,6 @@
 import { nameThatFits, type ImportReport } from '@gakufu/core'
 import { sizeOf, type Book, type PagesPiece, type Part } from '@gakufu/pages'
 import { useState } from 'react'
-import { HelpAt } from '../HelpAt.tsx'
 import { Icon } from '../icons.tsx'
 import { usePlace } from '../place.ts'
 import { Opener, Popover } from '../Popover.tsx'
@@ -101,7 +100,7 @@ export function PagesScore(props: {
     <Popover
       id="this-score"
       title="This score"
-      help={<HelpAt topic="pages" />}
+      about="pages"
       refusal={
         problem && (
           <div className="refusal">

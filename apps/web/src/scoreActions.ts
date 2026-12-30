@@ -10,6 +10,8 @@ export type ScoreAction = {
   label: string
   // The command that does it to the open score.
   command: string
+  // The kind of file it exports to another program, if it does.
+  format?: string
 } & (
   | { does: 'shareLink' }
   // How it makes a file of a score, open or not.
@@ -29,16 +31,18 @@ export const UNCHANGING_ACTIONS: ScoreAction[] = [
   {
     label: 'Export MusicXML',
     command: 'exportMusicXml',
+    format: 'MusicXML',
     does: 'save',
     save: saveMusicXml,
   },
   {
     label: 'Export MIDI',
     command: 'exportMidi',
+    format: 'MIDI',
     does: 'save',
     save: saveMidi,
   },
-  { label: 'Export PDF', command: 'print', does: 'print' },
+  { label: 'Export PDF', command: 'print', format: 'PDF', does: 'print' },
 ]
 
 // What makes a part that is for one instrument one for each of the others.

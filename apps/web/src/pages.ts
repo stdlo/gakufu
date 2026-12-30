@@ -1,5 +1,5 @@
 // A score just read from pages: each measure tied to its place on them, and
-// the measures the engine was unsure of marked to check.
+// the measures the engine was unsure of marked.
 
 import { markUnsure, type Score } from '@gakufu/core'
 import { UNSURE, type Layout } from '@gakufu/omr-client'

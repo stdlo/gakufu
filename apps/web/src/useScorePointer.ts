@@ -1,14 +1,29 @@
-// What a mouse, a finger, and a pen do on the music: a press selects or
-// writes, a drag selects a run or moves the note it started on, and a finger
-// that rests selects on to a note.
+// What a mouse, a finger, and a pen do on the music: a press selects, or with
+// a mouse writes, a drag selects a run or moves the note it started on, and a
+// finger that rests selects on to a note.
 
 import { cursorAt, type EventRef } from '@gakufu/core'
-import type { Hit, ScoreView } from '@gakufu/render'
+import type { Hit, ScoreView, Written } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
-import { headAt, pressOn } from './chordNotes.ts'
-import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
+import {
+  goToWrite,
+  headAt,
+  pick,
+  pickToWriteOver,
+  pressOn,
+  tapOn,
+} from './chordNotes.ts'
+import {
+  holdsSelecting,
+  isPrinted,
+  NORMAL,
+  sameEvent,
+  type EditingMode,
+  type Editor,
+} from './editor.ts'
 import { placeNote } from './entry.ts'
+import { touch } from './modes.ts'
 import { linesOf } from './overlay.ts'
 import {
   restOn,
@@ -18,6 +33,7 @@ import {
   selectTowards,
 } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { openText } from './verseText.ts'
 
 // A place on the screen, as a mouse or pointer event gives it.
 type Point = { clientX: number; clientY: number }
@@ -56,11 +72,23 @@ const DRAG_START = 10
 const PITCH_DRAG_START = 8
 // How far beside a note's drawing a press is still on its head.
 const HEAD_REACH = 3
+// How far from a note's head a finger is still on it while writing.
+const FINGER_REACH = 12
+// How far from a note or a staff a finger is still on it while viewing, where
+// a tap on the empty page puts the bars away.
+const PAGE_REACH = 14
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
 // Two taps on one note within this many milliseconds are a double tap.
 const DOUBLE_TAP_MS = 350
+
+// The mode that changes what is written at a note besides its pitch.
+function modeOf({ kind, verse = 1 }: Written): EditingMode {
+  if (kind === 'word') return { name: 'lyrics', verse }
+  if (kind === 'chordSymbol') return { name: 'chords' }
+  return { name: 'fingers', otherSide: false }
+}
 
 // The event a pointer is on: in Notes mode the nearest one in the voice
 // being written, and otherwise the nearest one in any voice that is
@@ -146,7 +174,48 @@ export function useScorePointer(props: {
     return at && view.current?.hit(at.x, at.y)
   }
 
-  // Selects the note at a click or a tap, or in Notes mode writes one.
+  // The note whose head a press is on. A mouse is on it nearly as far as it is
+  // drawn, so that a click on the next line or space writes there. A finger,
+  // which writes nothing there, has more.
+  function headUnder(
+    event: React.MouseEvent,
+    hit: Hit,
+  ): { ref: EventRef; note: number } | undefined {
+    const editor = getEditor()
+    const at = pointIn(event)
+    const { part, staff, measure } = hit
+    const isFinger = contact.current !== undefined
+    // The voice being written comes first where two have a note there.
+    const voices = hit.events
+      .map((_, voice) => voice)
+      .toSorted(
+        (a, b) =>
+          Number(b === editor.cursor.voice) - Number(a === editor.cursor.voice),
+      )
+    for (const voice of voices) {
+      const event = hit.events[voice]?.event
+      if (event === undefined || !at) continue
+      const ref = { part, staff, measure, voice, event }
+      const box = view.current?.eventBox(ref, true)
+      if (!box || !isPrinted(editor.score, ref)) continue
+      const across = isFinger ? FINGER_REACH : HEAD_REACH
+      const step = stepHeightAt(ref)
+      const up = isFinger ? Math.max(FINGER_REACH, step) : step * 0.75
+      const isBeside =
+        at.x < box.left - across || at.x > box.left + box.width + across
+      if (isBeside) continue
+      const away = linesOf(editor, ref).map((line) =>
+        Math.abs((view.current?.staffLineY(ref, line) ?? Infinity) - at.y),
+      )
+      const nearest = Math.min(...away)
+      if (nearest <= up) return { ref, note: away.indexOf(nearest) }
+    }
+    return undefined
+  }
+
+  // Selects the note at a click or a tap. In Notes mode a click writes one
+  // where there is no head under it, which the ghost note has shown. A tap,
+  // which nothing shows the place of, only says where the piano's keys write.
   function press(event: React.MouseEvent) {
     const hit = hitAt(event)
     const editor = getEditor()
@@ -163,12 +232,21 @@ export function useScorePointer(props: {
     }
     if (!hit) return
     if (editor.mode.name === 'notes') {
+      const head = headUnder(event, hit)
+      if (head) {
+        update((current) => pickToWriteOver(current, head.ref, head.note))
+        return
+      }
       const ref = refAt(hit, editor.cursor.voice)
       const { part, staff, measure } = hit
       const at = ref
         ? cursorAt(editor.score, ref)
         : { part, staff, measure, voice: editor.cursor.voice, tick: 0 }
-      update((current) => placeNote(current, at, hit.staffLine))
+      update((current) =>
+        contact.current
+          ? goToWrite(current, at)
+          : placeNote(current, at, hit.staffLine),
+      )
       return
     }
     const ref = refAt(hit, undefined)
@@ -178,8 +256,9 @@ export function useScorePointer(props: {
     if (event.shiftKey || holdsSelecting(editor)) {
       return update((current) => selectTowards(current, ref))
     }
+    const pressing = contact.current ? tapOn : pressOn
     update((current) =>
-      pressOn(current, ref, linesOf(current, ref), hit.staffLine),
+      pressing(current, ref, linesOf(current, ref), hit.staffLine),
     )
   }
 
@@ -294,11 +373,21 @@ export function useScorePointer(props: {
     }
   }
 
+  // A run drawn while viewing is offered what a tapped note is, once the
+  // finger is off it, so that nothing moves under the finger. What was said of
+  // the run stays.
+  function offerRun() {
+    const { mode, notice } = getEditor()
+    if (!contact.current?.isSelecting || mode.name !== 'view') return
+    update((editor) => ({ ...touch(editor, NORMAL), notice }))
+  }
+
   // A finger lifted from a note it rested on, while editing, selects on to
   // it from what is selected.
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
+    offerRun()
     const { name } = getEditor().mode
     const isResting =
       !from.hasMoved &&
@@ -323,18 +412,122 @@ export function useScorePointer(props: {
     return JSON.stringify([ref, head])
   }
 
-  function onClick(event: React.MouseEvent) {
-    // A mouse has already pressed, and a drag has selected.
-    if (!contact.current || contact.current.isSelecting) return
-    // The second of two taps is found here and not left to a double click,
-    // since a phone's browser may keep double taps for zooming.
+  // Whether a finger is on a note or a staff, and not on the page round them.
+  function isOnMusic(event: React.MouseEvent): boolean {
+    const at = pointIn(event)
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    if (!at || !ref) return false
+    const boxes = [
+      view.current?.eventBox(ref, true),
+      view.current?.measureBox(ref, true),
+    ]
+    return boxes.some(
+      (box) =>
+        box !== undefined &&
+        at.x >= box.left - PAGE_REACH &&
+        at.x <= box.left + box.width + PAGE_REACH &&
+        at.y >= box.top - PAGE_REACH &&
+        at.y <= box.top + box.height + PAGE_REACH,
+    )
+  }
+
+  // Whether a tap is the second of two on one thing. It is found here and not
+  // left to a double click, since a phone's browser may keep double taps for
+  // zooming.
+  function isSecondTap(event: React.MouseEvent): boolean {
     const { timeStamp: time } = event
     const on = tappedOn(event)
     const last = lastTap.current
-    const isSecond =
-      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
     lastTap.current = { on, time }
-    if (isSecond && getEditor().mode.name !== 'notes') pressTwice(event)
+    return (
+      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
+    )
+  }
+
+  // How far a point is from the box round a note, with its stem.
+  function awayFrom(ref: EventRef, at: { x: number; y: number }): number {
+    const box = view.current?.eventBox(ref, true)
+    if (!box) return Infinity
+    const across = Math.max(box.left - at.x, at.x - box.left - box.width, 0)
+    const along = Math.max(box.top - at.y, at.y - box.top - box.height, 0)
+    return Math.hypot(across, along)
+  }
+
+  // The word, chord symbol, or finger that a tap is on: the nearest within a
+  // finger's reach, where no note is nearer.
+  function writtenAt(event: React.MouseEvent): Written | undefined {
+    const at = pointIn(event)
+    const found = at && view.current?.written(at.x, at.y)
+    if (!found || found.distance > FINGER_REACH) return undefined
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    return ref && awayFrom(ref, at) < found.distance ? undefined : found
+  }
+
+  // Goes on to change something else with a finger, with what is typed kept
+  // first.
+  function goOnTo(change: (editor: Editor) => Editor): void {
+    const typing = document.activeElement
+    if (typing instanceof HTMLInputElement) typing.blur()
+    update(change)
+  }
+
+  // While something is changed, a tap on what is written at a note changes
+  // that, and one on a note's head the note, whatever was being changed. It
+  // stays with what is being changed while notes are written, while selecting
+  // is held on, and while the verses are typed as text, where a tap finds a
+  // note's place in it. Says whether it went on.
+  function goesOn(event: React.MouseEvent): boolean {
+    const editor = getEditor()
+    const { name } = editor.mode
+    const stays =
+      name === 'view' ||
+      name === 'notes' ||
+      holdsSelecting(editor) ||
+      openText(editor) !== undefined
+    if (stays) return false
+    const written = writtenAt(event)
+    if (written) {
+      goOnTo((current) =>
+        select({ ...current, mode: modeOf(written) }, written.ref),
+      )
+      return true
+    }
+    const hit = hitAt(event)
+    const head = hit && headUnder(event, hit)
+    if (!head || name === 'normal') return false
+    goOnTo((current) => pick({ ...current, mode: NORMAL }, head.ref, head.note))
+    return true
+  }
+
+  function onClick(event: React.MouseEvent) {
+    // A mouse has already pressed, and a drag has selected.
+    if (!contact.current || contact.current.isSelecting) return
+    if (getEditor().mode.name === 'view') {
+      const written = writtenAt(event)
+      if (written) {
+        event.stopPropagation()
+        update((editor) => touch(select(editor, written.ref), modeOf(written)))
+        return
+      }
+      if (!isOnMusic(event)) return
+      // What the page round the music does at a tap is not done as well.
+      event.stopPropagation()
+      const isTwice = isSecondTap(event)
+      if (isTwice) pressTwice(event)
+      else press(event)
+      update((editor) =>
+        touch(
+          editor,
+          isTwice ? { name: 'measures', staves: 'one' } : { name: 'normal' },
+        ),
+      )
+      return
+    }
+    const isTwice = isSecondTap(event)
+    if (goesOn(event)) return
+    if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
     else press(event)
   }
 
@@ -364,13 +557,16 @@ export function useScorePointer(props: {
     extendTo(hitAt(event))
   }
 
-  // In Notes mode, a ghost note shows where a click would put one.
+  // In Notes mode, a ghost note shows where a click would put one. On a head
+  // that is there, a click selects it and there is none, nor is there one for
+  // a pen held over the page, whose tap writes nothing.
   function showGhost(event: React.PointerEvent) {
     const editor = getEditor()
     const mark = ghost.current
     if (!mark) return
     const hit = editor.mode.name === 'notes' ? hitAt(event) : undefined
-    const ref = hit && refAt(hit, editor.cursor.voice)
+    const isWriting = hit !== undefined && !headUnder(event, hit)
+    const ref = isWriting ? refAt(hit, editor.cursor.voice) : undefined
     const box = ref && view.current?.eventBox(ref)
     const y = hit && view.current?.staffLineY(hit, hit.staffLine)
     mark.hidden = !box || y === undefined
@@ -388,7 +584,7 @@ export function useScorePointer(props: {
       }
       return
     }
-    showGhost(event)
+    if (event.pointerType === 'mouse') showGhost(event)
     if (mouseDrag.current) onDrag(event, mouseDrag.current)
   }
 
@@ -403,6 +599,7 @@ export function useScorePointer(props: {
       mouseDrag.current = undefined
     },
     onPointerCancel: () => {
+      offerRun()
       contact.current = undefined
     },
     // A finger resting on a note selects, and opens no menu of the

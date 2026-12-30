@@ -10,7 +10,6 @@ import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
-import { HelpAt } from './HelpAt.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
@@ -28,12 +27,19 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { goToCheck } from './checking.ts'
-import { KEEP_FIRST, partAtSelection, refuse, type Editor } from './editor.ts'
+import { goToIssue } from './issueActions.ts'
+import {
+  KEEP_FIRST,
+  NORMAL,
+  partAtSelection,
+  refuse,
+  type Editor,
+} from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
+import { Kit } from './Kit.tsx'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
@@ -41,7 +47,7 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
-import { isReading } from './modes.ts'
+import { isReading, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
@@ -65,6 +71,7 @@ import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
   showSource,
+  showSourceBeside,
   toggleSourceShown,
   useSource,
 } from './source.ts'
@@ -72,9 +79,9 @@ import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
-import { UnderBar } from './UnderBar.tsx'
-import { ToCheckPanel } from './ToCheck.tsx'
-import { toCheck, type Check } from './toCheck.ts'
+import { UnderBar, useAtMouse } from './UnderBar.tsx'
+import { IssuesPanel } from './Issues.tsx'
+import { issuesOf, type Issue } from './issues.ts'
 import { VerseText } from './VerseText.tsx'
 import {
   dropVerseText,
@@ -84,7 +91,8 @@ import {
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, isUnkept, update, useEditor } from './store.ts'
-import { pressedBy } from './pointer.ts'
+import { usePointer } from './pointer.ts'
+import { TouchBar } from './TouchBar.tsx'
 
 // The score and what was last said of its jumps, so the same is said once and
 // not at every playing.
@@ -95,8 +103,8 @@ let saidOfJumps: string | undefined
 function sayJumpNotice(): void {
   const { score } = getEditor()
   // A jump that was passed as right to leave as written is not spoken of.
-  const isToCheck = toCheck(score).some(({ kind }) => kind === 'jump')
-  const notice = isToCheck ? jumpNotice(score) : undefined
+  const isJumpAnIssue = issuesOf(score).some(({ kind }) => kind === 'jump')
+  const notice = isJumpAnIssue ? jumpNotice(score) : undefined
   if (!notice || saidOfJumps === `${score.id} ${notice}`) return
   saidOfJumps = `${score.id} ${notice}`
   update((editor) => refuse(editor, notice))
@@ -120,11 +128,18 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
   update((editor) => change(keepVerseText(editor)))
 }
 
-// Goes to a thing to check that was pressed, in the score and on the
-// original pages where it has them.
-function goTo(check: Check): void {
-  keepingTyped((editor) => goToCheck(editor, check))
+// Goes to an issue that was pressed, in the score and on the original pages
+// where it has them. While viewing, Change is then a tap away.
+function goTo(issue: Issue): void {
+  keepingTyped((editor) => touch(goToIssue(editor, issue), NORMAL))
   showSource()
+}
+
+// Does what a button of the list of issues says. While viewing nothing else
+// changes the score: this turns editing on as well, which brings the bar or
+// the kit that has Undo.
+function fix(change: (editor: Editor) => Editor): void {
+  keepingTyped((editor) => change(setEditing(touch(editor, NORMAL), true)))
 }
 
 function openStored(id: string): void {
@@ -153,28 +168,12 @@ function ifKept(make: () => void): void {
   else make()
 }
 
-const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
-
-const SLIDER_KEYS = [
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-]
+const ALWAYS_PIANO = 'The piano keys stay while notes are written.'
 
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.
 function belongsToControl(event: KeyboardEvent): boolean {
   const { target, key } = event
-  // A slider takes only the keys that move it, so the score keeps its
-  // own while the slider has the focus.
-  if (target instanceof HTMLInputElement && target.type === 'range') {
-    return SLIDER_KEYS.includes(key)
-  }
   if (
     target instanceof HTMLInputElement ||
     target instanceof HTMLSelectElement ||
@@ -217,7 +216,7 @@ export function EditorScreen(props: {
   // score, where it shows the neck. On a narrow screen it would take half
   // the music's room, so there it waits to be asked for.
   const [sidePanel, setSidePanel] = useState<
-    'fingering' | 'checks' | undefined
+    'fingering' | 'issues' | undefined
   >(() =>
     hasGuitar && window.matchMedia('(min-width: 801px)').matches
       ? 'fingering'
@@ -227,16 +226,18 @@ export function EditorScreen(props: {
   // finger has them besides whenever notes are written, but where the
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
+  const isByTouch = usePointer() === 'touch'
+  const isAtMouse = useAtMouse()
   const staysForFinger =
-    pressedBy() === 'touch' &&
+    isByTouch &&
     mode === 'notes' &&
     !(sidePanel === 'fingering' && instrument === 'guitar')
   const showsPiano = piano || staysForFinger
-  const toggleSide = (panel: 'fingering' | 'checks') =>
+  const toggleSide = (panel: 'fingering' | 'issues') =>
     setSidePanel((shown) => (shown === panel ? undefined : panel))
-  const leftToCheck = useEditor((editor) => toCheck(editor.score).length)
+  const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
-  const isWayIn = sidePanel !== 'checks' && leftToCheck > 0
+  const isWayIn = sidePanel !== 'issues' && issueCount > 0
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -286,12 +287,17 @@ export function EditorScreen(props: {
       togglePlayback()
       if (isPlaying()) sayJumpNotice()
     },
+    playFromHere: () => {
+      stopPlayback()
+      shell.togglePlayback()
+    },
     toggleRepeating,
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
       // Its sounds are listed there.
       const menu = document.getElementById('this-score')
       if (!menu?.matches(':popover-open')) menu?.showPopover()
+      menu?.querySelector('.sounds')?.setAttribute('open', '')
       document.getElementById(SOUNDFONT_FILE)?.click()
     },
     openPalette: () => {
@@ -301,7 +307,10 @@ export function EditorScreen(props: {
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => toggleSide('fingering'),
-    toggleChecks: () => toggleSide('checks'),
+    toggleIssues: () => {
+      if (sidePanel !== 'issues' && issueCount > 0) showSourceBeside()
+      toggleSide('issues')
+    },
     togglePiano: () => {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
@@ -342,6 +351,13 @@ export function EditorScreen(props: {
   }
 
   useEffect(keepOffKeyboard, [])
+
+  // A kit opens with nothing playing: what is heard would move on from what is
+  // being changed, and only a note's kit has the button that stops it.
+  const hasKit = isByTouch && mode !== 'view'
+  useEffect(() => {
+    if (hasKit) stopPlayback()
+  }, [hasKit, mode])
 
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
@@ -437,26 +453,27 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  const pianoKeys = showsPiano && <EntryPiano />
+  const onBar = {
+    run,
+    back: props.list && {
+      to: listAddress(props.list.id),
+      name: props.list.name,
+    },
+    playing,
+    sidePanel: sidePanel === 'fingering',
+    issues: sidePanel === 'issues',
+  }
+
   return (
     <div
       className="editor"
       data-mode={mode}
+      data-help={isByTouch ? 'touch' : mode}
       data-reading={reading || undefined}
     >
-      <TopBar
-        run={run}
-        back={
-          props.list
-            ? { to: listAddress(props.list.id), name: props.list.name }
-            : undefined
-        }
-        playing={playing}
-        sidePanel={sidePanel === 'fingering'}
-        checks={sidePanel === 'checks'}
-        piano={showsPiano}
-        listing={palette !== undefined}
-      />
-      {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
+      {!isByTouch && <TopBar {...onBar} listing={palette !== undefined} />}
+      {!isByTouch && mode !== 'view' && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
@@ -478,16 +495,16 @@ export function EditorScreen(props: {
           items={props.report.items}
           numbers={numbers}
           isWayIn={isWayIn}
-          onOpen={() => setSidePanel('checks')}
+          onOpen={shell.toggleIssues}
           onClose={props.onReportClosed}
         />
       )}
       <div className="work">
         {source?.shown && !reading && <SourcePane source={source} />}
         <ScoreSurface
-          onCheck={(check) => {
-            setSidePanel('checks')
-            goTo(check)
+          onIssue={(issue) => {
+            setSidePanel('issues')
+            goTo(issue)
           }}
           keepsPlace={props.list !== undefined}
           onTurn={shell.turnPage}
@@ -496,57 +513,63 @@ export function EditorScreen(props: {
           }}
         />
         {sidePanel === 'fingering' && !reading && <SidePanel />}
-        {sidePanel === 'checks' && !reading && (
-          <ToCheckPanel
+        {sidePanel === 'issues' && !reading && (
+          <IssuesPanel
             report={props.keptReport}
             onGo={goTo}
-            onFix={keepingTyped}
+            onFix={fix}
             onClose={() => setSidePanel(undefined)}
           />
         )}
       </div>
-      {isTextOpen && <VerseText />}
-      {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
-        <div className="under-score">
-          {showsPiano && <EntryPiano />}
-          {mode !== 'view' && <UnderBar run={run} />}
-        </div>
-      )}
-      {props.list && mode === 'view' && (
-        <ListBar title={title} list={props.list} onOpen={openNeighbour} />
-      )}
-      {typedLine && (
-        <TypedLine
-          onRun={run}
-          onRefused={(why) => update((editor) => refuse(editor, why))}
-          onClose={() => setTypedLine(false)}
+      <div className="foot">
+        {isTextOpen && <VerseText />}
+        {!reading && !isTextOpen && (
+          <div className="under-score">
+            {!hasKit && pianoKeys}
+            {hasKit && <Kit run={run} mode={mode} piano={pianoKeys} />}
+            {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
+          </div>
+        )}
+        {props.list && mode === 'view' && (
+          <ListBar title={title} list={props.list} onOpen={openNeighbour} />
+        )}
+        {typedLine && (
+          <TypedLine
+            onRun={run}
+            onRefused={(why) => update((editor) => refuse(editor, why))}
+            onClose={() => setTypedLine(false)}
+          />
+        )}
+        <StatusLine
+          hints={settings.hints === 'shown'}
+          chordKeys={settings.chordKeys}
+          playing={playing}
+          linked={props.linked !== undefined}
+          run={run}
         />
-      )}
-      <StatusLine
-        hints={settings.hints === 'shown'}
-        chordKeys={settings.chordKeys}
-        playing={playing}
-        linked={props.linked !== undefined}
-        run={run}
-      />
+        {isAtMouse && !isByTouch && mode !== 'view' && !isTextOpen && (
+          <UnderBar run={run} />
+        )}
+      </div>
+      {mode !== 'view' && <MorePanel run={run} />}
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
-          <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu
-            place="marks"
-            title="Marks"
-            run={run}
-            help={<HelpAt topic="marks" />}
-          />
+          <CommandMenu place="marks" title="Marks" run={run} about="marks" />
           <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
-      <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <ThisScore
+        run={run}
+        isLinked={props.linked !== undefined}
+        piano={showsPiano}
+        issues={sidePanel === 'issues'}
+      />
       <PartAsScore
         asked={partAsScore.asked}
         standsUnder="this-score"

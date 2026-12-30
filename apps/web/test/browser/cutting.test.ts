@@ -41,6 +41,7 @@ async function choosePhotos(
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(photos)
   await page.getByRole('button', { name: press, exact: true }).click()
@@ -420,6 +421,7 @@ test('pages taken for one piece can be cut while they are being read, and one pi
   await page.evaluate(() => {
     window.standInReader.waits = true
   })
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(photos)
   await button(page, 'Read').click()

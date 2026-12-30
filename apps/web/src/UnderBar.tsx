@@ -1,4 +1,5 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
+import { useEffect, useState } from 'react'
 import { pickNeeds } from './chordNotes.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
@@ -7,23 +8,51 @@ import { whereOf } from './lookup.ts'
 import { holdsSelecting, pickedNote } from './editor.ts'
 import { isStacking } from './modes.ts'
 import { useEditor } from './store.ts'
-import { REST, Tool, type Run } from './Tool.tsx'
+import { REPEAT_SIGNS, REST } from './noteTools.tsx'
+import { Tool, type Run } from './Tool.tsx'
 
-// The music font's repeat signs at the start and the end.
-const REPEAT_SIGNS = '\uE040 \uE041'
+const HELD_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
 
-// The bar under the score, which does to the selection what a keyboard's
-// keys do, for a finger or a mouse: it goes from note to note, moves the
-// selected notes, deletes, copies, and pastes them, where the mode does,
-// holds selecting on, picks one note of a chord, opens what can be done to
-// their rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes, the fingers in Fingers, and in Measures
-// a chord held longer or shorter, the repeat signs, and the endings. The
-// letters are for a mouse: a finger has the piano's keys above the bar. In
-// Lyrics it has what a phone's keyboard has no key for: the hyphen that
-// carries a word on, the verses, a verse's words moved a note, and the
-// verses as text.
+// Whether a mouse was pressed on the music and no key since, which says that
+// the mouse alone is in use. A key that is held while the mouse is pressed is
+// part of that press.
+export function useAtMouse(): boolean {
+  const [isAtMouse, setAtMouse] = useState(false)
+  useEffect(() => {
+    // The press is over by then, so that nothing moves under it.
+    const onPointerUp = ({ pointerType, target }: PointerEvent) => {
+      const isOnMusic = target instanceof Element && target.closest('.music')
+      if (pointerType === 'mouse' && isOnMusic) setAtMouse(true)
+    }
+    const onKeyDown = ({ key }: KeyboardEvent) => {
+      if (!HELD_KEYS.includes(key)) setAtMouse(false)
+    }
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('keydown', onKeyDown, { capture: true })
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('keydown', onKeyDown, { capture: true })
+    }
+  }, [])
+  return isAtMouse
+}
+
+// The bar over the foot of the page, which does to the selection what a
+// keyboard's keys do, for a mouse: it goes from note to note, moves the
+// selected notes, deletes, copies, and pastes them, where the mode does, holds
+// selecting on, picks one note of a chord, opens what can be done to their
+// rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes,
+// the fingers in Fingers, and in Measures a chord held longer or shorter, the
+// repeat signs, and the endings. In Lyrics it has the hyphen that carries a
+// word on, the verses, a verse's words moved a note, and the verses as text.
+// What is selected is brought from under it as it comes.
 export function UnderBar(props: { run: Run }) {
   const { run } = props
+  useEffect(() => {
+    document
+      .querySelector('.overlay .selected')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const stacking = useEditor(isStacking)
@@ -71,7 +100,7 @@ export function UnderBar(props: { run: Run }) {
   return (
     <div className="bar under" role="toolbar" aria-label="Notes">
       {mode === 'notes' && (
-        <div className="keys for-mouse">
+        <div className="keys">
           {STEPS.map((step) => (
             <Tool key={step} id={`note-${step}`} run={run} symbol={step} />
           ))}
@@ -110,15 +139,12 @@ export function UnderBar(props: { run: Run }) {
       )}
       {(mode === 'normal' || mode === 'measures') && (
         <div className="keys">
-          {/* From Normal it changes the mode, so there it says so, and a
-              finger, which has less room, goes by “Measures” and “All”. */}
-          {mode === 'measures' ? (
-            <Tool id="selectAll" run={run} text="All" />
-          ) : (
-            <div className="for-mouse">
-              <Tool id="selectAll" run={run} text="Measures: all" />
-            </div>
-          )}
+          {/* From Normal it changes the mode, so there it says so. */}
+          <Tool
+            id="selectAll"
+            run={run}
+            text={mode === 'measures' ? 'All' : 'Measures: all'}
+          />
           {mode === 'normal' && oneNote}
           <Tool id="select" run={run} text="Select" pressed={selecting} />
           {copying}
@@ -157,12 +183,8 @@ export function UnderBar(props: { run: Run }) {
           <>
             <Tool id="up" run={run} icon="up" />
             <Tool id="down" run={run} icon="down" />
-            {/* In Notes a finger has the piano's keys for the octave, and
-                its row is full. */}
-            <div className={mode === 'notes' ? 'octaves for-mouse' : 'octaves'}>
-              <Tool id="octaveUp" run={run} icon="up" symbol="8" />
-              <Tool id="octaveDown" run={run} icon="down" symbol="8" />
-            </div>
+            <Tool id="octaveUp" run={run} icon="up" symbol="8" />
+            <Tool id="octaveDown" run={run} icon="down" symbol="8" />
             <Tool id="delete" run={run} icon="erase" />
           </>
         )}

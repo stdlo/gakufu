@@ -159,7 +159,7 @@ export function brokenJump(score: Score): BrokenJump | undefined {
   return { measure: jump === -1 ? sign : jump, why }
 }
 
-// Everything the notes of a staff's measure give to check, passed or not.
+// Every issue that a staff's measure has by its notes, passed or not.
 export function workedOutAt(
   score: Score,
   at: MeasureRef,

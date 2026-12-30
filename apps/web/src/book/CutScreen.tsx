@@ -234,7 +234,7 @@ export function CutScreen(props: {
   const canCut = !isBusy && ending === undefined
   const made = pieces.filter(({ score }) => score !== undefined)
   return (
-    <main className="library cut-page">
+    <main className="library cut-page" data-help="pages">
       <CutHead
         name={name}
         does={does}

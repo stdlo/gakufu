@@ -29,6 +29,7 @@ import {
 import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
+import { openInMore, openOptions, openSounds } from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
 import { savedScore } from './savedScore.ts'
@@ -206,6 +207,7 @@ test('a book is kept as its pages with nothing fetched for it before and none of
   page.on('request', (request) => {
     if (request.method() !== 'GET') sent.push(request.url())
   })
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(printedPdf(3))
   assert.deepEqual([...askedLater(), ...askedOfReader()], [])
@@ -280,7 +282,7 @@ function askedLater(): string[] {
 async function openRecordedTake(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Play in' }).click()
+  await openInMore(page, 'Play in')
   await page.getByLabel('From').selectOption('recording')
 }
 
@@ -371,6 +373,7 @@ function askedOfReader(): string[] {
 
 // Opens Import PDF with the minuet chosen, ready for “Read”.
 async function chooseMinuet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(MINUET)
 }
@@ -521,6 +524,7 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
     `/O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>\nendobj\n` +
     'trailer\n<< /Root 1 0 R /Encrypt 3 0 R ' +
     `/ID [<${'33'.repeat(16)}> <${'33'.repeat(16)}>] /Size 4 >>\n%%EOF\n`
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   for (const [name, content, said] of [
     ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
@@ -603,7 +607,7 @@ test(
     // Another page opened meanwhile has nothing to tell of.
     const other = await context.newPage()
     await other.goto(address)
-    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
 
     const crashed = page.waitForEvent('crash')
@@ -614,7 +618,7 @@ test(
     await other.reload()
     await other.getByRole('alert').getByText(CUT_SHORT).waitFor()
     await other.reload()
-    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
     await context.close()
   },
@@ -631,7 +635,7 @@ test('a reading that was cancelled, or left by loading the page again, is not to
   await pressRead(page)
   await page.getByText('Fetching the reader…').waitFor()
   await page.reload()
-  await page.getByRole('button', { name: 'Import PDF' }).waitFor()
+  await page.getByRole('button', { name: 'Bring in' }).waitFor()
   assert.equal(await page.getByText(CUT_SHORT).count(), 0)
   await page.context().close()
 })
@@ -677,7 +681,7 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.deepEqual(askedLater(), [])
 
   await page
@@ -721,7 +725,7 @@ test(
     const page = await openControlled()
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
-    await page.getByRole('button', { name: 'This score' }).click()
+    await openSounds(page)
     await page.context().setOffline(true)
     const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
     await flute.click()
@@ -770,7 +774,7 @@ test('a sound of a soundfont is heard, chosen, and played, with only its reader 
   await page.evaluate(count)
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.deepEqual(askedLater(), [])
 
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
@@ -801,7 +805,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const recordings = 'later/sounds/baroque-recorder'
   const [first] = await readdir(join(dist, recordings))
   unending = `${recordings}/${first}`
@@ -817,7 +821,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   // The worker lives on, with the stalled file still on its way to it.
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
   const panel = page.getByRole('dialog', { name: 'This score' })
   await panel.getByText('“Baroque recorder” is loading.').waitFor()
@@ -888,7 +892,7 @@ async function openSlowRecorder(t: TestContext): Promise<{
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await countBytes(page)
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const panel = page.getByRole('dialog', { name: 'This score' })
   const hear = page.getByRole('button', { name: 'Hear Baroque recorder' })
   return { page, panel, hear }
@@ -1305,7 +1309,7 @@ test('the built page and its music are light or dark as chosen, or as the system
     await page.goto(address)
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
-    await page.getByRole('button', { name: 'Options' }).click()
+    await openOptions(page)
     await page.getByRole('radio', { name: chosen }).check()
     assert.deepEqual(
       await page.evaluate(() => {
@@ -1331,6 +1335,7 @@ test('the built page and its music are light or dark as chosen, or as the system
 
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText('A script, for lyrics too').click()
   for (const [link, name, start] of [
@@ -1378,7 +1383,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   // A changed recording has another name, so the browser has no copy of it
   // to give in the server's place: neither may it keep one of these.
   isKept = false
@@ -1414,6 +1419,7 @@ async function useEachLaterPart(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'First things' }).waitFor()
   await page.keyboard.press('Escape')
 
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()

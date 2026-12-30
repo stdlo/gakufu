@@ -2,7 +2,7 @@ import type { TabPosition } from '@gakufu/core'
 import type { HandPlace } from '@gakufu/theory'
 import { useEffect, useRef } from 'react'
 import { markClass, type HandMark } from './handMarks.ts'
-import { pressedBy } from './pointer.ts'
+import { usePointer } from './pointer.ts'
 
 // The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
@@ -83,7 +83,7 @@ export function Fretboard(props: {
   onPick: ((position: TabPosition) => void) | undefined
 }) {
   const { tuning, capo, positions, hand = [], next = [], onPick } = props
-  const isForFingers = onPick !== undefined && pressedBy() === 'touch'
+  const isForFingers = usePointer() === 'touch' && onPick !== undefined
   const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
     isForFingers ? FOR_FINGERS : WHOLE
   const fretX = (fret: number) => nut + fret * fretWidth

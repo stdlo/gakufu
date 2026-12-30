@@ -5,6 +5,7 @@ import {
   cursorAt,
   editingRange,
   eventAt,
+  eventAtCursor,
   instrumentRange,
   keyAlter,
   measureMetaAt,
@@ -17,6 +18,7 @@ import {
   stepInKey,
   tiedChain,
   transposePitch,
+  type Cursor,
   type EventRef,
   type KeySignature,
   type Note,
@@ -34,7 +36,8 @@ import {
   type Editor,
 } from './editor.ts'
 import { addToEvent, middleAt } from './entry.ts'
-import { moveStaff, select } from './selection.ts'
+import { withLengthOf } from './modes.ts'
+import { atCursor, moveStaff, select } from './selection.ts'
 import { inWords, type Told } from './pointer.ts'
 
 // Where the picked note is: its chord, and its place counted from the
@@ -68,6 +71,25 @@ export function headAt(lines: number[], staffLine: number): number | undefined {
   return (away[nearest] ?? Infinity) <= 1 ? nearest : undefined
 }
 
+// Selects a note by its head while writing, for the next letter to be written
+// over it.
+export function pickToWriteOver(
+  editor: Editor,
+  ref: EventRef,
+  note: number,
+): Editor {
+  return pick(withLengthOf(editor, ref), ref, note)
+}
+
+// Goes to a place while writing, for the next key to write there, over the
+// event it has, as a finger does that is on no head.
+export function goToWrite(editor: Editor, at: Cursor): Editor {
+  const there = eventAtCursor(editor.score, at)
+  return there
+    ? atCursor(withLengthOf(editor, there), there)
+    : { ...editor, cursor: at, selection: undefined }
+}
+
 // Selects what a press on the music is on. In Normal a press on the head
 // of one note of a chord picks that note, one beside the heads takes the
 // chord whole, and one on a rest says how a note is written there.
@@ -81,7 +103,10 @@ export function pressOn(
   if (lines.length === 0) {
     return refuse(
       select(editor, ref),
-      'A rest. “Notes” writes a note there.',
+      inWords({
+        keys: 'A rest. “Notes” writes a note there.',
+        touch: 'A rest. “Piano keys” writes a note there.',
+      }),
       'notes',
     )
   }
@@ -89,11 +114,30 @@ export function pressOn(
   return head === undefined ? select(editor, ref) : pick(editor, ref, head)
 }
 
+// Selects what a finger's tap on the music is on, as a press does, but for a
+// second tap on the note of a chord that is picked, which takes the chord
+// whole: on a phone the heads are too close together to tap beside them.
+export function tapOn(
+  editor: Editor,
+  ref: EventRef,
+  lines: number[],
+  staffLine: number,
+): Editor {
+  const tapped = pressOn(editor, ref, lines, staffLine)
+  const before = pickedNote(editor)
+  const now = pickedNote(tapped)
+  const isAgain =
+    before !== undefined &&
+    now?.place === before.place &&
+    sameEvent(before.at, now.at)
+  return isAgain ? select(editor, ref) : tapped
+}
+
 const PICK_NEEDS_CHORD = 'Select one chord first.'
 
 const PICK_ENDS_SELECTING: Told = {
   keys: 'Selecting takes whole chords. Esc, then pick a note.',
-  touch: 'Selecting takes whole chords. End it with “Select” first.',
+  touch: 'Selecting takes whole chords. “Stop” ends it.',
 }
 
 // The one chord that is selected, with how many notes it has, or nothing

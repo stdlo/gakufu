@@ -33,7 +33,7 @@ import {
 import { withoutStalePasses } from './findings.ts'
 import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
-import { inWords, type Told } from './pointer.ts'
+import { inWords, pressedBy, type Told } from './pointer.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -65,7 +65,10 @@ type Snapshot = {
 export type Mode =
   // Nothing changes the score. While `reading`, the page is the music alone,
   // as on a stand: the bars are away, and a tap or a key turns the page.
-  | { name: 'view'; reading?: true }
+  // `touched` is the mode that changes what a finger last touched.
+  { name: 'view'; reading?: true; touched?: EditingMode } | EditingMode
+
+export type EditingMode =
   // Keys move, select, and change what is selected. While `selecting`, a
   // move takes the selection on to where it goes.
   | { name: 'normal'; selecting?: true }
@@ -105,7 +108,7 @@ export const MODE_WORD: Record<ModeName, string> = {
 
 export const VIEW: Mode = { name: 'view' }
 export const READING: Mode = { name: 'view', reading: true }
-export const NORMAL: Mode = { name: 'normal' }
+export const NORMAL: EditingMode = { name: 'normal' }
 
 // Copied events that follow one another in a voice, the staff and the voice
 // they were in, and the octave lines their staff had over them.
@@ -137,9 +140,9 @@ export type Editor = Snapshot & {
   // The command that would have worked, named for the button the notice
   // has beside it.
   offer?: string
-  // The thing to check that was last gone to, by its key. It is the one
-  // being checked for as long as the selection stays in its measures.
-  checking: string | undefined
+  // The issue that was last gone to, by its key. It is the one
+  // looked at for as long as the selection stays in its measures.
+  issue: string | undefined
   // What plays round and round while it does. It is no part of the score, and
   // undo leaves it be.
   passage?: Passage | undefined
@@ -172,13 +175,18 @@ function hasNotes(score: Score): boolean {
   )
 }
 
+function modeToStart(): EditingMode {
+  return pressedBy() === 'touch' ? { name: 'notes', stacking: false } : NORMAL
+}
+
 // A score opens for viewing, so a stray key can't change it. One with no
-// notes yet opens for editing, since that is all there is to do with it.
+// notes yet opens for editing, since that is all there is to do with it, and
+// for a finger with the piano up, since there is nothing yet to touch.
 export function openScore(score: Score): Editor {
   const first = firstEvent(score)
   return {
     score,
-    mode: hasNotes(score) ? VIEW : NORMAL,
+    mode: hasNotes(score) ? VIEW : modeToStart(),
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     duration: { base: 'quarter', dots: 0 },
@@ -187,7 +195,7 @@ export function openScore(score: Score): Editor {
     clipboard: [],
     copiedFrom: undefined,
     notice: undefined,
-    checking: undefined,
+    issue: undefined,
     past: [],
     future: [],
   }
@@ -452,7 +460,7 @@ function linesGone(count: number): string | undefined {
 
 export const VIEW_ONLY: Told = {
   keys: 'Viewing. E to edit.',
-  touch: 'Viewing. “Edit” to edit.',
+  touch: 'Viewing. Tap a note, then “Change”.',
 }
 
 // The same of a score from a link, whose changes nothing would save.
