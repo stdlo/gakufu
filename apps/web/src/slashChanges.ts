@@ -6,13 +6,16 @@ import {
   durationTicks,
   eventAt,
   isRest,
+  measureNumbers,
   removeSlashes,
   slashBeats,
   slashRhythm,
   tiedChain,
   type EventRef,
+  type NotSlashed,
   type Slash,
   type Slashed,
+  type StayingMark,
 } from '@gakufu/core'
 import { distinct } from './changes.ts'
 import {
@@ -22,7 +25,18 @@ import {
   selected,
   type Editor,
 } from './editor.ts'
+import { measureList } from './measures.ts'
+import type { Told } from './pointer.ts'
 import { removedNotice, saying } from './restChanges.ts'
+
+// What a beat has when it has two of a mark.
+const TWO_OF: Record<StayingMark, string> = {
+  chordSymbol: 'two chord names',
+  words: 'words in two places',
+  dynamic: 'two dynamics',
+  hairpinStart: 'two hairpins',
+  pedalStart: 'two pedal marks',
+}
 
 // The editor with these slashes in it, saying what marks went.
 function withSlashes(editor: Editor, { score, removed }: Slashed): Editor {
@@ -55,9 +69,21 @@ export function slashes(editor: Editor): Editor {
     return withSlashes(editor, removeSlashes(editor.score, refs))
   }
   const slashed = slashBeats(editor.score, refs)
-  return slashed
-    ? selectedToLastBeat(editor, withSlashes(editor, slashed))
-    : refuse(editor, 'Slashes go on whole beats: select all of each.')
+  return 'why' in slashed
+    ? refuse(editor, whyNot(editor, slashed))
+    : selectedToLastBeat(editor, withSlashes(editor, slashed))
+}
+
+function whyNot({ score }: Editor, not: NotSlashed): Told | string {
+  if (not.why === 'part of a beat') {
+    return 'Slashes go on whole beats: select all of each.'
+  }
+  const where = measureList([not.measure], measureNumbers(score.measures))
+  const has = `A beat in ${where} has ${TWO_OF[not.mark]}.`
+  return {
+    keys: `${has} “rhythm slashes” keeps them.`,
+    touch: `${has} “Slashes in this rhythm” keeps them.`,
+  }
 }
 
 // Puts a slash in place of each selected note, in the rhythm they have, or

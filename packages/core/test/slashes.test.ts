@@ -9,6 +9,7 @@ import {
   joinVoices,
   newScore,
   removeSlashes,
+  setChordSymbol,
   setDuration,
   shiftSteps,
   slashBeats,
@@ -21,6 +22,7 @@ import {
   type EventRef,
   type Instrument,
   type Score,
+  type Slashed,
   type TimeSignature,
 } from '../src/index.ts'
 import { event } from './accompaniment.ts'
@@ -55,6 +57,13 @@ function refs(...events: number[]): EventRef[] {
   return events.map((at) => ({ ...FIRST, event: at }))
 }
 
+// These events with a slash on each beat in place of them.
+function slashOnBeats(score: Score, taken: EventRef[]): Slashed {
+  const slashed = slashBeats(score, taken)
+  assert.ok('score' in slashed)
+  return slashed
+}
+
 // The events of a voice as they are written: a note as 'C4 quarter', a slash
 // on a beat as '/ quarter', one in a rhythm as 'x quarter', and a rest as
 // 'r quarter', with a dot as '.' and a tie to the next as '~'.
@@ -86,8 +95,7 @@ test('notes are taken over by a slash on each beat, which keeps the chord’s na
       ],
     ],
   ])
-  const slashed = slashBeats(score, refs(0, 1, 2, 3))
-  assert.ok(slashed)
+  const slashed = slashOnBeats(score, refs(0, 1, 2, 3))
   const quarter = { duration: { base: 'quarter', dots: 0 }, notes: [] }
   assert.deepEqual(staffMeasureAt(slashed.score, FIRST).voices[0]?.events, [
     { ...quarter, chordSymbol: 'C', slash: 'beat' },
@@ -96,6 +104,76 @@ test('notes are taken over by a slash on each beat, which keeps the chord’s na
     { ...quarter, dynamic: 'p', slash: 'beat' },
   ])
   assert.deepEqual(slashed.removed, { slur: 1 })
+})
+
+test('what starts off a beat stays on the slash of that beat', () => {
+  const score = staffOf([
+    [
+      [
+        { ...dotted(event('C4', 'quarter')), chordSymbol: 'C' },
+        {
+          ...event('D4', 'eighth'),
+          chordSymbol: 'G',
+          words: 'choke',
+          dynamic: 'p',
+          hairpinStart: 'crescendo',
+          lyrics: [{ verse: 1, text: 'one' }],
+        },
+        { ...event('E4', 'half'), hairpinEnd: true },
+      ],
+    ],
+  ])
+  const slashed = slashOnBeats(score, refs(0, 1, 2))
+  const slash = { ...event('', 'quarter'), slash: 'beat' }
+  assert.deepEqual(staffMeasureAt(slashed.score, FIRST).voices[0]?.events, [
+    { ...slash, chordSymbol: 'C' },
+    {
+      ...slash,
+      chordSymbol: 'G',
+      words: 'choke',
+      dynamic: 'p',
+      hairpinStart: 'crescendo',
+      lyrics: [{ verse: 1, text: 'one' }],
+    },
+    slash,
+    { ...slash, hairpinEnd: true },
+  ])
+  assert.deepEqual(slashed.removed, {})
+})
+
+test('no slashes go on beats where one has two chord names, words, dynamics, hairpins, or pedal marks, and the measure is named', () => {
+  const whole = [event('C4', 'whole')]
+  const whyNot = (first: Partial<Event>, second: Partial<Event>) => {
+    const eighths = [
+      { ...event('C4', 'eighth'), ...first },
+      { ...event('D4', 'eighth'), ...second },
+    ]
+    const long = dotted(event('C4', 'half'))
+    const score = staffOf([[whole], [[...eighths, long]]], COMMON, 'piano')
+    const inSecond = refs(0, 1, 2).map((ref) => ({ ...ref, measure: 1 }))
+    return slashBeats(score, [FIRST, ...inSecond])
+  }
+  const two = { why: 'two in a beat', measure: 1 }
+  assert.deepEqual(whyNot({ chordSymbol: 'C' }, { chordSymbol: 'G' }), {
+    ...two,
+    mark: 'chordSymbol',
+  })
+  assert.deepEqual(whyNot({ words: 'let ring' }, { words: 'choke' }), {
+    ...two,
+    mark: 'words',
+  })
+  assert.deepEqual(whyNot({ dynamic: 'f' }, { dynamic: 'p' }), {
+    ...two,
+    mark: 'dynamic',
+  })
+  assert.deepEqual(
+    whyNot({ hairpinEnd: true }, { hairpinStart: 'diminuendo' }),
+    { ...two, mark: 'hairpinStart' },
+  )
+  assert.deepEqual(whyNot({ pedalEnd: true }, { pedalStart: true }), {
+    ...two,
+    mark: 'pedalStart',
+  })
 })
 
 test('a slash goes on each dotted beat of 6/8, and only where whole beats are taken', () => {
@@ -111,14 +189,13 @@ test('a slash goes on each dotted beat of 6/8, and only where whole beats are ta
     ],
     { beats: 6, beatType: 8 },
   )
-  const whole = slashBeats(score, refs(0, 1, 2))
-  assert.ok(whole)
+  const whole = slashOnBeats(score, refs(0, 1, 2))
   assert.deepEqual(written(whole.score), ['/ quarter.', '/ quarter.'])
-  const early = slashBeats(score, refs(0, 1))
-  assert.ok(early)
+  const early = slashOnBeats(score, refs(0, 1))
   assert.deepEqual(written(early.score), ['/ quarter.', 'E4 quarter.'])
-  assert.equal(slashBeats(score, refs(0)), undefined)
-  assert.equal(slashBeats(score, refs(1, 2)), undefined)
+  const part = { why: 'part of a beat' }
+  assert.deepEqual(slashBeats(score, refs(0)), part)
+  assert.deepEqual(slashBeats(score, refs(1, 2)), part)
 })
 
 test('one line of slashes takes the place of both voices of a measure, and one voice alone leaves the other', () => {
@@ -129,8 +206,7 @@ test('one line of slashes takes the place of both voices of a measure, and one v
     ],
   ])
   const lower = [0, 1].map((at) => ({ ...FIRST, voice: 1, event: at }))
-  const both = slashBeats(score, [...refs(0, 1), ...lower])
-  assert.ok(both)
+  const both = slashOnBeats(score, [...refs(0, 1), ...lower])
   assert.equal(staffMeasureAt(both.score, FIRST).voices.length, 1)
   assert.deepEqual(written(both.score), [
     '/ quarter',
@@ -139,8 +215,18 @@ test('one line of slashes takes the place of both voices of a measure, and one v
     '/ quarter',
   ])
   assert.equal(eventAt(both.score, FIRST).chordSymbol, 'Am')
-  const one = slashBeats(score, lower)
-  assert.ok(one)
+  const named = (chordSymbol: string) =>
+    slashBeats(setChordSymbol(score, FIRST, chordSymbol), [
+      ...refs(0, 1),
+      ...lower,
+    ])
+  assert.ok('score' in named('Am'))
+  assert.deepEqual(named('C'), {
+    why: 'two in a beat',
+    measure: 0,
+    mark: 'chordSymbol',
+  })
+  const one = slashOnBeats(score, lower)
   assert.deepEqual(written(one.score), ['G4 half', 'A4 half'])
   assert.equal(written(one.score, 0, 1).length, 4)
 })
@@ -223,8 +309,7 @@ test('a slash has no pitch to move, and stays under a chord’s name that does',
 test('a slash given another length is one in a rhythm, and one cut by a barline is tied over it', () => {
   const whole = [event('C4', 'half'), event('C4', 'half')]
   const score = staffOf([[whole], [whole]])
-  const slashed = slashBeats(score, refs(0, 1))
-  assert.ok(slashed)
+  const slashed = slashOnBeats(score, refs(0, 1))
   const last = { ...FIRST, event: 3 }
   const long = setDuration(slashed.score, last, { base: 'half', dots: 0 })
   assert.deepEqual(written(long), [
@@ -246,8 +331,7 @@ test('a slash in a rhythm is tied to a slash after it, and not to a note, and on
   assert.deepEqual(toggleTie(tied, FIRST), score)
   const beforeNote = { ...FIRST, event: 1 }
   assert.equal(toggleTie(score, beforeNote), score)
-  const onBeats = slashBeats(staffOf([[quarters]]), refs(0, 1))
-  assert.ok(onBeats)
+  const onBeats = slashOnBeats(staffOf([[quarters]]), refs(0, 1))
   assert.equal(toggleTie(onBeats.score, FIRST), onBeats.score)
 })
 
@@ -268,8 +352,7 @@ test('a slash goes on through a rest after it that is deleted, and no other slas
 test('a measure of slashes under one chord is held for a measure more with the same slashes', () => {
   const chord = { ...event('C4', 'half'), chordSymbol: 'F' }
   const measure = staffOf([[[chord, event('C4', 'half')]]])
-  const slashed = slashBeats(measure, refs(0, 1))
-  assert.ok(slashed)
+  const slashed = slashOnBeats(measure, refs(0, 1))
   const held = holdMeasure(slashed.score, 0)
   assert.equal(held.measures.length, 2)
   assert.deepEqual(written(held, 1), written(held, 0))

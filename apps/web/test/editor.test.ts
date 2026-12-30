@@ -12,6 +12,7 @@ import {
   scoreFromFile,
   scoreToFile,
   setClef,
+  setChordSymbol,
   setDuration,
   setLyric,
   setNotes,
@@ -6651,6 +6652,26 @@ test('a long note made slashes on the beat stays selected to its last beat, and 
   assert.deepEqual(readLine('slashes', short), {
     says: 'Slashes go on whole beats: select all of each.',
   })
+})
+
+test('slashes on the beat are refused where a beat has two chord names, and slashes in the rhythm keep both', () => {
+  const eighths = type(setBase(toggleNotes(blank()), 'eighth'), 'C', 'D')
+  const first = select(keyed(eighths, 'Escape'), eventOf(0, 0))
+  const named = {
+    ...first,
+    score: setChordSymbol(
+      setChordSymbol(first.score, eventOf(0, 0), 'C'),
+      eventOf(0, 1),
+      'G',
+    ),
+  }
+  const measure = keyed(named, 'm')
+  assert.deepEqual(readLine('slashes', measure), {
+    says: 'A beat in measure 1 has two chord names. “rhythm slashes” keeps them.',
+  })
+  const { score } = typedLine(measure, 'rhythm slashes')
+  assert.equal(eventAt(score, eventOf(0, 0)).chordSymbol, 'C')
+  assert.equal(eventAt(score, eventOf(0, 1)).chordSymbol, 'G')
 })
 
 test('a measure’s notes become slashes in their rhythm, the same measure slashes on the beat, and each goes when typed again', () => {

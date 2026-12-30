@@ -10,6 +10,7 @@ import {
   isTiedOn,
   measureMetaAt,
   partAt,
+  SPANS,
   staffMeasureAt,
   voiceAt,
   type Event,
@@ -33,6 +34,23 @@ export function hasSlashes({ parts }: Score): boolean {
 
 export type Slashed = { score: Score; removed: MarksRemoved }
 
+// The marks that belong to a time and not to the notes there, which stay on
+// slashes. One slash has one of each.
+const STAYING = [
+  'chordSymbol',
+  'words',
+  'dynamic',
+  'hairpinStart',
+  'pedalStart',
+] as const
+export type StayingMark = (typeof STAYING)[number]
+
+// Why slashes are not put on beats: the events take a part of a beat, or a
+// beat of a measure has two of a mark, which its slash cannot keep.
+export type NotSlashed =
+  | { why: 'part of a beat' }
+  | { why: 'two in a beat'; measure: number; mark: StayingMark }
+
 type Placed = { event: Event; start: number; end: number }
 
 // The events of a voice from the first of these to the last.
@@ -54,16 +72,40 @@ function dropPlaying(event: Event): void {
   delete event.slurEnd
 }
 
-// The slash on a beat, with what the events over that beat say of its start
-// and its end. Where the voices of a staff both say something, the first
-// voice's stands.
+// Whether a beat has a mark in two places. Two voices that both have it at one
+// time have it once. A hairpin or a pedal that starts after another has ended
+// in the beat is a second one there.
+function hasTwo(
+  mark: StayingMark,
+  taken: Placed[],
+  start: number,
+  end: number,
+): boolean {
+  const having = taken.filter(
+    (at) => at.event[mark] !== undefined && start <= at.start && at.start < end,
+  )
+  const said = new Set(having.map((at) => `${at.start} ${at.event[mark]}`))
+  const span = SPANS.find((fields) => fields.start === mark)
+  const followsAnother =
+    span !== undefined &&
+    having.some((next) =>
+      taken.some(
+        (at) => at.event[span.end] && start < at.end && at.end <= next.start,
+      ),
+    )
+  return said.size > 1 || followsAnother
+}
+
+// The slash on a beat, with what starts or ends anywhere in that beat. Of the
+// syllables, or the fermatas, of one voice the earliest stands, and of two
+// voices the first voice's.
 function slashOver(taken: Placed[], start: number, beat: NoteValue): Event {
   const slash: Event = { duration: { ...beat }, notes: [] }
   const end = start + durationTicks(beat)
   for (const { event, ...at } of taken.toReversed()) {
     const isOver = at.start < end && start < at.end
     if (!isOver) continue
-    const startsHere = at.start === start
+    const startsHere = at.start >= start
     keepPieceMarks({ ...event, notes: [] }, slash, startsHere, at.end <= end)
   }
   dropPlaying(slash)
@@ -73,10 +115,12 @@ function slashOver(taken: Placed[], start: number, beat: NoteValue): Event {
 }
 
 // The voices of a staff's measure with a slash on each beat that these events
-// of it take, or undefined when they take part of a beat.
-function slashedVoices(score: Score, refs: EventRef[]): Voice[] | undefined {
-  const [ref] = refs
-  if (!ref) return undefined
+// of it take, or why there are none. `ref` is one of the events.
+function slashedVoices(
+  score: Score,
+  ref: EventRef,
+  refs: EventRef[],
+): Voice[] | NotSlashed {
   const { voices } = staffMeasureAt(score, ref)
   const byVoice = Map.groupBy(refs, ({ voice }) => voice)
   const taken = [...byVoice].flatMap(([voice, events]) =>
@@ -89,11 +133,18 @@ function slashedVoices(score: Score, refs: EventRef[]): Voice[] | undefined {
   const beatTicks = durationTicks(beat)
   const start = Math.min(...taken.map((placed) => placed.start))
   const end = Math.max(...taken.map((placed) => placed.end))
-  if (start % beatTicks !== 0 || end % beatTicks !== 0) return undefined
-  const slashes = Array.from(
+  if (start % beatTicks !== 0 || end % beatTicks !== 0) {
+    return { why: 'part of a beat' }
+  }
+  const beats = Array.from(
     { length: (end - start) / beatTicks },
-    (_, beats) => slashOver(taken, start + beats * beatTicks, beat),
+    (_, index) => start + index * beatTicks,
   )
+  const mark = STAYING.find((one) =>
+    beats.some((at) => hasTwo(one, taken, at, at + beatTicks)),
+  )
+  if (mark) return { why: 'two in a beat', measure: ref.measure, mark }
+  const slashes = beats.map((at) => slashOver(taken, at, beat))
   // Both voices are taken only with their whole measure, and one line of
   // slashes stands for them.
   if (byVoice.size > 1) return [{ events: slashes }]
@@ -109,20 +160,21 @@ function slashedVoices(score: Score, refs: EventRef[]): Voice[] | undefined {
 }
 
 // Writes a slash on each beat of the time these events take, in place of
-// them. Returns undefined when in some measure that is not whole beats.
+// them, or in no measure where one of them cannot have it.
 export function slashBeats(
   score: Score,
   refs: EventRef[],
-): Slashed | undefined {
+): Slashed | NotSlashed {
   const measures = Map.groupBy(
     refs,
     ({ part, staff, measure }) => `${part}:${staff}:${measure}`,
   )
   let edited = score
   for (const inMeasure of measures.values()) {
-    const voices = slashedVoices(score, inMeasure)
     const [ref] = inMeasure
-    if (!ref || !voices) return undefined
+    if (!ref) continue
+    const voices = slashedVoices(score, ref, inMeasure)
+    if ('why' in voices) return voices
     edited = produce(edited, (draft) => {
       staffMeasureAt(draft, ref).voices = voices
     })
