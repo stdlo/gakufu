@@ -1,15 +1,10 @@
-import {
-  isWrittenOn,
-  type Book,
-  type PagesPiece,
-  type Writing,
-} from '@gakufu/pages'
+import { isWrittenOn, type Book, type PagesPiece } from '@gakufu/pages'
 import { useState, type ReactNode } from 'react'
 import { download, fileName } from '../download.ts'
 import { loadPages } from '../lazy.ts'
 
 type State =
-  | { is: 'asking'; make: (withMarks: boolean) => void }
+  | { is: 'asking' }
   | { is: 'making' }
   | { is: 'made'; save: () => void }
 
@@ -17,21 +12,21 @@ type State =
 // written on them asks whether that is to be in it. What it gives says how
 // that goes. A browser that lets a page save a file only just after a press
 // gets another, on the button that is there once the PDF is made. `run` does
-// the work and says what went wrong with it.
+// the work and says what went wrong with it, and `read` gives the score as it
+// is now, which may have changed since the question was asked.
 export function usePdfExport(
   run: (work: () => Promise<void>) => Promise<void>,
+  read: () => Promise<{ book: Book; piece: PagesPiece }>,
 ) {
   const [state, setState] = useState<State>()
 
-  async function make(
-    book: Book,
-    piece: PagesPiece,
-    strokes?: Writing['strokes'],
-  ) {
+  async function make(withMarks: boolean) {
     setState({ is: 'making' })
     let worker
     try {
-      const { PagesWorker } = await loadPages()
+      const { book, piece } = await read()
+      const { loadMarks, PagesWorker } = await loadPages()
+      const strokes = withMarks ? await loadMarks(book.id) : undefined
       worker = new PagesWorker()
       const pdf = await worker.exported(book, piece, strokes)
       const save = () => {
@@ -48,24 +43,23 @@ export function usePdfExport(
     }
   }
 
-  async function start(book: Book, piece: PagesPiece) {
+  async function start() {
     setState(undefined)
+    const { book, piece } = await read()
     const { loadMarks } = await loadPages()
-    const strokes = await loadMarks(book.id)
-    if (!isWrittenOn(piece, book, strokes)) return make(book, piece)
-    setState({
-      is: 'asking',
-      make: (withMarks) =>
-        void run(() => make(book, piece, withMarks ? strokes : undefined)),
-    })
+    const isAsked = isWrittenOn(piece, book, await loadMarks(book.id))
+    if (isAsked) setState({ is: 'asking' })
+    else await make(false)
   }
 
   let said: ReactNode
   if (state?.is === 'asking') {
     said = (
       <>
-        <button onClick={() => state.make(true)}>With marks</button>{' '}
-        <button onClick={() => state.make(false)}>Without marks</button>
+        <button onClick={() => void run(() => make(true))}>With marks</button>{' '}
+        <button onClick={() => void run(() => make(false))}>
+          Without marks
+        </button>
       </>
     )
   } else if (state?.is === 'making') said = 'Making the PDF…'

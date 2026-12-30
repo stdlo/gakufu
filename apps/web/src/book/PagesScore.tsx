@@ -39,7 +39,7 @@ export function PagesScore(props: {
   const { address } = usePlace()
   const [problem, setProblem] = useState<string>()
   const [isTurning, setTurning] = useState(false)
-  const pdf = usePdfExport(run)
+  const pdf = usePdfExport(run, async () => ({ book, piece }))
 
   // Its pages in order, each by the first of its parts.
   const pages = [...new Set(parts.map(({ page }) => page))]
@@ -167,10 +167,7 @@ export function PagesScore(props: {
         </label>
       )}
       <div className="actions">
-        <button
-          className="tool"
-          onClick={() => void run(() => pdf.start(book, piece))}
-        >
+        <button className="tool" onClick={() => void run(pdf.start)}>
           Export PDF
         </button>
         <button

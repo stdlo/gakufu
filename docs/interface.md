@@ -110,7 +110,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Undo and Redo go through what was done to the pages in sight, and never change a page that is not. Clear is a step like any other, and takes away no more than the open piece has of the page.
 - Write, on the top bar and `W`, lets a finger or the mouse write. It is a state: the bars go and the tools stay, and Done, `W`, Escape, or the pencil ends it. A finger then turns no page; the keys still do, and two fingers still make the page larger.
 - What is written is drawn over the page and is no part of it. It belongs to the page of the book, so every score cut from that page has it, and it is held in shares of the page as it came, so nothing done to the page's picture moves it.
-- A line is stored as the pencil is lifted. Nothing is saved by a press.
+- A line is stored as the pencil is lifted. Nothing is saved by a press. A PDF has what is written when it is made, and not when it was asked for.
 
 ## What opens over the page
 

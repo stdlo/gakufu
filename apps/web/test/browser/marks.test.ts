@@ -669,7 +669,7 @@ test('a score that is read into notes is read from its pages with nothing that i
 })
 
 test(
-  'a PDF is made with the marks or without, as is asked where there are any',
+  'a PDF is made with the marks there are by then or without, as is asked where there are any',
   PENCIL,
   async () => {
     const { page } = await openApp()
@@ -678,12 +678,17 @@ test(
     const pencil = await pencilOn(page)
     await pencil.write([200, 400], [240, 440])
     await pencil.press('Red')
+    await pencil.rest()
+    const menu = await openMenu(page)
+    await menu.getByRole('button', { name: 'Export PDF' }).tap()
+    await menu.getByRole('button', { name: 'With marks' }).waitFor()
+    // Written while the question stands.
+    await page.keyboard.press('Escape')
     await pencil.write([300, 400])
     await areStored(page, 2)
     await pencil.rest()
-    const menu = await openMenu(page)
+    await openMenu(page)
     async function exported(answer: string): Promise<Buffer> {
-      await menu.getByRole('button', { name: 'Export PDF' }).tap()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         menu.getByRole('button', { name: answer, exact: true }).tap(),
@@ -694,12 +699,13 @@ test(
       }
       return Buffer.concat(chunks)
     }
-    assert.ok((await exported('Without marks')).equals(printed.buffer))
     const text = (await exported('With marks')).toString('latin1')
     const colours = [...text.matchAll(/1 J 1 j ([\d. ]+) RG/g)].map(
       ([, colour]) => colour,
     )
     assert.deepEqual(colours, ['0.106 0.106 0.106', '0.761 0.094 0.122'])
+    await menu.getByRole('button', { name: 'Export PDF' }).tap()
+    assert.ok((await exported('Without marks')).equals(printed.buffer))
   },
 )
 
