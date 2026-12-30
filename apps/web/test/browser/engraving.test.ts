@@ -1820,6 +1820,25 @@ test('a dynamic inside a hairpin parts it, and one on its last note ends it', as
   assert.equal(ends[0]?.[1], -5)
 })
 
+test('a hairpin that ends at the dynamic of the first note of a line is drawn on the line before alone', async () => {
+  const measures = Array.from({ length: 8 }, () => 'C5/q D5/q E5/q F5/q')
+  const plain = written([measures])
+  const [, next = []] = await draw(plain, 700)
+  const start = Number(numberOf(next)) - 1
+  let score = setDynamic(plain, at(0, start, 0), 'f')
+  score = toggleHairpin(
+    score,
+    at(0, start - 1, 0),
+    at(0, start, 0),
+    'crescendo',
+  )
+  const systems = await draw(score, 700)
+  assert.deepEqual(
+    systems.map((system) => marksIn(system, 'hairpin').length),
+    [1, 0],
+  )
+})
+
 test('a piano that a file gives a pedal on each staff at the same time has one line', async () => {
   const score = written([['C5/q D5/q E5/q F5/q'], ['C3/h G3/h']], {
     instrument: 'piano',

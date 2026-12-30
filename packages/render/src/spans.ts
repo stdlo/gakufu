@@ -277,8 +277,9 @@ function drawHairpins(
       const isFirst = index === 0
       const isLast = index === inside.length
       const to = rights[index] ?? right
-      // A piece between two dynamics may have no room.
-      if (inside.length > 0 && to - left < SPACE) return
+      // A piece between two dynamics may have no room, nor may one that comes
+      // in from the line before and ends at the dynamic of the first note.
+      if ((inside.length > 0 || hasEntered) && to - left < SPACE) return
       const isOpenHere =
         kind === 'crescendo'
           ? isFirst && hasEntered
