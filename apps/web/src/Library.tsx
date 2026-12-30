@@ -348,11 +348,11 @@ export function Library(props: {
         onChanged={listAll}
         onRead={(stored) => listAgain(listed.id, stored)}
         onTakePart={(score, instrument) =>
-          partAsScore.ask({
-            score,
-            part: 0,
-            ...(instrument && { instrument }),
-          })
+          void partAsScore
+            .ask({ score, part: 0, ...(instrument && { instrument }) })
+            .catch((error: unknown) =>
+              refuse(error instanceof Error ? error.message : String(error)),
+            )
         }
         onDeleted={() => listDeleted(listed.id)}
       />
@@ -458,7 +458,7 @@ export function Library(props: {
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
-      <PartAsScore asked={partAsScore.asked} onMade={open} />
+      <PartAsScore open={partAsScore.open} onMade={open} />
       <Options {...refusing('options')} />
       <Help
         Entries={HelpEntries}

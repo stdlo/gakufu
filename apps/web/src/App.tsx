@@ -13,9 +13,9 @@ import {
 } from './db.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
+import { ListOpener } from './ListOpener.tsx'
 import { loadEditing, loadPages } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
-import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { askFirst, holdOpen } from './place.ts'
@@ -275,7 +275,7 @@ export function App() {
     showImported(id, report)
   }
 
-  if (list) return <ListPage key={list} id={list} />
+  if (list) return <ListOpener key={list} id={list} />
   if (book) {
     return <CutOpener key={book} book={book} onImported={showImported} />
   }

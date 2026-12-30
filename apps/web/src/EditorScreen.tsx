@@ -245,13 +245,10 @@ export function EditorScreen(props: {
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
   const askForPart = (instrument?: Instrument) => {
-    const editor = getEditor()
-    const part = partAtSelection(editor)
-    partAsScore.ask({
-      score: editor.score,
-      part,
-      ...(instrument && { instrument }),
-    })
+    const part = partAtSelection(getEditor())
+    void orSayWhy((score) =>
+      partAsScore.ask({ score, part, ...(instrument && { instrument }) }),
+    )
   }
 
   useEffect(() => {
@@ -575,7 +572,7 @@ export function EditorScreen(props: {
         issues={sidePanel === 'issues'}
       />
       <PartAsScore
-        asked={partAsScore.asked}
+        open={partAsScore.open}
         standsUnder="this-score"
         onMade={openStored}
       />
