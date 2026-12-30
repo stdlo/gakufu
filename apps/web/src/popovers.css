@@ -127,6 +127,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* How a score is played is in one row where there is room, with the slider as
+   long as the rest leaves it. */
+.playing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-12);
+}
+
+.playing > .speed {
+  flex: 1 1 6rem;
+}
+
+.playing > .asked input {
+  width: 4rem;
+}
+
+.playing > .check {
+  min-height: var(--control);
+}
+
 /* How many issues the score has is at the other end of their line. */
 .issues-line {
   justify-content: space-between;

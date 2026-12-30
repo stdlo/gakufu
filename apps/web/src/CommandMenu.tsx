@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Topic } from './helpTopics.ts'
+import { Icon } from './icons.tsx'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -51,7 +52,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
 
 // A command that asks, as a field that has the answer in force and a button
 // that sets another. Where an empty answer takes something away, that has a
-// button of its own.
+// button of its own beside it.
 export function Asked(props: { command: Command; onRun: Run }) {
   const { command, onRun } = props
   const { answered, ask, title, unanswered } = command
@@ -64,38 +65,37 @@ export function Asked(props: { command: Command; onRun: Run }) {
     if (getEditor().score !== score) setTyped(undefined)
   }
   return (
-    <>
-      <form
-        className="asked"
-        onSubmit={(event) => {
-          event.preventDefault()
-          answer(typed ?? inForce)
-        }}
-      >
-        <label className="field">
-          <span>{nameOf(command)}</span>
-          <input
-            value={typed ?? inForce}
-            title={ask}
-            autoComplete="off"
-            required
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          aria-label={`Set ${nameOf(command)}`}
-          title={title}
-        >
-          Set
-        </button>
-      </form>
+    <form
+      className="asked"
+      onSubmit={(event) => {
+        event.preventDefault()
+        answer(typed ?? inForce)
+      }}
+    >
+      <label className="field">
+        <span>{nameOf(command)}</span>
+        <input
+          value={typed ?? inForce}
+          title={ask}
+          autoComplete="off"
+          required
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </label>
+      <button type="submit" aria-label={`Set ${nameOf(command)}`} title={title}>
+        Set
+      </button>
       {unanswered && inForce !== '' && (
-        <button type="button" onClick={() => answer('')}>
-          {unanswered}
+        <button
+          type="button"
+          aria-label={unanswered}
+          title={unanswered}
+          onClick={() => answer('')}
+        >
+          <Icon name="erase" />
         </button>
       )}
-    </>
+    </form>
   )
 }
 

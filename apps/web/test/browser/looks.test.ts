@@ -1264,6 +1264,7 @@ test('the menu of an open score offers what its menu in the library does, but De
   // Sharing, saving, and exporting come first here, the kinds of file folded,
   // and the instrument after.
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
+    'Issues None',
     'Share a link',
     'Save a copy',
     'Duplicate',

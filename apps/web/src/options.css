@@ -350,6 +350,13 @@
   gap: var(--space-8);
 }
 
+/* Words on two lines have the room for them, with a mouse too. */
+.actions .tool {
+  height: auto;
+  min-height: var(--control);
+  line-height: 1.15;
+}
+
 .actions .tool,
 .import-sound .tool {
   background: var(--paper);

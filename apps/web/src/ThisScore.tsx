@@ -198,23 +198,23 @@ export function ThisScore(props: {
         <summary>Export</summary>
         {tools(UNCHANGING_ACTIONS.filter(({ format }) => format))}
       </details>
-      <div className="fields">
+      <div className="playing">
         <Speed />
         {!props.isLinked && (
           <Asked command={commandById('startingTempo')} onRun={run} />
         )}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={countsIn}
+            onChange={(event) => {
+              setCountsIn(event.target.checked)
+              setCountIn(event.target.checked)
+            }}
+          />
+          <span>Count-in</span>
+        </label>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={countsIn}
-          onChange={(event) => {
-            setCountsIn(event.target.checked)
-            setCountIn(event.target.checked)
-          }}
-        />
-        <span>Count-in</span>
-      </label>
       {group(NAMING)}
       {!props.isLinked &&
         tools([...instrumentActions(part.instrument), PART_AS_SCORE])}

@@ -397,6 +397,7 @@ test('“This score” offers for a score from a link only what works without ke
   await openFrom(page, 'This score')
   const menu = page.getByRole('dialog', { name: 'This score' })
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
+    'Issues None',
     'Share a link',
     'Save a copy',
     'MusicXML',
