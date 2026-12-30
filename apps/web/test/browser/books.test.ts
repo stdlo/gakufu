@@ -308,6 +308,23 @@ test('a scan is shown on white paper, as it was while it is held or O is, and st
   await until(async () => (await paperOf(page)) > 253)
 })
 
+test('on a dark theme that leaves the score light, the pages are dark ink on light paper', async () => {
+  const { page } = await openApp()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'gakufu.settings',
+      JSON.stringify({ look: 'plain', theme: 'dark', darkScore: 'light' }),
+    ),
+  )
+  await page.reload()
+  await keepPages(page, printedPdf(1))
+  await shows(page, 'Page 1')
+  const { filter, mixBlendMode } = await inSight(page)
+    .locator('canvas')
+    .evaluate((canvas) => ({ ...getComputedStyle(canvas) }))
+  assert.deepEqual([filter, mixBlendMode], ['none', 'multiply'])
+})
+
 test('a page that came upside down is turned the right way up, and one press turns it a quarter', async () => {
   const { page } = await openApp()
   await keepPages(page, [

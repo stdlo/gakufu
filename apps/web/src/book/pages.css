@@ -54,7 +54,7 @@
 }
 
 @media screen {
-  [data-dark] > * .drawing > canvas,
+  :is(.pages, .book-pages)[data-dark] .drawing > canvas,
   .strip[data-dark] > img {
     filter: invert(1);
     mix-blend-mode: screen;
