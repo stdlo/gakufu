@@ -184,7 +184,7 @@ test('by touch, on a phone, the left hand of an open piano score becomes a recor
   await form(page).getByLabel('Take').selectOption('Left hand')
   await form(page).getByLabel('Of a chord').selectOption('Lowest note')
   await form(page).getByText('Left out: right hand, chord notes.').waitFor()
-  assert.deepEqual((await choices(page, 'Pitch'))[0], '2 octaves up')
+  assert.deepEqual((await choices(page, 'Pitch'))[0], '3 octaves up')
   // All of the form is on the screen, and each control as high as a finger.
   const box = await form(page).boundingBox()
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390)

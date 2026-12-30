@@ -211,11 +211,13 @@ test('a lower voice taken from a pickup measure is as short as the pickup', () =
   assert.deepEqual(read(made), [['r:quarter'], ['C3:whole']])
 })
 
-test('the left hand is written in the new instrument’s clef, an octave higher where that is asked', () => {
+test('a left hand in the bass clef is written in the new instrument’s clef where it sounds, or octaves higher where that is asked', () => {
   const to = { instrument: 'recorder', chordNote: 'highest' } as const
-  const asWritten = takeLine(pianoPiece(), LEFT, to)
-  assert.deepEqual(read(asWritten), [['C4:half', 'G3:half'], ['C3:whole']])
-  const higher = takeLine(pianoPiece(), LEFT, { ...to, octaves: 1 })
+  for (const at of [to, { instrument: 'guitar' } as const]) {
+    const asItSounds = takeLine(pianoPiece(), LEFT, at)
+    assert.deepEqual(read(asItSounds), [['C3:half', 'G2:half'], ['C2:whole']])
+  }
+  const higher = takeLine(pianoPiece(), LEFT, { ...to, octaves: 2 })
   assert.deepEqual(read(higher), [['C5:half', 'G4:half'], ['C4:whole']])
   const measure = higher.parts[0]?.staves[0]?.measures[0]
   assert.equal(measure?.clef, 'treble8va')
@@ -234,7 +236,7 @@ test('a hand that changes clef keeps its melody, under one clef', () => {
     { part: 0, staff: 1, measure: 1 },
     'treble',
   )
-  const made = takeLine(changing, LEFT, { instrument: 'guitar', octaves: 1 })
+  const made = takeLine(changing, LEFT, { instrument: 'guitar' })
   assert.deepEqual(read(made), [['C3:half', 'G2:half'], ['C2:whole']])
   assert.deepEqual(
     made.parts[0]?.staves[0]?.measures.map(({ clef }) => clef),

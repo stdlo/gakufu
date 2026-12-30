@@ -73,9 +73,28 @@ test('a left hand is offered to a recorder in the octave that fits, before as it
     { staff: 1, voice: 0 },
   )
   assert.deepEqual(ways(low, LEFT, 'recorder'), [
-    ['Octave up', 0],
-    ['As written', 3],
+    ['2 octaves up', 0],
+    ['As written', 4],
   ])
+})
+
+test('a left hand in the bass clef goes to a guitar at the pitch it sounds, where that fits', () => {
+  const hand = quarters(
+    [note('E', 3), note('A', 3), note('C', 4), note('E', 4)],
+    { staff: 1, voice: 0 },
+  )
+  assert.deepEqual(ways(hand, LEFT, 'guitar'), [['As written', 0]])
+  const [asWritten] = pitchesFor(hand, {
+    line: LEFT,
+    instrument: 'guitar',
+    chordNote: 'highest',
+  })
+  const events =
+    asWritten?.score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.flatMap(({ notes }) => notes),
+    [note('E', 3), note('A', 3), note('C', 4), note('E', 4)],
+  )
 })
 
 test('a line a little too low is offered in a nearer key than the octave that fits', () => {

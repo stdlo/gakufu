@@ -87,9 +87,11 @@ function oneNote({ notes }: Event, which: ChordNote): Note[] {
 // its notes stays with them, and its measures keep their times, keys, tempos,
 // and repeats. The line of a part for the same instrument is as it was, a
 // piano's hand on its own staff. For another instrument it is written under
-// that one's clef from end to end, whatever clefs it changed between, so
-// that the page reads as it did under the first of them, or `octaves` higher,
-// with no octave lines. With `chordNote` each chord gives that note alone.
+// that one's clef from end to end, whatever clefs it changed between, with no
+// octave lines. From a treble clef the page reads as it did under the first of
+// them. From a bass clef no other instrument's page can, so the notes stay
+// where they sound. `octaves` moves them from there. With `chordNote` each
+// chord gives that note alone.
 export function takeLine(
   score: Score,
   line: Line,
@@ -101,7 +103,8 @@ export function takeLine(
   const first = from.staves[line.staff]?.measures[0]
   if (!home || !first) throw new RangeError(`No staff ${line.staff}`)
   const isSame = from.instrument === instrument
-  const sounds = isSame ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[first.clef]
+  const keepsSound = isSame || first.clef === 'bass'
+  const sounds = keepsSound ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[first.clef]
   // A piano's line keeps the staff it was on, and any other goes on the
   // upper one.
   const place = isSame ? line.staff : 0
