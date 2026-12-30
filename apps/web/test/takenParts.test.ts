@@ -223,4 +223,16 @@ test('what is left behind is named, and only what is there', () => {
     leftOut(fretted, { ...choice, line: RIGHT, instrument: 'piano' }),
     ['frets'],
   )
+  const bent = quarters(
+    [{ ...note('G', 4), bend: { by: 2 } }],
+    { staff: 0, voice: 0 },
+    guitarStudy(),
+  )
+  const taken = { ...choice, line: RIGHT }
+  assert.ok(
+    leftOut(bent, { ...taken, instrument: 'piano' }).includes(
+      'slides and bends',
+    ),
+  )
+  assert.deepEqual(leftOut(bent, { ...taken, instrument: 'guitar' }), [])
 })

@@ -82,6 +82,9 @@ export function hasChords(score: Score, line: Line): boolean {
   return eventsIn(score, line).some(({ notes }) => notes.length > 1)
 }
 
+// How a guitarist plays a note along its string.
+const GUITAR_MARKS = ['legato', 'bend', 'slideIn', 'slideOut'] as const
+
 // What of the score a new one is made without, in a few words each.
 export function leftOut(score: Score, choice: Choice): string[] {
   const { line, instrument } = choice
@@ -104,6 +107,9 @@ export function leftOut(score: Score, choice: Choice): string[] {
     isOthers && taken.some((event) => event.pedalStart) && 'pedal',
     isOthers && notes.some(({ finger, pluck }) => finger ?? pluck) && 'fingers',
     isOthers && notes.some(({ fret }) => fret !== undefined) && 'frets',
+    isOthers &&
+      notes.some((note) => GUITAR_MARKS.some((mark) => note[mark])) &&
+      'slides and bends',
   ].filter((name) => typeof name === 'string')
 }
 
