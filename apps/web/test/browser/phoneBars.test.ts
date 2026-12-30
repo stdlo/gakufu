@@ -288,21 +288,19 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(errors, [])
 })
 
-for (const density of ['roomy', 'compact'] as const) {
-  test(`on the narrowest phones nothing slides sideways, and the keys are as wide as a finger, ${density}`, async () => {
-    const { page, errors } = await openApp(320, 844, density)
-    assert.deepEqual(await sliding(page), [])
-    await openSample(page, 'Study in A minor')
-    assert.deepEqual(await sliding(page), [])
-    await change(page)
-    await assertUsable(page, 'A note')
-    for (const what of ['Piano keys', 'Finger', 'Whole measure', 'Word']) {
-      await change(page, what)
-      await assertUsable(page, what)
-    }
-    assert.deepEqual(errors, [])
-  })
-}
+test('on the narrowest phones nothing slides sideways, and the keys are as wide as a finger', async () => {
+  const { page, errors } = await openApp(320)
+  assert.deepEqual(await sliding(page), [])
+  await openSample(page, 'Study in A minor')
+  assert.deepEqual(await sliding(page), [])
+  await change(page)
+  await assertUsable(page, 'A note')
+  for (const what of ['Piano keys', 'Finger', 'Whole measure', 'Word']) {
+    await change(page, what)
+    await assertUsable(page, what)
+  }
+  assert.deepEqual(errors, [])
+})
 
 test('on a tablet what is said of copying names the button to tap', async () => {
   const { page, errors } = await openApp(768, 1024)

@@ -6,14 +6,10 @@ import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
-export type Density = 'roomy' | 'compact'
-
-// The app on a phone, in pixels as wide as most iPhones unless said, with
-// the buttons as a phone has them unless others are chosen.
+// The app on a phone, in pixels as wide as most iPhones unless said.
 export async function openApp(
   width = 390,
   height = 844,
-  density?: Density,
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await newContext({
     viewport: { width, height },
@@ -21,12 +17,6 @@ export async function openApp(
     isMobile: true,
   })
   const page = await context.newPage()
-  if (density) {
-    await page.addInitScript(
-      (chosen) => localStorage.setItem('gakufu.settings', chosen),
-      JSON.stringify({ density }),
-    )
-  }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)

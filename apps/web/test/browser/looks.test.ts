@@ -517,7 +517,7 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
           const { outlineStyle, outlineWidth } = getComputedStyle(one)
           return outlineStyle === 'solid' ? outlineWidth : '0px'
         })
-    for (const setting of ['look', 'accent', 'scoreSize', 'density']) {
+    for (const setting of ['look', 'accent', 'scoreSize']) {
       const choice = `[data-setting=${setting}] input`
       assert.equal(await outlineOf(`${choice}:checked + .name + *`), '3px')
       assert.notEqual(
@@ -685,7 +685,6 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
       dark: '',
       accent: 'vermilion',
       paper: 'white',
-      density: 'roomy',
     },
   )
 })
@@ -854,22 +853,20 @@ function tooSmall(page: Page): Promise<string[]> {
 
 test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a phone', async () => {
   for (const look of LOOKS) {
-    for (const density of ['roomy', 'compact']) {
-      const { page, errors } = await openWith({ look, density })
-      await page.locator(`:root[data-look=${look}]`).waitFor()
-      const isLargeEnough = async (where: string) => {
-        for (const width of [1440, 1280, 1180, 768, 390]) {
-          await page.setViewportSize({ width, height: 900 })
-          assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
-        }
+    const { page, errors } = await openWith({ look })
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    const isLargeEnough = async (where: string) => {
+      for (const width of [1440, 1280, 1180, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
       }
-      await isLargeEnough('the library')
-      await openSample(page, 'Ode to Joy')
-      await page.keyboard.press('e')
-      await isLargeEnough('the editor')
-      assert.deepEqual(errors, [])
-      await page.close()
     }
+    await isLargeEnough('the library')
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await isLargeEnough('the editor')
+    assert.deepEqual(errors, [])
+    await page.close()
   }
 })
 
@@ -1046,7 +1043,6 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       riso: 'full',
       accent: 'teal',
       paper: 'white',
-      density: 'roomy',
       pointer: 'mouse',
       keys: '',
     },

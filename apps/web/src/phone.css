@@ -94,9 +94,7 @@
 }
 
 @media screen {
-  /* A finger needs the same room however close the controls stand, so
-     compact takes its room from what is between them and the words on
-     them. */
+  /* A finger needs more room than a mouse. */
   :root[data-pointer='touch'],
   [data-pointer='touch'] #options {
     --control: max(44px, 2.25rem);

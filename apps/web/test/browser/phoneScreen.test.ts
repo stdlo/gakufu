@@ -31,52 +31,42 @@ import {
   troubles,
 } from './phonePage.ts'
 
-// How large the letters and the search box are, and how high the bar of a
-// score with its two rows of keys leaves the music.
+// How large the letters are, and how high the search box.
 function sizes(page: Page) {
   return page.evaluate(() => {
     const search = document.querySelector('input[type=search]')
-    const row = document.querySelector('.library .rows > li')
     return {
-      density: document.documentElement.dataset.density,
       letters: Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       ),
       control: search?.getBoundingClientRect().height,
-      row: row?.getBoundingClientRect().height ?? 0,
     }
   })
 }
 
-test('a phone starts compact, with smaller letters and closer rows than roomy and controls as high for a finger', async () => {
-  const { page: phone, errors } = await openApp()
-  const { page: roomyPhone } = await openApp(390, 844, 'roomy')
-  const compact = await sizes(phone)
-  const roomy = await sizes(roomyPhone)
-  assert.deepEqual(
-    [compact.density, compact.letters, compact.control],
-    ['compact', 14, 44],
-  )
-  assert.deepEqual(
-    [roomy.density, roomy.letters, roomy.control],
-    ['roomy', 15, 44],
-  )
-  assert.ok(compact.row < roomy.row - 4)
+test('a phone has small letters, and controls as high as a finger needs', async () => {
+  const { page, errors } = await openApp()
+  assert.deepEqual(await sizes(page), { letters: 14, control: 44 })
   assert.deepEqual(errors, [])
 })
 
-test('what is chosen besides leaves the buttons as the device has them, and roomy is kept once chosen', async () => {
+test('only what is chosen is stored, and what an older version stored besides is passed over', async () => {
   const { page, errors } = await openApp()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'gakufu.settings',
+      JSON.stringify({ samples: 'given', density: 'roomy' }),
+    ),
+  )
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.deepEqual(await sizes(page), { letters: 14, control: 44 })
   await press(page, 'Options')
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => localStorage.getItem('gakufu.settings')),
     JSON.stringify({ samples: 'given', accent: 'teal' }),
   )
-  await page.getByRole('radio', { name: 'Roomy' }).check()
-  await page.reload()
-  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  assert.equal((await sizes(page)).density, 'roomy')
   assert.deepEqual(errors, [])
 })
 
@@ -767,23 +757,21 @@ test("no look's kit is higher than another's on a phone, nor its controls smalle
   }
 })
 
-test('on the narrowest phone Options stands beside New score in every look, roomy and compact', async () => {
-  for (const density of ['roomy', 'compact'] as const) {
-    const { page, errors } = await openApp(320, 844, density)
-    for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
-      await press(page, 'Options')
-      await page.getByRole('radio', { name: look }).check()
-      await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
-      await press(page, 'Close')
-      const [first, options] = await Promise.all(
-        ['New score', 'Options'].map((name) =>
-          page.getByRole('button', { name, exact: true }).boundingBox(),
-        ),
-      )
-      assert.equal(options?.y, first?.y, `${look}, ${density}`)
-    }
-    assert.deepEqual(errors, [])
+test('on the narrowest phone Options stands beside New score in every look', async () => {
+  const { page, errors } = await openApp(320)
+  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+    await press(page, 'Options')
+    await page.getByRole('radio', { name: look }).check()
+    await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
+    await press(page, 'Close')
+    const [first, options] = await Promise.all(
+      ['New score', 'Options'].map((name) =>
+        page.getByRole('button', { name, exact: true }).boundingBox(),
+      ),
+    )
+    assert.equal(options?.y, first?.y, look)
   }
+  assert.deepEqual(errors, [])
 })
 
 test('after “Select”, a tap on a second note takes every note from the first to it, and “Stop” ends it', async () => {

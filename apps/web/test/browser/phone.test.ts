@@ -541,14 +541,12 @@ test('an option is applied where the browser refuses to store it', async () => {
   assert.deepEqual(errors, [])
 })
 
-// Each width that is tried, with the buttons of each kind.
-const PHONES = [390, 360].flatMap((width) =>
-  (['roomy', 'compact'] as const).map((density) => ({ width, density })),
-)
+// Each width that is tried.
+const PHONES = [390, 360]
 
-for (const { width, density } of PHONES) {
-  test(`on the library every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
-    const { page, errors } = await openApp(width, 844, density)
+for (const width of PHONES) {
+  test(`on the library every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
     await assertUsable(page, 'The library')
     for (const panels of [
       ...[['New score'], ['Bring in'], ['Options']],
@@ -566,8 +564,8 @@ for (const { width, density } of PHONES) {
     assert.deepEqual(errors, [])
   })
 
-  test(`in the editor every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
-    const { page, errors } = await openApp(width, 844, density)
+  test(`in the editor every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
     await press(page, 'Fingering')

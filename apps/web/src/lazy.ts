@@ -70,7 +70,10 @@ const SETTLE_MS = 200
 // score opens without waiting for it. A fetch that fails is tried again
 // when a score is opened, which says so if it fails then too.
 export function loadEditingWhenIdle(): void {
-  const load = () => void loadEditing().catch(() => undefined)
+  const load = () => {
+    void loadEditing().catch(() => undefined)
+    void loadMusicXmlWriter().catch(() => undefined)
+  }
   if ('requestIdleCallback' in window) requestIdleCallback(load)
   else setTimeout(load, SETTLE_MS)
 }
@@ -117,14 +120,24 @@ export function loadSoundfonts(): Promise<typeof import('./soundfonts.ts')> {
   )
 }
 
-// What writes a score as MusicXML. Most visits export none.
-export async function loadMusicXmlWriter(): Promise<
+type MusicXmlWriter =
   typeof import('@gakufu/core/musicxmlExport').exportMusicXml
-> {
+
+let musicXmlWriter: MusicXmlWriter | undefined
+
+// What writes a score as MusicXML, once it is here. Safari may refuse a file
+// that is saved after the tap that asked for it, so it is fetched ahead of
+// the tap, with the editor.
+export function readyMusicXmlWriter(): MusicXmlWriter | undefined {
+  return musicXmlWriter
+}
+
+export async function loadMusicXmlWriter(): Promise<MusicXmlWriter> {
   const { exportMusicXml } = await fetched(
     () => import('@gakufu/core/musicxmlExport'),
     'Exporting didn’t load. Check the network, then try again.',
   )
+  musicXmlWriter = exportMusicXml
   return exportMusicXml
 }
 

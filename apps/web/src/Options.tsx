@@ -48,11 +48,6 @@ const SIZE_NAMES: Record<Settings['scoreSize'], string> = {
   large: 'Large',
 }
 
-const DENSITY_NAMES: Record<Settings['density'], string> = {
-  roomy: 'Roomy',
-  compact: 'Compact',
-}
-
 // What is drawn or not, each a switch.
 const SHOWN = [
   { key: 'measureNumbers', label: 'Measure numbers' },
@@ -84,7 +79,6 @@ type Pictured =
   | 'accent'
   | 'paper'
   | 'scoreSize'
-  | 'density'
 
 // One setting: its name, and a picture of each of its choices to pick
 // from. A choice's name comes before its picture, for a screen reader,
@@ -275,20 +269,6 @@ function Choices() {
           picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
         />
       </div>
-      <Pictures
-        setting="density"
-        choices={CHOICES.density}
-        chosen={settings.density}
-        label="Buttons"
-        names={DENSITY_NAMES}
-        picture={(density) => (
-          <span className={`tools-of ${density}`}>
-            <i />
-            <i className="pressed" />
-            <i />
-          </span>
-        )}
-      />
       <fieldset>
         <legend>Shown</legend>
         <div className="checks">

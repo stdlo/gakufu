@@ -1229,7 +1229,7 @@ test('a library stored before syllables said how long they are held has each hel
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.locator('.systems .vf-extender').count(), 1)
   const kept = await savedScore(page, 'Sung')
-  assert.equal(kept.schemaVersion, 4)
+  assert.equal(kept.schemaVersion, 5)
   assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
     { verse: 1, text: 'oh', heldOver: 1 },
   ])
@@ -1739,7 +1739,7 @@ test('stored settings that are not choices fall back to the defaults, and one th
   await page.evaluate(() =>
     localStorage.setItem(
       'gakufu.settings',
-      JSON.stringify({ accent: 'chartreuse', theme: 7, density: 'compact' }),
+      JSON.stringify({ accent: 'chartreuse', theme: 7, paper: 'cream' }),
     ),
   )
   await page.reload()
@@ -1749,8 +1749,7 @@ test('stored settings that are not choices fall back to the defaults, and one th
     {
       look: 'label',
       accent: 'vermilion',
-      paper: 'white',
-      density: 'compact',
+      paper: 'cream',
       pointer: 'mouse',
       keys: '',
     },
