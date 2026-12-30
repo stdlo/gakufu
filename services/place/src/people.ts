@@ -3,6 +3,7 @@
 // they are: they are sealed, and no request here gives them out.
 
 import {
+  fromBase64Url,
   toBase64Url,
   type Invited,
   type People,
@@ -14,18 +15,28 @@ import type { Limits } from './settings.ts'
 
 // The most invite codes that wait to be used at one time.
 const MOST_INVITES = 100
-// The most bytes of the sealed name a code carries.
+// The most bytes of the sealed name of an account or a code.
 const MOST_NAME_BYTES = 512
+
+type Bytes = Uint8Array<ArrayBuffer>
 
 function sealedName(name: unknown): { name?: string } {
   return name === null ? {} : { name: toBase64Url(bytesOf(name)) }
 }
 
-// What a request asks to be changed of an account: the bytes it may use, or
-// whether it is blocked.
-type Changed = { limit: number } | { isBlocked: boolean }
+function bytesIn(text: string): Bytes {
+  try {
+    return fromBase64Url(text)
+  } catch {
+    throw new Refusal(400, 'Not a sealed name')
+  }
+}
 
-function changedIn(body: Uint8Array<ArrayBuffer>, most: number): Changed {
+// What a request asks to be changed of an account: the bytes it may use,
+// whether it is blocked, or its sealed name, which is empty for none.
+type Changed = { limit: number } | { isBlocked: boolean } | { name: Bytes }
+
+function changedIn(body: Bytes, most: number): Changed {
   let asked: unknown
   try {
     asked = JSON.parse(new TextDecoder().decode(body))
@@ -35,6 +46,13 @@ function changedIn(body: Uint8Array<ArrayBuffer>, most: number): Changed {
   if (typeof asked === 'object' && asked !== null) {
     if ('isBlocked' in asked && typeof asked.isBlocked === 'boolean') {
       return { isBlocked: asked.isBlocked }
+    }
+    if ('name' in asked && typeof asked.name === 'string') {
+      const name = bytesIn(asked.name)
+      if (name.length > MOST_NAME_BYTES) {
+        throw new Refusal(413, 'Too long a name')
+      }
+      return { name }
     }
     if ('limit' in asked && typeof asked.limit === 'number') {
       const { limit } = asked
@@ -66,7 +84,7 @@ export function peopleIn(
 
   async function list(): Promise<Response> {
     const owners = await database.all(
-      `SELECT key, first_seen, seen, blocked, is_admin, scores, room,
+      `SELECT key, first_seen, seen, blocked, is_admin, scores, room, name,
               score_bytes + file_bytes AS used
        FROM owners ORDER BY first_seen, key`,
     )
@@ -89,6 +107,7 @@ export function peopleIn(
           invite: String(invite.hash),
           ...sealedName(invite.name),
         }),
+        ...(owner.name !== null && { given: toBase64Url(bytesOf(owner.name)) }),
       }
     }
     const invitedOf = (invite: Row): Invited => ({
@@ -110,7 +129,7 @@ export function peopleIn(
   async function change(
     admin: string,
     key: string,
-    body: Uint8Array<ArrayBuffer>,
+    body: Bytes,
   ): Promise<Response> {
     const asked = changedIn(body, limits.everyone)
     let changed: number
@@ -118,6 +137,12 @@ export function peopleIn(
       changed = await database.run(
         'UPDATE owners SET room = ? WHERE key = ?',
         asked.limit,
+        key,
+      )
+    } else if ('name' in asked) {
+      changed = await database.run(
+        'UPDATE owners SET name = ? WHERE key = ?',
+        asked.name.length > 0 ? asked.name : null,
         key,
       )
     } else {
@@ -136,10 +161,7 @@ export function peopleIn(
 
   // Takes the hash of a code an admin has made, which is all that the place
   // is told of it, with the sealed name of whom it is for.
-  async function invite(
-    hash: string,
-    name: Uint8Array<ArrayBuffer>,
-  ): Promise<Response> {
+  async function invite(hash: string, name: Bytes): Promise<Response> {
     if (!/^[0-9a-f]{64}$/.test(hash)) throw new Refusal(400, 'Not a hash')
     if (name.length > MOST_NAME_BYTES) throw new Refusal(413, 'Too long a name')
     const made = await database.run(

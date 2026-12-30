@@ -1,6 +1,6 @@
 // What a person uses of a place, and what an admin of it sees and does.
 
-import { fromBase64Url, utf8 } from './bytes.ts'
+import { fromBase64Url, toBase64Url, utf8 } from './bytes.ts'
 import {
   isRecord,
   PlaceLies,
@@ -55,7 +55,8 @@ function isPerson(value: unknown): value is Person {
     typeof value.isBlocked === 'boolean' &&
     typeof value.isAdmin === 'boolean' &&
     isAbsentOr('string', value.invite) &&
-    isAbsentOr('string', value.name)
+    isAbsentOr('string', value.name) &&
+    isAbsentOr('string', value.given)
   )
 }
 
@@ -80,12 +81,15 @@ function isPeople(value: unknown): value is People {
   )
 }
 
-// The names of an admin's list are what the admin typed, opened here.
+// The names of an admin's list are what the admin typed, opened here: each
+// person's is the one they were given last.
 export type Admin = {
   people(): Promise<People>
   // Sets the bytes an account may use.
   setLimit(key: string, limit: number): Promise<void>
   setBlocked(key: string, isBlocked: boolean): Promise<void>
+  // Names an account. With no name it has that of its invite code again.
+  setName(key: string, name: string): Promise<void>
   // Makes a code that lets one new person in, for whoever is named, if
   // anyone is, and resolves with it as it is given to them. The place is told
   // its hash alone, so it can't be shown again.
@@ -94,24 +98,25 @@ export type Admin = {
   cancelInvite(hash: string): Promise<void>
 }
 
-// What an admin's name for a code is sealed as: that code's, by its hash.
-const nameOf = (hash: string) => ({ id: hash, rev: 1, kind: 'name' }) as const
+// What an admin's name is sealed as: that of a code, by the code's hash, or
+// that of an account, by its key.
+const nameOf = (of: string) => ({ id: of, rev: 1, kind: 'name' }) as const
 
 // The place at `address` as an admin of it, which it refuses anyone else.
 export function adminOf(address: string, identity: Identity): Admin {
   const signed = signerFor(address, identity)
   const nothing = unlessRefused(async () => undefined)
 
-  // A name as it was typed, or none where another admin made the code, whose
-  // key alone opens it.
+  // A name as it was typed, or none where another admin sealed it, whose key
+  // alone opens it.
   async function opened(
-    hash: string | undefined,
+    of: string | undefined,
     sealed: string | undefined,
   ): Promise<{ name?: string }> {
-    if (hash === undefined || sealed === undefined) return {}
+    if (of === undefined || sealed === undefined) return {}
     try {
       const bytes = fromBase64Url(sealed)
-      return { name: await unseal(identity.sealing, nameOf(hash), bytes) }
+      return { name: await unseal(identity.sealing, nameOf(of), bytes) }
     } catch (error) {
       if (error instanceof SealError) return {}
       throw error
@@ -141,9 +146,10 @@ export function adminOf(address: string, identity: Identity): Admin {
       return {
         ...said,
         people: await Promise.all(
-          said.people.map(async ({ name, ...person }) => ({
+          said.people.map(async ({ name, given, ...person }) => ({
             ...person,
             ...(await opened(person.invite, name)),
+            ...(await opened(person.key, given)),
           })),
         ),
         invites: await Promise.all(
@@ -156,6 +162,12 @@ export function adminOf(address: string, identity: Identity): Admin {
     },
     setLimit: (key, limit) => change(key, { limit }),
     setBlocked: (key, isBlocked) => change(key, { isBlocked }),
+    async setName(key, name) {
+      const sealed = name
+        ? await seal(identity.sealing, nameOf(key), name)
+        : new Uint8Array()
+      await change(key, { name: toBase64Url(sealed) })
+    },
     async makeInvite(name) {
       const code = newInvite()
       const hash = await inviteHash(inviteOf(code))

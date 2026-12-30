@@ -1,8 +1,8 @@
-// What a place itself needs of the protocol: its words, and how a request
-// is signed and checked, what an invite code is, and how text is hashed. Nothing here reads a
-// score.
+// What a place itself needs of the protocol: its words, how a request is
+// signed and checked, what an invite code is, and how text is hashed. Nothing
+// here reads a score.
 
-export { sha256Hex, toBase64Url, utf8 } from './bytes.ts'
+export { fromBase64Url, sha256Hex, toBase64Url, utf8 } from './bytes.ts'
 export {
   FILE_PART_BYTES,
   HANDOVER_LASTS,

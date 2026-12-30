@@ -275,6 +275,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Whoever runs the server can name someone who is in already, in “People”.
 - “People”, under “Syncing” for whoever runs the server: who syncs with it, how much each uses, how much they may, “Block”, and “Invite someone”, which makes a code to copy or share.
 - “Syncing” says how much of your room on the server you use.
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.

@@ -36,6 +36,31 @@ function nameOf(person: Person, isSelf: boolean): string {
   return person.name ?? `Joined on ${dayOf(person.joined)}`
 }
 
+function NameForm(props: { person: Person; isBusy: boolean; act: Act }) {
+  const { person, isBusy, act } = props
+  return (
+    <form
+      className="asked"
+      onSubmit={(event) => {
+        const [name = ''] = typedIn(event, 'name')
+        act((admin) => admin.setName(person.key, name.trim()))
+      }}
+    >
+      <label className="field">
+        <span>Name</span>
+        <input
+          key={person.name}
+          name="name"
+          defaultValue={person.name}
+          maxLength={LONGEST_NAME}
+          autoComplete="off"
+        />
+      </label>
+      <button disabled={isBusy}>Rename</button>
+    </form>
+  )
+}
+
 function LimitForm(props: { person: Person; isBusy: boolean; act: Act }) {
   const { person, isBusy, act } = props
   const limits = [...new Set([...LIMITS, person.limit])].toSorted(
@@ -88,6 +113,7 @@ function PersonRow(props: {
             {seen !== undefined && ` Last here on ${dayOf(seen)}.`}{' '}
             {scores === 1 ? '1 score.' : `${scores} scores.`}
           </p>
+          {!isSelf && <NameForm person={person} isBusy={isBusy} act={act} />}
           {hasFiles && <LimitForm person={person} isBusy={isBusy} act={act} />}
           {!isSelf && (
             <button

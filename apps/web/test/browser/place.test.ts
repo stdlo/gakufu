@@ -1634,7 +1634,9 @@ async function adminsDevice(t: TestContext) {
 
 const people = (page: Page) => page.locator('#people')
 const personRow = (page: Page, name: string) =>
-  people(page).locator('.people > li').filter({ hasText: name })
+  people(page)
+    .locator('.people > li')
+    .filter({ has: page.locator('summary', { hasText: name }) })
 
 async function openPeople(page: Page): Promise<void> {
   await openPanel(page)
@@ -1713,7 +1715,7 @@ test('a code that an admin cancels lets nobody in', async (t) => {
   await phone.getByRole('alert').waitFor()
 })
 
-test('an admin gives a person other room, blocks them, and lets them in again, and has no way to block themselves', async (t) => {
+test('an admin names a person, gives them other room, blocks them, and lets them in again, and has no way to block themselves', async (t) => {
   const { page, server } = await adminsDevice(t)
   const phone = await device()
   await startKeeping(phone, server)
@@ -1724,9 +1726,15 @@ test('an admin gives a person other room, blocks them, and lets them in again, a
     0,
   )
 
-  // The server's own first admin has joined too, before the phone's person.
-  const theirs = personRow(page, 'Joined on').last()
+  // The server's own first admin has joined too, and was not here since.
+  const theirs = personRow(page, 'Joined on').filter({ hasText: 'Last here' })
   await theirs.locator('summary').click()
+  await theirs.getByLabel('Name').fill('Sam')
+  await theirs.getByRole('button', { name: 'Rename' }).click()
+  await personRow(page, 'Sam').waitFor()
+  await personRow(page, 'Sam').getByLabel('Name').fill('')
+  await personRow(page, 'Sam').getByRole('button', { name: 'Rename' }).click()
+  await personRow(page, 'Sam').waitFor({ state: 'detached' })
   await theirs.getByLabel('Room').selectOption('250 MB')
   await theirs.getByRole('button', { name: 'Set' }).click()
   await theirs.getByText('0 MB of 250 MB').waitFor()

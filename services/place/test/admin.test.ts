@@ -165,6 +165,26 @@ for (const [runtime, start] of [
       }
     })
 
+    test('names a person who is in, over the name their code carried, and the place is told only what is sealed', async () => {
+      const code = inviteOf(await admin().makeInvite('Ana'))
+      const identity = await identityOf(newSecret())
+      await placeOf(place.address, identity).makeKnown(code)
+      const name = async () => (await listed(identity))?.name
+      await admin().setName(identity.key, 'Ana, the pianist')
+      assert.equal(await name(), 'Ana, the pianist')
+      const { people } = await adminOf(place.address, place.admin).people()
+      assert.ok(people.every((one) => !('given' in one)))
+      await admin().setName(identity.key, '')
+      assert.equal(await name(), 'Ana')
+      await assert.rejects(
+        admin().setName(
+          identity.key,
+          crypto.getRandomValues(new Uint8Array(900)).join(),
+        ),
+        refusedWith(413),
+      )
+    })
+
     test('can’t block their own key, nor change one that is not there', async () => {
       await assert.rejects(
         admin().setBlocked(place.admin.key, true),

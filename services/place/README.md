@@ -158,7 +158,7 @@ An admin makes codes in the app as well, each with a name if they like, and take
 
 ## The admin
 
-An admin sees in the app, under “Syncing” and then “People”, who is in and how much each uses, changes how much each may use, blocks and unblocks, and makes invite codes. Nobody else is given any of it, and no request makes anyone an admin: only this command does, from `services/place`, for the server on Cloudflare.
+An admin sees in the app, under “Syncing” and then “People”, who is in and how much each uses, names them, changes how much each may use, blocks and unblocks, and makes invite codes. Nobody else is given any of it, and no request makes anyone an admin: only this command does, from `services/place`, for the server on Cloudflare.
 
 ```sh
 pnpm admin

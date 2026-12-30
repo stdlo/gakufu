@@ -84,6 +84,8 @@ export type Person = {
   // carried, sealed, where it had them.
   invite?: string
   name?: string
+  // The name an admin has given it since, sealed, which goes before that one.
+  given?: string
 }
 
 // An invite code that nobody has used, by its hash.
