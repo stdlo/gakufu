@@ -42,6 +42,10 @@ export type Records = {
 }
 
 const NAME_BYTES = 20
+// The samples a second that a recording can have: as few as the specification
+// allows, and as many as anything is recorded at.
+const LOWEST_RATE = 400
+const HIGHEST_RATE = 192_000
 // One table counts another's records in 16 bits, so none has more, with the
 // one that ends it.
 const MOST_RECORDS = 0x10000 + 1
@@ -113,7 +117,10 @@ function sampleAt({ view, size }: Table, index: number): SampleRecord {
     to: view.getUint32(at + 24, true),
     loopFrom: view.getUint32(at + 28, true),
     loopTo: view.getUint32(at + 32, true),
-    rate: view.getUint32(at + 36, true),
+    rate: Math.min(
+      HIGHEST_RATE,
+      Math.max(LOWEST_RATE, view.getUint32(at + 36, true)),
+    ),
     // A sound of no pitch has 255 here, and is taken for a middle C.
     key: key > 127 ? 60 : key,
     correction: view.getInt8(at + 41),

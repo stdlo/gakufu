@@ -299,6 +299,27 @@ describe('a layer', () => {
     )
   })
 
+  test('holds what a file sets past the range of the format to the end of it', async () => {
+    const past = (value: number): Zone => [
+      [ATTACK, value],
+      [DECAY, value],
+      [SUSTAIN, value],
+      [ATTENUATION, value],
+      [SEMITONES, value],
+      [SAMPLE, 0],
+    ]
+    const most = await layerIn({ instruments: [[past(32767)]] })
+    assert.equal(most.attenuation, 144)
+    assert.equal(most.cents, 12_000)
+    assert.equal(most.envelope.sustain, 144)
+    assert.equal(Math.round(most.envelope.attack), 102)
+    const least = await layerIn({ instruments: [[past(-32768)]] })
+    assert.equal(least.attenuation, 0)
+    assert.equal(least.cents, -12_000)
+    assert.equal(least.envelope.sustain, 0)
+    assert.equal(least.envelope.decay, 2 ** -10)
+  })
+
   test('has what the first zone of its instrument sets for all, but for what its own sets', async () => {
     const all: Zone = [
       [RELEASE, 0],

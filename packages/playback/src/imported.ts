@@ -16,6 +16,7 @@ import {
   gainOf,
   loaded,
   nameOf,
+  nearest,
   struckBy,
   type PlayedLayer,
   type Recording,
@@ -168,10 +169,6 @@ async function readAll(
   for (const recording of recordings) {
     recording.buffer ??= await bufferOf(font, recording)
   }
-}
-
-function nearest(wanted: number, { from, to }: Layer['keys']): number {
-  return Math.min(to, Math.max(from, wanted))
 }
 
 // The recordings that a note sounds.

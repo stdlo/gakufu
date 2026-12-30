@@ -9,7 +9,7 @@ import {
   type ImportedSound,
   type PerformedNote,
 } from '@gakufu/core'
-import type { Envelope, Layer, SampleRecord } from '@gakufu/soundfont'
+import type { Envelope, Layer, Range, SampleRecord } from '@gakufu/soundfont'
 import { gainNode, ringing, type Tone, type Voice } from './voice.ts'
 
 // What a layer is played from, which other layers of the sound may be too.
@@ -35,6 +35,11 @@ export function nameOf({ font, bank, program }: ImportedSound): string {
 // What tells one note's sound from another's.
 export type Struck = Pick<PerformedNote, 'midi' | 'velocity'>
 
+// The number of a range that is nearest to one wanted.
+export function nearest(wanted: number, { from, to }: Range): number {
+  return Math.min(to, Math.max(from, wanted))
+}
+
 // The layers that sound for a note: none for one outside the sound's keys.
 export function struckBy(layers: PlayedLayer[], note: Struck): PlayedLayer[] {
   // Inside a hairpin a note may be struck between two whole numbers.
@@ -58,6 +63,11 @@ export function layersFor(
   const layers = all && struckBy(all, note)
   return layers?.every(({ recording }) => recording.buffer) ? layers : undefined
 }
+
+// Ten octaves, all that can be heard, is as far from its own pitch as a
+// recording is played. A file's numbers can add up to a speed that no browser
+// takes.
+const FARTHEST_CENTS: Range = { from: -12000, to: 12000 }
 
 // A hundred decibels down is silence.
 const SILENT = 100
@@ -104,7 +114,10 @@ function layerTone(
     Math.min(frames, buffer.length) / buffer.sampleRate
   const { round } = layer
   const goesRound = round !== undefined && round.from < buffer.length
-  const cents = layer.cents + (midi - MIDDLE_C) * layer.centsAKey
+  const cents = nearest(
+    layer.cents + (midi - MIDDLE_C) * layer.centsAKey,
+    FARTHEST_CENTS,
+  )
   const source = new AudioBufferSourceNode(context, {
     buffer,
     // A buffer has a rate that a browser can have, which the recording's own

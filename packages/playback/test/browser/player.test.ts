@@ -368,6 +368,29 @@ test('a key struck harder plays the recording that is for it', async () => {
   assert.ok(Math.abs(hard.soon / soft.soon - 2) < 0.02)
 })
 
+test('a soundfont whose numbers are far out of range is played, and nothing fails', async () => {
+  const { page, errors } = await openPage()
+  const levels = await page.evaluate(async () => {
+    const data = new Int16Array(1000).fill(8000)
+    const sample = { data, loop: { from: 0, to: 1000 } }
+    const heard = (...zone: [number, number][]) =>
+      window.playback.renderImported(
+        { zone: [...zone, [54, 1]], sample },
+        0,
+        { midi: 127 },
+        1,
+      )
+    return [
+      // As soft as can be, and falling.
+      await heard([48, 32767], [37, 500]),
+      // Raised by more octaves than there are.
+      await heard([51, 32767], [56, 32767], [58, 0]),
+    ].map(({ soon }) => soon)
+  })
+  assert.ok((levels[0] ?? 0) > 0)
+  assert.deepEqual(errors, [])
+})
+
 test("a soundfont's note rises, falls, and dies away in the time its file says", async (t) => {
   const { page } = await openPage()
   const { levels } = await page.evaluate(() =>
