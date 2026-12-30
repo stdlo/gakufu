@@ -1,7 +1,9 @@
 // Which lines look sung or played and are not, which only the lines around
-// them tell: a list of the chords used, and words inside a tab.
+// them tell: a list of the chords used, the names of the strings, and words
+// inside a tab.
 
-import { edgeOfTab } from './facts.ts'
+import { isListOfStrings } from '../tab/tuning.ts'
+import { edgeOfTab, sectionOf } from './facts.ts'
 import { hasChord, type SheetLine } from './lines.ts'
 
 const LIST_NAME = /^\s*chords?(?: used)?\s*:\s*$/i
@@ -49,19 +51,31 @@ function linesInTabs(lines: SheetLine[]): SheetLine[] {
   return inTabs
 }
 
+// The line that names the strings, where one does before any section or chord.
+// Over words the names are chords.
+function stringsListed(lines: SheetLine[]): SheetLine[] {
+  const first = lines.findIndex(
+    (line) => hasChord(line) || sectionOf(line) !== undefined,
+  )
+  const line = lines[first]
+  if (!line || !isListOfStrings(line.text)) return []
+  return lines[first + 1]?.kind === 'words' ? [] : [line]
+}
+
 // The lines of a text, in the groups its rows of strings part them into, the
 // last after the last row, with those told of here marked as what they are.
 export function setAside(groups: SheetLine[][]): SheetLine[][] {
   const inTabs = new Set(linesInTabs(groups.flat()))
   const isLast = (index: number) => index === groups.length - 1
-  const listed = new Set(
-    groups.flatMap((lines, index) => {
+  const listed = new Set([
+    ...stringsListed(groups.flat()),
+    ...groups.flatMap((lines, index) => {
       const chords = listedChords(lines)
       // Names right over the strings are played with them.
       const last = lines.at(-1)
       return !isLast(index) && last && chords.includes(last) ? [] : chords
     }),
-  )
+  ])
   // In a text with no other music, the list is what there is to play.
   const isAllThereIs =
     groups.length === 1 &&

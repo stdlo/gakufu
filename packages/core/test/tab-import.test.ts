@@ -385,6 +385,24 @@ describe('what the text says around the music', () => {
     assert.deepEqual(tuningOf(WALK), [28, 33, 38, 43])
   })
 
+  test('a line of the names of the strings is the tuning, and no chord of the tab under it', () => {
+    const tab = rows('0---1---3---0---')
+    for (const [line, tuning] of [
+      ['E A D G B E', [40, 45, 50, 55, 59, 64]],
+      ['Eb Ab Db Gb Bb Eb', [39, 44, 49, 54, 58, 63]],
+      ['Tune to D A D G B E', [38, 45, 50, 55, 59, 64]],
+      ['Tune down half step: Eb Ab Db Gb Bb Eb', [39, 44, 49, 54, 58, 63]],
+    ] as const) {
+      const { score } = read(`${line}\n\n${tab}`)
+      assert.deepEqual(score.parts[0]?.tuning, tuning, line)
+      assert.deepEqual(
+        playedIn(score).flatMap(({ chord }) => chord ?? []),
+        [],
+        line,
+      )
+    }
+  })
+
   test('chord names over the frets become chord symbols, and words do not', () => {
     assert.deepEqual(
       playedIn(read(CHORDS).score).map(({ chord }) => chord),

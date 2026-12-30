@@ -144,6 +144,21 @@ describe('what is never sung or played', () => {
     ])
   })
 
+  test('the names of the strings alone on a line before the song, but not over words', () => {
+    const heading = read('Eb Ab Db Gb Bb Eb\n\n[Verse]\nG\nla').score
+    assert.deepEqual(measuresOf(heading), ['8 [G] la'])
+    assert.deepEqual(heading.parts[0]?.tuning, [39, 44, 49, 54, 58, 63])
+    const sung = read('E A D G B E\nla la la la la la').score
+    assert.deepEqual(
+      sung.parts[0]?.staves[0]?.measures.flatMap(({ voices }) =>
+        voices.flatMap(({ events }) =>
+          events.flatMap(({ chordSymbol }) => chordSymbol ?? []),
+        ),
+      ),
+      ['E', 'A', 'D', 'G', 'B', 'E'],
+    )
+  })
+
   test('the same with no colon, but not words that start like them', () => {
     const { score } = read('Tuning E A D G B E\nChords G C\nCapo 3\n\nG\nla')
     assert.deepEqual(measuresOf(score), ['8 [G] la'])

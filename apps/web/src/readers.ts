@@ -44,11 +44,10 @@ function readSongText(
   } catch {
     text = new TextDecoder('windows-1252').decode(bytes)
   }
-  const read = readSong(text, id)
-  if (isTabAlone(read.song)) {
+  if (isTabAlone(text)) {
     throw new Error('It is a tab with no words. Paste it in “Paste a tab”.')
   }
-  return read
+  return readSong(text, id)
 }
 
 // What a chosen file holds: a Gakufu file is JSON, a MIDI file starts

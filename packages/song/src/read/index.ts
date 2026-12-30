@@ -5,21 +5,23 @@ import {
   isKeyOfNames,
   keyNamed,
   setAside,
+  tuningGiven,
+  withPlainSigns,
   type KeySignature,
   type SentSheet,
   type SheetLine,
 } from '@gakufu/core/chordText'
 import { chordTones } from '@gakufu/theory'
 import { checkedSong } from '../checked.ts'
-import { chordNames } from '../chords.ts'
+import { chordNames, chordsOf } from '../chords.ts'
 import { keyMoved, semitonesAbove } from '../key.ts'
 import { orSongError } from '../refusals.ts'
 import { SongError, type Song } from '../song.ts'
 import { patternOnPage } from '../strum.ts'
 import { createTeller, type Teller, type Told } from '../told.ts'
 import { sectionsOf } from './body.ts'
-import { addShape, tuningGiven, withoutFacts, type Facts } from './facts.ts'
-import { linesOfText } from './line.ts'
+import { addShape, withoutFacts, type Facts } from './facts.ts'
+import { linesCut, linesOfText, type TypedLine } from './line.ts'
 import { withRiffs, type Piece } from './riffs.ts'
 
 // The lines around the riffs with those that only look like music marked as
@@ -40,6 +42,28 @@ function withListsAside(pieces: Piece[]): Piece[] {
     next += 1
     return { kind: 'line', line: { ...line, read: found } }
   })
+}
+
+// The lines of a sheet as pieces, without the blank ones where there is one
+// after every line.
+function piecesOf(typed: TypedLine[]): Piece[] {
+  const isSpaced = isDoubleSpaced(typed.map(({ text }) => text))
+  const lines = isSpaced ? typed.filter(({ text }) => text) : typed
+  return withListsAside(withRiffs(lines))
+}
+
+// Whether a text is a tab: it has strings, and no chord but over them, so that
+// its words, if any, say nothing of how to play. A tab may be longer than any
+// song, so it is told before the text is held to what a song may be.
+export function isTabAlone(text: string): boolean {
+  const lines = sectionsOf(piecesOf(linesCut(text)), createTeller()).flatMap(
+    (section) => section.lines,
+  )
+  const [riffs, others] = [
+    lines.filter(({ kind }) => kind === 'riff'),
+    lines.filter(({ kind }) => kind !== 'riff'),
+  ]
+  return riffs.length > 0 && !others.some((line) => chordsOf(line).length > 0)
 }
 
 // The key of a song as it sounds. Over a capo a text may give either that or
@@ -68,11 +92,8 @@ function songIn(
   if (!text.trim()) {
     throw new SongError('No text here. Paste words with chords over them.')
   }
-  const typed = linesOfText(text)
-  const isSpaced = isDoubleSpaced(typed.map((line) => line.text))
-  const lines = isSpaced ? typed.filter((line) => line.text) : typed
   const teller = createTeller()
-  const pieces = withoutFacts(withListsAside(withRiffs(lines)), facts, teller)
+  const pieces = withoutFacts(piecesOf(linesOfText(text)), facts, teller)
   const sections = sectionsOf(pieces, teller)
   for (const shape of page.shapes ?? []) addShape(facts.shapes, shape)
   const { strums } = page
@@ -118,7 +139,7 @@ export function readSentSheet(
   }
   const { tell, told } = createTeller()
   if (tuning) {
-    const strings = tuningGiven(`Tuning: ${tuning}`)
+    const strings = tuningGiven(`Tuning: ${withPlainSigns(tuning)}`)
     if (strings) facts.tuning = strings
     else tell(`The tuning “${tuning}”, which can’t be read`)
   }

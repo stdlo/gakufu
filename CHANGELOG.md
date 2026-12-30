@@ -11,7 +11,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Share a link” holds a song in the link, and “Save a copy” makes a file of one, which “Open a file” opens again.
 - “Open a file” takes ChordPro and any text with chords over the words, and “Export ChordPro” makes a `.cho` file for other programs.
 - A song is printed, or saved as a PDF, in one column or two, with the shapes of its chords at the top and no section broken where it fits on one page or column.
-- Words with chords over them are a song: pasted in “Paste a tab”, sent with “Send to Gakufu”, or begun empty from “New score”, it is in the library with whose it is, to be found, renamed, duplicated, deleted, and put back. A tab of strings alone is a guitar score as before, and so is every score an earlier chord sheet became.
+- Words with chords over them are a song: pasted in “Paste a tab”, sent with “Send to Gakufu”, or begun empty from “New score”, it is in the library with whose it is, to be found, renamed, duplicated, deleted, and put back. A tab of strings alone, however long, is a guitar score as before, and so is every score an earlier chord sheet became.
 - A song opens to be played from, with each chord over its syllable however a line breaks, riffs that never break, large words whose size is chosen on the sheet, and the shapes of its chords at the top for guitar, for piano, or not at all, those the sheet came with first.
 - A press on a chord plays it and shows its shape, and makes it another chord, there, with the repeats of its section, or everywhere it stands.
 - A song moves up or down by a semitone from its sheet, takes a capo in the same key or with the same chords, and is undone and done again; `:` takes `transpose`, `capo`, and `tempo`.
@@ -186,6 +186,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A line with only the names of the strings, as `E A D G B E`, or one that starts with “Tune”, is the tuning of a pasted tab, where it was read as chords.
 - “Send to Gakufu” brings a tab’s strum patterns and their tempo along with it, which nothing in the app shows yet; a tab sent by an older script still opens. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
 - A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, a piece can end before the next begins, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, straightened and on white paper, in a list for the book.
 - A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has a chord, which no recorder plays.

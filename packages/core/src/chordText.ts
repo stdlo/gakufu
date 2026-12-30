@@ -40,5 +40,5 @@ export {
   typedLines,
   withPlainSigns,
 } from './tab/systems.ts'
-export { semitonesAboveNames, tuningIn } from './tab/tuning.ts'
+export { semitonesAboveNames, tuningGiven } from './tab/tuning.ts'
 export { capoIn, sectionIn, timeIn, titleIn } from './tab/words.ts'

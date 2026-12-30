@@ -49,6 +49,5 @@ export function songOfWords(
   sheet: SentSheet,
   id: string,
 ): { song: Song; told: Told[] } | undefined {
-  const read = readSentSheet(sheet, id)
-  return isTabAlone(read.song) ? undefined : read
+  return isTabAlone(sheet.text) ? undefined : readSentSheet(sheet, id)
 }

@@ -142,6 +142,24 @@ test('a pasted song is in the library as a song and by whom, is found by either,
   assert.deepEqual(errors, [])
 })
 
+test('a tab under the names of its strings is a score, one longer than any song too', async () => {
+  const { page, errors } = await openApp()
+  const row = `|${'-'.repeat(32)}|${'-'.repeat(31)}|`
+  const system = ['e', 'B', 'G', 'D', 'A', 'E']
+    .map((name) => `${name}${name === 'e' ? row.replace('-', '3') : row}`)
+    .join('\n')
+  const systems = Array.from({ length: 130 }, () => system)
+  await button(page, 'Import').click()
+  await button(page, 'Paste a tab').click()
+  await page
+    .getByLabel('Tab or chord sheet')
+    .fill(['E A D G B E', ...systems].join('\n\n'))
+  await page.getByLabel('Title').fill('Ladder')
+  await button(page, 'Make it').click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('“New score” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
   const { page, errors } = await openApp()
   await button(page, 'New score').click()

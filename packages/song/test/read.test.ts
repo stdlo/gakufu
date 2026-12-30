@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  chordNames,
+  isTabAlone,
   readSentSheet,
   readSong,
   SongError,
@@ -588,4 +590,41 @@ test('a strum pattern a page has that can’t be read is told of, and the others
   assert.deepEqual(told, [
     { what: 'Strum patterns that can’t be read', count: 2 },
   ])
+})
+
+const TAB = [
+  'e|---0---1---|',
+  'B|---1---3---|',
+  'G|---0---2---|',
+  'D|---2---0---|',
+  'A|---3-------|',
+  'E|-----------|',
+].join('\n')
+
+test('a tab under a line that names its strings is a tab alone', () => {
+  for (const strings of [
+    'E A D G B E',
+    'Eb Ab Db Gb Bb Eb',
+    'Tuning: D A D G B E',
+    'Tuning D A D G B E',
+    'Tune to D A D G B E',
+    'Tune down half step: Eb Ab Db Gb Bb Eb',
+  ]) {
+    assert.equal(isTabAlone(`${strings}\n\n${TAB}`), true, strings)
+  }
+})
+
+test('the names of the strings over words are chords, so a tab under them is part of a song', () => {
+  const text = `[Verse]\nE A D G B E\nla la la la la la\n\n${TAB}`
+  assert.equal(isTabAlone(text), false)
+  assert.deepEqual(chordNames(readSong(text, 'song').song), [
+    ...['E', 'A', 'D', 'G', 'B'],
+  ])
+})
+
+test('a tab longer than any song is still told from one', () => {
+  const system = TAB.replaceAll('|\n', `|${'-'.repeat(65)}|\n`)
+  const long = Array.from({ length: 130 }, () => system).join('\n\n')
+  assert.equal(isTabAlone(long), true)
+  assert.throws(() => readSong(long, 'long'), SongError)
 })
