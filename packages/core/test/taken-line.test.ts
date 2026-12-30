@@ -7,6 +7,7 @@ import {
   passAsRight,
   putOctaveLine,
   setClef,
+  setMeasureMeta,
   setPickup,
   takeLine,
   togglePedal,
@@ -177,6 +178,68 @@ test('a tie goes where the note it leads to is not the one taken', () => {
     chordNote: 'highest',
   })
   assert.deepEqual(read(made)[0], ['G5:half', 'C6:half'])
+})
+
+test('a tie before a repeat’s end goes where the next chord gives another note, and stays where it can only lead back to the start', () => {
+  const repeated = setMeasureMeta(pianoPiece(), 0, { repeatEnd: true })
+  const tiedInto = (next: string) => {
+    const tied = write(repeated, { staff: 0, measure: 0, voice: 0 }, [
+      play('C4 E4', 'half'),
+      play('C4 E4~', 'half'),
+      play(next, 'whole'),
+    ])
+    const to = { instrument: 'recorder', chordNote: 'highest' } as const
+    return read(takeLine(tied, UPPER, to))
+  }
+  assert.deepEqual(tiedInto('E4 G4'), [['E5:half', 'E5:half'], ['G5:whole']])
+  assert.deepEqual(tiedInto('D4 G4'), [['E5:half', 'E5~:half'], ['G5:whole']])
+})
+
+test('a syllable held over a chord’s tie lasts to the same note, over as many places as the notes taken give', () => {
+  const sung = (events: Event[], chordNote: 'highest' | 'lowest') => {
+    const piece = write(
+      pianoPiece(),
+      { staff: 0, measure: 0, voice: 0 },
+      events,
+    )
+    const made = takeLine(piece, UPPER, { instrument: 'recorder', chordNote })
+    const [first] =
+      made.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+    return [read(made)[0], first?.lyrics?.[0]?.heldOver]
+  }
+  const held = (heldOver?: number) => ({
+    lyrics: [{ verse: 1, text: 'a', ...(heldOver && { heldOver }) }],
+  })
+  const rest = [play('A4', 'quarter'), play('B4', 'quarter')]
+  // The C goes on sounding through the second quarter, and no other note is
+  // sung there until the E alone is taken of the first.
+  const tiedUnder = (heldOver?: number) => [
+    play('C4~ E4', 'quarter', held(heldOver)),
+    play('C4', 'quarter'),
+    ...rest,
+  ]
+  assert.deepEqual(sung(tiedUnder(), 'highest'), [
+    ['E5:quarter', 'C5:quarter', 'A5:quarter', 'B5:quarter'],
+    1,
+  ])
+  assert.deepEqual(sung(tiedUnder(1), 'highest'), [
+    ['E5:quarter', 'C5:quarter', 'A5:quarter', 'B5:quarter'],
+    2,
+  ])
+  // The G is sung at the second quarter, and the E alone is only held.
+  const tiedInto = [
+    play('E4~', 'quarter', held(1)),
+    play('E4 G4', 'quarter'),
+    ...rest,
+  ]
+  assert.deepEqual(sung(tiedInto, 'lowest'), [
+    ['E5~:quarter', 'E5:quarter', 'A5:quarter', 'B5:quarter'],
+    undefined,
+  ])
+  assert.deepEqual(sung(tiedInto, 'highest'), [
+    ['E5:quarter', 'G5:quarter', 'A5:quarter', 'B5:quarter'],
+    1,
+  ])
 })
 
 test('a lower voice taken alone has rests where it was silent', () => {

@@ -11,6 +11,7 @@ import {
 } from './instrumentChange.ts'
 import { HOME_CLEFS } from './measures.ts'
 import {
+  eventAt,
   measureMetaAt,
   partAt,
   type Event,
@@ -18,10 +19,13 @@ import {
   type Note,
   type Score,
   type StaffMeasure,
+  type VoiceRef,
 } from './model.ts'
+import { isBefore } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
-import { repairVoice } from './repair.ts'
+import { eventsOf, repairVoice, type Placed } from './repair.ts'
 import { CLEF_SOUNDS } from './staff.ts'
+import { heldSyllables, sungIn } from './sungPlaces.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { measureTicks, voiceTicks } from './ticks.ts'
 import { MAX_VOICES } from './write.ts'
@@ -83,6 +87,58 @@ function oneNote({ notes }: Event, which: ChordNote): Note[] {
   return note ? [note] : []
 }
 
+// The score with one note left of each chord of a staff.
+function withOneNote(score: Score, staff: number, which: ChordNote): Score {
+  return produce(score, (draft) => {
+    for (const measure of partAt(draft, 0).staves[staff]?.measures ?? []) {
+      moveUnchecked(measure, () => {
+        for (const event of measure.voices.flatMap(({ events }) => events)) {
+          event.notes = oneNote(event, which)
+        }
+      })
+    }
+  })
+}
+
+// Mends what a voice's chords held together, once each has one note left. A
+// tie goes where the next chord had its note and gave another: a repair after
+// an edit leaves such a tie at a repeat's end, as one that may lead back to
+// the start. A syllable still lasts to the note it lasted to, over more
+// places or fewer, since a tie gone makes a place to sing at and a chord
+// reduced to its tied note takes one away.
+function joinAsInChords(chords: Score, single: Score, at: VoiceRef): Score {
+  const before = eventsOf(chords, at)
+  const after = eventsOf(single, at)
+  const isIn = (next: Placed | undefined, note: Note) =>
+    next?.event.notes.some((one) => midiNumber(one) === midiNumber(note))
+  const measuresOf = (score: Score) =>
+    partAt(score, at.part).staves[at.staff]?.measures ?? []
+  const places = sungIn(measuresOf(single), at.voice)
+  return produce(single, (draft) => {
+    after.forEach(({ ref, event }, index) => {
+      event.notes.forEach((note, noteIndex) => {
+        const isLost =
+          note.tieToNext &&
+          isIn(before[index + 1], note) &&
+          !isIn(after[index + 1], note)
+        if (isLost) delete eventAt(draft, ref).notes[noteIndex]?.tieToNext
+      })
+    })
+    for (const held of heldSyllables(measuresOf(chords), at.voice)) {
+      const { from, to, over, lyric } = held
+      const { length } = places.filter(
+        (place) => isBefore(from, place) && !isBefore(to, place),
+      )
+      const syllable = eventAt(draft, { ...at, ...from }).lyrics?.find(
+        ({ verse }) => verse === lyric.verse,
+      )
+      if (!syllable || length === over.length) continue
+      if (length > 0) syllable.heldOver = length
+      else delete syllable.heldOver
+    }
+  })
+}
+
 // A new score, under the old one's id, of one line alone: what is written on
 // its notes stays with them, and its measures keep their times, keys, tempos,
 // and repeats. The line of a part for the same instrument is as it was, a
@@ -108,7 +164,7 @@ export function takeLine(
   // A piano's line keeps the staff it was on, and any other goes on the
   // upper one.
   const place = isSame ? line.staff : 0
-  const taken = produce(score, (draft) => {
+  const chords = produce(score, (draft) => {
     const part = partAt(draft, line.part)
     const staff = part.staves[line.staff]
     if (!staff) return
@@ -117,11 +173,6 @@ export function takeLine(
         if (line.voice !== undefined) {
           const events = alone(draft, index, measure, line.voice)
           measure.voices = [{ events }]
-        }
-        if (chordNote) {
-          for (const event of measure.voices.flatMap(({ events }) => events)) {
-            event.notes = oneNote(event, chordNote)
-          }
         }
         for (const note of notesIn(measure)) note.octave += sounds + octaves
       })
@@ -140,12 +191,12 @@ export function takeLine(
     // The pages the score was read from stay with it alone.
     for (const meta of draft.measures) delete meta.recognized
   })
-  // A tie to a note that was not taken, and a mark whose other end was in
-  // another voice, are joined to nothing.
-  let repaired = taken
+  let taken = chordNote ? withOneNote(chords, place, chordNote) : chords
   for (let voice = 0; voice < MAX_VOICES; voice += 1) {
     const at = { part: 0, staff: place, measure: 0, voice }
-    repaired = repairVoice(repaired, at, () => true)
+    if (chordNote) taken = joinAsInChords(chords, taken, at)
+    // A mark whose other end was in another voice is joined to nothing.
+    taken = repairVoice(taken, at, () => true)
   }
-  return repaired
+  return taken
 }
