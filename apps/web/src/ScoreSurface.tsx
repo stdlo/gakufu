@@ -184,17 +184,21 @@ export function ScoreSurface(props: {
   }, [score, width, look, isFull])
 
   // A score that another device's change was put in leaves the page where the
-  // reader has it, which may be far from what is selected.
-  const drawn = useRef(score)
+  // reader has it, which may be far from what is selected. So does a page laid
+  // out anew while the score plays: what sounds is kept in sight then.
+  const drawn = useRef({ score, width, look })
   useLayoutEffect(() => {
-    const isBroughtNow = drawn.current !== score && isBrought(score)
-    drawn.current = score
+    const before = drawn.current
+    drawn.current = { score, width, look }
+    const isBroughtNow = before.score !== score && isBrought(score)
+    const isLaidOutAnew = before.width !== width || before.look !== look
+    const isSoundKept = isLaidOutAnew && follower.current !== undefined
     if (width > 0 && view.current && overlay.current) {
       drawOverlay(
         view.current,
         overlay.current,
         getEditor(),
-        !reading && !isBroughtNow,
+        !reading && !isBroughtNow && !isSoundKept,
         pressIssue,
       )
     }

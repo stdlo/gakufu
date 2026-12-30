@@ -316,3 +316,32 @@ test('the line that sounds is clear of the bar a mouse has over the foot of the 
   assert.equal(seen.filter(({ isWhole }) => !isWhole).length, 0)
   assert.deepEqual(errors, [])
 })
+
+test('a page made wider as it plays stays with what sounds, and goes to a note that is selected then', async () => {
+  const { page, errors } = await openApp()
+  await openPiece(page)
+  const { x, y } = await notehead(page, 0)
+  await page.touchscreen.tap(x, y)
+  await page.locator('.overlay .selected').waitFor()
+  await play(page)
+  await page.waitForFunction(
+    () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 0,
+  )
+  const watched = frames(page, 1.5)
+  await page.setViewportSize({ width: 430, height: 844 })
+  const seen = await watched
+  const heights = changes(seen.map(({ down }) => down))
+  assert.deepEqual(
+    heights,
+    heights.toSorted((a, b) => a - b),
+  )
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(() => {
+    const note = document.querySelector('.overlay .selected')
+    const sheet = document.querySelector('.sheet')
+    if (!note || !sheet) return false
+    const { top } = note.getBoundingClientRect()
+    return top >= sheet.getBoundingClientRect().top
+  })
+  assert.deepEqual(errors, [])
+})
