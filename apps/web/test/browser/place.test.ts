@@ -671,6 +671,79 @@ test('a deleted score that is put back is not marked as kept before the place ha
   assert.equal((await stored(desk, 'Aria')).rev, rev + 2)
 })
 
+// Has a device's library say that a score was deleted three days ago, which
+// is longer than one is kept.
+function deletedLongAgo(page: Page, title: string): Promise<void> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const write = request.result.transaction(
+            ['scores', 'listed'],
+            'readwrite',
+          )
+          for (const name of ['scores', 'listed']) {
+            const store = write.objectStore(name)
+            const all = store.getAll()
+            all.onsuccess = () => {
+              const found = all.result.find(({ title }) => title === wanted)
+              const deleted = Date.now() - 3 * 24 * 60 * 60 * 1000
+              store.put({ ...found, deleted })
+            }
+          }
+          write.oncomplete = () => {
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    title,
+  )
+}
+
+test('a new score whose first write reached the place with its answer lost, and that was then deleted, does not come back after the days it is kept', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await turnsOver(desk)
+  // The place takes the score, and from then on no answer of its comes.
+  let isLosing = false
+  const isOfPlace = ({ origin }: URL) => origin === place.address
+  await desk.context().route(isOfPlace, async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fetch()
+      isLosing = true
+    }
+    await (isLosing ? route.abort() : route.continue())
+  })
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Waiting for the network.').waitFor()
+  for (const title of ['Aria', 'Jingle Bells']) {
+    await deleteScore(desk, title)
+    await deletedLongAgo(desk, title)
+  }
+
+  // The next start clears what was deleted too long ago: the sample, which
+  // no place was sent.
+  await desk.reload()
+  await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await until(() =>
+    stored(desk, 'Jingle Bells').then(
+      () => false,
+      () => true,
+    ),
+  )
+  await desk.context().unroute(isOfPlace)
+  await askNow(desk)
+  await desk.getByText('Kept at the place.').waitFor()
+  assert.equal((await stored(desk, 'Aria')).rev, 2)
+  assert.equal(await row(desk, 'Aria').count(), 0)
+  const phone = await device()
+  await getBack(phone, words)
+  assert.equal(await row(phone, 'Aria').count(), 0)
+})
+
 test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
   const desk = await device()
   await startKeeping(desk)
