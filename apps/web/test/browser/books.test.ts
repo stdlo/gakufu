@@ -14,6 +14,7 @@ import {
   scannedPdf,
 } from './madeBook.ts'
 import type { ChosenFile } from './madeBook.ts'
+import { countScreenLocks, holds } from './screenLocks.ts'
 
 const UPRIGHT = { width: 820, height: 1180 }
 const ON_ITS_SIDE = { width: 1180, height: 820 }
@@ -186,6 +187,16 @@ test('a book that is cancelled, while it is taken or once its size is told, leav
   await button(page, 'Cancel').tap()
   await until(async () => (await stored(page)).books === 0)
   assert.deepEqual(await stored(page), nothing)
+})
+
+test('the screen is kept on while the pages of a book are taken, and no longer', async () => {
+  const { page } = await openApp()
+  await page.evaluate(countScreenLocks)
+  await chooseFiles(page, THREE_PAGES)
+  await page.getByText(/^Taking page \d of 3…$/).waitFor()
+  await holds(page, 1)
+  await button(page, 'Keep').waitFor()
+  await holds(page, 0)
 })
 
 test('what can’t be kept as pages says why, and the file can be chosen again', async () => {
