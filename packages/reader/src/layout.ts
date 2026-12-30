@@ -1,6 +1,7 @@
 // Where each measure homr read is on the pages it was read from, and how
 // sure homr was of it: what the app shows a page beside its score with.
 
+import type { Score } from '@gakufu/core'
 import {
   UNSURE,
   type Layout,
@@ -227,6 +228,19 @@ function pageLayout(
 // How many measures homr wrote for these pages.
 export function measuresIn(pages: PageRead[]): number {
   return pages.reduce((sum, page) => sum + page.reading.measures.length, 0)
+}
+
+// The score homr wrote for these pages with each page after the first started
+// by its first measure: homr says where the lines of a page start, and joins
+// pages as if they were one.
+export function withPageStarts(score: Score, pages: PageRead[]): Score {
+  const firsts = pages.map((_, page) => measuresIn(pages.slice(0, page)))
+  return {
+    ...score,
+    measures: score.measures.map((meta, index) =>
+      index > 0 && firsts.includes(index) ? { ...meta, starts: 'page' } : meta,
+    ),
+  }
 }
 
 // `uneven` is the measures of the score, counted from 0 over all pages,

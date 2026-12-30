@@ -13,6 +13,7 @@ import {
   scoreToFile,
   staffMeasureAt,
   unevenMeasures,
+  voiceAt,
   type Score,
 } from '../src/index.ts'
 
@@ -249,33 +250,43 @@ describe('importing a part with one staff', () => {
   const instrumentOf = ({ score }: { score: Score }) =>
     score.parts[0]?.instrument
 
-  test('a piano in the treble clef is the right hand, over an empty bass staff', () => {
+  test('a piano has the one staff its page has, in its own clef', () => {
     const { score, report } = importPart('Piano')
     assert.equal(instrumentOf({ score }), 'piano')
-    assert.deepEqual(voicesAt(score, 0, 0), [['C4', 'D4', 'E4', 'F4']])
-    assert.deepEqual(voicesAt(score, 0, 1), [['rest whole']])
-    assert.deepEqual(
-      score.parts[0]?.staves.map(({ measures }) => measures[0]?.clef),
-      ['treble', 'bass'],
-    )
-    assert.deepEqual(
-      report.items.map(({ what }) => what),
-      ['The part Piano, now a piano part with an empty lower staff'],
-    )
+    assert.deepEqual(voicesAt(score, 0), [['C4', 'D4', 'E4', 'F4']])
+    assert.deepEqual(report.items, [])
+    for (const [imported, clef] of [
+      [score, 'treble'],
+      [importPart('Piano', '', inBass).score, 'bass'],
+    ] as const) {
+      assert.deepEqual(
+        imported.parts[0]?.staves.map(({ measures }) => measures[0]?.clef),
+        [clef],
+      )
+      const exported = exportMusicXml(imported)
+      assert.deepEqual(importMusicXml(exported, 'id').score, imported)
+    }
   })
 
-  test('a piano in the bass clef is the left hand, under an empty treble staff', () => {
-    const { score, report } = importPart('Piano', '', inBass)
-    assert.deepEqual(voicesAt(score, 0, 0), [['rest whole']])
-    assert.deepEqual(voicesAt(score, 0, 1), [['C4', 'D4', 'E4', 'F4']])
-    assert.deepEqual(
-      score.parts[0]?.staves.map(({ measures }) => measures[0]?.clef),
-      ['treble', 'bass'],
+  test('a part with no name, or the one a page’s reader gives any single staff, is a piano’s where it has a chord, and else a recorder’s', () => {
+    const chord =
+      quarter('C') + quarter('E').replace('<note>', '<note><chord/>')
+    const finger = quarter(
+      'C',
+      '<notations><technical><fingering>5</fingering></technical></notations>',
     )
-    assert.deepEqual(
-      report.items.map(({ what }) => what),
-      ['The part Piano, now a piano part with an empty upper staff'],
-    )
+    const sung = '<lyric><syllabic>single</syllabic><text>la</text></lyric>'
+    const partOf = (name: string, notes: string) =>
+      instrumentOf(
+        importMusicXml(document(name, PLAIN_ATTRIBUTES + notes), 'id'),
+      )
+    assert.equal(partOf('Voice', chord), 'piano')
+    assert.equal(partOf('', chord), 'piano')
+    assert.equal(partOf('Voice', chord + quarter('C', sung)), 'piano')
+    assert.equal(partOf('Voice', finger), 'recorder')
+    assert.equal(partOf('', finger), 'recorder')
+    assert.equal(partOf('Voice', FOUR_NOTES), 'recorder')
+    assert.equal(partOf('Violin', chord), 'recorder')
   })
 
   test("a piano's fingers are kept, on the side of the hand its clef is for", () => {
@@ -284,14 +295,14 @@ describe('importing a part with one staff', () => {
       '<notations><technical><fingering placement="below">4</fingering>' +
         '</technical></notations>',
     )
-    const fingered = (attributes: string, staff: number) => {
+    const fingered = (attributes: string) => {
       const xml = document('Piano', attributes + note)
-      return eventAt(importMusicXml(xml, 'id').score, { ...FIRST, staff }).notes
+      return eventAt(importMusicXml(xml, 'id').score, FIRST).notes
     }
-    assert.deepEqual(fingered(PLAIN_ATTRIBUTES, 0), [
+    assert.deepEqual(fingered(PLAIN_ATTRIBUTES), [
       { step: 'C', alter: 0, octave: 4, finger: 4, fingerSide: 'below' },
     ])
-    assert.deepEqual(fingered(inBass, 1), [
+    assert.deepEqual(fingered(inBass), [
       { step: 'C', alter: 0, octave: 4, finger: 4 },
     ])
   })
@@ -3030,4 +3041,152 @@ test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura
     report.items.map(({ outcome, what }) => `${outcome}: ${what}`),
     ['dropped: Breath marks'],
   )
+})
+
+test('the text of the first page goes over or under the music as it stands on the page, without what the score has elsewhere', () => {
+  const credit = (words: string, { page = 1, kind = '', y = 1500 } = {}) =>
+    `<credit page="${page}">${kind && `<credit-type>${kind}</credit-type>`}` +
+    `<credit-words default-y="${y}">${words}</credit-words></credit>`
+  const withCredits = (...credits: string[]) =>
+    importMusicXml(
+      document('Piano', quarter('C')).replace(
+        '<part-list>',
+        '<movement-title>Exercise 1</movement-title><defaults><page-layout>' +
+          '<page-height>1600</page-height><page-width>1200</page-width>' +
+          `</page-layout></defaults>${credits.join('')}<part-list>`,
+      ),
+      'test',
+    )
+  const imported = withCredits(
+    credit('Exercise 1'),
+    credit('N. N.', { kind: 'composer' }),
+    credit('All rights reserved', { kind: 'rights', y: 60 }),
+    credit('- 12 -', { y: 60 }),
+    credit('Hold the first chord down.'),
+    credit('Practise in all keys.', { y: 100 }),
+    credit('Second page', { page: 2 }),
+  )
+  const { score } = imported
+  assert.equal(score.title, 'Exercise 1')
+  assert.equal(score.textAbove, 'Hold the first chord down.')
+  assert.equal(score.textBelow, 'Practise in all keys.')
+  assert.ok(
+    reported(imported).includes(
+      'dropped 1 from measure 0: Text printed on later pages',
+    ),
+  )
+  for (const words of [
+    '毎日ゆっくり練習すること。',
+    'Играть медленно',
+    'Ἑλληνικά',
+    '1 2 3 4 5',
+    '* * *',
+  ]) {
+    const { textAbove } = withCredits(credit(words)).score
+    assert.equal(textAbove, words)
+  }
+  const long = withCredits(credit('a'.repeat(5001)))
+  assert.equal(long.score.textAbove, 'a'.repeat(5000))
+  // A text made to be slow to read takes no longer than its length asks.
+  const start = performance.now()
+  withCredits(credit(`${'-'.repeat(80_000)}a`))
+  assert.ok(performance.now() - start < 2000)
+  assert.ok(
+    reported(long).includes(
+      'changed 1 from measure 0: The text above the music, cut: it was too long',
+    ),
+  )
+})
+
+test('a note in parentheses, one whose head is larger or bolder than another of its chord, and a finger in a circle are read', () => {
+  const head = (attributes: string) =>
+    `<notehead ${attributes}>normal</notehead>`
+  const note = (step: string, after: string, type = '<type>') =>
+    quarter(step, after).replace('<type>', type)
+  const inChord = (written: string) =>
+    written.replace('<note>', '<note><chord/>')
+  const cue = '<type size="cue">'
+  const { score, report } = importMusicXml(
+    document(
+      'Piano',
+      '<attributes><divisions>4</divisions></attributes>' +
+        note('C', head('parentheses="yes"')) +
+        inChord(note('E', head('parentheses="no"'))) +
+        note('C', '', cue) +
+        inChord(note('E', '')) +
+        inChord(note('G', '', cue)) +
+        note('C', head('font-size="20"')) +
+        inChord(note('E', head('font-size="26"'))) +
+        note('C', head('font-weight="bold"')) +
+        inChord(note('E', '', '<type size="large">')) +
+        inChord(note('G', '')),
+      '<attributes><divisions>4</divisions></attributes>' +
+        note('C', technical('<fingering enclosure="circle">1</fingering>')) +
+        note('D', technical('<string>2</string>')) +
+        note('E', technical('<fingering>3</fingering>')) +
+        // Small notes alone bring out nothing.
+        note('F', '', cue),
+    ),
+    'test',
+  )
+  const marksOf = (measure: number) =>
+    voiceAt(score, { ...FIRST, measure }).events.map(({ notes }) =>
+      notes.map(({ step, alter: _, octave: __, ...marks }) => [step, marks]),
+    )
+  const large = { broughtOut: true }
+  assert.deepEqual(marksOf(0), [
+    [
+      ['C', { inParentheses: true }],
+      ['E', {}],
+    ],
+    [
+      ['C', {}],
+      ['E', large],
+      ['G', {}],
+    ],
+    [
+      ['C', {}],
+      ['E', large],
+    ],
+    [
+      ['C', large],
+      ['E', large],
+      ['G', {}],
+    ],
+  ])
+  assert.deepEqual(marksOf(1), [
+    [['C', { finger: 1, fingerCircled: true }]],
+    [['D', { finger: 2, fingerCircled: true }]],
+    [['E', { finger: 3 }]],
+    [['F', {}]],
+  ])
+  assert.deepEqual(report.items, [
+    {
+      what: 'Notes in parentheses, now silent',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+})
+
+test('an import says how many of a piano’s notes in parentheses are silent and where the first is, each once with what it is tied to, and nothing of a guitar’s', () => {
+  const silent = (step: string, ties = '') =>
+    quarter(step, ties).replace(
+      '</note>',
+      '<notehead parentheses="yes">normal</notehead></note>',
+    )
+  const measures = [
+    PLAIN_ATTRIBUTES + FOUR_NOTES,
+    silent('C') +
+      silent('D', '<notations><tied type="start"/></notations>') +
+      silent('D', '<notations><tied type="stop"/></notations>'),
+    silent('E'),
+  ]
+  const said = (name: string) =>
+    reported(importMusicXml(document(name, ...measures), 'id'))
+  assert.deepEqual(said('Piano'), [
+    'changed 3 from measure 1: Notes in parentheses, now silent',
+  ])
+  assert.deepEqual(said('Guitar'), [])
 })

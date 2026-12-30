@@ -1,5 +1,5 @@
 import { linesThatBegin, sizeOf, type Book } from '@gakufu/pages'
-import { nameThatFits } from '@gakufu/core'
+import { textThatFits } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { bookAddress } from './address.ts'
 import { dropBook, keepBook } from './changeBooks.ts'
@@ -56,8 +56,8 @@ export function KeepPages(props: {
 
   async function keep(book: Book, form: FormData) {
     const typed = (field: string) => String(form.get(field) ?? '').trim()
-    const name = nameThatFits('title', typed('title') || book.name)
-    const composer = nameThatFits('composer', typed('composer'))
+    const name = textThatFits('title', typed('title') || book.name)
+    const composer = textThatFits('composer', typed('composer'))
     isKept.current = true
     try {
       const id = await keepBook({ ...book, name }, composer)

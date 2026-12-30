@@ -6,6 +6,7 @@ import type { Reporter } from '../musicxml/report.ts'
 import {
   child,
   childNumber,
+  childrenNamed,
   childText,
   descendants,
   element,
@@ -55,7 +56,7 @@ const HANDED_ON: Record<string, string> = {
   Trill: 'wavy-line',
 }
 
-// What says how a measure is drawn, or is read elsewhere.
+// What says how a measure is drawn, or is read apart from the notes.
 const READ_ELSEWHERE = ['Beam', 'LayoutBreak', 'StaffState', 'Volta']
 
 type Writer = {
@@ -102,6 +103,7 @@ export function writeMeasure(
   const measures = part.staves.flatMap(({ measures: all }) => all[index] ?? [])
   const said = (name: string) =>
     measures.flatMap(({ element: measure }) => child(measure, name) ?? [])[0]
+  written.push(...writeLineStart(part, index))
   const startsRepeat = said('startRepeat') !== undefined
   written.push(...writeLeftBarline(part, index, startsRepeat))
   const spreads = spreadsIn(part, index)
@@ -127,6 +129,23 @@ export function writeMeasure(
     said('irregular') ? { implicit: 'yes' } : {},
     written,
   )
+}
+
+// A line or a page that starts with this measure because the one before it was
+// given a break after it. The lines MuseScore breaks by itself are in no file.
+function writeLineStart(part: MuseScorePart, index: number): XmlElement[] {
+  const breaks = part.staves.flatMap(({ measures }) => {
+    const before = measures[index - 1]?.element
+    return before
+      ? childrenNamed(before, 'LayoutBreak').map((mark) =>
+          childText(mark, 'subtype'),
+        )
+      : []
+  })
+  if (breaks.includes('page')) return [element('print', { 'new-page': 'yes' })]
+  return breaks.includes('line')
+    ? [element('print', { 'new-system': 'yes' })]
+    : []
 }
 
 function writeStaff(writer: Writer, measure: TimedMeasure): void {

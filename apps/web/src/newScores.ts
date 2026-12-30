@@ -1,7 +1,7 @@
 // The scores made from another: a copy of the whole of it, and a part of it
 // alone.
 
-import { nameThatFits, type Score } from '@gakufu/core'
+import { textThatFits, type Score } from '@gakufu/core'
 import { newId, saveCopyOf, saveScore } from './db.ts'
 
 const NOT_STORED = 'The browser refused to store the score.'
@@ -14,7 +14,7 @@ function refuseToStore(error: unknown): never {
 // with its id.
 export async function duplicate(score: Score): Promise<string> {
   const id = newId()
-  const title = nameThatFits('title', `Copy of ${score.title}`)
+  const title = textThatFits('title', `Copy of ${score.title}`)
   await saveCopyOf(score.id, { ...score, id, title }).catch(refuseToStore)
   return id
 }
@@ -23,7 +23,7 @@ export async function duplicate(score: Score): Promise<string> {
 // resolves with its id.
 export async function keepPart(part: Score, named: string): Promise<string> {
   const id = newId()
-  const title = nameThatFits('title', `${part.title} (${named})`)
+  const title = textThatFits('title', `${part.title} (${named})`)
   await saveScore({ ...part, id, title }).catch(refuseToStore)
   return id
 }

@@ -815,6 +815,43 @@ test('“This score” is there while viewing, and what changes the score there 
   assert.deepEqual(errors, [])
 })
 
+test('text of several lines is typed in This score and stands over the music, on paper too, and under it from the typed line', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  await openFrom(page, 'This score')
+  await menu.getByText('Layout', { exact: true }).click()
+  const field = menu.getByRole('textbox', { name: 'Text above the music' })
+  await field.fill('In the keys of B♭ and B.')
+  // Enter starts a new line in it.
+  await field.press('End')
+  await field.press('Enter')
+  await field.pressSequentially('Slowly at first.')
+  await menu.getByRole('button', { name: 'Set Text above the music' }).click()
+  await page.keyboard.press(':')
+  await page.keyboard.type('below Then faster.')
+  await page.keyboard.press('Enter')
+  const over = page.getByRole('paragraph').filter({ hasText: 'In the keys' })
+  const under = page.getByRole('paragraph').filter({ hasText: 'Then faster.' })
+  for (const media of ['screen', 'print'] as const) {
+    await page.emulateMedia({ media })
+    const music = await page
+      .locator(media === 'print' ? '.printed' : '.music')
+      .boundingBox()
+    const above = await over.boundingBox()
+    const below = await under.boundingBox()
+    assert.ok(music && above && below, media)
+    assert.ok(above.y + above.height <= music.y, media)
+    assert.ok(below.y >= music.y + music.height, media)
+    // Two lines are higher than one.
+    assert.ok(above.height > 1.5 * below.height, media)
+  }
+  const { textAbove } = await savedScore(page, 'Ode to Joy')
+  assert.equal(textAbove, 'In the keys of B♭ and B.\nSlowly at first.')
+  assert.deepEqual(errors, [])
+})
+
 test('Help opens from the library and from a score, starts with the first things, and its search finds a thing with its key, its button, and its typed word side by side', async () => {
   const { page, errors } = await openApp()
   const help = page.getByRole('dialog', { name: 'Help' })
@@ -963,7 +1000,8 @@ test('every command the table gives a button has it on the screen: on the top an
     ['chords', ['Escape', 'q']],
     ['measures', ['Escape', 'm']],
   ]
-  const ONLY_SOME = /^(Recorder|Original pages|Remove original pages)/
+  const ONLY_SOME =
+    /^(Piano staves|Recorder|Original pages|Remove original pages)/
   const missing: string[] = []
   for (const instrument of ['piano', 'guitar', 'recorder'] as const) {
     const ofInstrument = `${instrument[0]?.toUpperCase()}${instrument.slice(1)}`
@@ -1513,7 +1551,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
     lists,
     noted: [],
     reports: [],
-    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 5 } }],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 6 } }],
     soundfonts: [],
     sources: [],
   })
@@ -1589,6 +1627,43 @@ test('a library with what a place has of its scores, from before soundfonts were
     soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
   })
+  assert.deepEqual(errors, [])
+})
+
+test('a library with soundfonts, and a score from before notes in parentheses, has the score brought up to now, the deleted one too', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const deleted = Date.now()
+  const gone = { id: 'gone', title: 'Gone', updated: 1 }
+  const kept = { id, title, updated: 1 }
+  const listing = { instruments: ['piano'], measures: 16 }
+  const scoresIn = (schemaVersion: number) => [
+    {
+      ...gone,
+      score: { ...score, id: 'gone', title: 'Gone', schemaVersion },
+      deleted,
+    },
+    { ...kept, score: { ...score, schemaVersion } },
+  ]
+  const others = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { ...kept, ...listing },
+    ],
+    lists: [],
+    noted: [{ id, rev: 3, holds: 'a1' }],
+    reports: [],
+    soundfonts: [],
+    sources: [],
+  }
+  const { page, errors } = await pageWithLibrary(9, {
+    ...others,
+    scores: scoresIn(5),
+  })
+  await page.goto(address)
+  await page.getByRole('link', { name: new RegExp(title) }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(await libraryNow(page), { ...others, scores: scoresIn(6) })
   assert.deepEqual(errors, [])
 })
 

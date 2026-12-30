@@ -1,6 +1,7 @@
 // A score as a MusicXML 4.0 document.
 
 import {
+  handOf,
   JUMP_WORDS,
   STANDARD_GUITAR_TUNING,
   unfingered,
@@ -19,6 +20,7 @@ import { clefsIn, endClef } from '../clefs.ts'
 import { legatoSlurs } from '../legato.ts'
 import { partSound } from '../partSound.ts'
 import { neckPlaces } from '../neck.ts'
+import { lineStarts, printedLines } from '../lines.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
   quartersIn,
@@ -27,6 +29,7 @@ import {
   voiceTicks,
 } from '../ticks.ts'
 import { MAX_VOICES } from '../write.ts'
+import { writeCredits } from './credits.ts'
 import { octaveLineMarks } from './writeOctaveLines.ts'
 import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
 import { element, formatXml, type XmlElement } from './xml.ts'
@@ -47,6 +50,7 @@ export function exportMusicXml(score: Score): string {
   const root = element('score-partwise', { version: '4.0' }, [
     element('work', {}, [element('work-title', {}, score.title)]),
     element('identification', {}, identification),
+    ...writeCredits(score),
     element('part-list', {}, score.parts.map(describePart)),
     ...score.parts.map((part, index) => writePart(score, part, index)),
   ])
@@ -82,6 +86,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
   )
   const slurs = staves.map(legatoSlursOf)
   const firstNumber = score.measures[0]?.pickup ? 0 : 1
+  const starts = lineStarts(score) ?? printedLines(score)
   return element(
     'part',
     { id: partId(index) },
@@ -92,6 +97,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
       if (meta.pickup) attributes['implicit'] = 'yes'
       // What every part shares is said once, in the first.
       return element('measure', attributes, [
+        ...(index === 0 && starts.includes(measure) ? lineStart(meta) : []),
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
         ...(index === 0
@@ -133,10 +139,16 @@ function legatoSlursOf({ measures }: Staff): LegatoSlurs[][] {
   })
 }
 
+// A measure that a line starts with, which may be the first of a page too.
+function lineStart({ starts }: MeasureMeta): XmlElement[] {
+  const what = starts === 'page' ? 'new-page' : 'new-system'
+  return [element('print', { [what]: 'yes' })]
+}
+
 // The staves of a measure one after another, voice by voice, going back
 // to the start of the measure before each voice after the first.
 function writeStaves(
-  { instrument }: Part,
+  part: Part,
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
@@ -169,7 +181,8 @@ function writeStaves(
         ...writeVoice(voice, line, {
           staff: staffIndex + 1,
           number: staffIndex * MAX_VOICES + voiceIndex + 1,
-          instrument,
+          instrument: part.instrument,
+          hand: handOf(part, staffIndex),
           voice: voiceIndex,
           voices,
           isPedalledNext:

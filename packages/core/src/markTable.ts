@@ -219,6 +219,9 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   // Every piece but the last is tied to the next, and the last is tied on
   // as the whole note was.
   tieToNext: { fits: isFlag, piece: 'last', counted: 'tie' },
+  inParentheses: { fits: isFlag, piece: 'each' },
+  // A note is brought out where it is struck.
+  broughtOut: { fits: isFlag, piece: 'first' },
   string: {
     fits: (value) => isWithin(value, 1, MOST.strings),
     piece: 'each',
@@ -238,6 +241,12 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   },
   fingerSide: {
     fits: (value, note) => note.finger !== undefined && isOneOf(value, SIDES),
+    piece: 'first',
+    only: 'piano',
+    ofItsInstrument: true,
+  },
+  fingerCircled: {
+    fits: (value, note) => note.finger !== undefined && value === true,
     piece: 'first',
     only: 'piano',
     ofItsInstrument: true,

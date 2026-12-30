@@ -1,8 +1,9 @@
 // Marks put on events that are already in the score, and taken off: ties,
-// articulations, fingers, grace notes, ornaments, arpeggios, tremolos,
-// glissandos, breath marks, fermatas, dynamics, chord symbols, and lyrics.
+// articulations, fingers, parentheses, grace notes, ornaments, arpeggios,
+// tremolos, glissandos, breath marks, fermatas, dynamics, chord symbols, and
+// lyrics.
 
-import type { Draft } from 'immer'
+import { produce, type Draft } from 'immer'
 import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
 import { editEvents } from './edit.ts'
 import { lyricsWithin } from './file.ts'
@@ -116,6 +117,7 @@ export function setFinger(
     if (finger === undefined) {
       delete played.finger
       delete played.fingerSide
+      delete played.fingerCircled
     } else {
       played.finger = finger
     }
@@ -135,6 +137,31 @@ export function setFingerSide(
     const played = noteOf(event, note)
     if (side && played.finger !== undefined) played.fingerSide = side
     else delete played.fingerSide
+  })
+}
+
+// The marks a note of a chord has or has not: the parentheses round it, the
+// larger head that brings it out, and the circle round its finger's number.
+export type NoteFlag = 'inParentheses' | 'broughtOut' | 'fingerCircled'
+
+// One note of an event, by its place counted from the lowest.
+export type NoteRef = { at: EventRef; place: number }
+
+// Puts one of those marks on every one of these notes, or takes it off them.
+// A note with no finger has no number to circle.
+export function setNoteFlag(
+  score: Score,
+  notes: NoteRef[],
+  flag: NoteFlag,
+  isOn: boolean,
+): Score {
+  return produce(score, (draft) => {
+    for (const { at, place } of notes) {
+      const note = noteOf(eventAt(draft, at), place)
+      const canHave = flag !== 'fingerCircled' || note.finger !== undefined
+      if (isOn && canHave) note[flag] = true
+      else delete note[flag]
+    }
   })
 }
 

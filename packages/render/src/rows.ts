@@ -36,8 +36,10 @@ const PEDAL_LINE = 3
 // The height of a segno or a coda sign over the line its words are on.
 const SIGNS_ROOM = 3.6
 const PEDAL_ROOM = 2.2
-// The room a row of words at the notes takes, over a staff or under it.
+// The room the first row of words at the notes takes, over a staff or under it,
+// and each row after it, in spaces.
 const WORDS_ROOM = 2.2
+export const WORDS_STEP = 1.8
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
 // An octave line's number and hook both reach from it back toward the
@@ -204,6 +206,8 @@ export function staffRows(
   // The octave lines that run along it, each as far out as its own notes
   // put it.
   octaveLines: OctaveLineRow[] = [],
+  // How many rows the words at its notes take.
+  words: Record<Side, number> = { above: 0, below: 0 },
 ): StaffRows {
   const { isTop, isLower, hasSetup, hasNoteNames, hasFingerings } = place
   let highest = 0
@@ -211,8 +215,6 @@ export function staffRows(
   // How many rows of words each verse has, by its number less one.
   const verseRows: number[] = []
   let hasChordSymbols = false
-  let hasWordsAbove = false
-  let hasWordsBelow = false
   // A hairpin runs along the line the dynamics are on.
   let hasDynamics = place.hasHairpin === true
   for (const measure of measures) {
@@ -223,8 +225,6 @@ export function staffRows(
       }
       for (const event of voice.events) {
         hasChordSymbols ||= event.chordSymbol !== undefined
-        hasWordsAbove ||= event.words !== undefined && !event.wordsBelow
-        hasWordsBelow ||= event.words !== undefined && event.wordsBelow === true
         hasDynamics ||= event.dynamic !== undefined
         for (const lyric of event.lyrics ?? []) {
           const rows = lyricRows(lyric.text).length
@@ -256,8 +256,10 @@ export function staffRows(
   const chordRoom = hasChordSymbols ? 2.2 : 0
   // Words at the notes are the row nearest them on their side: under the
   // chord symbols over a staff, and over the sung words under it.
-  const wordsAbove = hasWordsAbove ? WORDS_ROOM : 0
-  const wordsBelow = hasWordsBelow ? WORDS_ROOM : 0
+  const roomOf = (rows: number) =>
+    rows > 0 ? WORDS_ROOM + (rows - 1) * WORDS_STEP : 0
+  const wordsAbove = roomOf(words.above)
+  const wordsBelow = roomOf(words.below)
   // Dynamics stand under a staff, but between the staves of a piano, and
   // over sung notes, clear of the words.
   const areDynamicsAbove = isLower || verses > 0
@@ -274,7 +276,7 @@ export function staffRows(
   const hasRowsAbove =
     lineAbove !== undefined ||
     hasChordSymbols ||
-    hasWordsAbove ||
+    wordsAbove > 0 ||
     (hasDynamics && areDynamicsAbove) ||
     hasMarks ||
     signsRoom > 0 ||
@@ -282,7 +284,7 @@ export function staffRows(
   const hasRowsBelow =
     lineBelow !== undefined ||
     verses > 0 ||
-    hasWordsBelow ||
+    wordsBelow > 0 ||
     (hasDynamics && !areDynamicsAbove) ||
     place.hasPedal === true ||
     hasNoteNames ||
@@ -306,23 +308,26 @@ export function staffRows(
   const marksRoom = hasMarks ? 3 : 0
   // Chord symbols and words keep clear of the stems and beams they stand
   // over too.
-  const stemsAbove =
-    hasChordSymbols || hasWordsAbove
-      ? Math.max(
-          0,
-          ...measures.map((measure, index) => {
-            const meta = metas[index]
-            return meta ? stemsPast(measure, meta, 'above') / 2 : 0
-          }),
-        )
-      : 0
+  const stemsOn = (side: Side) =>
+    Math.max(
+      0,
+      ...measures.map((measure, index) => {
+        const meta = metas[index]
+        return meta ? stemsPast(measure, meta, side) / 2 : 0
+      }),
+    )
+  const stemsAbove = hasChordSymbols || wordsAbove > 0 ? stemsOn('above') : 0
   const overNotes = Math.max(notesAbove + 1.5, stemsAbove + 0.6) + dynamicsAbove
   const overText = overNotes + wordsAbove
   const lyricsRoom = verses > 0 ? (rowsOver[verses] ?? 0) * VERSE_STEP + 1.2 : 0
   // The pedal's line runs nearest the notes of the staves it is under.
   const pedalRoom = place.hasPedal ? PEDAL_ROOM : 0
-  const belowText =
-    notesBelow + 2.5 + pedalRoom + dynamicsBelow + wordsBelow + lyricsRoom
+  const underNotes = notesBelow + pedalRoom + dynamicsBelow
+  // Words under a staff keep clear of the stems they run on under, which they
+  // may stand a little nearer to than to a head.
+  const overWords =
+    wordsBelow > 0 ? Math.max(underNotes, stemsOn('below') - 0.6) : underNotes
+  const belowText = overWords + 2.5 + wordsBelow + lyricsRoom
   // The learner's rows start clear of the stems too.
   const hasRows = hasNoteNames || hasFingerings
   const rowsTop = hasRows
@@ -353,8 +358,8 @@ export function staffRows(
         ? -(notesAbove + 1.7)
         : 4 + notesBelow + pedalRoom + 2.8,
       pedal: 4 + notesBelow + PEDAL_LINE,
-      wordsBelow: 4 + notesBelow + pedalRoom + dynamicsBelow + 2.6,
-      lyrics: 4 + notesBelow + pedalRoom + dynamicsBelow + wordsBelow + 2.6,
+      wordsBelow: 4 + overWords + 2.6,
+      lyrics: 4 + overWords + wordsBelow + 2.6,
       rowsOver,
       noteNames: 4 + rowsTop + 0.6,
       fingerings: 4 + rowsTop + namesRoom,

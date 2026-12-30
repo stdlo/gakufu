@@ -886,7 +886,7 @@ test('the colours stand in one row on the narrowest phone, each large enough for
   assert.deepEqual(errors, [])
 })
 
-test('Options and “This score” are whole on a phone’s screen, with nothing to slide, and with the sounds unfolded “This score” slides up and down alone', async () => {
+test('Options and “This score” are whole on a phone’s screen, with nothing to slide, and with the layout or the sounds unfolded “This score” slides up and down alone', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')
   assert.deepEqual(await slides(page, 'options'), {
@@ -900,11 +900,15 @@ test('Options and “This score” are whole on a phone’s screen, with nothing
     sideways: false,
     upAndDown: false,
   })
-  await page.locator('.sounds summary').tap()
-  assert.deepEqual(await slides(page, 'this-score'), {
-    sideways: false,
-    upAndDown: true,
-  })
+  for (const fold of ['Layout', 'Sound']) {
+    const line = page.locator('#this-score summary').filter({ hasText: fold })
+    await line.tap()
+    assert.deepEqual(await slides(page, 'this-score'), {
+      sideways: false,
+      upAndDown: true,
+    })
+    await line.tap()
+  }
   assert.deepEqual(errors, [])
 })
 

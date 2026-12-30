@@ -17,15 +17,23 @@ const STEP = 0.85
 
 // Where a screen that starts at `top` and is `height` high starts after a
 // turn forward: at its last whole line, or with no more than one whole line
-// on it, at the next line that starts under its top. Nothing when the
-// score's last line is on it whole, since there is nothing more to turn to.
+// on it, at the next line that starts under its top. `end` is where the page
+// ends: with its last line, or with the text under that, which is turned
+// through as far as it goes. Nothing when that end is on the screen, since
+// there is nothing more to turn to.
 export function turnedOn(
   lines: Line[],
   top: number,
   height: number,
+  end: number,
 ): number | undefined {
+  if (end <= top + height + NEAR) return undefined
   const last = lines.findLastIndex((line) => line.bottom <= top + height + NEAR)
-  if (last === lines.length - 1) return undefined
+  if (last === lines.length - 1) {
+    const lastTop = lines[last]?.top ?? 0
+    const next = lastTop > top + NEAR ? lastTop : top + STEP * height
+    return Math.min(next, end - height)
+  }
   const first = lines.findIndex((line) => line.top >= top - NEAR)
   const lastWhole = lines[last]
   if (lastWhole && first !== -1 && last > first) return lastWhole.top
@@ -34,7 +42,9 @@ export function turnedOn(
 }
 
 // Where it starts after a turn back: where the line at its top is the last
-// whole line, or at the line before when the two do not fit one screen. With
+// whole line, or at the line before when the two do not fit one screen. From the
+// text under the last line it goes back by most of a screen, until that line
+// can be on it. With
 // the first line it goes to the page's top, where the title is, and from
 // there nowhere. Where the title leaves too little room for all that came
 // before what was at the top of the screen, it stops at the first line on
@@ -53,7 +63,9 @@ export function turnedBack(
   if (before.bottom - before.top > height) {
     return Math.max(startOf(before), top - STEP * height)
   }
-  const atTop = lines[above.length] ?? before
-  const fitting = above.find((line) => atTop.bottom - line.top <= height + NEAR)
+  const seenTo = lines[above.length]?.bottom ?? Math.max(before.bottom, top)
+  const fitting = above.find((line) => seenTo - line.top <= height + NEAR)
+  const isInText = above.length === lines.length && top > before.bottom
+  if (!fitting && isInText) return top - STEP * height
   return startOf(fitting ?? before)
 }

@@ -8,7 +8,9 @@ import {
   newScore,
   scoreToFile,
   setMeasureMeta,
+  setScoreText,
   writeEvents,
+  type Score,
 } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
@@ -91,13 +93,13 @@ async function openApp(
 }
 
 // Puts a piano score of quarter notes in the library, long enough for
-// several screens, and leaves the library open. With a tempo, that is written
-// over its first measure.
+// several screens, and leaves the library open. `changed` is what is done to it
+// before.
 async function addPiece(
   page: Page,
   title: string,
   measures = 160,
-  tempo?: number,
+  changed: (score: Score) => Score = (score) => score,
 ): Promise<void> {
   const quarter = {
     duration: { base: 'quarter' as const, dots: 0 as const },
@@ -118,9 +120,7 @@ async function addPiece(
   await page.locator('input[type=file]').setInputFiles({
     name: `${title}.gakufu`,
     mimeType: 'application/json',
-    buffer: Buffer.from(
-      scoreToFile(tempo ? setMeasureMeta(score, 0, { tempo }) : score),
-    ),
+    buffer: Buffer.from(scoreToFile(changed(score))),
   })
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).tap()
@@ -284,6 +284,51 @@ test('turned back to its start, a score shows its title again at any size of scr
     await page.keyboard.press('Escape')
     await page.getByRole('toolbar', { name: 'Score' }).waitFor()
   }
+  assert.deepEqual(errors, [])
+})
+
+test('while reading, the text under the music is turned to its end, and back to the title', async () => {
+  const { page, errors } = await openApp({ width: 1024, height: 700 })
+  const text = Array.from({ length: 60 }, (_, line) => `Exercise ${line + 1}.`)
+  await addPiece(page, 'Explained', 64, (score) =>
+    setScoreText(score, 'below', text.join('\n')),
+  )
+  await page.getByRole('link', { name: /Explained/ }).tap()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('r')
+  await page.locator('.editor[data-reading]').waitFor()
+  const seen = () =>
+    page.evaluate(() => {
+      const sheet = document.querySelector('.sheet')
+      const under = document.querySelector('.page-text')
+      if (!sheet || !under) throw new Error('No page')
+      const { top, bottom } = under.getBoundingClientRect()
+      const screen = sheet.getBoundingClientRect()
+      return {
+        at: sheet.scrollTop,
+        isTextEnd: bottom <= screen.bottom + 2 && bottom > screen.top,
+        // What of the text is still under the screen.
+        left: Math.max(0, bottom - Math.max(top, screen.bottom)),
+      }
+    })
+  // The text is higher than two screens, and none of it is passed over.
+  let before = await seen()
+  for (let turn = 0; !before.isTextEnd; turn += 1) {
+    assert.ok(turn < 40)
+    await page.keyboard.press('PageDown')
+    const now = await seen()
+    assert.ok(now.at > before.at && now.at - before.at <= 700)
+    before = now
+  }
+  await page.keyboard.press('PageDown')
+  assert.equal((await seen()).at, before.at)
+  for (let at = NaN; at !== before.at;) {
+    ;({ at } = before)
+    await page.keyboard.press('PageUp')
+    before = await seen()
+    assert.ok(!(at - before.at > 700))
+  }
+  assert.equal(before.at, 0)
   assert.deepEqual(errors, [])
 })
 
@@ -837,7 +882,9 @@ const FAST = 480
 // on the screen and the first of the next, and starts to read it from the
 // top. Gives that line.
 async function readWithTwoLinesSelected(page: Page): Promise<number> {
-  await addPiece(page, 'Fast', 160, FAST)
+  await addPiece(page, 'Fast', 160, (score) =>
+    setMeasureMeta(score, 0, { tempo: FAST }),
+  )
   await page.getByRole('link', { name: /Fast/ }).tap()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('r')

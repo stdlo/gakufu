@@ -1,13 +1,13 @@
 // What was read from pages, made a score and saved.
 
 import {
-  nameThatFits,
+  textThatFits,
   unevenMeasures,
   type ImportReport,
   type ImportReportItem,
   type Score,
 } from '@gakufu/core'
-import { layoutOf, measuresIn } from '@gakufu/reader/layout'
+import { layoutOf, measuresIn, withPageStarts } from '@gakufu/reader/layout'
 import type { ReadPages } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
 import { deleteSource, newId, saveScore, saveSource } from './db.ts'
@@ -34,7 +34,7 @@ async function saveWithPages(
     return [left(NOT_MATCHED)]
   }
   const layout = layoutOf(pages, new Set(unevenMeasures(score)))
-  const placed = placeWords(score, pages, layout)
+  const placed = placeWords(withPageStarts(score, pages), pages, layout)
   const worded = isNamed
     ? {
         ...placed.score,
@@ -76,7 +76,7 @@ export async function saveRead(
   const { score, report } = importMusicXml(musicXml, newId())
   const named = {
     ...score,
-    title: nameThatFits('title', title),
+    title: textThatFits('title', title),
     ...(composer && { composer }),
   }
   const more = await saveWithPages(named, pages, isNamed)

@@ -13,7 +13,7 @@ import {
   type Cutting,
   type PagesPiece,
 } from '@gakufu/pages'
-import { nameThatFits } from '@gakufu/core'
+import { textThatFits } from '@gakufu/core'
 import {
   BOOKS,
   library,
@@ -121,7 +121,7 @@ export async function rename(
 export async function duplicatePiece(id: string): Promise<string> {
   const stored = await loadPiece(id)
   if (!stored) throw new Error('It is no longer in the library.')
-  const title = nameThatFits('title', `Copy of ${stored.piece.title}`)
+  const title = textThatFits('title', `Copy of ${stored.piece.title}`)
   const { cut: _, ...piece } = stored.piece
   const copy = { ...piece, id: newId(), title }
   await change([...PIECE], (transaction) =>
@@ -218,7 +218,7 @@ export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
       for (const [index, { score, isTicked, typed }] of pieces.entries()) {
         if (!isTicked || score === undefined) continue
         const record = ofBook.find((one) => one.id === score)
-        const given = nameThatFits('title', titleIn(name, names[index] ?? ''))
+        const given = textThatFits('title', titleIn(name, names[index] ?? ''))
         const ofPiece = parts[index] ?? []
         const piece: PagesPiece = {
           id: score,

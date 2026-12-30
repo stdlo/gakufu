@@ -72,6 +72,7 @@ export const MOST = {
 export const LONGEST_TEXT = {
   title: 1000,
   composer: 1000,
+  scoreText: 5000,
   lyric: 1000,
   chordSymbol: 200,
   words: 200,

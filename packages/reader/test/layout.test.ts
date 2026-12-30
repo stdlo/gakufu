@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { layoutOf, measuresIn, type PageRead } from '../src/layout.ts'
+import { newScore, toggleLineStart } from '@gakufu/core'
+import {
+  layoutOf,
+  measuresIn,
+  withPageStarts,
+  type PageRead,
+} from '../src/layout.ts'
 
 const NONE_UNEVEN = new Set<number>()
 // Every note of these pages is the first of its measure, in the first
@@ -341,5 +347,34 @@ test('a measure is as sure as its least sure note, on the app’s scale, and nev
       ({ confidence }) => confidence,
     ),
     [0.6, 0.5, 0.3, 0.5, 0.63],
+  )
+})
+
+test('each page after the first starts with its first measure, and the lines a page has are left', () => {
+  const page = (count: number): PageRead => ({
+    width: 1000,
+    height: 800,
+    reading: {
+      systems: [],
+      measures: Array.from({ length: count }, () => ({
+        new_system: false,
+        notes: [],
+      })),
+    },
+  })
+  const score = newScore({
+    id: 'id',
+    title: 'Two pages',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 5,
+  })
+  const read = toggleLineStart(toggleLineStart(score, 1), 3)
+  assert.deepEqual(
+    withPageStarts(read, [page(3), page(2)]).measures.map(
+      ({ starts }) => starts,
+    ),
+    [undefined, 'line', undefined, 'page', undefined],
   )
 })

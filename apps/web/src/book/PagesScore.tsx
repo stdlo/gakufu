@@ -1,4 +1,4 @@
-import { nameThatFits, type ImportReport } from '@gakufu/core'
+import { textThatFits, type ImportReport } from '@gakufu/core'
 import { sizeOf, type Book, type PagesPiece, type Part } from '@gakufu/pages'
 import { useState } from 'react'
 import { Icon } from '../icons.tsx'
@@ -59,7 +59,7 @@ export function PagesScore(props: {
   }
 
   function name(field: 'title' | 'composer', input: HTMLInputElement) {
-    const typed = nameThatFits(field, input.value.trim())
+    const typed = textThatFits(field, input.value.trim())
     if (field === 'title' && !typed) input.value = piece.title
     else if (typed !== piece[field]) {
       void run(async () => {

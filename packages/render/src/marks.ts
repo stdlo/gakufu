@@ -19,6 +19,7 @@ import {
 import { BEND_HEIGHT } from './bends.ts'
 import { clearOf, type Box } from './clearance.ts'
 import {
+  CIRCLED_FINGER_HEIGHT,
   FERMATA_HEIGHT,
   FINGER_HEIGHT,
   FINGER_SIZE,
@@ -55,16 +56,22 @@ type Mark = {
   height: number
   // From the nearer edge to the line the text is written on.
   baseline: (side: Side) => number
+  // Whether a circle as high as the mark is round the text.
+  isCircled?: boolean
 }
 
-function fingerMark(finger: string): Mark {
+function fingerMark(finger: string, isCircled = false): Mark {
+  const height = isCircled ? CIRCLED_FINGER_HEIGHT : FINGER_HEIGHT
+  const around = (height - FINGER_HEIGHT) / 2
   const text = new Element('TextNote.text')
   text.setFontSize(FINGER_SIZE)
   text.setText(finger)
   return {
     text,
-    height: FINGER_HEIGHT * SPACE,
-    baseline: (side) => (side === 'above' ? 0 : FINGER_HEIGHT * SPACE),
+    height: height * SPACE,
+    baseline: (side) =>
+      (side === 'above' ? around : around + FINGER_HEIGHT) * SPACE,
+    isCircled,
   }
 }
 
@@ -177,13 +184,24 @@ function drawTrillLine(
   wave.renderText(ctx, start, baseline - LINE_RISE)
 }
 
+function drawCircle(
+  ctx: RenderContext,
+  x: number,
+  y: number,
+  radius: number,
+): void {
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, 2 * Math.PI, false)
+  ctx.stroke()
+}
+
 // A bend is drawn with its note, and here only keeps the others clear of it.
 type StackedMark = Exclude<WrittenMark, { kind: 'bend' }>
 
 function markOf(written: StackedMark, side: Side): Mark {
   switch (written.kind) {
     case 'finger':
-      return fingerMark(written.text)
+      return fingerMark(written.text, written.isCircled)
     case 'pluck':
       return pluckMark(written.text)
     case 'ornament':
@@ -281,13 +299,20 @@ function drawStack(
     .filter(({ kind }) => kinds.includes(kind))
     .map((written) => {
       const { kind } = written
-      const { text, height, baseline } = markOf(written, side)
-      const width = text.getWidth()
+      const { text, height, baseline, isCircled } = markOf(written, side)
+      const width = Math.max(text.getWidth(), isCircled ? height : 0)
       const left = x - width / 2
       const span = { left, right: left + width, height }
       const from = clearOf(inTheWay, side, stack.edge, span)
       ctx.openGroup(kind)
-      text.renderText(ctx, left, from + OUTWARD[side] * baseline(side))
+      text.renderText(
+        ctx,
+        x - text.getWidth() / 2,
+        from + OUTWARD[side] * baseline(side),
+      )
+      if (isCircled) {
+        drawCircle(ctx, x, from + (OUTWARD[side] * height) / 2, height / 2)
+      }
       if (kind === 'ornament' && marked.event.ornament?.line) {
         drawTrillLine(ctx, left + width, from, endOf(marked, notes))
       }

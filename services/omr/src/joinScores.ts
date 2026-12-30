@@ -1,8 +1,13 @@
-import { childrenNamed, descendants, type XmlElement } from '@gakufu/core'
+import {
+  childrenNamed,
+  descendants,
+  element,
+  type XmlElement,
+} from '@gakufu/core'
 import { RecognitionError } from './recognitionError.ts'
 
 // Puts the measures of the later scores after those of the first, part by
-// part, under the first one's title and part names.
+// part, under the first one's title and part names, each on a page of its own.
 export function joinScores(scores: XmlElement[]): XmlElement {
   const [first, ...later] = scores
   if (!first) throw new Error('There is no score to join')
@@ -17,8 +22,8 @@ export function joinScores(scores: XmlElement[]): XmlElement {
     ...part,
     children: [
       ...part.children,
-      ...later.flatMap(
-        (score) => childrenNamed(score, 'part')[index]?.children ?? [],
+      ...later.flatMap((score) =>
+        onNewPage(childrenNamed(score, 'part')[index]),
       ),
     ],
   }))
@@ -29,6 +34,14 @@ export function joinScores(scores: XmlElement[]): XmlElement {
       ...parts,
     ],
   }
+}
+
+// The measures of a part whose first one starts a page.
+function onNewPage(part: XmlElement | undefined): XmlElement[] {
+  const [first, ...others] = part?.children ?? []
+  if (!first) return []
+  const print = element('print', { 'new-page': 'yes' })
+  return [{ ...first, children: [print, ...first.children] }, ...others]
 }
 
 // How many staves each part has. A part says so only when it is not one.

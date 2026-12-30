@@ -7,8 +7,10 @@
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
 // caesuras, the dynamics past pp and ff, words at a note, and rehearsal
 // marks. Version 5 added a guitar's hammer-ons, pull-offs, slides, and bends,
-// and the name of an imported sound.
-export const SCHEMA_VERSION = 5
+// and the name of an imported sound. Version 6 added the notes in parentheses,
+// which a piano holds down and does not strike, the notes brought out, and the
+// circle round a finger's number.
+export const SCHEMA_VERSION = 6
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -71,6 +73,13 @@ export const SIDES: readonly Side[] = ['above', 'below']
 
 export type Note = Pitch & {
   tieToNext?: boolean
+  // Printed in parentheses. A piano's is held down without a sound, as the
+  // keys that a hand keeps down through an exercise, so it is not struck. Any
+  // other sounds as it would without them.
+  inParentheses?: boolean
+  // Printed with a larger head than the notes round it, and struck a little
+  // harder than they are.
+  broughtOut?: boolean
   // A guitar note's place on the neck: string 1 is the highest.
   string?: number
   fret?: number
@@ -79,6 +88,9 @@ export type Note = Pitch & {
   // Piano: the side its finger's number is printed on when that is not
   // its hand's own, as for a hand that crosses to the other staff.
   fingerSide?: Side
+  // Piano: its finger's number is in a circle, by which a book points to one
+  // finger among others. A circled number on a guitar is a string's.
+  fingerCircled?: boolean
   // Guitar only.
   pluck?: PluckingFinger
   // The side its plucking finger's letter is printed on when that is not its
@@ -387,9 +399,12 @@ export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
 
 export type Part = {
   instrument: Instrument
-  // A piano has two staves, the others one. Every staff has one measure
-  // for each of the score's measures.
+  // A piano has two staves, or one where its page has one, and the others
+  // have one. Every staff has one measure for each of the score's measures.
   staves: Staff[]
+  // Whose the one staff of a piano part is, where the clef it starts in says
+  // the other hand.
+  hand?: Hand
   // Guitar: the MIDI note of each open string, lowest first.
   tuning?: number[]
   capo?: number
@@ -442,11 +457,17 @@ export type MeasureMeta = {
   toCoda?: boolean
   fine?: boolean
   jump?: Jump
+  // Where the score was printed, a new line, or a new page, starts with this
+  // measure. The first measure starts both, and does not say so.
+  starts?: LineStart
   // For a score recognized from a page: which measure of the recognition
   // this one was, so it can still be found on the page after measures
   // are added or removed around it.
   recognized?: number
 }
+
+export const LINE_STARTS = ['line', 'page'] as const
+export type LineStart = (typeof LINE_STARTS)[number]
 
 // A jump back: da capo to the start, dal segno to the segno, and from
 // there to the end, to "Fine", or to "To Coda" and on from the coda sign.
@@ -483,9 +504,19 @@ export type Score = {
   schemaVersion: typeof SCHEMA_VERSION
   title: string
   composer?: string
+  // What the page says to the player over the music and under it, line by line.
+  textAbove?: string
+  textBelow?: string
+  // How many measures stand on a line: as many as fit, or this many. Where
+  // it is not said, the lines break where they did in print, or where the
+  // measures say nothing of that, as many fit.
+  lines?: 'fit' | number
   parts: Part[]
   measures: MeasureMeta[]
 }
+
+// The most measures that a score can be told to have on every line.
+export const MOST_ON_LINE = 12
 
 export type MeasureRef = { part: number; staff: number; measure: number }
 export type VoiceRef = MeasureRef & { voice: number }
@@ -536,16 +567,29 @@ function voiceSide(voice: number): Side {
   return voice === 0 ? 'above' : 'below'
 }
 
-// A voice's place among the staves of a piano, and how many voices its
-// staff's measure has.
-type HandPlace = { staff: number; voice: number; voices: number }
+export const HANDS = ['right', 'left'] as const
+export type Hand = (typeof HANDS)[number]
+
+// The hand a staff of a piano is for: the lower of two staves is the left
+// hand's, and of one alone the part says it or else the clef it starts in.
+export function handOf(
+  { staves, hand }: Pick<Part, 'staves' | 'hand'>,
+  staff: number,
+): Hand {
+  if (staves.length > 1) return staff > 0 ? 'left' : 'right'
+  return hand ?? (staves[0]?.measures[0]?.clef === 'bass' ? 'left' : 'right')
+}
+
+// Whose hand a voice of a piano's staff is, and how many voices the staff's
+// measure has.
+type HandPlace = { hand: Hand; voice: number; voices: number }
 
 // Where a piano's hand has its finger numbers printed. A staff's one voice
-// is a hand: the upper staff's numbers stand over it and the lower staff's
+// is a hand: the right hand's numbers stand over it and the left hand's
 // under it. Two voices on a staff keep to their own sides.
 export function handSide(place: HandPlace): Side {
   if (place.voices > 1) return voiceSide(place.voice)
-  return place.staff === 0 ? 'above' : 'below'
+  return place.hand === 'right' ? 'above' : 'below'
 }
 
 // Where a piano note's finger is printed: on its hand's side, unless the

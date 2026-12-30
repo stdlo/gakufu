@@ -15,6 +15,7 @@ import {
   type Articulation,
   type Event,
   type Hairpin,
+  type Hand,
   type Instrument,
   type Legato,
   type Note,
@@ -31,6 +32,7 @@ import { spelledMark } from '../spelledMarks.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
+import { circledFinger } from './circledFinger.ts'
 import { onlyWords } from './onlyWords.ts'
 import { element, type XmlElement } from './xml.ts'
 
@@ -69,12 +71,14 @@ export function newVoiceLine(): VoiceLine {
 }
 
 // The numbers the file knows a voice and its staff by, and what decides
-// the side its marks are printed on: its part's instrument, which voice of
-// its staff it is, counted from 0, and how many the measure has there.
+// the side its marks are printed on: its part's instrument, the hand its staff
+// would be for on a piano, which voice of its staff it is, counted from 0, and
+// how many the measure has there.
 export type VoicePlace = {
   staff: number
   number: number
   instrument: Instrument
+  hand: Hand
   voice: number
   voices: number
   // The voice goes on in the next measure with the pedal going down.
@@ -281,15 +285,23 @@ function writeEvent(
       element('duration', {}, durationTicks(event.duration)),
       ...ties.map((type) => element('tie', { type })),
       element('voice', {}, place.number),
-      element('type', {}, both ?? event.duration.base),
+      element(
+        'type',
+        note?.broughtOut ? { size: 'large' } : {},
+        both ?? event.duration.base,
+      ),
       ...Array.from({ length: event.duration.dots }, () => element('dot')),
       ...timeModification(
         both ? { actual: 2, normal: 1 } : event.duration.tuplet,
       ),
       ...(note ? stem(event, place) : []),
+      ...(note?.inParentheses
+        ? [element('notehead', { parentheses: 'yes' }, 'normal')]
+        : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
       ...(isFirst ? lyrics : []),
+      ...(note?.fingerCircled ? [circledFinger()] : []),
     ])
   })
   return [...graceNotes(event, place), ...written]
@@ -577,7 +589,7 @@ function technical(
   if (note.finger !== undefined) {
     const said: Record<string, string> = {}
     if (place.instrument === 'piano') {
-      said['placement'] = fingerSide(note, { ...place, staff: place.staff - 1 })
+      said['placement'] = fingerSide(note, place)
     }
     marks.push(element('fingering', said, note.finger))
   }

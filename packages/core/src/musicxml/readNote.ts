@@ -30,6 +30,7 @@ import {
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
+import { isInParentheses, readHead } from './readHead.ts'
 import { readLegato, readSlideOfItsOwn } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
@@ -287,7 +288,7 @@ function placeNote(
   const start = reader.lastStart
   const previous = events.findLast((raw) => raw.voice === voice)
   if (previous && hasChild(element, 'chord') && previous.start === start) {
-    const added = note && addToChord(reader, previous.event, note)
+    const added = note && addToChord(reader, element, previous, note)
     return { raw: previous, note: added }
   }
   // A tick is far shorter than any note, so this only forgives rounding.
@@ -297,7 +298,7 @@ function placeNote(
   }
   const [duration] = durations
   if (!duration) return undefined
-  const raw = {
+  const raw: RawEvent = {
     voice,
     start,
     end: start + ticks,
@@ -305,8 +306,10 @@ function placeNote(
     durations,
     isHidden: !note && element.attributes['print-object'] === 'no',
     stem: readStem(element),
+    headSizes: new Map(),
     beam: readBeam(element),
   }
+  if (note) readHead(reader, element, raw, note)
   events.push(raw)
   return { raw, note }
 }
@@ -339,8 +342,14 @@ function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
 }
 
 // Gives back the note that the chord has: one that doubles another is that one.
-function addToChord(reader: MeasureReader, event: Event, note: Note): Note {
-  const same = event.notes.find((other) => isSameNote(other, note))
+function addToChord(
+  reader: MeasureReader,
+  element: XmlElement,
+  raw: RawEvent,
+  note: Note,
+): Note {
+  const { notes } = raw.event
+  const same = notes.find((other) => isSameNote(other, note))
   if (same) {
     reader.part.reporter.dropped(
       'Notes that double another in their chord',
@@ -348,8 +357,9 @@ function addToChord(reader: MeasureReader, event: Event, note: Note): Note {
     )
     return same
   }
-  event.notes.push(note)
-  sortLowToHigh(event.notes)
+  notes.push(note)
+  readHead(reader, element, raw, note)
+  sortLowToHigh(notes)
   return note
 }
 
@@ -376,11 +386,21 @@ function readPitchedNote(
   if (ties.some((tie) => tie.attributes['type'] === 'start')) {
     note.tieToNext = true
   }
+  if (isInParentheses(element)) {
+    note.inParentheses = true
+    const isTiedFrom = ties.some((tie) => tie.attributes['type'] === 'stop')
+    if (instrument === 'piano' && !isTiedFrom) {
+      reporter.changed('Notes in parentheses, now silent', reader.index)
+    }
+  }
   const { string, fret } = readNeckPosition(element)
   if (instrument === 'guitar') {
     if (string !== undefined) note.string = string
     if (fret !== undefined) note.fret = fret
-  } else if (string !== undefined || fret !== undefined) {
+  } else if (
+    fret !== undefined ||
+    (string !== undefined && instrument !== 'piano')
+  ) {
     reporter.dropped('String and fret numbers', reader.index)
   }
   readFingers(reader, element, note)
