@@ -95,6 +95,11 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
     // Letters are drawn from their outlines: a worker has no document to
     // load a PDF's fonts into.
     disableFontFace: true,
+    // Whether its worker sends a picture in the PDF as a bitmap, or as its
+    // numbers. The engine of an earlier Safari can lose a large bitmap on the
+    // way, and takes far more memory for it. It is told by having no
+    // `ImageDecoder`, without which the picture is the same either way.
+    isOffscreenCanvasSupported: 'ImageDecoder' in globalThis,
     // The names of the fonts, by which the fonts of music are told.
     fontExtraProperties: true,
   }).promise
