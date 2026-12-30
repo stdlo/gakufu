@@ -691,7 +691,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const recordings = 'later/sounds/baroque-recorder'
   const [first] = await readdir(join(dist, recordings))
   unending = `${recordings}/${first}`
@@ -707,7 +707,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   // The worker lives on, with the stalled file still on its way to it.
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
   const panel = page.getByRole('dialog', { name: 'This score' })
   await panel.getByText('“Baroque recorder” is loading.').waitFor()
@@ -778,7 +778,7 @@ async function openSlowRecorder(t: TestContext): Promise<{
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await countBytes(page)
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const panel = page.getByRole('dialog', { name: 'This score' })
   const hear = page.getByRole('button', { name: 'Hear Baroque recorder' })
   return { page, panel, hear }

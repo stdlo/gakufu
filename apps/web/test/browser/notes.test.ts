@@ -790,22 +790,21 @@ test('“This score” is there while viewing, and what changes the score there 
   )
   await menu.getByRole('textbox', { name: 'Title' }).fill('Ode')
   await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
-  // Enter closes the menu, so why nothing changed is read in the status line.
-  await menu.waitFor({ state: 'hidden' })
-  await page.locator('.status').getByText('Viewing. E to edit.').waitFor()
-  await page.locator('.status .offer').getByRole('button').click()
+  // The menu stays, with why nothing changed and the button that goes on.
+  await menu.getByRole('status').getByText('Viewing. E to edit.').waitFor()
+  await menu.locator('.offer').getByRole('button').click()
   // What was typed waits there, and is taken once editing is on.
-  await openFrom(page, 'This score')
   assert.equal(
     await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
     'Ode',
   )
   await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
+  await menu.waitFor({ state: 'hidden' })
   await page
     .getByRole('heading', { name: 'Ode', exact: true })
     .first()
     .waitFor()
-  // The composer goes by a button that says so, and not by an empty field.
+  // The composer goes by a button of its own, and not by an empty field.
   await openFrom(page, 'This score')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('')
   await menu.getByRole('textbox', { name: 'Composer' }).press('Enter')
@@ -820,7 +819,7 @@ test('Help opens from the library and from a score, starts with the first things
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await help.getByRole('heading', { name: 'First things' }).waitFor()
-  assert.equal(await help.locator('ol.help-rows > li').count(), 23)
+  assert.equal(await help.locator('ol.help-rows > li').count(), 24)
   await help.getByText('Change its pitch, or drag it up or down').waitFor()
   await help
     .getByText('Mouse: drag across them, or click the last one with Shift')

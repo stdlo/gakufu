@@ -57,7 +57,7 @@ async function pitches(
 
 // Resolves once the score of that title is open.
 function titled(page: Page, title: string): Promise<void> {
-  return page.locator('.score-name h1').getByText(title).waitFor()
+  return page.locator('.heading h2').getByText(title).waitFor()
 }
 
 async function chooseFor(page: Page, title: string, item: string) {

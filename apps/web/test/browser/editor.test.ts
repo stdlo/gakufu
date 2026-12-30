@@ -688,6 +688,7 @@ async function overNote(page: Page, index: number) {
 
 test('a press on the music that closes something open over it changes nothing', async () => {
   const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1600, height: 900 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
@@ -697,8 +698,8 @@ test('a press on the music that closes something open over it changes nothing', 
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
-  // A tool that Options, which is wide, does not cover, and that would
-  // change the score.
+  // A tool that would change the score, and that Options does not cover in a
+  // window this wide.
   const flatten = page.getByRole('button', { name: 'Flatten' })
   for (const [open, cover] of covers) {
     for (const press of [
