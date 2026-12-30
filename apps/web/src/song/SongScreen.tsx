@@ -50,6 +50,7 @@ import { songCommands } from './songCommands.ts'
 import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
 import { SongTools } from './SongTools.tsx'
+import { useStaying } from './staying.ts'
 import { hush, playChord } from './sounding.ts'
 import { THIS_SONG, ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
@@ -57,6 +58,7 @@ import { turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
 
 const KEEP_FIRST = 'Viewing. Keep the song to edit.'
+const UNREAD = 'The text can’t be read yet. Mend it or close it first.'
 
 function showPopover(id: string): void {
   document.getElementById(id)?.showPopover()
@@ -79,8 +81,12 @@ export function SongScreen(props: {
   const editing = useSyncExternalStore(open.onChange, open.now)
   const { song, text } = editing
   const isLinked = linked !== undefined
+  // Whether some of the text is not in the song, which closing it would lose.
+  const isUnread = text?.problem !== undefined
   const [held, setHeld] = useState<ChordHeld>()
   const [isReading, setReading] = useState(list !== undefined)
+  // Whether it is asked if the text is closed all the same.
+  const [asksToClose, setAsksToClose] = useState(false)
   const [typing, setTyping] = useState<'commands' | 'line'>()
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
@@ -106,12 +112,22 @@ export function SongScreen(props: {
   }, [song.title])
   useEffect(() => keepAwake(), [])
   useEffect(() => hush, [])
+  useStaying(isUnread, () => setAsksToClose(true))
   // A song opened by the library's “Export PDF” is printed at once.
   useEffect(() => {
     if (takePrintRequest(song.id)) print()
   }, [song.id, print])
 
   function edit(how: (editing: SongEditing) => SongEditing): boolean {
+    // The change would write the text anew, without what is not in the song.
+    if (isUnread) {
+      setNotice(UNREAD)
+      return false
+    }
+    return put(how)
+  }
+
+  function put(how: (editing: SongEditing) => SongEditing): boolean {
     setSharedAs(undefined)
     const refusal = open.change(how)
     setNotice(refusal)
@@ -141,7 +157,13 @@ export function SongScreen(props: {
   function toggleText() {
     setReading(false)
     if (isLinked) setNotice(KEEP_FIRST)
-    else edit(text ? withTextClosed : withTextOpen)
+    else if (text) closeText()
+    else edit(withTextOpen)
+  }
+
+  function closeText() {
+    if (isUnread) setAsksToClose(true)
+    else edit(withTextClosed)
   }
 
   function play(name: string) {
@@ -236,7 +258,7 @@ export function SongScreen(props: {
     turn,
     toggleReading,
     leave() {
-      if (text) edit(withTextClosed)
+      if (text) closeText()
       else setReading(false)
     },
     saveCopy: () => saveSongCopy(song),
@@ -376,8 +398,16 @@ export function SongScreen(props: {
                 ? `Chords here are as held over capo ${song.capo}.`
                 : undefined
             }
-            onType={(words) => edit((now) => typed(now, words))}
-            onClose={toggleText}
+            asksToClose={isUnread && asksToClose}
+            onType={(words) => {
+              setAsksToClose(false)
+              put((now) => typed(now, words))
+            }}
+            onClose={closeText}
+            onCloseAnyway={() => {
+              setAsksToClose(false)
+              put(withTextClosed)
+            }}
           />
         )}
       </div>

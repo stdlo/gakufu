@@ -15,7 +15,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A song opens to be played from, with each chord over its syllable however a line breaks, riffs that never break, large words whose size is chosen on the sheet, and the shapes of its chords at the top for guitar, for piano, or not at all, those the sheet came with first.
 - A press on a chord plays it and shows its shape, and makes it another chord, there, with the repeats of its section, or everywhere it stands.
 - A song moves up or down by a semitone from its sheet, takes a capo in the same key or with the same chords, and is undone and done again; `:` takes `transpose`, `capo`, and `tempo`.
-- “Edit”, or `E`, opens the words, chords, and riffs of a song as one text, beside it or over it.
+- “Edit”, or `E`, opens the words, chords, and riffs of a song as one text, beside it or over it. One that can’t be read as a song is not closed or left before you say so.
 - The strum pattern of a song is drawn as arrows with the count under them, by section where there are several, and one is added from a few common ones in “This song”.
 - “Paste a tab” no longer makes a strummed score or a lead sheet of a chord sheet: it makes a song.
 

@@ -408,6 +408,68 @@ test('the text of a song is changed with the song beside it, and undone as one c
   assert.deepEqual(errors, [])
 })
 
+test('a text that can’t be read is not closed or left with what was typed since, unless that is asked for', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('e')
+  const text = page.getByLabel('Words, chords, and riffs')
+  const before = await text.inputValue()
+  const bridge = '[Bridge]\nHold the lane'
+  const unread = `${before}\n${'la '.repeat(1000)}\n${bridge}`
+  await text.fill(unread)
+  await page.getByText(/is too long/).waitFor()
+  const asks = page.getByText('What was typed since would be lost.')
+  const isKept = async (how: string) => {
+    await asks.waitFor()
+    assert.equal(await text.inputValue(), unread, how)
+    // Typing on takes the question away.
+    await text.press('End')
+    await text.press('x')
+    await asks.waitFor({ state: 'detached' })
+    await text.fill(unread)
+  }
+  await text.press('Escape')
+  await isKept('Escape')
+  await button(
+    page.getByRole('region', { name: 'Text of the song' }),
+    'Close',
+  ).click()
+  await isKept('Close')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await isKept('the way to the library')
+  await page.evaluate(() => history.back())
+  await isKept('Back')
+
+  // What would write the text anew is refused.
+  await button(page, 'Up a semitone').click()
+  await page
+    .getByText('The text can’t be read yet. Mend it or close it first.')
+    .waitFor()
+  assert.equal(await text.inputValue(), unread)
+  assert.equal((await chords(page))[0], 'G')
+
+  // The browser asks before the page is closed.
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const dialog = await asked
+  assert.equal(dialog.type(), 'beforeunload')
+  await dialog.dismiss()
+
+  // Mended, it closes as any text does.
+  await text.fill(`${before}\n${bridge}`)
+  await text.press('Escape')
+  await text.waitFor({ state: 'detached' })
+  await sheet(page).getByRole('heading', { name: 'Bridge' }).waitFor()
+
+  await page.keyboard.press('e')
+  await text.fill(unread.replace('Hold', 'Leave'))
+  await text.press('Escape')
+  await button(page, 'Close anyway').click()
+  await text.waitFor({ state: 'detached' })
+  await sheet(page).getByText('Hold the lane').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a strum pattern is on the sheet only once one is added, for the whole song or for a section', async () => {
   const { page, errors } = await openApp()
   await paste(page)
