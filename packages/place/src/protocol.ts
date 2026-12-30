@@ -1,7 +1,8 @@
 // What a place itself needs of the protocol: its words, and how a request
-// is signed and checked, and what an invite code is. Nothing here reads a
+// is signed and checked, what an invite code is, and how text is hashed. Nothing here reads a
 // score.
 
+export { sha256Hex, utf8 } from './bytes.ts'
 export {
   MOST_CHANGES,
   PROTOCOL,

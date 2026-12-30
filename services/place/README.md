@@ -43,6 +43,7 @@ Environment variables for the Node program, and `[vars]` in `wrangler.toml` for 
 | Name | Default | |
 |---|---|---|
 | `PLACE_ADDRESS` | the address a request arrives with | The address people reach the server at, as `https://place.example.org`. Needed behind a proxy: every request is signed for it. |
+| `PLACE_BEHIND_PROXY` | no | Node only. `yes` where every request comes through one proxy that adds the sender's address at the end of `X-Forwarded-For`. Anyone can write that header, so say it only where the port can't be reached past the proxy. |
 | `PLACE_MOST_SCORES` | 2000 | Scores of one key that are not deleted. |
 | `PLACE_SCORE_BYTES` | 524288 | The bytes of one sealed score. A long score is under 20,000. |
 | `PLACE_KEY_BYTES` | 20971520 | The bytes of everything of one key's: its scores, and what each held before its last ten writes. |
@@ -77,7 +78,7 @@ podman compose -f services/place/compose.yaml up --build -d
 
 It then listens on port 8718, with its scores in the volume `place`. Without a container, `PLACE_DB=place.sqlite pnpm start`, from `services/place`, runs the same program under Node 26. A database from an earlier version is brought up to date as it starts.
 
-**A browser reaches it only over HTTPS**, unless the app and the server are on the same computer: a page served over HTTPS may not ask an `http://` address. So the port needs a reverse proxy or a tunnel with a certificate in front of it, the app is given that `https://` address, and the server is told it as `PLACE_ADDRESS`.
+**A browser reaches it only over HTTPS**, unless the app and the server are on the same computer: a page served over HTTPS may not ask an `http://` address. So the port needs a reverse proxy or a tunnel with a certificate in front of it, the app is given that `https://` address, and the server is told it as `PLACE_ADDRESS`. With `PLACE_BEHIND_PROXY` it is told to believe the proxy on who sent a request; without it everyone who comes through the proxy counts as one sender of invite codes.
 
 ## Let people in
 
@@ -91,7 +92,11 @@ At home the same command is told the SQLite file, `PLACE_DB=place.sqlite pnpm in
 
 It shows as many codes as it is asked for, once, on your screen alone: the server is given only their hashes. Give each to one person, who types it under “Turn on syncing”. A code lets in one new person, once, and does not run out. That person's other devices need none: they are let in by the 24 words. So the server takes as many people as it gave out codes.
 
-A code is 80 random bits, and twenty wrong ones a minute are looked at, from everyone together. Past that every code is refused until the minute is over, which touches nobody who is in.
+A code is 80 random bits, and twenty wrong ones a minute are looked at from one sender. Past that every code of theirs is refused until the minute is over, which touches nobody else and nobody who is in. A sender is an IPv4 address, or the first half of an IPv6 one, since one connection is given all the addresses that share it. Senders whose address isn't known count as one.
+
+So a stranger can keep out new people on their own network, and nobody else. What they can still do on Cloudflare's free plan is use up the day's requests: syncing then waits until midnight UTC, and scores stay in each browser. A page of any site can have its visitors' browsers send such requests too, each counted as that visitor's.
+
+To count, the server holds a SHA-256 of the sender's address and the minute, in `tries`, and never logs either. It deletes the rows of earlier minutes whenever a code is tried, so the last ones stay until the next try. The hash hides an address from a glance only: there are few enough IPv4 addresses to try them all.
 
 - Which codes were used, and by which key: `SELECT made, used_by FROM invites`.
 - To take back every code that nobody has used: `DELETE FROM invites WHERE used_by IS NULL`.

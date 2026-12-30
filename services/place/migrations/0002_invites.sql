@@ -8,7 +8,10 @@ CREATE TABLE invites (
   made INTEGER NOT NULL,
   used_by TEXT);                      -- the key it let in, once it has
 
--- How many codes were tried in the last minute that any was, in one row,
--- so that trying many is slow.
-CREATE TABLE tries (minute INTEGER NOT NULL, count INTEGER NOT NULL);
-INSERT INTO tries (minute, count) VALUES (0, 0);
+-- How many codes each sender tried in a minute, so that trying many is
+-- slow. The rows of a minute that is over go when the next code is tried.
+CREATE TABLE tries (
+  minute INTEGER NOT NULL,
+  sender TEXT NOT NULL,               -- SHA-256 of their network, in hex
+  count INTEGER NOT NULL,
+  PRIMARY KEY (minute, sender)) WITHOUT ROWID;

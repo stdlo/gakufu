@@ -14,6 +14,9 @@ export type Settings = {
   // request arrives with: behind a proxy that takes HTTPS, or another name.
   // Every request is signed for the place's address.
   address: string | undefined
+  // Whether every request comes through a proxy that says in
+  // `X-Forwarded-For` whom it had it from. Node only.
+  isBehindProxy: boolean
   limits: Limits
 }
 
@@ -23,6 +26,7 @@ export type Environment = Record<string, unknown>
 export function readSettings(env: Environment): Settings {
   return {
     address: address(env),
+    isBehindProxy: yesOrNo(env, 'PLACE_BEHIND_PROXY'),
     limits: {
       scores: wholeNumber(env, 'PLACE_MOST_SCORES', 2000),
       scoreBytes: wholeNumber(env, 'PLACE_SCORE_BYTES', 512 * 1024),
@@ -42,6 +46,14 @@ function address(env: Environment): string | undefined {
     throw new Error('PLACE_ADDRESS must be an address with no path')
   }
   return value
+}
+
+function yesOrNo(env: Environment, name: string): boolean {
+  const value = text(env, name) ?? 'no'
+  if (value !== 'yes' && value !== 'no') {
+    throw new Error(`${name} must be yes or no`)
+  }
+  return value === 'yes'
 }
 
 function wholeNumber(env: Environment, name: string, fallback: number): number {

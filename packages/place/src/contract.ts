@@ -46,7 +46,7 @@ export const REASONS = [
   // No such invite code was made, or it has let someone in already.
   'wrongInvite',
   'usedInvite',
-  // Too many codes were tried in the last minute, by anyone.
+  // Too many codes were tried from the same network in the last minute.
   'tooManyTries',
 ] as const
 export type Reason = (typeof REASONS)[number]

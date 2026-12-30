@@ -6,9 +6,12 @@ services:
       dockerfile: services/place/Dockerfile
     image: gakufu-place
     # The address people reach the place at, needed behind the proxy that
-    # takes HTTPS: every request is signed for it.
+    # takes HTTPS: every request is signed for it. The proxy is believed on
+    # who sent a request, so the port is then given to this machine alone,
+    # as '127.0.0.1:8718:8718'.
     # environment:
     #   PLACE_ADDRESS: https://place.example.org
+    #   PLACE_BEHIND_PROXY: 'yes'
     ports:
       - '8718:8718'
     volumes:

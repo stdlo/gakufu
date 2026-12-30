@@ -18,12 +18,13 @@ import {
   type Refused,
 } from '@gakufu/place/protocol'
 import type { Database, Value } from './database.ts'
+import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
 
 // How many earlier revisions of a score are kept.
 const KEPT_VERSIONS = 10
-// How many invite codes may be tried in a minute, by everyone together, the
-// ones that let someone in not counted.
+// How many invite codes one sender may try in a minute, the ones that let
+// someone in not counted.
 const TRIES_A_MINUTE = 20
 const LONGEST_ID = 128
 // The most bytes of the sealed word that a score was deleted, which is
@@ -129,10 +130,11 @@ function revOf(header: string | null): number {
   return rev
 }
 
-export function createPlace(
-  database: Database,
-  settings: Settings,
-): (request: Request) => Promise<Response> {
+// Answers a request. `from` is the network address it was sent from, where
+// the runtime knows it.
+export type Handler = (request: Request, from?: string) => Promise<Response>
+
+export function createPlace(database: Database, settings: Settings): Handler {
   const { limits } = settings
   const now = () => Math.floor(Date.now() / 1000)
 
@@ -191,17 +193,18 @@ export function createPlace(
     return known > 0
   }
 
-  // Counts one more code tried this minute, and refuses it where that is
-  // too many. One statement counts and decides, so that codes tried at once
-  // are no way round it.
-  async function countTry(minute: number): Promise<void> {
+  // Counts one more code a sender tried this minute, and refuses it where
+  // that is too many. One statement counts and decides, so that codes tried
+  // at once are no way round it. Who tried one in an earlier minute is
+  // forgotten here.
+  async function countTry(minute: number, sender: string): Promise<void> {
+    await database.run('DELETE FROM tries WHERE minute < ?', minute)
     const counted = await database.run(
-      `UPDATE tries
-       SET count = CASE WHEN minute = ? THEN count + 1 ELSE 1 END, minute = ?
-       WHERE minute <> ? OR count < ${TRIES_A_MINUTE}`,
+      `INSERT INTO tries (minute, sender, count) VALUES (?, ?, 1)
+       ON CONFLICT DO UPDATE SET count = count + 1
+       WHERE count < ${TRIES_A_MINUTE}`,
       minute,
-      minute,
-      minute,
+      sender,
     )
     if (counted === 0) {
       throw new Refusal(429, 'Too many codes were tried', {
@@ -215,10 +218,12 @@ export function createPlace(
   // answer may have been lost.
   async function goodInvite(
     code: Uint8Array<ArrayBuffer>,
+    from: string | undefined,
     key?: string,
   ): Promise<string> {
     const minute = Math.floor(now() / 60)
-    await countTry(minute)
+    const sender = await senderOf(from)
+    await countTry(minute, sender)
     const hash = await inviteHash(new TextDecoder().decode(code))
     const [invite] = await database.all(
       'SELECT used_by FROM invites WHERE hash = ?',
@@ -229,8 +234,9 @@ export function createPlace(
     }
     if (invite.used_by !== null && invite.used_by !== key) throw usedInvite()
     await database.run(
-      'UPDATE tries SET count = count - 1 WHERE minute = ?',
+      'UPDATE tries SET count = count - 1 WHERE minute = ? AND sender = ?',
       minute,
+      sender,
     )
     return hash
   }
@@ -240,10 +246,11 @@ export function createPlace(
   async function letIn(
     key: string,
     code: Uint8Array<ArrayBuffer>,
+    from: string | undefined,
   ): Promise<void> {
     if (await isKnown(key)) return
     if (code.length === 0) throw notKnown()
-    const hash = await goodInvite(code, key)
+    const hash = await goodInvite(code, from, key)
     // Of two keys that bring one code at once, this one statement lets one
     // in.
     const taken = await database.run(
@@ -440,7 +447,7 @@ export function createPlace(
     return body
   }
 
-  async function answer(request: Request): Promise<Response> {
+  const answer: Handler = async (request, from) => {
     const url = new URL(request.url)
     const { method } = request
     const [, version, kind, rest, ...more] = url.pathname.split('/')
@@ -458,11 +465,11 @@ export function createPlace(
 
     const body = await bodyOf(request)
     if (kind === 'invite' && !name && method === 'POST') {
-      await goodInvite(body)
+      await goodInvite(body, from)
       return bytes(new Uint8Array())
     }
     if (kind === 'library' && !name && method === 'PUT') {
-      await letIn(await signer(request, url, body), body)
+      await letIn(await signer(request, url, body), body, from)
       return bytes(new Uint8Array())
     }
     if (kind === 'library' && method === 'GET') {
@@ -479,12 +486,12 @@ export function createPlace(
     throw new Refusal(404, 'No such')
   }
 
-  return async (request) => {
+  return async (request, from) => {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: HEADERS })
     }
     try {
-      return await answer(request)
+      return await answer(request, from)
     } catch (error) {
       if (error instanceof Refusal) {
         return refused(error.status, error.message, error.more)

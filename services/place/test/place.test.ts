@@ -35,11 +35,13 @@ import {
   type TestPlace,
 } from './testPlace.ts'
 
-// Small enough for a test to reach each limit.
+// Small enough for a test to reach each limit, and with a sender's address
+// in a header, where a test can write it.
 const SETTINGS = {
   PLACE_MOST_SCORES: '4',
   PLACE_SCORE_BYTES: '2000',
   PLACE_KEY_BYTES: '5000',
+  PLACE_BEHIND_PROXY: 'yes',
 }
 
 const bytes = (...values: number[]) => Uint8Array.from(values)
@@ -55,9 +57,40 @@ async function storeOf(address: string): Promise<string> {
 const refusedFor = (reason: Reason) => (error: unknown) =>
   error instanceof PlaceError && error.reason === reason
 
-for (const [runtime, start] of [
-  ['Node with SQLite', startOnNode],
-  ['a Worker with D1', startOnWorker],
+const WRONG = 'WRONGWRONGWRONG0'
+
+// Tries an invite code as a request that has these headers, and gives why
+// it was refused, or nothing where it is good.
+async function tryCode(
+  address: string,
+  code: string,
+  headers: Record<string, string>,
+): Promise<Reason | undefined> {
+  const answered = await fetch(`${address}/v1/invite`, {
+    method: 'POST',
+    headers,
+    body: code,
+  })
+  return answered.ok ? undefined : (await answered.json()).reason
+}
+
+// Tries wrong codes until the place looks at no more. A minute may end while
+// they are tried, so it gives up only past twice as many as one takes.
+async function tryTooMany(
+  address: string,
+  headers: Record<string, string>,
+): Promise<void> {
+  for (let tried = 0; tried < 41; tried += 1) {
+    const reason = await tryCode(address, WRONG, headers)
+    if (reason === 'tooManyTries') return
+    assert.equal(reason, 'wrongInvite')
+  }
+  assert.fail('Every code was looked at')
+}
+
+for (const [runtime, start, addressHeader] of [
+  ['Node with SQLite', startOnNode, 'X-Forwarded-For'],
+  ['a Worker with D1', startOnWorker, 'CF-Connecting-IP'],
 ] as const) {
   describe(`a place on ${runtime}`, () => {
     let place: TestPlace
@@ -381,21 +414,18 @@ for (const [runtime, start] of [
       ])
     })
 
-    // Last, since for the rest of the minute the place then takes no code.
-    test('a wrong invite code lets nobody in, and once many were tried in a minute none is looked at', async () => {
-      const wrong = () => checkInvite(place.address, 'WRONGWRONGWRONG0')
-      const isTooMany = refusedFor('tooManyTries')
-      const known = await someone()
-      let tried = 0
-      // A minute may end while they are tried, so within twice as many.
-      for (; tried < 41; tried += 1) {
-        const refusal: unknown = await wrong().catch((error) => error)
-        if (isTooMany(refusal)) break
-        assert.ok(refusedFor('wrongInvite')(refusal))
-      }
-      assert.ok(tried > 0 && tried < 41)
-      // Whoever is in goes on.
-      const hers = placeOf(place.address, known)
+    test('once many wrong invite codes came from one sender in a minute no more of theirs is looked at, and a new person elsewhere is let in', async () => {
+      await tryTooMany(place.address, { [addressHeader]: '203.0.113.7' })
+      const code = inviteOf(await place.invite())
+      const elsewhere = { [addressHeader]: '203.0.113.8' }
+      assert.equal(await tryCode(place.address, code, elsewhere), undefined)
+    })
+
+    // Last, since for the rest of the minute the place then takes no code
+    // from a sender whose address it isn't told.
+    test('whoever is in goes on where too many wrong invite codes were tried', async () => {
+      const hers = placeOf(place.address, await someone())
+      await tryTooMany(place.address, {})
       await hers.write('a', bytes(1), undefined, false)
     })
   })
@@ -407,9 +437,7 @@ test('codes tried all at once are held to twenty a minute, a right one too, and 
   t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
   const code = inviteOf(await place.invite())
   const tries = await Promise.allSettled(
-    Array.from({ length: 50 }, () =>
-      checkInvite(place.address, 'WRONGWRONGWRONG0'),
-    ),
+    Array.from({ length: 50 }, () => checkInvite(place.address, WRONG)),
   )
   const reasons = tries.map((one) =>
     one.status === 'rejected' ? one.reason.reason : 'none',
@@ -424,6 +452,65 @@ test('codes tried all at once are held to twenty a minute, a right one too, and 
   t.mock.timers.tick(60_000)
   await hers.makeKnown(code)
   assert.equal((await hers.changes(0)).known, true)
+})
+
+test('behind a proxy a sender is the address the proxy adds last, and of an IPv6 one its first half', async (t) => {
+  const place = await startOnNode({ PLACE_BEHIND_PROXY: 'yes' })
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const triedFrom = (forwarded: string) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': forwarded })
+  for (const [sender, same, other] of [
+    ['203.0.113.7', '198.51.100.1, 203.0.113.7', '203.0.113.7, 198.51.100.1'],
+    ['203.0.113.9', '::ffff:203.0.113.9', '::ffff:203.0.113.10'],
+    ['2001:db8:1:2::1', '2001:DB8:1:2:a:b:c:d', '2001:db8:1:3::1'],
+    ['2001:db8::1', '2001:db8:0:0:ffff::2', '2001:db8:0:1::1'],
+  ] as const) {
+    for (let tried = 0; tried < 20; tried += 1) {
+      assert.equal(await triedFrom(sender), 'wrongInvite')
+    }
+    assert.equal(await triedFrom(same), 'tooManyTries')
+    assert.equal(await triedFrom(other), 'wrongInvite')
+  }
+})
+
+test('with no proxy named, an address that a sender writes in a header is not believed', async (t) => {
+  const place = await startOnNode()
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const triedAs = (last: number) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': `203.0.113.${last}` })
+  for (let last = 1; last <= 20; last += 1) {
+    assert.equal(await triedAs(last), 'wrongInvite')
+  }
+  assert.equal(await triedAs(21), 'tooManyTries')
+})
+
+test('who tried a code is held as a hash, and forgotten when another tries one in a later minute', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const place = await startOnNode({ PLACE_BEHIND_PROXY: 'yes' }, file)
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const database = new DatabaseSync(file)
+  t.after(() => database.close())
+  const senders = () =>
+    database
+      .prepare('SELECT sender FROM tries')
+      .all()
+      .map(({ sender }) => String(sender))
+  const triedFrom = (address: string) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': address })
+
+  await triedFrom('203.0.113.7')
+  const [first = '', ...more] = senders()
+  assert.match(first, /^[0-9a-f]{64}$/)
+  assert.deepEqual(more, [])
+  t.mock.timers.tick(60_000)
+  await triedFrom('203.0.113.8')
+  assert.equal(senders().length, 1)
+  assert.equal(senders().includes(first), false)
 })
 
 test('the command that makes invite codes shows each once, and the place holds none of them, but only what tells a right one', async (t) => {

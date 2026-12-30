@@ -45,6 +45,18 @@ async function bodyOf(
   return new Uint8Array(Buffer.concat(chunks))
 }
 
+// The address a request was sent from. A proxy adds the one it had the
+// request from at the end of `X-Forwarded-For`, and what stands before that
+// is only what the sender wrote there.
+function senderAddress(
+  incoming: IncomingMessage,
+  headers: Headers,
+  isBehindProxy: boolean,
+): string | undefined {
+  if (!isBehindProxy) return incoming.socket.remoteAddress
+  return headers.get('X-Forwarded-For')?.split(',').at(-1)?.trim()
+}
+
 export type Started = { port: number; stop: () => Promise<void> }
 
 // Starts the place on `port`, or on a free one for 0, with its scores in
@@ -94,6 +106,7 @@ export async function startPlace(
           headers,
           body: method === 'GET' || method === 'HEAD' ? undefined : body,
         }),
+        senderAddress(incoming, headers, settings.isBehindProxy),
       )
       await send(outgoing, response)
     }
