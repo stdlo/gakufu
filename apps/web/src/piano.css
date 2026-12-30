@@ -14,7 +14,6 @@
   -webkit-user-select: none;
   user-select: none;
   background: var(--chrome);
-  border-top: 1px solid var(--edge);
   overflow: auto hidden;
   overscroll-behavior: contain;
   touch-action: pan-x;

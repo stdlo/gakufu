@@ -62,7 +62,10 @@ type Snapshot = {
 export type Mode =
   // Nothing changes the score. While `reading`, the page is the music alone,
   // as on a stand: the bars are away, and a tap or a key turns the page.
-  | { name: 'view'; reading?: true }
+  // `touched` is the mode that changes what a finger last touched.
+  { name: 'view'; reading?: true; touched?: EditingMode } | EditingMode
+
+export type EditingMode =
   // Keys move, select, and change what is selected. While `selecting`, a
   // move takes the selection on to where it goes.
   | { name: 'normal'; selecting?: true }
@@ -102,7 +105,7 @@ export const MODE_WORD: Record<ModeName, string> = {
 
 export const VIEW: Mode = { name: 'view' }
 export const READING: Mode = { name: 'view', reading: true }
-export const NORMAL: Mode = { name: 'normal' }
+export const NORMAL: EditingMode = { name: 'normal' }
 
 // Copied events that follow one another in a voice, the staff and the voice
 // they were in, and the octave lines their staff had over them.
@@ -425,7 +428,7 @@ function linesGone(count: number): string | undefined {
 
 export const VIEW_ONLY: Told = {
   keys: 'Viewing. E to edit.',
-  touch: 'Viewing. “Edit” to edit.',
+  touch: 'Viewing. Tap a note, then “Change”.',
 }
 
 // The same of a score from a link, whose changes nothing would save.

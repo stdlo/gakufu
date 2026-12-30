@@ -2,6 +2,7 @@
 // for, and where its button stands.
 
 import type { Kind, Place } from './command.ts'
+import { pressedBy } from './pointer.ts'
 
 // The kinds in the order Help has them, each with its heading.
 export const KIND_WORD: Record<Kind, string> = {
@@ -26,7 +27,7 @@ export const KIND_WORD: Record<Kind, string> = {
 export const KINDS = Object.keys(KIND_WORD) as Kind[]
 
 // Where a button stands, as Help says it.
-export const PLACE_WORD: Record<Place, string> = {
+const PLACE_WORD: Record<Place, string> = {
   top: 'top bar',
   edit: 'editing bar',
   under: 'bar under the score',
@@ -37,4 +38,23 @@ export const PLACE_WORD: Record<Place, string> = {
   rests: '“Rests” on the bar under the score',
   transpose: '“Transpose” on the editing bar',
   help: 'Help',
+}
+
+// The same for a finger, which has a kit for what it touches, and in the
+// kit's “+” the way to every command the kit has no button for.
+const PLACE_BY_TOUCH: Record<Place, string> = {
+  top: 'bar under the page',
+  edit: '“+” while changing',
+  under: '“+” while changing',
+  measure: '“Measure” in “+”',
+  score: '“This score” under the page',
+  marks: '“Marks” in “+”',
+  octaves: '“Octave lines” in “+”',
+  rests: '“Rests” in “+”',
+  transpose: '“Transpose” in “+”',
+  help: 'Help',
+}
+
+export function placeInWords(place: Place): string {
+  return (pressedBy() === 'touch' ? PLACE_BY_TOUCH : PLACE_WORD)[place]
 }

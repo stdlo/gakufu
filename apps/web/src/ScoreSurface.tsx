@@ -263,10 +263,10 @@ export function ScoreSurface(props: {
       .findLast((line) => line.top <= at + 2)?.first
   }
 
-  // A tap on the page round the music puts the bars away. A tap on the music
-  // goes no further than the music.
+  // While viewing, a tap on the page round the music puts the bars away. A tap
+  // on the music goes no further than the music.
   function tapToHide(): void {
-    if (pressedBy() !== 'touch') return
+    if (mode.name !== 'view' || pressedBy() !== 'touch') return
     update((editor) => setReading(editor, true))
   }
 

@@ -1201,7 +1201,7 @@ test('the status line shows the first key hints of the mode whole, as many as th
   }
   const [narrowest = 0, narrow = 0, wider = 0, , widest = 0, back] = counts
   assert.ok(narrowest > 0 && narrowest <= narrow, String(counts))
-  assert.ok(narrow < wider && wider < widest, String(counts))
+  assert.ok(narrow < wider && wider <= widest, String(counts))
   assert.equal(back, narrow)
   assert.deepEqual(errors, [])
 })
@@ -1538,7 +1538,13 @@ test('stored settings that are not choices fall back to the defaults, and one th
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
-    { look: 'label', accent: 'vermilion', paper: 'white', density: 'compact' },
+    {
+      look: 'label',
+      accent: 'vermilion',
+      paper: 'white',
+      density: 'compact',
+      pointer: 'mouse',
+    },
   )
   assert.deepEqual(errors, [])
 })

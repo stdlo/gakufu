@@ -12,13 +12,13 @@ import {
 } from './helpLines.ts'
 import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
-import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
+import { KIND_WORD, KINDS, placeInWords } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
 import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
-import { CommandTool, hint, keepFocus } from './Tool.tsx'
+import { buttonWord, CommandTool, hint, keepFocus } from './Tool.tsx'
 import { pressedBy } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.
@@ -83,10 +83,10 @@ const IN_LIBRARY: [string, string][] = [
 function buttonTold(command: Command): string | undefined {
   const via = command.via ? commandById(command.via) : command
   if (!via.button) return undefined
-  const named = command.via ? `“${via.name ?? via.title}”, ` : ''
+  const named = command.via ? `“${buttonWord(via)}”, ` : ''
   const when = offeredWhen(via)
   const needsMode = when !== undefined && when !== 'while editing'
-  return `${named}${PLACE_WORD[via.button]}${needsMode ? `, ${when}` : ''}`
+  return `${named}${placeInWords(via.button)}${needsMode ? `, ${when}` : ''}`
 }
 
 // What is typed on the line to run a command: its own word, or its choice's
@@ -138,8 +138,8 @@ function First(props: { commands: Command[] }) {
       {keys && <kbd>{keys}</kbd>}
       {first.button && (
         <span className="where">
-          {isOne && `“${first.name ?? first.title}”, `}
-          {PLACE_WORD[first.button]}
+          {isOne && `“${buttonWord(first)}”, `}
+          {placeInWords(first.button)}
         </span>
       )}
     </small>
@@ -169,7 +169,7 @@ function WaysToSelect() {
         <kbd>{letters}</kbd>
       </span>
       <span className="where">
-        Touch: “{select.title}”, {PLACE_WORD.under}, then tap the last one
+        Touch: draw across them, or “+”, “{select.title}”, then tap the last one
       </span>
     </small>
   )
@@ -258,7 +258,9 @@ export function HelpEntries(props: HelpEntriesProps) {
                   <small>
                     <kbd>{keysTold([key], arrows)}</kbd>
                     <span className="where">
-                      “{MODE_WORD[mode]}”, {PLACE_WORD[way.button ?? 'edit']}
+                      “{buttonWord(way)}”
+                      {pressedBy() === 'keys' &&
+                        `, ${placeInWords(way.button ?? 'edit')}`}
                     </span>
                   </small>
                 </li>

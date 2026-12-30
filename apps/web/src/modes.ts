@@ -8,11 +8,13 @@ import {
   single,
   VIEW,
   withSelection,
+  type EditingMode,
   type Editor,
 } from './editor.ts'
 import { selectedRange } from './verseText.ts'
 
-// Goes between viewing and editing. The selection stays.
+// Goes between viewing and editing, which starts in the mode for what a
+// finger has touched. The selection stays.
 export function setEditing(editor: Editor, editing: boolean): Editor {
   if (!editing) {
     return {
@@ -22,8 +24,15 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
       offer: undefined,
     }
   }
+  if (editor.mode.name !== 'view') return editor
+  const mode = editor.mode.touched ?? NORMAL
+  return { ...editor, mode, notice: undefined, offer: undefined }
+}
+
+// Keeps what a finger has touched while viewing, as the mode that changes it.
+export function touch(editor: Editor, touched: EditingMode): Editor {
   return editor.mode.name === 'view'
-    ? { ...editor, mode: NORMAL, notice: undefined, offer: undefined }
+    ? { ...editor, mode: { name: 'view', touched } }
     : editor
 }
 

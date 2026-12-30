@@ -82,6 +82,7 @@ export const NOTE_COMMANDS: Command[] = [
     // offered there.
     in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,
     title: `Length: ${base} note`,
+    byTouch: base,
     words: 'change convert many notes at once',
     key: String(index + 1),
     hint: 'the length',
@@ -142,6 +143,7 @@ export const NOTE_COMMANDS: Command[] = [
     id: 'octaveUp',
     in: NOTE_CHANGING,
     title: 'Up an octave',
+    byTouch: 'Octave up',
     key: 'Ctrl+ArrowUp',
     alsoKey: 'Ctrl+Shift+K',
     edit: (e) => pitchOctave(e, 1),
@@ -152,6 +154,7 @@ export const NOTE_COMMANDS: Command[] = [
     id: 'octaveDown',
     in: NOTE_CHANGING,
     title: 'Down an octave',
+    byTouch: 'Octave down',
     key: 'Ctrl+ArrowDown',
     alsoKey: 'Ctrl+Shift+J',
     edit: (e) => pitchOctave(e, -1),

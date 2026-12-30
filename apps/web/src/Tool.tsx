@@ -7,11 +7,9 @@ import {
   offeredWhen,
   whereOf,
 } from './lookup.ts'
+import { pressedBy } from './pointer.ts'
 import { getSettings } from './settings.ts'
 import { useEditor } from './store.ts'
-
-// The music font's quarter rest.
-export const REST = '\uE4E5'
 
 // Runs a command, with the answer of one that asks.
 export type Run = (command: Command, answer?: string) => void
@@ -40,6 +38,12 @@ export function Tool(props: ToolLook & { id: string }) {
   return <CommandTool {...props} command={commandById(props.id)} />
 }
 
+// What a command's button says: to a finger, its word there.
+export function buttonWord(command: Command): string {
+  const word = pressedBy() === 'touch' ? command.byTouch : undefined
+  return word ?? command.name ?? command.title
+}
+
 type ToolLook = {
   run: Run
   icon?: IconName
@@ -58,6 +62,8 @@ type ToolLook = {
   // For a tool that opens something: whether that is open.
   opened?: boolean
   disabled?: boolean
+  // For the one button of a bar that ends what is being done.
+  isMain?: boolean
   // Why the command does nothing now, though the mode offers it. The button is
   // dimmed, and the command says the same when it is pressed.
   idle?: string
@@ -70,7 +76,12 @@ export function CommandTool(props: ToolLook & { command: Command }) {
   const why = offered ? props.idle : undefined
   return (
     <button
-      className={['tool', props.glyph && 'glyph', props.glyphKind]
+      className={[
+        'tool',
+        props.glyph && 'glyph',
+        props.glyphKind,
+        props.isMain && 'primary',
+      ]
         .filter(Boolean)
         .join(' ')}
       aria-label={props.label ?? (props.text ? undefined : command.title)}

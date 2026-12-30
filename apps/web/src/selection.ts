@@ -126,20 +126,20 @@ function oneStaff({ name }: Mode): string {
   const twice = name === 'measures' ? '' : ' twice'
   return inWords({
     keys: `A selection stays on one staff: press M${twice} for both.`,
-    touch: `A selection stays on one staff: tap “Measures”${twice} for both.`,
+    touch: 'One staff at a time. “Whole measure” has both.',
   })
 }
 
 // What a move to another staff is told while selecting is held on.
 const ONE_STAFF_GROWS: Told = {
   keys: 'One staff at a time. In Measures, M takes both.',
-  touch: 'One staff at a time. In Measures, “Measures” takes both.',
+  touch: 'One staff at a time. “Whole measure” has both.',
 }
 
 // What a change of voice is told then.
 const ONE_VOICE_GROWS: Told = {
   keys: 'One voice at a time. Esc ends selecting.',
-  touch: 'One voice at a time. “Select” ends selecting.',
+  touch: 'One voice at a time. “Stop” ends selecting.',
 }
 
 // What the button is called that goes to Measures with both staves selected.

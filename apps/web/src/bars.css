@@ -307,16 +307,6 @@
   }
 }
 
-/* The way to the far end of a phone's row, which narrow.css shows. */
-.bar.edit .more-opener {
-  display: none;
-}
-
-/* The modes in its list, which narrow.css shows on a short phone. */
-#more .modes {
-  display: none;
-}
-
 /* The mode that is on has its own colour and no other, as its block on the
    status line has. */
 .bar.edit .modes .tool[aria-pressed='true'] {
@@ -575,31 +565,17 @@
   flex: none;
 }
 
-/* What is on, for a narrow phone's switch to say: narrow.css shows it. */
-.bar .now {
-  display: none;
-}
-
 /* The bar under the score, which does to the selection what a keyboard's
-   keys do, for a pointer. With a mouse its groups stand in a row; phone.css
-   gives a finger rows of keys. */
+   keys do, for a mouse. */
 .bar.under {
   gap: var(--space-12);
   padding: var(--space-4) var(--space-12);
-  border-top: 1px solid var(--edge);
   border-bottom: none;
 }
 
 .bar.under .keys {
   display: flex;
   gap: var(--space-2);
-}
-
-/* Tools that are grouped so that a finger's bar can leave them out stand
-   in their row as the others do. It weighs less than the rule that leaves
-   them out. */
-:where(.bar.under .keys) > div {
-  display: contents;
 }
 
 /* While a score is read, the bars are away, and with them what is said over

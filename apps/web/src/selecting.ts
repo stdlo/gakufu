@@ -128,7 +128,7 @@ export function selectingInWords(
 
 const HELD_ENDS = {
   keys: 'H or L takes more. Esc ends.',
-  touch: 'Tap a note: all up to it. “Select” ends.',
+  touch: 'Tap a note: all up to it.',
 }
 
 const ENDS = {

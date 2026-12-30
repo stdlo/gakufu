@@ -1248,7 +1248,7 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   ]) {
     await page.locator('#play-in').getByText(words).waitFor()
   }
-  await page.getByRole('button', { name: 'Help: Playing in' }).click()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
   for (const words of [
     'Chords: for chords and two hands, on a piano or a guitar.',
     'about one note in ten is missing, and one in thirteen was never played',
@@ -1260,10 +1260,6 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   ]) {
     await page.locator('#help').getByText(words).waitFor()
   }
-  // Escape closes Help, and leaves the panel it stands over.
-  await page.keyboard.press('Escape')
-  await page.locator('#help').waitFor({ state: 'hidden' })
-  assert.equal(await page.locator('#play-in').isVisible(), true)
   // Choosing it asks the browser for nothing, and starts no transcriber.
   assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
   assert.deepEqual(errors, [])

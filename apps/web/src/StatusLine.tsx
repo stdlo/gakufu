@@ -17,7 +17,7 @@ import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { openText } from './verseText.ts'
-import type { Run } from './Tool.tsx'
+import { Tool, type Run } from './Tool.tsx'
 
 const PLAYING: Told = {
   keys: 'Playing. Space pauses, Esc stops.',
@@ -53,6 +53,7 @@ function Saying(props: { run: Run }) {
       ) : (
         <span>{does}</span>
       )}
+      {held && <Tool id="select" run={props.run} text="Stop" />}
       <Offer run={props.run} />
     </div>
   )
@@ -62,9 +63,8 @@ function Saying(props: { run: Run }) {
 // that there is a keyboard, and otherwise the whole status line.
 export function StatusLine(props: LineProps) {
   const isByTouch = usePointer() === 'touch'
-  const isViewing = useEditor((editor) => editor.mode.name === 'view')
   const hasKeyboard = useHasKeyboard()
-  return isByTouch && isViewing && !hasKeyboard ? (
+  return isByTouch && !hasKeyboard ? (
     <Saying run={props.run} />
   ) : (
     <WholeLine {...props} />

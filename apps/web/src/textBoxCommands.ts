@@ -46,6 +46,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     kind: 'lyrics',
     in: 'lyrics',
     title: 'Previous verse',
+    byTouch: 'Verse before',
     key: 'ArrowUp',
     box: 'verseUp',
   },

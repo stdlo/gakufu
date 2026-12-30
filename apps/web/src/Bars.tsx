@@ -1,39 +1,31 @@
-import { eventAt, type DurationBase } from '@gakufu/core'
+import type { DurationBase } from '@gakufu/core'
 import { useRef } from 'react'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
+import {
+  DotTool,
+  FLAT,
+  LengthTools,
+  SHARP,
+  useShownLength,
+} from './noteTools.tsx'
 import { toCheck } from './toCheck.ts'
 import { useWholeRow } from './wholeRow.ts'
-import { closingFirst, MenuOpener } from './CommandMenu.tsx'
+import { MenuOpener } from './CommandMenu.tsx'
 import { HelpOpener } from './Help.tsx'
 import { ToCheckCount } from './ToCheck.tsx'
 import { hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
-// Each length's note in the music font, shortest first as the number
-// keys have them. The two shortest are apart, since Measures does not offer
-// them and a phone puts what a mode does not offer last.
-const SHORTEST: [DurationBase, string][] = [
-  ['64th', '\uE1DD'],
-  ['32nd', '\uE1DB'],
-]
-const LENGTHS: [DurationBase, string][] = [
-  ['16th', '\uE1D9'],
-  ['eighth', '\uE1D7'],
-  ['quarter', '\uE1D5'],
-  ['half', '\uE1D3'],
-  ['whole', '\uE1D2'],
-]
+// The two shortest lengths are apart, since Measures does not offer them.
+const SHORTEST: DurationBase[] = ['64th', '32nd']
+const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
-// More of the music font: a dot after a note, a triplet's number, the signs
-// of an accidental, the hairpins, the pedal's mark, and the 8va an octave
-// line starts with.
-const DOT = '\uE1E7'
+// More of the music font: a triplet's number, the hairpins, the pedal's mark,
+// and the 8va an octave line starts with.
 const TRIPLET = '\uE883'
-const SHARP = '\uE262'
-const FLAT = '\uE260'
 const CRESCENDO = '\uE53E'
 const DIMINUENDO = '\uE53F'
 const PEDAL = '\uE650'
@@ -129,9 +121,7 @@ export function TopBar(props: {
           onClick={() => run(commandById('view'))}
         >
           <Icon name="eye" />
-          <span>
-            View<span className="now">, now editing</span>
-          </span>
+          <span>View</span>
         </button>
         <button
           aria-pressed={!viewing}
@@ -140,9 +130,7 @@ export function TopBar(props: {
           onClick={() => viewing && run(commandById('edit'))}
         >
           <Icon name="pencil" />
-          <span>
-            Edit<span className="now">, now viewing</span>
-          </span>
+          <span>Edit</span>
         </button>
       </div>
       {viewing && (
@@ -237,16 +225,7 @@ export function EditBar(props: {
   lining: boolean
 }) {
   const { run } = props
-  // The length shown pressed: the selected note's own, or in Notes mode
-  // the one the next note gets.
-  const duration = useEditor((editor) => {
-    const only =
-      editor.mode.name === 'normal' &&
-      editor.selection?.anchor === editor.selection?.head
-        ? editor.selection?.head
-        : undefined
-    return only ? eventAt(editor.score, only).duration : editor.duration
-  })
+  const duration = useShownLength()
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
   const voice = useEditor((editor) =>
@@ -273,27 +252,13 @@ export function EditBar(props: {
       <div className="group">
         {[SHORTEST, LENGTHS].map((lengths) => (
           <div
-            key={lengths[0]?.[0]}
+            key={lengths[0]}
             className={lengths === SHORTEST ? 'lengths shortest' : 'lengths'}
           >
-            {lengths.map(([base, glyph]) => (
-              <Tool
-                key={base}
-                id={`length-${base}`}
-                run={run}
-                glyph={glyph}
-                pressed={duration.base === base}
-              />
-            ))}
+            <LengthTools run={run} bases={lengths} />
           </div>
         ))}
-        <Tool
-          id="dot"
-          run={run}
-          glyph={DOT}
-          glyphKind="small"
-          pressed={duration.dots > 0}
-        />
+        <DotTool run={run} />
         <Tool
           id="triplet"
           run={run}
@@ -319,45 +284,11 @@ export function EditBar(props: {
         <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
         <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
       </div>
-      <Opener
-        popover="more"
-        className="tool more-opener"
-        title="More tools"
-        onPointerDown={keepFocus}
-      >
-        More
-      </Opener>
     </div>
   )
 }
 
-// What stands furthest along a phone's editing bar, as a list that its “More”
-// button opens: what each button there opens, or does. On a short phone,
-// whose score has no room to spare for the row of modes, they are first in
-// the list.
-export function MorePanel(props: { run: Run }) {
-  const run = closingFirst('more', props.run)
-  return (
-    <Popover id="more" title="More">
-      <div className="choices modes" role="group" aria-label="Mode">
-        <ModeTools run={run} />
-      </div>
-      <div className="choices">
-        <Tool id="addMeasure" run={run} text="Add a measure" />
-        <MenuOpener place="measure">Measure</MenuOpener>
-        <MenuOpener place="marks">Marks</MenuOpener>
-        <MenuOpener place="octaves">Octave lines</MenuOpener>
-        <Tool id="line" run={run} text="Line" />
-        <TransposeOpener />
-        <PlayInOpener />
-        <Tool id="voice1" run={run} text="Voice 1" />
-        <Tool id="voice2" run={run} text="Voice 2" />
-      </div>
-    </Popover>
-  )
-}
-
-function TransposeOpener() {
+export function TransposeOpener() {
   return (
     <Opener
       popover="transpose"
@@ -370,7 +301,7 @@ function TransposeOpener() {
   )
 }
 
-function PlayInOpener() {
+export function PlayInOpener() {
   return (
     <Opener
       popover="play-in"

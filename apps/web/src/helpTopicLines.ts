@@ -57,6 +57,13 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Arrows as H J K L”: ↑ and ↓ go from staff to staff, and with Shift change the pitch.',
     'Off, ↑ and ↓ change the pitch, as in other notation programs.',
   ],
+  touch: [
+    'Tap a note, or tap it twice for its whole measure. “From here” plays from it, and “Change” opens what changes it.',
+    '“+” has what else goes on the note, and what is done around it. “Everything else” there searches every command.',
+    'Draw a finger sideways across notes to select them.',
+    '“Done” ends. Nothing on the page changes until “Change” is pressed again.',
+    'A tap on the page beside the music leaves the music alone. One in its middle brings the bar back.',
+  ],
   tab: [
     'A tab is a line of dashes for each string, with the frets on them.',
     'A chord sheet has its chord names on a line over the words, or in brackets among them.',
@@ -161,7 +168,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   reading: [
     '“Read” shows the music alone, as large as the screen is wide.',
-    'On a screen too narrow for its button, “Read” is in the command list.',
+    'For a finger, a tap on the page beside the music does the same.',
     'A tap on the right turns to the next screen, and one on the left turns back.',
     'The last line of the screen before is at the top of the next.',
     'A tap in the middle brings the bars back, with the top line’s first note selected: Play starts there.',

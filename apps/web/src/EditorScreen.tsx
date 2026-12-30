@@ -5,7 +5,7 @@ import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
-import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
+import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
@@ -22,11 +22,12 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { refuse, type Editor } from './editor.ts'
+import { NORMAL, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
+import { Kit } from './Kit.tsx'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
@@ -34,7 +35,7 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
-import { isReading } from './modes.ts'
+import { isReading, touch } from './modes.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import {
   fetchSound,
@@ -111,9 +112,9 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
 }
 
 // Goes to a thing to check that was pressed, in the score and on the
-// original pages where it has them.
+// original pages where it has them. While viewing, Change is then a tap away.
 function goTo(check: Check): void {
-  keepingTyped((editor) => goToCheck(editor, check))
+  keepingTyped((editor) => touch(goToCheck(editor, check), NORMAL))
   showSource()
 }
 
@@ -224,6 +225,10 @@ export function EditorScreen(props: {
     togglePlayback: () => {
       togglePlayback()
       if (isPlaying()) sayJumpNotice()
+    },
+    playFromHere: () => {
+      stopPlayback()
+      shell.togglePlayback()
     },
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
@@ -367,7 +372,8 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const hasTouchBar = isByTouch && mode === 'view'
+  const hasKit = isByTouch && mode !== 'view'
+  const pianoKeys = showsPiano && <EntryPiano />
   const onBar = {
     run,
     back: props.list && {
@@ -383,13 +389,15 @@ export function EditorScreen(props: {
     <div
       className="editor"
       data-mode={mode}
-      data-help={mode}
+      data-help={isByTouch ? 'touch' : mode}
       data-reading={reading || undefined}
     >
-      {!hasTouchBar && (
+      {!isByTouch && (
         <TopBar {...onBar} piano={showsPiano} listing={palette !== undefined} />
       )}
-      {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
+      {!isByTouch && mode !== 'view' && (
+        <EditBar run={run} lining={typedLine} />
+      )}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
@@ -440,13 +448,14 @@ export function EditorScreen(props: {
       </div>
       <div className="foot">
         {isTextOpen && <VerseText />}
-        {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
+        {!reading && !isTextOpen && (
           <div className="under-score">
-            {showsPiano && <EntryPiano />}
-            {mode !== 'view' && <UnderBar run={run} />}
+            {!hasKit && pianoKeys}
+            {hasKit && <Kit run={run} mode={mode} piano={pianoKeys} />}
+            {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
+            {!isByTouch && mode !== 'view' && <UnderBar run={run} />}
           </div>
         )}
-        {hasTouchBar && !reading && <TouchBar {...onBar} />}
         {props.list && mode === 'view' && (
           <ListBar title={title} list={props.list} onOpen={openNeighbour} />
         )}
@@ -468,7 +477,6 @@ export function EditorScreen(props: {
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
-          <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
           <CommandMenu place="marks" title="Marks" run={run} about="marks" />
           <CommandMenu place="octaves" title="Octave lines" run={run} />

@@ -72,6 +72,7 @@ import {
   setEditing,
   setReading,
   toggleStacking,
+  touch,
   toggleNotes,
   toNormal,
 } from '../src/modes.ts'
@@ -4872,7 +4873,7 @@ test('V holds selecting on, where L takes a note more and a length is given to a
   })
   assert.equal(
     selectingInWords(four, 'touch')?.ends,
-    'Tap a note: all up to it. “Select” ends.',
+    'Tap a note: all up to it.',
   )
   const eighths = keyed(four, '4')
   assert.deepEqual(
@@ -5157,11 +5158,27 @@ test('where the main pointer is a finger, what is said names the button a finger
     copy(openScore(odeToJoy())).notice,
     'Copied 1 note. Next: “Paste” in Normal.',
   )
-  assert.equal(remove(openScore(odeToJoy())).notice, 'Viewing. “Edit” to edit.')
+  assert.equal(
+    remove(openScore(odeToJoy())).notice,
+    'Viewing. Tap a note, then “Change”.',
+  )
   assert.equal(
     keyed(keyed(run, 'm'), '2').notice,
     'A second ending follows a first. Tap “1.” on the first.',
   )
+})
+
+test('what a finger touches while viewing is the mode that Change opens, and nothing is touched once it is left', () => {
+  const viewing = select(openScore(odeToJoy()), eventOf(0, 1))
+  assert.deepEqual(setEditing(viewing, true).mode, { name: 'normal' })
+  const touched = touch(viewing, { name: 'measures', staves: 'one' })
+  const changing = setEditing(touched, true)
+  assert.deepEqual(changing.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(setEditing(changing, false).mode, { name: 'view' })
+  assert.deepEqual(setReading(touched, true).mode, {
+    name: 'view',
+    reading: true,
+  })
 })
 
 test('a finger that rests on a note selects on to it and says how much that took', () => {

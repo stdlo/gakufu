@@ -88,14 +88,14 @@
   /* A note's letter, a chord's name, and a finger's are music, and keep
      their capitals. */
   [data-look='treatise']
-    :is(.bar.under, .side, .entry-piano)
+    :is(.bar.under, .cells, .side, .entry-piano)
     :is(button, .tool) {
     letter-spacing: normal;
     text-transform: none;
   }
 
   /* The keys under the score that have a word on them. */
-  [data-look='treatise'] .bar.under .tool > span {
+  [data-look='treatise'] :is(.bar.under, .cells) .tool > span {
     text-transform: lowercase;
   }
 
@@ -202,20 +202,8 @@
     border-bottom: var(--treatise-line) solid var(--ink);
   }
 
-  :where(:root[data-pointer='touch']) {
-    &[data-look='treatise'] .bar.under .tool {
-      border: 1px solid var(--ink);
-    }
-
-    /* Beside the piano's keys the tools stand apart, each with its own
-       edge. */
-    &[data-look='treatise']
-      :not(:has(> .entry-piano))
-      > .bar.under
-      .tool
-      + .tool {
-      border-left: none;
-    }
+  [data-look='treatise'] .cells .tool {
+    border: 1px solid var(--ink);
   }
 
   /* A piano's key is drawn as one, and is no word on a line. */

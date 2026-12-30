@@ -1,6 +1,5 @@
 /* The app on a phone held upright: what gives way, moves, or stands
-   elsewhere on a screen this narrow, and the editing bar of a tablet held
-   upright, which is as a phone's. It comes after phone.css. */
+   elsewhere on a screen this narrow. It comes after phone.css. */
 
 /* The bar is one row, the same while viewing and editing, so its buttons
    stay put and share the room there is. The title is on the page just below. */
@@ -65,120 +64,6 @@
 
   #options .build {
     display: none;
-  }
-}
-
-/* A tablet upright has the editing bar a phone has: in one row its modes, and
-   what works in all of them, leave no room for the notes' lengths. A phone on
-   its side has no height for a second row. */
-@media screen and (max-width: 520px),
-  screen and (max-width: 1100px) and (min-height: 501px) {
-  :where(:root[data-pointer='touch']) {
-    /* The modes have a row of their own, which stays where it is while the
-     tools under it slide sideways: a mode is one tap away wherever the
-     bar has been slid to. The row is set across more columns than the
-     bar has tools, and the ones left over are empty and take no room. */
-    .bar.edit {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: max-content;
-      grid-template-rows: auto auto;
-      column-gap: 0;
-      justify-content: start;
-      padding: var(--space-4) var(--space-6);
-      /* Only the tools slide, so only their row is shaded. */
-      background-position-y: 100%;
-      background-size:
-        40px 50%,
-        40px 50%,
-        24px 50%,
-        24px 50%,
-        auto;
-    }
-
-    .bar.edit .group.modes {
-      grid-row: 1;
-      grid-column: 1 / span 40;
-      position: sticky;
-      left: 0;
-      /* A second row, where the letters are too large for one. */
-      flex-wrap: wrap;
-      width: calc(100vw - 12px);
-      padding: 0 0 var(--space-4);
-      border-left: none;
-      /* All of it is in sight, so a swipe on it doesn't slide the tools. */
-      touch-action: pinch-zoom;
-    }
-
-    .bar.edit .modes .tool {
-      flex: 1 0 auto;
-      min-width: 44px;
-      padding: 0;
-      font-size: var(--text-small);
-    }
-
-    /* The tools are one row, not groups, so that each has its own place in it:
-     undo, the lengths, the marks, the voices, and what works in every mode.
-     Those that the mode does not offer come after all of these, where what
-     works is in sight before the bar is slid. */
-    .bar.edit .group:not(.modes, .segmented) {
-      display: contents;
-    }
-
-    .bar.edit > :not(.modes) .tool,
-    .bar.edit .lengths,
-    .bar.edit > .segmented {
-      grid-row: 2;
-      order: 3;
-    }
-
-    .bar.edit .undoing .tool {
-      order: 0;
-    }
-
-    /* The common lengths are the first of theirs. */
-    .bar.edit .lengths {
-      flex-direction: row-reverse;
-      order: 1;
-    }
-
-    .bar.edit .lengths.shortest {
-      order: 2;
-    }
-
-    .bar.edit > .segmented {
-      border: 1px solid var(--edge);
-      border-radius: var(--round);
-      padding: 0;
-    }
-
-    .bar.edit .always .tool {
-      order: 4;
-    }
-
-    /* It stays at the right end of the row while the tools slide under it, and
-     one that the keyboard goes to is slid clear of it. */
-    .bar.edit {
-      scroll-padding-right: 56px;
-    }
-
-    .bar.edit .more-opener {
-      display: inline-flex;
-      grid-row: 2;
-      order: 6;
-      position: sticky;
-      /* Up to the screen's edge, over the bar's own padding. */
-      right: calc(-1 * var(--space-6));
-      z-index: 1;
-      background: var(--chrome);
-      border-left-color: var(--edge);
-      border-radius: 0;
-    }
-
-    .bar.edit > :not(.modes) .tool[aria-disabled='true'],
-    .bar.edit .lengths:has([aria-disabled='true']) {
-      order: 5;
-    }
   }
 }
 
@@ -275,106 +160,10 @@
   }
 }
 
-/* A short phone, as one 320 by 568: between the bars and the piano's keys
-   the score has room for little more than a line of music. The row of modes
-   gives its own, and the modes are first in the list that “More” opens, the
-   mode that is on being said on the status line as ever. `piano.css` has
-   the keys no higher there than a finger needs. */
-@media screen and (max-width: 520px) and (max-height: 600px) {
-  .bar.edit {
-    grid-template-rows: auto;
-    background-position-y: 0;
-    background-size:
-      40px 100%,
-      40px 100%,
-      24px 100%,
-      24px 100%,
-      auto;
-  }
-
-  .bar.edit .group.modes {
-    display: none;
-  }
-
-  .bar.edit > :not(.modes) .tool,
-  .bar.edit .lengths,
-  .bar.edit > .segmented,
-  .bar.edit .more-opener {
-    grid-row: 1;
-  }
-
-  #more .modes {
-    display: flex;
-  }
-}
-
-/* Letters set larger in the browser make a phone's button higher, and wider
-   only as far as the bar has room: its buttons share the width, none
-   narrower than a finger, and the bar never slides. */
-@media screen and (max-width: 520px) {
-  :where(:root[data-pointer='touch']) {
-    .bar.top > * {
-      flex-shrink: 1;
-    }
-
-    /* A button that stands in a box of its own gives way with the box. */
-    .bar.top > :is(.fingering, .commands) {
-      display: flex;
-      min-width: 44px;
-    }
-
-    /* The switch gives way as its two halves do, each to a finger's width. */
-    .bar.top > .segmented {
-      min-width: 88px;
-    }
-
-    .bar.top :is(.tool, .segmented > button) {
-      min-width: 44px;
-    }
-  }
-}
-
-/* The whole switch leaves no space between the tools here, so it shows the
-   half that is not on, whose name for a screen reader says which is. */
-@media screen and (max-width: 381px) {
-  :where(:root[data-pointer='touch']) {
-    .bar.top > .segmented {
-      min-width: 44px;
-      border: none;
-    }
-
-    .bar.top > .segmented > button {
-      padding: 0;
-      border: none;
-      background: transparent;
-    }
-
-    .bar.top > .segmented > button[aria-pressed='true'] {
-      display: none;
-    }
-
-    .bar.top .now {
-      display: inline;
-    }
-  }
-}
-
-/* The narrowest phones. */
+/* The narrowest windows. */
 @media screen and (max-width: 335px) {
   .bar.top {
     gap: var(--space-2);
     padding-inline: 0;
-  }
-}
-
-@media screen and (max-width: 335px) {
-  :where(:root[data-pointer='touch']) {
-    /* A row of seven keys as wide as a finger leaves no room for two words on
-     one line. */
-    .bar.under .tool:has(> span) {
-      flex: 1 1 44px;
-      min-width: min-content;
-      white-space: normal;
-    }
   }
 }

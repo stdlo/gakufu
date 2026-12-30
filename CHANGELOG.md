@@ -16,7 +16,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - In Lyrics a space or `Tab` goes past a rest and a note tied from the one before, what is typed under a note takes the place of its word, and a new verse starts under the first word.
 - In Lyrics the bar under the score has keys for the hyphen, the verses, moving a verse’s words, and the verses as text, which a phone's keyboard has none for.
 - A key of the lyric box chosen from the command list is done, where it was refused.
-- “More”, at the right end of a phone’s editing bar, lists what stands furthest along it: Measure, Marks, Line, Transpose, Play in, and the voices.
 - Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
 - `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
 - One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar under the score; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
@@ -296,14 +295,14 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### On a phone
 
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
+- With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes, the editing bar, and the bar under the score are for a mouse and a keyboard.
 - The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.
 - While a score read from a PDF is checked, the score keeps its width: on a tablet the list stands under the original page, and on a phone “Original” beside the list’s heading turns between the page and the score, where the three stood side by side and the score was a strip.
-- On a tablet held upright the modes have a row of their own over the tools, as on a phone, so every note length is in sight in Notes, where the bar had to be slid to reach one.
 - On a tablet the status line has key hints only once a key has been pressed, where it had them with no keyboard there.
 - With letters set larger in the browser, up to twice the size, nothing on a phone slides sideways: the top bar's buttons share its width, the keys under the score keep to theirs, and the round label at the foot of Options grows with its print.
-- On a short phone, 600 pixels high or less, the score has half as much room again while notes are written: the modes are in “More”, first in its list, and the piano keys are a finger high.
+- On a short phone, 600 pixels high or less, the piano keys are a finger high, which leaves the score more room while notes are written.
 - Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.
-- While editing, a finger lifted from a note it rested on selects on to it and says how much it took; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
+- While editing, a finger lifted from a note it rested on selects on to it; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
 - On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.

@@ -7,6 +7,8 @@ import type { Editor, ModeName } from './editor.ts'
 // What a command can do besides change the editor.
 export type Shell = {
   togglePlayback: () => void
+  // Plays from what is selected, wherever the playing was.
+  playFromHere: () => void
   // Fetches what the sound that was just chosen is played from.
   fetchSound: (sound: Sound) => void
   // Asks for a soundfont's file, to import a sound from.
@@ -107,6 +109,8 @@ export type Command = {
   detail?: () => string
   // A word or two for it on a button, where its title is too long for one.
   name?: string
+  // What the button a finger has for it says, where that is another word.
+  byTouch?: string
   // What a newcomer may call it that its title does not, for the search in
   // Help and in the command list.
   words?: string

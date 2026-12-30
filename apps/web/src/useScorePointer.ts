@@ -9,7 +9,7 @@ import { pitchSteps } from './changes.ts'
 import { headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
 import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
-import { isStacking } from './modes.ts'
+import { isStacking, touch } from './modes.ts'
 import { linesOf } from './overlay.ts'
 import {
   restOn,
@@ -394,6 +394,19 @@ export function useScorePointer(props: {
     )
   }
 
+  // Whether a tap is the second of two on one thing. It is found here and not
+  // left to a double click, since a phone's browser may keep double taps for
+  // zooming.
+  function isSecondTap(event: React.MouseEvent): boolean {
+    const { timeStamp: time } = event
+    const on = tappedOn(event)
+    const last = lastTap.current
+    lastTap.current = { on, time }
+    return (
+      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
+    )
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
     if (!contact.current || contact.current.isSelecting) return
@@ -401,16 +414,19 @@ export function useScorePointer(props: {
       if (!isOnMusic(event)) return
       // What the page round the music does at a tap is not done as well.
       event.stopPropagation()
+      const isTwice = isSecondTap(event)
+      if (isTwice) pressTwice(event)
+      else press(event)
+      update((editor) =>
+        touch(
+          editor,
+          isTwice ? { name: 'measures', staves: 'one' } : { name: 'normal' },
+        ),
+      )
+      return
     }
-    // The second of two taps is found here and not left to a double click,
-    // since a phone's browser may keep double taps for zooming.
-    const { timeStamp: time } = event
-    const on = tappedOn(event)
-    const last = lastTap.current
-    const isSecond =
-      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
-    lastTap.current = { on, time }
-    if (isSecond && getEditor().mode.name !== 'notes') pressTwice(event)
+    const isTwice = isSecondTap(event)
+    if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
     else press(event)
   }
 

@@ -111,7 +111,6 @@ export function ThisScore(props: {
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
-  const isViewing = useEditor((editor) => editor.mode.name === 'view')
   const closing = closingFirst('this-score', run)
   const measures = score.measures.length
   const tools = (actions: ScoreAction[]) => (
@@ -197,9 +196,6 @@ export function ThisScore(props: {
       <Sounds run={run} />
       {isByTouch && (
         <div className="actions">
-          {isViewing && !props.isLinked && (
-            <Tool id="edit" run={closing} text="Edit" />
-          )}
           <Opener
             popover="options"
             className="tool"

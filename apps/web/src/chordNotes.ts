@@ -92,7 +92,10 @@ export function pressOn(
   if (lines.length === 0) {
     return refuse(
       select(editor, ref),
-      'A rest. “Notes” writes a note there.',
+      inWords({
+        keys: 'A rest. “Notes” writes a note there.',
+        touch: 'A rest. “Piano keys” writes a note there.',
+      }),
       'notes',
     )
   }
@@ -104,7 +107,7 @@ const PICK_NEEDS_CHORD = 'Select one chord first.'
 
 const PICK_ENDS_SELECTING: Told = {
   keys: 'Selecting takes whole chords. Esc, then pick a note.',
-  touch: 'Selecting takes whole chords. End it with “Select” first.',
+  touch: 'Selecting takes whole chords. “Stop” ends it.',
 }
 
 // The one chord that is selected, with how many notes it has, or nothing

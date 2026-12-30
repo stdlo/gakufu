@@ -125,22 +125,6 @@
       font-size: 16px;
     }
 
-    /* A row of keys is as wide as the screen and no wider, whatever the size
-     of the letters. */
-    .bar.under {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-2);
-      padding: var(--space-2);
-      border-top: 1px solid var(--edge);
-      border-bottom: none;
-    }
-
-    .bar.under .keys {
-      gap: 0;
-      justify-content: center;
-    }
-
     .verse-text .marks {
       display: flex;
     }
@@ -151,60 +135,6 @@
 
     .verse-text output {
       flex-basis: 100%;
-    }
-
-    /* The keys of a row share its width and touch, one edge between two, so
-     seven of them are as wide as a finger on a small phone. */
-    .bar.under .tool {
-      flex: 1 1 44px;
-      min-width: 0;
-      max-width: 72px;
-      gap: 0;
-      padding: 0;
-      border-color: var(--edge);
-    }
-
-    .bar.under .tool:not([aria-pressed='true']) {
-      background: var(--paper);
-    }
-
-    /* A word on one, such as Shorter, is wider than a sign. Where the browser
-     sets letters larger it grows with them as far as a row of such keys
-     still fits a narrow screen, and no further. */
-    .bar.under .tool > span {
-      font-size: min(var(--text-small), 3.75vw);
-    }
-
-    /* So does the word on a key that opens a menu, which is set larger. */
-    .bar.under .tool[popovertarget] {
-      font-size: min(1rem, 4.4vw);
-    }
-
-    /* A key with words has them on one line, and is no narrower than they
-     are while its row has the room, nor ever than a finger. */
-    .bar.under .tool:has(> span) {
-      flex: 1 1 max-content;
-      min-width: 44px;
-      max-width: none;
-      white-space: nowrap;
-    }
-
-    /* The first of a row, which has the longest word, keeps it off its edges. */
-    .bar.under .tool:first-child:has(> span) {
-      padding: 0 var(--space-2);
-    }
-
-    .bar.under .tool + .tool {
-      border-left: none;
-    }
-
-    .bar.under .tool.glyph:not(.centred) {
-      padding-top: var(--space-16);
-    }
-
-    /* A finger has the piano keys in place of the letters. */
-    .bar.under .for-mouse {
-      display: none;
     }
 
     .segmented > button,
@@ -271,12 +201,6 @@
       flex-direction: row;
       align-items: center;
     }
-
-    /* The top bar is full of controls a finger wide, so the piano keys are
-     asked for from the command list. */
-    .bar.top > .piano-opener {
-      display: none;
-    }
   }
 }
 
@@ -289,65 +213,6 @@
     .check[data-setting='hints'],
     .for-keys {
       display: none;
-    }
-  }
-}
-
-/* A phone on its side has room for one row of keys. */
-@media screen and (max-height: 500px) {
-  :where(:root[data-pointer='touch']) {
-    .bar.under {
-      display: flex;
-      justify-content: safe center;
-    }
-
-    .bar.under .tool {
-      min-width: var(--control);
-    }
-
-    .bar.under .tool:has(> span) {
-      flex: none;
-      min-width: var(--control);
-      padding: 0 var(--space-4);
-    }
-
-    /* In Notes the piano's keys take the width that its tools leave. In
-     another mode, whose tools fill the row, they stand over them. */
-    [data-mode='notes'] .under-score:has(.entry-piano) {
-      display: flex;
-      align-items: stretch;
-      border-top: 1px solid var(--edge);
-    }
-
-    [data-mode='notes'] .under-score .entry-piano {
-      flex: 1;
-      min-width: 0;
-      border-top: none;
-    }
-
-    [data-mode='notes'] .under-score:has(.entry-piano) .bar.under {
-      border: none;
-    }
-
-    [data-mode='notes'] .under-score:has(.entry-piano) .keys:not(.for-mouse) {
-      display: grid;
-      grid-template-columns: repeat(4, var(--control));
-      gap: var(--space-2);
-    }
-
-    /* Copy, Cut, and Paste take no more of the width than two rows need. */
-    [data-mode='notes']
-      .under-score:has(.entry-piano)
-      .keys:not(.for-mouse, :last-child) {
-      grid-template-columns: repeat(2, var(--control));
-    }
-
-    [data-mode='notes'] .under-score:has(.entry-piano) .keys .tool {
-      border-left: 1px solid var(--edge);
-    }
-
-    .update {
-      bottom: calc(var(--control) + 48px);
     }
   }
 }

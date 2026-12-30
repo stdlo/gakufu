@@ -555,6 +555,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
     {
       look: 'label',
+      pointer: 'mouse',
       dark: '',
       accent: 'vermilion',
       paper: 'white',
@@ -679,11 +680,11 @@ function headerRows(page: Page) {
 test('the top of the library is one row on a wide window, two on a tablet, and three on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
   const wide = [
     [
-      ...['Gakufu', 'Search', 'New score', 'Open a file', '?'],
+      ...['Gakufu', 'Search', 'New score', 'Open a file'],
       ...['Import PDF', 'Paste a tab', 'Options', 'Help'],
     ],
   ]
-  const broughtIn = ['Open a file', '?', 'Import PDF', 'Paste a tab']
+  const broughtIn = ['Open a file', 'Import PDF', 'Paste a tab']
   const tablet = [
     ['Gakufu', 'Search', 'New score', 'Options', 'Help'],
     broughtIn,
@@ -926,6 +927,7 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       accent: 'teal',
       paper: 'white',
       density: 'roomy',
+      pointer: 'mouse',
     },
   )
   assert.deepEqual(errors, [])
