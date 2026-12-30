@@ -23,3 +23,12 @@ export function durationTyped(typed: string): number | undefined {
     ? seconds
     : undefined
 }
+
+// So many times as long or as short, by a second at least, for a song that is
+// to go a little slower or faster.
+export function durationTimes(duration: number, times: number): number {
+  const wanted = Math.round(duration * times)
+  const changed =
+    times > 1 ? Math.max(wanted, duration + 1) : Math.min(wanted, duration - 1)
+  return Math.min(Math.max(changed, LEAST.duration), MOST.duration)
+}

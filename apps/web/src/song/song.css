@@ -61,9 +61,27 @@
   pointer-events: none;
 }
 
-.song-foot > :is(.report, .notice, .song-tools) {
+.song-foot > :is(.report, .notice, .song-tools, .going) {
   border-top: var(--line) solid var(--edge);
   border-bottom: none;
+}
+
+/* While the song is read, what stops it stays at the foot of the screen, over
+   the room of the bars. */
+.song[data-reading] .going {
+  visibility: visible;
+  position: absolute;
+  inset: auto 0 0;
+}
+
+@media not (pointer: coarse) {
+  .song[data-reading] > .song-foot:has(> .going) {
+    display: block;
+  }
+
+  .song[data-reading] > .song-foot > :not(.going) {
+    display: none;
+  }
 }
 
 .song-foot > .notice {
@@ -79,10 +97,21 @@
   gap: var(--space-4) var(--space-24);
 }
 
-.song-tools :is(.sizes, .transpose) {
+.song-tools :is(.sizes, .transpose, .goes) {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+}
+
+.going {
+  justify-content: center;
+}
+
+/* As wide as any time it shows, so that the buttons stay under the finger. */
+.going > output {
+  min-width: 7ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .song-tools button {
@@ -349,6 +378,19 @@
   text-underline-offset: 0.15em;
 }
 
+/* The chord that sounds, in the colours of the page the other way round. */
+.editor .song > .page section .chord[data-sounds] {
+  border-radius: var(--space-2);
+  background: var(--accent);
+  box-shadow: 0 0 0 0.12em var(--accent);
+  color: var(--paper);
+}
+
+/* A riff that is slid to cuts off what goes past its first line. */
+.editor .song > .page section .riff .chord[data-sounds] {
+  box-shadow: none;
+}
+
 .song .over,
 .song .remark {
   color: var(--soft);
@@ -429,6 +471,14 @@
     inset: 0;
     z-index: 2;
     border: none;
+  }
+}
+
+/* On such a screen a scroll bar would come and go over the page as it goes with
+   the sound. */
+@media (pointer: coarse) {
+  .song[data-follows] {
+    scrollbar-width: none;
   }
 }
 

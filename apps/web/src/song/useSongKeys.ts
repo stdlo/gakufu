@@ -5,12 +5,11 @@
 import { useEffect } from 'react'
 import { isCovered } from '../leaving.ts'
 
-// The keys that turn the page. A pedal sends the arrows or the page keys.
+// The keys that turn the page, which are those a pedal sends.
 const TURNS: Record<string, 1 | -1> = {
   PageDown: 1,
   ArrowRight: 1,
   ArrowDown: 1,
-  ' ': 1,
   PageUp: -1,
   ArrowLeft: -1,
   ArrowUp: -1,
@@ -29,6 +28,8 @@ export function useSongKeys(on: {
   redo: () => void
   turn: (direction: 1 | -1) => void
   openNeighbour: (direction: 1 | -1) => void
+  togglePlaying: () => void
+  toggleScrolling: () => void
   toggleText: () => void
   toggleReading: () => void
   // Leaves the text, or else the reading view.
@@ -54,14 +55,18 @@ export function useSongKeys(on: {
   }
 
   function alone({ key, shiftKey, target }: KeyboardEvent) {
-    const isOnButton =
-      target instanceof Element && target.closest('button, a, summary') !== null
-    const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
+    const direction = TURNS[key]
     if (direction) {
       const isOfList = shiftKey && key.startsWith('Page')
       return () => (isOfList ? on.openNeighbour : on.turn)(direction)
     }
+    const isOnButton =
+      target instanceof Element && target.closest('button, a, summary') !== null
     switch (key.toLowerCase()) {
+      case ' ':
+        return isOnButton ? undefined : on.togglePlaying
+      case 's':
+        return on.toggleScrolling
       case 'u':
         return shiftKey ? on.redo : on.undo
       case 'e':

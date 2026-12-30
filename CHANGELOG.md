@@ -6,6 +6,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Songs
 
+- A song scrolls by itself: “Scroll”, or `S`, starts and stops it, a finger or the wheel moves it, and how long it takes is kept with the song.
+- Play, or `Space`, strums a song's chords in its pattern and the shapes that are shown, marks the chord that sounds, and keeps it in sight. The arrows and the page keys turn the sheet.
 - A song stands in a list among scores and pages, and in the reading view it has the whole screen in larger words, turns by a tap, a key, or a pedal, and goes on to the list’s next.
 - Songs are synced to every device as scores are, sealed. A device with an older Gakufu leaves them as they are and says to reload, while its scores go on syncing.
 - “Share a link” holds a song in the link, and “Save a copy” makes a file of one, which “Open a file” opens again.

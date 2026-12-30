@@ -105,7 +105,10 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - A song is a full member of the library: whatever is done with any score, in a list, on paper, in a link, a file, or syncing, is done with a song, under the same names.
 - A song is a sheet to play from, read and changed on one screen: it has no modes. A plain letter does not change it, but for `U`.
-- What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
+- What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, Play and Scroll, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
+- A song that plays or scrolls has its speed in a row at the foot of the screen, which stays while the bars are away and then has what stops it too. A person who moves the sheet has it, and it goes on by itself from there.
+- The speed a song scrolls at is the time all of it takes, as 3:20, and never a number of its own, so that it is the same on every screen.
+- The chord that sounds is in the colours of the page the other way round, and takes no more room than before.
 - The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
 - A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
 - While a song is read, and on a phone or a tablet always, it has the screen's whole width, and its words grow with that to 2.6rem. A tap there turns the page or brings the bars back, on a chord too.
@@ -192,6 +195,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Repeat is playing a passage round and round. What is written in the music for playing a part of it again is a repeat sign.
 - Commands on the button, and the command list in a sentence.
 - Make a score, for every form that ends in one, Make a song for one that ends in a song, and Make it where the text says which.
+- Play and Pause for what sounds, and Scroll and Stop for a sheet that moves by itself. Never autoscroll or teleprompter.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
 - Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.

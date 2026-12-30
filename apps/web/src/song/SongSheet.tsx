@@ -17,6 +17,7 @@ import { namesFor, shapeOf, type Shapes } from './chordShapes.ts'
 import type { ChordHeld } from './ChordPopover.tsx'
 import { lettersAcross, SongLine } from './SongLine.tsx'
 import { StrumArrows } from './StrumArrows.tsx'
+import { chordId } from './useSheet.ts'
 
 // What a player sees to before the first chord.
 function factsOf(song: Song, shapes: Shapes): string[] {
@@ -147,7 +148,7 @@ export function SongSheet(props: {
         line={line}
         chord={(chord: PlacedChord, index: number) => {
           const place = { section, line: lineAt, chord: index }
-          const id = `chord-${drawnIn}-${lineAt}-${index}`
+          const id = chordId(drawnIn, place)
           return (
             <button
               id={id}

@@ -1,4 +1,4 @@
-import { textThatFits } from '@gakufu/core'
+import { textThatFits, type Sound } from '@gakufu/core'
 import {
   HIGHEST_CAPO,
   timeOf,
@@ -13,8 +13,10 @@ import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { commonStrums } from './commonStrums.ts'
+import type { Goer, Going } from './going.ts'
+import { HowPlayed, Sounds } from './HowPlayed.tsx'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
-import { TEMPO, type Changed } from './songLine.ts'
+import type { Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
 export const THIS_SONG = 'this-song'
@@ -90,40 +92,6 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
         onClick={() => onChange((song) => withCapo(song, fret, 'shapes'))}
       >
         Same chords
-      </button>
-    </form>
-  )
-}
-
-function Tempo(props: {
-  song: Song
-  onChange: Change
-  onRefused: (why: string) => void
-}) {
-  const { song } = props
-  const [typed, setTyped] = useState(String(song.tempo ?? ''))
-  return (
-    <form
-      className="asked"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const { change, says } = TEMPO.read(typed || 'none', song)
-        if (change) props.onChange(change)
-        else props.onRefused(says)
-      }}
-    >
-      <label className="field">
-        <span>Tempo</span>
-        <input
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="None"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </label>
-      <button type="submit" aria-label="Set tempo">
-        Set
       </button>
     </form>
   )
@@ -237,11 +205,15 @@ function Export(props: { onDo: (action: SongAction) => void }) {
 export function ThisSong(props: {
   song: Song
   isLinked: boolean
+  goer: Goer
+  going: Going
   // What was last said, which its foot would say behind this.
   notice: string | undefined
   onChange: Change
   onDo: (action: SongAction) => void
   onDuplicate: () => void
+  onDuration: (duration: number | undefined) => void
+  onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
   onCommands: () => void
@@ -298,14 +270,17 @@ export function ThisSong(props: {
         )}
       </div>
       <Export onDo={onDo} />
-      {!isLinked && <Names song={song} onChange={onChange} />}
-      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
-      <Tempo
-        key={`tempo ${song.tempo}`}
+      <HowPlayed
         song={song}
+        goer={props.goer}
+        going={props.going}
         onChange={onChange}
+        onDuration={props.onDuration}
         onRefused={onNotice}
       />
+      {!isLinked && <Names song={song} onChange={onChange} />}
+      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
+      <Sounds onHear={props.onHear} />
       {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
       <div className="actions">
         <Opener popover="options" className="tool">

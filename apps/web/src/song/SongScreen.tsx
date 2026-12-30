@@ -1,4 +1,4 @@
-import type { Song, Told } from '@gakufu/song'
+import { withFields, type Song, type Told } from '@gakufu/song'
 import {
   useEffect,
   useRef,
@@ -30,10 +30,11 @@ import {
   nameHeld,
   type ChordHeld,
 } from './ChordPopover.tsx'
-import { instrumentFor, shapeOf } from './chordShapes.ts'
+import { shapeOf } from './chordShapes.ts'
 import {
   canUndo,
   changed,
+  playedOtherwise,
   redone,
   typed,
   undone,
@@ -41,6 +42,7 @@ import {
   withTextOpen,
   type SongEditing,
 } from './editing.ts'
+import { GoingRow } from './GoingRow.tsx'
 import type { OpenSong } from './openSong.ts'
 import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
@@ -51,9 +53,10 @@ import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
 import { SongTools } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
-import { hush, playChord } from './sounding.ts'
+import { hearSound, hush, playChord } from './sounding.ts'
 import { THIS_SONG, ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
+import { useGoer, useTimbre } from './useGoer.ts'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
 
@@ -106,6 +109,12 @@ export function SongScreen(props: {
   const isUnsaved = useUnsaved()
   const print = usePrint(setNotice)
   useSteadyPlace(sheet, list && song.id)
+  const timbre = useTimbre()
+  const { goer, going } = useGoer(
+    sheet,
+    { song, timbre, isTextOpen: text !== undefined },
+    say,
+  )
 
   useEffect(() => {
     document.title = `${song.title} · Gakufu`
@@ -122,6 +131,12 @@ export function SongScreen(props: {
   useEffect(() => {
     if (takePrintRequest(song.id)) print()
   }, [song.id, print])
+
+  // What is said while the bars are away brings them back, for it is said there.
+  function say(what: string | undefined) {
+    setNotice(what)
+    if (what) setReading(false)
+  }
 
   function edit(how: (editing: SongEditing) => SongEditing): boolean {
     // The change would write the text anew, without what is not in the song.
@@ -171,9 +186,20 @@ export function SongScreen(props: {
     else edit(withTextClosed)
   }
 
+  // How long the song takes is no change that Undo steps through.
+  function setDuration(duration: number | undefined) {
+    setNotice(
+      open.change((now) =>
+        playedOtherwise(now, (song) => withFields(song, { duration })),
+      ),
+    )
+  }
+
+  // Plays one chord, in place of the whole song.
   function play(name: string) {
-    const shown = shapeOf(song, name, instrumentFor(songShapes))
-    if (shown) void playChord(shown).then(setNotice)
+    goer.stop()
+    const shown = shapeOf(song, name, timbre.on)
+    if (shown) void playChord(shown, timbre.sound).then(setNotice)
   }
 
   function hold(chord: ChordHeld, button: HTMLButtonElement) {
@@ -238,6 +264,8 @@ export function SongScreen(props: {
     redo,
     toggleText,
     openNeighbour,
+    togglePlaying: goer.togglePlaying,
+    toggleScrolling: goer.toggleScrolling,
     openLine() {
       // The line stands with the bars.
       setReading(false)
@@ -248,6 +276,7 @@ export function SongScreen(props: {
   const commands = songCommands({
     ...on,
     song,
+    does: going.does,
     isLinked,
     songSize,
     change,
@@ -298,6 +327,9 @@ export function SongScreen(props: {
   const tools = (
     <SongTools
       song={song}
+      does={going.does}
+      onPlay={goer.togglePlaying}
+      onScroll={goer.toggleScrolling}
       onTranspose={(semitones) => {
         const { change: move } = TRANSPOSE.read(String(semitones), song)
         if (move) change(move)
@@ -350,6 +382,16 @@ export function SongScreen(props: {
             />
           </div>
           <div className="song-foot">
+            {going.does !== 'nothing' && (
+              <GoingRow
+                going={going}
+                song={song}
+                isReading={isReading}
+                onStop={goer.stop}
+                onSpeed={goer.setSpeed}
+                onDuration={setDuration}
+              />
+            )}
             {isUnsaved && (
               <div className="report">
                 <p className="problem" role="alert">
@@ -443,10 +485,17 @@ export function SongScreen(props: {
       <ThisSong
         song={song}
         isLinked={isLinked}
+        goer={goer}
+        going={going}
         notice={notice}
         onChange={change}
         onDo={give}
         onDuplicate={() => void duplicate()}
+        onDuration={setDuration}
+        onHear={(sound) => {
+          goer.stop()
+          void hearSound(sound, timbre, setNotice)
+        }}
         onNotice={setNotice}
         onCommands={() => setTyping('commands')}
       />

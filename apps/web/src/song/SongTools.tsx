@@ -1,8 +1,10 @@
 import type { Song } from '@gakufu/song'
 import { Transpose } from '../chords/Transpose.tsx'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
+import { Icon } from '../icons.tsx'
 import { keepFocus } from '../Tool.tsx'
 import type { Shapes } from './chordShapes.ts'
+import type { Going } from './going.ts'
 
 export const SHAPE_NAMES: Record<Shapes, string> = {
   guitar: 'Guitar',
@@ -29,12 +31,16 @@ export function transposedBy({ unmoved }: Song): number {
 }
 
 // What is used most while a song is played, always in sight with it: the size of
-// its words, its key, and whose shapes stand over it.
+// its words, its key, what has it go by itself, and whose shapes stand over it.
 export function SongTools(props: {
   song: Song
+  does: Going['does']
   onTranspose: (semitones: number) => void
+  onPlay: () => void
+  onScroll: () => void
 }) {
-  const { song, onTranspose } = props
+  const { song, does, onTranspose } = props
+  const isPlaying = does === 'playing'
   const { songSize, songShapes } = useSettings()
   const semitones = transposedBy(song)
   return (
@@ -66,6 +72,22 @@ export function SongTools(props: {
         semitones={semitones}
         onChange={(to) => onTranspose(to - semitones)}
       />
+      <div className="goes" role="group" aria-label="Playing">
+        <button
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+          title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+          onClick={props.onPlay}
+        >
+          <Icon name={isPlaying ? 'pause' : 'play'} />
+        </button>
+        <button
+          title="Scroll by itself (S)"
+          aria-pressed={does === 'scrolling'}
+          onClick={props.onScroll}
+        >
+          Scroll
+        </button>
+      </div>
       <div className="segmented" role="group" aria-label="Chord shapes">
         {CHOICES.songShapes.map((shapes) => (
           <button

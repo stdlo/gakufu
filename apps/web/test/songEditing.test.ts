@@ -11,6 +11,7 @@ import {
   canUndo,
   changed,
   opened,
+  playedOtherwise,
   redone,
   typed,
   undone,
@@ -123,4 +124,31 @@ test('a typed line says what it does to a song, or why it does nothing', () => {
     'Type transpose, capo, or tempo, and a number. “lines” is none of these.',
   )
   assert.equal(readSongLine('capo 13', song).change, undefined)
+})
+
+test('how long a song takes is no step, and Undo does not take it back', () => {
+  const slower = playedOtherwise(kites(), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(canUndo(slower), false)
+  const back = undone(up(slower))
+  assert.equal(songText(back.song), TEXT)
+  assert.equal(back.song.duration, 200)
+  const timedLater = playedOtherwise(up(kites()), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(undone(timedLater).song.duration, 200)
+})
+
+test('how long a song takes changes while its text is open, and is no step', () => {
+  const open = playedOtherwise(withTextOpen(kites()), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(canUndo(open), false)
+  const wordsBack = undone(typed(open, 'A\nPaper boats'))
+  assert.equal(songText(wordsBack.song), TEXT)
+  assert.equal(wordsBack.song.duration, 200)
 })

@@ -3,6 +3,7 @@
 
 import type { Song } from '@gakufu/song'
 import { CHOICES, chooseSetting } from '../settings.ts'
+import type { Going } from './going.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
 import { changeSize, SHAPE_NAMES } from './SongTools.tsx'
@@ -24,6 +25,9 @@ export function songCommands(on: {
   undo: () => void
   redo: () => void
   toggleText: () => void
+  does: Going['does']
+  togglePlaying: () => void
+  toggleScrolling: () => void
   // Says why nothing was done.
   refuse: (why: string) => void
   read: () => void
@@ -55,6 +59,18 @@ export function songCommands(on: {
     { title: 'Duplicate', words: 'copy', keys: [], run: on.duplicate },
   ]
   return [
+    {
+      title: on.does === 'playing' ? 'Pause' : 'Play',
+      words: 'strum sound listen hear stop',
+      keys: [' '],
+      run: on.togglePlaying,
+    },
+    {
+      title: on.does === 'scrolling' ? 'Stop scrolling' : 'Scroll by itself',
+      words: 'autoscroll teleprompter move page',
+      keys: ['s'],
+      run: on.toggleScrolling,
+    },
     { title: 'Undo', keys: ['u', 'Ctrl+z'], run: on.undo },
     { title: 'Redo', keys: ['Shift+U', 'Ctrl+Shift+z'], run: on.redo },
     move(1),

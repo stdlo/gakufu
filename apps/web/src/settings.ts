@@ -61,6 +61,9 @@ export const CHOICES = {
   songShapes: ['guitar', 'piano', 'none'],
   // How many columns a song has on paper.
   songColumns: ['1', '2'],
+  // What the chords of a song sound in, as a guitar's and as a piano's.
+  songGuitar: ['guitar', 'nylon-guitar', 'steel-guitar'],
+  songPiano: ['piano', 'grand-piano'],
 } as const
 
 export type Settings = {
@@ -93,6 +96,8 @@ const DEFAULTS: Settings = {
   songSize: '1',
   songShapes: 'guitar',
   songColumns: '1',
+  songGuitar: 'guitar',
+  songPiano: 'piano',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -180,6 +185,12 @@ function validated(stored: Record<string, unknown>): Settings {
       stored.songColumns,
       DEFAULTS.songColumns,
     ),
+    songGuitar: pick(
+      CHOICES.songGuitar,
+      stored.songGuitar,
+      DEFAULTS.songGuitar,
+    ),
+    songPiano: pick(CHOICES.songPiano, stored.songPiano, DEFAULTS.songPiano),
   }
 }
 

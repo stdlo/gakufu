@@ -1,9 +1,18 @@
 // Playing one chord of a song, in place of the one before.
 
-import { Player } from '@gakufu/playback'
+import type { Sound } from '@gakufu/core'
+import {
+  areFetched,
+  expectSound,
+  fetchSounds,
+  keepSamples,
+  Player,
+} from '@gakufu/playback'
 import { inWords } from '../pointer.ts'
 import { whyNoSound } from '../soundNotices.ts'
-import type { ChordShown } from './chordShapes.ts'
+import { loadingNotice, notLoadedNotice } from '../sounds.ts'
+import { chordNotes, type Keys } from './performance.ts'
+import type { Timbre } from './playing.ts'
 
 const SECONDS = 1.5
 
@@ -14,20 +23,13 @@ export function hush(): void {
 }
 
 // Plays a chord, and resolves with why no sound came, or with nothing once it
-// has.
-export async function playChord({
-  midis,
-  on,
-}: ChordShown): Promise<string | undefined> {
+// has. Recordings are not fetched for it.
+export async function playChord(
+  shown: Keys,
+  sound: Sound,
+): Promise<string | undefined> {
   player.load({
-    notes: midis.map((midi) => ({
-      start: 0,
-      length: SECONDS,
-      midi,
-      instrument: on,
-      sound: on,
-      source: { part: 0, staff: 0, measure: 0, voice: 0, event: 0 },
-    })),
+    notes: chordNotes(shown, sound, { start: 0, end: SECONDS }),
     measures: [],
     pedals: [],
     length: SECONDS,
@@ -38,4 +40,25 @@ export async function playChord({
   } catch (error) {
     return inWords(whyNoSound(error))
   }
+}
+
+// A C as an open guitar has it, which both hands of a piano can play too.
+const SHOWN_OFF = [48, 52, 55, 60, 64]
+
+// Plays a chord in a sound, to hear it before it is chosen, once its recordings
+// are here. The one that is chosen is kept beside it.
+export async function hearSound(
+  sound: Sound,
+  chosen: Timbre,
+  say: (notice: string | undefined) => void,
+): Promise<void> {
+  expectSound()
+  keepSamples(new Set([sound, chosen.sound]))
+  say(areFetched([sound]) ? undefined : loadingNotice(sound))
+  const unfetched = await fetchSounds([sound])
+  say(
+    unfetched.length > 0
+      ? notLoadedNotice(unfetched)
+      : await playChord({ on: chosen.on, midis: SHOWN_OFF }, sound),
+  )
 }
