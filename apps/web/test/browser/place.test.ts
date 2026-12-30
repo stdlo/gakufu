@@ -443,6 +443,26 @@ test('the owner’s server is filled in, out of the way, and asked for a code on
   assert.equal(await page.getByLabel('Address').inputValue(), server)
 })
 
+test('another server that was named, and a code, stay as typed once the server is folded away', async () => {
+  const page = await device()
+  await openPanel(page)
+  await page.getByLabel('Invite code').fill('a code')
+  await nameServer(page)
+  const fold = page.locator('#place details')
+  const folded = fold.evaluate(
+    (details) =>
+      new Promise((resolve) => {
+        details.addEventListener('toggle', () => {
+          if (!details.hasAttribute('open')) resolve(undefined)
+        })
+      }),
+  )
+  await page.getByText('Another server').click()
+  await folded
+  assert.equal(await page.getByLabel('Address').inputValue(), place.address)
+  assert.equal(await page.getByLabel('Invite code').inputValue(), 'a code')
+})
+
 test('a score made on one device is on the other, one edited on both while apart becomes two, and the words bring everything back to a cleared browser', async () => {
   const desk = await device()
   const sent = requestsOf(desk.context())
