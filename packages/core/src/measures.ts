@@ -28,7 +28,7 @@ import { endClef, endClefChangesAt } from './clefs.ts'
 import { withMeasures, withoutMeasures } from './repeats.ts'
 import { cutAtMeasures } from './spans.ts'
 import { areTempoWords } from './tempoWords.ts'
-import { eventStarts, measureTicks } from './ticks.ts'
+import { eventStarts, measureTicks, voiceTicks } from './ticks.ts'
 import {
   asFirstVoice,
   emptyStaffMeasure,
@@ -194,6 +194,19 @@ export function isEmpty(measure: StaffMeasure): boolean {
       (event) => event.notes.length === 0 && !hasWrittenMark(event),
     ),
   )
+}
+
+const knownLengths = new WeakMap<StaffMeasure, number[]>()
+
+// How long each voice of a measure is, and none for a measure that is empty.
+// Only for a measure of a finished score, not of a draft that still changes:
+// an edit leaves nearly every measure as it was, so each is counted once.
+export function lengthsIn(measure: StaffMeasure): number[] {
+  const known = knownLengths.get(measure)
+  if (known) return known
+  const lengths = isEmpty(measure) ? [] : measure.voices.map(voiceTicks)
+  knownLengths.set(measure, lengths)
+  return lengths
 }
 
 // Fills the first voice of each of these measures out to its barline with

@@ -68,46 +68,71 @@ export const HOMR_WHEEL: Download = {
   bytes: 142_709,
 }
 
-// homr's models, each a zip of one `.onnx` file, served as homr publishes
-// them: unzipped they are 19 MB more to fetch.
-export const MODELS: Download[] = [
+// A model of homr's: a zip of one `.onnx` file, served as homr publishes
+// it, since unzipped they are 19 MB more to fetch.
+export type Model = Download & {
+  // The size of the file in the zip.
+  unzipped: number
+}
+
+function published(file: Omit<Model, 'from'>): Model {
+  return {
+    ...file,
+    from: HOMR_MODELS + file.name,
+    name: HOMR + file.name,
+  }
+}
+
+// What finds the staves of a page, and which of them are played together.
+export const FINDING_MODELS = [
   {
     name: 'segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f.zip',
     sha256: '1d4277354a8397a6830ef1279232e6d989c2d254b7451525e53ff3d3754b1f70',
     bytes: 53_214_519,
-  },
-  {
-    name: 'encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip',
-    sha256: '788a5a12836a4ec650ce1003f804ca9bcedfef748a2731bae403fd7be950cf89',
-    bytes: 48_274_504,
-  },
-  {
-    name: 'decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip',
-    sha256: '92de68e9e5c83164e23c65b8e07f6ace3cc8df86eac26635bceeed7e6a33c978',
-    bytes: 38_458_614,
-  },
-  {
-    name: 'numbers_v1.zip',
-    sha256: '9e110413494360be33db1653a403df90085f2cf3e73e6b34cfa7519fdd027473',
-    bytes: 13_227_995,
+    unzipped: 57_311_361,
   },
   {
     name: 'staff_relations_pdmx2-cc40992a36690003f7ed2bebe197016f19242fa6.zip',
     sha256: 'd661c4c5b01d59e5a7a62d5d2f6e85ca59f511f752803fccbb71ec1fdc637034',
     bytes: 1_454_422,
+    unzipped: 1_573_197,
   },
   {
     name: 'staff_pieces_h1-165e413e0edb2d8d2486e2bface8f345e6641ec9.zip',
     sha256: 'fab3364f98cb161ca7bbbd4ad71f0770b038b92a319a9fdd4604c3c745e34eb3',
     bytes: 1_272_760,
+    unzipped: 1_378_747,
   },
-].map((file) => ({
-  ...file,
-  from: HOMR_MODELS + file.name,
-  name: HOMR + file.name,
-}))
+].map(published)
 
-export const DOWNLOADS: Download[] = [...PACKAGES, HOMR_WHEEL, ...MODELS]
+// What reads the staves that are found.
+export const READING_MODELS = [
+  {
+    name: 'encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip',
+    sha256: '788a5a12836a4ec650ce1003f804ca9bcedfef748a2731bae403fd7be950cf89',
+    bytes: 48_274_504,
+    unzipped: 52_827_838,
+  },
+  {
+    name: 'decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip',
+    sha256: '92de68e9e5c83164e23c65b8e07f6ace3cc8df86eac26635bceeed7e6a33c978',
+    bytes: 38_458_614,
+    unzipped: 47_357_593,
+  },
+  {
+    name: 'numbers_v1.zip',
+    sha256: '9e110413494360be33db1653a403df90085f2cf3e73e6b34cfa7519fdd027473',
+    bytes: 13_227_995,
+    unzipped: 14_226_192,
+  },
+].map(published)
+
+export const DOWNLOADS: Download[] = [
+  ...PACKAGES,
+  HOMR_WHEEL,
+  ...FINDING_MODELS,
+  ...READING_MODELS,
+]
 
 // What is copied from an installed package: the package, the folder of it
 // the files are in, and the files.

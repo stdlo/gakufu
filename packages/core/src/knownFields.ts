@@ -5,6 +5,7 @@
 // refuses in words.
 
 import type {
+  Beam,
   Bend,
   ClefChange,
   Duration,
@@ -100,7 +101,8 @@ const STAFF_MEASURE: Fields<StaffMeasure> = {
   passed: true,
 }
 const CLEF_CHANGE: Fields<ClefChange> = { at: true, clef: true }
-const VOICE: Fields<Voice> = { events: true }
+const VOICE: Fields<Voice> = { events: true, beams: true }
+const BEAM: Fields<Beam> = { from: true, to: true }
 // What an event and a note have besides their marks, which the table of
 // marks names.
 const EVENT: Fields<Omit<Event, EventMarkField>> = {
@@ -181,6 +183,7 @@ export function dropUnknownFields(score: Score): void {
         }
         for (const voice of measure.voices) {
           dropOthers(voice, VOICE)
+          for (const beam of voice.beams ?? []) dropOthers(beam, BEAM)
           voice.events.forEach(dropFromEvent)
         }
       }

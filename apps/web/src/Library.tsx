@@ -1,5 +1,6 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import {
   clearDeleted,
   deleteForGood,
@@ -127,6 +128,12 @@ export function Library(props: {
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
+  }, [])
+
+  useEffect(() => {
+    void wasCutShort().then((isCut) => {
+      if (isCut) refuse(CUT_SHORT)
+    })
   }, [])
 
   useEffect(() => {

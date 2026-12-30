@@ -24,8 +24,9 @@ const LATER = 'later/'
 // Where it puts what only reading a PDF or a photo needs, fetched when one
 // is first read: far more than the rest of the app together.
 const READER = 'reader/'
-// The reader's worker, and the one pdf.js starts from inside it.
-const READER_WORKERS = ['readPages.worker', 'pdf.worker']
+// The reader's worker, the one that draws pages for it, and the one pdf.js
+// starts from inside that.
+const READER_WORKERS = ['readPages.worker', 'drawPages.worker', 'pdf.worker']
 
 function isOfReader(asset: string): boolean {
   return asset.startsWith('ort-') || asset.endsWith('.py')
@@ -165,6 +166,7 @@ export default defineConfig({
       'index.html',
       'src/transcribe.worker.ts',
       'src/readPages.worker.ts',
+      '../../packages/reader/src/drawPages.worker.ts',
     ],
   },
   define: { __BUILD__: JSON.stringify(BUILD) },
@@ -196,6 +198,9 @@ export default defineConfig({
     },
   },
   worker: {
+    // Every worker is started as a module, and ONNX Runtime's script waits at
+    // its top level, which only a module may.
+    format: 'es',
     rolldownOptions: {
       output: {
         entryFileNames: ({ name }) =>
