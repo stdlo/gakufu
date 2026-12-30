@@ -26,7 +26,10 @@ export type BookPage = PrintedPage & {
   // without this is drawn as it came: print from a program is, and a picture
   // in colour.
   cleaned?: Cleaning & { bytes: number }
-  // It is shown as it was, and not cleaned.
+  // It is a scan or a photo that was left as it came. It is cleaned once it is
+  // turned, and shown as it was.
+  isPicture?: boolean
+  // It is shown as it was before it was cleaned.
   asItWas?: boolean
 }
 

@@ -5,6 +5,7 @@ import { Icon } from '../icons.tsx'
 import { usePlace } from '../place.ts'
 import { Opener, Popover } from '../Popover.tsx'
 import { bookAddress } from './address.ts'
+import { loadBook } from './books.ts'
 import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { ON_THIS_DEVICE, pagesInWords, sizeInWords } from './inWords.ts'
@@ -46,6 +47,7 @@ export function PagesScore(props: {
     .filter(({ index }, at) => inSight[at - 1]?.index !== index)
     .map(({ index, page }) => ({ index, page, name: pages.indexOf(index) + 1 }))
   const cleaned = numbered.filter(({ page }) => page.cleaned)
+  const toTurn = numbered.filter(({ page }) => page.cleaned || page.isPicture)
   const ofBook = book.pages.flatMap(({ cleaned }, index) =>
     cleaned ? [index] : [],
   )
@@ -75,24 +77,34 @@ export function PagesScore(props: {
     }
   }
 
-  async function turn(index: number) {
-    const pieces = await piecesOf(book.id)
-    const height = book.pages[index]?.height ?? 0
-    const places = (book.cutting?.pieces ?? []).flatMap(
+  // Why a page can't be turned, if it can't: a piece would be of another part
+  // of it.
+  async function whyNotTurned(index: number): Promise<string | undefined> {
+    const stored = await loadBook(book.id)
+    const places = (stored?.cutting?.pieces ?? []).flatMap(
       ({ start, end = start }) => [start, end],
     )
-    const isCut =
-      places.some(({ page, y }) => page === index && y > 0) ||
-      pieces.some(({ parts = [] }) =>
-        parts.some(
-          ({ page, top, bottom }) =>
-            page === index && (top > 0 || bottom < height),
-        ),
-      )
-    if (isCut) return setProblem(IS_CUT)
+    if (places.some(({ page, y }) => page === index && y > 0)) return IS_CUT
+    const height = stored?.pages[index]?.height ?? 0
+    // A copy of a piece, or one whose cut was taken away since.
+    const partOfIt = (await piecesOf(book.id)).find(({ parts = [] }) =>
+      parts.some(
+        ({ page, top, bottom }) =>
+          page === index && (top > 0 || bottom < height),
+      ),
+    )
+    return (
+      partOfIt &&
+      `“${partOfIt.title}” is a part of it. Delete that, then turn it.`
+    )
+  }
+
+  async function turn(index: number) {
     setTurning(true)
     try {
-      await props.onTurn(index)
+      const why = await whyNotTurned(index)
+      if (why) setProblem(why)
+      else await props.onTurn(index)
     } finally {
       setTurning(false)
     }
@@ -230,11 +242,11 @@ export function PagesScore(props: {
           </label>
         </fieldset>
       )}
-      {cleaned.length > 0 && (
+      {toTurn.length > 0 && (
         <fieldset>
           <legend>Turn</legend>
           <div className="actions">
-            {cleaned.map(({ index, name }) => (
+            {toTurn.map(({ index, name }) => (
               <button
                 key={index}
                 className="tool"

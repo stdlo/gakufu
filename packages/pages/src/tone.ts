@@ -27,12 +27,20 @@ const DARKENING = 1.6
 // the mean of nine.
 export type Tones = { ofOne: Uint8Array; ofNine: Uint8Array }
 
-export function tonesOf({ data }: Gray): Tones {
+// How many of every third pixel of a page have each lightness.
+function countsOf({ data }: Gray): Uint32Array {
   const counts = new Uint32Array(256)
   for (let index = 0; index < data.length; index += 3) {
     const value = data[index] ?? 0
     counts[value] = (counts[value] ?? 0) + 1
   }
+  return counts
+}
+
+// `music` is the page with nothing on it but what is on the paper, which says
+// how dark the ink is: a black picture or a table is no ink.
+export function tonesOf(even: Gray, music: Gray): Tones {
+  const counts = countsOf(even)
   // The paper's own lightness is what most pixels have.
   let paper = PAPER
   for (let value = Math.round(PAPER * 0.8); value < 256; value += 1) {
@@ -48,7 +56,7 @@ export function tonesOf({ data }: Gray): Tones {
     count += many
   }
   const grain = Math.sqrt(spread / Math.max(1, count)) / PAPER
-  const black = inkIn(counts, paper)
+  const black = inkIn(even === music ? counts : countsOf(music), paper)
   const becoming = (grains: number, least: number) => {
     const mark = Math.min(MOST_GRAIN, Math.max(least, grain * grains))
     const white = paper * (1 - mark)

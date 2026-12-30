@@ -258,7 +258,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.
-- Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
+- Syncing starts with an invite code from whoever runs the server, whose address is filled in, and says “Synced”, “Syncing”, or what is wrong and what to do; under the library only what is wrong is said.
+- Passkeys no longer bring synced scores back: the 24 words alone do. A device that used one goes on syncing, and asks for the words until they are typed in once.
+- Scores synced on all your devices: “Turn on syncing”, in Options. There is no account. 24 words bring the scores back to another device or a cleared browser, and the server cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
 - A score’s original pages open with it only while it has issues, and stay hidden once you have hidden them.
 - Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.

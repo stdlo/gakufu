@@ -31,7 +31,7 @@ export type Topic = (typeof TOPIC_NAMES)[number]
 export const TOPICS: Record<Topic, { title: string }> = {
   library: { title: 'The library' },
   keeping: { title: 'Keeping scores' },
-  place: { title: 'A place for scores' },
+  place: { title: 'Syncing' },
   files: { title: 'Files that open' },
   sounds: { title: 'Sounds' },
   importedSounds: { title: 'Importing a sound' },

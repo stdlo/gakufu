@@ -9,19 +9,16 @@ import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isKeptAtPlace, markOf } from './stored.ts'
 
-// Where the library is kept: this browser alone, or a place as well. It
-// is a line of Options and not one of its settings, which are each a choice.
-export function KeptAt() {
+// The line of Options that turns syncing on, or says how it stands. It is
+// not one of the settings, which are each a choice.
+export function SyncLine() {
   const { address, says } = usePlace()
   return (
-    <div className="detail" data-setting="place">
-      <span>Kept at</span>
-      <span>
-        {address
-          ? [new URL(address).host, says].filter(Boolean).join(' · ')
-          : 'This browser'}
-      </span>
-      <Opener popover="place">Place</Opener>
+    <div className="sync-line" data-setting="place">
+      <Opener popover="place">
+        {address === undefined ? 'Turn on syncing' : 'Syncing'}
+      </Opener>
+      {says && <p>{says}</p>}
     </div>
   )
 }
@@ -53,7 +50,7 @@ export function Place(props: { standsUnder?: string }) {
   return (
     <Popover
       id="place"
-      title="Place"
+      title="Syncing"
       standsUnder={props.standsUnder}
       about="place"
       onClose={() => setTimesClosed((times) => times + 1)}
@@ -109,7 +106,7 @@ export function useAtPlace(): AtPlace {
 // The mark of a score that the place has as it is here.
 export function KeptMark() {
   return (
-    <span className="kept-mark" role="img" aria-label="Kept at the place">
+    <span className="kept-mark" role="img" aria-label="Synced">
       ✓
     </span>
   )

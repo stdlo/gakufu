@@ -2,6 +2,7 @@
 // and its own colour are divided out, so that all of it is as light, and
 // only what is on the paper is darker.
 
+import { inOne, isShade, lightenShades, LIGHT_COLOUR } from './marker.ts'
 import { newGray, type Colours, type Gray } from './picture.ts'
 
 // How light even paper is made. It is under the most a pixel holds, so that
@@ -18,8 +19,13 @@ const REACH = 3
 // paper: half of a square may be ink and paper is still found.
 const DARKER = 0.8
 // Of the lightness that the lighter parts of a page have, the least that is
-// still paper. What is darker is what the page lies on.
+// still paper. What is darker is what the page lies on, or is printed black.
 const LEAST_PAPER = 0.35
+// How wide and high a coloured area is at least to be a marker's, as a share of
+// a square: a pen's or a pencil's line is thinner.
+const MARKER = 0.6
+// The same for a gray one: a notehead is black, and smaller.
+const SHADE = 1.5
 // The light on the paper is taken as the same over so many rows.
 const SAME_ROWS = 4
 
@@ -140,9 +146,9 @@ function lighterIn(
 }
 
 // Whether a page is of grays alone, as most scans are: one of the colours then
-// says all. Every seventh pixel is looked at.
+// says all.
 function isWithoutColour({ data }: Colours): boolean {
-  for (let at = 0; at < data.length; at += 28) {
+  for (let at = 0; at < data.length; at += 4) {
     if (data[at] !== data[at + 1] || data[at] !== data[at + 2]) return false
   }
   return true
@@ -175,15 +181,50 @@ function blackEdge(
   return black
 }
 
-// The page with its paper even at `PAPER`. Each pixel is as light as the
-// darkest of its three colours beside the paper's own, so that red ink, a
-// blue pencil, and a yellow marker all stay darker than the paper. `isPaper`
-// says of each place of the page whether paper is there at all, and not what
-// the page was photographed on or the black round a scan. `music` is the page
-// to look for staves on, with nothing on it but what is on the paper.
+// How light the paper is in each square, in each of its colours, from how light
+// all is there. It is never as dark as black print, which so stays dark, nor in
+// a colour as dark as print has.
+function paperIn(levels: Float32Array[], lightest: number[]): Float32Array[] {
+  const shares = levels.map((level, at) =>
+    level.map((light) => light / Math.max(1, lightest[at] ?? 1)),
+  )
+  const ofSquare = (square: number) => shares.map((share) => share[square] ?? 0)
+  return shares.map((share, at) =>
+    share.map((own, square) => {
+      const all = ofSquare(square)
+      const most = Math.max(...all)
+      const isLight = meanOf(all) >= most * LIGHT_COLOUR
+      const light = Math.max(LEAST_PAPER, isLight ? own : most)
+      return light * (lightest[at] ?? 1)
+    }),
+  )
+}
+
+function meanOf(numbers: number[]): number {
+  return numbers.reduce((sum, one) => sum + one, 0) / numbers.length
+}
+
+// The share of a page that is neither paper nor ink in the darkest of its
+// colours.
+function shareBetween(evens: Gray[], pixels: number): number {
+  let count = 0
+  for (let at = 0; at < pixels; at += 1) {
+    let least = 255
+    for (const { data } of evens) least = Math.min(least, data[at] ?? 0)
+    if (least > PAPER * 0.3 && least < PAPER * 0.85) count += 1
+  }
+  return count / pixels
+}
+
+// The page with its paper even at `PAPER`. `isPaper` says of each place of the
+// page whether paper is there at all, and not what the page was photographed
+// on or the black round a scan. `music` is the page to look for staves on, with
+// nothing on it but what is on the paper. `between` is how much of the page is
+// neither paper nor ink.
 export function evened(page: Colours): {
   even: Gray
   music: Gray
+  between: number
   isPaper: (x: number, y: number) => boolean
 } {
   const { width, height, data } = page
@@ -191,39 +232,53 @@ export function evened(page: Colours): {
   const { across, size } = squares
   const colours = isWithoutColour(page) ? [0] : [0, 1, 2]
   const plain = colours.map((colour) => levels(page, squares, colour))
-  const paper = plain.map((level) => {
-    // What is darker than all within reach of it is a mark on the paper, and
-    // is given the paper's lightness.
-    const filled = spread(level, squares, Math.max)
-    return smoothed(spread(filled, squares, Math.min), squares)
-  })
-  const even = newGray(width, height)
-  even.data.fill(255)
+  // What is darker than all within reach of it is a mark on the paper, and is
+  // given the paper's lightness.
+  const filled = plain.map((level) =>
+    spread(spread(level, squares, Math.max), squares, Math.min),
+  )
+  const lightest = filled.map(
+    (level) => level.toSorted()[Math.floor(level.length * 0.9)] ?? 0,
+  )
+  const paper = paperIn(filled, lightest).map((level) =>
+    smoothed(level, squares),
+  )
   const lighter = new Float32Array(width)
-  for (const [at, level] of paper.entries()) {
+  const evens = paper.map((level, at) => {
     const colour = colours[at] ?? 0
+    const even = newGray(width, height)
     for (let y = 0; y < height; y += 1) {
       if (y % SAME_ROWS === 0) lighterIn(level, squares, y, lighter)
       for (let x = 0; x < width; x += 1) {
         const index = y * width + x
         const light = (data[index * 4 + colour] ?? 0) * (lighter[x] ?? 0)
-        if (light < (even.data[index] ?? 0)) even.data[index] = light
+        even.data[index] = Math.min(255, light)
       }
     }
-  }
+    return even
+  })
+  const between = shareBetween(evens, width * height)
+  const [red = newGray(width, height), green, blue] = evens
+  const span = Math.round(size * MARKER)
+  const even = green && blue ? inOne(red, green, blue, span) : red
   // Green is most of how light a colour looks.
-  const seen = paper[1] ?? paper[0] ?? new Float32Array()
-  const lightest = seen.toSorted()[Math.floor(seen.length * 0.9)] ?? 0
-  const least = lightest * LEAST_PAPER
-  const black = blackEdge(
-    plain[1] ?? plain[0] ?? new Float32Array(),
-    squares,
-    least,
+  const most = green ? 1 : 0
+  const isShaded = plain[most]?.some((light, at) =>
+    isShade(light / Math.max(1, paper[most]?.[at] ?? 1)),
   )
+  if (isShaded) lightenShades(even, PAPER, Math.round(size * SHADE))
+  const seen = smoothed(filled[most] ?? new Float32Array(), squares)
+  const least = (lightest[most] ?? 0) * LEAST_PAPER
+  const black = blackEdge(plain[most] ?? new Float32Array(), squares, least)
   const off = seen.map((level, at) => (level < least || black[at] ? 1 : 0))
   const isPaper = (x: number, y: number) =>
     off[Math.floor(y / size) * across + Math.floor(x / size)] === 0
-  return { even, music: onPaper(even, off, squares), isPaper }
+  return {
+    even,
+    music: onPaper(even, off, squares),
+    between,
+    isPaper,
+  }
 }
 
 // The page with what is off its paper made as light as paper, and the squares

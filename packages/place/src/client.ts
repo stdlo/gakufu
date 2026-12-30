@@ -1,8 +1,10 @@
 // The app's side of the protocol: what it asks a place, and what it makes
 // of the answers.
 
+import { utf8 } from './bytes.ts'
 import {
   PROTOCOL,
+  REASONS,
   type Change,
   type Changes,
   type Description,
@@ -82,7 +84,7 @@ export function placeAddress(typed: string): string {
   }
   const isHere = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if (url.protocol !== 'https:' && !isHere) {
-    throw new AddressError('A place needs HTTPS.')
+    throw new AddressError('The address must start with https://.')
   }
   return url.origin
 }
@@ -126,9 +128,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function reasonOf(value: unknown): Reason | undefined {
-  return value === 'clock' || value === 'noNewKeys' || value === 'blocked'
-    ? value
-    : undefined
+  return REASONS.find((reason) => reason === value)
 }
 
 // A refusal as an error to throw, from an answer that is not a yes.
@@ -167,18 +167,16 @@ function descriptionOf(value: unknown, status: number): Description {
     throw new PlaceError('Not a place', status)
   }
   if (value.protocol !== PROTOCOL) throw new OtherProtocol(value.protocol)
-  const { protocol, address, name } = value
-  if (typeof address !== 'string' || typeof name !== 'string') {
-    throw new PlaceError('Not a place', status)
-  }
-  return { protocol, address, name }
+  const { protocol, address } = value
+  if (typeof address !== 'string') throw new PlaceError('Not a place', status)
+  return { protocol, address }
 }
 
-// What a place says of itself. It throws for an address that answers as
+// Asks a place what it is. It throws for an address that answers as
 // anything but a place, for a place that speaks another version of the
 // protocol, and for one that takes itself to be at another address, where
 // nothing signed for the address asked would be taken.
-export async function describePlace(address: string): Promise<Description> {
+export async function checkPlace(address: string): Promise<void> {
   const description = await ask(
     `${address}/v1/place`,
     {},
@@ -190,21 +188,21 @@ export async function describePlace(address: string): Promise<Description> {
     ),
   )
   if (description.address !== address) {
-    throw new AddressError('This place is at another address.')
+    throw new AddressError('This server is at another address.')
   }
-  return description
 }
 
-const KEYS = '/v1/keys/'
-
-// The wrapped secret a place holds under a passkey's name, if it has one.
-// Anyone may ask: it opens only with the passkey.
-export async function readWrapped(
+// Asks a place whether an invite code, as `inviteOf` gives it, would let
+// someone in, and throws the refusal where it would not. Asking does not use
+// the code.
+export async function checkInvite(
   address: string,
-  name: string,
-): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  return ask(`${address}${KEYS}${name}`, {}, async (response) =>
-    response.status === 404 ? undefined : unlessRefused(bytesOf)(response),
+  code: string,
+): Promise<void> {
+  await ask(
+    `${address}/v1/invite`,
+    { method: 'POST', body: utf8(code) },
+    unlessRefused(async () => undefined),
   )
 }
 
@@ -252,9 +250,9 @@ export function placeOf(
   identity: Identity,
   stopped?: AbortSignal,
 ): Place & {
-  // Makes the person known to the place, which their first write does too.
-  makeKnown(): Promise<void>
-  keepWrapped(name: string, wrapped: Uint8Array<ArrayBuffer>): Promise<void>
+  // Makes the person known to the place by an invite code, which then lets
+  // nobody else in. For one it knows it does nothing.
+  makeKnown(code: string): Promise<void>
 } {
   async function signed<T>(
     request: {
@@ -321,9 +319,9 @@ export function placeOf(
         },
       ),
 
-    makeKnown: () =>
+    makeKnown: (code) =>
       signed(
-        { method: 'PUT', path: '/v1/library' },
+        { method: 'PUT', path: '/v1/library', body: utf8(code) },
         unlessRefused(async () => undefined),
       ),
 
@@ -342,12 +340,6 @@ export function placeOf(
           if (response.status === 412) throw new MovedOn()
           if (!response.ok) throw await refusal(response)
         },
-      ),
-
-    keepWrapped: (name, wrapped) =>
-      signed(
-        { method: 'PUT', path: `${KEYS}${name}`, body: wrapped },
-        unlessRefused(async () => undefined),
       ),
   }
 }

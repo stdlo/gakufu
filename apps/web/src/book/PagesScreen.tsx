@@ -18,8 +18,8 @@ import { Options } from '../Options.tsx'
 import { keepPlace, leftAt } from '../places.ts'
 import { useScoreDress } from '../settings.ts'
 import type { StoredPiece } from '../stored.ts'
-import { loadBook } from './books.ts'
-import { changeBook } from './changeBooks.ts'
+import { loadBook, loadPiece } from './books.ts'
+import { changeBook, keepTurned } from './changeBooks.ts'
 import { PagesFailed, PagesWorker } from './drawing.ts'
 import { PageCanvas } from './PageCanvas.tsx'
 import { PagesBar } from './PagesBar.tsx'
@@ -235,8 +235,11 @@ export function PagesScreen(props: {
   async function showAsItWas(pages: number[], asItWas: boolean) {
     const changed = await changeBook(piece.book, (stored) => ({
       ...stored,
-      pages: stored.pages.map((page, index) =>
-        pages.includes(index) ? { ...page, asItWas } : page,
+      pages: framed(
+        stored.pages.map((page, index) =>
+          pages.includes(index) ? { ...page, asItWas } : page,
+        ),
+        stored.from,
       ),
     }))
     if (changed) setBook(changed)
@@ -245,18 +248,15 @@ export function PagesScreen(props: {
   // Cleans a page anew, turned a quarter further to the right.
   async function turnPage(index: number) {
     const page = book?.pages[index]
-    if (!book || !page?.cleaned) return
-    const turn = addedTurns(page.cleaned.turn, 1)
+    if (!book || !page) return
+    const turn = addedTurns(page.cleaned?.turn ?? 0, 1)
     const taken = await worker.take(book, page.number, { turn })
-    const changed = await changeBook(book.id, (stored) => ({
-      ...stored,
-      pages: framed(
-        stored.pages.map((one, at) =>
-          at === index ? { ...taken, asItWas: one.asItWas === true } : one,
-        ),
-      ),
-    }))
+    // A picture that was left as it came is still shown so.
+    const asItWas = page.asItWas === true || !page.cleaned
+    const changed = await keepTurned(book.id, index, { ...taken, asItWas })
+    const stored = await loadPiece(id)
     if (changed) setBook(changed)
+    if (stored) setPiece(stored.piece)
   }
 
   function draw(

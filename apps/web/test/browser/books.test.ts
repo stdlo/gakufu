@@ -21,10 +21,17 @@ import {
   toLibrary,
   until,
 } from './keptBook.ts'
-import { madePage, photoOf, printedPdf, scannedPdf } from './madeBook.ts'
+import {
+  madePage,
+  photoOf,
+  pictureOf,
+  printedPdf,
+  scannedPdf,
+} from './madeBook.ts'
+import { countScreenLocks, holds } from './screenLocks.ts'
 
-// How dark the page in sight is on average, from 0 for white to 1, and how
-// light the paper at its edge is, from 0 to 255.
+// How light the paper of the page in sight is, from 0 to 255: most of a page is
+// paper.
 function paperOf(page: Page): Promise<number> {
   return page.evaluate(() => {
     const canvases = document.querySelectorAll<HTMLCanvasElement>(
@@ -32,12 +39,13 @@ function paperOf(page: Page): Promise<number> {
     )
     const canvas = [...canvases].at(-1)
     if (!canvas) throw new Error('No page')
-    const small = new OffscreenCanvas(canvas.width, canvas.height)
-    const context = small.getContext('2d')
+    const { width, height } = canvas
+    const context = new OffscreenCanvas(width, height).getContext('2d')
     if (!context) throw new Error('No context')
     context.drawImage(canvas, 0, 0)
-    const { data } = context.getImageData(4, 4, 8, 8)
-    return data.reduce((sum, light) => sum + light, 0) / data.length
+    const { data } = context.getImageData(0, 0, width, height)
+    const light = data.filter((_, at) => at % 4 === 1).toSorted()
+    return light[Math.floor(light.length / 2)] ?? 0
   })
 }
 
@@ -83,6 +91,16 @@ test('a book that is cancelled, while it is taken or once its size is told, leav
   await button(page, 'Cancel').tap()
   await until(async () => (await stored(page)).books === 0)
   assert.deepEqual(await stored(page), nothing)
+})
+
+test('the screen is kept on while the pages of a book are taken, and no longer', async () => {
+  const { page } = await openApp()
+  await page.evaluate(countScreenLocks)
+  await chooseFiles(page, THREE_PAGES)
+  await page.getByText(/^Taking page \d of 3…$/).waitFor()
+  await holds(page, 1)
+  await button(page, 'Keep').waitFor()
+  await holds(page, 0)
 })
 
 test('what can’t be kept as pages says why, and the file can be chosen again', async () => {
@@ -229,41 +247,84 @@ test('on a dark theme that leaves the score light, the pages are dark ink on lig
   assert.deepEqual([filter, mixBlendMode], ['none', 'multiply'])
 })
 
+// How each page of the book that is stored is turned, if it was cleaned, and
+// whether it is shown as it was.
+function turns(page: Page): Promise<unknown> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('books')
+            .objectStore('books')
+            .getAll()
+          all.onsuccess = () =>
+            resolve(
+              all.result.flatMap(({ pages }) =>
+                pages.map(
+                  (one: { cleaned?: { turn: number }; asItWas?: boolean }) =>
+                    one.asItWas
+                      ? `${one.cleaned?.turn} as it was`
+                      : one.cleaned?.turn,
+                ),
+              ),
+            )
+          request.result.close()
+        }
+      }),
+  )
+}
+
+async function turnPage(menu: Locator, name: string): Promise<void> {
+  await menu.getByRole('button', { name, exact: true }).tap()
+  await menu.getByText('Cleaning it again…').waitFor()
+  await menu.getByText('Cleaning it again…').waitFor({ state: 'detached' })
+}
+
 test('a page that came upside down is turned the right way up, and one press turns it a quarter', async () => {
   const { page } = await openApp()
   await keepPages(page, [
     photoOf(madePage({ space: 9 }), 'one.png'),
     photoOf(madePage({ space: 9, seed: 2 }), 'two.png', { slant: 178 }),
   ])
-  const turns = () =>
-    page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const request = indexedDB.open('gakufu')
-          request.onsuccess = () => {
-            const all = request.result
-              .transaction('books')
-              .objectStore('books')
-              .getAll()
-            all.onsuccess = () =>
-              resolve(
-                all.result.flatMap(({ pages }) =>
-                  pages.map(
-                    ({ cleaned }: { cleaned?: { turn: number } }) =>
-                      cleaned?.turn,
-                  ),
-                ),
-              )
-            request.result.close()
-          }
-        }),
-    )
-  assert.deepEqual(await turns(), [0, 2])
-  const menu = await openMenu(page)
-  await menu.getByRole('button', { name: 'Page 1', exact: true }).tap()
-  await menu.getByText('Cleaning it again…').waitFor()
-  await menu.getByText('Cleaning it again…').waitFor({ state: 'detached' })
-  assert.deepEqual(await turns(), [1, 2])
+  assert.deepEqual(await turns(page), [0, 2])
+  await turnPage(await openMenu(page), 'Page 1')
+  assert.deepEqual(await turns(page), [1, 2])
+})
+
+test('a picture in colour that came on its side is turned, and stays in colour', async () => {
+  const { page } = await openApp()
+  const [width, height] = [900, 600]
+  const cover = {
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  }
+  for (let at = 0; at < width * height; at += 1) {
+    const [x, y] = [at % width, Math.floor(at / width)]
+    const colour = [
+      158 + 90 * Math.sin(x / 40),
+      98 + 80 * Math.cos(y / 50),
+      60 + 60 * Math.sin((x + y) / 70),
+    ]
+    cover.data.set([...colour, 255], at * 4)
+  }
+  await keepPages(page, pictureOf(cover, 'cover.png'))
+  assert.deepEqual(await turns(page), [undefined])
+  await turnPage(await openMenu(page), 'Page 1')
+  assert.deepEqual(await turns(page), ['1 as it was'])
+  const canvas = inSight(page).locator('canvas')
+  const looks = () =>
+    canvas.evaluate((shown: HTMLCanvasElement) => {
+      const small = new OffscreenCanvas(1, 1)
+      const context = small.getContext('2d')
+      context?.drawImage(shown, 0, 0, 1, 1)
+      const [red = 0, , blue = 0] = context?.getImageData(0, 0, 1, 1).data ?? []
+      return { isUpright: shown.height > shown.width, warmth: red - blue }
+    })
+  await until(async () => (await looks()).isUpright)
+  assert.ok((await looks()).warmth > 40)
 })
 
 test('what only notes can do is not there on a score that is pages, and its name, its copy, and its deletion are as any score’s', async () => {

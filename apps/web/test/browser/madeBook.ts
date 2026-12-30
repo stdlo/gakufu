@@ -90,17 +90,11 @@ function chunk(name: string, body: Buffer): Buffer {
   return Buffer.concat([length, named, check])
 }
 
-// A page as a camera saw it, in colour.
-export function photoOf(page: Page, name: string, how: Seen = {}): ChosenFile {
-  const { width, height, data } = seen(page, {
-    slant: -2,
-    curl: 10,
-    shadow: 0.5,
-    paper: [225, 215, 195],
-    ink: 50,
-    grain: 0.02,
-    ...how,
-  })
+// A picture in colour as a PNG file.
+export function pictureOf(
+  { width, height, data }: ReturnType<typeof seen>,
+  name: string,
+): ChosenFile {
   const rows = Buffer.alloc((width * 3 + 1) * height)
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -119,6 +113,20 @@ export function photoOf(page: Page, name: string, how: Seen = {}): ChosenFile {
     chunk('IEND', Buffer.alloc(0)),
   ])
   return { name, mimeType: 'image/png', buffer }
+}
+
+// A page as a camera saw it, in colour.
+export function photoOf(page: Page, name: string, how: Seen = {}): ChosenFile {
+  const photo = seen(page, {
+    slant: -2,
+    curl: 10,
+    shadow: 0.5,
+    paper: [225, 215, 195],
+    ink: 50,
+    grain: 0.02,
+    ...how,
+  })
+  return pictureOf(photo, name)
 }
 
 export { madePage }

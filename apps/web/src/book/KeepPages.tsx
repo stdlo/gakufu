@@ -1,6 +1,7 @@
 import { linesThatBegin, sizeOf, type Book } from '@gakufu/pages'
 import { textThatFits } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
+import { keepAwake } from '../awake.ts'
 import { bookAddress } from './address.ts'
 import { dropBook, keepBook } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
@@ -53,6 +54,10 @@ export function KeepPages(props: {
       if (book && !isKept.current) void dropBook(book.id)
     }
   }, [files, pages])
+
+  // A long book takes longer than a tablet that nobody touches stays on.
+  const isTaking = taken === undefined
+  useEffect(() => (isTaking ? keepAwake() : undefined), [isTaking])
 
   async function keep(book: Book, form: FormData) {
     const typed = (field: string) => String(form.get(field) ?? '').trim()

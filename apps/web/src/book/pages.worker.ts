@@ -188,7 +188,7 @@ async function take(
   const cleaned = isPicture && cleanedPage(came, turn)
   if (!cleaned) {
     const music = printedPage(inkOf(lightOf(came)))
-    return { number, width, height, frame, ...music }
+    return { number, width, height, frame, isPicture, ...music }
   }
   const { picture, cleaning } = cleaned
   const { buffer: bytes } = pngOf(await sixteenGrays(picture))
@@ -320,9 +320,9 @@ async function isAsItCame(
   base: string,
 ): Promise<boolean> {
   if (parts || book.from !== 'pdf') return false
-  if (book.pages.some(({ cleaned, asItWas }) => cleaned && !asItWas)) {
-    return false
-  }
+  const isChanged = ({ cleaned, asItWas }: BookPage) =>
+    cleaned && (!asItWas || cleaned.turn !== 0)
+  if (book.pages.some(isChanged)) return false
   const { numPages } = await openStoredPdf(book, base)
   return (
     numPages === book.pages.length &&

@@ -217,6 +217,8 @@ export function Popover(props: {
       onKeyDown={staysOpen ? undefined : keepTabInside}
       onBeforeToggle={onBeforeToggle}
       onToggle={(event) => {
+        // React hands on what folds and unfolds inside it as well.
+        if (event.target !== event.currentTarget) return
         if (event.newState === 'open') props.onOpen?.()
         else props.onClose?.()
       }}
