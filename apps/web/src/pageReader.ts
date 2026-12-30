@@ -17,7 +17,7 @@ const LEAST_MEMORY_GB = 2
 // A phone or a tablet, where a finger presses, can't run the script.
 const TOO_OLD: Told = {
   keys: 'Needs Safari 17.4, Chrome 119, or newer. Or use the script.',
-  touch: 'Needs Safari 17.4, Chrome 119, or newer. Or use a computer.',
+  touch: 'Needs iOS 17.4, or Chrome 119 on Android. Or use a computer.',
 }
 
 const TOO_LITTLE_MEMORY =
@@ -88,11 +88,11 @@ export function readInPage(
   const refusal = refusedAtOnce(files)
   if (refusal) return Promise.reject(new ReadFailed(refusal))
   return new Promise((resolve, reject) => {
+    const takeOffMark = markReading()
     const worker = new Worker(
       new URL('./readPages.worker.ts', import.meta.url),
       { type: 'module' },
     )
-    const takeOffMark = markReading()
     const stop = () => {
       worker.terminate()
       takeOffMark()
@@ -116,7 +116,9 @@ export function readInPage(
           const message = isFetching ? NOT_FETCHED : inWords(STOPPED)
           end(() => reject(new ReadFailed(message)))
         } else {
-          isReading = data.kind !== 'fetching'
+          // What reads the staves is fetched after they are found, and a
+          // worker that breaks then has more likely run out of memory.
+          isReading ||= data.kind !== 'fetching'
           onProgress(data)
         }
       },

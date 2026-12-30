@@ -14,7 +14,7 @@ import main from '../homr/homr/main.py?url&no-inline'
 import segmentation from '../homr/homr/segmentation/inference_segnet.py?url&no-inline'
 import decoder from '../homr/homr/transformer/decoder_inference.py?url&no-inline'
 import vocabulary from '../homr/homr/transformer/vocabulary.py?url&no-inline'
-import { fetched } from './fetched.ts'
+import { fetched, orNotFetched } from './fetched.ts'
 import {
   FINDING_MODELS,
   HOMR,
@@ -77,11 +77,14 @@ export async function startHomr(
   progress: HomrProgress,
 ): Promise<Homr> {
   const fetching = {
-    runtime: startOnnxRuntime(onnxRuntimeWasm),
-    wheel: fetched(base + HOMR_WHEEL.name).then((file) => file.arrayBuffer()),
+    runtime: orNotFetched(startOnnxRuntime(onnxRuntimeWasm)),
+    wheel: orNotFetched(
+      fetched(base + HOMR_WHEEL.name).then((file) => file.arrayBuffer()),
+    ),
     changed: Promise.all(
       Object.entries(CHANGED).map(async ([file, address]) => {
-        const source = await (await fetched(address)).text()
+        const response = await fetched(address)
+        const source = await orNotFetched(response.text())
         return [file, source] as const
       }),
     ),
@@ -89,13 +92,15 @@ export async function startHomr(
   // One that fails is reported where it is awaited, not here.
   for (const fetch of Object.values(fetching)) fetch.catch(() => undefined)
 
-  const pyodide = await loadPyodide({
-    indexURL: base + PYODIDE,
-    packages: PYTHON_PACKAGES,
-    // homr tells its steps on these, which nobody reads here.
-    stdout: () => undefined,
-    stderr: () => undefined,
-  })
+  const pyodide = await orNotFetched(
+    loadPyodide({
+      indexURL: base + PYODIDE,
+      packages: PYTHON_PACKAGES,
+      // homr tells its steps on these, which nobody reads here.
+      stdout: () => undefined,
+      stderr: () => undefined,
+    }),
+  )
   pyodide.unpackArchive(await fetching.wheel, 'wheel')
   const homr: string = pyodide.runPython(
     'from importlib.util import find_spec\n' +

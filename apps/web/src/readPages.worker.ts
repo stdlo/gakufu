@@ -3,6 +3,7 @@
 // and with it all it holds, by ending the worker.
 
 import {
+  NotFetched,
   readFiles,
   ReadRefused,
   type ReadPages,
@@ -23,8 +24,8 @@ export type FromReader =
   | ReadProgress
   | { kind: 'read'; read: ReadPages }
   | { kind: 'refused'; refusal: Refusal }
-  // What reads music could not be fetched or started, or it broke while
-  // it read.
+  // What reads music could not be fetched, or it broke, as when it runs out
+  // of memory.
   | { kind: 'failed'; while: 'fetching' | 'reading' }
 
 function tell(message: FromReader): void {
@@ -32,17 +33,16 @@ function tell(message: FromReader): void {
 }
 
 addEventListener('message', ({ data }: MessageEvent<ToReader>) => {
-  let doing: 'fetching' | 'reading' = 'fetching'
-  readFiles(data.files, data.pages, data.base, (progress) => {
-    doing = progress.kind === 'fetching' ? 'fetching' : 'reading'
-    tell(progress)
-  }).then(
+  readFiles(data.files, data.pages, data.base, tell).then(
     (read) => tell({ kind: 'read', read }),
     (error: unknown) =>
       tell(
         error instanceof ReadRefused
           ? { kind: 'refused', refusal: error.refusal }
-          : { kind: 'failed', while: doing },
+          : {
+              kind: 'failed',
+              while: error instanceof NotFetched ? 'fetching' : 'reading',
+            },
       ),
   )
 })

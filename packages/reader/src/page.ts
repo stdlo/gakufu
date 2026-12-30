@@ -3,11 +3,13 @@
 
 import type { FromDrawing, ToDrawing } from './drawPages.worker.ts'
 import DrawingWorker from './drawPages.worker.ts?worker'
+import { NotFetched } from './fetched.ts'
 import { startHomr } from './homr.ts'
 import type { PageRead } from './layout.ts'
 import type { PagePicture } from './pdf.ts'
 import { ReadRefused } from './refused.ts'
 
+export { NotFetched } from './fetched.ts'
 export { ReadRefused, type Refusal } from './refused.ts'
 
 export type ReadProgress =
@@ -35,7 +37,7 @@ async function drawn(message: ToDrawing): Promise<PagePicture[]> {
   const answer = new Promise<FromDrawing>((resolve, reject) => {
     worker.addEventListener('message', ({ data }) => resolve(data))
     worker.addEventListener('error', () =>
-      reject(new Error('What draws the pages could not be started')),
+      reject(new NotFetched('What draws the pages could not be started')),
     )
   })
   worker.postMessage(message)

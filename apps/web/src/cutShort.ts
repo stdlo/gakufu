@@ -11,8 +11,11 @@ export const CUT_SHORT =
 const READING = 'gakufu-reading'
 
 // Sets the mark, and gives what takes it off once the reading is over. A page
-// that is left on purpose takes it off too.
+// that is left on purpose takes it off too. Over plain HTTP a browser has no
+// locks, and with none a reading that was ended can't be told from one under
+// way in another page, so there no mark is set.
 export function markReading(): () => void {
+  if (!('locks' in navigator)) return () => undefined
   let letGo: () => void = () => undefined
   const over = new Promise<void>((resolve) => (letGo = resolve))
   void navigator.locks.request(READING, { mode: 'shared' }, () => over)
