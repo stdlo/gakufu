@@ -36,6 +36,7 @@ import {
   isPlaying,
   stopPlayback,
   togglePlayback,
+  toggleRepeating,
   usePlaying,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
@@ -212,6 +213,7 @@ export function EditorScreen(props: {
       togglePlayback()
       if (isPlaying()) sayJumpNotice()
     },
+    toggleRepeating,
     fetchSound: (sound) => void fetchSound(sound),
     openPalette: () => {
       prepareToShare()

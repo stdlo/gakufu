@@ -118,6 +118,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- “Repeat” in “This score”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
 - A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that don't come in 40 seconds are told of, and the next Play asks for them afresh.
 - When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.

@@ -1,20 +1,24 @@
 // Playing the open score.
 
 import {
+  beatsBefore,
   clefsOfEvents,
   measureTicks,
   midiNumber,
+  performPassage,
   performScore,
   soundOf,
   ticksPlayed,
   timeOfEvent,
+  type ClickBeat,
   type Clef,
   type Cursor,
   type Instrument,
   type Note,
-  type Performance,
+  type Passage,
   type PerformedNote,
   type Pitch,
+  type Score,
   type Sound,
 } from '@gakufu/core'
 import {
@@ -28,6 +32,7 @@ import {
 } from '@gakufu/playback'
 import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Editor } from './editor.ts'
+import { endRepeating, startRepeating } from './passage.ts'
 import {
   NOT_STARTED,
   NOT_TOUCHED,
@@ -36,7 +41,7 @@ import {
   TAKEN,
 } from './soundNotices.ts'
 import { instrumentOf, loadingNotice, notLoadedNotice } from './sounds.ts'
-import { getEditor, isHeld, update } from './store.ts'
+import { getEditor, isHeld, onChange, update } from './store.ts'
 import type { Told } from './pointer.ts'
 
 const player = new Player(() => {
@@ -48,9 +53,13 @@ const auditions = new Player()
 // The piano's keys, each with a player of its own, so that keys pressed
 // together sound together and one struck again starts anew.
 const keyPlayers = new Map<number, Player>()
-let performance: Performance | undefined
-// The sounds of the parts as they were when that was made.
+// The sounds of the parts as they were when what plays was made.
 let performed: Sound[] = []
+// The passage that repeats, and the score, as the next round has them.
+let repeated: { score: Score; passage: Passage } | undefined
+// Whether a measure is counted in before a passage, which is chosen for the
+// open score as its speed is.
+let countsIn = false
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
 type Place = Pick<Editor, 'score' | 'selection'>
@@ -77,12 +86,16 @@ const SLOW_MILLISECONDS = 1000
 
 // Plays with a player, and says on the status line why when no sound comes,
 // or that one is slow to.
-async function playOn(on: Player, from?: number): Promise<void> {
+async function playOn(
+  on: Player,
+  from?: number,
+  countIn?: ClickBeat[],
+): Promise<void> {
   const slow = setTimeout(() => {
     if (on.isPlaying) update((editor) => refuse(editor, SLOW))
   }, SLOW_MILLISECONDS)
   try {
-    await on.play(from)
+    await on.play(from, countIn)
     if (on.isPlaying && getEditor().notice === SLOW) update((editor) => editor)
   } catch (error) {
     const why = whyNoSound(error)
@@ -127,39 +140,83 @@ export function usePlaying(): boolean {
 }
 
 // Plays from the first selected note, or pauses. After a pause with nothing
-// changed, it carries on from where it stopped. A part whose sound's
-// recordings are not here yet is heard in the app's own sound until they
-// are.
+// changed, it carries on from where it stopped. A passage that repeats is
+// ended by the same press, and goes on only where the sound was taken from
+// it. A part whose sound's recordings are not here yet is heard in the app's
+// own sound until they are.
 export function togglePlayback(): void {
   // Why there was no sound the last time is no longer so.
   update((editor) => editor)
   const { score, selection } = getEditor()
   if (player.isPlaying) {
     noteSound('Pause pressed')
+    if (repeated) {
+      stopPlayback()
+      return
+    }
     player.pause()
     paused = { score, selection }
     return
   }
   noteSound('Play pressed')
-  const hasMore = performance && player.position < performance.length
+  const { performance, position } = player.heard
+  const hasMore = position < performance.length
   if (paused?.score === score && paused.selection === selection && hasMore) {
     void playOn(player)
   } else {
-    paused = undefined
-    performance = performScore(score)
+    stopPlayback()
+    const whole = performScore(score)
     performed = score.parts.map(soundOf)
-    player.load(performance)
+    player.load(whole)
     const [first] = selected(getEditor())
-    const from = first && timeOfEvent(score, performance, first)
+    const from = first && timeOfEvent(score, whole, first)
     void playOn(player, from ?? 0)
   }
   void bring(performed)
 }
 
+// Plays the selected notes or measures round and round, or with one note
+// selected its measure, until it is pressed again or playing is ended in any
+// other way.
+export function toggleRepeating(): void {
+  if (repeated && player.isPlaying) {
+    noteSound('Repeat pressed again')
+    stopPlayback()
+    return
+  }
+  noteSound('Repeat pressed')
+  stopPlayback()
+  update(startRepeating)
+  const { score, passage } = getEditor()
+  // Nothing is changed while a take is played in, which `update` says.
+  if (!passage) return
+  repeated = { score, passage }
+  // Where no sound comes, Play tries the passage again.
+  paused = whereItIs()
+  performed = score.parts.map(soundOf)
+  player.loadPassage(performPassage(score, passage))
+  void playOn(player, 0, countsIn ? beatsBefore(score, passage) : [])
+  void bring(performed)
+}
+
+// What is changed in the passage that repeats, or where its ends are, is
+// heard from its next round.
+onChange(() => {
+  if (!repeated) return
+  const { score, passage } = getEditor()
+  if (!passage) return
+  if (score === repeated.score && passage === repeated.passage) return
+  repeated = { score, passage }
+  player.changePassage(performPassage(score, passage))
+})
+
 // Stops, and keeps the speed chosen for the score.
 export function stopPlayback(): void {
   player.stop()
   paused = undefined
+  if (!repeated) return
+  repeated = undefined
+  update(endRepeating)
 }
 
 // Stops for good, as its score is closed. The next one starts at its own
@@ -170,6 +227,7 @@ export function closePlayback(): void {
   auditions.stop()
   for (const key of keyPlayers.values()) key.stop()
   player.setTempoScale(1)
+  countsIn = false
   keepSamples(new Set())
 }
 
@@ -177,10 +235,14 @@ export function setSpeed(scale: number): void {
   player.setTempoScale(scale)
 }
 
+export function setCountIn(isOn: boolean): void {
+  countsIn = isOn
+}
+
 // Where the sound is now, as a place in the score's top staff.
 export function playhead(): Cursor | undefined {
-  if (!performance || !player.isPlaying) return undefined
-  const position = player.position
+  if (!player.isPlaying) return undefined
+  const { performance, position } = player.heard
   const measure = performance.measures.findLast((m) => m.start <= position)
   const meta = measure && getEditor().score.measures[measure.measure]
   if (!measure || !meta) return undefined
@@ -211,8 +273,8 @@ export type NoteGroup = {
 // The notes sounding now while the score plays, as the score writes
 // them, each event's notes together.
 export function soundingEvents(): NoteGroup[] | undefined {
-  if (!performance || !player.isPlaying) return undefined
-  const position = player.position
+  if (!player.isPlaying) return undefined
+  const { performance, position } = player.heard
   const { score } = getEditor()
   const events = new Map<string, NoteGroup>()
   for (const note of performance.notes) {

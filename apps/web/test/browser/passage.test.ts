@@ -1,0 +1,202 @@
+// Repeating a passage: how it is started and ended, its marks on the page,
+// and drawing its ends. That its rounds are in time is tested where they are
+// laid, in `packages/playback`.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Page } from 'playwright'
+import { breakableSound } from './breakableSound.ts'
+import { openApp, openSample, pianoNoted, pianoNotes } from './editorPage.ts'
+import * as phone from './phonePage.ts'
+import { savedScore } from './savedScore.ts'
+
+// “Ode to Joy” is in 4/4 at 108 beats a minute.
+const MEASURE_SECONDS = (4 * 60) / 108
+
+// The left and right of what is marked on each line of music, in whole
+// pixels.
+function marked(page: Page): Promise<[number, number][]> {
+  return page.locator('.passage').evaluateAll((tints) =>
+    tints.map((tint): [number, number] => {
+      const { left, right } = tint.getBoundingClientRect()
+      return [Math.round(left), Math.round(right)]
+    }),
+  )
+}
+
+// Where a measure starts and ends on the page, as Measures boxes it.
+async function measureSelected(page: Page): Promise<[number, number]> {
+  const box = await page.locator('.overlay .measure').boundingBox()
+  assert.ok(box)
+  // The box is two pixels wider than the measure on each side.
+  return [Math.round(box.x + 2), Math.round(box.x + box.width - 2)]
+}
+
+function repeats(page: Page) {
+  return page.locator('.status .said').getByText('Repeating.')
+}
+
+test('% repeats the selected measure in time and marks it over both staves, more is taken by the keys, and Escape ends it with nothing saved', async () => {
+  const { page, errors } = await openApp(pianoNoted)
+  await openSample(page, 'Ode to Joy')
+  const before = await savedScore(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('m')
+  const measure = await measureSelected(page)
+  await page.keyboard.press('%')
+  await repeats(page).waitFor()
+  assert.deepEqual(await marked(page), [measure])
+
+  // Seven notes a round: four in the right hand and a chord of three.
+  await page.waitForFunction(() => (window.pianoNotes?.length ?? 0) >= 21)
+  const starts = (await pianoNotes(page)).map(({ start }) => start)
+  const [first = 0, second = 0, third = 0] = [starts[0], starts[7], starts[14]]
+  assert.ok(Math.abs(second - first - MEASURE_SECONDS) < 1e-6)
+  assert.ok(Math.abs(third - second - MEASURE_SECONDS) < 1e-6)
+
+  await page.keyboard.press('Shift+ArrowRight')
+  const [grown] = await marked(page)
+  assert.equal(grown?.[0], measure[0])
+  assert.ok((grown?.[1] ?? 0) > measure[1])
+
+  await page.keyboard.press('Escape')
+  await repeats(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await marked(page), [])
+  assert.deepEqual(await savedScore(page, 'Ode to Joy'), before)
+  assert.deepEqual(errors, [])
+})
+
+test('a finger repeats a measure from “This score”, and Pause ends it, so that Play plays on past it', async () => {
+  const { page, errors } = await phone.openApp()
+  await phone.openSample(page, 'Ode to Joy')
+  await phone.press(page, 'This score', 'Repeat')
+  assert.equal((await marked(page)).length, 1)
+  assert.equal(await page.locator('#this-score').isVisible(), false)
+  assert.equal(await phone.selectedCount(page), 4)
+  await phone.press(page, 'Pause')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  assert.deepEqual(await marked(page), [])
+  await phone.press(page, 'Play')
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.deepEqual(await marked(page), [])
+  // Repeating takes the place of what plays.
+  await phone.press(page, 'This score', 'Repeat')
+  assert.equal((await marked(page)).length, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a finger draws the end of the passage along the music, while the page stays where it is', async () => {
+  const { page, errors } = await phone.openApp()
+  await phone.openSample(page, 'Ode to Joy')
+  await phone.press(page, 'This score', 'Repeat')
+  const [measure] = await marked(page)
+  assert.ok(measure)
+  const places = await phone.places(page)
+  const knob = await page.locator('.passage-end.end > span').boundingBox()
+  assert.ok(knob)
+  assert.ok(knob.width >= 44 && knob.height >= 44)
+  const from = { x: knob.x + knob.width / 2, y: knob.y + knob.height / 2 }
+  // To the end of the melody's sixth note, where the seventh starts: three
+  // heads of the left hand's chord are drawn before those of measure 2.
+  const seventh = await phone.notehead(page, 4 + 3 + 2)
+  await phone.swipe(page, { from, to: { x: seventh.x, y: from.y } })
+  assert.equal(await phone.selectedCount(page), 6)
+  const [longer] = await marked(page)
+  assert.equal(longer?.[0], measure[0])
+  assert.ok(Math.abs((longer?.[1] ?? 0) - seventh.x) < 20)
+  assert.deepEqual(phone.moved(places, await phone.places(page)), [])
+  assert.deepEqual(errors, [])
+})
+
+test('the start of the passage is drawn on to the line under it, and not past its end', async () => {
+  const { page, errors } = await phone.openApp()
+  await phone.openSample(page, 'Ode to Joy')
+  await phone.press(page, 'This score', 'Repeat')
+  const end = page.locator('.passage-end.end > span')
+  const start = page.locator('.passage-end.start > span')
+  const at = async (knob: typeof end) => {
+    const box = await knob.boundingBox()
+    assert.ok(box)
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const lineUnder = await page.locator('.systems svg').nth(1).boundingBox()
+  const line = await page.locator('.systems svg').nth(0).boundingBox()
+  assert.ok(line && lineUnder)
+  const down = lineUnder.y - line.y
+  const from = await at(end)
+  await phone.swipe(page, { from, to: { x: from.x, y: from.y + down } })
+  assert.equal((await marked(page)).length, 2)
+  const drawn = await marked(page)
+  const above = await at(start)
+  await phone.swipe(page, {
+    from: above,
+    to: { x: from.x + 100, y: above.y + down },
+  })
+  const [left, ...others] = await marked(page)
+  assert.deepEqual(others, [])
+  assert.equal(left?.[1], drawn[1]?.[1])
+  assert.deepEqual(errors, [])
+})
+
+test('a passage whose sound is taken is paused as playing is, and Play goes on repeating it', async () => {
+  const { page, errors } = await openApp(breakableSound)
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('%')
+  await repeats(page).waitFor()
+  const passage = await marked(page)
+  await page.waitForFunction(() => window.sound.opened === 1)
+  await page.evaluate(() => window.sound.breakAs('interrupted'))
+  await page.getByText('The sound stopped. Press Play to go on.').waitFor()
+  assert.deepEqual(await marked(page), [])
+  await page.keyboard.press('Space')
+  await repeats(page).waitFor()
+  assert.deepEqual(await marked(page), passage)
+  assert.deepEqual(errors, [])
+})
+
+test('a passage that got no sound is tried again by Play', async () => {
+  const { page, errors } = await openApp(() => {
+    const resume = AudioContext.prototype.resume
+    AudioContext.prototype.resume = function refusedOnce() {
+      AudioContext.prototype.resume = resume
+      return Promise.reject(new DOMException('No', 'NotAllowedError'))
+    }
+  })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('%')
+  await page.locator('.status .notice').getByText('then Play').waitFor()
+  assert.deepEqual(await marked(page), [])
+  await page.keyboard.press('Space')
+  await repeats(page).waitFor()
+  assert.equal((await marked(page)).length, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('“Count-in” counts one measure before the first round and none before the next', async () => {
+  const { page, errors } = await openApp(() => {
+    // The click is the one sound here that is not made of waves.
+    window.started = { recorded: 0, made: 0 }
+    const play = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function startCounted(...when) {
+      if (window.started) window.started.recorded += 1
+      play.apply(this, when)
+    }
+    const sound = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function startCounted(when) {
+      if (window.started) window.started.made += 1
+      sound.call(this, when)
+    }
+  })
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'This score' }).click()
+  const countIn = page.getByRole('checkbox', { name: 'Count-in' })
+  assert.equal(await countIn.isChecked(), false)
+  await countIn.check()
+  await page.getByRole('button', { name: 'Repeat', exact: true }).click()
+  await repeats(page).waitFor()
+  await page.waitForFunction(() => window.started?.recorded === 4)
+  // Each of the seven notes of a round is made of two waves.
+  await page.waitForFunction(() => (window.started?.made ?? 0) > 2 * 7 * 2)
+  assert.equal(await page.evaluate(() => window.started?.recorded), 4)
+  assert.deepEqual(errors, [])
+})

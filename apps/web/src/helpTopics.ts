@@ -1,11 +1,12 @@
-// What the panels leave to Help: each an entry that a panel's “?” opens
-// Help at, in a few plain lines.
+// How things work, in a few plain lines each: what the panels leave to Help,
+// where a panel's “?” opens it, and what is done on the page itself.
 
 export const TOPIC_NAMES = [
   'keeping',
   'files',
   'sounds',
   'silence',
+  'repeating',
   'keys',
   'tab',
   'pdf',
@@ -51,6 +52,18 @@ export const TOPICS: Record<Topic, { title: string; lines: string[] }> = {
       'Press Play again. Each press starts the sound afresh, so there is no need to reload.',
       'A call, an alarm, or another app can hold the sound. End it, then press Play.',
       'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
+    ],
+  },
+  repeating: {
+    title: 'Repeating a passage',
+    lines: [
+      'Select notes or measures, then “Repeat” in “This score”. With one note selected, its measure repeats.',
+      'Slow it down with Speed as it plays: it keeps its place.',
+      'Drag the knob at either end along the music to repeat more or less. It is heard from the next round.',
+      'The keys that select more or fewer notes move its end too.',
+      'Each round plays every measure once, as printed: repeats, endings, and jumps in it are not followed.',
+      '“Count-in” counts one measure before the first round.',
+      'Pause, Space, or Esc ends it. Nothing of it is kept in the score.',
     ],
   },
   keys: {

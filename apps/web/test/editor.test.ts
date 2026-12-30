@@ -876,6 +876,7 @@ test('the key hints are made from the same commands as the keys', () => {
     '^ $ first and last measure',
     'J K change staff',
     'Space plays',
+    '% repeats',
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.

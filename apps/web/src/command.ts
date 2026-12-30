@@ -7,6 +7,8 @@ import type { Editor, ModeName } from './editor.ts'
 // What a command can do besides change the editor.
 export type Shell = {
   togglePlayback: () => void
+  // Plays what is selected round and round, or ends that.
+  toggleRepeating: () => void
   // Fetches what the sound that was just chosen is played from.
   fetchSound: (sound: Sound) => void
   openPalette: () => void

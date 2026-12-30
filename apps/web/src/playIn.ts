@@ -152,8 +152,8 @@ export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   // A take is written over the score as it is now, so the words of an open
   // text are in it first.
   update(keepVerseText)
-  holdEditor(inWords(TAKING))
   stopPlayback()
+  holdEditor(inWords(TAKING))
   try {
     // The user may stop it while the browser is still asking, which
     // nothing can call off. Whatever is opened after that sees the signal

@@ -138,6 +138,29 @@ export async function clickAfter(page: Page, words: string): Promise<void> {
 // the page's audio clock.
 export type PianoNote = { hertz: number; start: number; end: number }
 
+// Notes each piano note the page makes, and its end again when it is cut off.
+export function pianoNoted(): void {
+  const made: PianoNote[] = []
+  window.pianoNotes = made
+  const byString = new WeakMap<AudioScheduledSourceNode, PianoNote>()
+  const start = OscillatorNode.prototype.start
+  OscillatorNode.prototype.start = function startNoted(when = 0) {
+    // A piano's string is its one triangle wave.
+    if (this.type === 'triangle') {
+      const note = { hertz: this.frequency.value, start: when, end: Infinity }
+      byString.set(this, note)
+      made.push(note)
+    }
+    start.call(this, when)
+  }
+  const stop = OscillatorNode.prototype.stop
+  OscillatorNode.prototype.stop = function stopNoted(when = 0) {
+    const note = byString.get(this)
+    if (note) note.end = when
+    stop.call(this, when)
+  }
+}
+
 export function pianoNotes(page: Page): Promise<PianoNote[]> {
   return page.evaluate(() => window.pianoNotes ?? [])
 }
