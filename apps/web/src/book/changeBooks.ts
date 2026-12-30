@@ -184,8 +184,27 @@ function asCut(book: StoredBook, cutting: Cutting): StoredBook {
   return { ...book, cutting, ...(!isKept && { begun: Date.now() }) }
 }
 
-export async function saveCutting(id: string, cutting: Cutting): Promise<void> {
-  await changeBook(id, (book) => asCut(book, cutting))
+// The cuts were changed in another tab, which would be lost.
+export class CutElsewhere extends Error {}
+
+// Whether a book is cut as it was when that was last known of.
+function isStillCut(book: Book, known: Cutting | undefined): boolean {
+  return JSON.stringify(book.cutting) === JSON.stringify(known)
+}
+
+// Stores how a book is cut now, which was changed from what is `known`. Fails
+// with a `CutElsewhere`, and changes nothing, where it is no longer cut so.
+export async function saveCutting(
+  id: string,
+  cutting: Cutting,
+  known: Cutting | undefined,
+): Promise<void> {
+  let isElsewhere = false
+  await changeBook(id, (book) => {
+    isElsewhere = !isStillCut(book, known)
+    return isElsewhere ? book : asCut(book, cutting)
+  })
+  if (isElsewhere) throw new CutElsewhere()
 }
 
 // Stores that a score of notes was read of a piece, in one step with its place
@@ -221,8 +240,14 @@ export async function keepRead(
 // Makes each ticked piece of a book a score that is pages, or the score it was
 // made before what it is now, and puts them in order in a list under the book's
 // id and name. The score of a piece that is no longer ticked, or no longer cut,
-// is deleted, and can be put back as any other.
-export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
+// is deleted, and can be put back as any other. It fails as `saveCutting` does:
+// the scores that were made in another tab are no piece's here.
+export async function keepPieces(
+  id: string,
+  cutting: Cutting,
+  known: Cutting | undefined,
+): Promise<void> {
+  let isElsewhere = false
   const { name } = cutting
   const pieces = cutting.pieces.map((piece) =>
     piece.isTicked ? { ...piece, score: piece.score ?? newId() } : piece,
@@ -242,6 +267,8 @@ export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
     kept.onsuccess = () => {
       const book = read.result
       if (!book) return
+      isElsewhere = !isStillCut(book, known)
+      if (isElsewhere) return
       const ofBook = all.result.filter(({ piece }) => piece.book === id)
       books.put({ ...book, name, cutting: { ...cutting, pieces } })
       for (const record of ofBook) {
@@ -281,6 +308,7 @@ export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
       })
     }
   })
+  if (isElsewhere) throw new CutElsewhere()
   tellOfChange()
 }
 

@@ -578,6 +578,37 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   assert.deepEqual(errors, [])
 })
 
+test('a book that was cut in another tab since is not cut over that, and no score made there is lost', async () => {
+  const { page, errors } = await keepBook()
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByLabel('Name of the book').waitFor()
+  await (await gapOver(other, 1)).click()
+  await button(other, 'Keep 4').click()
+  await button(other, 'Move Studies, No. 4').waitFor()
+
+  await page.getByLabel('Number or name').nth(1).fill('Minuet')
+  await page.keyboard.press('Enter')
+  const why = page.getByText(
+    'The pieces were changed in another tab. Reload to see them.',
+  )
+  await why.waitFor()
+  await button(page, 'Keep 3').click()
+  await why.waitFor()
+  await page.reload()
+  await page.getByLabel('Name of the book').waitFor()
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 3', 'No. 4'])
+  await page.goto(address)
+  await page.getByRole('link', { name: /^Studies, No. 4/ }).waitFor()
+  // What is changed from there on is kept.
+  await cutAgain(page)
+  await page.getByLabel('Number or name').nth(1).fill('Minuet')
+  await page.keyboard.press('Enter')
+  await button(page, 'Keep 4').click()
+  await button(page, 'Move Studies, Minuet').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 // The parts that a score of the book has of its pages, and how high each page
 // of the book is.
 function partsOf(page: Page, score: string): Promise<unknown> {

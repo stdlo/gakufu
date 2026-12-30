@@ -13,7 +13,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { newId } from '../db.ts'
 import { listAddress } from '../lists.ts'
-import { dropBook, keepPieces, keepRead } from './changeBooks.ts'
+import { CutElsewhere, dropBook } from './changeBooks.ts'
 import { CutHead } from './CutHead.tsx'
 import {
   CutPiece,
@@ -22,7 +22,13 @@ import {
   type ChangePieces,
   type Held,
 } from './CutPiece.tsx'
-import { inTurn, storeCutting, type OpenBook } from './cutting.ts'
+import {
+  inTurn,
+  storeCutting,
+  storePieces,
+  storeRead,
+  type OpenBook,
+} from './cutting.ts'
 import { hasOneStaff, likelyInstrument } from './instruments.ts'
 import { OneStaffField } from './OneStaffField.tsx'
 import { PagePictures } from './pagePictures.ts'
@@ -31,7 +37,13 @@ import { placeOn, Strips } from './Strips.tsx'
 import { useReading } from './useReading.ts'
 
 const NOT_STORED = 'The browser couldn’t store the pieces. Make room for them.'
+const CUT_ELSEWHERE =
+  'The pieces were changed in another tab. Reload to see them.'
 const NOT_DRAWN = 'A page didn’t draw. Close other tabs, then reload.'
+
+function whyNotStored(error: unknown): string {
+  return error instanceof CutElsewhere ? CUT_ELSEWHERE : NOT_STORED
+}
 
 // The place whose button a pointer has come to with the handle it holds: the
 // farthest it is past, over the handle's row or under it, or nothing while it
@@ -106,7 +118,9 @@ export function CutScreen(props: {
   const { opened } = props
   useEffect(() => {
     if (cutting === opened.cutting) return
-    storeCutting(opened.book.id, cutting).catch(() => setProblem(NOT_STORED))
+    storeCutting(opened.book.id, cutting).catch((error: unknown) =>
+      setProblem(whyNotStored(error)),
+    )
   }, [cutting, opened])
 
   const places = useMemo(() => placesIn(pages), [pages])
@@ -162,10 +176,10 @@ export function CutScreen(props: {
     setProblem(undefined)
     setKeeping(true)
     try {
-      await inTurn(() => keepPieces(book.id, cutting))
+      await storePieces(book.id, cutting)
       location.hash = listAddress(book.id)
-    } catch {
-      setProblem(NOT_STORED)
+    } catch (error) {
+      setProblem(whyNotStored(error))
       setKeeping(false)
     }
   }
@@ -204,7 +218,7 @@ export function CutScreen(props: {
           onMade: async (index, made) => {
             const id = asked[index]?.id
             if (id === undefined) return
-            await keepRead(book.id, { piece: id, score: made.id }, isInList)
+            await storeRead(book.id, { piece: id, score: made.id }, isInList)
             changePieces((pieces) => withScore(pieces, id, made.id))
             only = made
           },
@@ -225,7 +239,8 @@ export function CutScreen(props: {
       else if (left.length > 0) location.hash = listAddress(book.id)
       else location.replace(listAddress(book.id))
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      if (error instanceof CutElsewhere) setProblem(CUT_ELSEWHERE)
+      else setProblem(error instanceof Error ? error.message : String(error))
     }
   }
 

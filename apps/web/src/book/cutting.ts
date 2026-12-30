@@ -1,10 +1,10 @@
 // A book that is being cut into its pieces, stored with the book as it is
 // changed, so that it is there again however its page was left.
 
-import { piecesFound, type Book, type Cutting } from '@gakufu/pages'
+import { piecesFound, withScore, type Book, type Cutting } from '@gakufu/pages'
 import { listScores, newId } from '../db.ts'
 import { loadBook } from './books.ts'
-import { saveCutting } from './changeBooks.ts'
+import { keepPieces, keepRead, saveCutting } from './changeBooks.ts'
 
 export type OpenBook = {
   book: Book
@@ -26,14 +26,37 @@ export function inTurn<Result>(store: () => Promise<Result>): Promise<Result> {
 }
 
 let newest: Cutting | undefined
+// How the book that is open was cut when that was last read or stored here:
+// where it is cut otherwise by now, another tab did it.
+let known: Cutting | undefined
 
 // Stores how a book is cut now. What was changed again before its turn came is
 // passed over.
 export function storeCutting(book: string, cutting: Cutting): Promise<void> {
   newest = cutting
   return inTurn(async () => {
-    if (newest === cutting) await saveCutting(book, cutting)
+    if (newest !== cutting) return
+    await saveCutting(book, cutting, known)
+    known = cutting
   })
+}
+
+// Makes scores of the ticked pieces. The book is then to be opened anew.
+export function storePieces(book: string, cutting: Cutting): Promise<void> {
+  return inTurn(() => keepPieces(book, cutting, known))
+}
+
+// Stores that a score was read of a piece. It is asked for in the turn that the
+// score is stored in, and waits for no other.
+export async function storeRead(
+  book: string,
+  read: { piece: string; score: string },
+  isInList: boolean,
+): Promise<void> {
+  await keepRead(book, read, isInList)
+  if (!known) return
+  const pieces = withScore(known.pieces, read.piece, read.score)
+  known = { ...known, pieces }
 }
 
 // The cutting without the scores that were deleted since: a piece that is kept
@@ -62,6 +85,7 @@ export async function openCutting(id: string): Promise<OpenBook | undefined> {
   const stored = await loadBook(id)
   if (!stored) return undefined
   const { begun, ...book } = stored
+  known = book.cutting
   const isKept = begun === undefined
   const cutting = book.cutting
     ? await withoutDeleted(book.cutting, isKept)
