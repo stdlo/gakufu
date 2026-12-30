@@ -1,4 +1,4 @@
-import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
+import { isSharedLink, LinkError, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { bookAt } from './book/address.ts'
@@ -19,7 +19,7 @@ import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
-import { askFirst, holdOpen } from './place.ts'
+import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
@@ -36,7 +36,7 @@ function scoreAddress(): string | undefined {
   const { hash } = location
   const isOfLibrary =
     hash.startsWith(IN_LIBRARY) || listedAt(hash)?.score !== undefined
-  return isOfLibrary || isScoreLink(hash) ? hash : undefined
+  return isOfLibrary || isSharedLink(hash) ? hash : undefined
 }
 
 // The list whose own page the address's fragment names.
@@ -67,7 +67,10 @@ type OpenPages = {
 // A song sheet, open in the screen that shows it.
 type OpenSong = {
   address: string
-  stored: StoredSong
+  id: string
+  open: ReturnType<Songs['openStoredSong']>
+  linked?: { alreadyThere: Named | undefined }
+  list?: ReadIn
   Screen: Songs['SongScreen']
 }
 
@@ -193,9 +196,22 @@ export function App() {
         setOpenPages({ ...open, Screen: PagesScreen })
       })
 
-    const showSong = (from: string, stored: StoredSong) =>
-      showWith(from, stored.title, loadSongs, ({ SongScreen }) => {
-        setOpenSong({ address: from, stored, Screen: SongScreen })
+    const showSong = (
+      from: string,
+      stored: StoredSong,
+      held: Held,
+      list?: ReadIn,
+    ) =>
+      showWith(from, stored.title, loadSongs, (songs) => {
+        setOpenSong({
+          address: from,
+          id: stored.id,
+          open: songs.openStoredSong(stored, held, closing.signal, (saved) => {
+            lastSave = saved
+          }),
+          ...(list && { list }),
+          Screen: songs.SongScreen,
+        })
       })
 
     // A score read in a list opens for reading, and one alone for viewing.
@@ -222,7 +238,7 @@ export function App() {
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
-        else if (song) await showSong(from, song)
+        else if (song) await showSong(from, song, held, list)
         else location.hash = '#/'
         return
       }
@@ -252,7 +268,7 @@ export function App() {
       else location.replace(listAddress(list))
     }
 
-    // A score from a link has no pages, and nothing of it is saved.
+    // A score or a song from a link has no pages, and nothing of it is saved.
     async function openFromLink(link: string) {
       const linked = await openLink(link).catch((error: unknown) => {
         if (!(error instanceof LinkError)) throw error
@@ -264,7 +280,21 @@ export function App() {
         location.replace('#/')
         return
       }
-      const { score, alreadyThere } = linked
+      const { content, alreadyThere } = linked
+      if ('song' in content) {
+        const { song } = content
+        await showWith(link, song.title, loadSongs, (songs) => {
+          setOpenSong({
+            address: link,
+            id: song.id,
+            open: songs.openLinkedSong(song),
+            linked: { alreadyThere },
+            Screen: songs.SongScreen,
+          })
+        })
+        return
+      }
+      const { score } = content
       await show(
         score.title,
         (editing) => editing.view(score, closing.signal),
@@ -283,7 +313,7 @@ export function App() {
       }
     }
 
-    if (isScoreLink(address)) void openFromLink(address)
+    if (isSharedLink(address)) void openFromLink(address)
     else void openStored(address)
     return () => {
       closing.abort()
@@ -339,12 +369,14 @@ export function App() {
     )
   }
   if (openSong?.address === address) {
-    const { Screen, stored } = openSong
+    const { Screen, id, open, linked, list } = openSong
     return (
       <Screen
         key={address}
-        stored={stored}
-        told={readAs?.id === stored.id ? readAs.told : []}
+        open={open}
+        linked={linked}
+        list={list}
+        told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
       />
     )

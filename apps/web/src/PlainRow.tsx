@@ -2,13 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { deleteScore, type Listed } from './db.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 
-// Said of what syncing passes over, where the library's scores are synced.
-export const ON_THIS_DEVICE = 'On this device only'
-
 export type RowProps = {
   listed: Listed
-  // Whether a place keeps the library's other scores.
+  // How it stands with a place: whether one is used, and whether that has it as
+  // it is here.
   hasPlace: boolean
+  isKept: boolean
   onChanged: () => Promise<void>
   onDeleted: () => Promise<void>
 }
@@ -79,12 +78,15 @@ export function useRowActions(
 // The row of something in the library that is no score of notes, as any
 // score's is: a link that opens it, and a menu of what else is done with it
 // from here. What was done is said under it.
-export function RowOnDevice(props: {
+export function PlainRow(props: {
   listed: Listed
-  hasPlace: boolean
   // What it is, before when it was last changed.
   kind: string
+  // How it stands with a place, after that.
+  standing?: ReactNode
   items: MenuItem[]
+  // The menu was opened, which some of its items make ready for.
+  onOpen?: () => void
   children: ReactNode
 }) {
   const { id, title, updated } = props.listed
@@ -103,13 +105,13 @@ export function RowOnDevice(props: {
           {props.kind}
           {' · '}
           {new Date(updated).toLocaleDateString()}
-          {props.hasPlace && ` · ${ON_THIS_DEVICE}`}
+          {props.standing}
         </span>
       </a>
       <Menu
         label={`More for ${title}`}
         items={props.items}
-        onOpen={() => undefined}
+        onOpen={() => props.onOpen?.()}
       />
       {props.children}
     </li>

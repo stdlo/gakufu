@@ -147,6 +147,17 @@ async function kept(page: Page, title: string): Promise<void> {
   await row(page, title).getByRole('img', { name: 'Synced' }).waitFor()
 }
 
+// Waits until the place has the song as the device has it.
+async function songKept(page: Page, title: string): Promise<void> {
+  await page
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('link', { name: new RegExp(`^${title}`) }),
+    })
+    .getByRole('img', { name: 'Synced' })
+    .waitFor()
+}
+
 // The first note of an event of the first measure, the first unless another
 // is asked for.
 function firstNoteOf(score: Score, event = 0): string {
@@ -750,7 +761,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await assertListed(desk)
 })
 
-test('a book kept as its pages and a song stay on their device: nothing of them is sent, also once one is deleted for good, and their rows say so while the other scores have their mark', async () => {
+test('a book kept as its pages stays on its device: nothing of it is sent, also once it is deleted for good, and its row says so while the other scores have their mark', async () => {
   const desk = await device()
   const onThisDevice = desk.getByText('On this device only')
   await desk.getByRole('button', { name: 'Import', exact: true }).click()
@@ -762,28 +773,18 @@ test('a book kept as its pages and a song stay on their device: nothing of them 
   const id = decodeURIComponent(desk.url().split('/').at(-1) ?? '')
   await toLibrary(desk)
   await desk.getByRole('link', { name: /^Printed/ }).waitFor()
-  await desk.getByRole('button', { name: 'New score' }).click()
-  await desk.getByLabel('Title').fill('Paper Kites')
-  await desk.getByText('Song', { exact: true }).click()
-  await desk.getByRole('button', { name: 'Make a song' }).click()
-  await desk.locator('.song').waitFor()
-  await toLibrary(desk)
-  await desk.getByRole('link', { name: /^Paper Kites/ }).waitFor()
   assert.equal(await onThisDevice.count(), 0)
 
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
   await toLibrary(desk)
   await kept(desk, 'Aria')
-  assert.equal(await onThisDevice.count(), 2)
+  assert.equal(await onThisDevice.count(), 1)
 
   const phone = await device()
   await getBack(phone, words)
   await row(phone, 'Aria').waitFor()
-  assert.equal(
-    await phone.getByRole('link', { name: /^(Printed|Paper Kites)/ }).count(),
-    0,
-  )
+  assert.equal(await phone.getByRole('link', { name: /^Printed/ }).count(), 0)
 
   // Deleted for good, it leaves no word for the server either.
   await deleteScore(desk, 'Printed')
@@ -791,6 +792,33 @@ test('a book kept as its pages and a song stay on their device: nothing of them 
   await desk.getByRole('button', { name: 'Yes, delete' }).click()
   await desk.getByText('Deleted “Printed”.').waitFor({ state: 'detached' })
   assert.deepEqual(await keptOf(desk, id), [])
+})
+
+test('a song is on the other device with its mark, and open there it takes a change as it is made', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByLabel('Title').fill('Paper Kites')
+  await desk.getByText('Song', { exact: true }).click()
+  await desk.getByRole('button', { name: 'Make a song' }).click()
+  await desk
+    .getByLabel('Words, chords, and riffs')
+    .fill('[Verse]\nG\nPaper kites')
+  await toLibrary(desk)
+  await songKept(desk, 'Paper Kites')
+
+  const phone = await device()
+  await getBack(phone, words)
+  await songKept(phone, 'Paper Kites')
+  await phone.getByRole('link', { name: /^Paper Kites/ }).click()
+  await phone.locator('.song .words').getByText('Paper kites').waitFor()
+
+  await desk.getByRole('link', { name: /^Paper Kites/ }).click()
+  await desk.getByRole('button', { name: 'Up a semitone' }).click()
+  await toLibrary(desk)
+  await songKept(desk, 'Paper Kites')
+  await askNow(phone)
+  await phone.locator('.song .chord').getByText('Ab').first().waitFor()
 })
 
 test('a deleted score that is put back is not marked as kept before the place has it again', async () => {

@@ -20,24 +20,29 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 export function SongBar(props: {
   title: string
   artist: string | undefined
+  // Where the way back goes for a song read in a list: to the list, by its
+  // name.
+  back: { to: string; name: string } | undefined
   canUndo: boolean
   canRedo: boolean
+  // Whether its text can be opened, which that of a song from a link can't.
+  hasText: boolean
   isTextOpen: boolean
   onUndo: () => void
   onRedo: () => void
   onText: () => void
   onRead: () => void
 }) {
-  const { title, artist } = props
+  const { title, artist, back } = props
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, leastNeededWords)
   return (
     <header className="bar top" ref={bar}>
       <a
         className="tool"
-        href="#/"
-        aria-label="Back to the library"
-        title="Library"
+        href={back?.to ?? '#/'}
+        aria-label={back ? 'Back to the list' : 'Back to the library'}
+        title={back?.name ?? 'Library'}
       >
         <Icon name="back" />
       </a>
@@ -76,16 +81,18 @@ export function SongBar(props: {
           <span>Read</span>
         </button>
       </div>
-      <button
-        className="tool edit-text"
-        title="Edit the text (E)"
-        aria-pressed={props.isTextOpen}
-        onPointerDown={keepFocus}
-        onClick={props.onText}
-      >
-        <Icon name="pencil" />
-        <span>Edit</span>
-      </button>
+      {props.hasText && (
+        <button
+          className="tool edit-text"
+          title="Edit the text (E)"
+          aria-pressed={props.isTextOpen}
+          onPointerDown={keepFocus}
+          onClick={props.onText}
+        >
+          <Icon name="pencil" />
+          <span>Edit</span>
+        </button>
+      )}
       <Opener
         popover={THIS_SONG}
         className="tool this-song"

@@ -4,6 +4,7 @@
 
 import type { Instrument, Score } from '@gakufu/core'
 import type { PagesPiece } from '@gakufu/pages'
+import type { Content } from '@gakufu/place'
 import type { Song } from '@gakufu/song'
 
 export type Stored = {
@@ -29,8 +30,12 @@ export type StoredPiece = Omit<Stored, 'score'> & {
   pages: number
 }
 
-// A song sheet as the library stores it. It stays on this device.
+// A song sheet as the library stores it.
 export type StoredSong = Omit<Stored, 'score'> & { song: Song }
+
+// What the library stores of what syncs and goes in a link: a score of notes,
+// or a song sheet.
+export type StoredContent = Stored | StoredSong
 
 // What the library shows of a stored score. It is kept beside the score
 // and written with it, so the library lists every score without reading
@@ -87,8 +92,13 @@ export function isOfNotes({ pages, song }: Listed): boolean {
   return pages === undefined && song === undefined
 }
 
-// What syncing with a place has noted of a score, under the score's id. It
-// is a record of its own, so that storing a score is one write that reads
+// Whether something in the library syncs. A book's pages stay on this device.
+export function isSynced({ pages }: Listed): boolean {
+  return pages === undefined
+}
+
+// What syncing with a place has noted of a score, or of a song, under its id.
+// It is a record of its own, so that storing a score is one write that reads
 // nothing and leaves this as it is.
 export type Noted = {
   id: string
@@ -114,10 +124,13 @@ export type Noted = {
 export type Gone = Noted & Required<Pick<Noted, 'gone'>>
 
 // A score's record and what syncing has noted of it, read at one moment.
-export type Entry = { stored: Stored | undefined; noted: Noted | undefined }
+export type Entry = {
+  stored: StoredContent | undefined
+  noted: Noted | undefined
+}
 
 // The records a write of syncing's leaves, of the two a score has.
-export type Left = { stored?: Stored; noted?: Noted }
+export type Left = { stored?: StoredContent; noted?: Noted }
 
 // What has a record's mark: the record, and what the library shows of it.
 type Marked = Pick<Stored, 'written'>
@@ -240,8 +253,16 @@ export function storedSong(song: Song): StoredSong {
   }
 }
 
+// A score or a song as it is stored now, under an id that may be another than
+// its own.
+export function storedContent(content: Content, id: string): StoredContent {
+  return 'song' in content
+    ? storedSong({ ...content.song, id })
+    : storedNew({ ...content.score, id })
+}
+
 // What the library has under a score's id.
-export type Kept = Stored | StoredPiece | StoredSong
+export type Kept = StoredContent | StoredPiece
 
 export function deletedNow<Record extends Kept>(record: Record): Record {
   return { ...record, deleted: Date.now(), written: newMark() }

@@ -34,8 +34,31 @@
   bottom: 0;
 }
 
-.song[data-away] :is(.song-head, .song-foot) {
+.song[data-reading] :is(.song-head, .song-foot) {
   visibility: hidden;
+}
+
+/* The paper goes on up to the top of the screen, where the bar was. */
+:root .editor .song[data-reading] > .page {
+  box-shadow: 0 calc(-1 * var(--space-24) - 2 * var(--control)) var(--paper);
+}
+
+/* With a mouse the words are laid out anew for reading, so nothing is kept of
+   the room of the bars. */
+@media not (pointer: coarse) {
+  .song[data-reading] :is(.song-head, .song-foot) {
+    display: none;
+  }
+}
+
+/* While it is read, a press on the sheet is a tap on the page, on a chord too,
+   and a finger drawn sideways goes to another song of a list. */
+.song[data-reading] {
+  touch-action: pan-y pinch-zoom;
+}
+
+.song[data-reading] > .page :is(.chord, .chord-shapes button) {
+  pointer-events: none;
 }
 
 .song-foot > :is(.report, .notice, .song-tools) {
@@ -398,6 +421,14 @@
 }
 
 /* The popovers of a song. */
+.columns-on-paper {
+  margin-top: var(--space-12);
+}
+
+.columns-on-paper > .segmented {
+  justify-self: start;
+}
+
 .chord-held {
   display: grid;
   gap: var(--space-12);
@@ -454,5 +485,120 @@
 @media (max-width: 660px) {
   :root[data-pointer='touch'] .song > .page {
     padding-inline: var(--space-12);
+  }
+}
+
+/* While it is read, and on a phone or a tablet always, the sheet has the
+   screen's whole width, with words as much larger as the screen is wide. On a
+   phone they are so already. */
+@media (min-width: 661px) {
+  .editor .song[data-large] > .page {
+    --words: clamp(1.3rem, 1rem + 1.5vw, 2.6rem);
+    width: 100%;
+    margin: 0;
+    padding-inline: var(--space-24);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* On paper: the sheet alone, in letters of a size of its own, whatever the
+   screen has. */
+@media print {
+  .song-head,
+  .song-foot,
+  .song-text {
+    display: none;
+  }
+
+  .song-work,
+  .song {
+    display: block;
+    overflow: visible;
+  }
+
+  :root:root:root .song > .page {
+    --words: 12pt;
+    --size: 1;
+    --accent: var(--ink);
+    --soft: #444;
+    container-type: normal;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .song > .page::after {
+    display: none;
+  }
+
+  :root:root:root .song[data-columns='2'] > .page {
+    --words: 10pt;
+  }
+
+  .song[data-columns='2'] .sections {
+    columns: 2;
+    column-gap: var(--space-24);
+  }
+
+  /* A section goes whole to the next column or page where it fits on one, and
+     where it doesn't its name stays with its first line. */
+  .song section {
+    container-type: inline-size;
+    margin-bottom: var(--space-24);
+    break-inside: avoid;
+  }
+
+  .song section > *,
+  .song section > details > * {
+    break-inside: avoid;
+  }
+
+  /* A riff that a column would make too small to read has both. */
+  .song[data-columns='2'] section[data-wide] {
+    column-span: all;
+  }
+
+  .song section :is(h3, summary) {
+    min-height: 0;
+    margin-bottom: var(--space-4);
+    list-style: none;
+    break-after: avoid;
+  }
+
+  .song summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Paper is not slid to, so a riff is as small as its longest line needs. */
+  .song .riff {
+    overflow: visible;
+    font-size: min(100cqi / (var(--columns, 80) * 0.61), 0.75em);
+  }
+
+  .chord-shapes {
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-12);
+    margin-bottom: var(--space-24);
+    overflow: visible;
+  }
+
+  .editor .song > .page .chord-shapes button {
+    padding: 0;
+    font-size: 9pt;
+  }
+
+  .chord-shapes .guitar-diagram {
+    width: 40pt;
+  }
+
+  .chord-shapes .piano-keys {
+    width: 66pt;
+  }
+
+  :root:root .chord-shapes .piano-keys {
+    --key-white: var(--paper);
+    --key-black: var(--ink);
   }
 }

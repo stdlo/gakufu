@@ -188,9 +188,10 @@ export function Library(props: {
       return refuse('One score at a time: a file, or an .mxl with its .omr.')
     }
     try {
-      const { id, report } = await saveOpened(file, projects[0])
-      if (report) props.onImported(id, report)
-      else open(id)
+      const opened = await saveOpened(file, projects[0])
+      if ('told' in opened) props.onSongRead(opened.id, opened.told)
+      else if (opened.report) props.onImported(opened.id, opened.report)
+      else open(opened.id)
     } catch (error) {
       refuse(
         `${file.name} could not be opened. ` +
@@ -342,6 +343,7 @@ export function Library(props: {
           key={listed.id}
           listed={listed}
           hasPlace={atPlace.isUsed}
+          isKept={atPlace.kept.get(listed.id) === markOf(listed)}
           onChanged={listAll}
           onDeleted={() => listDeleted(listed.id)}
         />

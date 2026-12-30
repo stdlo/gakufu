@@ -2,7 +2,9 @@
 // is played from, and what changes one.
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 
@@ -100,6 +102,11 @@ async function toLibrary(page: Page): Promise<void> {
 const row = (page: Page, title: string) =>
   page.getByRole('link', { name: new RegExp(`^${title}`) })
 
+async function openRow(page: Page, title: string): Promise<void> {
+  await row(page, title).click()
+  await sheet(page).waitFor()
+}
+
 test('a pasted song is in the library as a song and by whom, is found by either, and is copied, deleted, and put back as a score is', async () => {
   const { page, errors } = await openApp()
   await paste(page)
@@ -130,7 +137,7 @@ test('a pasted song is in the library as a song and by whom, is found by either,
     .filter({ hasText: 'Deleted “Paper Kites”.' })
     .getByRole('button', { name: 'Undo' })
     .click()
-  await row(page, 'Paper Kites').click()
+  await openRow(page, 'Paper Kites')
   assert.equal((await chords(page)).length, 14)
   assert.deepEqual(errors, [])
 })
@@ -156,7 +163,7 @@ test('“New score” begins an empty song, with its text open to be typed, and 
   await toLibrary(page)
   await row(page, 'Small Hours').getByText('Song by The Attic').waitFor()
   await page.reload()
-  await row(page, 'Small Hours').click()
+  await openRow(page, 'Small Hours')
   assert.deepEqual(await chords(page), ['Am', 'C'])
   assert.deepEqual(errors, [])
 })
@@ -410,21 +417,265 @@ test('what a pasted sheet left out is said once, in a line that opens', async ()
   assert.deepEqual(errors, [])
 })
 
-test('a tap on a phone takes the bars off the song and another brings them back, with every word where it was', async () => {
+test('a tap on a phone takes the bars off the song and one in the middle brings them back, with every word where it was', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page)
   const words = sheet(page).locator('.words').first()
   const at = async () => (await words.boundingBox())?.y
-  const tools = page.getByRole('toolbar', { name: 'Song tools' })
   const before = await at()
-  assert.equal(await tools.isVisible(), true)
-  const { x = 0, y = 0 } =
-    (await sheet(page).locator('.heading').boundingBox()) ?? {}
-  await page.touchscreen.tap(x + 5, y + 5)
-  await tools.waitFor({ state: 'hidden' })
+  assert.equal(await tools(page).isVisible(), true)
+  await tapAt(page, 1 / 2)
+  await tools(page).waitFor({ state: 'hidden' })
   assert.equal(await at(), before)
-  await page.touchscreen.tap(x + 5, y + 5)
-  await tools.waitFor()
+  await tapAt(page, 1 / 2)
+  await tools(page).waitFor()
   assert.equal(await at(), before)
+  assert.deepEqual(errors, [])
+})
+
+const tools = (page: Page) => page.getByRole('toolbar', { name: 'Song tools' })
+
+// Taps a phone's screen half way down, so far across.
+async function tapAt(page: Page, across: number): Promise<void> {
+  await page.touchscreen.tap(PHONE.width * across, PHONE.height / 2)
+}
+
+// Several screens of a song on a phone.
+const LONG = [
+  'Long Song',
+  ...Array.from(
+    { length: 13 },
+    (_, index) =>
+      `\n[Verse ${index + 1}]\nG        Em\nVerse ${index + 1} of the paper kites\nF          G\nTied to a garden chair`,
+  ),
+].join('\n')
+
+// Makes a list of these and opens the first of them, to be read.
+async function readList(page: Page, titles: string[]): Promise<void> {
+  await toLibrary(page)
+  await press(button(page, 'New list'))
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await press(button(page, 'Make'))
+  for (const title of titles) {
+    await press(button(page, `Add ${title}`))
+    await button(page, `Move ${title}`).waitFor()
+  }
+  await press(button(page, 'Read'))
+}
+
+test('in a list a song opens with the bars away, turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
+  const { page, errors } = await openApp(PHONE)
+  await paste(page, LONG)
+  await readList(page, ['Long Song', 'Ode to Joy'])
+  const bar = page.locator('.list-bar')
+  await bar.getByText('1 of 2').waitFor()
+  assert.equal(await tools(page).isVisible(), false)
+  const from = () =>
+    page.locator('.song').evaluate((song) => Math.round(song.scrollTop))
+  assert.equal(await from(), 0)
+  await tapAt(page, 5 / 6)
+  const second = await from()
+  assert.ok(second > 0)
+  await tapAt(page, 5 / 6)
+  const third = await from()
+  assert.ok(third > second)
+  await tapAt(page, 1 / 6)
+  assert.equal(await from(), second)
+
+  // Past its last line comes the score.
+  while (await page.locator('.song').count()) await tapAt(page, 5 / 6)
+  await bar.getByText('2 of 2').waitFor()
+  const left = await page.evaluate(() => sessionStorage.length)
+  assert.notEqual(left, 0)
+  await press(button(page, 'Previous score'))
+  await bar.getByText('1 of 2').waitFor()
+  assert.ok((await from()) > second)
+  assert.deepEqual(errors, [])
+})
+
+test('in a list a song is turned by the keys a pedal sends and left by Shift with Page Down, its way back is to the list, and the library counts it as a song', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, LONG)
+  await readList(page, ['Ode to Joy', 'Long Song'])
+  const bar = page.locator('.list-bar')
+  await bar.getByText('1 of 2').waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('Shift+PageDown')
+  await bar.getByText('2 of 2').waitFor()
+  const top = () => page.locator('.song').evaluate((song) => song.scrollTop)
+  await page.keyboard.press('ArrowRight')
+  const turned = await top()
+  assert.ok(turned > 0)
+  await page.keyboard.press('PageDown')
+  assert.ok((await top()) > turned)
+
+  await page.keyboard.press('r')
+  await page.getByRole('link', { name: 'Back to the list' }).click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page
+    .getByRole('link', { name: /^Evening/ })
+    .getByText('1 score · 1 song', { exact: true })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('while it is read a song has the whole width of the screen in larger words', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const drawn = () =>
+    sheet(page).evaluate((page) => {
+      const words = page.querySelector('.words')
+      return {
+        width: page.getBoundingClientRect().width,
+        size: words ? Number.parseFloat(getComputedStyle(words).fontSize) : 0,
+      }
+    })
+  const before = await drawn()
+  await button(page, 'Read').click()
+  const read = await drawn()
+  assert.equal(before.width, 1100)
+  assert.ok(read.width > 1240, `${read.width}`)
+  assert.ok(read.size > before.size * 1.1, `${before.size} to ${read.size}`)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawn(), before)
+  assert.deepEqual(errors, [])
+})
+
+test('a link that holds a song opens it to be read and moved, and to be edited once it is kept', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .context()
+    .grantPermissions(clipboardPermissions, { origin: address })
+  await paste(page)
+  await button(page, 'This song').click()
+  await button(page, 'Share a link').click()
+  await page.getByText(/^Link copied: /).waitFor()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+
+  const { page: friend, errors: theirs } = await openApp()
+  await friend.goto(link)
+  await friend.getByText('From a link. Not saved here.').waitFor()
+  assert.deepEqual(await shapes(friend), ['F', 'G', 'Em', 'G/B'])
+  assert.equal(await button(friend, 'Edit').count(), 0)
+  await friend.keyboard.press('e')
+  await friend.getByText('Viewing. Keep the song to edit.').waitFor()
+  await button(friend, 'Up a semitone').click()
+  await button(friend, 'Keep in my library').click()
+  await button(friend, 'Edit').waitFor()
+  assert.deepEqual((await chords(friend)).slice(2, 5), ['Ab', 'Fm', 'Gb'])
+  await toLibrary(friend)
+  await row(friend, 'Paper Kites').getByText('Song by The Attic').waitFor()
+  assert.deepEqual([...errors, ...theirs], [])
+})
+
+// Does what gives a file to save, and gives its name and what is in it.
+async function saved(
+  page: Page,
+  save: () => Promise<void>,
+): Promise<{ name: string; text: string }> {
+  const [download] = await Promise.all([page.waitForEvent('download'), save()])
+  return {
+    name: download.suggestedFilename(),
+    text: await readFile(await download.path(), 'utf8'),
+  }
+}
+
+function openFile(page: Page, name: string, buffer: Buffer): Promise<void> {
+  return page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name, mimeType: 'application/octet-stream', buffer })
+}
+
+test('a song is saved as a file of its own and as ChordPro from its row, and either opens again as a second song', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const all = await chords(page)
+  await toLibrary(page)
+  const more = page.getByRole('button', { name: 'More for Paper Kites' })
+  const choose = (item: string) =>
+    saved(page, async () => {
+      await more.click()
+      await page.getByRole('menuitem', { name: item }).click()
+    })
+  const copy = await choose('Save a copy')
+  assert.equal(copy.name, 'Paper Kites.gakufu')
+  const chordPro = await choose('Export ChordPro')
+  assert.equal(chordPro.name, 'Paper Kites.cho')
+  assert.match(chordPro.text, /^\{title: Paper Kites\}\n\{artist: The Attic\}/)
+  assert.match(chordPro.text, /\[G\]Paper kites \[Em\]above the lane/)
+
+  for (const { name, text } of [copy, chordPro]) {
+    await openFile(page, name, Buffer.from(text))
+    await sheet(page).waitFor()
+    assert.deepEqual(await chords(page), all, name)
+    assert.equal(await facts(page), 'Capo 2 · 96 bpm', name)
+    await toLibrary(page)
+  }
+  assert.equal(await row(page, 'Paper Kites').count(), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('“Open a file” takes words with chords from an older program and names them after the file, and refuses a tab alone and what is no text', async () => {
+  const { page, errors } = await openApp()
+  await openFile(
+    page,
+    'Café.txt',
+    Buffer.from('[Verse]\nG       Em\nUn café noir\n', 'latin1'),
+  )
+  await sheet(page).locator('.words').getByText('café').waitFor()
+  assert.equal(await page.title(), 'Café · Gakufu')
+  await toLibrary(page)
+
+  for (const [name, bytes, why] of [
+    [
+      'riff.txt',
+      Buffer.from('e|---0---|\nB|---1---|\nG|---0---|\n'),
+      'It is a tab with no words. Paste it in “Paste a tab”.',
+    ],
+    [
+      'photo.jpg',
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+      'It is not a Gakufu, MusicXML, MuseScore, MIDI, or ChordPro file.',
+    ],
+  ] as const) {
+    await openFile(page, name, bytes)
+    await page.getByText(`${name} could not be opened. ${why}`).waitFor()
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('on paper a song has no control, black letters on white, and as many columns as chosen, with no section broken between them', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, LONG)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('two columns')
+  await page.keyboard.press('Enter')
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' })
+  const printed = await sheet(page).evaluate((page) => {
+    const sections = [...page.querySelectorAll('section')]
+    return {
+      controls: [
+        ...document.querySelectorAll('.bar, .list-bar, .popover, input, a'),
+      ].filter((control) => control.checkVisibility()).length,
+      ink: getComputedStyle(page).color,
+      chord: getComputedStyle(page.querySelector('section .chord') ?? page)
+        .color,
+      columns: new Set(
+        sections.map((section) =>
+          Math.round(section.getBoundingClientRect().left),
+        ),
+      ).size,
+      broken: sections.filter((section) => section.getClientRects().length > 1)
+        .length,
+    }
+  })
+  assert.deepEqual(printed, {
+    controls: 0,
+    ink: 'rgb(0, 0, 0)',
+    chord: 'rgb(0, 0, 0)',
+    columns: 2,
+    broken: 0,
+  })
   assert.deepEqual(errors, [])
 })

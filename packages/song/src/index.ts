@@ -1,7 +1,7 @@
 // A song sheet: words with chord names over them, and riffs of tab as they are
 // typed. What makes a score of one and one of a score is in `score/`.
 
-export { chordNames, chordsOf } from './chords.ts'
+export { chordNames, chordsOf, isTabAlone } from './chords.ts'
 export {
   SONG_VERSION,
   SongError,

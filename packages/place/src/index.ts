@@ -10,6 +10,7 @@ export {
   type Held,
   type Place,
 } from './client.ts'
+export type { Content, KeptContent } from './content.ts'
 export { identityOf, newSecret, type Identity } from './identity.ts'
 export { InviteError, inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
@@ -17,7 +18,6 @@ export {
   nothingFound,
   sync,
   type Found,
-  type KeptScore,
   type Local,
   type LocalLibrary,
   type NoteReached,

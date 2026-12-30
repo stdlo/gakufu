@@ -68,13 +68,17 @@ function withChords(
   return [...pieces, text.slice(done)]
 }
 
+// How many letters the longest line of a riff has.
+export function lettersAcross(riff: string): number {
+  return Math.max(...riff.split('\n').map((row) => row.length))
+}
+
 // Tab in letters that are all as wide, as many as its longest line has. It is
 // made smaller to fit the page, and slid to where that would be too small.
 function Riff(props: { line: LineOf<'riff'>; chord: DrawChord }) {
   const { line, chord } = props
-  const columns = Math.max(...line.text.split('\n').map((row) => row.length))
   const style: CSSProperties & Record<'--columns', number> = {
-    '--columns': columns,
+    '--columns': lettersAcross(line.text),
   }
   return (
     <pre className="riff" style={style}>

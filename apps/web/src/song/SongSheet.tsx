@@ -15,7 +15,7 @@ import { nameOfKey } from '../musicKeys.ts'
 import { ChordPicture } from './ChordPicture.tsx'
 import { namesFor, shapeOf, type Shapes } from './chordShapes.ts'
 import type { ChordHeld } from './ChordPopover.tsx'
-import { SongLine } from './SongLine.tsx'
+import { lettersAcross, SongLine } from './SongLine.tsx'
 import { StrumArrows } from './StrumArrows.tsx'
 
 // What a player sees to before the first chord.
@@ -96,6 +96,17 @@ function Strums({ song }: { song: Song }) {
   )
 }
 
+// The most letters across that can be read in one of two columns on paper.
+const READ_IN_A_COLUMN = 70
+
+// Whether a section has a riff too wide for that.
+function isWide({ lines }: Section): boolean {
+  return lines.some(
+    (line) =>
+      line.kind === 'riff' && lettersAcross(line.text) > READ_IN_A_COLUMN,
+  )
+}
+
 function SectionName({ section }: { section: Section }) {
   const { name = '', times } = section
   return (
@@ -163,32 +174,34 @@ export function SongSheet(props: {
         <ChordShapes song={song} on={shapes} onPlay={props.onPlay} />
       )}
       <Strums song={song} />
-      {song.sections.map((section, index) => {
-        const played = song.sections.indexOf(sectionPlayed(song, index))
-        if (played !== index) {
-          // One that is only named is read where it was written out.
+      <div className="sections">
+        {song.sections.map((section, index) => {
+          const played = song.sections.indexOf(sectionPlayed(song, index))
+          if (played !== index) {
+            // One that is only named is read where it was written out.
+            return (
+              <section key={index}>
+                <details>
+                  <summary>
+                    <SectionName section={section} />
+                  </summary>
+                  {lines(played, index)}
+                </details>
+              </section>
+            )
+          }
           return (
-            <section key={index}>
-              <details>
-                <summary>
+            <section key={index} data-wide={isWide(section) || undefined}>
+              {section.name !== undefined && (
+                <h3>
                   <SectionName section={section} />
-                </summary>
-                {lines(played, index)}
-              </details>
+                </h3>
+              )}
+              {lines(index, index)}
             </section>
           )
-        }
-        return (
-          <section key={index}>
-            {section.name !== undefined && (
-              <h3>
-                <SectionName section={section} />
-              </h3>
-            )}
-            {lines(index, index)}
-          </section>
-        )
-      })}
+        })}
+      </div>
     </>
   )
 }
