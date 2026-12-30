@@ -143,6 +143,12 @@ function withoutRests(voices: string[][]): string[][] {
     .filter((names) => names.length > 0)
 }
 
+// The answers have no small notes, so where one had an accidental is said
+// here, for the reminder in the measure after it: "staff measure line".
+const SMALL_ACCIDENTALS: Record<string, string[]> = {
+  'puget-adieu-cousine': ['0 17 3', '0 21 3'],
+}
+
 // A note's name as drawn, without the signs that only recall that an
 // accidental of the measure before no longer holds. They are Gakufu's own
 // help, which the answers have none of: such a sign is on a line that had an
@@ -152,6 +158,7 @@ function withoutReminders(
   written: string | undefined,
   before: ExpectedMeasure | undefined,
   { clef, key }: ExpectedMeasure,
+  smallBefore: (line: number) => boolean,
 ): string {
   const altered = new Set(
     before?.voices.flat().flatMap((note) => {
@@ -172,13 +179,14 @@ function withoutReminders(
       const isReminder =
         part === `${line}${keySign(line)}` &&
         wanted[index] === String(line) &&
-        altered.has(line)
+        (altered.has(line) || smallBefore(line))
       return isReminder ? String(line) : part
     })
     .join(' ')
 }
 
 function assertNotes(
+  name: string,
   drawing: DrawnSystem[],
   staves: ExpectedMeasure[][],
   shown: (voices: string[][]) => string[][] = (voices) => voices,
@@ -202,11 +210,21 @@ function assertNotes(
     // The staff of each voice that is still there to be compared.
     const compared = voices.filter(({ notes }) => shown([notes]).length > 0)
     const seen = shown(drawn).map((notes, voice) => {
-      const staff = staves[compared[voice]?.staff ?? 0]
+      const number = compared[voice]?.staff ?? 0
+      const staff = staves[number]
       const now = staff?.[index]
       if (!now) return notes
       return notes.map((note, at) =>
-        withoutReminders(note, wanted[voice]?.[at], staff[index - 1], now),
+        withoutReminders(
+          note,
+          wanted[voice]?.[at],
+          staff[index - 1],
+          now,
+          (line) =>
+            SMALL_ACCIDENTALS[name]?.includes(
+              `${number} ${index - 1} ${line}`,
+            ) ?? false,
+        ),
       )
     })
     assert.deepEqual(seen, wanted, `measure ${index}`)
@@ -275,13 +293,13 @@ function assertSigns(drawing: DrawnSystem[], staves: ExpectedMeasure[][]) {
 describe('every note is drawn on its line with its accidental, value, dots, and beam', () => {
   for (const { name, path } of SCORES) {
     test(name, async () => {
-      assertNotes(await drawingOf(path), expectedStaves(name))
+      assertNotes(name, await drawingOf(path), expectedStaves(name))
     })
   }
   for (const { name, path } of SONGS) {
     test(name, async () => {
       const drawing = await drawingOf(path)
-      assertNotes(drawing, expectedStaves(name), withoutRests)
+      assertNotes(name, drawing, expectedStaves(name), withoutRests)
     })
   }
 })
