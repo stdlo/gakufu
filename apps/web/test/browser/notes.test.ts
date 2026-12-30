@@ -1355,7 +1355,12 @@ test('a library that kept what an import left out, and no list of its scores, is
   const list = page.getByLabel('To check', { exact: true })
   await list.getByText('Import report').click()
   await list.getByText('Credits other than the composer').waitFor()
-  assert.equal(await page.locator('.source-page').count(), 1)
+  // Its page is there to be shown, and with nothing to check is not by itself.
+  assert.equal(await page.locator('.source-page').count(), 0)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('original pages show')
+  await page.keyboard.press('Enter')
+  await page.locator('.source-page').waitFor()
   assert.deepEqual(errors, [])
 })
 

@@ -571,6 +571,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await kept(phone, 'Aria')
   await kept(phone, 'Bourrée')
 
+  await desk.getByRole('button', { name: 'New list' }).click()
   await desk.getByLabel('Name of a new list').fill('Evening')
   await desk.getByRole('button', { name: 'Make', exact: true }).click()
   for (const title of ['Aria', 'Bourrée']) {
