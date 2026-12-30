@@ -24,6 +24,7 @@ import {
   setLyric,
   setMeasureMeta,
   setPluck,
+  setScoreText,
   staffMeasureAt,
   sungPlaces,
   toggleFermata,
@@ -1329,4 +1330,22 @@ describe('the lines of a score survive export and import', () => {
       undefined,
     ])
   })
+})
+
+test('the text over and under the music is exported as credits, with the title and the composer that a program would else miss, and imported the same', () => {
+  const above = 'Play it again in E♭ and in F.\n\nSlowly at first.'
+  const over = setScoreText(guitarStudy(), 'above', above)
+  const score = setScoreText(over, 'below', 'Then faster.')
+  const xml = exportMusicXml(score)
+  assert.deepEqual(
+    [...xml.matchAll(/<credit-type>(.*?)<\/credit-type>/g)].map(
+      ([, kind]) => kind,
+    ),
+    ['title'],
+  )
+  const back = importMusicXml(xml, 'back')
+  assert.equal(back.score.textAbove, above)
+  assert.equal(back.score.textBelow, 'Then faster.')
+  assert.equal(back.score.title, 'Study in A minor')
+  assert.ok(!exportMusicXml(guitarStudy()).includes('<credit'))
 })

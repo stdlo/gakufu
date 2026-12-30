@@ -478,6 +478,9 @@ export type Score = {
   schemaVersion: typeof SCHEMA_VERSION
   title: string
   composer?: string
+  // What the page says to the player over the music and under it, line by line.
+  textAbove?: string
+  textBelow?: string
   // How many measures stand on a line: as many as fit, or this many. Where
   // it is not said, the lines break where they did in print, or where the
   // measures say nothing of that, as many fit.

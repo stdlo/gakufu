@@ -593,3 +593,16 @@ test('a MuseScore file with the marks past the first books is a score that can b
   assert.deepEqual(lines(again.report), [])
   for (const { length } of performScore(score).notes) assert.ok(length > 0)
 })
+
+test('the text of a frame before the music goes over it, and that of one after the last measure under it', () => {
+  const frame = (text: string) =>
+    `<TBox><Text><style>frame</style><text>${text}</text></Text></TBox>`
+  const file = mscx('4.70', '', frame('Hold the chord down.'))
+  const end = file.lastIndexOf('</Measure>') + '</Measure>'.length
+  const { score } = importMuseScore(
+    { mscx: file.slice(0, end) + frame('In all keys.') + file.slice(end) },
+    'test',
+  )
+  assert.equal(score.textAbove, 'Hold the chord down.')
+  assert.equal(score.textBelow, 'In all keys.')
+})

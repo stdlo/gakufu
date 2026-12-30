@@ -166,6 +166,8 @@ export type Command = {
   said?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
+  // Whether the answer may run over several lines, and its field has them.
+  isLong?: true
   // The answer that is in force where the selection is, for the field that
   // asks, or nothing where none is.
   answered?: (editor: Editor) => string

@@ -3344,6 +3344,25 @@ test('a title or a composer’s name too long for a file is refused where it is 
   assert.equal(refused?.notice, TITLE)
 })
 
+test('text is written over and under the music, taken away by an empty answer, and refused where it is too long', () => {
+  const start = piano()
+  const over = typedLine(start, 'above In the keys of B♭ and B.')
+  assert.equal(over.score.textAbove, 'In the keys of B♭ and B.')
+  const both = typedLine(over, 'below Slowly.')
+  assert.equal(both.score.textBelow, 'Slowly.')
+  assert.equal(typedLine(both, 'above').score.textAbove, undefined)
+  assert.equal(
+    readLine('below Slowly.', both).says,
+    'That is how it is already.',
+  )
+  const above = COMMANDS.find((command) => command.typed === 'above')
+  const lines = above?.edit?.(start, 'One line.\nAnother.')
+  assert.equal(lines?.score.textAbove, 'One line.\nAnother.')
+  const refused = above?.edit?.(start, 'a'.repeat(5001))
+  assert.equal(refused?.score, start.score)
+  assert.equal(refused?.notice, 'Text too long. At most 5,000 characters.')
+})
+
 test('a typed line runs the command its words name, and says which before Enter', () => {
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
@@ -3689,7 +3708,7 @@ test('a line break put where the printed lines are not shown shows them again, a
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, or a mark.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3698,7 +3717,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, or a mark. “barre” is none of these.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark. “barre” is none of these.',
   })
 })
 

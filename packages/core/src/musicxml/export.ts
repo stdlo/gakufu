@@ -29,6 +29,7 @@ import {
   voiceTicks,
 } from '../ticks.ts'
 import { MAX_VOICES } from '../write.ts'
+import { writeCredits } from './credits.ts'
 import { octaveLineMarks } from './writeOctaveLines.ts'
 import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
 import { element, formatXml, type XmlElement } from './xml.ts'
@@ -49,6 +50,7 @@ export function exportMusicXml(score: Score): string {
   const root = element('score-partwise', { version: '4.0' }, [
     element('work', {}, [element('work-title', {}, score.title)]),
     element('identification', {}, identification),
+    ...writeCredits(score),
     element('part-list', {}, score.parts.map(describePart)),
     ...score.parts.map((part, index) => writePart(score, part, index)),
   ])

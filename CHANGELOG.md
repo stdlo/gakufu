@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A paragraph of text over the music or under it, as a book has with an exercise: “Text above the music” and “Text below the music” in “This score”, or `above` and `below` on the typed line. MusicXML files keep it both ways, and MuseScore’s frames of text come in as one.
 - In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it. A tap elsewhere on a staff writes nothing: it says where the piano’s next key writes.
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic; words typed that spell such a mark are refused with what writes it.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.

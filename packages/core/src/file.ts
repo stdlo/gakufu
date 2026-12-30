@@ -40,6 +40,7 @@ import { dropUnknownFields } from './knownFields.ts'
 import { fitsEventMarks, fitsNoteMarks } from './markTable.ts'
 import { areOctaveLines } from './octaveLines.ts'
 import { fromOlderVersion } from './olderScores.ts'
+import { isScoreText } from './scoreText.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 
@@ -301,6 +302,8 @@ function isScore(value: unknown): value is Score {
     isText(value.title, LONGEST_TEXT.title) &&
     (value.composer === undefined ||
       isText(value.composer, LONGEST_TEXT.composer)) &&
+    (value.textAbove === undefined || isScoreText(value.textAbove)) &&
+    (value.textBelow === undefined || isScoreText(value.textBelow)) &&
     (lines === undefined ||
       lines === 'fit' ||
       isWithin(lines, 1, MOST_ON_LINE)) &&

@@ -55,7 +55,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
 // button of its own beside it.
 export function Asked(props: { command: Command; onRun: Run }) {
   const { command, onRun } = props
-  const { answered, ask, title, unanswered } = command
+  const { answered, ask, isLong, title, unanswered } = command
   const inForce = useEditor((editor) => answered?.(editor) ?? '')
   // What was typed and not yet taken, which stays when it is refused.
   const [typed, setTyped] = useState<string>()
@@ -74,13 +74,23 @@ export function Asked(props: { command: Command; onRun: Run }) {
     >
       <label className="field">
         <span>{nameOf(command)}</span>
-        <input
-          value={typed ?? inForce}
-          title={ask}
-          autoComplete="off"
-          required
-          onChange={(event) => setTyped(event.target.value)}
-        />
+        {isLong ? (
+          <textarea
+            value={typed ?? inForce}
+            title={ask}
+            rows={3}
+            required
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        ) : (
+          <input
+            value={typed ?? inForce}
+            title={ask}
+            autoComplete="off"
+            required
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        )}
       </label>
       <button type="submit" aria-label={`Set ${nameOf(command)}`} title={title}>
         Set

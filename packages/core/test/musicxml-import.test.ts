@@ -3040,3 +3040,44 @@ test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura
     ['dropped: Breath marks'],
   )
 })
+
+test('the text of the first page goes over or under the music as it stands on the page, without what the score has elsewhere', () => {
+  const credit = (words: string, { page = 1, kind = '', y = 1500 } = {}) =>
+    `<credit page="${page}">${kind && `<credit-type>${kind}</credit-type>`}` +
+    `<credit-words default-y="${y}">${words}</credit-words></credit>`
+  const withCredits = (...credits: string[]) =>
+    importMusicXml(
+      document('Piano', quarter('C')).replace(
+        '<part-list>',
+        '<movement-title>Exercise 1</movement-title><defaults><page-layout>' +
+          '<page-height>1600</page-height><page-width>1200</page-width>' +
+          `</page-layout></defaults>${credits.join('')}<part-list>`,
+      ),
+      'test',
+    )
+  const imported = withCredits(
+    credit('Exercise 1'),
+    credit('N. N.', { kind: 'composer' }),
+    credit('All rights reserved', { kind: 'rights', y: 60 }),
+    credit('- 12 -', { y: 60 }),
+    credit('Hold the first chord down.'),
+    credit('Practise in all keys.', { y: 100 }),
+    credit('Second page', { page: 2 }),
+  )
+  const { score } = imported
+  assert.equal(score.title, 'Exercise 1')
+  assert.equal(score.textAbove, 'Hold the first chord down.')
+  assert.equal(score.textBelow, 'Practise in all keys.')
+  assert.ok(
+    reported(imported).includes(
+      'dropped 1 from measure 0: Text printed on later pages',
+    ),
+  )
+  const long = withCredits(credit('a'.repeat(5001)))
+  assert.equal(long.score.textAbove, 'a'.repeat(5000))
+  assert.ok(
+    reported(long).includes(
+      'changed 1 from measure 0: The text above the music, cut: it was too long',
+    ),
+  )
+})

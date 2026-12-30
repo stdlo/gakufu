@@ -7,7 +7,7 @@ import {
   importGuitarText,
   importMidi,
   importMusicXml,
-  nameThatFits,
+  textThatFits,
   newScore,
   odeToJoy,
   scoreFromFile,
@@ -27,6 +27,7 @@ import {
   setBreak,
   setLyric,
   setMeasureMeta,
+  setScoreText,
   setWords,
   setSound,
   toggleLineStart,
@@ -925,10 +926,10 @@ test('a title and a composer are opened on one line and in their own order', () 
 })
 
 test('a name longer than a file holds is cut to what it holds, and a character of two places is not cut in half', () => {
-  assert.equal(nameThatFits('title', 'a'.repeat(1000)), 'a'.repeat(1000))
-  assert.equal(nameThatFits('title', 'a'.repeat(1001)), 'a'.repeat(1000))
-  assert.equal(nameThatFits('composer', 'b'.repeat(1001)), 'b'.repeat(1000))
-  assert.equal(nameThatFits('title', 'a'.repeat(999) + '𝄞'), 'a'.repeat(999))
+  assert.equal(textThatFits('title', 'a'.repeat(1000)), 'a'.repeat(1000))
+  assert.equal(textThatFits('title', 'a'.repeat(1001)), 'a'.repeat(1000))
+  assert.equal(textThatFits('composer', 'b'.repeat(1001)), 'b'.repeat(1000))
+  assert.equal(textThatFits('title', 'a'.repeat(999) + '𝄞'), 'a'.repeat(999))
 })
 
 test('every import cuts a title and a composer’s name too long for a file, says so, and makes a score whose file opens', () => {
@@ -1049,6 +1050,24 @@ test('a file with an octave line of no kind, without an end, backwards, over ano
       () => scoreFromFile(JSON.stringify({ format: 'gakufu', score }), 'lines'),
       { message: 'This Gakufu file is damaged.' },
       JSON.stringify(octaveLines),
+    )
+  }
+})
+
+test('the text over and under the music is kept in a file line by line, and one that is empty, too long, or could be shown as another than it is, is refused as damaged', () => {
+  const text = 'Play it again in E♭ and in F.\n\nSlowly at first.'
+  const written = setScoreText(odeToJoy(), 'above', `  ${text}\r\n`)
+  const score = setScoreText(written, 'below', 'Then faster.')
+  const opened = scoreFromFile(scoreToFile(score), 'id')
+  assert.equal(opened.textAbove, text)
+  assert.equal(opened.textBelow, 'Then faster.')
+  assert.equal(setScoreText(opened, 'above', ' ').textAbove, undefined)
+  for (const textAbove of ['', 'a'.repeat(5001), '\u202etxet', 'a\u0000b', 4]) {
+    assert.throws(
+      () => scoreFromFile(fileWith({ score: { textAbove } }), 'id'),
+      {
+        message: 'This Gakufu file is damaged.',
+      },
     )
   }
 })

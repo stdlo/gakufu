@@ -42,6 +42,8 @@ const SCORE: Fields<Score> = {
   schemaVersion: true,
   title: true,
   composer: true,
+  textAbove: true,
+  textBelow: true,
   lines: true,
   parts: true,
   measures: true,

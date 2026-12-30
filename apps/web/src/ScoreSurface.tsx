@@ -416,6 +416,7 @@ export function ScoreSurface(props: {
           <h2>{title}</h2>
           {composer && <p>{composer}</p>}
         </header>
+        {score.textAbove && <p className="page-text">{score.textAbove}</p>}
         <div
           className={mode.name === 'notes' ? 'music entry' : 'music'}
           // While reading, a press on the music is a tap on the page.
@@ -452,6 +453,7 @@ export function ScoreSurface(props: {
             )}
         </div>
         <PrintedScore score={score} look={look} />
+        {score.textBelow && <p className="page-text">{score.textBelow}</p>}
       </div>
     </div>
   )

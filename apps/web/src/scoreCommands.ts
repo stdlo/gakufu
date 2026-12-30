@@ -19,6 +19,7 @@ import {
 import { INSTRUMENTS } from './instrument.ts'
 import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
+import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
@@ -347,6 +348,7 @@ export const SCORE_COMMANDS: Command[] = [
     unanswered: 'Remove the composer’s name',
     edit: nameComposer,
   },
+  ...PAGE_TEXT_COMMANDS,
   {
     id: 'print',
     in: 'any',

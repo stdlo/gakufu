@@ -814,6 +814,42 @@ test('“This score” is there while viewing, and what changes the score there 
   assert.deepEqual(errors, [])
 })
 
+test('text of several lines is typed in This score and stands over the music, on paper too, and under it from the typed line', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  await openFrom(page, 'This score')
+  const field = menu.getByRole('textbox', { name: 'Text above the music' })
+  await field.fill('In the keys of B♭ and B.')
+  // Enter starts a new line in it.
+  await field.press('End')
+  await field.press('Enter')
+  await field.pressSequentially('Slowly at first.')
+  await menu.getByRole('button', { name: 'Set Text above the music' }).click()
+  await page.keyboard.press(':')
+  await page.keyboard.type('below Then faster.')
+  await page.keyboard.press('Enter')
+  const over = page.getByRole('paragraph').filter({ hasText: 'In the keys' })
+  const under = page.getByRole('paragraph').filter({ hasText: 'Then faster.' })
+  for (const media of ['screen', 'print'] as const) {
+    await page.emulateMedia({ media })
+    const music = await page
+      .locator(media === 'print' ? '.printed' : '.music')
+      .boundingBox()
+    const above = await over.boundingBox()
+    const below = await under.boundingBox()
+    assert.ok(music && above && below, media)
+    assert.ok(above.y + above.height <= music.y, media)
+    assert.ok(below.y >= music.y + music.height, media)
+    // Two lines are higher than one.
+    assert.ok(above.height > 1.5 * below.height, media)
+  }
+  const { textAbove } = await savedScore(page, 'Ode to Joy')
+  assert.equal(textAbove, 'In the keys of B♭ and B.\nSlowly at first.')
+  assert.deepEqual(errors, [])
+})
+
 test('Help opens from the library and from a score, starts with the first things, and its search finds a thing with its key, its button, and its typed word side by side', async () => {
   const { page, errors } = await openApp()
   const help = page.getByRole('dialog', { name: 'Help' })

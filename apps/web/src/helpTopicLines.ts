@@ -123,6 +123,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A key, a time, a clef, a tempo, a title, a composer, a finger, or grace notes, each with its value: “key G”.',
     'A mark: a dynamic, “rit”, “accel”, “a tempo”, an octave line as “8va”, or a jump as “dc al fine”.',
     '“tab” shows or hides a guitar’s tablature.',
+    '“above” or “below” with text: a paragraph over or under the music, as a book has with an exercise.',
     'Fingers for a chord: one for each note from the lowest, with spaces between.',
   ],
   marks: [

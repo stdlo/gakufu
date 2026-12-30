@@ -135,6 +135,22 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: 'C',
     }),
   ],
+  // The text of a frame after the music is left out of the MusicXML.
+  'downloaded/zumsteeg-sehnsucht': [
+    change('textBelow', {
+      file: [
+        '(*)',
+        'Guitar notation (c.1817) in',
+        'the original Simrock edition',
+        'for measures 17, 21 and 29:',
+        'the lower two notes of the',
+        'chord are played together,',
+        'and the upper three or four',
+        'notes are arpeggiated.',
+      ].join('\n'),
+      musicXml: undefined,
+    }),
+  ],
   // The strings of a guitar without tablature are left out of the MusicXML.
   'guitar-in-drop-d': [change('parts.0.tuning.0', { file: 38, musicXml: 40 })],
   // The MusicXML gives the transposition of a new instrument after its key,

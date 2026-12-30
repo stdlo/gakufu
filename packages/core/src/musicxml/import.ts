@@ -10,6 +10,7 @@ import {
   type Score,
 } from '../model.ts'
 import { namesThatFit } from '../names.ts'
+import { readCredits } from './credits.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { reportPickup, startsShort } from '../pickup.ts'
 import { placeLegatos } from '../legato.ts'
@@ -103,10 +104,12 @@ export function importScoreElement(
     measures,
     reporter,
   )
+  const header = readHeader(root, reporter)
   const score: Score = {
     id,
     schemaVersion: SCHEMA_VERSION,
-    ...namesThatFit(readHeader(root, reporter), reporter),
+    ...header,
+    ...namesThatFit(header, reporter),
     parts: read.map(({ part }) => part),
     measures,
   }
@@ -227,7 +230,7 @@ function isFromSibelius(root: XmlElement): boolean {
 function readHeader(
   root: XmlElement,
   reporter: Reporter,
-): Pick<Score, 'title' | 'composer'> {
+): Pick<Score, 'title' | 'composer' | 'textAbove' | 'textBelow'> {
   const workTitle = childText(child(root, 'work'), 'work-title')
   const title = childText(root, 'movement-title') ?? workTitle ?? 'Untitled'
   if (workTitle && workTitle !== title) {
@@ -248,20 +251,18 @@ function readHeader(
     reporter.dropped('The copyright line', 0)
   }
   const composer = composers.join(', ')
-  const known = [title, workTitle, composer]
-  const pageText = childrenNamed(root, 'credit').filter((credit) =>
-    childrenNamed(credit, 'credit-words').some(
-      (words) => !known.includes(words.text.trim()),
-    ),
-  )
-  if (pageText.length > 0) {
-    reporter.dropped(
-      'Text printed on the page, such as a subtitle',
-      0,
-      pageText.length,
-    )
+  const known = [
+    title,
+    workTitle,
+    composer,
+    childText(identification, 'rights'),
+    ...creators.map(({ text }) => text.trim()),
+  ]
+  return {
+    title,
+    ...(composer && { composer }),
+    ...readCredits(root, known, reporter),
   }
-  return composer ? { title, composer } : { title }
 }
 
 // One meta for each measure from what every part says. Files often put
