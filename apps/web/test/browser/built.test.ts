@@ -723,6 +723,14 @@ async function openSlowRecorder(t: TestContext): Promise<{
 const RECORDER = 'later/sounds/baroque-recorder/'
 const RECORDINGS = 12
 
+// For a test that measures a page's work on a long score. It counts the
+// page's own work alone, which a busy machine does not add to, but the test
+// then takes minutes, so it has longer than the others to end in.
+const measuringWork = {
+  ...chromiumOnly('Only Chromium tells a test how long a page worked'),
+  timeout: 300_000,
+}
+
 const inWorker = chromiumOnly(
   'Playwright reaches into a service worker only in Chromium',
 )
@@ -1525,7 +1533,7 @@ const TWO_SCREENS = 1600
 // line of it in a window this wide.
 test(
   'changing a pitch in a score of 1,000 measures takes no more than two and a half times the work it takes in its first line',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const short = await openToEdit(await pieceOf(4), TWO_SCREENS)
     const long = await openToEdit(await pieceOf(1000), TWO_SCREENS)
@@ -1555,7 +1563,7 @@ test(
 
 test(
   'changing a pitch draws one system again, and no other',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async () => {
     const { page } = await openToEdit(await pieceOf(1000))
     // The note is in a middle measure of its line: one at an end of a line
@@ -1584,7 +1592,7 @@ test(
 // With that held off, only what a key asks for is laid out.
 test(
   'moving to a measure past the lines laid out so far lays out the lines up to it, and not the rest of 1,000 measures',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async () => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 800 },
@@ -1636,10 +1644,13 @@ async function longestTask(
   await browser.startTracing(page, {
     categories: ['disabled-by-default-devtools.timeline'],
   })
-  await act()
-  const trace: { traceEvents: Traced[] } = JSON.parse(
-    (await browser.stopTracing()).toString(),
-  )
+  let traced: Buffer
+  try {
+    await act()
+  } finally {
+    traced = await browser.stopTracing()
+  }
+  const trace: { traceEvents: Traced[] } = JSON.parse(traced.toString())
   // The thread of each process that runs a page's script.
   const pages = new Set(
     trace.traceEvents
@@ -1675,7 +1686,7 @@ async function longestTaskOpening(page: Page, title: RegExp): Promise<number> {
 // took over ten times as long.
 test(
   'opening a score of 1,000 measures for the first time holds the page no more than twice as long as opening its first 40',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const { page } = await openToEdit(await pieceOf(40))
     const context = page.context()
@@ -1723,7 +1734,7 @@ test(
 // the two apart.
 test(
   'undoing a change to every measure of 1,000 holds the page no more than four times as long as undoing it in the first 40',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const short = await openToEdit(await pieceOf(40))
     const long = await openToEdit(await pieceOf(1000))
