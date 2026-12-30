@@ -2080,6 +2080,55 @@ async function deleteScores(page: Page, titles: string[]): Promise<void> {
   }
 }
 
+test('one deleted score at a time asks whether it is to go for good, and no second press in one place meets an answer, however wide the window', async () => {
+  for (const width of [1280, 390]) {
+    const { page, errors } = await openApp()
+    await page.setViewportSize({ width, height: 900 })
+    await deleteScores(page, SAMPLES)
+    await page.reload()
+    const rows = page.getByText(/^Deleted “/)
+    const ask = page.getByRole('button', { name: 'Delete for good' })
+    const answers = page.getByRole('button', { name: /^Yes, delete/ })
+
+    // Each row asked after one over it, then after one under it. The button
+    // stays under the finger, and what the second press meets is that button.
+    for (const [first, second] of [
+      [0, 1],
+      [1, 0],
+      [2, 3],
+    ] as const) {
+      await ask.nth(first).click()
+      await answers.waitFor()
+      const { x, y } = (await ask.nth(second).boundingBox()) ?? { x: 0, y: 0 }
+      await page.mouse.click(x + 20, y + 10)
+      assert.equal(await answers.count(), 1)
+      assert.equal(await ask.nth(second).getAttribute('aria-expanded'), 'true')
+      await page.mouse.click(x + 20, y + 10)
+      await answers.waitFor({ state: 'detached' })
+      assert.equal(await rows.count(), 3)
+    }
+
+    // A press elsewhere, which may move the rows, takes the question away.
+    await ask.first().click()
+    await answers.waitFor()
+    await page.getByRole('heading', { name: 'Deleted' }).click()
+    await answers.waitFor({ state: 'detached' })
+
+    // The rows move up under a second press on the answer itself.
+    await ask.nth(1).click()
+    await ask.first().click()
+    const { x, y } = (await answers.boundingBox()) ?? { x: 0, y: 0 }
+    await page.mouse.click(x + 20, y + 10)
+    await page.waitForFunction(
+      () => document.querySelectorAll('.deleted .rows > li').length === 3,
+    )
+    await page.mouse.click(x + 20, y + 10)
+    assert.equal(await answers.count(), 0)
+    assert.equal(await rows.count(), 2)
+    assert.deepEqual(errors, [])
+  }
+})
+
 test('one row counts and deletes all the deleted scores on the screen, those deleted just now with those from before', async () => {
   const { page, errors } = await openApp()
   const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })

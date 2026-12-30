@@ -11,7 +11,7 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { AllDeletedRow, DeletedRow } from './DeletedRow.tsx'
+import { AllDeletedRow, DeletedRow, useQuestions } from './DeletedRow.tsx'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -221,13 +221,15 @@ export function Library(props: {
   }
 
   async function forGood(asked: Listed[]) {
-    const ids = asked.map(({ id }) => id)
     try {
-      await deleteForGood(ids)
+      await deleteForGood(asked)
       const left = await listScores()
       setScores(left)
-      const kept = left.find(({ id }) => ids.includes(id))
-      if (kept) refuse(`“${kept.title}” was put back meanwhile.`)
+      const kept = left.find(({ id }) => asked.some((one) => one.id === id))
+      if (kept) {
+        const did = kept.deleted === undefined ? 'put back' : 'changed'
+        refuse(`“${kept.title}” was ${did} meanwhile.`)
+      }
     } catch (error) {
       refuse(
         'Not deleted for good. ' +
@@ -247,12 +249,14 @@ export function Library(props: {
       !isDeletedBefore(listed) &&
       listed.title.toLowerCase().includes(search.trim().toLowerCase()),
   )
-
   // Every deleted score that has a row, in the order of the rows.
   const deletedShown = [
     ...shown.filter(({ deleted }) => deleted !== undefined),
     ...deletedBefore,
   ]
+  const questionOf = useQuestions(
+    deletedShown.map((listed) => `${listed.id} ${markOf(listed)}`).join(),
+  )
 
   // The sample scores that are not in the library, as in one that was begun
   // before a sample was added to the app: “New score” has them.
@@ -270,7 +274,10 @@ export function Library(props: {
         title={listed.title}
         isJustNow={isJustNow}
         onUndo={() => void restore(listed)}
-        onForGood={() => void forGood([listed])}
+        forGood={{
+          ...questionOf(listed.id),
+          onYes: () => void forGood([listed]),
+        }}
       />
     )
   }
@@ -445,7 +452,10 @@ export function Library(props: {
             {deletedShown.length > 1 && (
               <AllDeletedRow
                 count={deletedShown.length}
-                onForGood={() => void forGood(deletedShown)}
+                forGood={{
+                  ...questionOf('all'),
+                  onYes: () => void forGood(deletedShown),
+                }}
               />
             )}
           </ul>

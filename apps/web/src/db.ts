@@ -28,6 +28,7 @@ import {
   isPastUndo,
   isToBeTold,
   listingOf,
+  markOf,
   putBack,
   storedNew,
   type Entry,
@@ -715,10 +716,14 @@ export async function clearDeleted(): Promise<void> {
   )
 }
 
-// Clears deleted scores before their time, for good. One that another tab
-// has put back or saved since stays.
-export async function deleteForGood(ids: string[]): Promise<void> {
-  const cleared = await clearThose(({ id }) => ids.includes(id))
+// Clears deleted scores before their time, for good. One that was put back or
+// saved since it was listed as `asked` has it stays, even where it is deleted
+// again: what it holds now was not asked about.
+export async function deleteForGood(asked: Listed[]): Promise<void> {
+  const markOfAsked = new Map(asked.map((one) => [one.id, markOf(one)]))
+  const cleared = await clearThose(
+    (stored) => markOfAsked.get(stored.id) === markOf(stored),
+  )
   // A copy the browser had no room for would bring its score back, now that
   // there is some.
   for (const id of cleared) dropCopyOf(id)

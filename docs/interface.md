@@ -137,7 +137,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
 - A sheet that arrives by an address opens in the form a paste opens in, filled, and nothing is made of it until that is asked for. One that can't be read is a refusal in the library.
-- Nothing asks “Really?”. What was taken away can be put back. Only “Delete for good”, which nothing brings back, asks once: in its own row, on a line under the button pressed, which stays where it is, so that a second tap in one place deletes nothing.
+- Nothing asks “Really?”. What was taken away can be put back. Only “Delete for good”, which nothing brings back, asks once: in its own row, on a line under the button pressed, which stays where it is, so that a second tap in one place deletes nothing. One question is open at a time. The line of one that another took the place of stays, empty, until the question closes, and any press elsewhere, or any change to what is deleted, closes it.
 - An edit that can change nothing says why.
 - What can't be done to a score whole, but can be to a part of it, is asked about and not refused: the form asks only what the score gives a choice of, starts at the likeliest answers, and says in a line what is left out.
 - What names what can be done instead names it first, and what was wrong after it.

@@ -984,6 +984,34 @@ test('a sample or a linked score stored again after it was deleted for good is a
   await row(phone, 'Jingle Bells').nth(1).waitFor()
 })
 
+test('the question whether to delete all the deleted scores for good closes when another device deletes one more, and nothing is deleted then', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(desk, title)
+    await toLibrary(desk)
+    await kept(desk, title)
+  }
+  const phone = await device()
+  await getBack(phone, words)
+  await row(phone, 'Bourrée').waitFor()
+
+  for (const title of ['Aria', 'Ode to Joy']) await deleteScore(desk, title)
+  const all = desk.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
+  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByRole('button', { name: 'Delete for good' }).click()
+  const sure = all.getByRole('button', { name: 'Yes, delete all' })
+  await sure.waitFor()
+  const { rev = 0 } = await stored(phone, 'Bourrée')
+  await deleteScore(phone, 'Bourrée')
+  await until(async () => (await stored(phone, 'Bourrée')).rev === rev + 1)
+
+  await askNow(desk)
+  await all.getByText('All 3 deleted scores').waitFor()
+  assert.equal(await sure.count(), 0)
+  assert.equal(await desk.getByText(/^Deleted “/).count(), 3)
+})
+
 // Leaves a copy of a score, renamed, as a page does that is gone before the
 // score is stored.
 function leaveCopy(page: Page, title: string, renamed: string): Promise<void> {

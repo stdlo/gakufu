@@ -337,6 +337,12 @@
   color: var(--ink);
 }
 
+/* A question that was closed as another opened keeps its line, so that no
+   row under it moves. */
+.library .row-note.is-empty {
+  visibility: hidden;
+}
+
 .library .row-note.problem {
   color: var(--warn);
 }
