@@ -29,6 +29,7 @@ import {
   setKey,
   setLineBreaks,
   setLyric,
+  setNoteFlag,
   setPluck,
   setTime,
   sungPlaces,
@@ -3318,4 +3319,69 @@ test('a line of words under a staff runs on under the stems of the notes after i
   assert.ok(words && stems.length === 4)
   assert.ok(words.box.right > (stems[0]?.box.left ?? Infinity))
   assert.ok(words.box.top > lowest)
+})
+
+test('a note in parentheses has one on each side of its own head, and one brought out has a larger head on the same stem', async () => {
+  const plain = written([['C4+E4+G4/q C4/q C5/h']])
+  const flagged = setNoteFlag(
+    plain,
+    [{ at: at(0, 0, 0), place: 1 }],
+    'inParentheses',
+    true,
+  )
+  const large = [
+    { at: at(0, 0, 0), place: 2 },
+    { at: at(0, 0, 1), place: 0 },
+    { at: at(0, 0, 2), place: 0 },
+  ]
+  const [system = []] = await draw(
+    setNoteFlag(flagged, large, 'broughtOut', true),
+  )
+  const lines = staffLines(system)[0] ?? []
+  const quarters = headsOn(system, 'e0a4', lines)
+  const [half] = headsOn(system, 'e0a3', lines)
+  const [g, e, c, alone] = quarters.toSorted(
+    (a, b) => Math.round(a.x - b.x) || a.y - b.y,
+  )
+  assert.ok(g && e && c && alone && half)
+  const sizes = [g, e, c, alone, half].map(({ size }) => size)
+  assert.deepEqual(sizes, [40.5, 30, 30, 40.5, 40.5])
+  const isParenthesis = ({ text }: Mark) => ['e0f5', 'e0f6'].includes(text)
+  const [left, right, ...others] = system.filter(isParenthesis)
+  assert.ok(left && right && others.length === 0)
+  assert.deepEqual([left.y, right.y], [e.y, e.y])
+  assert.ok(left.box.right <= e.box.left + 1 && right.box.left >= e.box.right)
+  // The heads of a chord whose stem points up end together at the stem, and a
+  // stem that points down is at the left edge of its head.
+  assert.equal(g.box.right, c.box.right)
+  const [first, second, third] = system.filter(
+    (mark) => mark.in.at(-1) === 'stem',
+  )
+  assert.ok(first && second && third)
+  assert.ok(Math.abs(first.x - c.box.right) < 1)
+  assert.ok(Math.abs(second.x - alone.box.right) < 1)
+  assert.ok(Math.abs(third.x - half.box.left) < 2)
+})
+
+test('a finger’s number in a circle stands in the middle of the circle, over the staff', async () => {
+  const plain = written([['C5/q E5/q G5/h']], { instrument: 'piano' })
+  const score = setFinger(plain, at(0, 0, 0), 0, 4)
+  const ringed = setNoteFlag(
+    score,
+    [{ at: at(0, 0, 0), place: 0 }],
+    'fingerCircled',
+    true,
+  )
+  const [system = []] = await draw(ringed)
+  const [number, circle] = stacked(system, 'finger')
+  const [top = NaN] = staffLines(system)[0] ?? []
+  assert.ok(number && circle)
+  assert.equal(number.text, '4')
+  const middle = ({ box }: Mark) => (box.left + box.right) / 2
+  assert.equal(middle(number), middle(circle))
+  // The number is 10 high from the line it is written on, and the circle leaves
+  // 3 over it and under it.
+  assert.equal(circle.box.right - circle.box.left, 16)
+  assert.equal(number.y - circle.box.top, 13)
+  assert.ok(circle.box.bottom < top)
 })

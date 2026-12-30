@@ -39,6 +39,7 @@ import { addArpeggio, tremolosBetween, type Struck } from './figures.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
 import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
+import { addParentheses, enlargeHeads } from './heads.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
 import { roomOfWords } from './noteWords.ts'
@@ -199,9 +200,9 @@ function tabNotes(
         return position && written ? [{ position, written }] : []
       },
     )
-    const positions = placed.map(({ position }) => ({
+    const positions = placed.map(({ position, written }) => ({
       str: position.string,
-      fret: position.fret,
+      fret: written.inParentheses ? `(${position.fret})` : position.fret,
     }))
     if (positions.length === 0) return undefined
     const note = new TabNote({ ...struct(event), positions })
@@ -398,6 +399,7 @@ export function engraveStaff(
           addBend(note, written.bend, heads[index] ?? 0)
         })
       }
+      addParentheses(note, event)
       addArpeggio(note, event)
       if (event.tremolo) {
         const beams = BEAMS[event.duration.base]
@@ -426,7 +428,9 @@ export function engraveStaff(
     // A beam may have turned a stem, so these come after it.
     events.forEach((event, e) => {
       const note = notes[e]
-      if (note) addArticulations(note, event)
+      if (!note) return
+      enlargeHeads(note, event)
+      addArticulations(note, event)
     })
     engraved.noteVoices.push(softVoice(meta, notes))
     engraved.notes[voiceIndex] = notes

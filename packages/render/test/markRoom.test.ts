@@ -248,3 +248,16 @@ test('an octave line stands clear of a note by the clef the note is under, where
   // and a half out of it. Then the gap of 0.7 and the number, 1.5 high.
   assert.equal(octaveLineReach([measure], [COMMON_TIME], 'above', 0), 3.7)
 })
+
+test('a finger’s number in a circle is given the circle’s room', () => {
+  const plain: Event = {
+    duration: QUARTER,
+    notes: [note('B', 4, { finger: 3 })],
+  }
+  const circled: Event = {
+    duration: QUARTER,
+    notes: [note('B', 4, { finger: 3, fingerCircled: true })],
+  }
+  assert.equal(reach([plain]).above, 3)
+  assert.equal(reach([circled]).above, 3.6)
+})

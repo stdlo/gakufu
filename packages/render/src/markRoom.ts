@@ -42,6 +42,7 @@ export const FINGER_SIZE = '13px'
 // number, a plucking finger's letter with its tail, and a fermata, with
 // this gap between one and the next.
 export const FINGER_HEIGHT = 1
+export const CIRCLED_FINGER_HEIGHT = 1.6
 export const PLUCK_HEIGHT = 1.3
 export const FERMATA_HEIGHT = 1.5
 // A trill's letters are taller than the sign of a mordent or a turn, and
@@ -79,7 +80,8 @@ export type MarkPlace = {
 }
 
 export type WrittenMark =
-  | { kind: 'finger' | 'pluck'; text: string }
+  | { kind: 'finger'; text: string; isCircled?: true }
+  | { kind: 'pluck'; text: string }
   | { kind: 'bend' }
   | { kind: 'ornament'; ornament: OrnamentKind }
   | { kind: 'ornamentSign'; alter: Alter }
@@ -124,10 +126,16 @@ export function marksOn(
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
     ...bendOn(event, side),
-    ...fingers.flatMap(({ finger }) =>
+    ...fingers.flatMap(({ finger, fingerCircled }) =>
       finger === undefined
         ? []
-        : [{ kind: 'finger' as const, text: String(finger) }],
+        : [
+            {
+              kind: 'finger' as const,
+              text: String(finger),
+              ...(fingerCircled && { isCircled: true as const }),
+            },
+          ],
     ),
     ...plucks.flatMap(({ pluck }) =>
       pluck ? [{ kind: 'pluck' as const, text: pluck }] : [],
@@ -140,7 +148,7 @@ export function marksOn(
 function heightOf(mark: WrittenMark): number {
   switch (mark.kind) {
     case 'finger':
-      return FINGER_HEIGHT
+      return mark.isCircled ? CIRCLED_FINGER_HEIGHT : FINGER_HEIGHT
     case 'pluck':
       return PLUCK_HEIGHT
     case 'bend':
