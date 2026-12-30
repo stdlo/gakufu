@@ -12,8 +12,12 @@ export { ReadRefused, type Refusal } from './refused.ts'
 
 export type ReadProgress =
   // What reads music is being fetched and started: how much of the fetching
-  // is done, from 0 to 1.
+  // is done, from 0 to 1. A part of it is fetched before the staves are found,
+  // and the rest after.
   | { kind: 'fetching'; share: number }
+  // The page whose staves are being found, counted among those that are to
+  // be read. Every page is taken through this before the first is read.
+  | { kind: 'finding'; page: number; of: number }
   // The page that is being read, counted among those that are to be, and
   // how many of its staves are read.
   | { kind: 'reading'; page: number; of: number; staves: number }
@@ -51,8 +55,12 @@ export async function readFiles(
 ): Promise<ReadPages> {
   onProgress({ kind: 'fetching', share: 0 })
   let reading = { page: 0, of: 0, staves: 0 }
+  let fetched = 0
   const starting = startHomr(base, {
-    onFetched: (share) => onProgress({ kind: 'fetching', share }),
+    onFetched: (share) => {
+      fetched = share
+      onProgress({ kind: 'fetching', share })
+    },
     onStaff: () => {
       reading = { ...reading, staves: reading.staves + 1 }
       onProgress({ kind: 'reading', ...reading })
@@ -64,17 +72,25 @@ export async function readFiles(
   const pictures = await drawn({ files, typed, base })
   const homr = await starting
 
-  const pages: ReadPages['pages'] = []
-  let withMusic = 0
+  const of = pictures.length
+  const found: { page: PagePicture; hasStaves: boolean }[] = []
   for (const [index, page] of pictures.entries()) {
-    reading = { page: index + 1, of: pictures.length, staves: 0 }
-    onProgress({ kind: 'reading', ...reading })
+    onProgress({ kind: 'finding', page: index + 1, of })
     const picture = new Uint8Array(await page.picture.arrayBuffer())
     const kind = page.picture.type === 'image/png' ? 'png' : 'jpg'
-    const found = await homr.readPage(picture, kind)
-    if (found) withMusic += 1
-    pages.push({ ...page, reading: found ?? { systems: [], measures: [] } })
+    found.push({ page, hasStaves: homr.findStaves(picture, kind) })
   }
-  if (withMusic === 0) throw new ReadRefused({ kind: 'no music' })
+  if (!found.some(({ hasStaves }) => hasStaves)) {
+    throw new ReadRefused({ kind: 'no music' })
+  }
+  onProgress({ kind: 'fetching', share: fetched })
+  await homr.startReading()
+
+  const pages = found.map(({ page, hasStaves }, index) => {
+    if (!hasStaves) return { ...page, reading: { systems: [], measures: [] } }
+    reading = { page: index + 1, of, staves: 0 }
+    onProgress({ kind: 'reading', ...reading })
+    return { ...page, reading: homr.readPage() }
+  })
   return { musicXml: homr.score(), pages }
 }

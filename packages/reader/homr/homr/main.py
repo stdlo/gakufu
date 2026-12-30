@@ -194,12 +194,21 @@ class ProcessingConfig:
     title_detection: bool
 
 
+# What detect_staffs_in_image gives: the staffs, the image they are read from, the debug
+# output, the title, the number of staffs and the mapping back to the input image.
+DetectedStaffs = tuple[list[MultiStaff], NDArray, Debug, Future[str], int, PointMapping]
+
+
 def process_image(
     image_path: str,
     config: ProcessingConfig,
     xml_generator_args: XmlGeneratorArguments,
     inherited_times: list[TimeSignature | None] | None = None,
+    detected: DetectedStaffs | None = None,
 ) -> str:
+    """
+    detected is what detect_staffs_in_image gave for this image, if it already ran.
+    """
     eprint("Processing " + image_path)
     xml_file = replace_extension(image_path, ".musicxml")
     debug_cleanup: Debug | None = None
@@ -223,8 +232,8 @@ def process_image(
             # two code paths feed the symbol-recognition encoder consistent input.
             image = color_adjust.apply_clahe(image)
         else:
-            multi_staffs, image, debug, title_future, _, to_input_image = detect_staffs_in_image(
-                image_path, config
+            multi_staffs, image, debug, title_future, _, to_input_image = (
+                detected or detect_staffs_in_image(image_path, config)
             )
         debug_cleanup = debug
         multi_staffs = repair_systems(debug, multi_staffs)
@@ -398,9 +407,7 @@ def group_staffs(predictions: InputPredictions, staffs: list[Staff]) -> list[Mul
     return staff_relations.group_staffs(staffs, pairs, probabilities)
 
 
-def detect_staffs_in_image(
-    image_path: str, config: ProcessingConfig
-) -> tuple[list[MultiStaff], NDArray, Debug, Future[str], int, PointMapping]:
+def detect_staffs_in_image(image_path: str, config: ProcessingConfig) -> DetectedStaffs:
     single = detect_single_staffs(image_path, config)
     debug, staffs = single.debug, single.staffs
     if config.title_detection:

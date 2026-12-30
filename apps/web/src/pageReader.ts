@@ -14,9 +14,6 @@ const LEAST_MEMORY_GB = 4
 const TOO_LITTLE_MEMORY =
   'Too little memory here. Use the script below, on a computer.'
 
-const OLD_BROWSER =
-  'This browser is too old. Use a newer one, or the script below.'
-
 const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 
 const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
@@ -56,8 +53,6 @@ function refusedAtOnce(files: File[]): string | undefined {
   ) {
     return ONE_KIND
   }
-  // homr's Python waits for its models by switching stacks in WebAssembly.
-  if (!('Suspending' in WebAssembly)) return OLD_BROWSER
   if (
     'deviceMemory' in navigator &&
     typeof navigator.deviceMemory === 'number' &&
@@ -101,7 +96,7 @@ export function readInPage(
           const message = data.while === 'fetching' ? NOT_FETCHED : STOPPED
           end(() => reject(new ReadFailed(message)))
         } else {
-          isReading = data.kind === 'reading'
+          isReading = data.kind !== 'fetching'
           onProgress(data)
         }
       },

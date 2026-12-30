@@ -71,6 +71,11 @@ const unendingFetch = new EventEmitter<{ asked: []; leftOff: [] }>()
 let slowFolder: string | undefined
 type Sending = { response: ServerResponse; left: Buffer }
 const sending = new Set<Sending>()
+// Whether what reads a PDF runs with no way to switch stacks in WebAssembly,
+// as in Safari before 27.
+let isWithoutSwitching = false
+const NO_SWITCHING =
+  'delete WebAssembly.Suspending; delete WebAssembly.promising;\n'
 let server: Server
 let browser: Browser
 let address: string
@@ -121,6 +126,9 @@ before(async () => {
           'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
           'cache-control': isKept ? 'max-age=600' : 'no-store',
         })
+        if (isWithoutSwitching && file.startsWith('reader/readPages')) {
+          response.write(NO_SWITCHING)
+        }
         if (slowFolder && file.startsWith(slowFolder)) {
           response.flushHeaders()
           const slowly = { response, left: body }
@@ -344,9 +352,16 @@ function pressRead(page: Page): Promise<void> {
   return page.getByRole('button', { name: 'Read', exact: true }).click()
 }
 
-// The reader has all it needs and has begun on the page.
+// The reader has begun on the page: it has what finds its staves.
+function findingBegun(page: Page): Promise<void> {
+  return page
+    .getByText('Finding the staves: page 1 of 1…')
+    .waitFor({ timeout: 120_000 })
+}
+
+// The reader has all it needs, and has found the staves of the page.
 function readingBegun(page: Page): Promise<void> {
-  return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 120_000 })
+  return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 300_000 })
 }
 
 // The reader's workers have ended, which a browser may tell a test a
@@ -368,10 +383,11 @@ async function cancelReading(page: Page): Promise<void> {
 const TIME_TO_READ = { timeout: 600_000 }
 
 test(
-  'a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
+  'a PDF is read in the page once “Read” is pressed, in a browser that can’t switch stacks in WebAssembly, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
   TIME_TO_READ,
   async () => {
     asked.length = 0
+    isWithoutSwitching = true
     const page = await openControlled()
     const elsewhere: string[] = []
     const sent: string[] = []
@@ -390,6 +406,7 @@ test(
 
     await pressRead(page)
     await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
+    isWithoutSwitching = false
     // Its title and its composer are the words the PDF holds over the music.
     const score = await savedScore(page, 'Minuet in A minor')
     assert.equal(score.composer, 'Johann Sebastian Bach')
@@ -448,9 +465,12 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
   await page.context().close()
 })
 
+const SEGNET =
+  'reader/homr-1.0.0/segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f.zip'
+
 test('“Cancel” leaves off fetching what reads the music', async () => {
   const page = await openControlled()
-  unending = 'reader/homr-1.0.0/numbers_v1.zip'
+  unending = SEGNET
   const within = { signal: AbortSignal.timeout(60_000) }
   const asked = once(unendingFetch, 'asked', within)
   const leftOff = once(unendingFetch, 'leftOff', within)
@@ -501,11 +521,11 @@ test(
     await page
       .getByRole('alert')
       .getByText('The reader didn’t load. Check the network, then “Read”.')
-      .waitFor({ timeout: 120_000 })
+      .waitFor({ timeout: 300_000 })
     await workersEnded(page)
     refused = undefined
     await pressRead(page)
-    await readingBegun(page)
+    await findingBegun(page)
     await cancelReading(page)
     await page.context().close()
   },
@@ -528,7 +548,7 @@ test(
     })
     await chooseMinuet(page)
     await pressRead(page)
-    await readingBegun(page)
+    await findingBegun(page)
     await cancelReading(page)
     assert.deepEqual(
       await page.evaluate(async () => {

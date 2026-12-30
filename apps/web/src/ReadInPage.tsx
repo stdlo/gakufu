@@ -15,12 +15,14 @@ import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
 function statusOf(progress: ReadProgress): string {
   if (progress.kind === 'fetching') return 'Fetching the reader…'
-  const { page, of, staves } = progress
+  const page = `page ${progress.page} of ${progress.of}…`
+  if (progress.kind === 'finding') return `Finding the staves: ${page}`
+  const { staves } = progress
   const read =
     staves === 0
       ? ''
       : ` ${staves === 1 ? '1 staff' : `${staves} staves`} read.`
-  return `Reading page ${page} of ${of}…${read}`
+  return `Reading ${page}${read}`
 }
 
 const NOT_MATCHED = 'Pages and their words: measures couldn’t be matched'

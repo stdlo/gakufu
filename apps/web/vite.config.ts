@@ -186,6 +186,9 @@ export default defineConfig({
     },
   },
   worker: {
+    // Every worker is started as a module, and ONNX Runtime's script waits at
+    // its top level, which only a module may.
+    format: 'es',
     rolldownOptions: {
       output: {
         entryFileNames: ({ name }) =>

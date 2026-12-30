@@ -1,14 +1,18 @@
 """Reads pages of printed music with homr, for the web page that runs it.
 
 The page writes a picture of each page of music into this file system, asks
-for it to be read, and in the end takes the score of all of them as MusicXML.
-homr's own steps are used for one picture, and for joining pages.
+for the staves of all of them to be found and then for each to be read, and in
+the end takes the score of all of them as MusicXML. homr's own steps are used
+for one picture, and for joining pages.
 """
 
 import os
 import sys
 import types
 import xml.etree.ElementTree as ET
+from collections import deque
+
+import cv2
 
 
 def _stand_in(name, **contents):
@@ -26,9 +30,15 @@ _stand_in("pypdfium2")
 _stand_in("requests")
 
 from homr import number_recognition, staff_relations  # noqa: E402
-from homr.main import NoStaffDetectedError, ProcessingConfig, process_image  # noqa: E402
+from homr.main import (  # noqa: E402
+    NoStaffDetectedError,
+    ProcessingConfig,
+    detect_staffs_in_image,
+    process_image,
+)
 from homr.music_xml_generator import XmlGeneratorArguments, last_time_signatures  # noqa: E402
 from homr.relieur import process_concat  # noqa: E402
+from homr.segmentation import inference_segnet  # noqa: E402
 from homr.segmentation.config import segnet_path_onnx  # noqa: E402
 from homr.transformer.configs import default_config  # noqa: E402
 
@@ -61,28 +71,52 @@ CONFIG = ProcessingConfig(
     title_detection=False,
 )
 
+# The pages whose staves are found and which are still to be read: the path of
+# each with what homr found.
+found = deque()
+
 # The score of each page read so far, as the file homr wrote.
 scores: list[str] = []
 
 
-def read_page(image_path: str) -> str | None:
+def find_staves(image_path: str) -> bool:
     """
-    Reads one page. Gives what homr says of it beside its score, as JSON: where
-    its staves and bar lines are, and for each measure its notes with how sure
-    the model was of each. None when the page has no music.
+    Finds the staves of a page, the first of the two steps of reading it, and says
+    whether it has any. Every page is taken through this step before the first is
+    read: it needs one large model and the next step the others, and a phone has
+    no room for all of them.
     """
-    # A page goes on in the time signature the page before it ended in.
-    times = last_time_signatures(ET.parse(scores[-1]).getroot()) if scores else None
     try:
-        scores.append(process_image(image_path, CONFIG, XmlGeneratorArguments(), times))
+        staves, image, debug, *rest = detect_staffs_in_image(image_path, CONFIG)
     except NoStaffDetectedError:
-        return None
+        return False
     finally:
         os.remove(image_path)
-        # homr draws what it found over the page, which nothing here shows.
-        teaser = os.path.splitext(image_path)[0] + "_teaser.png"
-        if os.path.exists(teaser):
-            os.remove(teaser)
+    # A page waits as a PNG, a small part of its size. Its colours are only for
+    # the picture homr draws of what it found, which nothing here shows.
+    debug.original_image = None
+    found.append((image_path, staves, cv2.imencode(".png", image)[1], debug, rest))
+    return True
+
+
+def staves_found() -> None:
+    """Closes the model that finds staves, once every page has been through it."""
+    inference_segnet._segnet_inference = None
+
+
+def read_page() -> str:
+    """
+    Reads the next page that has staves. Gives what homr says of it beside its
+    score, as JSON: where its staves and bar lines are, and for each measure its
+    notes with how sure the model was of each.
+    """
+    image_path, staves, png, debug, rest = found.popleft()
+    image = debug.original_image = cv2.imdecode(png, cv2.IMREAD_GRAYSCALE)
+    # A page goes on in the time signature the page before it ended in.
+    times = last_time_signatures(ET.parse(scores[-1]).getroot()) if scores else None
+    detected = (staves, image, debug, *rest)
+    scores.append(process_image(image_path, CONFIG, XmlGeneratorArguments(), times, detected))
+    os.remove(os.path.splitext(image_path)[0] + "_teaser.png")
     reading_path = os.path.splitext(image_path)[0] + "_reading.json"
     with open(reading_path, encoding="utf-8") as file:
         reading = file.read()
