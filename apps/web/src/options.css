@@ -1,18 +1,13 @@
 /* Options is as large whatever is chosen in it, and all that is in it
    stays where it is, so that nothing moves under the hand that chooses.
-   What the looks and compact change elsewhere is therefore set here once:
-   the room between things, the height of a control, and that of a line,
-   whichever letters stand on it. Compact's letters are 14/15 as large as
-   roomy's, and its lines are not. */
+   What the looks change elsewhere is therefore set here once: the room
+   between things, the height of a control, and that of a line, whichever
+   letters stand on it. */
 #options {
   --room: 1;
   --control: max(34px, 2.25rem);
-  --options-line: 1.2rem;
+  --options-line: 1.3rem;
   line-height: var(--options-line);
-}
-
-[data-density='compact'] #options {
-  --options-line: calc(1.2rem * 15 / 14);
 }
 
 /* A setting that is not offered, as light or dark in a look with a ground
@@ -293,57 +288,6 @@
 .measure {
   display: block;
   height: auto;
-}
-
-/* How close the controls stand: the same small bar with room and without,
-   of three tools with a word on each, the middle one pressed. */
-.tools-of {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  width: 100%;
-  height: 30px;
-  padding: 0 var(--space-4);
-  background: var(--chrome);
-  border-radius: var(--round-small);
-}
-
-.tools-of i {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 20px;
-  border: 1px solid var(--edge);
-  border-radius: var(--round);
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.tools-of .pressed {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--on-pressed);
-}
-
-.tools-of i::before {
-  content: '';
-  width: 16px;
-  height: 3px;
-  background: currentColor;
-}
-
-.tools-of.compact {
-  gap: var(--space-2);
-}
-
-.tools-of.compact i {
-  width: 22px;
-  height: 14px;
-}
-
-.tools-of.compact i::before {
-  width: 14px;
-  height: 2px;
 }
 
 /* Two settings side by side where there is room for both. */

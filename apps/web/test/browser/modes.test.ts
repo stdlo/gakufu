@@ -1678,14 +1678,14 @@ test('stored settings that are not choices fall back to the defaults, and one th
   await page.evaluate(() =>
     localStorage.setItem(
       'gakufu.settings',
-      JSON.stringify({ accent: 'chartreuse', theme: 7, density: 'compact' }),
+      JSON.stringify({ accent: 'chartreuse', theme: 7, paper: 'cream' }),
     ),
   )
   await page.reload()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
-    { look: 'label', accent: 'vermilion', paper: 'white', density: 'compact' },
+    { look: 'label', accent: 'vermilion', paper: 'cream' },
   )
   assert.deepEqual(errors, [])
 })

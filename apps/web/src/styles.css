@@ -17,9 +17,9 @@
 :root {
   color-scheme: light dark;
   /* Every gap, padding, and margin is one of these steps, in pixels as wide
-     as its name says where there is full room, and the wider ones, below,
-     less where compact is chosen. */
-  --room: 1;
+     as its name says, and the wider ones, below, a quarter less but in
+     Options. */
+  --room: 0.75;
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
@@ -38,15 +38,15 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
-  --control: max(34px, 2.25rem);
+  --control: max(28px, 2rem);
   /* The letters of the app's name and of titles. The music's scripts bring
      them as Academico, after the library is shown, so until then the page
      has them from a file. */
   --title-font: Academico, 'Academico of the page', Georgia, serif;
   font-family: system-ui, sans-serif;
-  /* 15 pixels in a browser whose letters are as large as they come, and more
+  /* 14 pixels in a browser whose letters are as large as they come, and more
      where its user has asked for larger ones. Every other size follows. */
-  font-size: 93.75%;
+  font-size: 87.5%;
 }
 
 /* Worked out for the page, and again for Options, whose room is its own. */
@@ -56,12 +56,6 @@
   --space-12: calc(12px * var(--room));
   --space-16: calc(16px * var(--room));
   --space-24: calc(24px * var(--room));
-}
-
-:root[data-density='compact'] {
-  --room: 0.75;
-  --control: max(28px, 2rem);
-  font-size: 87.5%;
 }
 
 /* The one colour, and what is written on it. A look with inks of its own

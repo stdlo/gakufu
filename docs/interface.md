@@ -4,13 +4,13 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Spacing
 
-- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. Compact, in Options, draws the four widest a quarter narrower, and every letter a little smaller, from the same rules. A phone starts compact and every other screen roomy. Options itself has the same room in both, so that choosing between them moves nothing in it. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
+- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. The four widest are drawn a quarter narrower than their names, but in Options. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
 - 8 between controls in a row, 4 between a field's name and the field, 12 between the rows of a form, 16 inside what opens over the page, and 24 around a page.
 - Nothing is lined up with a negative margin: the box that is off is put right.
 
 ## Type
 
-- Sizes follow the browser's own text size: the page is 15 pixels where that is 16, or 14 where compact is chosen, and a size in pixels is only a least one.
+- Sizes follow the browser's own text size: the page is 14 pixels where that is 16, and a size in pixels is only a least one.
 - What is read or typed is 1rem, the headings of popovers and panels too, which are bold unless the look sets them otherwise.
 - What explains is `--text-small`.
 - A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. In Label the words on a button are small print too, but for a menu's commands, which are read as a list, and a line of To check, which is a sentence. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
@@ -20,13 +20,13 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Controls
 
-- Every button, field, and tool is `--control` high, which is 44 under a finger, roomy or compact, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
+- Every button, field, and tool is `--control` high, which is 44 under a finger, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
 - The primary button finishes a form or begins a score. A form has one. It is filled as the look fills it: with the colour in Label and Plain.
 - What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Plain with the tint, its words in ink, and in Label printed solid in the colour. Words and a focus ring that stand on it have `--on-pressed`.
 - With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
 - A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
-- Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark, roomy or compact. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
+- Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
 - The top of the library is one row where its column is as wide as it grows, from 821 pixels, and two on a narrower one, whose second has the ways to bring a score in. On a phone the search, with Help, has a row between them. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 

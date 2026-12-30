@@ -483,14 +483,12 @@ test('an option is applied where the browser refuses to store it', async () => {
   assert.deepEqual(errors, [])
 })
 
-// Each width that is tried, with the buttons of each kind.
-const PHONES = [390, 360].flatMap((width) =>
-  (['roomy', 'compact'] as const).map((density) => ({ width, density })),
-)
+// Each width that is tried.
+const PHONES = [390, 360]
 
-for (const { width, density } of PHONES) {
-  test(`on the library every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
-    const { page, errors } = await openApp(width, 844, density)
+for (const width of PHONES) {
+  test(`on the library every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
     await assertUsable(page, 'The library')
     for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
       await press(page, panel)
@@ -502,8 +500,8 @@ for (const { width, density } of PHONES) {
     assert.deepEqual(errors, [])
   })
 
-  test(`in the editor every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
-    const { page, errors } = await openApp(width, 844, density)
+  test(`in the editor every control is named, large enough, and on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
     await press(page, 'Speed, 100%')
@@ -542,9 +540,9 @@ async function modeOn(page: Page, button: string) {
   }
 }
 
-for (const { width, density } of PHONES) {
-  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide, ${density}`, async () => {
-    const { page, errors } = await openApp(width, 844, density)
+for (const width of PHONES) {
+  test(`every mode is entered and left by its button, and its word is read, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width)
     await openSample(page, 'Ode to Joy')
     assert.equal(await page.locator('.status .mode').textContent(), 'View')
     await press(page, 'Edit')
