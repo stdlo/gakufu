@@ -194,7 +194,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. The tempo in “This score” is the first measure's, and a later change is set on its measure. Speed is the playback's.
 - Repeat is playing a passage round and round. What is written in the music for playing a part of it again is a repeat sign.
 - Commands on the button, and the command list in a sentence.
-- Make a score, for every form that ends in one, Make a song for one that ends in a song, and Make it where the text says which.
+- Make a score, for every form that ends in one, Make a song for what ends in a song, Make sheet music for the lead sheet of one, and Make it where the text says which.
 - Play and Pause for what sounds, and Scroll and Stop for a sheet that moves by itself. Never autoscroll or teleprompter.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.

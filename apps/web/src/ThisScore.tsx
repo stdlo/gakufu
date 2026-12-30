@@ -16,6 +16,7 @@ import { Opener, Popover } from './Popover.tsx'
 import {
   DUPLICATE,
   instrumentActions,
+  MAKE_SONG,
   PART_AS_SCORE,
   UNCHANGING_ACTIONS,
   type ScoreAction,
@@ -59,7 +60,7 @@ function hasOwnControl({ id, isLong, oneOf }: Command): boolean {
     id === 'piano' ||
     id === 'options' ||
     ROWS.some((row) => row.id === id) ||
-    [DUPLICATE, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
+    [DUPLICATE, MAKE_SONG, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
       ({ command }) => command === id,
     )
   )
@@ -202,7 +203,11 @@ export function ThisScore(props: {
       </div>
       {group(NAMING)}
       {!props.isLinked &&
-        tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
+        tools([
+          ...instrumentActions(part.instrument),
+          PART_AS_SCORE,
+          MAKE_SONG,
+        ])}
       {isRecorder && group(RECORDER)}
       <fieldset>
         <legend>Shown under it</legend>

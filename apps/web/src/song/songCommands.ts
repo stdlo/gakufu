@@ -3,6 +3,7 @@
 
 import type { Song } from '@gakufu/song'
 import { CHOICES, chooseSetting } from '../settings.ts'
+import type { RiffPlace } from './conversions.ts'
 import type { Going } from './going.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
@@ -32,6 +33,8 @@ export function songCommands(on: {
   refuse: (why: string) => void
   read: () => void
   give: (action: SongAction) => void
+  riffs: RiffPlace[]
+  takeRiff: (riff: RiffPlace) => void
   duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
   openLine: () => void
@@ -128,6 +131,12 @@ export function songCommands(on: {
       words: action.words,
       keys: action.keys,
       run: () => on.give(action),
+    })),
+    ...on.riffs.map((riff) => ({
+      title: `Make a score of the riff: ${riff.name}`,
+      words: 'tab guitar convert',
+      keys: [],
+      run: () => on.takeRiff(riff),
     })),
     ...CHOICES.songColumns.map((columns) => ({
       title: columns === '1' ? 'One column on paper' : 'Two columns on paper',

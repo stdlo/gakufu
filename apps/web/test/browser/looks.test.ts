@@ -1362,6 +1362,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Change to recorder',
     'Change to guitar',
     'Part as a new score',
+    'Make a song',
     'Duplicate',
     'Share a link',
     'Save a copy',
@@ -1387,6 +1388,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Change to recorder',
     'Change to guitar',
     'Part as a new score',
+    'Make a song',
     'Options',
   ])
   await menu

@@ -138,6 +138,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A press on a chord plays it and shows how it is held. Type another name there to change it, here or everywhere.',
     'The shapes the sheet came with are first. The others are the usual ones.',
     '“This song” has the title, the capo, the tempo, and strum patterns to add.',
+    '“Make sheet music”, there too, makes a score with the words, the chords, slashes for the strum, and room for the melody.',
+    'A riff makes a score of its own, and “Make a song”, in “This score”, a song of a score’s words and chord names.',
     'A capo in the same key has other chords under it. With the same chords the song sounds higher.',
     'For piano the names are what sounds, so no capo is said.',
     '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',

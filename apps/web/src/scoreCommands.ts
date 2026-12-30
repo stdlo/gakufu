@@ -274,6 +274,15 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'extract take arrange one hand voice staff instrument recorder',
     act: (shell) => shell.takePart(),
   },
+  {
+    kind: 'score',
+    button: 'score',
+    id: 'makeSong',
+    in: 'any',
+    title: 'Make a song',
+    words: 'sheet of its words lyrics and chord names convert',
+    act: (shell) => shell.makeSong(),
+  },
   ...SOUND_CHOICES.map((sound): Command => ({
     kind: 'playing',
     button: 'score',

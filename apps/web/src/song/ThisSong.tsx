@@ -13,13 +13,18 @@ import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { commonStrums } from './commonStrums.ts'
+import type { RiffPlace } from './conversions.ts'
 import type { Goer, Going } from './going.ts'
 import { HowPlayed, Sounds } from './HowPlayed.tsx'
-import { SONG_ACTIONS, type SongAction } from './songActions.ts'
+import { MAKE_SCORE, SONG_ACTIONS, type SongAction } from './songActions.ts'
 import type { Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
 export const THIS_SONG = 'this-song'
+
+const GIVING = SONG_ACTIONS.filter(
+  (action) => !action.format && action !== MAKE_SCORE,
+)
 
 type Change = (change: (song: Song) => Changed) => void
 
@@ -212,6 +217,8 @@ export function ThisSong(props: {
   onChange: Change
   onDo: (action: SongAction) => void
   onDuplicate: () => void
+  riffs: RiffPlace[]
+  onRiff: (riff: RiffPlace) => void
   onDuration: (duration: number | undefined) => void
   onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
@@ -254,7 +261,7 @@ export function ThisSong(props: {
         <OpenKeptMark id={song.id} />
       </p>
       <div className="actions">
-        {SONG_ACTIONS.filter(({ format }) => !format).map((action) => (
+        {GIVING.map((action) => (
           <button
             key={action.does}
             className="tool"
@@ -270,6 +277,27 @@ export function ThisSong(props: {
         )}
       </div>
       <Export onDo={onDo} />
+      <div className="actions">
+        <button className="tool" onClick={() => onDo(MAKE_SCORE)}>
+          {MAKE_SCORE.label}
+        </button>
+      </div>
+      {props.riffs.length > 0 && (
+        <details>
+          <summary>Make a score of a riff</summary>
+          <div className="actions">
+            {props.riffs.map((riff) => (
+              <button
+                key={`${riff.section} ${riff.line}`}
+                className="tool"
+                onClick={() => props.onRiff(riff)}
+              >
+                {riff.name}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       <HowPlayed
         song={song}
         goer={props.goer}

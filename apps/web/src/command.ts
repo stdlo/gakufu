@@ -42,6 +42,7 @@ export type Shell = {
   changeInstrument: (instrument: Instrument) => void
   takePart: () => void
   duplicate: () => void
+  makeSong: () => void
   closeScore: () => void
   // Turns the page a screenful on or back, and in a list goes on to the
   // next score from the end of one, or back from its start.

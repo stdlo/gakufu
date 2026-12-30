@@ -378,6 +378,7 @@ export function App() {
         list={list}
         told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
+        onImported={(id, report) => void openImported(id, report)}
       />
     )
   }
@@ -395,6 +396,7 @@ export function App() {
       report={imported?.id === opened.id ? imported.report : undefined}
       keptReport={opened.report}
       onReportClosed={() => setImported(undefined)}
+      onSongRead={showRead}
     />
   )
 }

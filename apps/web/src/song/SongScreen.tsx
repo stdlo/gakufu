@@ -1,6 +1,8 @@
+import type { ImportReport } from '@gakufu/core'
 import { withFields, type Song, type Told } from '@gakufu/song'
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -31,6 +33,12 @@ import {
   type ChordHeld,
 } from './ChordPopover.tsx'
 import { shapeOf } from './chordShapes.ts'
+import {
+  makeRiffScore,
+  makeSheetMusic,
+  riffsOf,
+  type RiffPlace,
+} from './conversions.ts'
 import {
   canUndo,
   changed,
@@ -79,6 +87,8 @@ export function SongScreen(props: {
   // What the reading of the sheet it was just made of left out or guessed.
   told: Told[]
   onToldClosed: () => void
+  // A score was made of the song, with a report of what it has not.
+  onImported: (id: string, report: ImportReport) => void
 }) {
   const { open, linked, list } = props
   const editing = useSyncExternalStore(open.onChange, open.now)
@@ -238,6 +248,7 @@ export function SongScreen(props: {
     setSharedAs(undefined)
     if (does === 'print') print()
     else if (does === 'saveCopy') saveSongCopy(song)
+    else if (does === 'makeScore') void makeScore(() => makeSheetMusic(song))
     else if (does === 'shareLink') void shareSong(song).then(setSharedAs)
     else {
       const told = saveChordPro(song)
@@ -248,6 +259,20 @@ export function SongScreen(props: {
       )
     }
   }
+
+  // Makes a score of the song or of some of it, and opens that.
+  async function makeScore(make: () => ReturnType<typeof makeSheetMusic>) {
+    try {
+      const { id, report } = await make()
+      props.onImported(id, report)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const riffs = useMemo(() => riffsOf(song), [song])
+  const takeRiff = (riff: RiffPlace) =>
+    void makeScore(() => makeRiffScore(song, riff))
 
   async function duplicate() {
     try {
@@ -283,6 +308,8 @@ export function SongScreen(props: {
     refuse: setNotice,
     read: toggleReading,
     give,
+    riffs,
+    takeRiff,
     duplicate: () => void duplicate(),
     showSong: () => showPopover(THIS_SONG),
     showOptions: () => showPopover('options'),
@@ -490,6 +517,8 @@ export function SongScreen(props: {
         notice={notice}
         onChange={change}
         onDo={give}
+        riffs={riffs}
+        onRiff={takeRiff}
         onDuplicate={() => void duplicate()}
         onDuration={setDuration}
         onHear={(sound) => {

@@ -337,16 +337,17 @@ export function Library(props: {
   function row(listed: Listed) {
     if (listed.deleted !== undefined) return deletedRow(listed, true)
     if (!isOfNotes(listed)) {
-      const Row = listed.song ? SongRow : PagesRow
-      return (
-        <Row
-          key={listed.id}
-          listed={listed}
-          hasPlace={atPlace.isUsed}
-          isKept={atPlace.kept.get(listed.id) === markOf(listed)}
-          onChanged={listAll}
-          onDeleted={() => listDeleted(listed.id)}
-        />
+      const row = {
+        listed,
+        hasPlace: atPlace.isUsed,
+        isKept: atPlace.kept.get(listed.id) === markOf(listed),
+        onChanged: listAll,
+        onDeleted: () => listDeleted(listed.id),
+      }
+      return listed.song ? (
+        <SongRow key={listed.id} {...row} onImported={props.onImported} />
+      ) : (
+        <PagesRow key={listed.id} {...row} />
       )
     }
     return (
@@ -363,6 +364,7 @@ export function Library(props: {
             ...(instrument && { instrument }),
           })
         }
+        onSongRead={props.onSongRead}
         onDeleted={() => listDeleted(listed.id)}
       />
     )

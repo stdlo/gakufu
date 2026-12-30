@@ -1,4 +1,5 @@
 import { setInstrument, type Instrument, type Score } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useRef, useState } from 'react'
 import {
   changeScore,
@@ -10,6 +11,7 @@ import {
 } from './db.ts'
 import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
 import { saveCopy } from './download.ts'
+import { loadSongs } from './lazy.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { KeptMark } from './Place.tsx'
 import { duplicate } from './newScores.ts'
@@ -44,6 +46,8 @@ export function ScoreRow(props: {
   // A part of the score is to be made a new one, for the instrument it was to
   // be changed to, if it was.
   onTakePart: (score: Score, instrument?: Instrument) => void
+  // A song was made of the score, which says what it has not.
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const { listed, onChanged, onRead, onDeleted, onTakePart } = props
   const { id, title, instruments } = listed
@@ -119,6 +123,12 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
+  async function makeSong(score: Score) {
+    const songs = await loadSongs()
+    const { id, told } = await songs.makeSong(score)
+    props.onSongRead(id, told)
+  }
+
   async function removeCopy(id: string) {
     await deleteScore(id)
     await onChanged()
@@ -164,6 +174,8 @@ export function ScoreRow(props: {
         }
       case 'takePart':
         return { label, run: () => withScore((score) => onTakePart(score)) }
+      case 'makeSong':
+        return { label, run: () => withScore(makeSong) }
       case 'duplicate':
         return { label, run: () => withScore(makeCopy) }
       case 'delete':

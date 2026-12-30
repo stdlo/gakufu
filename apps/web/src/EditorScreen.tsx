@@ -5,6 +5,7 @@ import {
   type Instrument,
   type Score,
 } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
@@ -46,6 +47,7 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LookUp, LOOK_UP } from './LookUp.tsx'
+import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
@@ -205,6 +207,8 @@ export function EditorScreen(props: {
   // What was kept of the import with the score.
   keptReport: KeptReport | undefined
   onReportClosed: () => void
+  // A song was made of the score, which says what it has not.
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const id = useEditor((editor) => editor.score.id)
   const title = useEditor((editor) => editor.score.title)
@@ -342,6 +346,15 @@ export function EditorScreen(props: {
     },
     takePart: () => ifKept(askForPart),
     duplicate: () => ifKept(() => void orSayWhy(openDuplicate)),
+    makeSong: () =>
+      ifKept(
+        () =>
+          void orSayWhy(async (score) => {
+            const songs = await loadSongs()
+            const { id, told } = await songs.makeSong(score)
+            props.onSongRead(id, told)
+          }),
+      ),
     closeScore: () => {
       location.hash = props.list ? listAddress(props.list.id) : '#/'
     },
