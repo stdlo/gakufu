@@ -498,3 +498,13 @@ test('a finger that goes on from a chord held at a stretch leaves a finger for e
   assert.deepEqual(shapes(pulled), ['1: x x 6-9 x x 10'])
   assert.equal(fingers(handsIn(pulled)[0]?.places ?? []), '1 3 4')
 })
+
+test('rests under chord symbols are no position of a piano’s hand', () => {
+  const score = scoreOf('piano', [
+    [under('C', picked('-', 'whole'))],
+    [played('C4 E4 G4 C5')],
+  ])
+  assert.deepEqual(keys(score, 0), ['2: C4(1) E4(2) G4(3) C5(5)'])
+  const onlyRests = scoreOf('piano', [[under('C', picked('-', 'whole'))]])
+  assert.deepEqual(keys(onlyRests, 0), [])
+})

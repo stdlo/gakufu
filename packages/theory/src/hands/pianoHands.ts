@@ -96,15 +96,19 @@ export function pianoHands(
   moments: Moment[],
   hand: 'left' | 'right',
 ): PianoHand[] {
-  const starts = fewestRuns(moments, (start) => positionEnds(moments, start))
+  // A chord's name over a rest gives the hand nothing to do.
+  const played = moments.filter(({ events }) =>
+    events.some(({ notes }) => notes.length > 0),
+  )
+  const starts = fewestRuns(played, (start) => positionEnds(played, start))
   return starts.flatMap((start, index) => {
-    const run = moments.slice(start, starts[index + 1])
+    const run = played.slice(start, starts[index + 1])
     const [first] = run
     const at = first?.events[0]?.at
     if (!first || !at) return []
     // A key's finger is the first the score gives it in the position.
     const notes = run
-      .flatMap((_, offset) => notesAt(moments, start + offset))
+      .flatMap((_, offset) => notesAt(played, start + offset))
       .toSorted((a, b) => Number(!a.finger) - Number(!b.finger))
     return [
       {
