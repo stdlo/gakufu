@@ -103,7 +103,6 @@
 /* It is as wide as its print needs, where the browser sets letters larger. */
 .sticker {
   --sticker: max(92px, 6rem);
-  --sticker-most: 148px;
   position: relative;
   flex: none;
   width: var(--sticker);
@@ -122,7 +121,7 @@
   height: 100%;
   padding: 0;
   color: inherit;
-  font: 600 0.6rem/1.4 var(--small-font);
+  font: 600 var(--sticker-print) / 1.4 var(--small-font);
   letter-spacing: 0.04em;
   white-space: nowrap;
   background: none;
@@ -231,7 +230,7 @@
   gap: var(--space-8);
   padding: 0 var(--space-8) 0 0;
   background: var(--paper);
-  border: 1px solid var(--edge);
+  border: var(--line) solid var(--edge);
   border-radius: var(--round-large);
 }
 

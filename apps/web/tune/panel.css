@@ -1,0 +1,32 @@
+/* Over DialKit's own stylesheet, inside the panel alone. */
+
+/* Nothing of the page's letters comes in. */
+:host {
+  all: initial;
+}
+
+/* Saving and copying, as DialKit has them, would change the source, and
+   nothing here plays at a speed. */
+.dialkit-actions-host,
+.dialkit-speed {
+  display: none;
+}
+
+/* "Keep this" and "Put everything back" stay in sight over the controls. */
+.dialkit-panel-controls
+  > .dialkit-folder-content
+  > .dialkit-folder-inner
+  > .dialkit-button {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, white 6%, var(--dial-glass-bg));
+
+  & + .dialkit-button {
+    top: var(--dial-row-height);
+  }
+
+  &:hover {
+    background: color-mix(in srgb, white 14%, var(--dial-glass-bg));
+  }
+}

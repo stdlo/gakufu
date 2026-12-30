@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "tune": "pnpm --filter @gakufu/web tune",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "format": "oxfmt",
