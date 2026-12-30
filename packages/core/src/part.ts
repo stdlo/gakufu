@@ -3,10 +3,14 @@
 
 import { produce } from 'immer'
 import { clefsIn, mapClefs } from './clefs.ts'
-import { HOME_CLEFS, isEmpty, newPartSettings } from './measures.ts'
+import {
+  emptyStaffBeside,
+  giveInstrument,
+  notesIn,
+} from './instrumentChange.ts'
+import { HOME_CLEFS, isEmpty } from './measures.ts'
 import {
   type Clef,
-  type Event,
   HIGHEST_OCTAVE,
   type Instrument,
   LOWEST_OCTAVE,
@@ -15,12 +19,9 @@ import {
   type Score,
   type Sound,
   type Staff,
-  type StaffMeasure,
 } from './model.ts'
 import { CLEF_SOUNDS } from './staff.ts'
 import { moveUnchecked } from './take/unsure.ts'
-import { splitSpan, voiceTicks } from './ticks.ts'
-import { emptyStaffMeasure, rest } from './fill.ts'
 
 // Why a part can't become another instrument's.
 export type InstrumentRefusal =
@@ -67,50 +68,12 @@ export function setInstrument(
     const staff = changed?.staves[part.staves.indexOf(music)]
     if (!changed || !staff) return
     moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
-    for (const note of notesOf(staff)) {
-      // A string and fret are a guitar's, and a new guitar part's are
-      // worked out from its tuning.
-      delete note.string
-      delete note.fret
-      // Fingers are the old instrument's too. A piano's five mean nothing
-      // on a recorder, which has a chart for each note, and a guitar
-      // counts its fretting fingers from the index, not the thumb.
-      delete note.finger
-      delete note.fingerSide
-      delete note.pluck
-      delete note.pluckSide
-    }
-    if (instrument !== 'piano') {
-      // The sustain pedal is the piano's. Hairpins, like dynamics, are any
-      // instrument's and stay.
-      for (const event of eventsOf(staff)) {
-        delete event.pedalStart
-        delete event.pedalEnd
-      }
-    }
-    changed.instrument = instrument
-    delete changed.tuning
-    delete changed.capo
-    delete changed.showTab
-    delete changed.recorder
-    // The sound chosen was one for the old instrument's part.
-    delete changed.sound
-    Object.assign(changed, newPartSettings(instrument))
+    giveInstrument(changed, staff, instrument)
     changed.staves =
       instrument === 'piano'
-        ? [staff, changed.staves[1] ?? emptyBassStaff(draft, staff)]
+        ? [staff, changed.staves[1] ?? emptyStaffBeside(draft, staff, 'bass')]
         : [staff]
   })
-}
-
-function notesIn({ voices }: StaffMeasure): Note[] {
-  return voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes))
-}
-
-function eventsOf(staff: Staff): Event[] {
-  return staff.measures.flatMap((measure) =>
-    measure.voices.flatMap((voice) => voice.events),
-  )
 }
 
 // Every clef a staff is under, at a barline or inside a measure.
@@ -162,22 +125,6 @@ function moveOctaves(
     moveUnchecked(measure, () => {
       for (const note of notesIn(measure)) note.octave += octaves
     })
-  }
-}
-
-// A staff of rests in the bass clef beside `upper`. A pickup measure is
-// as long as its notes, so its rests are as long as the upper staff's.
-function emptyBassStaff(score: Score, upper: Staff): Staff {
-  return {
-    measures: score.measures.map((meta, index) => {
-      if (!meta.pickup) return emptyStaffMeasure('bass', meta.time)
-      const length = Math.max(
-        0,
-        ...(upper.measures[index]?.voices ?? []).map(voiceTicks),
-      )
-      const events = splitSpan(0, length).durations.map(rest)
-      return { clef: 'bass', voices: [{ events }] }
-    }),
   }
 }
 
