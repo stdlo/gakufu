@@ -741,7 +741,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
 test('a book kept as its pages stays on its device: nothing of it is sent, and its row says so while the other scores have their mark', async () => {
   const desk = await device()
   const onThisDevice = desk.getByText('On this device only')
-  await desk.getByRole('button', { name: 'Bring in' }).click()
+  await desk.getByRole('button', { name: 'Import', exact: true }).click()
   await desk.getByRole('button', { name: 'Import PDF' }).click()
   await desk.getByLabel('PDF or photos').setInputFiles(printedPdf(2))
   await desk.getByRole('button', { name: 'Keep as pages' }).click()

@@ -291,7 +291,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
-- “Bring in” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
+- “Import” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
 - “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of issues is in that list.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.

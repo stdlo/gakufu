@@ -726,7 +726,7 @@ test('a PDF is not sent to an import service when what reads its result cannot b
     asked.push(route.request().method())
     return route.fulfill({ json: { jobId: 'one' } })
   })
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   await page.getByText('Or an import service').click()
@@ -758,7 +758,7 @@ const TAB = [
 
 test('a pasted tab opens as a score with its tablature and its report', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   const make = page.getByRole('button', { name: 'Make a score' })

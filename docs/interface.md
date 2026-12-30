@@ -29,7 +29,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Options shows how the app looks first, then syncing in one line, and folds what is set once and left under “More”, which is closed until it is opened. A setting that is added goes there unless most people would change it. What belongs to one score is in “This score”.
 - Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
-- The top of the library is one row, and up to 560 pixels wide two: the name, New score, and Options, and under them the search, “Bring in”, which has the ways to bring a score in, and Help. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+- The top of the library is one row, and up to 560 pixels wide two: the name, New score, and Options, and under them the search, “Import”, which has the ways to bring a score in, and Help. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
 ## Colour
 
