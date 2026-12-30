@@ -426,9 +426,6 @@ test('the piano keys go to the octave of a clef that changes inside a measure', 
       mimeType: 'application/json',
       buffer: Buffer.from(scoreToFile(score)),
     })
-  await page
-    .getByRole('heading', { name: 'Turned', level: 1 })
-    .waitFor({ state: 'attached' })
   await page.locator('.systems svg').first().waitFor()
   await change(page, 'Piano keys')
   const opened = await keysInSight(page)

@@ -5,7 +5,7 @@ import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
 import { NewsMark } from './NewsMark.tsx'
-import { KeptAt, Place } from './Place.tsx'
+import { Place, SyncLine } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
 import {
@@ -309,7 +309,7 @@ function Choices() {
           ))}
         </div>
       </fieldset>
-      <KeptAt />
+      <SyncLine />
       <div className="detail">
         <span className="build">
           Gakufu,{' '}

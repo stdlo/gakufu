@@ -1,16 +1,17 @@
 export {
   AddressError,
-  describePlace,
+  checkInvite,
+  checkPlace,
   OtherProtocol,
   placeAddress,
   PlaceError,
   PlaceLies,
   placeOf,
-  readWrapped,
   type Held,
   type Place,
 } from './client.ts'
 export { identityOf, newSecret, type Identity } from './identity.ts'
+export { InviteError, inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export {
   nothingFound,
@@ -25,10 +26,3 @@ export {
   type Sending,
   type Synced,
 } from './sync.ts'
-export {
-  PASSKEY_INPUT,
-  passkeyName,
-  unwrapSecret,
-  WrapError,
-  wrapSecret,
-} from './wrapping.ts'

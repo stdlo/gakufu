@@ -7,7 +7,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import { test, type TestContext } from 'node:test'
 import {
   AddressError,
-  describePlace,
+  checkPlace,
   identityOf,
   newSecret,
   OtherProtocol,
@@ -56,7 +56,7 @@ test('an answer that sends the app on to another address is not followed, and th
     hers.write('a', Uint8Array.from([1]), undefined, false),
     isNotReached,
   )
-  await assert.rejects(describePlace(place.address), isNotReached)
+  await assert.rejects(checkPlace(place.address), isNotReached)
   assert.equal(other.asked(), 0)
 })
 
@@ -70,7 +70,7 @@ test(
     )
     const hers = placeOf(place.address, await identityOf(newSecret()))
     await assert.rejects(hers.changes(0), isNotReached)
-    await assert.rejects(describePlace(place.address), isNotReached)
+    await assert.rejects(checkPlace(place.address), isNotReached)
   },
 )
 
@@ -101,17 +101,17 @@ test('a place that speaks another version of the protocol is told from one that 
     json(response, 200, { protocol })
   const later = await answering(t, described(2))
   await assert.rejects(
-    describePlace(later.address),
+    checkPlace(later.address),
     (error) => error instanceof OtherProtocol && error.isLater,
   )
   const earlier = await answering(t, described(0))
   await assert.rejects(
-    describePlace(earlier.address),
+    checkPlace(earlier.address),
     (error) => error instanceof OtherProtocol && !error.isLater,
   )
   const noPlace = await answering(t, (response) => json(response, 200, {}))
   await assert.rejects(
-    describePlace(noPlace.address),
+    checkPlace(noPlace.address),
     (error) => error instanceof PlaceError && error.status === 200,
   )
 
@@ -130,8 +130,7 @@ test('a place that takes itself to be at another address than the one asked is n
     json(response, 200, {
       protocol: 1,
       address: 'https://another.example',
-      name: 'Elsewhere',
     }),
   )
-  await assert.rejects(describePlace(place.address), AddressError)
+  await assert.rejects(checkPlace(place.address), AddressError)
 })

@@ -1,7 +1,7 @@
 // The place as a Cloudflare Worker, over the D1 database bound as `DB`.
 // Its tables are made by `wrangler d1 migrations apply`.
 
-import { createPlace } from './place.ts'
+import { createPlace, type Handler } from './place.ts'
 import { readSettings, type Environment } from './settings.ts'
 import type { Row, Value } from './database.ts'
 
@@ -15,7 +15,7 @@ type D1 = {
   }
 }
 
-let place: ((request: Request) => Promise<Response>) | undefined
+let place: Handler | undefined
 
 export default {
   fetch(request: Request, env: Environment & { DB: D1 }): Promise<Response> {
@@ -36,6 +36,8 @@ export default {
       },
       readSettings(env),
     )
-    return place(request)
+    // Cloudflare writes the address that reached it in this header.
+    const from = request.headers.get('CF-Connecting-IP') ?? undefined
+    return place(request, from)
   },
 }
