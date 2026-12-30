@@ -279,14 +279,18 @@ export function holdNotes(score: Score, refs: EventRef[]): NotesHeld {
   return { ...settled(score, edited, refs), held }
 }
 
+export type NotesHalved = {
+  score: Score
+  halved: number
+  removed: MarksRemoved
+}
+
 // Cuts each of these notes back to half its length, with a rest for the
 // other half, which is what holding it through that rest undoes. Only a
 // note whose half is plain to write is cut: one with no dot, in no tuplet,
-// and tied to nothing after it. Returns how many were cut.
-export function halveNotes(
-  score: Score,
-  refs: EventRef[],
-): { score: Score; halved: number } {
+// and tied to nothing after it. What led from one to the note that came
+// after it, a glissando or a tremolo, goes.
+export function halveNotes(score: Score, refs: EventRef[]): NotesHalved {
   let halved = 0
   const edited = produce(score, (draft) => {
     for (const { ref, events: picked } of byVoice(refs)) {
@@ -308,5 +312,5 @@ export function halveNotes(
       }
     }
   })
-  return { score: edited, halved }
+  return { ...settled(score, edited, refs), halved }
 }

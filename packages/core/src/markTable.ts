@@ -48,6 +48,8 @@ export const MARK_NAMES = [
   'dynamic',
   'chord symbol',
   'lyric',
+  'tremolo',
+  'glissando',
 ] as const
 export type MarkName = (typeof MARK_NAMES)[number]
 
@@ -173,10 +175,12 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
       event.tremolo === undefined &&
       isOneOf(value, TREMOLO_STROKES),
     piece: 'last',
+    counted: 'tremolo',
   },
   glissando: {
     fits: (value, event) => hasNotes(event) && isOneOf(value, GLISSANDOS),
     piece: 'last',
+    counted: 'glissando',
   },
   // The sound stops where the note ends.
   breakAfter: {
@@ -309,6 +313,8 @@ export function countMarks(event: Event): Record<MarkName, number> {
     dynamic: 0,
     'chord symbol': 0,
     lyric: 0,
+    tremolo: 0,
+    glissando: 0,
   }
   for (const field of EVENT_FIELDS) {
     const { counted } = EVENT_MARKS[field]

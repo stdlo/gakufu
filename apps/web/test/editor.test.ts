@@ -4267,6 +4267,16 @@ test('Shift+R holds the notes of the selected measures of one staff only, and Sh
   assert.deepEqual(keyed(held, 'Shift+X').score, accompaniment())
 })
 
+test('Shift+X says which marks to the next note went with the half it cut off', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A', 'B')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 1))
+  const marked = typedLine(note, 'glissando')
+  assert.equal(
+    keyed(marked, 'Shift+X').notice,
+    'Removed with them: 1 glissando.',
+  )
+})
+
 test('Shift+R and Shift+X on notes they cannot change say why', () => {
   const tied = { part: 0, staff: 0, measure: 20, voice: 0, event: 6 }
   const onTied = select(accompanied(), tied)
