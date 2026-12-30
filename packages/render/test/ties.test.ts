@@ -30,12 +30,22 @@ function part(measures: Event[][][]): Part {
   }
 }
 
+// A slash on a written rhythm.
+function slash(base: DurationBase, isTied = false): Event {
+  return {
+    ...event(base, []),
+    slash: 'rhythm',
+    ...(isTied && { slashTied: true }),
+  }
+}
+
 // Where each tie of the first measure leads: the measure, the voice, and
 // the note.
 function leadsTo(of: Part): (string | undefined)[] {
   return tiesFrom(of, 0).map(
     ({ to }) =>
-      to && `${to.isInNext ? 'next' : 'same'} ${to.voice} ${to.pitch.step}`,
+      to &&
+      `${to.isInNext ? 'next' : 'same'} ${to.voice} ${to.pitch?.step ?? 'slash'}`,
   )
 }
 
@@ -76,4 +86,17 @@ test('a tie to a note that is nowhere in this measure or the next leads nowhere'
     [[event('whole', ['C'])]],
   ])
   assert.deepEqual(leadsTo(loose), [undefined])
+})
+
+test('a tied slash leads to the next slash, over the notes of another voice and the barline, and to no note', () => {
+  const within = part([
+    [
+      [slash('half', true), slash('half', true)],
+      [event('quarter', ['C']), event('half', ['E'])],
+    ],
+    [[slash('whole')]],
+  ])
+  const beforeNote = part([[[slash('half', true), event('half', ['C'])]]])
+  assert.deepEqual(leadsTo(within), ['same 0 slash', 'next 0 slash'])
+  assert.deepEqual(leadsTo(beforeNote), [undefined])
 })

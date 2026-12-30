@@ -5,17 +5,19 @@ import {
   eventStarts,
   midiNumber,
   voiceTicks,
+  type Event,
   type Note,
   type Part,
 } from '@gakufu/core'
 
-// A note's place among those of one measure of a part.
+// A note's place among those of one measure of a part. A slash is the one note
+// of its event, with no pitch.
 export type NotePlace = {
   staff: number
   voice: number
   event: number
   note: number
-  pitch: Note
+  pitch: Note | undefined
 }
 
 export type Tie = {
@@ -25,23 +27,38 @@ export type Tie = {
   to: (NotePlace & { isInNext: boolean }) | undefined
 }
 
-type Placed = NotePlace & {
-  isInNext: boolean
-  start: number
-  end: number
+type Tieable = { pitch: Note | undefined; isTied: boolean }
+
+type Placed = NotePlace &
+  Tieable & {
+    isInNext: boolean
+    start: number
+    end: number
+  }
+
+function tieablesOf({ notes, slash, slashTied }: Event): Tieable[] {
+  if (slash) return [{ pitch: undefined, isTied: slashTied === true }]
+  return notes.map((pitch) => ({ pitch, isTied: pitch.tieToNext === true }))
+}
+
+// Whether a tie from one could hold on to the other: the two sound the same,
+// or are both slashes.
+function isSameSound(a: Tieable, b: Tieable): boolean {
+  if (!a.pitch || !b.pitch) return a.pitch === b.pitch
+  return midiNumber(a.pitch) === midiNumber(b.pitch)
 }
 
 function placedNotes(part: Part, measure: number): Omit<Placed, 'isInNext'>[] {
   return part.staves.flatMap(({ measures }, staff) =>
     (measures[measure]?.voices ?? []).flatMap((inVoice, voice) => {
       const starts = eventStarts(inVoice)
-      return inVoice.events.flatMap(({ notes }, event) =>
-        notes.map((pitch, note) => ({
+      return inVoice.events.flatMap((written, event) =>
+        tieablesOf(written).map((tieable, note) => ({
+          ...tieable,
           staff,
           voice,
           event,
           note,
-          pitch,
           start: starts[event] ?? 0,
           end: starts[event + 1] ?? 0,
         })),
@@ -64,7 +81,7 @@ function compareEnds(from: NotePlace, a: Placed, b: Placed): number {
 // built up note by note.
 export function tiesFrom(part: Part, measure: number): Tie[] {
   const here = placedNotes(part, measure)
-  const tied = here.filter(({ pitch }) => pitch.tieToNext)
+  const tied = here.filter(({ isTied }) => isTied)
   if (tied.length === 0) return []
   const length = Math.max(
     ...part.staves.flatMap(({ measures }) =>
@@ -82,11 +99,7 @@ export function tiesFrom(part: Part, measure: number): Tie[] {
   return tied.map((from) => ({
     from,
     to: all
-      .filter(
-        (to) =>
-          to.start >= from.end &&
-          midiNumber(to.pitch) === midiNumber(from.pitch),
-      )
+      .filter((to) => to.start >= from.end && isSameSound(to, from))
       .toSorted((a, b) => compareEnds(from, a, b))[0],
   }))
 }

@@ -6,6 +6,7 @@ import {
   clefsOfEvents,
   durationTicks,
   octaveLineSide,
+  slashLine,
   staffLine,
   TICKS_PER_QUARTER,
   type MeasureMeta,
@@ -42,6 +43,8 @@ const WORDS_ROOM = 2.2
 export const WORDS_STEP = 1.8
 // How far a stem reaches from its note's head, in half spaces.
 const STEM = 7
+// How much further one reaches that starts at the end of a slash.
+const SLASH_STEM = 2
 // An octave line's number and hook both reach from it back toward the
 // staff, the number this far and the hook this far, and keep this far from
 // what is nearest the staff on their side: all in spaces.
@@ -80,12 +83,22 @@ export type StaffPlace = {
   hasPedal?: boolean
 }
 
-// How far below the staff's top line the notes of each event of a voice are
-// drawn, in half spaces, each under the clef in force where its event starts.
+// How far below the staff's top line the notes or the slash of each event of
+// a voice are drawn, in half spaces, each note under the clef in force where
+// its event starts.
 function linesOfVoice(measure: StaffMeasure, voice: Voice): number[][] {
   const clefs = clefsOfEvents(measure, voice)
-  return voice.events.map(({ notes }, event) =>
-    notes.map((note) => staffLine(clefs[event] ?? measure.clef, note)),
+  const place = measure.voices.indexOf(voice)
+  return voice.events.map(({ notes, slash }, event) =>
+    slash
+      ? [slashLine(place, voicesIn(measure))]
+      : notes.map((note) => staffLine(clefs[event] ?? measure.clef, note)),
+  )
+}
+
+function hasSlashStem({ voices }: StaffMeasure): boolean {
+  return voices.some(({ events }) =>
+    events.some(({ slash }) => slash === 'rhythm'),
   )
 }
 
@@ -120,27 +133,26 @@ function stemsReach(
   const ends = measure.voices.flatMap((voice, index) => {
     const lines = linesOfVoice(measure, voice)
     const beamed = beamRuns(voice, time)
-    const alone = voice.events.flatMap(({ duration }, event) => {
+    const alone = voice.events.flatMap(({ duration, slash }, event) => {
       const isBeamed = beamed.some(
         ({ from, to }) => event >= from && event < to,
       )
-      return duration.base === 'whole' || isBeamed
-        ? []
-        : [{ from: event, to: event + 1 }]
+      const isStemless = duration.base === 'whole' || slash === 'beat'
+      return isStemless || isBeamed ? [] : [{ from: event, to: event + 1 }]
     })
     const goesUp = (stemmed: number[]) =>
       voicesIn(measure) > 1 ? index === 0 : beamGoesUp(stemmed)
-    return [...beamed, ...alone]
-      .map(({ from, to }) => lines.slice(from, to).flat())
-      .filter(
-        (stemmed) =>
-          stemmed.length > 0 && goesUp(stemmed) === (side === 'above'),
-      )
-      .map((stemmed) =>
-        side === 'above'
-          ? STEM - Math.min(...stemmed)
-          : Math.max(...stemmed) - 8 + STEM,
-      )
+    return [...beamed, ...alone].flatMap(({ from, to }) => {
+      const stemmed = lines.slice(from, to).flat()
+      const isHere =
+        stemmed.length > 0 && goesUp(stemmed) === (side === 'above')
+      if (!isHere) return []
+      const hasSlash = voice.events.slice(from, to).some(({ slash }) => slash)
+      const stem = STEM + (hasSlash ? SLASH_STEM : 0)
+      return side === 'above'
+        ? [stem - Math.min(...stemmed)]
+        : [Math.max(...stemmed) - 8 + stem]
+    })
   })
   return Math.max(0, ...ends)
 }
@@ -297,8 +309,11 @@ export function staffRows(
     hasRowsAbove ? tuplets.above : 0,
     lineAbove ?? 0,
   )
+  // The stem of a slash goes this much nearer to them than a note's.
+  const slashStems = measures.some(hasSlashStem) ? SLASH_STEM / 2 : 0
   const notesBelow = Math.max(
     (lowest - 8) / 2,
+    slashStems,
     marks.below,
     hasRowsBelow ? tuplets.below : 0,
     lineBelow ?? 0,

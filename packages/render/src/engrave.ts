@@ -5,6 +5,7 @@
 import {
   BEAMS,
   clefsOfEvents,
+  isRest,
   measureMetaAt,
   neckPlaces,
   staffMeasureAt,
@@ -183,7 +184,7 @@ function isMeasureRest(measure: StaffMeasure): boolean {
     only !== undefined &&
     // A clef that changes among the rests stands before one of them.
     measure.clefChanges === undefined &&
-    only.events.every((event) => event.notes.length === 0)
+    only.events.every(isRest)
   )
 }
 

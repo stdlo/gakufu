@@ -6,6 +6,7 @@ import {
   staffPosition,
   type Alter,
   type KeySignature,
+  type Pitch,
   type Score,
 } from '@gakufu/core'
 import { measuresOf, partOf, type StaffSlot } from './staff.ts'
@@ -13,9 +14,16 @@ import { tiesFrom, type NotePlace } from './ties.ts'
 
 // A note of a measure, or one of the small notes before an event, which
 // `note` then counts among.
-type Placed = Omit<NotePlace, 'staff'> & { isGrace?: true }
+type Placed = Omit<NotePlace, 'staff' | 'pitch'> & {
+  pitch: Pitch
+  isGrace?: true
+}
 
-function placeKey({ voice, event, note }: Placed): string {
+function placeKey({
+  voice,
+  event,
+  note,
+}: Pick<NotePlace, 'voice' | 'event' | 'note'>): string {
   return `${voice}:${event}:${note}`
 }
 
@@ -73,7 +81,7 @@ function tiedInto(score: Score, slot: StaffSlot, measure: number): Set<string> {
   const ends = [measure - 1, measure].flatMap((start) =>
     tiesFrom(part, start).flatMap(({ from, to }) => {
       const isHere = to?.staff === slot.staff && to.isInNext === start < measure
-      return isHere && to.pitch.step === from.pitch.step ? [to] : []
+      return isHere && to.pitch?.step === from.pitch?.step ? [to] : []
     }),
   )
   return new Set(ends.map(placeKey))

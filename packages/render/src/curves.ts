@@ -1,6 +1,6 @@
 // What is drawn from one note to another: ties and slurs.
 
-import { legatoSlurs, type Event, type Part } from '@gakufu/core'
+import { isRest, legatoSlurs, type Event, type Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
@@ -77,7 +77,7 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
   let under: StaveNote[] = []
   for (const { event, note } of played) {
     if (!note) continue
-    if (event.notes.length > 0) under.push(note)
+    if (!isRest(event)) under.push(note)
     if (event.slurEnd) {
       parts.push(...drawSlur(ctx, from, note, under))
       from = undefined

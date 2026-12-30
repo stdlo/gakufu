@@ -4,6 +4,7 @@ import {
   beatOf,
   durationTicks,
   eventStarts,
+  isRest,
   TICKS_PER_QUARTER,
   type TimeSignature,
   type Voice,
@@ -38,10 +39,10 @@ export function beamRuns(
   const span = beamSpan(time)
   const starts = eventStarts(voice)
   const runs: { from: number; to: number; stretch: number }[] = []
-  voice.events.forEach(({ duration, notes }, index) => {
-    const isShort =
-      durationTicks({ base: duration.base, dots: 0 }) < TICKS_PER_QUARTER
-    if (notes.length === 0 || !isShort) return
+  voice.events.forEach((event, index) => {
+    const { base } = event.duration
+    const isShort = durationTicks({ base, dots: 0 }) < TICKS_PER_QUARTER
+    if (isRest(event) || event.slash === 'beat' || !isShort) return
     const stretch = Math.floor((starts[index] ?? 0) / span)
     const run = runs.at(-1)
     if (run && run.to === index && run.stretch === stretch) run.to = index + 1

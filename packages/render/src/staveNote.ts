@@ -2,8 +2,13 @@
 // signs before its heads and its articulations.
 
 import {
+  durationTicks,
+  isRest,
   LENGTH_OF_BOTH,
   midiNumber,
+  NO_SHARPS_OR_FLATS,
+  pitchAtStaffLine,
+  slashLine,
   type Alter,
   type Clef,
   type DurationBase,
@@ -16,11 +21,13 @@ import {
   AlternatingTremolo,
   Articulation,
   Dot,
+  Fraction,
   Modifier,
   StaveNote,
   Stem,
 } from 'vexflow/bravura'
 import { vexClef } from './clefs.ts'
+import { SPACE } from './rows.ts'
 
 const DURATION = {
   whole: 'w',
@@ -82,6 +89,61 @@ export function struct(event: Event) {
   }
 }
 
+// Where an event's heads are drawn, the lowest first.
+function keysOf(
+  event: Event,
+  clef: Clef,
+  voice: number,
+  voices: number,
+): string[] {
+  if (event.slash) return [slashKey(clef, voice, voices)]
+  if (isRest(event)) {
+    return [restKey(clef, event.duration.base, voice, voices)]
+  }
+  return event.notes
+    .toSorted((a, b) => midiNumber(a) - midiNumber(b))
+    .map((pitch) => keyOf(pitch, clef))
+}
+
+// Which way stems go: away from the other voice, or as the heads of one voice
+// have them.
+function stemWay(voice: number, voices: number) {
+  return voices > 1
+    ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
+    : { autoStem: true }
+}
+
+// A slash on a beat, which has no stem.
+class StemlessNote extends StaveNote {
+  override hasStem(): boolean {
+    return false
+  }
+}
+
+function slashKey(clef: Clef, voice: number, voices: number): string {
+  const line = slashLine(voice, voices)
+  return keyOf(pitchAtStaffLine(clef, line, NO_SHARPS_OR_FLATS), clef)
+}
+
+// One slash is drawn on each beat whatever the beat is: solid, and with no dot
+// where the beat has one.
+function beatSlash(
+  event: Event,
+  clef: Clef,
+  voice: number,
+  voices: number,
+): StaveNote {
+  const whole = durationTicks({ base: 'whole', dots: 0 })
+  return new StemlessNote({
+    keys: [slashKey(clef, voice, voices)],
+    duration: `${DURATION.quarter}s`,
+    durationOverride: new Fraction(durationTicks(event.duration), whole),
+    clef: vexClef(clef),
+    // VexFlow tells two voices apart by their stems, drawn or not.
+    ...stemWay(voice, voices),
+  })
+}
+
 // `between` is the strokes of the tremolo between two notes that the event
 // is one of. It is then drawn with the length of both, and keeps its own
 // time.
@@ -92,19 +154,15 @@ export function staveNote(
   voices: number,
   between?: TremoloStrokes,
 ): StaveNote {
-  const isRest = event.notes.length === 0
-  const sounding = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
+  if (event.slash === 'beat') return beatSlash(event, clef, voice, voices)
   const both = between && LENGTH_OF_BOTH[event.duration.base]
+  const kind = event.slash ? 's' : isRest(event) ? 'r' : ''
   const written = {
     ...struct(event),
-    duration: DURATION[both ?? event.duration.base] + (isRest ? 'r' : ''),
-    keys: isRest
-      ? [restKey(clef, event.duration.base, voice, voices)]
-      : sounding.map((pitch) => keyOf(pitch, clef)),
+    duration: DURATION[both ?? event.duration.base] + kind,
+    keys: keysOf(event, clef, voice, voices),
     clef: vexClef(clef),
-    ...(voices > 1
-      ? { stemDirection: voice === 0 ? Stem.UP : Stem.DOWN }
-      : { autoStem: true }),
+    ...stemWay(voice, voices),
   }
   const note = new StaveNote(
     both ? AlternatingTremolo.endpoint(written, between) : written,
@@ -118,16 +176,16 @@ export function staveNote(
   return note
 }
 
-// The articulations of a drawn note, on the side of its heads.
+// The articulations of a drawn note, on the side of its heads. VexFlow puts
+// one clear of a round head, and a slash is taller.
 export function addArticulations(note: StaveNote, event: Event): void {
+  const isUnder = note.getStemDirection() === Stem.UP
+  const { BELOW, ABOVE } = Modifier.Position
   for (const articulation of event.articulations ?? []) {
-    note.addModifier(
-      new Articulation(ARTICULATION[articulation]).setPosition(
-        note.getStemDirection() === Stem.UP
-          ? Modifier.Position.BELOW
-          : Modifier.Position.ABOVE,
-      ),
-    )
+    const sign = new Articulation(ARTICULATION[articulation])
+    sign.setPosition(isUnder ? BELOW : ABOVE)
+    if (event.slash) sign.setLayoutShiftY(isUnder ? SPACE : -SPACE)
+    note.addModifier(sign)
   }
 }
 

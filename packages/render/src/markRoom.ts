@@ -13,6 +13,7 @@ import {
   MAX_VOICES,
   midiNumber,
   pluckSide,
+  slashLine,
   staffLine,
   TICKS_PER_QUARTER,
   voicesIn,
@@ -67,6 +68,7 @@ const SLUR_ROOM = 2
 // of the head, which is farther than the head does.
 const SIGN_REACH = 1.8
 const HEAD_REACH = 0.5
+const SLASH_REACH = 1
 // How far a rest shifted for a second voice reaches out of the staff.
 const SHIFTED_REST = 1.5
 
@@ -175,7 +177,8 @@ type Placed = {
 
 const OTHER_SIDE: Record<Side, Side> = { above: 'below', below: 'above' }
 
-function linesOf({ event, clef }: Placed): number[] {
+function linesOf({ event, clef, at }: Placed): number[] {
+  if (event.slash) return [slashLine(at.voice, at.voices)]
   return event.notes.map((note) => staffLine(clef, note))
 }
 
@@ -188,12 +191,19 @@ function isBeamed({ duration }: Event): boolean {
 function mayPointTo(placed: Placed, side: Side): boolean {
   const { event, at, beamUp } = placed
   const lines = linesOf(placed)
-  if (lines.length === 0 || event.duration.base === 'whole') return false
+  const isStemless = event.duration.base === 'whole' || event.slash === 'beat'
+  if (lines.length === 0 || isStemless) return false
   if (at.voices > 1) return (at.voice === 0) === (side === 'above')
   if (isBeamed(event))
     return beamUp === undefined || beamUp === (side === 'above')
   const middle = (Math.min(...lines) + Math.max(...lines)) / 2
   return side === 'above' ? middle >= 4 : middle <= 4
+}
+
+// How far a stem may reach from the middle of its note's head. One starts at
+// the end of a slash.
+function stemOf({ slash }: Event): number {
+  return slash ? SLASH_REACH + STEM : STEM
 }
 
 // The farthest a note's or rest's own shapes may reach on a side, in
@@ -207,14 +217,15 @@ function reachOf(placed: Placed, side: Side): number {
   const outermost =
     side === 'above' ? -Math.min(...lines) : Math.max(...lines) - 8
   const stem = mayPointTo(placed, side)
-    ? STEM + (isBeamed(event) ? BEAM_SLACK : 0)
+    ? stemOf(event) + (isBeamed(event) ? BEAM_SLACK : 0)
     : 0
   // Articulations stand by the heads, on the side the stem leaves free.
   const isStemSide =
     mayPointTo(placed, side) && !mayPointTo(placed, OTHER_SIDE[side])
   const articulations = isStemSide ? 0 : (event.articulations ?? []).length
   // Any head may have a sign before it, unless it is known that none has.
-  const heads = placed.hasSign === false ? HEAD_REACH : SIGN_REACH
+  const signed = placed.hasSign === false ? HEAD_REACH : SIGN_REACH
+  const heads = event.slash ? SLASH_REACH : signed
   return (
     Math.max(0, outermost / 2 + Math.max(heads, stem)) +
     articulations * ARTICULATION_ROOM

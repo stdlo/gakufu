@@ -52,6 +52,7 @@ import {
   type Part,
   type PluckingFinger,
   type Score,
+  type Slash,
   type Step,
 } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
@@ -100,23 +101,28 @@ const BASES: Record<string, DurationBase> = {
   s: '16th',
 }
 const ALTERS: Record<string, Alter> = { b: -1, '': 0, '#': 1 }
+const SLASHES: Record<string, Slash> = { beat: 'beat', strum: 'rhythm' }
 
 // 'C#4+E4/q.' is a dotted quarter chord and 'r/h' a half rest. '~' after
 // one ties it on, '(' before it starts a slur, and ')' after it ends one.
-// 'C4/e3' is an eighth of a triplet.
+// 'C4/e3' is an eighth of a triplet. 'beat/q' is a slash on a beat, and
+// 'strum/e' one in a rhythm.
 function event(token: string): Event {
   const [names = '', length = ''] = token.replaceAll(/[()~]/g, '').split('/')
   const base = BASES[length[0] ?? '']
   if (!base) throw new RangeError(`${token} has no length`)
   const isTied = token.includes('~')
+  const slash = SLASHES[names]
   return {
     duration: {
       base,
       dots: length.endsWith('.') ? 1 : 0,
       ...(length.endsWith('3') ? { tuplet: { actual: 3, normal: 2 } } : {}),
     },
+    ...(slash && { slash }),
+    ...(slash && isTied && { slashTied: true }),
     notes:
-      names === 'r'
+      names === 'r' || slash
         ? []
         : names.split('+').map((name) => ({
             step: name[0] as Step,
@@ -3437,4 +3443,67 @@ test('a finger’s number in a circle stands in the middle of the circle, over t
   assert.equal(circle.box.right - circle.box.left, 16)
   assert.equal(number.y - circle.box.top, 13)
   assert.ok(circle.box.bottom < top)
+})
+
+// The characters of a slash that is filled in, and of a half note's.
+const SLASH = 'e100'
+const HALF_SLASH = 'e103'
+
+test('a slash on each beat is filled in, on the middle line, with no stem and no dot, in 6/8 and in 2/2 as in 4/4', async () => {
+  const times: { time: [number, number]; measure: string; count: number }[] = [
+    { time: [4, 4], measure: 'beat/q beat/q beat/q beat/q', count: 4 },
+    { time: [6, 8], measure: 'beat/q. beat/q.', count: 2 },
+    { time: [2, 2], measure: 'beat/h beat/h', count: 2 },
+  ]
+  for (const { time, measure, count } of times) {
+    const [system = []] = await draw(written([[measure]], { time }))
+    const middle = staffLines(system)[0]?.[2] ?? NaN
+    const slashes = system.filter(({ text }) => text === SLASH)
+    assert.equal(slashes.length, count)
+    // A character stands half a unit over the line drawn for it.
+    assert.ok(slashes.every(({ y }) => y === middle - 0.5))
+    assert.equal(marksIn(system, 'stem').length, 0)
+    assert.equal(system.filter(({ text }) => text === DOT).length, 0)
+  }
+})
+
+test('slashes in a rhythm have its stems, beam, dot, rest, and tie, and their articulations clear of them', async () => {
+  const plain = written([
+    ['strum/q. strum/e strum/e strum/e~ strum/q', 'strum/h r/h'],
+  ])
+  const score = toggleArticulation(plain, [at(0, 0, 0)], 'accent')
+  const [system = []] = await draw(score)
+  const slashes = system.filter(({ text }) => text === SLASH)
+  const halves = system.filter(({ text }) => text === HALF_SLASH)
+  assert.deepEqual([slashes.length, halves.length], [5, 1])
+  assert.equal(marksIn(system, 'stem').length, 6)
+  assert.equal(marksIn(system, 'stavetie').length, 1)
+  // The top of a slash is one space over its middle.
+  const accent = system.find(({ text }) => text === 'e4a0')
+  assert.ok(accent && slashes[0] && accent.y <= slashes[0].y - 10)
+})
+
+test('the slashes of two voices are just over and just under the staff, away from the notes of the other, and a chord’s name is over their stems', async () => {
+  const beats = 'beat/q beat/q beat/q beat/q'
+  const upper = written([['strum/h strum/q strum/q | E4/h F4/h']])
+  const lower = written([[`C5/w | ${beats}`]])
+  const [over = []] = await draw(setChordSymbol(upper, at(0, 0, 0), 'Am'))
+  const [under = []] = await draw(lower)
+  const [top = NaN] = staffLines(over)[0] ?? []
+  const bottom = staffLines(under)[0]?.at(-1) ?? NaN
+  // A character stands half a unit over the line drawn for it.
+  const heights = (marks: Mark[]) =>
+    marks
+      .filter(({ text }) => [SLASH, HALF_SLASH].includes(text))
+      .map(({ y }) => y + 0.5)
+  assert.deepEqual(heights(over), [top - 5, top - 5, top - 5])
+  assert.deepEqual(heights(under), [
+    bottom + 5,
+    bottom + 5,
+    bottom + 5,
+    bottom + 5,
+  ])
+  const stemTops = marksIn(over, 'stem').map(({ box }) => box.top)
+  const name = over.find(({ text }) => text === 'Am')
+  assert.ok(name && name.y < Math.min(...stemTops))
 })

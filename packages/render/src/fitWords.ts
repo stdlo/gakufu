@@ -2,6 +2,7 @@
 // setting them in narrower rows. Only what is drawn changes, not the score.
 
 import {
+  isRest,
   joinLyrics,
   type Event,
   type Lyric,
@@ -51,7 +52,7 @@ function gathered(events: Event[]): Event[] {
 }
 
 function inRows({ events }: Voice, longest: number): Voice {
-  const areRests = events.every(({ notes }) => notes.length === 0)
+  const areRests = events.every(isRest)
   return {
     events: (areRests ? gathered(events) : events).map((event) =>
       event.lyrics
