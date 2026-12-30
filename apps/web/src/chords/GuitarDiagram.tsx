@@ -38,6 +38,7 @@ export function GuitarDiagram({ shape }: { shape: Shape }) {
       aria-label={`Frets ${fretsText(shape)}`}
       width={right + RIGHT}
       height={bottom + BOTTOM}
+      viewBox={`0 0 ${right + RIGHT} ${bottom + BOTTOM}`}
     >
       {Array.from({ length: rows + 1 }, (_, row) => (
         <line

@@ -2,7 +2,7 @@ const FURTHEST = 11
 
 type Props = { semitones: number; onChange: (semitones: number) => void }
 
-// Moves what the panel shows, never the score.
+// Moves what is shown, and says how far it is moved.
 export function Transpose({ semitones, onChange }: Props) {
   const moved = semitones > 0 ? `+${semitones}` : String(semitones)
   return (
