@@ -67,7 +67,7 @@ function press(target: Locator): Promise<void> {
 
 // Makes a song of a text in “Paste a tab”, which opens it.
 async function paste(page: Page, text = PAPER_KITES): Promise<void> {
-  await press(button(page, 'Bring in'))
+  await press(button(page, 'Import'))
   await press(button(page, 'Paste a tab'))
   await page.getByLabel('Tab or chord sheet').fill(text)
   await page.getByLabel('Artist or composer').fill('The Attic')

@@ -1,4 +1,4 @@
-import type { Instrument, Note } from '@gakufu/core'
+import type { Instrument, Note, TabPosition } from '@gakufu/core'
 import {
   guitarPlaces,
   guitarVoicings,
@@ -8,16 +8,18 @@ import {
   type Guitar,
   type Voicing,
 } from '@gakufu/theory'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import { fretsText, GuitarDiagram } from './GuitarDiagram.tsx'
-import { Playable } from './Playable.tsx'
+import { NO_OTHER_WAY, Playable } from './Playable.tsx'
 import type { Reading } from './shown.ts'
 import { TabStrip } from './TabStrip.tsx'
 
 type Props = {
   reading: Reading
   guitar: Guitar
-  neck: ReactNode
+  // The places marked on a neck over these: a way to play it that is there
+  // already is left out.
+  onNeck?: TabPosition[]
   onPlay: (notes: Note[], instrument: Instrument) => void
   onInsert?: (notes: Note[], instrument: Instrument) => void
 }
@@ -74,22 +76,35 @@ function omitsText(omits: Voicing['omits']): string {
   return `without ${omits.map(pitchClassName).join(', ')}`
 }
 
-export function GuitarSection(props: Props) {
-  const { reading, guitar, neck, onPlay, onInsert } = props
+function isOnNeck({ frets }: Voicing, places: TabPosition[]): boolean {
+  return frets.every(
+    (fret, index) =>
+      fret === undefined ||
+      places.some(
+        (place) => place.fret === fret && place.string === frets.length - index,
+      ),
+  )
+}
+
+// The ways to play a chord or a note on a guitar, each to be heard or put in
+// the score, and a passage as tablature.
+export function GuitarWays(props: Props) {
+  const { reading, guitar, onNeck, onPlay, onInsert } = props
   // Working out the shapes for a tuning that isn't standard can take
   // 20 ms, too long to repeat each time the panel is drawn.
-  const voicings = useMemo(() => voicingsOf(reading, guitar), [reading, guitar])
+  const all = useMemo(() => voicingsOf(reading, guitar), [reading, guitar])
+  const voicings = onNeck
+    ? all.filter((voicing) => !isOnNeck(voicing, onNeck))
+    : all
   return (
-    <section aria-label="Guitar">
-      <h3>Guitar{guitar.capo > 0 && `, capo ${guitar.capo}`}</h3>
-      {neck}
+    <>
       {reading.isPassage && (
         <TabStrip events={reading.events} guitar={guitar} />
       )}
       {voicings.length === 0 && !reading.isPassage && (
-        <p>{emptyText(reading)}</p>
+        <p>{all.length > 0 ? NO_OTHER_WAY : emptyText(reading)}</p>
       )}
-      <ul>
+      <ul className="ways">
         {voicings.map((voicing) => {
           const frets = fretsText(voicing)
           const name = `${reading.heldAs ?? reading.chord?.name ?? 'the note'}, frets ${frets}`
@@ -109,6 +124,6 @@ export function GuitarSection(props: Props) {
           )
         })}
       </ul>
-    </section>
+    </>
   )
 }

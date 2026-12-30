@@ -252,8 +252,8 @@ for (const [width, height] of [
           .map((box) => box.className),
       )
     for (const names of [
-      ...[['New score'], ['Bring in', 'Import PDF']],
-      ...[['Bring in', 'Paste a tab'], ['Options']],
+      ...[['New score'], ['Import', 'Import PDF']],
+      ...[['Import', 'Paste a tab'], ['Options']],
     ]) {
       await press(page, ...names)
       assert.deepEqual(await wrong(), [], names.join(', '))
@@ -1212,6 +1212,32 @@ for (const [width, height, music] of [
   })
 }
 
+for (const [width, height, side] of [
+  [1180, 820, 'On the right'],
+  [900, 700, 'On the left'],
+] as const) {
+  test(`the fingering panel beside a score read from a page stands under the page, and the score keeps its width, on a screen ${width} by ${height}`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openMinuet(page)
+    await press(page, 'Fingering', side)
+    const sheet = page.locator('.sheet')
+    const before = await sheet.boundingBox()
+    await press(page, 'Beside the music')
+    await page.locator('.hands[data-lies="beside"]').waitFor()
+    const [score, pages, panel] = await Promise.all(
+      [sheet, page.locator('.source'), page.locator('.hands')].map((part) =>
+        part.boundingBox(),
+      ),
+    )
+    assert.ok(before && score && pages && panel)
+    assert.equal(score.width, before.width)
+    assert.ok(score.width > width / 2)
+    assert.ok(panel.y >= pages.y + pages.height)
+    assert.ok(panel.x + panel.width <= score.x)
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('the measure on the page and the line being checked stay in reach when the list and the piano keys take room from them', async () => {
   const { page, errors } = await openApp(1180, 820)
   await openMinuet(page)
@@ -1279,30 +1305,34 @@ test('on a phone “Original” puts the page in the score’s place and the sco
 })
 
 for (const [width, height] of UPRIGHT) {
-  test(`the fingering panel opens on its diagram, with looking a chord up folded, ${width} wide`, async () => {
+  test(`the fingering panel opens on its diagram, and a chord is looked up over it, ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Jingle Bells')
     await press(page, 'Fingering')
-    const panel = page.getByRole('complementary', { name: 'Fingering' })
-    const lookUp = panel.getByLabel('Look up a chord')
-    assert.equal(await lookUp.isVisible(), false)
-    const isInSight = (selector: string) =>
-      page.evaluate((at) => {
-        const [thing, side] = [at, '.side'].map((found) =>
-          document.querySelector(found)?.getBoundingClientRect(),
-        )
-        return (
-          thing !== undefined &&
-          side !== undefined &&
-          thing.top >= side.top &&
-          thing.bottom <= side.bottom + 1
-        )
-      }, selector)
-    assert.equal(await isInSight('.side svg'), true)
-    await panel.getByText('Look up or transpose').tap()
-    await lookUp.fill('Am7')
-    await panel.getByRole('heading', { name: 'Am7', exact: true }).waitFor()
-    assert.equal(await isInSight('.chord-panel input'), true)
+    const [diagram, panel] = await Promise.all(
+      ['.side svg >> nth=0', '.side'].map((part) =>
+        page.locator(part).boundingBox(),
+      ),
+    )
+    assert.ok(diagram && panel)
+    assert.ok(diagram.y >= panel.y)
+    assert.ok(diagram.y + diagram.height <= panel.y + panel.height + 1)
+    await press(page, 'Look up a chord')
+    await page.getByLabel('Name of the chord').fill('Am7')
+    await page.getByRole('heading', { name: 'Am7', exact: true }).waitFor()
+    await assertUsable(page, 'Look up a chord')
+    assert.deepEqual(errors, [])
+  })
+
+  test(`all of a guitar’s neck and its shapes are in sight in the fingering panel, ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Study in A minor')
+    await press(page, 'Fingering')
+    await page.locator('.shapes [aria-current]').waitFor()
+    const cutOff = await page
+      .locator('.each-hand')
+      .evaluate((box) => box.scrollHeight - box.clientHeight)
+    assert.equal(cutOff, 0)
     assert.deepEqual(errors, [])
   })
 
@@ -1314,6 +1344,8 @@ for (const [width, height] of UPRIGHT) {
     await openSample(page, 'Ode to Joy')
     const aboutKeys = async () => {
       await press(page, 'This score', 'Options')
+      const folded = page.locator('#options details:not([open]) > summary')
+      if (await folded.isVisible()) await folded.tap()
       const shown = await page.getByText('Keys being tried').isVisible()
       await press(page, 'Close')
       await press(page, 'This score', 'Commands')

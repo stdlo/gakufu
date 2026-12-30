@@ -35,6 +35,8 @@ const WHOLE: Size = {
   dot: 7.5,
   numbers: 10,
 }
+// Drawn as wide as the screen is: a longer neck, which is no higher for it.
+const LONG: Size = { ...WHOLE, nut: 34, openWidth: 18, fretWidth: 62 }
 // Drawn at this size in pixels, whatever the panel's width: every place on a
 // string is as large as a fingertip, and the rest of the neck is slid to.
 const FOR_FINGERS: Size = {
@@ -46,6 +48,9 @@ const FOR_FINGERS: Size = {
   dot: 13,
   numbers: 16,
 }
+
+// The same with room for a longer neck, which more of is in sight then.
+const LONG_FOR_FINGERS: Size = { ...FOR_FINGERS, fretWidth: 60 }
 
 const NOTE_NAMES = [
   'C',
@@ -80,12 +85,19 @@ export function Fretboard(props: {
   // Every place the hand holds, those of the selected notes too.
   hand: HandPlace[] | undefined
   next: HandPlace[] | undefined
+  // Whether it stands where it can be as wide as the screen.
+  isLong: boolean
+  // What a mark says in place of its finger: with none, the finger.
+  nameOf: ((position: TabPosition) => string) | undefined
   onPick: ((position: TabPosition) => void) | undefined
 }) {
   const { tuning, capo, positions, hand = [], next = [], onPick } = props
+  const { isLong, nameOf } = props
   const isForFingers = usePointer() === 'touch' && onPick !== undefined
+  const whole = isLong ? LONG : WHOLE
+  const forFingers = isLong ? LONG_FOR_FINGERS : FOR_FINGERS
   const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
-    isForFingers ? FOR_FINGERS : WHOLE
+    isForFingers ? forFingers : whole
   const fretX = (fret: number) => nut + fret * fretWidth
   const strings = tuning.length
   const height = top * 2 + (strings - 1) * stringGap + numbers
@@ -112,7 +124,7 @@ export function Fretboard(props: {
         {stays && <circle className="ring" cx={x} cy={y} r={dot + 2} />}
         <circle cx={x} cy={y} r={mark === 'now' ? dot : dot - 1.5} />
         <text x={x} y={y + dot * 0.45}>
-          {fret === 0 ? 0 : finger}
+          {nameOf ? nameOf(place) : fret === 0 ? 0 : finger}
         </text>
       </g>
     )

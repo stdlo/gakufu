@@ -1,4 +1,4 @@
-// The page the browser test drives: the chord panel with no editor around
+// The page the browser test drives: the look-up of chords with no editor around
 // it, showing the selection picked, and keeping what it plays and inserts.
 
 import {
@@ -9,7 +9,7 @@ import {
 } from '@gakufu/core'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ChordPanel } from '../../src/chords/ChordPanel.tsx'
+import { ChordLookUp } from '../../src/chords/ChordLookUp.tsx'
 import type { Shown } from '../../src/chords/shown.ts'
 // Puts the look and its colours on the page, as the app does.
 import '../../src/settings.ts'
@@ -21,15 +21,17 @@ const page: { played: Sent[]; inserted: Sent[] } = { played: [], inserted: [] }
 
 declare global {
   interface Window {
-    chordPanel: typeof page
+    lookUp: typeof page
   }
 }
 
-window.chordPanel = page
+window.lookUp = page
 
 function naturals(...steps: Pitch['step'][]): Pitch[] {
   return steps.map((step) => ({ step, alter: 0, octave: 4 }))
 }
+
+const ALL: Instrument[] = ['guitar', 'piano', 'recorder']
 
 const SELECTIONS = new Map<string, Shown | undefined>([
   ['Nothing', undefined],
@@ -69,11 +71,11 @@ function Page() {
           ))}
         </select>
       </label>
-      <ChordPanel
+      <ChordLookUp
         shown={SELECTIONS.get(selection)}
         guitar={{ tuning: STANDARD_GUITAR_TUNING, capo: 0 }}
         recorder={{ size: 'soprano', system: 'baroque' }}
-        instrument="guitar"
+        instruments={ALL}
         onPlay={(notes, instrument) => page.played.push({ notes, instrument })}
         onInsert={(notes, instrument) =>
           page.inserted.push({ notes, instrument })

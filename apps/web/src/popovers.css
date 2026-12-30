@@ -274,8 +274,7 @@
   display: grid;
 }
 
-:is(.popover-body, .folds) > details > summary,
-.chord-panel > details > summary {
+:is(.popover-body, .folds) > details > summary {
   min-height: var(--control);
   align-content: center;
   cursor: pointer;

@@ -395,7 +395,7 @@ test('the pages of a book, and what is written on them, are cleared with the las
     now += 3 * day
     await page.clock.setFixedTime(now)
     await page.reload()
-    await button(page, 'Bring in').waitFor()
+    await button(page, 'Import').waitFor()
   }
   await deleteAndWait('Copy of Printed')
   await until(async () => (await stored(page)).pieces === 1)

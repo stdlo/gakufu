@@ -116,7 +116,7 @@ test("a soprano recorder's low C is drawn under the staff and fingered as its lo
   assert.equal(await spacesUnderStaff(page), 1)
 
   await page.getByRole('button', { name: 'Fingering' }).click()
-  const recorder = page.getByRole('region', { name: 'Recorder' })
+  const recorder = page.getByRole('region', { name: 'Soprano recorder' })
   await recorder.getByText('C5', { exact: true }).waitFor()
   assert.equal(await recorder.getByText('too low').count(), 0)
   await recorder
@@ -756,7 +756,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
     ['New score', 'Title'],
     ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
-    ['Bring in', 'Open a file'],
+    ['Import', 'Open a file'],
     ['Options', 'Label'],
     // What Help holds is fetched when it is opened, and its search is
     // there before that.
@@ -765,7 +765,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   for (const [name, first] of opened) {
     // One that is opened from inside another stands where that one stood.
     const isInside = name === 'Import PDF' || name === 'Paste a tab'
-    if (isInside) await openFrom(page, 'Bring in')
+    if (isInside) await openFrom(page, 'Import')
     await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), first)
@@ -850,7 +850,7 @@ test('why a file was not opened is said under the header until something else is
   const goOn = [
     () => page.getByRole('button', { name: 'Close' }).click(),
     () => page.getByRole('searchbox').fill('ode'),
-    () => page.getByRole('button', { name: 'Bring in' }).click(),
+    () => page.getByRole('button', { name: 'Import', exact: true }).click(),
   ]
   for (const act of goOn) {
     await page.locator('input[type=file]').setInputFiles({
@@ -880,7 +880,7 @@ test('why a file was not opened is said in the popover that is open', async () =
     mimeType: 'text/plain',
     buffer: Buffer.from('Not music'),
   }
-  await openFrom(page, 'Bring in')
+  await openFrom(page, 'Import')
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   const [chooser] = await Promise.all([

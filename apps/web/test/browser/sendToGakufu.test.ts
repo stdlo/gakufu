@@ -282,7 +282,7 @@ test('“Paste a tab” says how to bring a tab from its page, with the script a
     origin: new URL(gakufu).origin,
   })
   await page.goto(gakufu)
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   await page.getByText('Bring a tab from its page').click()
   const address = await published(BOOKMARKLET)

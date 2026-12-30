@@ -29,7 +29,7 @@ export async function chooseFiles(
   page: Page,
   files: ChosenFile | ChosenFile[],
 ): Promise<void> {
-  await button(page, 'Bring in').tap()
+  await button(page, 'Import').tap()
   await button(page, 'Import PDF').tap()
   await page.getByLabel('PDF or photos').setInputFiles(files)
   await button(page, 'Keep as pages').tap()
@@ -68,7 +68,7 @@ export async function keepPages(
 
 export async function toLibrary(page: Page): Promise<void> {
   await page.goto(address)
-  await button(page, 'Bring in').waitFor()
+  await button(page, 'Import').waitFor()
 }
 
 export async function openRow(

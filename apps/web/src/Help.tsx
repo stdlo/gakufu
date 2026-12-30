@@ -272,7 +272,7 @@ export function HelpEntries(props: HelpEntriesProps) {
                 <span>{what}</span>
                 <small>
                   <span className="where">
-                    “{opener}”, in “Bring in” in the library
+                    “{opener}”, in “Import” in the library
                   </span>
                 </small>
               </li>
@@ -359,7 +359,7 @@ export function HelpEntries(props: HelpEntriesProps) {
                 </>
               )}
               {kind === 'files' && (
-                <p>Files are opened from “Bring in” in the library.</p>
+                <p>Files are opened from “Import” in the library.</p>
               )}
               <ul className="help-rows">
                 {LINES.filter((line) => line.kind === kind && isUsed(line)).map(

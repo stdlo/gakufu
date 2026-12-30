@@ -728,7 +728,7 @@ test('a PDF is not sent to an import service when what reads its result cannot b
     asked.push(route.request().method())
     return route.fulfill({ json: { jobId: 'one' } })
   })
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   await page.getByText('Or an import service').click()
@@ -760,7 +760,7 @@ const TAB = [
 
 test('a pasted tab opens as a score with its tablature and its report', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   const make = page.getByRole('button', { name: 'Make it' })
@@ -860,15 +860,14 @@ test('a score that was made of a chord sheet opens strummed, with tablature in t
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
   assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
-  // The panel names the chord as the sheet does, with the sheet's shape first.
-  const fingering = page.getByRole('button', { name: 'Fingering' })
-  if ((await fingering.getAttribute('aria-pressed')) !== 'true') {
-    await fingering.click()
-  }
-  const panel = page.getByRole('complementary', { name: 'Fingering' })
-  await panel.getByRole('heading', { name: 'G', exact: true }).waitFor()
-  await panel.getByText('it sounds as A.').waitFor()
-  const [first] = await panel
+  // The chord is named as the sheet does, with the sheet's shape first.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('look up a chord')
+  await page.keyboard.press('Enter')
+  const lookUp = page.locator('#look-up')
+  await lookUp.getByRole('heading', { name: 'G', exact: true }).waitFor()
+  await lookUp.getByText('it sounds as A.').waitFor()
+  const [first] = await lookUp
     .getByRole('region', { name: 'Guitar' })
     .getByRole('button', { name: /^Play / })
     .all()

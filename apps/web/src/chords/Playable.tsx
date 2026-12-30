@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
 
+// Said where what is drawn over the ways to play something is the only one.
+export const NO_OTHER_WAY = 'No other way to play it.'
+
 type Props = {
   // What it is, as in "Play C, frets x 3 2 0 1 0".
   name: string

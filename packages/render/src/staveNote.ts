@@ -113,10 +113,30 @@ function stemWay(voice: number, voices: number) {
     : { autoStem: true }
 }
 
+// How much farther a slash reaches from its middle than a round head does.
+const PAST_A_HEAD = 0.5 * SPACE
+
+// A slash. VexFlow has articulations and slurs keep clear of a round head whose
+// middle is where the stem starts, and the stem of a slash starts at its far
+// end. So it is told of a round head that ends where the slash does.
+class SlashNote extends StaveNote {
+  override getStemExtents(): { topY: number; baseY: number } {
+    const [middle = 0] = this.getYs()
+    const baseY = middle + this.getStemDirection() * PAST_A_HEAD
+    return { ...super.getStemExtents(), baseY }
+  }
+}
+
 // A slash on a beat, which has no stem.
-class StemlessNote extends StaveNote {
+class StemlessSlash extends SlashNote {
   override hasStem(): boolean {
     return false
+  }
+
+  override getStemExtents(): { topY: number; baseY: number } {
+    const [middle = 0] = this.getYs()
+    const past = this.getStemDirection() * PAST_A_HEAD
+    return { topY: middle - past, baseY: middle + past }
   }
 }
 
@@ -134,7 +154,7 @@ function beatSlash(
   voices: number,
 ): StaveNote {
   const whole = durationTicks({ base: 'whole', dots: 0 })
-  return new StemlessNote({
+  return new StemlessSlash({
     keys: [slashKey(clef, voice, voices)],
     duration: `${DURATION.quarter}s`,
     durationOverride: new Fraction(durationTicks(event.duration), whole),
@@ -164,7 +184,7 @@ export function staveNote(
     clef: vexClef(clef),
     ...stemWay(voice, voices),
   }
-  const note = new StaveNote(
+  const note = new (event.slash ? SlashNote : StaveNote)(
     both ? AlternatingTremolo.endpoint(written, between) : written,
   )
   for (let dot = 0; dot < event.duration.dots; dot += 1) {
@@ -176,15 +196,19 @@ export function staveNote(
   return note
 }
 
-// The articulations of a drawn note, on the side of its heads. VexFlow puts
-// one clear of a round head, and a slash is taller.
+// The articulations of a drawn note, on the side of its heads. One in the space
+// next to a slash has no room there to be taller than the space, as a wedge is,
+// so it stands that much farther out.
 export function addArticulations(note: StaveNote, event: Event): void {
   const isUnder = note.getStemDirection() === Stem.UP
   const { BELOW, ABOVE } = Modifier.Position
   for (const articulation of event.articulations ?? []) {
     const sign = new Articulation(ARTICULATION[articulation])
     sign.setPosition(isUnder ? BELOW : ABOVE)
-    if (event.slash) sign.setLayoutShiftY(isUnder ? SPACE : -SPACE)
+    if (event.slash) {
+      const more = Math.max(0, sign.getHeight() - SPACE)
+      sign.setLayoutShiftY(isUnder ? more : -more)
+    }
     note.addModifier(sign)
   }
 }

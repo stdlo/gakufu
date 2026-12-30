@@ -93,7 +93,7 @@
   /* A note's letter, a chord's name, and a finger's are music, and keep
      their capitals. */
   [data-look='treatise']
-    :is(.bar.under, .cells, .side, .entry-piano)
+    :is(.bar.under, .cells, .side, .chord-look-up, .entry-piano)
     :is(button, .tool) {
     letter-spacing: normal;
     text-transform: none;

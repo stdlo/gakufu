@@ -128,6 +128,15 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.toggleSidePanel(),
   },
   {
+    kind: 'fingers',
+    via: 'panel',
+    in: 'any',
+    title: 'Look up a chord',
+    words: 'name shape how to play find dictionary transpose',
+    said: 'chord',
+    act: (shell) => shell.openLookUp(),
+  },
+  {
     kind: 'app',
     button: 'top',
     id: 'palette',

@@ -22,7 +22,7 @@ after(async () => {
   await server?.close()
 })
 
-async function openPanel(selection: string): Promise<Page> {
+async function openLookUp(selection: string): Promise<Page> {
   const page = await browser.newPage()
   await page.goto(`${server.resolvedUrls?.local[0]}test/browser/chords.html`)
   await select(page, selection)
@@ -34,14 +34,14 @@ async function select(page: Page, selection: string): Promise<void> {
 }
 
 function title(page: Page): Promise<string> {
-  return page.getByRole('heading', { level: 2 }).innerText()
+  return page.getByRole('heading', { level: 3 }).innerText()
 }
 
 test('pressing a voicing plays it, and only its button inserts it', async () => {
-  const page = await openPanel('C E G')
+  const page = await openLookUp('C E G')
   const frets = 'C, frets x 3 2 0 1 0'
   await page.getByRole('button', { name: `Play ${frets}` }).click()
-  const played = await page.evaluate(() => window.chordPanel)
+  const played = await page.evaluate(() => window.lookUp)
   assert.equal(played.inserted.length, 0)
   assert.equal(played.played[0]?.instrument, 'guitar')
   assert.deepEqual(played.played[0]?.notes[0], {
@@ -53,7 +53,7 @@ test('pressing a voicing plays it, and only its button inserts it', async () => 
   })
 
   await page.getByRole('button', { name: 'Insert C, 1st inversion' }).click()
-  const { inserted } = await page.evaluate(() => window.chordPanel)
+  const { inserted } = await page.evaluate(() => window.lookUp)
   assert.deepEqual(inserted, [
     {
       instrument: 'piano',
@@ -67,38 +67,36 @@ test('pressing a voicing plays it, and only its button inserts it', async () => 
   await page.close()
 })
 
-test('a button in the panel keeps Space from the editor around it', async () => {
-  const page = await openPanel('C E G')
+test('a button in it keeps Space from the editor around it', async () => {
+  const page = await openLookUp('C E G')
   await page.evaluate(() =>
     window.addEventListener('keydown', (event) => event.preventDefault()),
   )
   await page.getByRole('button', { name: /^Play C, Root/ }).focus()
   await page.keyboard.press('Space')
-  const { played } = await page.evaluate(() => window.chordPanel)
+  const { played } = await page.evaluate(() => window.lookUp)
   assert.equal(played.length, 1)
   await page.close()
 })
 
 test('a chord is shown and inserted as it is spelled', async () => {
-  const page = await openPanel('G# B# D#')
+  const page = await openLookUp('G# B# D#')
   assert.equal(await title(page), 'G#')
   await page.getByRole('button', { name: 'Insert G#, Root position' }).click()
-  const { inserted } = await page.evaluate(() => window.chordPanel)
+  const { inserted } = await page.evaluate(() => window.lookUp)
   assert.deepEqual(inserted[0]?.notes, [
     { step: 'G', alter: 1, octave: 4 },
     { step: 'B', alter: 1, octave: 4 },
     { step: 'D', alter: 1, octave: 5 },
   ])
-  await page.getByText('Look up or transpose').click()
-  await page.getByLabel('Look up a chord').fill('C#maj7')
+  await page.getByLabel('Name of the chord').fill('C#maj7')
   assert.equal(await title(page), 'C#maj7')
   await page.close()
 })
 
 test('a button says the fingers, and what a shape leaves out', async () => {
-  const page = await openPanel('Nothing')
-  await page.getByText('Look up or transpose').click()
-  await page.getByLabel('Look up a chord').fill('C7')
+  const page = await openLookUp('Nothing')
+  await page.getByLabel('Name of the chord').fill('C7')
   await page
     .getByRole('button', {
       name:
@@ -120,9 +118,8 @@ test('a button says the fingers, and what a shape leaves out', async () => {
 })
 
 test('a chord typed in is shown until it is cleared', async () => {
-  const page = await openPanel('Nothing')
-  await page.getByText('Look up or transpose').click()
-  const search = page.getByLabel('Look up a chord')
+  const page = await openLookUp('Nothing')
+  const search = page.getByLabel('Name of the chord')
   await search.fill('Bbmaj7/D')
   assert.equal(await title(page), 'Bbmaj7/D')
   await search.fill('Hello')
@@ -136,7 +133,7 @@ test('a chord typed in is shown until it is cleared', async () => {
 })
 
 test('any name that fits the notes can be picked', async () => {
-  const page = await openPanel('C E G A')
+  const page = await openLookUp('C E G A')
   assert.equal(await title(page), 'C6')
   await page.getByRole('button', { name: 'Am7/C', exact: true }).click()
   assert.equal(await title(page), 'Am7/C')
@@ -144,19 +141,18 @@ test('any name that fits the notes can be picked', async () => {
 })
 
 test('transposing changes what is shown and calls nothing', async () => {
-  const page = await openPanel('C E G')
-  await page.getByText('Look up or transpose').click()
+  const page = await openLookUp('C E G')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.equal(await title(page), 'Db')
   await page.getByRole('button', { name: 'Transposed +1, reset to 0' }).click()
   assert.equal(await title(page), 'C')
-  const { played, inserted } = await page.evaluate(() => window.chordPanel)
+  const { played, inserted } = await page.evaluate(() => window.lookUp)
   assert.deepEqual([played, inserted], [[], []])
   await page.close()
 })
 
 test('a recorder note too low is marked and shown an octave up', async () => {
-  const page = await openPanel('A4')
+  const page = await openLookUp('A4')
   const recorder = page.getByRole('region', { name: 'Recorder' })
   await recorder.getByText('A4 is too low').waitFor()
   await recorder.getByText('A5', { exact: true }).waitFor()
@@ -165,21 +161,9 @@ test('a recorder note too low is marked and shown an octave up', async () => {
 })
 
 test('notes with no name still show on the piano and the recorder', async () => {
-  const page = await openPanel('C D E F')
+  const page = await openLookUp('C D E F')
   await page.getByRole('button', { name: 'Play C D E F' }).waitFor()
   await page.getByText('No chord name fits these notes').waitFor()
   assert.equal(await page.locator('.recorder-fingering').count(), 4)
-  await page.close()
-})
-
-test('each instrument can be hidden and shown again', async () => {
-  const page = await openPanel('C E G')
-  await page.getByText('Look up or transpose').click()
-  const toggle = page.getByRole('button', { name: 'Piano', exact: true })
-  const piano = page.getByRole('region', { name: 'Piano' })
-  await toggle.click()
-  assert.equal(await piano.count(), 0)
-  await toggle.click()
-  assert.equal(await piano.count(), 1)
   await page.close()
 })

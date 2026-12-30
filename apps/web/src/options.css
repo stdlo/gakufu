@@ -297,13 +297,8 @@
   gap: var(--space-12);
 }
 
-.pair > fieldset {
+.pair > * {
   flex: 1 1 calc(8 * var(--options-line));
-}
-
-/* Of three choices beside two. */
-.pair > [data-setting='theme'] {
-  flex-grow: 2;
 }
 
 /* The switches stand one under another, so that none goes to another line
@@ -314,8 +309,8 @@
 }
 
 /* The build and the licences stand in a row, and so do the button for syncing
-   and how that stands. */
-#options :is(.detail, .sync-line) {
+   and how that stands, with the round label at the end where there is one. */
+#options :is(.detail, .last-line, .sync-line) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -362,6 +357,18 @@
 .import-sound .tool {
   background: var(--paper);
   border-color: var(--edge);
+}
+
+#options .sync-line {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+/* What is folded has the room between its settings that those over it have. */
+.set-once {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
 }
 
 /* The round label is in Options on a phone alone, whose library has no room

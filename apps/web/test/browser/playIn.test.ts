@@ -35,7 +35,7 @@ function openTranspose(page: Page): Promise<void> {
 
 test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   const windows = page.getByRole('link', { name: 'for Windows' })
   assert.equal(await windows.isVisible(), false)
@@ -438,10 +438,14 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await newRecorderScore(page, 'Held')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Fingering' }).click()
-  await page.getByText('Look up or transpose').click()
-  await page.getByLabel('Look up a chord').fill('C')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
+  await page.getByRole('button', { name: 'Look up a chord' }).click()
+  const lookUp = page.locator('#look-up')
+  await lookUp
+    .getByRole('combobox', { name: 'Instruments' })
+    .selectOption('Recorder + Piano')
+  await lookUp.getByLabel('Name of the chord').fill('C')
   await page
     .getByRole('button', { name: /^Insert C/ })
     .first()
@@ -453,6 +457,7 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await page.clock.runFor(900)
   await settled(page)
   assert.equal(await reason.isVisible(), true)
+  await lookUp.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Stop' }).click()
   await reason.waitFor({ state: 'hidden' })
   assert.deepEqual(namesAndLengths(await savedScore(page, 'Held'), 0), [
