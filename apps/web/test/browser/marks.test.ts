@@ -268,6 +268,48 @@ test(
   },
 )
 
+test(
+  'the tools are pressed only by what stays where it came down on them, and the pencil writes from there and over them',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    await keepPages(page, printedPdf(1))
+    const pencil = await pencilOn(page)
+    await pencil.write([300, 600], [340, 600])
+    await tools(page).waitFor()
+    const clear = button(page, 'Clear page 1')
+    const [x, y] = await centreOf(clear)
+    await pencil.write([x, y], [x - 20, y - 30], [x - 40, y - 60])
+    await haveLines(page, 2)
+    const [atX, atY] = await centreOf(lines(page).nth(1))
+    assert.ok(Math.hypot(atX - x + 20, atY - y + 30) < 2, `${atX}, ${atY}`)
+    // They stand at the other edge now, and a line comes to them there.
+    const [overX, overY] = await centreOf(clear)
+    assert.ok(overY < 100, `${overY}`)
+    await pencil.write([overX, 500], [overX, 200], [overX, overY])
+    await haveLines(page, 3)
+    // From a button that has nothing to do.
+    assert.ok(await button(page, 'Redo').isDisabled())
+    const [redoX, redoY] = await centreOf(button(page, 'Redo'))
+    await pencil.write([redoX, redoY], [redoX, redoY + 40])
+    await haveLines(page, 4)
+    // Pressed and moved, though not off the button.
+    const [clearX, clearY] = await centreOf(clear)
+    await page.mouse.move(clearX - 8, clearY)
+    await page.mouse.down()
+    await page.mouse.move(clearX + 8, clearY)
+    await page.mouse.up()
+    await page.waitForTimeout(100)
+    assert.equal(await lines(page).count(), 4)
+    // Pressed, with the hand coming down on them beside the pencil.
+    await pencil.down([clearX, clearY])
+    await pencil.touch([clearX - 60, clearY])
+    await pencil.lift([clearX + 2, clearY + 2])
+    await pencil.liftHand()
+    await haveLines(page, 0)
+  },
+)
+
 test('what is hidden is shown by the first press of Undo, Clear, or the eraser, and changed only by the next', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(1))

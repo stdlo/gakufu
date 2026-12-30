@@ -159,6 +159,7 @@ export function PagesScreen(props: {
     sight,
     dress,
     hand,
+    onTaken: ignore,
     onFailed: () => setProblem(NOT_WRITTEN),
   })
 

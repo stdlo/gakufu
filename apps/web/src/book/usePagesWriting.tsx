@@ -51,6 +51,8 @@ export function usePagesWriting(props: {
   // How the pages are dressed, light or dark among it.
   dress: ReturnType<typeof useScoreDress>
   hand: Hand
+  // A press on the tools became a line on the page.
+  onTaken: () => void
   onFailed: () => void
 }) {
   const { piece, element, size, screens, now, near, sight } = props
@@ -184,6 +186,7 @@ export function usePagesWriting(props: {
       {tools.isOut && (
         <WritingTools
           tools={tools}
+          hand={props.hand}
           edge={edge}
           shade={shade}
           dress={props.dress}
@@ -197,6 +200,11 @@ export function usePagesWriting(props: {
             if (!cleared) return
             const { number: page, gone } = cleared
             onceSeen(() => marks.add({ page, come: [], gone }))
+          }}
+          onDrawnFrom={(start, now) => {
+            props.onTaken()
+            writing.handlers.onPointerDown(start)
+            writing.handlers.onPointerMove(now)
           }}
         />
       )}
