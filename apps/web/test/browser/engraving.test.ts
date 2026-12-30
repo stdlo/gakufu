@@ -31,6 +31,7 @@ import {
   setLyric,
   setNoteFlag,
   setPluck,
+  setStaffCount,
   setTime,
   sungPlaces,
   toggleArticulation,
@@ -3400,6 +3401,7 @@ test('the room over and under a staff grows only by what stands there', async ()
 })
 
 const FORTISSIMO = 'e522e522'
+const LINE_OF_WORDS = 'Right hand two octaves higher, and gently at first'
 
 // Puts everything there is a place for over or under a staff on a score of
 // four measures, with an octave line over its first three.
@@ -3420,7 +3422,12 @@ function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
       const events = measure.voices[0]?.events ?? []
       events.forEach((event, e) => {
         event.notes.forEach((note, n) => {
-          if (instrument === 'piano') note.finger = n === 0 ? 1 : 3
+          if (e % 2 === 1) note.inParentheses = true
+          if (e % 3 === 1) note.broughtOut = true
+          if (instrument === 'piano') {
+            note.finger = n === 0 ? 1 : 3
+            if (m < 2) note.fingerCircled = true
+          }
           if (instrument === 'guitar') {
             note.pluck = 'p'
             if (m === 0) note.legato = 'slide'
@@ -3464,6 +3471,11 @@ function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
           ...(s === 1 ? { pedalStart: true } : {}),
         } satisfies Partial<Event>)
       }
+      const second = events[1]
+      if (m === 0 && second) {
+        second.words = LINE_OF_WORDS
+        if (!isAbove) second.wordsBelow = true
+      }
       const last = events.at(m === 1 ? 3 : 0)
       if (m % 2 === 1 && last) {
         Object.assign(last, {
@@ -3504,6 +3516,8 @@ function thingOf({ in: [group], text, height }: Mark): string | undefined {
   if (text === '') return height > 0 && height < 20 ? 'ending' : undefined
   if (/^\d\.$/.test(text)) return 'ending'
   if (/^\d$/.test(text)) return 'measure-number'
+  // A narrow page has it in rows, which stand clear of one another too.
+  if (text.length > 3 && LINE_OF_WORDS.includes(text)) return 'line of words'
   return /^(Allegro|[(=)]|90|60|eca5)$/.test(text) ? 'tempo' : text
 }
 
@@ -3550,10 +3564,24 @@ test('nothing over or under a staff is on anything else, with all of it on high 
     guitar: (measures: string[]) => [down(measures, 1)],
     piano: (measures: string[]) => [measures, down(measures, 2)],
   }
+  // A piano's left hand with no staff for the right one.
+  const lone = (measures: string[]) => {
+    const rests = measures.map(() => 'r/w')
+    const both = written([rests, down(measures, 2)], { instrument: 'piano' })
+    const alone = setStaffCount(both, 0, 1)
+    assert.ok(alone)
+    return alone
+  }
+  const instruments = (['recorder', 'guitar', 'piano'] as const).map(
+    (instrument) => ({
+      name: instrument,
+      over: written(staves[instrument](high), { instrument }),
+      under: written(staves[instrument](low), { instrument }),
+    }),
+  )
+  const leftHand = { name: 'left hand', over: lone(high), under: lone(low) }
   const drawn = new Set<string | undefined>()
-  for (const instrument of ['recorder', 'guitar', 'piano'] as const) {
-    const over = written(staves[instrument](high), { instrument })
-    const under = written(staves[instrument](low), { instrument })
+  for (const { name, over, under } of [...instruments, leftHand]) {
     for (const score of [
       crowded(over, '8va', true),
       crowded(under, '8vb', false),
@@ -3564,7 +3592,7 @@ test('nothing over or under a staff is on anything else, with all of it on high 
         ...(await draw(score, 390, 'large')),
         ...(await draw(score, 1200, 'small')),
       ]
-      assert.deepEqual(systems.flatMap(meetingIn), [], instrument)
+      assert.deepEqual(systems.flatMap(meetingIn), [], name)
       for (const mark of systems.flat()) drawn.add(thingOf(mark))
     }
   }
@@ -3575,6 +3603,7 @@ test('nothing over or under a staff is on anything else, with all of it on high 
       ...['tuplet', 'hairpin', 'octave-line-8va', 'octave-line-8vb', 'pedal'],
       ...[
         'gypsy',
+        'line of words',
         'gay',
         '-',
         'lap',
