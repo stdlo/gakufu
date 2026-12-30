@@ -111,7 +111,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Two fingers make the page larger. While it is, one finger moves it.',
     'A book opens cut into the pieces found in it. “Keep” makes each one you tick a score, in a list for the book.',
     'A press between two lines cuts. A handle moves a cut, “Join” takes it away, and “End” ends a piece sooner.',
-    'A number typed for a piece is counted on from: after 14 comes 15, and after 16a comes 17.',
+    'Pieces are numbered on from the name of the one before: after 14 comes 15, and after 16a comes 17.',
     'A cover is part of the first piece until you move that piece’s handle down past it.',
     '“Cut into pieces”, in “This score”, opens the cuts again. The scores change once you press “Keep”.',
     '“Read into notes”, in “This score”, makes a second score of notes, with these pages as its original.',
