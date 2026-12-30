@@ -24,9 +24,14 @@ const LATER = 'later/'
 // Where it puts what only reading a PDF or a photo needs, fetched when one
 // is first read: far more than the rest of the app together.
 const READER = 'reader/'
-// The reader's worker, the one that draws pages for it, and the one pdf.js
-// starts from inside that.
-const READER_WORKERS = ['readPages.worker', 'drawPages.worker', 'pdf.worker']
+// The reader's worker, and the one that draws pages for it.
+const READER_WORKERS = ['readPages.worker', 'drawPages.worker']
+// The worker that draws the pages of books, and the one pdf.js starts from
+// inside that, and from inside the reader's. They have a folder of their own
+// among what is fetched later: once a book is in the library, a newer version
+// brings its own with it, so that the book still opens with no network.
+const PAGES = `${LATER}pages/`
+const PAGES_WORKERS = ['pages.worker', 'pdf.worker']
 
 function isOfReader(asset: string): boolean {
   return asset.startsWith('ort-') || asset.endsWith('.py')
@@ -40,6 +45,11 @@ const LICENCES = 'licences.txt'
 // The pictures of the app that a device takes when it is installed, and an
 // older Safari's for a tab. No page draws them.
 const ICONS = 'icons/'
+
+function folderOfWorker(name: string): string {
+  if (PAGES_WORKERS.includes(name)) return PAGES
+  return READER_WORKERS.includes(name) ? READER : LATER
+}
 
 // Where the build puts a file that the app's own code or stylesheets name.
 // A look's font and the list of what changed are each used by themselves,
@@ -170,6 +180,7 @@ export default defineConfig({
       'src/transcribe.worker.ts',
       'src/readPages.worker.ts',
       '../../packages/reader/src/drawPages.worker.ts',
+      'src/book/pages.worker.ts',
     ],
   },
   define: { __BUILD__: JSON.stringify(BUILD) },
@@ -206,8 +217,7 @@ export default defineConfig({
     format: 'es',
     rolldownOptions: {
       output: {
-        entryFileNames: ({ name }) =>
-          `${READER_WORKERS.includes(name) ? READER : LATER}[name]-[hash].js`,
+        entryFileNames: ({ name }) => `${folderOfWorker(name)}[name]-[hash].js`,
         // What a worker's packages bring that is the reader's: ONNX
         // Runtime's WebAssembly, and the files of homr that are changed.
         assetFileNames: ({ names }) =>

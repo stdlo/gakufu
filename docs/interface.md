@@ -94,8 +94,10 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Text under the last line is turned through as the music is, to its end.
 - A turn lays nothing out and draws only the lines it brings into sight, before it shows them.
 - The music is as large as the width allows: a line holds what a line of the full sheet holds, drawn to the width of the screen, and never smaller than the size chosen in Options, but for a score whose lines break as printed or after a number of measures. There a line’s measures stand up to a tenth closer, and then the whole score is drawn smaller, down to two thirds of that size. Where even that is too large for its widest line, the score is at its full size, and each line that doesn’t fit is broken further, before its own end, into lines of about as many measures each.
+- A score that is pages opens to be read. A turn shows the next page, or the next two side by side where both can be read, and shows no line twice, but on a page higher than the screen, which is turned in steps. The next page and the one before are drawn before they are turned to, and no other is held.
+- What needs notes is absent from a score that is pages, not dimmed, and it stands on no bar of its own: what is done with its pages is in “This score”.
 - The bar of a list is one row at the foot of the screen: the score before in the left corner, the score after in the right, each a finger wide, and between them the title and its number in the list.
-- A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls.
+- A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls. On a score that is pages it turns the page, as a tap does.
 
 ## What opens over the page
 
@@ -133,6 +135,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice, and only where a press on it does what the notice says, in the mode and on the instrument at hand; a test presses each.
 - How syncing stands is one short sentence in Options: “Synced.”, “Syncing.”, “Not synced yet.” with why, or what is wrong and what to do, as “Not synced. Set this device’s clock.” is. The foot of the library has it only while something is wrong, since the ✓ beside each score says the rest. The line that says scores are only in this browser stays over it until a score has been synced. It never opens anything and never stops an edit.
 - While a notice says that the sound failed, Help opens at the entry that shows the state of the sound as text to copy: such a fault is seen on the user's own device and on no other. A finger, whose bar has no way to Help, has Help's button beside that notice. The text names no score and no person.
+- What the app proposes, as the cuts of a book, is shown as it would be and made by one press. Until then nothing is made of it, and all of it can be changed.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
@@ -149,7 +152,8 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 
 ## Words
 
-- Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
+- Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure. A piece is only what is cut from a book, and it is a score once it is cut.
+- A book is pages that are cut into pieces, kept in the library or only to be read, and a score that is pages has no notes. Keep as pages for making one, Cut into pieces for making scores of it, on one screen whatever is made: Cut, Join, and End for where its pieces are, Keep for making them scores that are pages, and Read, or Read into notes, for scores of notes, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
 - Issues is the one list of what may be wrong in a score, and the name of its panel, its buttons, and its commands. A line of it says where, and then what is wrong in a few plain words, as “Measure 3: notes may be misread.” does. Nothing is called a problem, a warning, or an error there, and one that is no mistake is “Fine as written”.

@@ -189,10 +189,13 @@ function goingOn(
   }
 }
 
-// Every score of the library as syncing sees it. None is read for it but
-// the samples: a library is synced after nearly every edit.
+// Every score of the library as syncing sees it, but for those that are pages
+// of a book, which stay on this device. None is read for it but the samples: a
+// library is synced after nearly every edit.
 async function listLocals(): Promise<Local[]> {
-  const entries = await listEntries()
+  const entries = (await listEntries()).filter(
+    ({ listed }) => listed.pages === undefined,
+  )
   return Promise.all(
     entries.map(async ({ listed, noted }) => {
       const stored = mayBeSample(listed, noted)

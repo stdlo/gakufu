@@ -4,7 +4,6 @@ export type Refusal =
   | { kind: 'no picture'; name: string }
   | { kind: 'locked'; name: string }
   | { kind: 'damaged'; name: string }
-  | { kind: 'no music' }
 
 export class ReadRefused extends Error {
   refusal: Refusal
