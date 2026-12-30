@@ -17,6 +17,14 @@ export {
   type Song,
   type WordsLine,
 } from './song.ts'
+export {
+  HIGHEST_CAPO,
+  renameChord,
+  renameChordAt,
+  shownName,
+  transposeSong,
+  withCapo,
+} from './change.ts'
 export { isChordName } from './chordNames.ts'
 export { keyOf, semitonesAbove } from './key.ts'
 export { readSentSheet, readSong } from './read/index.ts'
