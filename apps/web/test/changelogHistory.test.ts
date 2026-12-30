@@ -138,6 +138,53 @@ test('a commit that brings no line leaves the last change as it was', () => {
   assert.equal(history?.bringers[history.last]?.name, second)
 })
 
+// A repository whose every second commit brings a line, made in one go.
+function longHistory(commits: number): string {
+  const folder = newRepository()
+  const changes: string[] = []
+  const stream = Array.from({ length: commits }, (_, index) => {
+    const commitOf = `commit refs/heads/main
+committer Test <test@localhost> ${1_000_000_000 + index} +0000
+data 6
+Change
+`
+    if (index % 2 === 1) return commitOf
+    changes.unshift(`- Line ${index}.`)
+    const text = `## Unreleased\n\n${changes.join('\n')}\n`
+    return `${commitOf}M 644 inline CHANGELOG.md\ndata ${text.length}\n${text}\n`
+  })
+  execFileSync('git', ['fast-import', '--quiet'], {
+    cwd: folder,
+    input: stream.join(''),
+  })
+  return folder
+}
+
+test('a long history is read in little memory, each line with its own commit', () => {
+  const module = new URL('../changelogHistory.ts', import.meta.url).href
+  const program = `import { changelogHistory } from '${module}'
+    const { bringers, broughtBy } = changelogHistory(process.argv[1])
+    const dates = [...broughtBy].map(([line, place]) => [line, bringers[place].at])
+    console.log(JSON.stringify(dates))`
+  const dates = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--max-old-space-size=48',
+        '--input-type=module',
+        '--eval',
+        program,
+        file(longHistory(2_000)),
+      ],
+      { encoding: 'utf8', stdio: 'pipe' },
+    ),
+  )
+  assert.equal(dates.length, 1_000)
+  assert.deepEqual(dates[0], ['Line 1998.', 1_000_001_998])
+  assert.deepEqual(dates[500], ['Line 998.', 1_000_000_998])
+  assert.deepEqual(dates[999], ['Line 0.', 1_000_000_000])
+})
+
 test('there is no history outside git, with one commit, or in a clone that is cut short', () => {
   const outside = newFolder()
   writeFileSync(file(outside), '- One.\n')

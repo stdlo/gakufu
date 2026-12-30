@@ -15,7 +15,9 @@ export type ChangelogHistory = {
   last: number
 }
 
-type Commit = { hash: string; at: number; parents: string[]; file?: string }
+// A commit, with the id git keeps the file under as the commit had it, which
+// one from before the file has none of.
+type Commit = { hash: string; at: number; parents: string[]; id?: string }
 
 // Runs git where the file is. What it says of a folder that is not in git is
 // kept out of the build's own output.
@@ -55,8 +57,7 @@ function filesOf(folder: string, ids: string[]): Map<string, string> {
   return files
 }
 
-// Every commit up to the one that is checked out, each after its parents,
-// with the file as it had it.
+// Every commit up to the one that is checked out, each after its parents.
 function commitsWith(file: string): Commit[] {
   const folder = dirname(file)
   const all = ['rev-list', '--timestamp', '--parents', '--topo-order']
@@ -68,8 +69,7 @@ function commitsWith(file: string): Commit[] {
       const [at, hash = '', ...parents] = line.split(' ')
       return { hash, at: Number(at), parents }
     })
-  // Most commits leave the file as it was, so each form of it is read once.
-  // A commit from before the file has it under no id, but as "missing".
+  // Of a commit from before the file, git says that it is "missing".
   const ids = git(
     folder,
     ['cat-file', '--batch-check=%(objectname)'],
@@ -77,11 +77,9 @@ function commitsWith(file: string): Commit[] {
   )
     .toString()
     .split('\n')
-  const isId = (id: string) => /^[0-9a-f]+$/.test(id)
-  const files = filesOf(folder, [...new Set(ids.filter(isId))])
   return commits.map((commit, index) => {
-    const had = files.get(ids[index] ?? '')
-    return had === undefined ? commit : { ...commit, file: had }
+    const id = ids[index] ?? ''
+    return /^[0-9a-f]+$/.test(id) ? { ...commit, id } : commit
   })
 }
 
@@ -120,13 +118,19 @@ function rewordedFrom(line: string, gone: string[]): string | undefined {
   return nearest && nearest.likeness >= REWORDED ? nearest.old : undefined
 }
 
-// What is known at one commit: which commit brought each line that the file
-// has there, every commit up to it that brought one, and the last of those.
+// What is known at one commit: the file's id there, which commit brought each
+// line that the file has, every commit up to it that brought one, and the
+// last of those.
 type Known = {
+  id: string | undefined
   broughtBy: Map<string, number>
   all: Set<number>
   last?: number
 }
+
+// How many commits have their files read at a time. The files of the whole
+// history together grow with the square of it, and may not fit in memory.
+const AT_A_TIME = 100
 
 // The history of the changelog, or undefined where git has none to tell
 // from: outside git, and in a clone that is cut short, whose oldest commit
@@ -142,9 +146,26 @@ export function changelogHistory(file: string): ChangelogHistory | undefined {
   if (commits.length === 1) return undefined
 
   const bringers: Bringer[] = []
+  // What is known at a commit is as large as the file, so it is kept only
+  // until the last of the commits that follow it has been told from it.
   const known = new Map<string, Known>()
-  for (const commit of commits) {
-    known.set(commit.hash, knownAt(commit, known, bringers))
+  const lastAfter = new Map(
+    commits.flatMap(({ hash, parents }) =>
+      parents.map((parent) => [parent, hash] as const),
+    ),
+  )
+  for (let from = 0; from < commits.length; from += AT_A_TIME) {
+    const some = commits.slice(from, from + AT_A_TIME)
+    const files = filesOf(folder, [
+      ...new Set(some.flatMap(({ id }) => id ?? [])),
+    ])
+    for (const commit of some) {
+      const parents = commit.parents.flatMap((hash) => known.get(hash) ?? [])
+      known.set(commit.hash, knownAt(commit, files, parents, bringers))
+      for (const parent of commit.parents) {
+        if (lastAfter.get(parent) === commit.hash) known.delete(parent)
+      }
+    }
   }
   const { broughtBy, last } = known.get(commits.at(-1)?.hash ?? '') ?? {}
   if (!broughtBy || last === undefined) return undefined
@@ -156,10 +177,15 @@ export function changelogHistory(file: string): ChangelogHistory | undefined {
 // sides that each brought some.
 function knownAt(
   commit: Commit,
-  known: Map<string, Known>,
+  files: Map<string, string>,
+  parents: Known[],
   bringers: Bringer[],
 ): Known {
-  const parents = commit.parents.flatMap((hash) => known.get(hash) ?? [])
+  const { id } = commit
+  const [first, ...others] = parents
+  // Most commits leave the file as it was.
+  if (first && first.id === id && others.length === 0) return first
+
   const all = new Set(parents.flatMap((parent) => [...parent.all]))
   // A line that both sides of a merge have came in with the earlier.
   const had = new Map<string, number>()
@@ -173,7 +199,7 @@ function knownAt(
     }
   }
 
-  const lines = changesIn(commit.file ?? '')
+  const lines = changesIn(files.get(id ?? '') ?? '')
   const gone = [...had.keys()].filter((line) => !lines.has(line))
   const here = bringers.length
   const broughtBy = new Map<string, number>()
@@ -184,13 +210,13 @@ function knownAt(
 
   const bringsLine = [...broughtBy.values()].includes(here)
   const side = parents.find((parent) => parent.all.size === all.size)
-  if (side && !bringsLine) return { ...side, broughtBy }
-  if (all.size === 0 && !bringsLine) return { broughtBy, all }
+  if (side && !bringsLine) return { ...side, id, broughtBy }
+  if (all.size === 0 && !bringsLine) return { id, broughtBy, all }
   const after = new Set(parents.flatMap(({ last }) => last ?? []))
   bringers.push({
     name: commit.hash.slice(0, 7),
     at: commit.at,
     after: [...after],
   })
-  return { broughtBy, all: all.add(here), last: here }
+  return { id, broughtBy, all: all.add(here), last: here }
 }
