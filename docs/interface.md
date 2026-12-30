@@ -95,9 +95,22 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A turn lays nothing out and draws only the lines it brings into sight, before it shows them.
 - The music is as large as the width allows: a line holds what a line of the full sheet holds, drawn to the width of the screen, and never smaller than the size chosen in Options, but for a score whose lines break as printed or after a number of measures. There a line’s measures stand up to a tenth closer, and then the whole score is drawn smaller, down to two thirds of that size. Where even that is too large for its widest line, the score is at its full size, and each line that doesn’t fit is broken further, before its own end, into lines of about as many measures each.
 - A score that is pages opens to be read. A turn shows the next page, or the next two side by side where both can be read, and shows no line twice, but on a page higher than the screen, which is turned in steps. The next page and the one before are drawn before they are turned to, and no other is held.
-- What needs notes is absent from a score that is pages, not dimmed, and it stands on no bar of its own: what is done with its pages is in “This score”.
+- What needs notes is absent from a score that is pages, not dimmed, and it stands on no bar of its own: what is done with its pages is in “This score”. Only Write is on the top bar, since who has no pencil finds no other way to it.
 - The bar of a list is one row at the foot of the screen: the score before in the left corner, the score after in the right, each a finger wide, and between them the title and its number in the list.
 - A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls. On a score that is pages it turns the page, as a tap does.
+
+## Writing on a page
+
+- A pencil writes on a score that is pages as soon as it touches one, with nothing opened or pressed before. It never turns the page: a tap of it is a dot. A finger never writes unless it is told to, and turns the page and makes it larger as ever.
+- A hand is no finger: it writes nothing, turns nothing, holds nothing, and presses no button. A touch is a hand's while the pencil is down and for half a second after, and, where a pencil was ever used on the device, whenever it is as wide as the side of a hand.
+- The tools are three inks, Eraser, Undo, Redo, and Clear, in one row over the pages, and nothing about them is set. They come with the first line, at the top or the bottom, whichever the pencil is not near, move nothing on the page, and go six seconds after the last line or when the page is turned. They give way to what is written: a press is theirs only where it comes down on them and is lifted there with no more than a finger's slip, a line that comes over them presses nothing, and the pencil writes from where it came down on them once it moves further.
+- What is hidden is not changed. Undo, Redo, Clear, and Eraser show hidden marks first, as writing does, and change them only on the next press.
+- What is not in sight is not to be remembered. When the tools go, Eraser is off and the pencil writes. Only the ink stays, since the next line shows it.
+- Eraser takes away whole lines, for a line is a stroke of the pencil and half of one is of no use. While it is on, a finger on a line erases too, and anywhere else turns the page as ever.
+- Undo and Redo go through what was done to the pages in sight, and never change a page that is not. Clear is a step like any other, and takes away no more than the open piece has of the page.
+- Write, on the top bar and `W`, lets a finger or the mouse write. It is a state: the bars go and the tools stay, and Done, `W`, Escape, or the pencil ends it. A finger then turns no page; the keys still do, and two fingers still make the page larger.
+- What is written is drawn over the page and is no part of it. It belongs to the page of the book, so every score cut from that page has it, and it is held in shares of the page as it came, so nothing done to the page's picture moves it.
+- A line is stored as the pencil is lifted. Nothing is saved by a press. A PDF has what is written when it is made, and not when it was asked for.
 
 ## What opens over the page
 
@@ -154,6 +167,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure. A piece is only what is cut from a book, and it is a score once it is cut.
 - A book is pages that are cut into pieces, kept in the library or only to be read, and a score that is pages has no notes. Keep as pages for making one, Cut into pieces for making scores of it, on one screen whatever is made: Cut, Join, and End for where its pieces are, Keep for making them scores that are pages, and Read, or Read into notes, for scores of notes, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
+- Marks are what is written on a book's pages, and Write is what a finger or the mouse is let do. Never annotate, draw, or layer.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
 - Issues is the one list of what may be wrong in a score, and the name of its panel, its buttons, and its commands. A line of it says where, and then what is wrong in a few plain words, as “Measure 3: notes may be misread.” does. Nothing is called a problem, a warning, or an error there, and one that is no mistake is “Fine as written”.

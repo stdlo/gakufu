@@ -40,6 +40,8 @@ export const CHOICES = {
   // Whether the library has been given its sample scores, which it is
   // once, so that a library emptied later stays empty.
   samples: ['wanted', 'given'],
+  // Whether a pencil was ever used on this device to write on a page.
+  pencil: ['none', 'used'],
 } as const
 
 export type Settings = {
@@ -62,6 +64,7 @@ const DEFAULTS: Settings = {
   wordmark: 'Gakufu',
   hands: 'staff',
   samples: 'wanted',
+  pencil: 'none',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -111,6 +114,7 @@ function validated(stored: Record<string, unknown>): Settings {
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
     hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
+    pencil: pick(CHOICES.pencil, stored.pencil, DEFAULTS.pencil),
   }
 }
 

@@ -23,7 +23,7 @@ export function PagesRow(props: {
   const [problem, setProblem] = useState<string>()
   // The copy last made of the score, while it can still be taken back.
   const [copy, setCopy] = useState<string>()
-  const pdf = usePdfExport()
+  const pdf = usePdfExport(run, read)
 
   async function run(work: () => Promise<void>) {
     setProblem(undefined)
@@ -61,11 +61,7 @@ export function PagesRow(props: {
     },
     {
       label: 'Export PDF',
-      run: () =>
-        void run(async () => {
-          const { book, piece } = await read()
-          await pdf.start(book, piece)
-        }),
+      run: () => void run(pdf.start),
     },
     {
       label: 'Delete',

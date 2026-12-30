@@ -1,7 +1,8 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
 // them all, for a score recognized from pages, those pages, what syncing
-// with a place has noted of each, the lists the user puts scores in, and the
-// books whose pages are scores as they are, which `book/changeBooks.ts` keeps.
+// with a place has noted of each, the lists the user puts scores in, the books
+// whose pages are scores as they are, which `book/changeBooks.ts` keeps, and
+// what is written on those pages, which `book/keptMarks.ts` does.
 
 import {
   fromOlderVersion,
@@ -12,7 +13,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import type { Book } from '@gakufu/pages'
-import { BOOK_BYTES, bytesOf } from './book/bookBytes.ts'
+import { BOOK_BYTES, keysOf } from './book/bookBytes.ts'
 import { askToKeep } from './keeping.ts'
 import { copiesLeft, keepCopy, type CopyLeft } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
@@ -70,11 +71,15 @@ export const LISTS = 'lists'
 export const BOOKS = 'books'
 // The soundfonts the user imports, each under its own id.
 const SOUNDFONTS = 'soundfonts'
+// Each line written on the pages of a book, under the book's id, the page's
+// number, and the line's own id.
+export const MARKS = 'marks'
 type StoreName =
   | (typeof STORES)[number]
   | typeof LISTS
   | typeof BOOKS
   | typeof SOUNDFONTS
+  | typeof MARKS
 
 // A book as it is stored. One that is not in the library has `begun`, when its
 // pages were taken: it may be kept yet, or its pieces read into notes.
@@ -157,11 +162,11 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // Version 5 kept all of that, version 6 the lists that scores are put in,
 // version 7 the scores with grace notes and the other marks that came with
 // them, version 8 what syncing with a place has noted of each, version 9 the
-// soundfonts, version 10 the scores with notes in parentheses, and version 11
-// the books and the scores that are pages of them. A new version of the score
-// needs one of the library too, since its scores are brought up to it only
-// here.
-const VERSION = 11
+// soundfonts, version 10 the scores with notes in parentheses, version 11 the
+// books and the scores that are pages of them, and version 13 what is written
+// on those pages. A new version of the score needs one of the library too,
+// since its scores are brought up to it only here.
+const VERSION = 13
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
@@ -172,7 +177,9 @@ function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
       database.createObjectStore(name, { keyPath: 'id' })
     }
   }
-  if (!names.contains(BOOK_BYTES)) database.createObjectStore(BOOK_BYTES)
+  for (const name of [BOOK_BYTES, MARKS]) {
+    if (!names.contains(name)) database.createObjectStore(name)
+  }
   // One after the other, since both rewrite the stored scores.
   const bringUp = () => bringScoresUp(transaction)
   if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, bringUp)
@@ -670,8 +677,18 @@ export async function restoreScore(id: string): Promise<boolean> {
 // done with, as when the tab was closed: another tab may still be at it.
 const BEGUN_FOR = 24 * 60 * 60 * 1000
 
+// The stores that hold a book: what it is, its pages, and what is written there.
+export const BOOK = [BOOKS, BOOK_BYTES, MARKS] as const
+
+export function deleteBook(transaction: IDBTransaction, id: string): void {
+  transaction.objectStore(BOOKS).delete(id)
+  for (const name of [BOOK_BYTES, MARKS]) {
+    transaction.objectStore(name).delete(keysOf(id))
+  }
+}
+
 // Clears the books that no score is pages of any longer, once `cleared` are
-// gone, with every page of them.
+// gone.
 function clearBooks(transaction: IDBTransaction, cleared: string[]): void {
   const pieces: IDBRequest<StoredPiece[]> = transaction
     .objectStore('pieces')
@@ -688,8 +705,7 @@ function clearBooks(transaction: IDBTransaction, cleared: string[]): void {
     const latest = Date.now() - BEGUN_FOR
     for (const { id, begun = 0 } of books.result) {
       if (used.has(id) || begun > latest) continue
-      transaction.objectStore(BOOKS).delete(id)
-      transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
+      deleteBook(transaction, id)
     }
   }
 }
@@ -702,7 +718,7 @@ export async function clearDeleted(): Promise<void> {
   const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(
-      [...STORES, LISTS, BOOKS, BOOK_BYTES],
+      [...STORES, LISTS, ...BOOK],
       'readwrite',
     )
     // The list says when each was deleted, so no score is read for it.

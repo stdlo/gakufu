@@ -41,6 +41,35 @@ export function turned(picture: Gray, turn: Turn): Gray {
   return result
 }
 
+// Where a place on a page that was turned is on the page as it came, whose
+// size is given.
+export function unturned(
+  { x, y }: { x: number; y: number },
+  turn: Turn,
+  width: number,
+  height: number,
+): [number, number] {
+  if (turn === 1) return [y, height - x]
+  if (turn === 2) return [width - x, height - y]
+  if (turn === 3) return [width - y, x]
+  return [x, y]
+}
+
+// Where a place on the page as it came, whose size is given, is once the page
+// was turned: what `unturned` takes back.
+export function turnedTo(
+  x: number,
+  y: number,
+  turn: Turn,
+  width: number,
+  height: number,
+): [number, number] {
+  if (turn === 1) return [height - y, x]
+  if (turn === 2) return [width - x, height - y]
+  if (turn === 3) return [y, width - x]
+  return [x, y]
+}
+
 // The picture with each square of `by` pixels made one, of their mean.
 export function reduced(picture: Gray, by: number): Gray {
   if (by === 1) return picture

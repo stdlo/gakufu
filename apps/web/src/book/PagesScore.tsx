@@ -6,7 +6,7 @@ import { usePlace } from '../place.ts'
 import { Opener, Popover } from '../Popover.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook } from './books.ts'
-import { duplicatePiece, piecesOf, rename } from './changeBooks.ts'
+import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { ON_THIS_DEVICE, pagesInWords, sizeInWords } from './inWords.ts'
 import { ReadIntoNotes } from './ReadIntoNotes.tsx'
@@ -25,6 +25,8 @@ export function PagesScore(props: {
   parts: Part[]
   // What the screen shows.
   inSight: Shown[]
+  // Whether anything is written on its pages.
+  isWrittenOn: boolean
   onPiece: (piece: PagesPiece) => void
   onGo: (part: number) => void
   // Shows pages of the book as they were, or cleaned.
@@ -37,7 +39,7 @@ export function PagesScore(props: {
   const { address } = usePlace()
   const [problem, setProblem] = useState<string>()
   const [isTurning, setTurning] = useState(false)
-  const pdf = usePdfExport()
+  const pdf = usePdfExport(run, async () => ({ book, piece }))
 
   // Its pages in order, each by the first of its parts.
   const pages = [...new Set(parts.map(({ page }) => page))]
@@ -60,13 +62,17 @@ export function PagesScore(props: {
     }
   }
 
+  async function change(how: Parameters<typeof changePiece>[1]) {
+    const stored = await changePiece(piece.id, how)
+    if (stored) onPiece(stored.piece)
+  }
+
   function name(field: 'title' | 'composer', input: HTMLInputElement) {
     const typed = textThatFits(field, input.value.trim())
     if (field === 'title' && !typed) input.value = piece.title
     else if (typed !== piece[field]) {
       void run(async () => {
-        const stored = await rename(piece.id, { [field]: typed })
-        if (stored) onPiece(stored.piece)
+        await change({ [field]: typed })
       })
     }
   }
@@ -161,10 +167,7 @@ export function PagesScore(props: {
         </label>
       )}
       <div className="actions">
-        <button
-          className="tool"
-          onClick={() => void run(() => pdf.start(book, piece))}
-        >
+        <button className="tool" onClick={() => void run(pdf.start)}>
           Export PDF
         </button>
         <button
@@ -188,6 +191,19 @@ export function PagesScore(props: {
         </button>
       </div>
       {pdf.said && <p role="status">{pdf.said}</p>}
+      {props.isWrittenOn && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!piece.hidesMarks}
+            onChange={(event) => {
+              const hidesMarks = !event.target.checked
+              void run(() => change({ hidesMarks }))
+            }}
+          />
+          <span>Marks</span>
+        </label>
+      )}
       <ReadIntoNotes
         piece={piece}
         book={book}
