@@ -970,6 +970,34 @@ test('a change “This score” refuses while viewing has the Change button besi
   assert.deepEqual(errors, [])
 })
 
+test('a title, a composer, and a recorder’s choices refused while viewing are said so in “This score”, and set there after Change', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  const menu = page.getByRole('dialog', { name: 'This score' })
+  const setTwice = async (what: string) => {
+    await press(page, `Set ${what}`)
+    await menu.locator('.offer').getByRole('button').tap()
+    await press(page, `Set ${what}`)
+    await menu.waitFor({ state: 'hidden' })
+    await press(page, 'Done')
+  }
+  await press(page, 'This score')
+  await menu.getByRole('textbox', { name: 'Title' }).fill('Bells')
+  await setTwice('Title')
+  await press(page, 'This score')
+  await menu.getByRole('textbox', { name: 'Composer' }).fill('Pierpont')
+  await setTwice('Composer')
+  await press(page, 'This score')
+  await menu
+    .getByRole('combobox', { name: 'Recorder', exact: true })
+    .selectOption('alto')
+  await press(page, 'Set Recorder')
+  await menu.getByRole('status').getByText('Viewing.').waitFor()
+  const { composer } = await savedScore(page, 'Bells')
+  assert.equal(composer, 'Pierpont')
+  assert.deepEqual(errors, [])
+})
+
 for (const [width, height] of UPRIGHT) {
   test(`“This score” has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)

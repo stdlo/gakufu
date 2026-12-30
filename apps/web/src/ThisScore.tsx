@@ -8,7 +8,7 @@ import {
 } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
-import { commandById } from './lookup.ts'
+import { commandById, isOffered, whereOf } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
@@ -22,7 +22,7 @@ import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
-import { update, useEditor } from './store.ts'
+import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
 
 // What can be shown under the staves of a part, each with its command.
@@ -99,7 +99,8 @@ function Speed() {
 // shown under its staves, and the sound it is played in. The kinds of file
 // and the sounds are folded, and what only some scores have, a recorder's
 // choices and the original pages, is there for those alone. A field or a
-// list that sets something closes the menu, as in every menu of commands.
+// list that sets something closes the menu, as in every menu of commands, and
+// one that is refused leaves it open.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
 // line offers beside it. The way to the app's options is at its foot, and for
@@ -120,7 +121,11 @@ export function ThisScore(props: {
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
-  const closing = closingFirst('this-score', run)
+  const closing: Run = (command, answer) => {
+    const isDone = isOffered(command, whereOf(getEditor()))
+    const running = isDone ? closingFirst('this-score', run) : run
+    running(command, answer)
+  }
   const measures = score.measures.length
   const hasPages = useSource() !== undefined
   const isRecorder = part.instrument === 'recorder'
