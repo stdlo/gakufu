@@ -324,10 +324,33 @@
   }
 }
 
-/* On a phone the neck to put notes on comes first, and the shapes under it. */
+/* On a phone the neck comes first, and the shapes under it, so that a short
+   screen cuts off none of the neck. What is asked for in place of the shapes
+   comes first, but for a neck to put notes on. */
 @media (max-width: 800px) {
-  .hand:has(.for-fingers) > :is(.shapes, .other-ways) {
+  .hand > .shapes,
+  .hand:has(.for-fingers) > .other-ways {
     order: 1;
+  }
+}
+
+/* On one held upright the rows stand closer and take a little more of the
+   screen, so that on most the neck and the shapes are in sight together. */
+@media (max-width: 800px) and (orientation: portrait) {
+  .work {
+    --hands-most: 45%;
+  }
+
+  .hands > :is(.dock, .more) {
+    padding-block: var(--space-2);
+  }
+
+  .each-hand {
+    padding-bottom: var(--space-6);
+  }
+
+  .hand :is(.shapes, .neck-slide) {
+    margin-top: 0;
   }
 }
 

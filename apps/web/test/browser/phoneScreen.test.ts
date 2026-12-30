@@ -1324,6 +1324,18 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(errors, [])
   })
 
+  test(`all of a guitar’s neck and its shapes are in sight in the fingering panel, ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Study in A minor')
+    await press(page, 'Fingering')
+    await page.locator('.shapes [aria-current]').waitFor()
+    const cutOff = await page
+      .locator('.each-hand')
+      .evaluate((box) => box.scrollHeight - box.clientHeight)
+    assert.equal(cutOff, 0)
+    assert.deepEqual(errors, [])
+  })
+
   test(`a finger is offered no typed line, no option about keys, and no MIDI its browser can’t hear, until a key is pressed, ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await page.evaluate(() =>
