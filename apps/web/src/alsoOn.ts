@@ -21,6 +21,9 @@ function load(): Asked {
 }
 
 let asked = load()
+// Whether the browser keeps what was asked for. One that blocks a site's data
+// refuses, and it then lasts until the page is closed.
+let isKept = true
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -29,15 +32,27 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function setAlsoOn(id: string, instruments: Instrument[]): void {
-  const { [id]: _, ...others } = { ...asked, ...load() }
+  // Read again first, so what another tab asked for or took off stays so.
+  const { [id]: _, ...others } = isKept ? load() : asked
   asked = instruments.length > 0 ? { ...others, [id]: instruments } : others
   try {
     localStorage.setItem(KEY, JSON.stringify(asked))
   } catch {
-    // A browser that blocks a site's data has them until the page is closed.
+    isKept = false
   }
+  changed()
+}
+
+function changed(): void {
   for (const listener of listeners) listener()
 }
+
+// What another tab asks for or takes off shows in this one too.
+window.addEventListener('storage', (event) => {
+  if (event.key !== KEY) return
+  asked = load()
+  changed()
+})
 
 export function useAlsoOn(id: string): Instrument[] {
   const stored = useSyncExternalStore(subscribe, () => asked[id])

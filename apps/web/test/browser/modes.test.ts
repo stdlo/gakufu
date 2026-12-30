@@ -555,6 +555,35 @@ test('the fingering panel shows the score’s own instrument, and another only o
   assert.deepEqual(errors, [])
 })
 
+test('an instrument that another tab takes off a score goes from this one, and is not brought back by it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await showAlso(page, 'Piano + Guitar')
+  await page.locator('.fretboard').waitFor()
+
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.locator('.systems svg').first().waitFor()
+  await other.keyboard.press('p')
+  await other.locator('.fretboard').waitFor()
+  await showAlso(other, 'Piano')
+  await page.locator('.fretboard').waitFor({ state: 'detached' })
+
+  // What this tab asks for next is kept beside what the other has stored.
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  await showAlso(page, 'Recorder + Piano')
+  await page.locator('.hand-keys').waitFor()
+  await other.reload()
+  await other.locator('.systems svg').first().waitFor()
+  await other.keyboard.press('p')
+  await other.locator('.hand-keys').waitFor()
+  assert.equal(await other.locator('.fretboard').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the names of the notes, how they sound, and the other ways to play them are a press away from the keys and the neck', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
