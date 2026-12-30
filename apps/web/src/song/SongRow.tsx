@@ -2,7 +2,6 @@ import type { ImportReport } from '@gakufu/core'
 import type { Song, Told } from '@gakufu/song'
 import { useRef, useState } from 'react'
 import { loadSongs } from '../lazy.ts'
-import { KeptMark } from '../Place.tsx'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { printWhenOpen } from '../print.ts'
 import { SharedNote } from '../SharedNote.tsx'
@@ -31,7 +30,7 @@ export function SongRow(
     onImported: (id: string, report: ImportReport) => void
   },
 ) {
-  const { listed, isKept } = props
+  const { listed, face, isKept } = props
   const { id } = listed
   const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
   // What gives the song away and the song itself, read as the menu opens: a
@@ -68,9 +67,10 @@ export function SongRow(
   const artist = listed.song?.artist
   return (
     <PlainRow
-      listed={listed}
-      kind={artist ? `Song by ${artist}` : 'Song'}
-      standing={isKept && <KeptMark />}
+      face={face}
+      sign="song"
+      facts={[artist ? `Song by ${artist}` : 'Song']}
+      isKept={isKept}
       items={[
         duplicating,
         ...SONG_ACTIONS.map((action) => ({

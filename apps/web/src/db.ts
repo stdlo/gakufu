@@ -24,7 +24,9 @@ import {
   keepCopy,
   type CopyLeft,
 } from './leavingCopy.ts'
-import { withoutScore, type ScoreList } from './lists.ts'
+import { withMade, withoutGone, type ScoreList } from './lists.ts'
+import { keepOpen } from './openBooks.ts'
+import { forgetOpened } from './opened.ts'
 import { withUnsureOfPages } from './pages.ts'
 import { keepPlace } from './places.ts'
 import {
@@ -689,45 +691,54 @@ export async function changeScore(
   return made
 }
 
-// Changes the record that is kept under an id, of notes, of pages, or of a song
-// sheet, in one transaction, and resolves with whether there was one.
+// Changes the records that are kept under some ids, of notes, of pages, or of
+// song sheets, in one transaction, and resolves with whether there was one of
+// each.
 async function changeAny(
-  id: string,
+  ids: string[],
   change: <Record extends Kept>(record: Record) => Record,
 ): Promise<boolean> {
   const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction([...RECORD, 'pieces'], 'readwrite')
-    let isChanged = false
+    let changed = 0
     for (const name of ['scores', 'pieces', 'songs']) {
-      const read: IDBRequest<Kept | undefined> = transaction
-        .objectStore(name)
-        .get(id)
-      read.onsuccess = () => {
-        if (!read.result) return
-        putRecord(transaction, change(read.result))
-        isChanged = true
+      for (const id of ids) {
+        const read: IDBRequest<Kept | undefined> = transaction
+          .objectStore(name)
+          .get(id)
+        read.onsuccess = () => {
+          if (!read.result) return
+          putRecord(transaction, change(read.result))
+          changed += 1
+        }
       }
     }
-    transaction.oncomplete = () => resolve(isChanged)
+    transaction.oncomplete = () => resolve(changed === ids.length)
     transaction.onabort = () => reject(transaction.error)
   })
 }
 
-// Takes a score out of the library. It is kept with its pages, to be put
-// back, until it is deleted for good or `clearDeleted` finds it was deleted
-// long enough ago.
-export async function deleteScore(id: string): Promise<void> {
-  await changeAny(id, deletedNow)
+// Takes scores out of the library, all at one time, which tells them from any
+// that were deleted before or after. They are kept with their pages, to be put
+// back, until they are deleted for good or `clearDeleted` finds they were
+// deleted long enough ago.
+export async function deleteScores(ids: string[]): Promise<void> {
+  const now = Date.now()
+  await changeAny(ids, (record) => deletedNow(record, now))
   tellOfChange()
 }
 
-// Puts a deleted score back as it is stored, which is how another tab may
-// have saved it since. It resolves with whether it was still there.
-export async function restoreScore(id: string): Promise<boolean> {
-  const isThere = await changeAny(id, putBack)
+export function deleteScore(id: string): Promise<void> {
+  return deleteScores([id])
+}
+
+// Puts deleted scores back as they are stored, which is how another tab may
+// have saved them since. It resolves with whether all were still there.
+export async function restoreScores(ids: string[]): Promise<boolean> {
+  const areThere = await changeAny(ids, putBack)
   tellOfChange()
-  return isThere
+  return areThere
 }
 
 // How long the pages of a book are kept that were taken and neither kept nor
@@ -794,10 +805,10 @@ const isDeleted = (listed: Listed): listed is Deleted =>
 
 // Clears those deleted scores that `isOver` picks, and all that is kept with
 // them: their pages, their reports, what syncing has noted of them, their
-// places in the lists, and what the browser keeps of how they were shown. Of
-// one that a place has had, a note stays for as long as `isNoteOver` says. The
-// books that no score is pages of go too, and those that were begun and never
-// kept. It resolves with the ids of the scores it cleared.
+// places in the lists, and what the browser keeps of how and when they were
+// shown. Of one that a place has had, a note stays for as long as `isNoteOver`
+// says. The books that no score is pages of go too, and those that were begun
+// and never kept. It resolves with the ids of the scores it cleared.
 async function clearThose(
   isOver: (stored: Deleted, noted: Noted | undefined) => boolean,
 ): Promise<string[]> {
@@ -833,10 +844,14 @@ async function clearThose(
       }
       const lists = transaction.objectStore(LISTS)
       const all: IDBRequest<ScoreList[]> = lists.getAll()
+      const gone = new Set(ids)
       all.onsuccess = () => {
         for (const list of all.result) {
-          const left = ids.reduce((kept, id) => withoutScore(kept, id), list)
-          if (left.scores.length < list.scores.length) lists.put(left)
+          const left = withoutGone(list, gone)
+          if (!left) {
+            lists.delete(list.id)
+            keepOpen(list.id, false)
+          } else if (left !== list) lists.put(left)
         }
       }
     }
@@ -846,6 +861,7 @@ async function clearThose(
   for (const id of cleared) {
     keepHidden(id, false)
     keepPlace(id, undefined)
+    forgetOpened(id)
   }
   return cleared
 }
@@ -926,6 +942,13 @@ export function loadList(id: string): Promise<ScoreList | undefined> {
   return run<ScoreList | undefined>(LISTS, 'readonly', (store) => store.get(id))
 }
 
+// The ids of the books whose pages are here, to be cut or cut again.
+export async function listBookIds(): Promise<string[]> {
+  return (await run(BOOKS, 'readonly', (store) => store.getAllKeys())).map(
+    String,
+  )
+}
+
 // Stores a list, which makes the library worth keeping as a score does.
 export async function saveList(list: ScoreList): Promise<void> {
   await run(LISTS, 'readwrite', (store) => store.put(list))
@@ -955,6 +978,16 @@ export async function changeList(
     transaction.oncomplete = () => resolve(changed)
     transaction.onabort = () => reject(transaction.error)
   })
+}
+
+// Puts a score that was made of a piece of a book after it in the book. One
+// made of any other score stands by itself.
+export async function standBeside(piece: string, made: string): Promise<void> {
+  for (const list of await listLists()) {
+    if (withMade(list, piece, made) !== list) {
+      await changeList(list.id, (now) => withMade(now, piece, made))
+    }
+  }
 }
 
 // Deletes a list. Its scores stay in the library.

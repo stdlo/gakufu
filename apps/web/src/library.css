@@ -1,4 +1,5 @@
-/* The library: the scores, newest first. */
+/* The library: the app's name and the ways to everything in one row, and under
+   it all there is in one list. */
 .library {
   position: relative;
   display: flex;
@@ -13,6 +14,15 @@
   align-items: center;
   gap: var(--space-8);
   flex-wrap: wrap;
+}
+
+/* Until its words are fitted to the row, which takes a frame, what of it is too
+   wide makes the page no wider. */
+.library > header:has(.wordmark) {
+  position: relative;
+  flex-wrap: nowrap;
+  overflow-x: clip;
+  overflow-clip-margin: var(--space-6);
 }
 
 .library h1 {
@@ -54,46 +64,90 @@
   }
 }
 
-/* The column is never wider than 820 pixels, where one row has room for
-   all in it standing close. */
-.library > header button:not(.wordmark) {
+/* The search stands in the row, and has a button in the row where it does not. */
+.library > header > .search {
+  flex: 1 1 12ch;
+  min-width: 12ch;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.library > header > .search > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.library > header > .search > button,
+.library > header > .search-opener {
+  display: none;
+}
+
+.library > header > button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
   min-width: var(--control);
   padding: 0 var(--space-6);
+  white-space: nowrap;
 }
 
-.library > header > input[type='search'] {
-  flex: 1 1 8ch;
-  min-width: 8ch;
+/* What the row has no room for the words of, which stay for a screen reader:
+   `LibraryHeader.tsx` says in what order. */
+.library > header > [data-short] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-@media (min-width: 821px) {
-  .library > header {
-    gap: var(--space-6);
-  }
-}
-
-/* On a phone, and a little wider for the looks with wide letters, the search
-   has a row under the rest, with Help at its end. What parts the two rows is
-   a row of no height, with half of the gap on each side of it. */
+/* On a phone the row holds the name and five buttons as wide as a fingertip,
+   and the search opens under it. */
 @media (max-width: 560px) {
-  .library > header {
-    row-gap: var(--space-4);
+  .library > header:has(.wordmark) {
+    display: grid;
+    grid-template-columns: 1fr repeat(5, max-content);
+    gap: var(--space-4) var(--space-2);
   }
 
-  .library > header::after {
-    content: '';
-    flex: 0 0 100%;
-    order: 1;
+  .library h1:has(.wordmark) {
+    margin-right: 0;
   }
 
-  .library h1 {
-    margin-right: auto;
+  .library .wordmark {
+    font-size: min(1.7rem, 6.4vw);
   }
 
-  .library
-    > header
-    > :is(input, [popovertarget='import'], [popovertarget='help']) {
-    order: 2;
+  .library > header > button {
+    padding: 0 var(--space-4);
+  }
+
+  .library > header > .search {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .library > header > .search:not(.is-open) {
+    display: none;
+  }
+
+  /* Its own way to close is beside it. */
+  .library > header input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .library > header > .search > button {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: var(--control);
+    padding: 0;
+  }
+
+  .library > header > .search-opener {
+    display: flex;
   }
 }
 
@@ -177,7 +231,12 @@
   margin-top: var(--space-16);
 }
 
+/* A phone has no room beside the rows. */
 @media (max-width: 520px) {
+  .library {
+    padding: var(--space-8);
+  }
+
   .library > .sticker {
     display: none;
   }
@@ -233,19 +292,46 @@
   padding: var(--space-4) var(--space-16) var(--space-12);
 }
 
-.library .rows {
+/* Over the list, how it is ordered, and once there is a list of a person's own
+   the way to another. */
+.library > .order {
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-8);
+}
+
+/* Its arrow shows what it is, so it is quieter than a field of a form. */
+.library > .order > select {
+  margin-left: auto;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+}
+
+/* One list of all there is. A score, a book, and a list are each a row, told
+   apart by the sign at its start. */
+.library :is(.rows, .in-book) {
   list-style: none;
   padding: 0;
-  margin: var(--space-16) 0;
+  margin: 0;
+}
+
+.library .rows {
+  --row: max(52px, 3.4rem);
+  margin: var(--space-8) 0 var(--space-16);
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-6);
+}
+
+.library :is(.rows, .in-book) > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding-right: var(--space-4);
 }
 
 .library .rows > li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  padding: 0 var(--space-8) 0 0;
   background: var(--paper);
   border: var(--line) solid var(--edge);
   border-radius: var(--round-large);
@@ -263,17 +349,166 @@
   }
 }
 
-.library .rows > li a {
-  flex: 1;
+.library :is(.rows, .in-book) > li > a,
+.library .book summary {
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-12) var(--space-16);
+  align-content: center;
+  gap: var(--space-2) var(--space-12);
+  min-height: var(--row);
+  padding: var(--space-6) var(--space-12);
   color: inherit;
   text-decoration: none;
 }
 
-.library .rows > li .title {
+/* The sign stands before the name and what is said under it. */
+.library .rows :is(a, summary):has(> .title):has(> .icon) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.library .rows :is(a, summary) > .icon:first-child {
+  grid-row: span 2;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  color: var(--soft);
+  stroke-width: 1.6;
+}
+
+/* A name of any length leaves the rows after it in sight. */
+.library .rows .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
   font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Where a line is too long for the row, what it says of the day stays. */
+.library .rows .detail {
+  display: flex;
+  white-space: pre;
+}
+
+.library .rows .facts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A book is one row, with the edge of another sheet under it, and opens where it
+   stands. Its menu lies over the end of that row, so that its pieces have the
+   whole width under it. */
+.library .rows > .book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-right: 0;
+  margin-bottom: var(--space-4);
+  box-shadow:
+    0 5px 0 -2px var(--paper),
+    0 5px 0 -1px var(--edge);
+}
+
+.library .book > details {
+  grid-area: 1 / 1 / 2 / 3;
+}
+
+.library .book > .menu {
+  grid-area: 1 / 2;
+  align-self: start;
+  margin-right: var(--space-4);
+}
+
+.library .book > .menu > button {
+  min-height: var(--row);
+}
+
+.library .book > .row-note {
+  grid-column: 1 / -1;
+}
+
+.library .book summary {
+  position: relative;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Its last column is under its arrow and its menu. */
+.library .rows .book summary:has(> .icon) {
+  grid-template-columns: auto minmax(0, 1fr) calc(18px + var(--control));
+}
+
+.library .book summary > :is(.title, .detail) {
+  grid-column: 2;
+}
+
+.library .book summary::-webkit-details-marker {
+  display: none;
+}
+
+/* It stands beside the menu's button, however many lines the name takes. */
+.library .book summary > .icon:last-child {
+  position: absolute;
+  top: 0;
+  right: calc(var(--control) + var(--space-8));
+  height: var(--row);
+  color: var(--soft);
+}
+
+.library .book > details[open] > summary > .icon:last-child {
+  rotate: 180deg;
+}
+
+/* Its pieces are quieter than what stands in the library by itself: each a line
+   under the book's name, with what it is at the end where there is room. */
+.library .in-book {
+  --row: max(44px, 3rem);
+  display: grid;
+  grid-template-columns: calc(22px + var(--space-12)) minmax(0, 1fr);
+}
+
+.library .in-book > li {
+  grid-column: 2;
+  border-top: var(--line) solid var(--edge);
+}
+
+.library .in-book > li > a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.library .in-book > li > a > .icon {
+  display: none;
+}
+
+.library .in-book > li .title {
+  font-weight: 400;
+}
+
+.library .book .continue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--control);
+  padding: 0 var(--space-12) var(--space-6);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.library .book .continue > .icon {
+  width: 22px;
+}
+
+@media (hover: hover) {
+  .library .book :is(summary, .continue):hover,
+  .library .in-book > li > a:hover {
+    color: var(--accent);
+  }
 }
 
 /* What else is done with a score: a quiet button at the end of its row,
@@ -315,10 +550,6 @@
 
 /* What a choice from the menu did, under the score it was made on, or
    alone where a deleted score was. */
-.library .rows > li {
-  flex-wrap: wrap;
-}
-
 .library .row-note {
   display: flex;
   flex-basis: 100%;
@@ -440,22 +671,6 @@
 
 .library > footer > .new-list {
   margin-left: auto;
-}
-
-/* The lists, over the scores: each a row as a score is. */
-.library .lists > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: var(--space-16);
-}
-
-.library .lists > header > h2 {
-  margin: 0;
-}
-
-.library .lists > .rows {
-  margin: var(--space-8) 0;
 }
 
 #new-list form {

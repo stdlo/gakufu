@@ -4,9 +4,12 @@ import type { Topic } from './helpTopics.ts'
 
 export const TOPIC_LINES: Record<Topic, string[]> = {
   library: [
-    'Every score and song you have, the last one changed first. A press on one opens it.',
+    'Every score and song you have. “Last opened”, over them, is the order: choose “Last added” or “A to Z” there.',
+    'A book is one row. A press opens it in place, and “Continue at” goes on where you were.',
     '“New score” starts one, or a song. “Import” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
+    'The menu of a book’s row does it to all its pieces: duplicate them, or delete them.',
+    'The search finds a piece by its book’s name and its own, as in “studies 12”.',
   ],
   keeping: [
     'Without syncing, scores are kept in this browser alone, and a browser may delete them.',
@@ -115,7 +118,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Write”, or W, lets a finger or the mouse write, until “Done”.',
     'Marks are saved as they are written. “Marks”, in “This score”, hides them, and the page is never changed.',
     'They are on the page of the book, so each piece cut from it, and a duplicate, has the same ones.',
-    'A book opens cut into the pieces found in it. “Keep” makes each one you tick a score, in a list for the book.',
+    'A book opens cut into the pieces found in it. “Keep” makes each one you tick a score, in one row for the book.',
     'A press between two lines cuts. A handle moves a cut, “Join” takes it away, and “End” ends a piece sooner.',
     'Pieces are numbered on from the name of the one before: after 14 comes 15, and after 16a comes 17.',
     'A cover is part of the first piece until you move that piece’s handle down past it.',

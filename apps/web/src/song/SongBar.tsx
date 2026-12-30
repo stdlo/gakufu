@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
 import { keyName } from '../keyNames.ts'
+import type { Back } from '../ListBar.tsx'
 import { Opener } from '../Popover.tsx'
 import { keepFocus } from '../Tool.tsx'
 import { useWholeRow } from '../wholeRow.ts'
@@ -20,9 +21,7 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 export function SongBar(props: {
   title: string
   artist: string | undefined
-  // Where the way back goes for a song read in a list: to the list, by its
-  // name.
-  back: { to: string; name: string } | undefined
+  back: Back
   canUndo: boolean
   canRedo: boolean
   // Whether its text can be opened, which that of a song from a link can't.

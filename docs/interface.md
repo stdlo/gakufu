@@ -29,7 +29,14 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Options shows how the app looks first, then syncing in one line, and folds what is set once and left under “More”, which is closed until it is opened. A setting that is added goes there unless most people would change it. What belongs to one score is in “This score”.
 - Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
-- The top of the library is one row, and up to 560 pixels wide two: the name, New score, and Options, and under them the search, “Import”, which has the ways to bring a score in, and Help. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+- The top of the library is one row at any width: the name, the search, New score, “Import”, which has the ways to bring a score in, Options, and Help. Each button has an icon and its word, and where the row has no room for all the words, they give way from Help to New score. Up to 560 pixels wide the search is a button between Import and Options, which opens its box under the row with the keyboard in it. The box stays until that button, its ×, or Escape closes it, which clears it too. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+
+## The library
+
+- It is one list, and nothing in it is a kind to be chosen first: there is no section, tab, or folder. A row is a sign, a name of two lines at most, and one line that says what it is and, where the order goes by a day, that day. A phone shows eight rows or more.
+- The sign says what a row is with no legend: a note for a score of notes, a sheet for one that is pages, words with chords over them for a song, an open book for a book, and lines with dots for a list.
+- A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go.
+- Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
 
 ## Colour
 
@@ -199,7 +206,8 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
 - Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
-- The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- The ✓ at the end of a score's line, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- Last opened, Last added, and A to Z are the orders of the library, and Continue at goes on in a book. All pages is a book whole. Never sort, recent, or folder.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark. Delete for good for a deleted score that is then not to be put back.

@@ -306,7 +306,7 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   await page.getByText('piano · 8 measures').waitFor()
 
   await press(page, 'More for Ode to Joy')
-  await page.getByRole('searchbox', { name: 'Search scores' }).tap()
+  await press(page, 'Search')
   assert.equal(await page.getByRole('menu').count(), 0)
   assert.deepEqual(errors, [])
 })

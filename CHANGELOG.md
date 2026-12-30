@@ -280,6 +280,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The library is one list, in the order you choose over it: last opened, last added, or A to Z, where “No. 2” comes before “No. 10”. A sign before each name says whether it is a score, a song, a book, or a list of your own.
+- A book you cut into pieces is one row in the library, which says how many pieces it has and which you opened last. A press opens it in place, “Continue at” goes on where you were, and its menu duplicates or deletes all of it at once.
+- On a phone the top of the library is one line, with the search behind a button, and `/` goes to the search on any screen. A search finds the pieces of a book by the book’s name and their own, whatever accents are typed.
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and where there are several, one row does all.
 - An Apple Pencil writes on the pages of a book as soon as it touches them, with nothing to open first, while a finger turns the page as before. Once it was used in a score, a hand that rests on the screen does nothing. What is written is saved at once and stays beside its notes, whether the page is cleaned or as it was, and in each piece cut from it.
@@ -297,7 +300,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Passkeys no longer bring synced scores back: the 24 words alone do. A device that used one goes on syncing, and asks for the words until they are typed in once.
 - Scores synced on all your devices: “Turn on syncing”, in Options. There is no account. 24 words bring the scores back to another device or a cleared browser, and the server cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
 - A score’s original pages open with it only while it has issues, and stay hidden once you have hidden them.
-- Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
+- Lists take no room in the library until there is one: “New list” is a button under the scores, and over them once there is one.
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
@@ -316,7 +319,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
-- “Import” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
+- “Import” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, where nothing moves when the name is turned to kanji.
 - “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of issues is in that list.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.

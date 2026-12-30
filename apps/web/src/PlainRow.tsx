@@ -1,30 +1,38 @@
 import { useState, type ReactNode } from 'react'
-import { deleteScore, type Listed } from './db.ts'
+import { deleteScores, type Listed } from './db.ts'
+import type { IconName } from './icons.tsx'
+import { RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
 
-export type RowProps = {
-  listed: Listed
-  // How it stands with a place: whether one is used, and whether that has it as
-  // it is here.
-  hasPlace: boolean
-  isKept: boolean
+type Changes = {
   onChanged: () => Promise<void>
-  onDeleted: () => Promise<void>
+  onDeleted: (ids: string[]) => Promise<void>
 }
 
-// What the menu of such a row does, and what is said under it of the last thing
-// that was done. `duplicate` stores a copy and resolves with its id.
-export function useRowActions(
-  { listed: { id }, onChanged, onDeleted }: RowProps,
-  duplicate: (id: string) => Promise<string>,
+export type RowProps = Changes & {
+  listed: Listed
+  face: Face
+  // How it stands with a place: whether one keeps the library's other scores,
+  // and that is to be said, and whether it has this one as it is here.
+  hasPlace: boolean
+  isKept: boolean
+}
+
+// What the menu of a row of several scores does with them all, and what is said
+// under it of the last thing that was done. `duplicate` stores a copy of each
+// and resolves with the ids of those.
+export function useActionsOn(
+  ids: string[],
+  { onChanged, onDeleted }: Changes,
+  duplicate: () => Promise<string[]>,
 ) {
   const [problem, setProblem] = useState<string>()
-  // The copy last made, while it can still be taken back.
-  const [copy, setCopy] = useState<string>()
+  // The copies last made, while they can still be taken back.
+  const [copies, setCopies] = useState<string[]>()
 
   async function run(work: () => Promise<void>) {
     setProblem(undefined)
-    setCopy(undefined)
+    setCopies(undefined)
     try {
       await work()
     } catch (error) {
@@ -36,7 +44,7 @@ export function useRowActions(
     label: 'Duplicate',
     run: () =>
       void run(async () => {
-        setCopy(await duplicate(id))
+        setCopies(await duplicate())
         await onChanged()
       }),
   }
@@ -44,8 +52,8 @@ export function useRowActions(
     label: 'Delete',
     run: () =>
       void run(async () => {
-        await deleteScore(id)
-        await onDeleted()
+        await deleteScores(ids)
+        await onDeleted(ids)
       }),
   }
   const said = (
@@ -55,13 +63,13 @@ export function useRowActions(
           {problem}
         </p>
       )}
-      {copy && (
+      {copies && (
         <p className="row-note" role="status">
           Duplicated.{' '}
           <button
             onClick={() =>
               void run(async () => {
-                await deleteScore(copy)
+                await deleteScores(copies)
                 await onChanged()
               })
             }
@@ -75,42 +83,35 @@ export function useRowActions(
   return { run, duplicating, deleting, said }
 }
 
+// The same for a row of one score. `duplicate` resolves with the copy's id.
+export function useRowActions(
+  { listed: { id }, ...changes }: RowProps,
+  duplicate: (id: string) => Promise<string>,
+) {
+  return useActionsOn([id], changes, async () => [await duplicate(id)])
+}
+
 // The row of something in the library that is no score of notes, as any
 // score's is: a link that opens it, and a menu of what else is done with it
 // from here. What was done is said under it.
 export function PlainRow(props: {
-  listed: Listed
-  // What it is, before when it was last changed.
-  kind: string
-  // How it stands with a place, after that.
-  standing?: ReactNode
+  face: Face
+  sign: IconName
+  facts: (string | false)[]
+  // Whether a place has it as it is here.
+  isKept?: boolean
   items: MenuItem[]
   // The menu was opened, which some of its items make ready for.
   onOpen?: () => void
   children: ReactNode
 }) {
-  const { id, title, updated } = props.listed
+  const { face, sign, facts, isKept, items } = props
   return (
     <li>
-      <a
-        href={`#/score/${encodeURIComponent(id)}`}
-        // The second click of a double click on a menu's item falls on the
-        // row the menu was over.
-        onClick={(event) => {
-          if (event.detail > 1) event.preventDefault()
-        }}
-      >
-        <span className="title">{title}</span>
-        <span className="detail">
-          {props.kind}
-          {' · '}
-          {new Date(updated).toLocaleDateString()}
-          {props.standing}
-        </span>
-      </a>
+      <RowLink face={face} sign={sign} facts={facts} isKept={isKept} />
       <Menu
-        label={`More for ${title}`}
-        items={props.items}
+        label={`More for ${face.name}`}
+        items={items}
         onOpen={() => props.onOpen?.()}
       />
       {props.children}

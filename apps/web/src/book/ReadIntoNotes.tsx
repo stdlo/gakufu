@@ -1,6 +1,7 @@
 import type { ImportReport } from '@gakufu/core'
 import type { Book, PagesPiece, Part } from '@gakufu/pages'
 import { useState } from 'react'
+import { standBeside } from '../db.ts'
 import { hasOneStaff, likelyInstrument } from './instruments.ts'
 import { READING_TAKES } from './inWords.ts'
 import { OneStaffField } from './OneStaffField.tsx'
@@ -35,8 +36,9 @@ export function ReadIntoNotes(props: {
         [{ title, composer, parts }],
         asksInstrument ? instrument : undefined,
         {
-          onMade: (_, score) => {
+          onMade: async (_, score) => {
             made = score
+            await standBeside(piece.id, score.id)
           },
           onUnread: (_, why) => setProblem(why),
         },

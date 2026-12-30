@@ -924,8 +924,8 @@ test('a new score whose first write reached the place with its answer lost, and 
   }
 
   // The next start clears what was deleted too long ago: the sample, which
-  // no place was sent. The other stays whole, with its place in the list,
-  // since another device's edit may yet bring it back.
+  // no place was sent. The other stays whole, with its place in the list and
+  // when it was opened, since another device's edit may yet bring it back.
   await desk.reload()
   await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await until(() =>
@@ -935,6 +935,7 @@ test('a new score whose first write reached the place with its answer lost, and 
     ),
   )
   assert.deepEqual(await keptOf(desk, id), [
+    'gakufu.opened',
     'listed',
     'lists',
     'noted',

@@ -1267,7 +1267,7 @@ test('a font fetched before the service worker took over is there with no networ
 // editor, the notation, or the music fonts. Its scripts are 180,400 bytes
 // now: more than the limit is to be looked at, and the limit moved only with
 // a reason.
-test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {
+test('the scripts the page starts with are under 185,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')
   const scripts = [
     ...page.matchAll(/<script[^>]+src="([^"]+)"/g),
@@ -1278,7 +1278,7 @@ test('the scripts the page starts with are under 190,000 bytes gzipped', async (
   for (const script of scripts) {
     bytes += gzipSync(await readFile(join(dist, script))).length
   }
-  assert.ok(bytes < 190_000, `${bytes} bytes`)
+  assert.ok(bytes < 185_000, `${bytes} bytes`)
 })
 
 test('the built app starts and draws a score with every other host refused, and asks none for anything', async () => {

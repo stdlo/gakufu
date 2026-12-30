@@ -16,7 +16,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
-import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
@@ -380,7 +380,7 @@ export function SongScreen(props: {
             <SongBar
               title={song.title}
               artist={song.artist}
-              back={list && { to: listAddress(list.id), name: list.name }}
+              back={wayBack(list)}
               canUndo={canUndo(editing)}
               canRedo={editing.future.length > 0}
               hasText={!isLinked}

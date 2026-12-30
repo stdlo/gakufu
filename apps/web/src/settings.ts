@@ -50,9 +50,15 @@ export const CHOICES = {
   phonePanelLies: ['over', 'beside'],
   // Whether the panel says the names of the notes on the neck and the keys.
   panelNames: ['hidden', 'shown'],
+  // What the library goes by: when each score was last opened, when it was
+  // added, or its name.
+  libraryOrder: ['opened', 'added', 'name'],
   // Whether the library has been given its sample scores, which it is
   // once, so that a library emptied later stays empty.
   samples: ['wanted', 'given'],
+  // Whether the books from before the library showed each as one row were made
+  // so.
+  books: ['apart', 'gathered'],
   // Whether a pencil was ever used on this device to write on a page.
   pencil: ['none', 'used'],
   // How large the words of a song are, as a part of their usual size.
@@ -91,7 +97,9 @@ const DEFAULTS: Settings = {
   uprightPanelLies: 'over',
   phonePanelLies: 'over',
   panelNames: 'hidden',
+  libraryOrder: 'opened',
   samples: 'wanted',
+  books: 'apart',
   pencil: 'none',
   songSize: '1',
   songShapes: 'guitar',
@@ -172,7 +180,13 @@ function validated(stored: Record<string, unknown>): Settings {
       stored.panelNames,
       DEFAULTS.panelNames,
     ),
+    libraryOrder: pick(
+      CHOICES.libraryOrder,
+      stored.libraryOrder,
+      DEFAULTS.libraryOrder,
+    ),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
+    books: pick(CHOICES.books, stored.books, DEFAULTS.books),
     pencil: pick(CHOICES.pencil, stored.pencil, DEFAULTS.pencil),
     songSize: pick(CHOICES.songSize, stored.songSize, DEFAULTS.songSize),
     songShapes: pick(

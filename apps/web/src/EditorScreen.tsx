@@ -49,7 +49,7 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { ListBar, type ReadIn } from './ListBar.tsx'
+import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
 import { isReading, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
@@ -254,13 +254,10 @@ export function EditorScreen(props: {
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
   const askForPart = (instrument?: Instrument) => {
-    const editor = getEditor()
-    const part = partAtSelection(editor)
-    partAsScore.ask({
-      score: editor.score,
-      part,
-      ...(instrument && { instrument }),
-    })
+    const part = partAtSelection(getEditor())
+    void orSayWhy((score) =>
+      partAsScore.ask({ score, part, ...(instrument && { instrument }) }),
+    )
   }
 
   useEffect(() => {
@@ -356,7 +353,7 @@ export function EditorScreen(props: {
           }),
       ),
     closeScore: () => {
-      location.hash = props.list ? listAddress(props.list.id) : '#/'
+      location.hash = wayBack(props.list)?.to ?? '#/'
     },
     turnPage: (direction) => {
       // While a list is read, the page after a score's last is the next
@@ -474,10 +471,7 @@ export function EditorScreen(props: {
   const pianoKeys = showsPiano && <EntryPiano />
   const onBar = {
     run,
-    back: props.list && {
-      to: listAddress(props.list.id),
-      name: props.list.name,
-    },
+    back: wayBack(props.list),
     playing,
     sidePanel: sidePanel === 'fingering',
     issues: sidePanel === 'issues',
@@ -599,7 +593,7 @@ export function EditorScreen(props: {
         issues={sidePanel === 'issues'}
       />
       <PartAsScore
-        asked={partAsScore.asked}
+        open={partAsScore.open}
         standsUnder="this-score"
         onMade={openStored}
       />

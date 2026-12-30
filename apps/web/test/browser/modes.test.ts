@@ -2395,6 +2395,7 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
   await leaveInFullStorage(page, id)
   assert.deepEqual(await keptOf(page, id), [
     `gakufu.leaving.${id}`,
+    'gakufu.opened',
     'gakufu.pagesHidden',
     'gakufu.places',
     'listed',
@@ -2656,7 +2657,7 @@ test('a library that was emptied stays empty, and says how to start', async () =
     await page.getByText(`Deleted “${title}”.`).waitFor()
   }
   await page.reload()
-  await page.getByText(/^No scores yet\./).waitFor()
+  await page.getByText('Nothing here yet.').waitFor()
   assert.equal(await page.locator('.library > ul > li').count(), 0)
   assert.deepEqual(errors, [])
 })
