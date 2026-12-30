@@ -962,7 +962,8 @@ test('every command the table gives a button has it on the screen: on the top an
     ['chords', ['Escape', 'q']],
     ['measures', ['Escape', 'm']],
   ]
-  const ONLY_SOME = /^(Recorder|Original pages|Remove original pages)/
+  const ONLY_SOME =
+    /^(Piano staves|Recorder|Original pages|Remove original pages)/
   const missing: string[] = []
   for (const instrument of ['piano', 'guitar', 'recorder'] as const) {
     const ofInstrument = `${instrument[0]?.toUpperCase()}${instrument.slice(1)}`

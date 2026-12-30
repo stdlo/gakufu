@@ -2373,6 +2373,30 @@ test('a piano part with notes in its lower staff stays a piano part', () => {
   assert.equal(changeInstrument(editor, 'guitar'), editor)
 })
 
+test('a piano part has one staff or two as it is told, and the selection stays with its notes', () => {
+  const start = select(scoreOf('recorder', 2), eventOf(1, 0))
+  assert.equal(
+    readLine('staves 1', start).says,
+    'This part is not a piano part.',
+  )
+  const right = changeInstrument(start, 'piano')
+  assert.equal(right.score.parts[0]?.staves.length, 1)
+  assert.equal(readLine('staves 1', right).says, 'That is how it is already.')
+  const left = typedLine(select(right, eventOf(0, 0)), 'clef bass')
+  const both = typedLine(select(left, eventOf(1, 0)), 'staves 2')
+  // The staff in the bass clef is now the lower one.
+  assert.deepEqual(both.selection?.head, { ...eventOf(1, 0), staff: 1 })
+  assert.equal(both.cursor.staff, 1)
+  const written = type(toggleNotes(both), 'G')
+  const alone = typedLine(toNormal(written), 'staves 1')
+  assert.equal(alone.score.parts[0]?.staves[0]?.measures[0]?.clef, 'bass')
+  assert.equal(alone.selection?.head.staff, 0)
+  assert.equal(
+    readLine('staves 1', setEditing(openScore(odeToJoy()), true)).says,
+    'Both staves have music. Clear one first.',
+  )
+})
+
 test('a recorder command on another instrument says why it does nothing', () => {
   const piano = setEditing(openScore(odeToJoy()), true)
   const refused = changeRecorderSize(piano, 'alto')
@@ -3665,7 +3689,7 @@ test('a line break put where the printed lines are not shown shows them again, a
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, title, composer, or a mark.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, or a mark.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3674,7 +3698,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, title, composer, or a mark. “barre” is none of these.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, or a mark. “barre” is none of these.',
   })
 })
 
