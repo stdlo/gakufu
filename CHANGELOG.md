@@ -6,7 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
-- Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
+- Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic; words typed that spell such a mark are refused with what writes it.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
 - The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
@@ -124,7 +124,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A new clef is small and stands before the barline, in the measure before it. A line ends with a warning when the next one starts in another key or time.
 - Eighth notes after a quarter in 2/2 are beamed.
 - Ties into another voice, and ties that pass over other notes, are drawn.
-- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it is recalled by an accidental in parentheses.
+- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it shows its accidental once, as a reminder.
 - The rests the editor writes show the beats of the measure: a quarter rest in 6/8 only ever starts a beat, and 3/4 has no half rest.
 - A tempo is shown and set in the beat of its time signature, such as a dotted quarter in 6/8, or in the note an imported file gives it in.
 - Measure numbers leave a pickup out, as print does, and a last measure shortened by the pickup is not marked as short.
@@ -132,6 +132,13 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Playing
 
 - “Import a sound” in “This score” brings a sound for a part from a soundfont on the device, an `.sf2` or an `.sf3`: each sound in it is heard before it is chosen, and the file is kept in the browser for use with no network. The score has the sound’s name, and plays in the app’s own sound where the soundfont is missing.
+- “Repeat” in “This score”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
+- Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
+- Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
+- A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that come slowly are waited for, and each is kept as it comes; when nothing more comes for 40 seconds the score says so, and the next Play asks for the rest.
+- When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.
+- The recordings of a sound that no part has any more are let go from memory.
+- A sound is fetched afresh the next time it is asked for when one of its recordings stalled on its way, where it stayed stuck even after a reload.
 - Each part has a sound, chosen in “This score” or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.
 - On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
@@ -143,6 +150,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- A take whose sound stops under it ends and says so, with what was played kept, and the next one starts on a sound that works.
 - On a busy or slow device the delay of the speakers is measured as it is, and notes played into the microphone are written at their time: sound the device skipped was left out of the count, so the delay came out short, or the clicks were said not to be heard.
 - In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
 - Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.
@@ -211,6 +219,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A piano staff is shown on a guitar's neck too, as the shapes of eight measures, under Guitar in the fingering panel.
 - On a piano staff the panel shows the keys under the hand with their fingers, and those it goes to next.
 - On a recorder's staff the panel shows the fingering beside the next one, with the holes that change marked.
+- “Part as a new score” takes one hand or voice of a score into a new one for the piano, the recorder, or the guitar, with a recorder given the highest or the lowest note of each chord, and offers the octave or the key that fits. Changing the instrument of a part that can't be changed whole, as a piano's with notes on both staves, opens it in place of a refusal.
 - The piano keys under the score are shown and hidden from the top bar in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
@@ -227,7 +236,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. Lists stay on the device they were made on.
+- Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
+- A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
+- Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
+- The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
+- On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
+- “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
 - Options stays still while it is chosen from: the panel and every control in it keep their places in every look, light or dark, and roomy or compact.
 - A second press right after choosing Treatise in Options no longer closes it.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.

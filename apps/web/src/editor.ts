@@ -26,6 +26,7 @@ import {
   type Instrument,
   type MeasureRef,
   type Note,
+  type Passage,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -115,6 +116,8 @@ export type CopiedLine = {
   octaveLines: CopiedOctaveLine[]
 }
 
+export type CutPassage = { score: Score; passage: Passage; left: Passage }
+
 export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
@@ -137,6 +140,16 @@ export type Editor = Snapshot & {
   // The thing to check that was last gone to, by its key. It is the one
   // being checked for as long as the selection stays in its measures.
   checking: string | undefined
+  // What plays round and round while it does. It is no part of the score, and
+  // undo leaves it be.
+  passage?: Passage | undefined
+  // The one note that was selected when repeating began while viewing, which
+  // selected the measure it is in. It is selected again when that ends, or
+  // when editing begins, so that an edit is of what was chosen for it.
+  repeatedFrom?: Selection | undefined
+  // Each passage that lost measures to an edit: the score and the passage
+  // before it, and what was left, which undoing the edit takes back.
+  cutPassages?: CutPassage[] | undefined
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -489,6 +502,39 @@ export function redo(editor: Editor): Editor {
     ...snapshot,
     past: [...editor.past, { score, selection, cursor }],
     future: editor.future.slice(0, -1),
+  })
+}
+
+// The cursor in another score, where it was or as near to it as an event
+// starts.
+function cursorIn(score: Score, cursor: Cursor): Cursor {
+  const { part, staff, measure, voice, tick } = cursor
+  const last = score.measures.length - 1
+  const inScore = score.parts[part]?.staves[staff]
+    ? { ...cursor, measure: Math.min(measure, last) }
+    : { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const events = staffMeasureAt(score, inScore).voices[voice]
+  const isAtStart = events && eventStarts(events).includes(tick)
+  const at = isAtStart ? undefined : eventAtTick(score, inScore)
+  return at ? cursorAt(score, at) : inScore
+}
+
+// The editor with its score as another device left it, in the same mode and
+// at the same place, or the nearest there is. There is nothing to undo:
+// what was undone here would take the other device's change back with it,
+// on every device.
+export function replaced(editor: Editor, score: Score): Editor {
+  const { selection, cursor } = editor
+  const head = selection && nearest(score, selection.head)
+  const anchor = selection && nearest(score, selection.anchor)
+  return restored({
+    ...editor,
+    score,
+    selection: head && anchor && { anchor, head },
+    cursor: cursorIn(score, cursor),
+    chord: undefined,
+    past: [],
+    future: [],
   })
 }
 

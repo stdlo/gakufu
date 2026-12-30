@@ -1,20 +1,24 @@
 // Playing the open score.
 
 import {
+  beatsBefore,
   clefsOfEvents,
   measureTicks,
   soundedNotes,
   midiNumber,
+  performPassage,
   performScore,
+  soundOf,
   ticksPlayed,
   timeOfEvent,
+  type ClickBeat,
   type Clef,
   type Cursor,
   type EventRef,
   type ImportedSound,
   type Instrument,
   type Note,
-  type Performance,
+  type Passage,
   type PerformedNote,
   type Pitch,
   type Score,
@@ -22,10 +26,14 @@ import {
   type StaffTime,
 } from '@gakufu/core'
 import {
+  areFetched,
   areReady,
   expectSound,
   fetchSounds,
   isImported,
+  keepLayers,
+  keepSamples,
+  noteSound,
   Player,
   SoundOff,
   type Sounded,
@@ -33,46 +41,81 @@ import {
 import type { Range } from '@gakufu/soundfont'
 import { SoundfontError } from '@gakufu/soundfont/error'
 import { useSyncExternalStore } from 'react'
-import { refuse, selected, type Selection } from './editor.ts'
+import { refuse, selected, type Editor } from './editor.ts'
 import { timeOf } from './hands.ts'
 import { loadSoundfonts, NotFetched } from './lazy.ts'
-import { instrumentOf, notLoadedNotice } from './sounds.ts'
-import { getEditor, isHeld, update } from './store.ts'
+import { endRepeating, startRepeating } from './passage.ts'
 import { phraseOf } from './phrases.ts'
+import {
+  NOT_STARTED,
+  NOT_TOUCHED,
+  SLOW,
+  STOPPED,
+  TAKEN,
+} from './soundNotices.ts'
+import { instrumentOf, loadingNotice, notLoadedNotice } from './sounds.ts'
+import { getEditor, isHeld, onChange, update } from './store.ts'
 import type { Told } from './pointer.ts'
 import type { Refusal } from './soundfonts.ts'
 
-const player = new Player()
+const player = new Player(() => {
+  paused = whereItIs()
+  update((editor) => refuse(editor, STOPPED))
+})
 // Chords heard from the panel, which don't stop the score.
 const auditions = new Player()
 // The piano's keys, each with a player of its own, so that keys pressed
 // together sound together and one struck again starts anew.
 const keyPlayers = new Map<number, Player>()
-let performance: Performance | undefined
+// The sounds of the parts as they were when what plays was made.
+let performed: (Sound | ImportedSound)[] = []
+// The passage that repeats, and the score, as the next round has them.
+let repeated: { score: Score; passage: Passage } | undefined
+// Whether a measure is counted in before a passage, which is chosen for the
+// open score as its speed is.
+let countsIn = false
 // What was playing when it was paused, so the same key carries on from
 // there; anything else starts again from the selected note.
-let paused: { score: Score; selection: Selection | undefined } | undefined
+type Place = Pick<Editor, 'score' | 'selection'>
+let paused: Place | undefined
 
-const NOT_TOUCHED: Told = {
-  keys: 'No sound yet. Click the page, then Play.',
-  touch: 'No sound yet. Tap the page, then Play.',
+function whereItIs(): Place {
+  const { score, selection } = getEditor()
+  return { score, selection }
 }
-// Said of a take's click too, which is the same sound.
-export const NOT_STARTED = 'No sound: the browser couldn’t start it. Reload.'
 
-// Does what makes a sound, and says on the status line why when there is
-// none.
-async function sounding(make: () => Promise<void>): Promise<void> {
+// Why the sound did not come. An error that is not the browser's refusal is
+// a fault of ours, and is thrown on.
+function whyNoSound(error: unknown): Told | string {
+  if (error instanceof SoundOff && error.isInterrupted) return TAKEN
+  const isSilence = error instanceof SoundOff || error instanceof DOMException
+  if (!isSilence) throw error
+  const isForbidden =
+    !navigator.userActivation.hasBeenActive || error.name === 'NotAllowedError'
+  return isForbidden ? NOT_TOUCHED : NOT_STARTED
+}
+
+// By now a sound has started, or it is said that it is waited for.
+const SLOW_MILLISECONDS = 1000
+
+// Plays with a player, and says on the status line why when no sound comes,
+// or that one is slow to.
+async function playOn(
+  on: Player,
+  from?: number,
+  countIn?: ClickBeat[],
+): Promise<void> {
+  const slow = setTimeout(() => {
+    if (on.isPlaying) update((editor) => refuse(editor, SLOW))
+  }, SLOW_MILLISECONDS)
   try {
-    await make()
+    await on.play(from, countIn)
+    if (on.isPlaying && getEditor().notice === SLOW) update((editor) => editor)
   } catch (error) {
-    // Anything else is a fault of ours.
-    const isSilence = error instanceof SoundOff || error instanceof DOMException
-    if (!isSilence) throw error
-    const isForbidden =
-      !navigator.userActivation.hasBeenActive ||
-      error.name === 'NotAllowedError'
-    update((editor) => refuse(editor, isForbidden ? NOT_TOUCHED : NOT_STARTED))
+    const why = whyNoSound(error)
+    update((editor) => refuse(editor, why))
+  } finally {
+    clearTimeout(slow)
   }
 }
 
@@ -84,52 +127,65 @@ function refusalOf(error: unknown): Refusal {
   throw error
 }
 
+// The sounds whose recordings are kept in memory. Those of any other are let
+// go of.
+let kept: (Sound | ImportedSound)[] = []
+
+function theAppsOwn(sounds: (Sound | ImportedSound)[]): Sound[] {
+  return sounds.filter((sound): sound is Sound => !isImported(sound))
+}
+
+function keepOnly(sounds: (Sound | ImportedSound)[]): void {
+  kept = sounds
+  keepSamples(new Set(theAppsOwn(kept)))
+  keepLayers(kept.filter(isImported))
+}
+
 // Reads what notes in imported sounds are played from, and says why where some
 // can't be.
-async function bringImported(notes: Sounded[]): Promise<Refusal | undefined> {
+async function bringImported(
+  notes: Sounded[] | Promise<Sounded[]>,
+): Promise<Refusal | undefined> {
   try {
-    const { bring } = await loadSoundfonts()
-    return await bring(notes)
+    const { bring: read } = await loadSoundfonts()
+    const refusal = await read(await notes)
+    // A sound that nothing wants any more may have been read meanwhile.
+    keepOnly(kept)
+    return refusal
   } catch (error) {
     return refusalOf(error)
   }
 }
 
-// Brings what these notes are played from, and says why where some can't be:
-// those then play in the app's own sound.
-async function bringSounds(notes: Sounded[]): Promise<Refusal | undefined> {
-  const sounds = notes.map(({ instrument, sound = instrument }) => sound)
-  const unfetched = await fetchSounds(
-    sounds.filter((sound): sound is Sound => !isImported(sound)),
-  )
-  const refusal = sounds.some(isImported)
-    ? await bringImported(notes)
-    : undefined
-  return unfetched.length > 0 ? { why: notLoadedNotice(unfetched) } : refusal
-}
+// The last bringing of recordings for the open score. What came of one
+// before it is no longer of interest once they come or fail.
+let asked: object | undefined
 
-// The playing of the score that is waiting for its sounds' recordings.
-// Pressing Play again before they have come calls it off.
-let waiting: object | undefined
-
-// Plays the score once the recordings of its sounds are here. Where some
-// couldn't be fetched, it plays in the app's own sounds and the status
-// line says so.
-function playScore(notes: Sounded[], from?: number): Promise<void> {
+// Brings the recordings of these sounds, of an imported one those that the
+// notes need, and says whether the notes can be heard and are still wanted.
+// Where some recordings can't be brought, a notice says why; the app's own
+// sound stands in for a soundfont that is not here. The recordings of sounds
+// that are neither these, nor a part's, nor playing now are let go of.
+async function bring(
+  sounds: (Sound | ImportedSound)[],
+  notes: Sounded[] | Promise<Sounded[]>,
+): Promise<boolean> {
   const mine = {}
-  waiting = mine
-  return sounding(async () => {
-    expectSound()
-    // With nothing to fetch the score is playing before this returns, as
-    // whoever pressed Play is shown at once.
-    const refusal = areReady(notes) ? undefined : await bringSounds(notes)
-    if (waiting !== mine) return
-    waiting = undefined
-    await player.play(from)
-    if (refusal) update((editor) => refuse(editor, refusal.why))
-  }).finally(() => {
-    if (waiting === mine) waiting = undefined
-  })
+  asked = mine
+  const parts = getEditor().score.parts.map(soundOf)
+  const heard = player.isPlaying ? performed : []
+  keepOnly([...sounds, ...parts, ...heard])
+  const [unfetched, refusal] = await Promise.all([
+    fetchSounds(theAppsOwn(sounds)),
+    sounds.some(isImported) ? bringImported(notes) : undefined,
+  ])
+  if (asked !== mine) return false
+  if (unfetched.length > 0) {
+    update((editor) => refuse(editor, notLoadedNotice(unfetched)))
+    return false
+  }
+  if (refusal) update((editor) => refuse(editor, refusal.why))
+  return !refusal || refusal.isMissing === true
 }
 
 export function isPlaying(): boolean {
@@ -146,39 +202,97 @@ export function usePlaying(): boolean {
 }
 
 // Plays from the first selected note, or pauses. After a pause with nothing
-// changed, it carries on from where it stopped.
+// changed, it carries on from where it stopped. A passage that repeats is
+// ended by the same press, and goes on only where the sound was taken from
+// it. A part whose sound's recordings are not here yet is heard in the app's
+// own sound until they are.
 export function togglePlayback(): void {
   // Why there was no sound the last time is no longer so.
   update((editor) => editor)
-  const editor = getEditor()
-  const { score, selection } = editor
-  if (waiting) {
-    waiting = undefined
-    return
-  }
+  const { score, selection } = getEditor()
   if (player.isPlaying) {
+    noteSound('Pause pressed')
+    if (repeated) {
+      stopPlayback()
+      return
+    }
     player.pause()
     paused = { score, selection }
     return
   }
-  const isWhereItWas = paused?.score === score && paused.selection === selection
-  if (performance && isWhereItWas && player.position < performance.length) {
-    void playScore(performance.notes)
+  noteSound('Play pressed')
+  const { performance, position } = player.heard
+  const hasMore = position < performance.length
+  if (paused?.score === score && paused.selection === selection && hasMore) {
+    void playOn(player)
+  } else {
+    stopPlayback()
+    const whole = performScore(score)
+    performed = score.parts.map(soundOf)
+    player.load(whole)
+    const [first] = selected(getEditor())
+    const from = first && timeOfEvent(score, whole, first)
+    void playOn(player, from ?? 0)
+  }
+  void bring(performed, player.heard.performance.notes)
+}
+
+// Plays the selected notes or measures round and round, or with one note
+// selected its measure, until it is pressed again or playing is ended in any
+// other way.
+export function toggleRepeating(): void {
+  if (repeated && player.isPlaying) {
+    noteSound('Repeat pressed again')
+    stopPlayback()
     return
   }
-  paused = undefined
-  performance = performScore(score)
-  player.load(performance)
-  const [first] = selected(editor)
-  const from = first && timeOfEvent(score, performance, first)
-  void playScore(performance.notes, from ?? 0)
+  noteSound('Repeat pressed')
+  stopPlayback()
+  update(startRepeating)
+  const { score, passage } = getEditor()
+  // Nothing is changed while a take is played in, which `update` says.
+  if (!passage) return
+  repeated = { score, passage }
+  // Where no sound comes, Play tries the passage again.
+  paused = whereItIs()
+  performed = score.parts.map(soundOf)
+  const round = performPassage(score, passage)
+  player.loadPassage(round)
+  void playOn(player, 0, countsIn ? beatsBefore(score, passage) : [])
+  void bring(performed, round.notes)
 }
+
+// Reads what an edit has made a passage need of the imported sounds. Play has
+// said already where one is not here.
+async function bringForRound(notes: PerformedNote[]): Promise<void> {
+  const imported = notes.filter(({ sound }) => sound && isImported(sound))
+  if (areReady(imported)) return
+  kept = [...kept, ...getEditor().score.parts.map(soundOf)]
+  const refusal = await bringImported(imported)
+  if (!refusal || refusal.isMissing) return
+  update((editor) => refuse(editor, refusal.why))
+}
+
+// What is changed in the passage that repeats, or where its ends are, is
+// heard from its next round.
+onChange(() => {
+  if (!repeated) return
+  const { score, passage } = getEditor()
+  if (!passage) return
+  if (score === repeated.score && passage === repeated.passage) return
+  repeated = { score, passage }
+  const round = performPassage(score, passage)
+  player.changePassage(round)
+  void bringForRound(round.notes)
+})
 
 // Stops, and keeps the speed chosen for the score.
 export function stopPlayback(): void {
-  waiting = undefined
   player.stop()
   paused = undefined
+  if (!repeated) return
+  repeated = undefined
+  update(endRepeating)
 }
 
 // Stops for good, as its score is closed. The next one starts at its own
@@ -189,16 +303,22 @@ export function closePlayback(): void {
   auditions.stop()
   for (const key of keyPlayers.values()) key.stop()
   player.setTempoScale(1)
+  countsIn = false
+  keepOnly([])
 }
 
 export function setSpeed(scale: number): void {
   player.setTempoScale(scale)
 }
 
+export function setCountIn(isOn: boolean): void {
+  countsIn = isOn
+}
+
 // Where the sound is now, as a place in the score's top staff.
 export function playhead(): Cursor | undefined {
-  if (!performance || !player.isPlaying) return undefined
-  const position = player.position
+  if (!player.isPlaying) return undefined
+  const { performance, position } = player.heard
   const measure = performance.measures.findLast((m) => m.start <= position)
   const meta = measure && getEditor().score.measures[measure.measure]
   if (!measure || !meta) return undefined
@@ -231,8 +351,8 @@ export type NoteGroup = {
 // The notes sounding now while the score plays, as the score writes
 // them, each event's notes together.
 export function soundingEvents(): NoteGroup[] | undefined {
-  if (!performance || !player.isPlaying) return undefined
-  const position = player.position
+  if (!player.isPlaying) return undefined
+  const { performance, position } = player.heard
   const { score } = getEditor()
   const events = new Map<string, NoteGroup>()
   const heard = performance.notes
@@ -286,7 +406,7 @@ async function playAlone(
     pedals: [],
     length: Math.max(...notes.map((note) => note.start + note.length)),
   })
-  await alone.play(0)
+  await playOn(alone, 0)
 }
 
 const AUDITION_SECONDS = 1.5
@@ -294,20 +414,23 @@ const AUDITION_SECONDS = 1.5
 // Plays a few notes together once. The recordings of a sampled sound are not
 // fetched for it: until they are here for another reason, the notes are in the
 // app's own sound. What an imported one needs is in the browser, and is read.
-function playOnce(alone: Player, pitches: Pitch[], timbre: Timbre): void {
+async function playOnce(
+  alone: Player,
+  pitches: Pitch[],
+  timbre: Timbre,
+): Promise<void> {
   const notes = pitches.map((pitch) => ({
     start: 0,
     length: AUDITION_SECONDS,
     midi: midiNumber(pitch),
     ...timbre,
   }))
-  void sounding(async () => {
-    if (isImported(timbre.sound) && !areReady(notes)) {
-      expectSound()
-      await bringImported(notes)
-    }
-    await playAlone(alone, notes)
-  })
+  if (isImported(timbre.sound) && !areReady(notes)) {
+    expectSound()
+    kept = [...kept, timbre.sound]
+    await bringImported(notes)
+  }
+  await playAlone(alone, notes)
 }
 
 // What notes that are no score's are played in.
@@ -321,7 +444,7 @@ export type Timbre = {
 // Plays a chord from the chord panel in the sound of its part, in place of
 // the one before.
 export function audition(notes: Pitch[], timbre: Timbre): void {
-  playOnce(auditions, notes, timbre)
+  void playOnce(auditions, notes, timbre)
 }
 
 // Plays a key of the piano keyboard, over the others that still sound.
@@ -329,26 +452,7 @@ export function soundKey(note: Pitch, timbre: Timbre): void {
   const midi = midiNumber(note)
   const key = keyPlayers.get(midi) ?? new Player()
   keyPlayers.set(midi, key)
-  playOnce(key, [note], timbre)
-}
-
-// The last choosing or hearing of a sound in the open score. What came of
-// one before it is no longer of interest once its recordings come or fail.
-let asked: object | undefined
-
-// Brings what the notes of a phrase are played from, and gives the notes once
-// they can be heard, while they are still wanted. Where they can't be, the
-// status line says why, and so it does where the app's own sound stands in.
-async function broughtFor<T extends Sounded>(
-  phrase: Promise<T[]>,
-): Promise<T[] | undefined> {
-  const mine = {}
-  asked = mine
-  const notes = await phrase
-  const refusal = await bringSounds(notes)
-  if (asked !== mine) return undefined
-  if (refusal) update((editor) => refuse(editor, refusal.why))
-  return refusal && !refusal.isMissing ? undefined : notes
+  void playOnce(key, [note], timbre)
 }
 
 // The keys of an imported sound, or nothing where they can't be told. Bringing
@@ -380,20 +484,22 @@ async function phraseIn({ sound, instrument }: Timbre) {
 }
 
 // Fetches what the sound that was just chosen for a part is played from.
-export function fetchSound(sound: Sound): Promise<void> {
-  return sounding(async () => {
-    await broughtFor(phraseIn({ sound, instrument: instrumentOf(sound) }))
-  })
+export async function fetchSound(sound: Sound): Promise<void> {
+  await bring([sound], [])
 }
 
 // Plays a short phrase in a sound, to hear it before it is chosen, once its
 // recordings are here.
-export function hearSound(timbre: Timbre): Promise<void> {
+export async function hearSound(timbre: Timbre): Promise<void> {
   // Why it was not heard the last time may no longer be so.
   update((editor) => editor)
-  return sounding(async () => {
-    expectSound()
-    const phrase = await broughtFor(phraseIn(timbre))
-    if (phrase) await playAlone(auditions, phrase)
-  })
+  expectSound()
+  const { sound } = timbre
+  const loading =
+    isImported(sound) || areFetched([sound]) ? undefined : loadingNotice(sound)
+  if (loading) update((editor) => refuse(editor, loading))
+  const phrase = phraseIn(timbre)
+  if (!(await bring([sound], phrase))) return
+  if (loading && getEditor().notice === loading) update((editor) => editor)
+  await playAlone(auditions, await phrase)
 }

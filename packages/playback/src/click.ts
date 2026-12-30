@@ -4,7 +4,7 @@
 // speakers during a take has no pitch to take for a note.
 
 import type { ClickBeat } from '@gakufu/core'
-import { audioOutput, turnOn, type Output } from './output.ts'
+import type { Output } from './output.ts'
 
 // Clicks go to the audio clock this many seconds ahead, as a player's
 // notes do, and for the same reason.
@@ -36,20 +36,17 @@ export class Click {
   #run: Run | undefined
 
   // Starts clicking at `from`, seconds from the downbeat, which is below
-  // zero by the length of what is counted in. `beats` gives the clicks
-  // from one time up to, but not at, another. It has to be called from a
-  // click or a key press, or the browser keeps the sound off. Settles
-  // with the time on the audio clock of the downbeat, and rejects when the
-  // sound can't be turned on. Aborting the signal stops the clicks, or
-  // keeps them from starting.
-  async start(
+  // zero by the length of what is counted in, on an output that is on.
+  // `beats` gives the clicks from one time up to, but not at, another.
+  // Returns the time on the audio clock of the downbeat. Aborting the
+  // signal stops the clicks.
+  start(
+    output: Output,
     beats: (from: number, to: number) => ClickBeat[],
     from: number,
     signal: AbortSignal,
-  ): Promise<number> {
+  ): number {
     this.stop()
-    const output = audioOutput()
-    await turnOn(output.context)
     signal.throwIfAborted()
     signal.addEventListener('abort', () => this.stop(), { once: true })
     const mix = new GainNode(output.context)
@@ -59,12 +56,7 @@ export class Click {
     const schedule = () => {
       const to = output.context.currentTime - downbeat + LOOK_AHEAD
       for (const { time, isDownbeat } of beats(run.scheduledTo, to)) {
-        const source = new AudioBufferSourceNode(output.context, {
-          buffer: tick,
-          playbackRate: isDownbeat ? 1 : BEAT_RATE,
-        })
-        source.connect(mix)
-        source.start(Math.max(downbeat + time, output.context.currentTime))
+        startTick(mix, tick, isDownbeat, downbeat + time)
       }
       run.scheduledTo = to
     }
@@ -99,8 +91,24 @@ export class Click {
   }
 }
 
+// Gives one click to the audio clock, or sounds it now if it is late.
+export function startTick(
+  mix: AudioNode,
+  tick: AudioBuffer,
+  isDownbeat: boolean,
+  time: number,
+): AudioScheduledSourceNode {
+  const source = new AudioBufferSourceNode(mix.context, {
+    buffer: tick,
+    playbackRate: isDownbeat ? 1 : BEAT_RATE,
+  })
+  source.connect(mix)
+  source.start(Math.max(time, mix.context.currentTime))
+  return source
+}
+
 // The sound of one click: noise that dies away.
-function tickOf(context: AudioContext): AudioBuffer {
+export function tickOf(context: BaseAudioContext): AudioBuffer {
   const length = Math.round(context.sampleRate * CLICK_SECONDS)
   const tick = new AudioBuffer({ length, sampleRate: context.sampleRate })
   const samples = tick.getChannelData(0)

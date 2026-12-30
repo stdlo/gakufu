@@ -32,7 +32,9 @@ export * from './sungPlaces.ts'
 export * from './verseText.ts'
 export * from './syllables.ts'
 export * from './part.ts'
+export * from './takenLine.ts'
 export * from './tempoWords.ts'
+export { spelledMark, type SpelledMark } from './spelledMarks.ts'
 export * from './unfold.ts'
 export * from './pace.ts'
 export * from './loudness.ts'
@@ -43,6 +45,7 @@ export {
   type SoundedNote,
   type PitchMove,
 } from './playedString.ts'
+export * from './passage.ts'
 export * from './file.ts'
 export * from './olderScores.ts'
 export { LONGEST_TEXT, MOST_VERSES } from './fileValues.ts'

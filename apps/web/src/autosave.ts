@@ -28,14 +28,15 @@ function setUnsaved(value: boolean): void {
 }
 
 // Whether the last save failed, so the changes since are only in memory.
+export function isUnsaved(): boolean {
+  return unsaved
+}
+
 export function useUnsaved(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => unsaved,
-  )
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }, isUnsaved)
 }
 
 // Starts saving the open score as it changes, and at once when the page is

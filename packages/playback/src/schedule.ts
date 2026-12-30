@@ -1,6 +1,8 @@
 // What to schedule and when, worked out from plain numbers. A position is
 // seconds into the performance at its written tempo, and a time is seconds
-// on the audio clock.
+// on the audio clock. A passage that plays round and round is its performance
+// again and again, each a round that starts where the one before it ends, and
+// a position is then counted on from the first round's start.
 
 import type { Performance, PerformedNote } from '@gakufu/core'
 
@@ -52,11 +54,16 @@ export function timeAt(anchor: Anchor, position: number): number {
 // the one it started at, from one time to another on the audio clock.
 export type Bent = { from: number; to: number; by: number }
 
-// How a note's pitch moves on the audio clock.
-export function bentBy({ midi, moves }: PerformedNote, anchor: Anchor): Bent[] {
+// How the pitch of a note moves on the audio clock, in the round that starts
+// at a position.
+export function bentBy(
+  { midi, moves }: PerformedNote,
+  anchor: Anchor,
+  roundStart: number,
+): Bent[] {
   return (moves ?? []).map((move) => ({
-    from: timeAt(anchor, move.from),
-    to: timeAt(anchor, move.to),
+    from: timeAt(anchor, roundStart + move.from),
+    to: timeAt(anchor, roundStart + move.to),
     by: move.midi - midi,
   }))
 }
@@ -69,4 +76,22 @@ export function bentAt(bends: Bent[], time: number): number {
     if (time <= from) return before
     return before + ((by - before) * (time - from)) / (to - from)
   }, 0)
+}
+
+// Where a performance's first sound is: at its start, or before that where
+// small notes lead to it.
+export function firstSound({ notes }: Performance): number {
+  return Math.min(0, notes[0]?.start ?? 0)
+}
+
+export type Round = { performance: Performance; start: number }
+
+export function roundEnd({ performance, start }: Round): number {
+  return start + performance.length
+}
+
+// The round a position is in, of rounds that follow one another. Before the
+// first, while it is counted in, there is none.
+export function roundAt(rounds: Round[], position: number): Round | undefined {
+  return rounds.findLast(({ start }) => start <= position)
 }

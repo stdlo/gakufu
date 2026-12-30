@@ -493,16 +493,18 @@
   display: none;
 }
 
-/* The button a notice offers. With a mouse the status line's is as high as
-   the line leaves it, so that a notice takes no room from the score. */
+/* The button a notice offers. With a mouse the status line's, and a notice's
+   “?”, are as high as the line leaves them, so that a notice takes no room
+   from the score. */
 .offer .tool {
   background: var(--paper);
   border: 1px solid var(--field-edge);
 }
 
 @media (pointer: fine) {
-  .status .offer .tool {
+  .status :is(.offer .tool, .help-at) {
     height: 1.6rem;
+    min-height: 0;
   }
 }
 

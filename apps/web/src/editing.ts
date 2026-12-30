@@ -4,13 +4,15 @@
 
 import type { Score } from '@gakufu/core'
 import { loadFonts } from '@gakufu/render'
-import { autosave } from './autosave.ts'
 import type { Stored } from './db.ts'
 import { openScore } from './editor.ts'
 import { setReading } from './modes.ts'
+import { keepInStep } from './newer.ts'
+import type { Held } from './place.ts'
 import { closePlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
+import { toCheck } from './toCheck.ts'
 
 export { EditorScreen } from './EditorScreen.tsx'
 
@@ -18,18 +20,20 @@ export { EditorScreen } from './EditorScreen.tsx'
 // with the bars, and saved as it changes, until `closing` is aborted. That
 // may be before it has opened, and then it never does. Once it is closed,
 // `onClosed` is given its last save, which resolves when it has settled.
+// `held` is the hold that keeps syncing from replacing the score.
 export async function edit(
   stored: Stored,
   isRead: boolean,
+  held: Held,
   closing: AbortSignal,
   onClosed: (lastSave: Promise<void>) => void,
 ): Promise<void> {
   // Notation is measured with the music font, so nothing draws before it.
   await loadFonts()
-  await openSource(stored.id)
+  await openSource(stored.id, toCheck(stored.score).length > 0)
   if (closing.aborted) return
   openEditor(setReading(openScore(stored.score), isRead))
-  const stopSaving = autosave()
+  const stopSaving = keepInStep(stored.id, held)
   closing.addEventListener('abort', () => {
     closePlayback()
     onClosed(stopSaving())

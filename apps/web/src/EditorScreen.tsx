@@ -1,4 +1,9 @@
-import { measureNumbers, type ImportReport } from '@gakufu/core'
+import {
+  measureNumbers,
+  setInstrument,
+  type ImportReport,
+  type Instrument,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
@@ -23,7 +28,7 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { refuse, type Editor } from './editor.ts'
+import { KEEP_FIRST, partAtSelection, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
@@ -36,12 +41,16 @@ import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
 import { isReading } from './modes.ts'
+import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
+import { changeInstrument } from './partChanges.ts'
 import {
   fetchSound,
   isPlaying,
   stopPlayback,
   togglePlayback,
+  toggleRepeating,
   usePlaying,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
@@ -73,7 +82,7 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isUnkept, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
@@ -115,6 +124,27 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
 function goTo(check: Check): void {
   keepingTyped((editor) => goToCheck(editor, check))
   showSource()
+}
+
+function openStored(id: string): void {
+  location.hash = `#/score/${encodeURIComponent(id)}`
+}
+
+// Opens a second score that is all the open one is.
+async function openDuplicate(): Promise<void> {
+  try {
+    openStored(await duplicate(getEditor().score))
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    update((editor) => refuse(editor, why))
+  }
+}
+
+// Makes another score of the open one, unless that is from a link and not
+// kept: it is kept first, as before any change.
+function ifKept(make: () => void): void {
+  if (isUnkept()) update((editor) => refuse(editor, KEEP_FIRST))
+  else make()
 }
 
 const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
@@ -207,6 +237,16 @@ export function EditorScreen(props: {
   const print = usePrint()
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
+  const partAsScore = usePartAsScore()
+  const askForPart = (instrument?: Instrument) => {
+    const editor = getEditor()
+    const part = partAtSelection(editor)
+    partAsScore.ask({
+      score: editor.score,
+      part,
+      ...(instrument && { instrument }),
+    })
+  }
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -240,6 +280,7 @@ export function EditorScreen(props: {
       togglePlayback()
       if (isPlaying()) sayJumpNotice()
     },
+    toggleRepeating,
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
       // Its sounds are listed there.
@@ -273,6 +314,14 @@ export function EditorScreen(props: {
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
+    changeInstrument: (instrument) => {
+      const editor = getEditor()
+      if (setInstrument(editor.score, partAtSelection(editor), instrument)) {
+        keepingTyped((now) => changeInstrument(now, instrument))
+      } else askForPart(instrument)
+    },
+    takePart: () => ifKept(askForPart),
+    duplicate: () => ifKept(() => void openDuplicate()),
     closeScore: () => {
       location.hash = props.list ? listAddress(props.list.id) : '#/'
     },
@@ -492,6 +541,11 @@ export function EditorScreen(props: {
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
       <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <PartAsScore
+        asked={partAsScore.asked}
+        standsUnder="this-score"
+        onMade={openStored}
+      />
       <Options standsUnder="this-score" />
       {palette && (
         <Palette

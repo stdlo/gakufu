@@ -3,10 +3,12 @@ import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { HelpOpener } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { hintsIn } from './keys.ts'
 import { whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { pressedBy, type By, type Told } from './pointer.ts'
+import { isOfSound } from './soundNotices.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -16,6 +18,11 @@ import type { Run } from './Tool.tsx'
 const PLAYING: Told = {
   keys: 'Playing. Space pauses, Esc stops.',
   touch: 'Playing. “Pause” stops it.',
+}
+
+const REPEATING: Told = {
+  keys: 'Repeating. Space or Esc stops.',
+  touch: 'Repeating. “Pause” stops it.',
 }
 
 const NOT_KEPT = 'Not kept. Keep it to edit.'
@@ -80,7 +87,9 @@ export function StatusLine(props: {
     </>
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
-  const unlessTold = props.playing ? PLAYING[by] : (ofState ?? ofScore)
+  const isRepeating = useEditor((editor) => editor.passage !== undefined)
+  const ofSound = isRepeating ? REPEATING[by] : PLAYING[by]
+  const unlessTold = props.playing ? ofSound : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // Measures says its measures beside its word.
   const measure = useEditor(({ mode, cursor, selection }) => {
@@ -117,6 +126,7 @@ export function StatusLine(props: {
           {notice}
         </span>
       )}
+      {notice && isOfSound(notice) && <HelpAt topic="silence" />}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
       <Offer run={props.run} />

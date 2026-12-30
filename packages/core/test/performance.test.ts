@@ -1283,6 +1283,29 @@ test('the notes of a spread chord too short for that take half of its length bet
   ])
 })
 
+test('a spread chord after an appoggiatura is spread over the time that is left to it, and ends together', () => {
+  const small = { pitches: [{ step: 'D', alter: 0, octave: 5 } as const] }
+  const score = melody(1, [
+    {
+      ...chordOf(['C', 'E', 'G'], 'eighth'),
+      duration: { base: 'eighth', dots: 1 },
+      grace: small,
+      arpeggio: 'up',
+    },
+    { ...chordOf(['C', 'E', 'G'], '16th'), grace: small, arpeggio: 'down' },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [74, 0, 0.25],
+    [60, 0.25, 0.125],
+    [64, 0.281, 0.094],
+    [67, 0.313, 0.063],
+    [74, 0.375, 0.063],
+    [67, 0.438, 0.063],
+    [64, 0.453, 0.047],
+    [60, 0.469, 0.031],
+  ])
+})
+
 test('a tremolo strikes its note again and again, in notes a beam shorter for each stroke', () => {
   const score = melody(1, [
     { ...note('E', 'quarter'), tremolo: 1 },
@@ -1339,6 +1362,24 @@ test('a tremolo between two notes plays the two in turn through the time of both
   ])
 })
 
+test('a tremolo between two notes whose second is tied on ends on it, held through the tie', () => {
+  const score = melody(2, [
+    { ...note('C', 'half'), tremoloToNext: 1 },
+    note('E', 'half', true),
+    note('E', 'whole'),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.25],
+    [64, 0.25, 0.25],
+    [60, 0.5, 0.25],
+    [64, 0.75, 0.25],
+    [60, 1, 0.25],
+    [64, 1.25, 0.25],
+    [60, 1.5, 0.25],
+    [64, 1.75, 2.25],
+  ])
+})
+
 test('a glissando holds its note for two thirds of its length, then plays each half step on the way to the next note, up or down', () => {
   const score = melody(1, [
     { ...note('C', 'quarter'), glissando: 'straight' },
@@ -1373,6 +1414,46 @@ test('a glissando is from the top note of a chord, and to a rest it plays nothin
     [67, 0.5, 0.5],
     [60, 1, 0.5],
   ])
+})
+
+// A score of so many measures of quarter notes, each with these marks.
+function markedThroughout(measures: number, marks: Partial<Event>): Score {
+  const score = structuredClone(melody(measures, []))
+  for (const measure of score.parts[0]?.staves[0]?.measures ?? []) {
+    const events = (['C', 'D', 'E', 'F'] as const).map((step) => ({
+      ...note(step, 'quarter'),
+      ...marks,
+    }))
+    measure.voices = [{ events }]
+  }
+  return score
+}
+
+// The least time of the processor's that playing a score took in three
+// tries, which other work on the machine adds little to.
+function workToPlay(score: Score): number {
+  const tries = Array.from({ length: 3 }, () => {
+    const before = process.cpuUsage()
+    performScore(score)
+    return process.cpuUsage(before).user
+  })
+  return Math.min(...tries)
+}
+
+test('the work of playing a score grows with its length and not with its square, whatever marks are on every note', () => {
+  for (const marks of [
+    { ornament: { kind: 'trill' } },
+    { dynamic: 'sfz' },
+    { dynamic: 'fp' },
+    { hairpinStart: 'crescendo', hairpinEnd: true, dynamic: 'p' },
+  ] satisfies Partial<Event>[]) {
+    const short = workToPlay(markedThroughout(400, marks))
+    const long = workToPlay(markedThroughout(6400, marks))
+    // Sixteen times the notes are sixteen times the work, or 256 times if
+    // each note looks at all the others.
+    const times = long / short
+    assert.ok(times < 64, `${JSON.stringify(marks)}: ${times} times the work`)
+  }
 })
 
 test('ppp and fff are as soft and as loud as MuseScore plays them', () => {

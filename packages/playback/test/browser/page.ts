@@ -63,7 +63,7 @@ function observe() {
 
 // Fetches a sound's recordings, when it is played from recordings.
 async function fetched(sound: Sound, context: BaseAudioContext) {
-  if (isSampled(sound)) await fetchSamples(sound, context)
+  if (isSampled(sound)) await fetchSamples(sound, context.sampleRate)
 }
 
 // Renders two seconds of one sound's notes, all started together at a

@@ -18,7 +18,6 @@ import {
   type StaveNote,
   type TabNote,
 } from 'vexflow/bravura'
-import type { Accidental } from './accidentals.ts'
 import { vexClef } from './clefs.ts'
 import { keyOf, signOf } from './staveNote.ts'
 
@@ -29,7 +28,7 @@ export function addGraceNotes(
   grace: GraceNotes,
   clef: Clef,
   isLowerVoice: boolean,
-  accidentals: Accidental[],
+  shown: boolean[],
 ): void {
   const isBeamed = grace.pitches.length > 1
   const small = grace.pitches.map((pitch, index) => {
@@ -40,11 +39,8 @@ export function addGraceNotes(
       clef: vexClef(clef),
       stemDirection: isLowerVoice ? Stem.DOWN : Stem.UP,
     })
-    const accidental = accidentals[index]
-    if (accidental) {
-      const sign = new AccidentalSign(signOf(pitch.alter))
-      if (accidental === 'courtesy') sign.setAsCautionary()
-      drawn.addModifier(sign, 0)
+    if (shown[index]) {
+      drawn.addModifier(new AccidentalSign(signOf(pitch.alter)), 0)
     }
     return drawn
   })

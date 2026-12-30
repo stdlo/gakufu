@@ -7,6 +7,8 @@ import type { Editor, ModeName } from './editor.ts'
 // What a command can do besides change the editor.
 export type Shell = {
   togglePlayback: () => void
+  // Plays what is selected round and round, or ends that.
+  toggleRepeating: () => void
   // Fetches what the sound that was just chosen is played from.
   fetchSound: (sound: Sound) => void
   // Asks for a soundfont's file, to import a sound from.
@@ -31,6 +33,11 @@ export type Shell = {
   exportMidi: () => void
   shareLink: () => void
   saveCopy: () => void
+  // Changes the instrument of the part at the selection, or asks what of the
+  // part to take for it into a new score.
+  changeInstrument: (instrument: Instrument) => void
+  takePart: () => void
+  duplicate: () => void
   closeScore: () => void
   // Turns the page a screenful on or back, and in a list goes on to the
   // next score from the end of one, or back from its start.

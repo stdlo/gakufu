@@ -31,9 +31,7 @@ import {
   PlaceError,
   PlaceLies,
   placeOf,
-  seal,
   sync,
-  unseal,
   type Found,
   type Identity,
   type LocalLibrary,
@@ -46,6 +44,7 @@ import {
   startOnNode,
   type TestPlace,
 } from '../../../services/place/test/testPlace.ts'
+import { seal, unseal } from '../../../packages/place/src/sealing.ts'
 import {
   added,
   isSample,
@@ -54,10 +53,13 @@ import {
   sendingNoted,
   stoodOn,
   taken,
+  waitingNoted,
 } from '../src/place/records.ts'
 import {
   deletedNow,
   isInStep,
+  isKeptAtPlace,
+  isToBeTold,
   listingOf,
   putBack,
   storedNew,
@@ -111,13 +113,15 @@ function device(
         localOf(listingOf(one), noted.get(one.id), isSample(one.score)),
       ),
     read: async (seen) => readAsSeen(stored.get(seen.id), seen),
-    isOpen: async (id) => open.has(id),
     take: async (id, kept, rev, seen) =>
       !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
     standOn: async (seen, rev, isSent) =>
       write(seen.id, (now) => stoodOn(now, seen, rev, isSent)),
     noteSending: async (seen, sending) =>
       write(seen.id, (now) => sendingNoted(now, seen, sending)),
+    async noteWaiting(id, rev) {
+      write(id, (now) => waitingNoted(now, rev))
+    },
     async add(id, kept) {
       write(id, (now) => added(now, id, kept))
     },
@@ -126,6 +130,8 @@ function device(
   return {
     open,
     scoreOf: (id: string) => stored.get(id)?.score,
+    isToBeTold: (id: string) => isToBeTold(entry(id)),
+    isKept: (id: string) => isKeptAtPlace(entry(id)),
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
@@ -134,16 +140,24 @@ function device(
       await library.forget()
       reached = { since: 0, store: undefined }
     },
-    // Syncs, and resolves with what the sync did and the change number it
-    // came to.
-    async sync(): Promise<Synced & { since: number }> {
+    // Syncs, or with `isAsking` only asks, and resolves with what that did
+    // and the change number it came to.
+    async sync(isAsking = false): Promise<Synced & { since: number }> {
       const note: NoteReached = async (now) => {
         reached = now
       }
       const found = unfinished ?? nothingFound()
       unfinished = found
       const { sealing } = identity
-      const did = await sync(place, library, sealing, reached, note, found)
+      const did = await sync(
+        place,
+        library,
+        sealing,
+        reached,
+        note,
+        found,
+        isAsking,
+      )
       unfinished = undefined
       return { since: reached.since, ...did }
     },
@@ -288,11 +302,59 @@ test('a score that is open is left as it is, and the place’s change waits unti
   await phone.sync()
 
   desk.open.add('a')
+  assert.equal(desk.isKept('a'), true)
   assert.deepEqual(await desk.sync(), { ...QUIET, since: 2, waiting: 1 })
   assert.deepEqual(desk.scores(), ['Aria @1', 'Bourrée in E @2'])
+  // It is known not to be the latest, so nothing says that it is kept.
+  assert.equal(desk.isKept('a'), false)
   desk.open.delete('a')
   assert.deepEqual(await desk.sync(), { ...QUIET, since: 4 })
+  assert.equal(desk.isKept('a'), true)
   assert.deepEqual(desk.scores(), ['Aria in G @2', 'Bourrée in E @2'])
+})
+
+test('a place that is only asked is sent nothing, and what it has is taken: an edit of its own keeps a score two', async () => {
+  const { identity, phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  await desk.sync()
+  phone.save(score('a', 'Aria in G'))
+  phone.save(score('b', 'Bourrée, on the phone'))
+  await phone.sync()
+
+  desk.save(score('b', 'Bourrée, at the desk'))
+  desk.save(score('c', 'Courante'))
+  assert.deepEqual(await desk.sync(true), {
+    ...QUIET,
+    since: 4,
+    copies: 1,
+    unsent: 3,
+  })
+  assert.deepEqual(desk.scores(), [
+    'Aria in G @2',
+    'Bourrée, at the desk @2*',
+    'Bourrée, on the phone (from another device) @undefined',
+    'Courante @undefined',
+  ])
+  assert.equal(await held(identity, 'c'), 'nothing')
+})
+
+test('a score that is open and was edited there becomes two, and nothing waits for it to be closed', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  phone.save(score('a', 'Aria, on the phone'))
+  await phone.sync()
+
+  desk.open.add('a')
+  desk.save(score('a', 'Aria, at the desk'))
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 2, copies: 1 })
+  assert.deepEqual(desk.scores(), [
+    'Aria, at the desk @3',
+    'Aria, on the phone (from another device) @1',
+  ])
 })
 
 test('a place with no room for a score leaves the library as it is and says why', async (t) => {
@@ -374,6 +436,33 @@ test('a score edited while another is being sent is sent once, as it was edited'
   assert.deepEqual(sent, ['a', 'b'])
   assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée in G @1'])
   assert.equal(await held(identity, 'b'), 'Bourrée in G @1')
+})
+
+test('a new score whose first write got no answer, deleted before the next sync, is still to be told of until it is deleted at the place too', async () => {
+  const identity = await identityOf(newSecret())
+  for (const isReached of [true, false]) {
+    let isLosing = true
+    const id = isReached ? 'reached' : 'never reached'
+    const phone = device(
+      identity,
+      otherwise(identity, ({ write }) => ({
+        async write(...sent) {
+          if (isReached || !isLosing) await write(...sent)
+          if (isLosing) throw new PlaceError('The place was not reached')
+        },
+      })),
+    )
+    phone.save(score(id, 'Aria'))
+    await assert.rejects(phone.sync(), PlaceError)
+    phone.delete(id)
+    assert.equal(phone.isToBeTold(id), true)
+
+    isLosing = false
+    await phone.sync()
+    assert.equal(phone.isToBeTold(id), false)
+    assert.deepEqual(phone.scores(), [])
+    assert.equal(await held(identity, id), isReached ? 'deleted @2' : 'nothing')
+  }
 })
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {

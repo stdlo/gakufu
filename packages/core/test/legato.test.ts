@@ -197,7 +197,7 @@ test('hammer-ons, pull-offs, and slides are kept in a file, on a guitar part alo
   const other = scoreToFile(HAMMERED).replace('"hammerOn"', '"tapped"')
   assert.throws(() => scoreFromFile(other, 'test'), ScoreFileError)
   const onPiano = setInstrument(HAMMERED, 0, 'piano')
-  assert.ok(typeof onPiano !== 'string')
+  assert.ok(onPiano)
   assert.equal(eventAt(onPiano, at(0)).notes[0]?.legato, undefined)
 })
 
@@ -450,7 +450,7 @@ test('a bend is on the first piece of a note cut by a barline, and kept as the n
   const higher = transposeScoreBy(bent, 2)
   assert.deepEqual(eventAt(higher, at(0)).notes[0]?.bend, bend)
   const onPiano = setInstrument(bent, 0, 'piano')
-  assert.ok(typeof onPiano !== 'string')
+  assert.ok(onPiano)
   assert.equal(eventAt(onPiano, at(0)).notes[0]?.bend, undefined)
 })
 

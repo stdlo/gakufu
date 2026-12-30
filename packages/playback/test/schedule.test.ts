@@ -87,7 +87,8 @@ test('a pitch goes in a straight line through each of its moves, and at once whe
     ],
   }
   // Half speed: a second of the performance is two on the clock.
-  const bends = bentBy(note, { position: 0, time: 10, tempoScale: 0.5 })
+  // The round before it lasts four seconds.
+  const bends = bentBy(note, { position: 4, time: 10, tempoScale: 0.5 }, 4)
   assert.deepEqual(bends, [
     { from: 14, to: 14, by: 2 },
     { from: 16, to: 17, by: 5 },

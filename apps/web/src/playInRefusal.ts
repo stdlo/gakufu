@@ -2,7 +2,6 @@
 // a take, in plain words.
 
 import { SoundOff } from '@gakufu/playback'
-import { NOT_STARTED } from './playback.ts'
 import type { Told } from './pointer.ts'
 
 // What anything that would change the score is told during a take,
@@ -28,6 +27,7 @@ export const IN_USE = 'MIDI instrument busy. Close what uses it, then Start.'
 export const NO_MICROPHONE = 'This browser can’t open a microphone.'
 export const MICROPHONE_GONE =
   'Microphone disconnected. What you played is kept.'
+export const SOUND_STOPPED = 'The sound stopped. What you played is kept.'
 export const NOT_HEARD =
   'Clicks not heard, so the timing is the browser’s guess.'
 
@@ -49,6 +49,7 @@ const REASONS: Record<string, string> = {
   NotReadableError: 'Microphone busy. Close what uses it, then Start.',
 }
 
+const NOT_STARTED = 'The sound didn’t start. Press Start again.'
 const OTHER_REASON = 'The browser couldn’t open it. Reload, then Start.'
 
 // The message for an error that stopped playing in from starting. One that

@@ -3,13 +3,13 @@
 // are built afresh for every measuring and every drawing.
 
 import {
+  BEAMS,
   clefsOfEvents,
   measureMetaAt,
   staffMeasureAt,
   tabPositions,
   tremoloEnds,
   voicesIn,
-  type DurationBase,
   type Event,
   type MeasureMeta,
   type Score,
@@ -120,14 +120,6 @@ export type EngravedStaff = {
   struck: Struck[]
   tuplets: StaffTuplet[]
   isMeasureRest: boolean
-}
-
-// How many flags or beams the stem of a note of each length has.
-const BEAMS: Partial<Record<DurationBase, number>> = {
-  eighth: 1,
-  '16th': 2,
-  '32nd': 3,
-  '64th': 4,
 }
 
 // VexFlow breaks beams at every stretch of this length, longer than any
@@ -388,7 +380,7 @@ export function engraveStaff(
       }
       addArpeggio(note, event)
       if (event.tremolo) {
-        const beams = BEAMS[event.duration.base] ?? 0
+        const beams = BEAMS[event.duration.base]
         engraved.struck.push({ note, strokes: event.tremolo, beams })
       }
       return note

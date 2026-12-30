@@ -71,15 +71,32 @@ export type Swell = { start: number; end: number; hairpin: Hairpin }
 
 type Ramp = Swell & { from: number; to: number }
 
-function partedAt(swell: Swell, dynamics: DynamicMark[]): Swell[] {
-  const inside = dynamics
-    .map(({ time }) => time)
-    .filter(
-      (time, index, times) =>
-        time > swell.start + SAME_TIME &&
-        time < swell.end - SAME_TIME &&
-        times.indexOf(time) === index,
+// How many of some moments, in their order, are at one or before it. Each
+// note of a part asks, so they are halved and not gone through.
+function countUpTo(moments: number[], moment: number): number {
+  let [low, high] = [0, moments.length]
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if ((moments[middle] ?? Infinity) <= moment) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+// Whether one of some moments, in their order, is this one.
+export function hasMoment(moments: number[], moment: number): boolean {
+  const last = moments[countUpTo(moments, moment + SAME_TIME) - 1]
+  return last !== undefined && last > moment - SAME_TIME
+}
+
+// A hairpin cut at each moment inside it that has a dynamic.
+function partedAt(swell: Swell, times: number[]): Swell[] {
+  const inside = times
+    .slice(
+      countUpTo(times, swell.start + SAME_TIME),
+      countUpTo(times, swell.end - SAME_TIME),
     )
+    .filter((time, index, all) => time !== all[index - 1])
   const edges = [swell.start, ...inside, swell.end]
   return edges.slice(1).map((end, index) => ({
     ...swell,
@@ -101,10 +118,12 @@ export function loudness(
   dynamics: DynamicMark[],
   swells: Swell[],
 ): (time: number) => number | undefined {
+  const times = dynamics.map(({ time }) => time)
   const ramps: Ramp[] = []
+  const starts: number[] = []
   const at = (time: number): number | undefined => {
-    const dynamic = dynamics.findLast((mark) => mark.time <= time + SAME_TIME)
-    const ramp = ramps.findLast(({ start }) => start <= time + SAME_TIME)
+    const dynamic = dynamics[countUpTo(times, time + SAME_TIME) - 1]
+    const ramp = ramps[countUpTo(starts, time + SAME_TIME) - 1]
     if (!ramp || (dynamic && dynamic.time > ramp.start + SAME_TIME)) {
       return dynamic?.velocity
     }
@@ -112,18 +131,19 @@ export function loudness(
     // Rounded down, as MuseScore's MIDI files have it.
     return Math.floor(ramp.from + (ramp.to - ramp.from) * share)
   }
-  const parted = swells.flatMap((swell) => partedAt(swell, dynamics))
+  const parted = swells.flatMap((swell) => partedAt(swell, times))
   for (const swell of parted.toSorted((a, b) => a.start - b.start)) {
     const from = at(swell.start) ?? DEFAULT_VELOCITY
     const isLouder = swell.hairpin === 'crescendo'
-    const after = dynamics.find(
-      (mark) => Math.abs(mark.time - swell.end) < SAME_TIME,
-    )?.velocity
+    const next = dynamics[countUpTo(times, swell.end - SAME_TIME)]
+    const after =
+      next && next.time < swell.end + SAME_TIME ? next.velocity : undefined
     const leadsThere =
       after !== undefined && (isLouder ? after > from : after < from)
     const stepped = from + (isLouder ? HAIRPIN_STEP : -HAIRPIN_STEP)
     const to = leadsThere ? after : Math.min(LOUDEST, Math.max(1, stepped))
     ramps.push({ ...swell, from, to })
+    starts.push(swell.start)
   }
   return at
 }

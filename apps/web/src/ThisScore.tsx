@@ -4,16 +4,21 @@ import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import { Icon } from './icons.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
+import { HelpAt } from './HelpAt.tsx'
 import { commandById } from './lookup.ts'
 import { Offer } from './Offer.tsx'
-import { OpenKeptMark } from './Place.tsx'
+import { OpenKeptMark } from './OpenKeptMark.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
+  DUPLICATE,
   instrumentActions,
+  PART_AS_SCORE,
   UNCHANGING_ACTIONS,
   type ScoreAction,
 } from './scoreActions.ts'
+import { setCountIn } from './playback.ts'
 import { prepareToShare } from './sharing.ts'
+import { isOfSound } from './soundNotices.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
@@ -43,8 +48,11 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf === 'Instrument' ||
     oneOf === 'Sound of this part' ||
     id === 'importSound' ||
+    id === 'repeat' ||
     ROWS.some((row) => row.id === id) ||
-    UNCHANGING_ACTIONS.some(({ command }) => command === id)
+    [DUPLICATE, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
+      ({ command }) => command === id,
+    )
   )
 }
 
@@ -58,15 +66,15 @@ const GROUPS: [string | undefined, Command[]][] = [
 ]
 
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, and exporting it, its title and composer, what is
-// left to check in it, and for the part the selection is in its instrument,
-// what is shown under its staves, and the sound it is played in. A field or a
-// list that sets something closes the menu, as in every menu of commands.
-// What another choice did, or why it did nothing, is said under the heading,
-// since the status line may be under the popover, with the button the status
-// line offers beside it. On a phone, whose top bar
-// has no room for it, the way to the app's own options is at its foot, set
-// apart.
+// it is, repeating a passage of it, sharing, saving, and exporting it, its
+// title and composer, what is left to check in it, and for the part the
+// selection is in its instrument, what is shown under its staves, and the
+// sound it is played in. A field or a list that sets something closes the
+// menu, as in every menu of commands, and so does Repeat, whose passage is on
+// the page. What another choice did, or why it did nothing, is said under the
+// heading, since the status line may be under the popover, with the button
+// the status line offers beside it. On a phone, whose top bar has no room for
+// it, the way to the app's own options is at its foot, set apart.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
@@ -79,6 +87,8 @@ export function ThisScore(props: {
   )
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
+  // Each score opens with no count-in, as it does at its own tempo.
+  const [countsIn, setCountsIn] = useState(false)
   const measures = score.measures.length
   const tools = (actions: ScoreAction[]) => (
     <div className="actions">
@@ -105,6 +115,7 @@ export function ThisScore(props: {
             <p className="notice" role="status">
               {notice}
             </p>
+            {isOfSound(notice) && <HelpAt topic="silence" />}
             <Offer run={run} />
           </div>
         )
@@ -124,14 +135,35 @@ export function ThisScore(props: {
         {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
         <OpenKeptMark id={score.id} />
       </p>
+      <fieldset className="kind">
+        <legend>Playing</legend>
+        <div className="choices">
+          <Tool
+            id="repeat"
+            run={closingFirst('this-score', run)}
+            text="Repeat"
+          />
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={countsIn}
+            onChange={(event) => {
+              setCountsIn(event.target.checked)
+              setCountIn(event.target.checked)
+            }}
+          />
+          <span>Count-in</span>
+        </label>
+      </fieldset>
       <fieldset>
         <legend>Share, save, or export</legend>
-        {tools(UNCHANGING_ACTIONS)}
+        {tools([...UNCHANGING_ACTIONS, ...(props.isLinked ? [] : [DUPLICATE])])}
       </fieldset>
       {!props.isLinked && (
         <fieldset>
           <legend>Instrument</legend>
-          {tools(instrumentActions(part.instrument))}
+          {tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
         </fieldset>
       )}
       {groups.map((group) => (

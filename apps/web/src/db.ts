@@ -11,12 +11,12 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
-import { copiesLeft, keepCopy } from './leavingCopy.ts'
+import { copiesLeft, keepCopy, type CopyLeft } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
   deletedNow,
-  isInStep,
+  isToBeTold,
   listingOf,
   putBack,
   storedNew,
@@ -206,29 +206,45 @@ function putRecord(transaction: IDBTransaction, stored: Stored): void {
   transaction.objectStore('listed').put(listingOf(stored))
 }
 
+// Puts a copy that a page left behind in the library, unless the score has
+// been saved since, and resolves with whether the browser stored it.
+function putCopy(database: IDBDatabase, copy: CopyLeft): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settled = (isStored: boolean) => {
+      copy.settle(isStored)
+      resolve(isStored)
+    }
+    const transaction = database.transaction(RECORD, 'readwrite')
+    const read: IDBRequest<Listed | undefined> = transaction
+      .objectStore('listed')
+      .get(copy.stored.id)
+    read.onsuccess = () => {
+      const { updated = 0, deleted = 0 } = read.result ?? {}
+      const isOlder = Math.max(updated, deleted) > copy.stored.updated
+      if (!isOlder) putRecord(transaction, copy.stored)
+      transaction.commit()
+    }
+    transaction.oncomplete = () => settled(true)
+    transaction.onabort = () => settled(false)
+  })
+}
+
 // The library, with every score in it that a page left a copy of as it went
 // away. What is there is looked for before anything is waited for, so that a
 // page that is going away does not come upon the copy it is about to make.
+// One the browser has no room for is tried again whenever the library is
+// asked for, and nothing is told of it until it is there.
 async function library(): Promise<IDBDatabase> {
   const copies = copiesLeft()
-  const database = await open()
-  if (copies.length === 0) return database
-  await new Promise<void>((resolve) => {
-    const transaction = database.transaction(RECORD, 'readwrite')
-    for (const { stored } of copies) {
-      // The page that left it may have been an older Gakufu's.
-      const score = fromOlderVersion(stored.score)
-      putRecord(transaction, { ...stored, score })
-    }
-    transaction.commit()
-    transaction.oncomplete = () => {
-      for (const { drop } of copies) drop()
-      resolve()
-    }
-    // Copies the browser refuses are left for the next time.
-    transaction.onabort = () => resolve()
+  const database = await open().catch((error: unknown) => {
+    for (const { settle } of copies) settle(false)
+    throw error
   })
-  tellOfChange()
+  if (copies.length === 0) return database
+  const areStored = await Promise.all(
+    copies.map((copy) => putCopy(database, copy)),
+  )
+  if (areStored.includes(true)) tellOfChange()
   return database
 }
 
@@ -391,6 +407,36 @@ export async function saveLeaving(score: Score): Promise<void> {
   const dropCopy = keepCopy(record)
   await saved
   dropCopy()
+}
+
+// Stores a copy of a score of the user's own, with the pages and the import's
+// report that are kept beside the one it is of. All of it is written in one
+// transaction, so a copy that doesn't fit in the browser's storage leaves
+// nothing behind. What syncing has noted of the first is not the copy's: no
+// place has that yet.
+export async function saveCopyOf(id: string, copy: Score): Promise<void> {
+  const database = await library()
+  await new Promise<void>((resolve, reject) => {
+    const besides = ['sources', 'reports'] as const
+    const transaction = database.transaction(
+      [...RECORD, ...besides],
+      'readwrite',
+    )
+    putRecord(transaction, storedNew(copy))
+    for (const name of besides) {
+      const store = transaction.objectStore(name)
+      const read: IDBRequest<StoredSource | KeptReport | undefined> =
+        store.get(id)
+      read.onsuccess = () => {
+        if (read.result) store.put({ ...read.result, id: copy.id })
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+  tellOfChange()
+  // The score is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
 }
 
 // What tells one score of the library from another.
@@ -581,13 +627,11 @@ export async function clearDeleted(): Promise<void> {
     notes.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
       const notedOf = new Map(notes.result.map((one) => [one.id, one]))
-      const isToBeTold = (stored: Listed) => {
-        const noted = notedOf.get(stored.id)
-        return noted?.rev !== undefined && !isInStep({ stored, noted })
-      }
       const cleared = read.result
         .filter(({ deleted }) => deleted !== undefined && deleted <= latest)
-        .filter((listed) => !isToBeTold(listed))
+        .filter(
+          (stored) => !isToBeTold({ stored, noted: notedOf.get(stored.id) }),
+        )
         .map(({ id }) => id)
       if (cleared.length === 0) return
       for (const id of cleared) {

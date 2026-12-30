@@ -9,8 +9,7 @@ INSERT INTO store (id) VALUES (lower(hex(randomblob(16))));
 CREATE TABLE owners (
   key TEXT PRIMARY KEY,               -- Ed25519 public key
   first_seen INTEGER NOT NULL,
-  blocked INTEGER NOT NULL DEFAULT 0,
-  may_publish INTEGER NOT NULL DEFAULT 0);
+  blocked INTEGER NOT NULL DEFAULT 0);
 
 -- A person's own scores. body is ciphertext: the sealed score, or for a
 -- deleted one the sealed word that it was deleted.

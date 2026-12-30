@@ -4,9 +4,14 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newScore, scoreToFile, writeEvents } from '@gakufu/core'
+import {
+  newScore,
+  scoreToFile,
+  setMeasureMeta,
+  writeEvents,
+} from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { drawings, laidOut } from './laidOut.ts'
 
@@ -86,11 +91,13 @@ async function openApp(
 }
 
 // Puts a piano score of quarter notes in the library, long enough for
-// several screens, and leaves the library open.
+// several screens, and leaves the library open. With a tempo, that is written
+// over its first measure.
 async function addPiece(
   page: Page,
   title: string,
   measures = 160,
+  tempo?: number,
 ): Promise<void> {
   const quarter = {
     duration: { base: 'quarter' as const, dots: 0 as const },
@@ -111,7 +118,9 @@ async function addPiece(
   await page.locator('input[type=file]').setInputFiles({
     name: `${title}.gakufu`,
     mimeType: 'application/json',
-    buffer: Buffer.from(scoreToFile(score)),
+    buffer: Buffer.from(
+      scoreToFile(tempo ? setMeasureMeta(score, 0, { tempo }) : score),
+    ),
   })
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).tap()
@@ -128,6 +137,7 @@ async function makeList(
   name: string,
   titles: string[],
 ): Promise<void> {
+  await tap(page, 'New list')
   await page.getByLabel('Name of a new list').fill(name)
   await tap(page, 'Make')
   for (const title of titles) await tap(page, `Add ${title}`)
@@ -166,6 +176,18 @@ function wholeLines(page: Page): Promise<number[]> {
       return top >= screen.top - 2 && bottom <= screen.bottom + 2 ? [index] : []
     })
   })
+}
+
+// The number written at the start of a line, which is its first measure's.
+async function firstMeasureOf(page: Page, line: number): Promise<number> {
+  const number = await page.evaluate((index) => {
+    const drawn = document.querySelectorAll('.system')[index]
+    return [...(drawn?.querySelectorAll('text') ?? [])]
+      .map((text) => text.textContent ?? '')
+      .find((text) => /^\d+$/.test(text))
+  }, line)
+  assert.ok(number)
+  return Number(number)
 }
 
 // A tap on the page's left, middle, or right, at half its height.
@@ -221,6 +243,45 @@ for (const screen of [UPRIGHT, ON_ITS_SIDE]) {
   })
 }
 
+test('turned back to its start, a score shows its title again at any size of screen', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await addPiece(page, 'Long')
+  const link = page.getByRole('link', { name: /Long/ })
+  await link.tap()
+  await page.locator('.systems svg').first().waitFor()
+  const scrolled = () =>
+    page.evaluate(() => document.querySelector('.sheet')?.scrollTop ?? NaN)
+  for (const [width, height] of [
+    [1024, 1366],
+    [1024, 600],
+    [667, 375],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.keyboard.press('r')
+    await page.locator('.editor[data-reading]').waitFor()
+    for (let turn = 0; turn < 3; turn += 1) {
+      await page.keyboard.press('PageDown')
+    }
+    assert.ok((await scrolled()) > height, `${width} by ${height}`)
+    // Back until a turn moves nothing.
+    let before = NaN
+    let at = await scrolled()
+    while (at !== before) {
+      await page.keyboard.press('PageUp')
+      before = at
+      at = await scrolled()
+    }
+    assert.equal(at, 0, `${width} by ${height}`)
+    const title = page.locator('.heading h2')
+    const box = await title.boundingBox()
+    assert.ok(box && box.y >= 0 && box.y + box.height <= height)
+    await page.keyboard.press('Escape')
+    await page.locator('.bar.top').waitFor()
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a list of three scores is read through forward and back, each where it was left', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await readLesson(page)
@@ -274,14 +335,7 @@ test('the bars go while a score is read, and a tap in the middle brings them bac
   await tapPage(page, 'right')
   const [atTop] = await wholeLines(page)
   assert.ok(atTop)
-  // A line's number is that of its first measure.
-  const firstMeasure = await page.evaluate((line) => {
-    const drawn = document.querySelectorAll('.system')[line]
-    return [...(drawn?.querySelectorAll('text') ?? [])]
-      .map((text) => text.textContent ?? '')
-      .find((text) => /^\d+$/.test(text))
-  }, atTop)
-  assert.ok(firstMeasure)
+  const firstMeasure = await firstMeasureOf(page, atTop)
 
   await tapPage(page, 'middle')
   await topBar.waitFor()
@@ -391,6 +445,26 @@ function storedList(page: Page, name: string): Promise<string[]> {
   )
 }
 
+test('lists take a button’s room in the library until there is one, and stand over the scores then', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  const make = page.getByRole('button', { name: 'New list' })
+  const lists = page.getByRole('region', { name: 'Lists' })
+  const topOf = async (locator: Locator) =>
+    (await locator.boundingBox())?.y ?? Number.NaN
+  const score = page.getByRole('link', { name: /^Ode to Joy/ })
+  await score.waitFor()
+  assert.equal(await lists.count(), 0)
+  assert.equal(await make.count(), 1)
+  assert.ok((await topOf(make)) > (await topOf(score)))
+
+  await makeList(page, 'Lesson', ['Ode to Joy'])
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await lists.getByRole('link', { name: /^Lesson/ }).waitFor()
+  assert.equal(await make.count(), 1)
+  assert.ok((await topOf(make)) < (await topOf(score)))
+  assert.deepEqual(errors, [])
+})
+
 test('a list is ordered from the keyboard, and a score taken out of it stays in the library', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await makeList(page, 'Evening', [
@@ -469,6 +543,37 @@ test('a score deleted from the library is left out of its list, and a deleted li
   await page.getByRole('link', { name: /Jingle Bells/ }).waitFor()
   await page.locator('.lists').getByRole('button', { name: 'Undo' }).tap()
   await page.getByRole('link', { name: /Evening/ }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a list opened at a score that was deleted, or with no score left, shows its own page', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await makeList(page, 'Evening', ['Ode to Joy'])
+  await tap(page, 'Read')
+  await numbered(page, '1 of 1')
+  const inList = page.url()
+  await tapPage(page, 'middle')
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await tap(page, 'More for Ode to Joy')
+  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  const isEmpty = async () => {
+    await page.getByText('No scores yet.').waitFor()
+    assert.equal(
+      await page.getByLabel('Name', { exact: true }).inputValue(),
+      'Evening',
+    )
+    assert.equal(await page.getByRole('button', { name: 'Read' }).count(), 0)
+  }
+  // The score's address in the list, as a bookmark keeps it.
+  await page.goto(inList)
+  await page.reload()
+  await isEmpty()
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: /Evening/ }).tap()
+  await isEmpty()
   assert.deepEqual(errors, [])
 })
 
@@ -717,5 +822,109 @@ test('a long score’s page is turned from what is laid out, and draws only the 
   // A turn draws what it shows before it is over, so that no frame of the
   // page is blank: within the tap itself, every line on the screen is drawn.
   assert.equal(await blankWithinTurn(page, 'right'), 0)
+  assert.deepEqual(errors, [])
+})
+
+// Four quarter notes take half a second at this tempo.
+const FAST = 480
+
+// Opens a fast piece, selects the last measure of the last line that is whole
+// on the screen and the first of the next, and starts to read it from the
+// top. Gives that line.
+async function readWithTwoLinesSelected(page: Page): Promise<number> {
+  await addPiece(page, 'Fast', 160, FAST)
+  await page.getByRole('link', { name: /Fast/ }).tap()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('r')
+  await laidOut(page)
+  const line = (await wholeLines(page)).at(-1)
+  assert.ok(line)
+  const next = await firstMeasureOf(page, line + 1)
+  await page.keyboard.press('Escape')
+  for (let note = 0; note < (next - 2) * 4; note += 1) {
+    await page.keyboard.press('ArrowRight')
+  }
+  for (let note = 0; note < 7; note += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
+  await page.keyboard.press('r')
+  await page.evaluate(() => document.querySelector('.sheet')?.scrollTo(0, 0))
+  return line
+}
+
+// Each height the page is scrolled to, one after another, in so many seconds.
+function heightsWithin(page: Page, seconds: number): Promise<number[]> {
+  return page.evaluate(
+    (milliseconds) =>
+      new Promise<number[]>((resolve) => {
+        const heights: number[] = []
+        const until = performance.now() + milliseconds
+        requestAnimationFrame(function look(now) {
+          const at = document.querySelector('.sheet')?.scrollTop ?? NaN
+          if (at !== heights.at(-1)) heights.push(at)
+          if (now < until) requestAnimationFrame(look)
+          else resolve(heights)
+        })
+      }),
+    seconds * 1000,
+  )
+}
+
+test('while reading, a passage on two lines that fit the screen is brought up whole as it starts to repeat, and the page then stays', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  const line = await readWithTwoLinesSelected(page)
+  await page.keyboard.press('%')
+  await page.locator('.passage').nth(1).waitFor()
+  assert.deepEqual((await wholeLines(page)).slice(0, 2), [line, line + 1])
+  // Three rounds and more.
+  assert.equal((await heightsWithin(page, 3.5)).length, 1)
+  assert.ok(await isReading(page))
+
+  await page.keyboard.press('%')
+  assert.equal(await page.locator('.passage').count(), 0)
+  assert.ok(await isReading(page))
+  assert.deepEqual(errors, [])
+})
+
+test('while reading, the page turns with a passage that does not fit the screen, and back to its start with each round', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  const first = await readWithTwoLinesSelected(page)
+  const line = await page.locator('.system').nth(first).boundingBox()
+  assert.ok(line)
+  // Room for one line and a part of the next.
+  const height = Math.round(line.height * 1.2)
+  await page.setViewportSize({ width: UPRIGHT.width, height })
+  await page.keyboard.press('%')
+  await page.locator('.passage').first().waitFor()
+  const [start, on, ...rest] = await heightsWithin(page, 3.5)
+  assert.ok(start !== undefined && on !== undefined && on > start)
+  // A round is a second, so three at least turn on and back.
+  assert.ok(rest.length >= 4, `${rest.length} turns after the first`)
+  assert.deepEqual(
+    rest,
+    rest.map((_, turn) => (turn % 2 === 0 ? start : on)),
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a passage repeated while a list is read ends as the next score opens, and selects nothing', async () => {
+  const { page, errors } = await openApp(ON_ITS_SIDE)
+  for (const title of ['First', 'Second']) await addPiece(page, title, 4)
+  await makeList(page, 'Short', ['First', 'Second'])
+  // In the list's own page no score is open to repeat.
+  await page.keyboard.press('%')
+  await tap(page, 'Read')
+  await numbered(page, '1 of 2')
+  await page.keyboard.press('%')
+  await page.locator('.passage').waitFor()
+  // One note, as when the score was opened, and not its measure.
+  assert.equal(await page.locator('.overlay .selected').count(), 1)
+
+  await tap(page, 'Next score')
+  await numbered(page, '2 of 2')
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.locator('.passage').count(), 0)
+  await tapPage(page, 'middle')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
   assert.deepEqual(errors, [])
 })

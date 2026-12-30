@@ -32,6 +32,14 @@ export function nameOf({ font, bank, program }: ImportedSound): string {
   return `${font}/${bank}/${program}`
 }
 
+// Lets go of every sound but these, with its recordings.
+export function keepLayers(sounds: Iterable<ImportedSound>): void {
+  const names = new Set([...sounds].map(nameOf))
+  for (const name of [...loaded.keys()]) {
+    if (!names.has(name)) loaded.delete(name)
+  }
+}
+
 // What tells one note's sound from another's.
 export type Struck = Pick<PerformedNote, 'midi' | 'velocity'>
 

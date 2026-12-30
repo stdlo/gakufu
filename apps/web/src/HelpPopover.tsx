@@ -9,6 +9,8 @@ export type HelpEntriesProps = {
   // What is typed in Help's search.
   text: string
   asked: Topic | undefined
+  // Which opening of Help this is, counted from its first.
+  opening: number
 }
 
 // Help's popover. What it holds is read from the table of every command,
@@ -27,6 +29,7 @@ export function Help(props: {
   const [text, setText] = useState('')
   // The entry a panel's “?” asked for, open and in sight until Help closes.
   const [asked, setAsked] = useState<Topic>()
+  const [opening, setOpening] = useState(0)
   return (
     <Popover
       id="help"
@@ -35,6 +38,7 @@ export function Help(props: {
       refusal={props.refusal}
       onOpen={() => {
         props.onOpen?.()
+        setOpening((before) => before + 1)
         const topic = takeAskedTopic()
         if (!topic) return
         // A search would hide the entry.
@@ -55,7 +59,7 @@ export function Help(props: {
         onChange={(event) => setText(event.target.value)}
       />
       {Entries ? (
-        <Entries run={props.run} text={text} asked={asked} />
+        <Entries run={props.run} text={text} asked={asked} opening={opening} />
       ) : (
         !props.refusal && <p role="status">Fetching Help.</p>
       )}

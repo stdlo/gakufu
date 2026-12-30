@@ -15,20 +15,18 @@ import {
   single,
   type Editor,
 } from './editor.ts'
-import { INSTRUMENT_REFUSALS, rangeNotice } from './instrument.ts'
+import { rangeNotice } from './instrument.ts'
 
-// Changes the instrument the part at the selection is written for.
+// Changes the instrument the part at the selection is written for, where all
+// of the part goes with it.
 export function changeInstrument(
   editor: Editor,
   instrument: Instrument,
 ): Editor {
   const part = partAtSelection(editor)
   const score = setInstrument(editor.score, part, instrument)
-  if (typeof score === 'string') {
-    return refuse(editor, INSTRUMENT_REFUSALS[score])
-  }
-  const changed = score.parts[part]
-  if (score === editor.score || !changed) return editor
+  const changed = score?.parts[part]
+  if (!score || score === editor.score || !changed) return editor
   // A piano part made a one-staff part has lost the staff the cursor and
   // the selection may have been on: both go to the staff that is left,
   // at the same measure.
@@ -60,6 +58,7 @@ const movedOctave = {
   copiedFrom: undefined,
 }
 
+const CHANGES_CLEF = 'The part changes clef. Give it one clef first.'
 const NOT_A_RECORDER = 'This part is not a recorder part.'
 
 type RecorderOf = NonNullable<Part['recorder']>
@@ -74,7 +73,7 @@ export function changeRecorderSize(
     return refuse(editor, NOT_A_RECORDER)
   }
   const score = setRecorderSize(editor.score, part, size)
-  if (!score) return refuse(editor, INSTRUMENT_REFUSALS['clef changes'])
+  if (!score) return refuse(editor, CHANGES_CLEF)
   return { ...commit(editor, score, {}), ...movedOctave }
 }
 

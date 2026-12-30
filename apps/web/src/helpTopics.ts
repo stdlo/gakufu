@@ -1,6 +1,6 @@
-// The entries of Help that say how things work, by their titles, which name
-// the “?” that opens Help at one too. What each says is in `helpTopicLines.ts`, which is
-// fetched with Help and not with the library.
+// The entries of Help on how things work, by their titles, which name the “?”
+// that opens Help at one too, where there is one. What each says is in
+// `helpTopicLines.ts`, which is fetched with Help and not with the library.
 
 export const TOPIC_NAMES = [
   'keeping',
@@ -8,6 +8,8 @@ export const TOPIC_NAMES = [
   'files',
   'sounds',
   'importedSounds',
+  'silence',
+  'repeating',
   'keys',
   'tab',
   'pdf',
@@ -29,6 +31,8 @@ export const TOPICS: Record<Topic, { title: string }> = {
   files: { title: 'Files that open' },
   sounds: { title: 'Sounds' },
   importedSounds: { title: 'Importing a sound' },
+  silence: { title: 'When Play does nothing' },
+  repeating: { title: 'Repeating a passage' },
   keys: { title: 'Keys being tried' },
   tab: { title: 'Pasting a tab' },
   pdf: { title: 'Reading a PDF' },

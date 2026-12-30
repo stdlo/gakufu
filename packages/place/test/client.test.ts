@@ -126,14 +126,11 @@ test('a place that speaks another version of the protocol is told from one that 
 })
 
 test('a place that takes itself to be at another address than the one asked is not used', async (t) => {
-  const limits = { scores: 1, scoreBytes: 1, bytes: 1 }
   const place = await answering(t, (response) =>
     json(response, 200, {
       protocol: 1,
       address: 'https://another.example',
-      store: 'a store',
       name: 'Elsewhere',
-      limits,
     }),
   )
   await assert.rejects(describePlace(place.address), AddressError)

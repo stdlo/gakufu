@@ -23,7 +23,6 @@ import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
   EMPTY_STAVES,
-  type PianoNote,
   firstLine,
   firstVoice,
   linkTo,
@@ -36,35 +35,13 @@ import {
   openLink,
   openSample,
   openVersesAsText,
+  pianoNoted,
   pianoNotes,
   staffMeasures,
   startFromMicrophone,
   takeIsOver,
   versesBox,
 } from './editorPage.ts'
-
-// Notes each piano note the page makes, and its end again when it is cut off.
-function pianoNoted(): void {
-  const made: PianoNote[] = []
-  window.pianoNotes = made
-  const byString = new WeakMap<AudioScheduledSourceNode, PianoNote>()
-  const start = OscillatorNode.prototype.start
-  OscillatorNode.prototype.start = function startNoted(when = 0) {
-    // A piano's string is its one triangle wave.
-    if (this.type === 'triangle') {
-      const note = { hertz: this.frequency.value, start: when, end: Infinity }
-      byString.set(this, note)
-      made.push(note)
-    }
-    start.call(this, when)
-  }
-  const stop = OscillatorNode.prototype.stop
-  OscillatorNode.prototype.stop = function stopNoted(when = 0) {
-    const note = byString.get(this)
-    if (note) note.end = when
-    stop.call(this, when)
-  }
-}
 
 // Opens the accompaniment from a file, ready to edit, with the first rest
 // of its right hand selected.
@@ -814,7 +791,7 @@ test('Help opens from the library and from a score, starts with the first things
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await help.getByRole('heading', { name: 'First things' }).waitFor()
-  assert.equal(await help.locator('ol.help-rows > li').count(), 22)
+  assert.equal(await help.locator('ol.help-rows > li').count(), 23)
   await help.getByText('Change its pitch, or drag it up or down').waitFor()
   await help
     .getByText('Mouse: drag across them, or click the last one with Shift')
@@ -847,6 +824,7 @@ test('Help opens from the library and from a score, starts with the first things
   assert.deepEqual(await told(), [
     ['Copy', 'Ctrl+C', 'bar under the score'],
     ['Save a copy', 'Ctrl+S', '“This score” on the top bar'],
+    ['Duplicate', '“This score” on the top bar'],
   ])
   // Any name a newcomer has for a thing finds it, whole words first.
   await search.fill('bar')
@@ -1379,7 +1357,12 @@ test('a library that kept what an import left out, and no list of its scores, is
   const list = page.getByLabel('To check', { exact: true })
   await list.getByText('Import report').click()
   await list.getByText('Credits other than the composer').waitFor()
-  assert.equal(await page.locator('.source-page').count(), 1)
+  // Its page is there to be shown, and with nothing to check is not by itself.
+  assert.equal(await page.locator('.source-page').count(), 0)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('original pages show')
+  await page.keyboard.press('Enter')
+  await page.locator('.source-page').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -1489,6 +1472,42 @@ test('a library with lists, from before it noted what a place has of its scores,
   assert.deepEqual(errors, [])
 })
 
+test('a library with what a place has of its scores, from before soundfonts were kept, is as it was', async () => {
+  const { read, layout } = readFromAPage()
+  const { id, title } = read
+  const deleted = Date.now()
+  const listing = { updated: 1, instruments: ['piano'], measures: 16 }
+  const gone = { id: 'gone', title: 'Gone' }
+  const before = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { id, title, ...listing },
+    ],
+    lists: [{ id: 'evening', name: 'Evening', scores: ['gone', id] }],
+    noted: [{ id, rev: 3, holds: 'a1' }],
+    reports: [{ id, numbers: [1, 2, 3], items: [] }],
+    scores: [
+      { ...gone, updated: 1, score: { ...read, ...gone }, deleted },
+      { id, title, updated: 1, score: read },
+    ],
+  }
+  const { page, errors } = await pageWithLibrary(8, {
+    ...before,
+    sources: [{ id, layout }],
+  })
+  await page.goto(address)
+  await page
+    .getByRole('link', { name: /Evening/ })
+    .getByText('1 score')
+    .waitFor()
+  assert.deepEqual(await libraryNow(page), {
+    ...before,
+    soundfonts: [],
+    sources: [{ id, layout, pages: [3] }],
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('a library that lists its scores, from before scores were put in lists, is as it was, and a list is made in it', async () => {
   const { read, layout } = readFromAPage()
   const { id, title } = read
@@ -1522,6 +1541,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     sources,
   })
 
+  await page.getByRole('button', { name: 'New list' }).click()
   await page.getByLabel('Name of a new list').fill('Evening')
   await page.getByRole('button', { name: 'Make', exact: true }).click()
   await page.getByRole('button', { name: `Add ${title}` }).click()

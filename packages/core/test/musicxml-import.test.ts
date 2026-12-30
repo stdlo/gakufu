@@ -1850,6 +1850,41 @@ describe('words and rehearsal marks', () => {
     assert.deepEqual(reported(imported), [])
   })
 
+  test('a line written as a word that takes a note past the octaves a score has is dropped and named, and the score can be saved and opened', () => {
+    const inOctave = (note: string, octave: number) =>
+      note.replace('<octave>4</octave>', `<octave>${octave}</octave>`)
+    const small = quarter('C')
+      .replace('<note>', '<note><grace/>')
+      .replace('<duration>4</duration>', '')
+    for (const [word, under, first] of [
+      ['8va', inOctave(quarter('C'), 9), 'C9'],
+      ['8vb', inOctave(quarter('C'), 0), 'C0'],
+      ['15ma', inOctave(small, 8) + quarter('C'), 'C4'],
+    ] as const) {
+      const imported = importMusicXml(
+        document(
+          'Recorder',
+          PLAIN_ATTRIBUTES +
+            direction(`<words>${word}</words>`) +
+            under +
+            quarter('D') +
+            direction('<words>loco</words>') +
+            quarter('E') +
+            quarter('F'),
+        ),
+        'id',
+      )
+      const { score } = imported
+      assert.deepEqual(voicesAt(score, 0), [[first, 'D4', 'E4', 'F4']])
+      assert.equal(score.parts[0]?.staves[0]?.octaveLines, undefined)
+      assert.deepEqual(reported(imported), [
+        'dropped 1 from measure 0: ' +
+          'Octave lines that take a note past the octaves a score has',
+      ])
+      assert.deepEqual(scoreFromFile(scoreToFile(score), 'id'), score)
+    }
+  })
+
   test('a rehearsal mark is kept at its measure', () => {
     const imported = importMusicXml(
       document(

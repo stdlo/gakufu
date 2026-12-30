@@ -7,11 +7,17 @@ import { describe, test } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
 import {
   eventAt,
+  exportMusicXml,
   importMuseScore,
+  importMusicXml,
   isMscz,
+  performScore,
   readMscz,
+  scoreFromFile,
+  scoreToFile,
   writeMxl,
   type ImportReport,
+  type Pitch,
 } from '../src/index.ts'
 
 const FIXTURES = new URL('../../../fixtures/musescore/', import.meta.url)
@@ -522,4 +528,73 @@ test('a guitar’s bends are read from the points of a curve and from a line to 
     'changed 1 from measure 1: Notes that a bend goes up to, now plucked again',
     'dropped 1 from measure 2: Bends from a small note, down to a note, and by a bar',
   ])
+})
+
+test('a MuseScore file with the marks past the first books is a score that can be saved, exported, and played with all of them', () => {
+  const quarter = (marks = '', noteMarks = '', small = false) =>
+    `<Chord>${small ? '' : '<durationType>quarter</durationType>'}${marks}
+      <Note><pitch>72</pitch><tpc>14</tpc>${noteMarks}</Note></Chord>`
+  const small = (kind: string) =>
+    quarter(`<${kind}/><durationType>eighth</durationType>`, '', true)
+  const dynamic = (letters: string) =>
+    `<Dynamic><subtype>${letters}</subtype></Dynamic>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.70"><Score>
+        <Part><Staff/><trackName>Recorder</trackName><Instrument/></Part>
+        <Staff id="1"><Measure><voice>
+          ${dynamic('ppp')}
+          ${small('acciaccatura')}${quarter()}
+          ${dynamic('fff')}
+          ${small('appoggiatura')}${quarter()}
+          ${dynamic('fp')}
+          ${quarter('<Ornament><subtype>ornamentShortTrill</subtype></Ornament>')}
+          ${dynamic('rfz')}
+          ${quarter('<TremoloSingleChord><subtype>r8</subtype></TremoloSingleChord>')}
+        </voice></Measure><Measure><voice>
+          ${quarter(
+            '',
+            `<Spanner type="Glissando"><Glissando><subtype>0</subtype></Glissando>
+              <next><location><fractions>1/4</fractions></location></next>
+            </Spanner>`,
+          )}
+          <StaffText><text>8va</text></StaffText>
+          ${quarter()}
+          <StaffText><text>loco</text></StaffText>
+          ${quarter()}
+          <StaffText><text>flutter</text></StaffText>
+          ${quarter()}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const staff = score.parts[0]?.staves[0]
+  const events = staff?.measures.map(({ voices }) =>
+    voices[0]?.events.map(({ duration: _, notes, ...marks }) => ({
+      octave: notes[0]?.octave,
+      ...marks,
+    })),
+  )
+  const c5: Pitch = { step: 'C', alter: 0, octave: 5 }
+  assert.deepEqual(events, [
+    [
+      { octave: 5, dynamic: 'ppp', grace: { pitches: [c5], slashed: true } },
+      { octave: 5, dynamic: 'fff', grace: { pitches: [c5] } },
+      { octave: 5, dynamic: 'fp', ornament: { kind: 'invertedMordent' } },
+      { octave: 5, dynamic: 'rfz', tremolo: 1 },
+    ],
+    [
+      { octave: 5, glissando: 'straight' },
+      { octave: 6 },
+      { octave: 5 },
+      { octave: 5, words: 'flutter' },
+    ],
+  ])
+  assert.equal(staff?.octaveLines?.[0]?.kind, '8va')
+  assert.deepEqual(lines(report), [])
+  assert.deepEqual(scoreFromFile(scoreToFile(score), 'test'), score)
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.score, score)
+  assert.deepEqual(lines(again.report), [])
+  for (const { length } of performScore(score).notes) assert.ok(length > 0)
 })

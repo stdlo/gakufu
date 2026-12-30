@@ -30,36 +30,73 @@ function isOfReader(address) {
   return address.startsWith(READER_ADDRESS)
 }
 
-// The other files fetched later that are in one folder go together, since
-// none is of use without the others: the transcriber's, and each sound's. A
-// file that is used by itself has a folder of its own.
+// The other files fetched later that are in one folder are used together:
+// the transcriber's, and each sound's. A file that is used by itself has a
+// folder of its own.
 function folderOf(address) {
   return address.slice(0, address.lastIndexOf('/') + 1)
 }
 
-function laterIn(folder) {
-  return LATER.filter((file) => folderOf(addressOf(file)) === folder)
+// How long, in milliseconds, the files fetched later may stand still, with
+// no piece of any of them coming, before they are left off, and how often
+// that is looked at.
+const LONGEST_STILL = 40_000
+const STILL_LOOKED_FOR_EVERY = 500
+
+// When a piece of any of them last came. A slow network may bring one file
+// after another, so one that waits its turn has not stalled.
+let lastCame = 0
+
+// Fetches a file that is to be kept, however slowly it comes, and leaves
+// off once it stands still, or whoever asked would wait for good.
+async function fetchUnlessStill(request) {
+  const fetching = new AbortController()
+  const asked = performance.now()
+  const looking = setInterval(() => {
+    const stillFor = performance.now() - Math.max(asked, lastCame)
+    if (stillFor >= LONGEST_STILL) fetching.abort()
+  }, STILL_LOOKED_FOR_EVERY)
+  const stopLooking = () => clearInterval(looking)
+  let response
+  try {
+    response = await fetch(request, { signal: fetching.signal })
+  } catch (error) {
+    stopLooking()
+    throw error
+  }
+  if (!response.ok || !response.body) {
+    stopLooking()
+    return response
+  }
+  const { readable, writable } = new TransformStream({
+    transform(piece, whole) {
+      lastCame = performance.now()
+      whole.enqueue(piece)
+    },
+  })
+  response.body.pipeTo(writable).then(stopLooking, stopLooking)
+  return new Response(readable, response)
 }
 
 // Brings what is kept up to this version, in a browser that has used the
 // transcriber, a sampled sound, a soundfont, a look's font, or the list of
 // what changed: once fetched, it goes on working with no network. What has
 // never been used is still not fetched. Nor are the reader's files, which are
-// many times the size: a new one is fetched when a page is next read.
+// many times the size: a new one is fetched when a page is next read. Of a
+// folder that came only in part, the rest is fetched too. Each file is kept as
+// it comes, so that one install that is cut off leaves less for the next.
 async function renewKept() {
   const kept = await caches.open(KEPT)
   const have = new Set((await kept.keys()).map((request) => request.url))
   const used = new Set([...have].map(folderOf))
-  await kept.addAll(
-    LATER.filter((file) => {
-      const address = addressOf(file)
-      return (
-        !isOfReader(address) &&
-        used.has(folderOf(address)) &&
-        !have.has(address)
-      )
-    }),
+  const missing = LATER.map(addressOf).filter(
+    (address) =>
+      !isOfReader(address) && used.has(folderOf(address)) && !have.has(address),
   )
+  for (const address of missing) {
+    const response = await fetchUnlessStill(address)
+    if (response.ok) await kept.put(address, response)
+  }
 }
 
 self.addEventListener('install', (event) => {
@@ -122,26 +159,17 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(dropUnused().then(() => self.clients.claim()))
 })
 
-// The fetch of each folder of later files that is under way.
-const fetchingLater = new Map()
-
-// Fetches and keeps all of a folder, once however many of its files are
-// asked for meanwhile, then answers with the one asked for. In a browser
-// that won't keep them, as when its storage is full, each is fetched when
-// it is asked for.
-async function withItsFolder(request, kept) {
-  const folder = folderOf(request.url)
-  if (!fetchingLater.has(folder)) {
-    fetchingLater.set(
-      folder,
-      kept
-        .addAll(laterIn(folder))
-        .catch(() => undefined)
-        .finally(() => fetchingLater.delete(folder)),
-    )
-  }
-  await fetchingLater.get(folder)
-  return (await kept.match(request)) ?? fetch(request)
+// Fetches one file and answers with it as it arrives, so that whoever asked
+// sees it coming. It is kept once it is whole, whether or not they still
+// want it by then, for the next time it is asked for. In a browser that won't
+// keep it, as when its storage is full, it is fetched each time.
+async function keptOnceWhole(event, kept) {
+  const response = await fetchUnlessStill(event.request)
+  if (!response.ok) return response
+  event.waitUntil(
+    kept.put(event.request, response.clone()).catch(() => undefined),
+  )
+  return response
 }
 
 // How often, in milliseconds, a file that is arriving looks whether whoever
@@ -194,7 +222,7 @@ async function later(event) {
   if (cached) return cached
   return isOfReader(request.url)
     ? onItsOwn(event, kept)
-    : withItsFolder(request, kept)
+    : keptOnceWhole(event, kept)
 }
 
 // One of the app's files that is not fetched later: from this version, or

@@ -1270,6 +1270,8 @@ test('the menu of an open score offers what its menu in the library does, but De
   assert.deepEqual(inLibrary, [
     'Change to recorder',
     'Change to guitar',
+    'Part as a new score',
+    'Duplicate',
     'Share a link',
     'Save a copy',
     'Export MusicXML',
@@ -1288,8 +1290,10 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Export MusicXML',
     'Export MIDI',
     'Export PDF',
+    'Duplicate',
     'Change to recorder',
     'Change to guitar',
+    'Part as a new score',
   ])
   await menu
     .getByText('Ode to Joy · Ludwig van Beethoven · 16 measures')
@@ -1307,7 +1311,9 @@ test('the menu of an open score offers what its menu in the library does, but De
   await page.keyboard.press('e')
   await openFrom(page, 'This score')
   await menu.getByRole('button', { name: 'Change to recorder' }).click()
-  await menu.getByText(/The lower staff is in use/).waitFor()
+  // A part that can't be changed whole is asked what to take of it instead.
+  const part = page.getByRole('dialog', { name: 'Part as a new score' })
+  assert.equal(await part.getByLabel('Instrument').inputValue(), 'recorder')
   // The app's own options open from the bar, where it has room for their
   // button, and have nothing of the score in them.
   assert.equal(await menu.getByRole('button', { name: 'Options' }).count(), 0)

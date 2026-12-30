@@ -6,32 +6,13 @@
 // each differ in the next.
 export const PROTOCOL = 1
 
-// What a place holds for one key, at most.
-export type Limits = {
-  // Scores that are not deleted.
-  scores: number
-  // The bytes of one sealed score.
-  scoreBytes: number
-  // The bytes of everything of the key's: its scores, and what each held
-  // before its last writes.
-  bytes: number
-}
-
 // `GET /v1/place`: what the app shows before a person takes a place as theirs.
 export type Description = {
   protocol: number
   // The address the place takes itself to be at. Every signed request is
   // signed for it, so the app uses a place only at the address it states.
   address: string
-  // The id its store made for itself when it was made, as `Changes` gives
-  // it.
-  store: string
   name: string
-  // Whether it takes published scores. No place does yet.
-  publishing: 'open' | 'invited' | 'off'
-  limits: Limits
-  // How to reach whoever runs it, when they have said.
-  contact: string
 }
 
 // One line of `GET /v1/library?since=<n>`: a score that was written or

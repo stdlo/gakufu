@@ -14,12 +14,12 @@ import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
-import { Lists } from './Lists.tsx'
+import { Lists, NewList, NewListOpener } from './Lists.tsx'
 import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { useAtPlace } from './Place.tsx'
-import { onSynced, standingWords, usePlace } from './place.ts'
+import { onSynced, usePlace } from './place.ts'
 import { Options } from './Options.tsx'
 import {
   PasteTab,
@@ -30,9 +30,10 @@ import {
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
-import { listingOf } from './stored.ts'
+import { listingOf, markOf } from './stored.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 function open(id: string): void {
@@ -65,10 +66,11 @@ export function Library(props: {
   // What Help holds, once it is fetched.
   const [HelpEntries, setHelpEntries] =
     useState<ComponentType<HelpEntriesProps>>()
+  const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   const place = usePlace()
-  const standing = place.address !== undefined && standingWords(place)
+  const standing = place.address !== undefined && place.says
   // Until a place has kept a score, the library is this browser's alone.
   const atPlace = useAtPlace()
   // What syncing with a place brought is listed as it comes.
@@ -301,10 +303,12 @@ export function Library(props: {
             Open a file
           </button>
           <HelpAt topic="files" />
+          {/* No `accept`: Safari on a phone lets only the endings it knows be
+              chosen, and .gakufu is not one. What a file is, is read from
+              what is in it. */}
           <input
             ref={filePicker}
             type="file"
-            accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
             multiple
             hidden
             onChange={(event) => {
@@ -321,6 +325,9 @@ export function Library(props: {
       <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
+      </Popover>
+      <Popover id="new-list" title="New list" {...refusing('new-list')}>
+        <NewList onRefused={refuse} />
       </Popover>
       <Popover
         id="import-pdf"
@@ -343,6 +350,7 @@ export function Library(props: {
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
+      <PartAsScore asked={partAsScore.asked} onMade={open} />
       <Options {...refusing('options')} />
       <Help
         Entries={HelpEntries}
@@ -369,9 +377,16 @@ export function Library(props: {
             <ScoreRow
               key={listed.id}
               listed={listed}
-              isKept={atPlace.kept.has(listed.id)}
+              isKept={atPlace.kept.get(listed.id) === markOf(listed)}
               onChanged={() => listScores().then(setScores)}
               onRead={(stored) => listAgain(listed.id, stored)}
+              onTakePart={(score, instrument) =>
+                partAsScore.ask({
+                  score,
+                  part: 0,
+                  ...(instrument && { instrument }),
+                })
+              }
               onDeleted={async () => {
                 forgetProblem()
                 setJustDeleted((all) => [...all, listed.id])
@@ -395,16 +410,17 @@ export function Library(props: {
           </ul>
         </section>
       )}
-      {isAtRisk && !atPlace.isUsed && (
-        <p className="at-risk">
-          Only in this browser. Save a copy. <HelpAt topic="keeping" />
-        </p>
-      )}
-      {standing && (
-        <p className="at-risk" role="status">
-          {standing} <HelpAt topic="place" />
-        </p>
-      )}
+      <footer>
+        {isAtRisk && !atPlace.isUsed && (
+          <p className="at-risk">Only in this browser. Save a copy.</p>
+        )}
+        {standing && (
+          <p className="at-risk" role="status">
+            {standing}
+          </p>
+        )}
+        {lists.length === 0 && shown.length > 0 && <NewListOpener />}
+      </footer>
     </main>
   )
 }

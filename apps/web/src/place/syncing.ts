@@ -1,7 +1,8 @@
-// Keeps the library and the place in step, by itself: when the app opens,
-// a few seconds after a change, when the network is back, and when a score
-// is closed. Editing never waits for it, and a place that is down or
-// refuses changes nothing in the library.
+// Keeps the library and the place in step, by itself: when the app or a
+// score opens, a few seconds after a change, when the network is back, when
+// a score is closed, when the window gets the focus, and now and then while
+// the page is in view. Editing never waits for it, and a place that is down
+// or refuses changes nothing in the library.
 //
 // Every tab of a browser shares one library, so they agree through the
 // browser: one tab at a time syncs or joins, each in its turn; what is
@@ -35,6 +36,7 @@ import {
 } from '../db.ts'
 import {
   choosePlace,
+  hasPlace,
   openLock,
   REPLACING_LASTS,
   setStanding,
@@ -42,6 +44,7 @@ import {
   tellSynced,
   type Standing,
 } from '../place.ts'
+import { askAside } from '../stepAside.ts'
 import {
   changeKept,
   clearKept,
@@ -49,6 +52,7 @@ import {
   saveKept,
   type Kept,
 } from './identity.ts'
+import { wordsOf, wrongFor } from './standingWords.ts'
 import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
 import {
   added,
@@ -59,6 +63,7 @@ import {
   sendingNoted,
   stoodOn,
   taken,
+  waitingNoted,
 } from './records.ts'
 
 // A place is written to a few seconds after the last change, not at every
@@ -66,10 +71,23 @@ import {
 const AFTER_A_CHANGE = 3000
 // How long until a place that was not reached, or is down, is tried again.
 const TRY_AGAIN = 30_000
+// How often a page in view asks the place what another device changed. With
+// nothing changed that is one request, of the 100,000 a day that a free
+// place answers.
+const ASK_EVERY = 60_000
+// How long after the last sync began a window that gets the focus asks
+// again, for one that gets it again and again.
+const ASK_ON_FOCUS_AFTER = 10_000
+// How long the editors that have a score open have to let go of it.
+const ASIDE_WITHIN = 1000
 
 // What the tabs of this browser tell each other: to stop syncing, since
-// the place is being left, or where one's syncing came to.
-type Told = { stop: true } | { standing: Standing; wrongFor?: string }
+// the place is being left, to let go of a score that is open, for another
+// device's change to it, or where one's syncing came to.
+type Told =
+  | { stop: true }
+  | { aside: string }
+  | { standing: Standing; says: string }
 const tabs = new BroadcastChannel('gakufu-place')
 
 let isStarted = false
@@ -78,33 +96,66 @@ let isAskedAgain = false
 let timer: number | undefined
 // Ends the sync this tab has under way.
 let stopping = new AbortController()
-// What the sync whose turn ended here had found, and as whose, for the one
-// that goes on with it.
-let unfinished: { kept: Kept; found: Found } | undefined
+// What the last sync here had found, and as whose: for the one that goes on
+// with it, where its turn ended first, and for one that only asks.
+let last: { kept: Kept; found: Found; isCutShort: boolean } | undefined
+// When the last sync here began.
+let lastBegan = 0
 
 // Does `then`, told whether a score is open in no tab's editor. That is
-// asked by taking the lock an editor holds, and where it is taken it is
-// kept until `then` is done, so that no editor opens the score meanwhile.
+// asked by taking the lock an editor holds, as `options` ask for it, and
+// where it is taken it is kept until `then` is done, so that no editor
+// opens the score meanwhile.
 // An editor that has waited too long takes the lock from a tab the browser
 // has suspended. That tab hears of it when it wakes: where `then` has
 // begun, its result is given all the same, and where it has not, the
 // score is open.
-function withClosed<T>(id: string, then: (isClosed: boolean) => Promise<T>) {
+function withClosed<T>(
+  id: string,
+  then: (isClosed: boolean) => Promise<T>,
+  options: LockOptions = { ifAvailable: true },
+): Promise<T> {
   let done: Promise<T> | undefined
   const begin = (lock: Lock | null) => {
     done ??= then(lock !== null)
     return done
   }
   return navigator.locks
-    .request(openLock(id), { ifAvailable: true }, begin)
+    .request(openLock(id), options, begin)
     .catch((error: unknown) => {
       const isTaken =
         error instanceof DOMException && error.name === 'AbortError'
-      if (!done && !isTaken) throw error
+      if (!done && !isTaken && !options.signal?.aborted) throw error
       done ??= then(false)
       return done
     })
 }
+
+// Does `then` as `withClosed` does, for a score that is open: once every
+// editor that has it has let go of it for that long, or, told that it is
+// still open, once one has not in time.
+async function withEditorsAside<T>(
+  id: string,
+  then: (isClosed: boolean) => Promise<T>,
+): Promise<T> {
+  const askEditors = async () => {
+    // It is answered once the browser has the request for the lock, so that
+    // an editor that asks for the lock again has it after that.
+    await navigator.locks.query()
+    askAside(id)
+    const told: Told = { aside: id }
+    tabs.postMessage(told)
+  }
+  const signal = AbortSignal.timeout(ASIDE_WITHIN)
+  const [done] = await Promise.all([
+    withClosed(id, then, { signal }),
+    askEditors(),
+  ])
+  return done
+}
+
+// Where syncing stands once a sync has got through with nothing left out.
+const GOT_THROUGH: Standing[] = ['kept', 'behind', 'asking']
 
 // Whether two are the same person at the same place.
 function isSame(one: Kept | undefined, other: Kept | undefined): boolean {
@@ -131,7 +182,7 @@ function goingOn(
       // There is more to do than one turn holds. Until it is done, nothing
       // says that all is kept.
       say('asking')
-      unfinished = { kept, found }
+      last = { kept, found, isCutShort: true }
       void syncNow()
     }
     stop.signal.throwIfAborted()
@@ -172,30 +223,35 @@ function libraryWhile(
   return {
     list: listLocals,
     read: async (seen) => readAsSeen(await loadScore(seen.id), seen),
-    isOpen: (id) => withClosed(id, async (isClosed) => !isClosed),
     async take(id, kept, rev, seen) {
       // Asked before the score is closed to editors, so that it is closed
       // for one write and no longer.
       await goOn()
       const began = Date.now()
-      return withClosed(
-        id,
-        async (isClosed) =>
-          isClosed &&
-          writeEntry(id, (entry) => {
-            stopped.throwIfAborted()
-            // By the clock, as a turn is: a tab the browser suspended just
-            // here wakes after an editor has taken the score, and writes
-            // nothing over what that editor read.
-            if (Date.now() - began > REPLACING_LASTS) return undefined
-            return taken(entry, id, kept, rev, seen)
-          }),
+      const put = () =>
+        writeEntry(id, (entry) => {
+          stopped.throwIfAborted()
+          // By the clock, as a turn is: a tab the browser suspended just
+          // here wakes after an editor has taken the score, and writes
+          // nothing over what that editor read.
+          if (Date.now() - began > REPLACING_LASTS) return undefined
+          return taken(entry, id, kept, rev, seen)
+        })
+      const isPut = await withClosed(id, async (isClosed) =>
+        isClosed ? put() : undefined,
       )
+      if (isPut !== undefined) return isPut
+      // It is open. A score that was deleted stays there until it is closed.
+      if (!kept) return false
+      return withEditorsAside(id, async (isClosed) => isClosed && put())
     },
     standOn: (seen, rev, isSent) =>
       write(seen.id, (entry) => stoodOn(entry, seen, rev, isSent)),
     noteSending: (seen, sending) =>
       write(seen.id, (entry) => sendingNoted(entry, seen, sending)),
+    async noteWaiting(id, rev) {
+      await write(id, (entry) => waitingNoted(entry, rev))
+    },
     async add(id, kept) {
       await write(id, (entry) => added(entry, id, kept))
     },
@@ -226,7 +282,12 @@ function placeWhile(place: Place, goOn: () => Promise<void>): Place {
 function standingOf(error: unknown): Standing {
   if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
   if (error instanceof PlaceLies) return 'wrong'
-  if (!(error instanceof PlaceError)) throw error
+  if (!(error instanceof PlaceError)) {
+    // Not the place's doing: the browser refused to store something, or the
+    // fault is ours.
+    console.error(error)
+    return 'failed'
+  }
   if (error.status === undefined) return 'waiting'
   // A fault of the place's own is not its refusal.
   if (error.status >= 500) return 'down'
@@ -234,35 +295,42 @@ function standingOf(error: unknown): Standing {
 }
 
 // Says where syncing stands, in this tab and in the others.
-function say(standing: Standing, wrongFor?: string): void {
-  setStanding(standing, wrongFor)
-  const told: Told = { standing, ...(wrongFor !== undefined && { wrongFor }) }
+function say(standing: Standing, says = wordsOf(standing)): void {
+  setStanding(standing, says)
+  const told: Told = { standing, says }
   tabs.postMessage(told)
 }
 
 async function sayHow(synced: Synced): Promise<void> {
   const [wrongId] = synced.wrong
+  if (synced.copies > 0) say('copied')
   if (synced.refused) say(synced.refused)
   else if (wrongId !== undefined) {
     const scores = await listScores()
-    say('wrong', scores.find(({ id }) => id === wrongId)?.title)
+    say('wrong', wrongFor(scores.find(({ id }) => id === wrongId)?.title))
   } else if (synced.newer.length > 0) say('newer')
-  else if (synced.unsent > 0) say('asking')
-  else say(synced.copies > 0 ? 'copied' : 'kept')
+  else if (synced.waiting > 0) say('behind')
+  else say(synced.unsent > 0 ? 'asking' : 'kept')
 }
 
-// Syncs once with the place this browser has, as storage has it now.
-async function syncOnce(stop: AbortController): Promise<void> {
+// Syncs once with the place this browser has, as storage has it now. With
+// `isAsking` it sends nothing, and tries nothing again that the last sync
+// found the place to refuse, or that can't be opened here.
+async function syncOnce(
+  stop: AbortController,
+  isAsking: boolean,
+): Promise<void> {
   const stopped = stop.signal
-  const kept = await loadKept()
-  if (!kept || stopped.aborted) return
-  if (standingNow() === undefined) setStanding('asking')
-  const found =
-    unfinished && isSame(unfinished.kept, kept)
-      ? unfinished.found
-      : nothingFound()
-  unfinished = undefined
   try {
+    const kept = await loadKept()
+    if (!kept || stopped.aborted) return
+    if (standingNow() === undefined) setStanding('asking', wordsOf('asking'))
+    const goesOn =
+      last !== undefined &&
+      isSame(last.kept, kept) &&
+      (last.isCutShort || isAsking)
+    const found = goesOn && last ? last.found : nothingFound()
+    last = undefined
     const goOn = goingOn(kept, found, stop)
     const place = placeWhile(placeOf(kept.address, kept, stopped), goOn)
     const library = libraryWhile(goOn, stopped)
@@ -271,7 +339,16 @@ async function syncOnce(stop: AbortController): Promise<void> {
       await goOn()
       await changeKept(address, reached)
     }
-    const synced = await sync(place, library, sealing, kept, note, found)
+    const synced = await sync(
+      place,
+      library,
+      sealing,
+      kept,
+      note,
+      found,
+      isAsking,
+    )
+    last = { kept, found: { ...found, copies: 0 }, isCutShort: false }
     await sayHow(synced)
     // A change made here meanwhile has a sync due already, and one made
     // elsewhere has none.
@@ -288,20 +365,14 @@ async function syncOnce(stop: AbortController): Promise<void> {
   }
 }
 
-// Syncs now, or once more after the sync that is under way.
-export function syncNow(): Promise<void> {
-  window.clearTimeout(timer)
-  timer = undefined
-  if (running) {
-    isAskedAgain = true
-    return running
-  }
+function start(isAsking: boolean): Promise<void> {
   const stop = new AbortController()
   stopping = stop
+  lastBegan = Date.now()
   running = inTurn((taken) => {
     // Another tab took this one for gone: it syncs in this one's place.
     taken.addEventListener('abort', () => stop.abort())
-    return syncOnce(stop)
+    return syncOnce(stop, isAsking)
   }).finally(() => {
     running = undefined
     if (isAskedAgain) {
@@ -310,6 +381,24 @@ export function syncNow(): Promise<void> {
     }
   })
   return running
+}
+
+// Syncs now, or once more after the sync that is under way.
+export function syncNow(): Promise<void> {
+  window.clearTimeout(timer)
+  timer = undefined
+  if (running) {
+    isAskedAgain = true
+    return running
+  }
+  return start(false)
+}
+
+// Asks the place what another device changed, for no more requests than
+// that takes: a sync that is under way will do, and what is unsent is sent
+// when it is due.
+export function askPlace(): Promise<void> {
+  return running ?? start(true)
 }
 
 export function syncSoon(after = AFTER_A_CHANGE): void {
@@ -326,14 +415,27 @@ export async function startSyncing(): Promise<void> {
   }
   if (!isStarted) {
     isStarted = true
-    onLibraryChange(() => syncSoon())
+    const isInView = () => document.visibilityState === 'visible'
+    // A page that is put away may never run again, so what is unsent then is
+    // not left for later, nor is what its last save stores.
+    onLibraryChange(() => (isInView() ? syncSoon() : void syncNow()))
     window.addEventListener('online', () => void syncNow())
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void syncNow()
+      if (isInView() || timer !== undefined) void syncNow()
     })
+    window.addEventListener('focus', () => {
+      if (Date.now() - lastBegan > ASK_ON_FOCUS_AFTER) void askPlace()
+    })
+    window.setInterval(() => {
+      if (hasPlace() && isInView()) void askPlace()
+    }, ASK_EVERY)
     tabs.addEventListener('message', ({ data }: MessageEvent<Told>) => {
       if ('stop' in data) return stopping.abort()
-      setStanding(data.standing, data.wrongFor)
+      if ('aside' in data) return askAside(data.aside)
+      // What was refused here is then no longer so.
+      const isOver = GOT_THROUGH.includes(data.standing)
+      if (isOver && !last?.isCutShort) last = undefined
+      setStanding(data.standing, data.says)
       tellSynced()
     })
   }

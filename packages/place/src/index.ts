@@ -1,8 +1,6 @@
-export { fromBase64Url, sha256, toBase64Url } from './bytes.ts'
 export {
   AddressError,
   describePlace,
-  MovedOn,
   OtherProtocol,
   placeAddress,
   PlaceError,
@@ -14,8 +12,6 @@ export {
 } from './client.ts'
 export { identityOf, newSecret, type Identity } from './identity.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
-export { seal, SealError, unseal, type Bound } from './sealing.ts'
-export * from './protocol.ts'
 export {
   nothingFound,
   sync,

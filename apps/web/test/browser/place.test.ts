@@ -6,20 +6,26 @@ import { stat } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { odeToJoy, type Score } from '@gakufu/core'
-import { identityOf, placeOf, seal, secretOf } from '@gakufu/place'
+import { identityOf, placeOf, secretOf } from '@gakufu/place'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContext, Page } from 'playwright'
+import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
   startOnNode,
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
+import { stopClockIn } from './editorPage.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
 
 before(async () => {
-  place = await startOnNode({ PLACE_NAME: 'The test’s place' })
+  place = await startOnNode({
+    PLACE_NAME: 'The test’s place',
+    // Each test is a person of its own.
+    PLACE_MOST_KEYS: '100',
+  })
 })
 
 after(() => place?.stop())
@@ -103,9 +109,11 @@ async function kept(page: Page, title: string): Promise<void> {
     .waitFor()
 }
 
-function firstNoteOf(score: Score): string {
-  const [note] =
-    score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.notes ?? []
+// The first note of an event of the first measure, the first unless another
+// is asked for.
+function firstNoteOf(score: Score, event = 0): string {
+  const [voice] = score.parts[0]?.staves[0]?.measures[0]?.voices ?? []
+  const [note] = voice?.events[event]?.notes ?? []
   return `${note?.step}${note?.octave}`
 }
 
@@ -159,11 +167,12 @@ async function holdSends(context: BrowserContext) {
 }
 
 // What the library has stored for a score, besides the score: when it was
-// last changed, and the place's revision that syncing has noted for it.
+// last changed, the place's revision that syncing has noted for it, and the
+// newer one that waits for it, if one does.
 function stored(
   page: Page,
   title: string,
-): Promise<{ updated: number; rev?: number }> {
+): Promise<{ updated: number; rev?: number; waiting?: number }> {
   return page.evaluate(
     (wanted) =>
       new Promise((resolve, reject) => {
@@ -176,7 +185,8 @@ function stored(
             const found = scores.result.find(({ title }) => title === wanted)
             if (!found) return reject(new Error(`No score ${wanted}`))
             const noted = notes.result.find(({ id }) => id === found.id)
-            resolve({ updated: found.updated, rev: noted?.rev })
+            const { rev, waiting } = noted ?? {}
+            resolve({ updated: found.updated, rev, waiting })
           }
         }
       }),
@@ -603,6 +613,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await kept(phone, 'Aria')
   await kept(phone, 'Bourrée')
 
+  await desk.getByRole('button', { name: 'New list' }).click()
   await desk.getByLabel('Name of a new list').fill('Evening')
   await desk.getByRole('button', { name: 'Make', exact: true }).click()
   for (const title of ['Aria', 'Bourrée']) {
@@ -641,7 +652,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await deleteAria()
   const second = await desk.context().newPage()
   await second.goto(address)
-  await second.getByText('Kept at the place.').waitFor()
+  await second.getByText('A change waits for the open score.').waitFor()
   await second.getByRole('link', { name: /^Aria/ }).waitFor()
   await second.close()
 
@@ -655,6 +666,227 @@ test('a list keeps its scores when another device deletes one: it is out of the 
     .getByText('1 score')
     .waitFor()
   await assertListed(desk)
+})
+
+test('a deleted score that is put back is not marked as kept before the place has it again', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await desk.clock.install()
+  await desk.reload()
+  await kept(desk, 'Aria')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  await deleteScore(desk, 'Aria')
+  await syncDue(desk)
+  await until(async () => (await stored(desk, 'Aria')).rev === rev + 1)
+
+  await turnsOver(desk)
+
+  // What the place has is read late from here on, as on a busy machine,
+  // until the page is told to go on.
+  const sends = await holdSends(desk.context())
+  await desk.evaluate(() => {
+    const goneOn = new Promise((resolve) =>
+      window.addEventListener('go on', resolve, { once: true }),
+    )
+    const begin = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (stores, mode) {
+      const transaction = begin.call(this, stores, mode)
+      if (mode === 'readonly' && [...stores].includes('noted')) {
+        Object.defineProperty(transaction, 'oncomplete', {
+          set(read: () => void) {
+            this.addEventListener('complete', () => goneOn.then(read))
+          },
+        })
+      }
+      return transaction
+    }
+  })
+  await desk.getByRole('button', { name: 'Undo' }).click()
+  await row(desk, 'Aria').waitFor()
+  const mark = row(desk, 'Aria').getByRole('img', { name: 'Kept at the place' })
+  assert.equal(await mark.count(), 0)
+  await desk.evaluate(() => window.dispatchEvent(new Event('go on')))
+  await syncDue(desk)
+  await sends.held
+  assert.equal(await mark.count(), 0)
+  sends.release()
+  await kept(desk, 'Aria')
+  assert.equal((await stored(desk, 'Aria')).rev, rev + 2)
+})
+
+// Has a device's library say that a score was deleted three days ago, which
+// is longer than one is kept.
+function deletedLongAgo(page: Page, title: string): Promise<void> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const write = request.result.transaction(
+            ['scores', 'listed'],
+            'readwrite',
+          )
+          for (const name of ['scores', 'listed']) {
+            const store = write.objectStore(name)
+            const all = store.getAll()
+            all.onsuccess = () => {
+              const found = all.result.find(({ title }) => title === wanted)
+              const deleted = Date.now() - 3 * 24 * 60 * 60 * 1000
+              store.put({ ...found, deleted })
+            }
+          }
+          write.oncomplete = () => {
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    title,
+  )
+}
+
+test('a new score whose first write reached the place with its answer lost, and that was then deleted, does not come back after the days it is kept', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await turnsOver(desk)
+  // The place takes the score, and from then on no answer of its comes.
+  let isLosing = false
+  const isOfPlace = ({ origin }: URL) => origin === place.address
+  await desk.context().route(isOfPlace, async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fetch()
+      isLosing = true
+    }
+    await (isLosing ? route.abort() : route.continue())
+  })
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Waiting for the network.').waitFor()
+  for (const title of ['Aria', 'Jingle Bells']) {
+    await deleteScore(desk, title)
+    await deletedLongAgo(desk, title)
+  }
+
+  // The next start clears what was deleted too long ago: the sample, which
+  // no place was sent.
+  await desk.reload()
+  await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await until(() =>
+    stored(desk, 'Jingle Bells').then(
+      () => false,
+      () => true,
+    ),
+  )
+  await desk.context().unroute(isOfPlace)
+  await askNow(desk)
+  await desk.getByText('Kept at the place.').waitFor()
+  assert.equal((await stored(desk, 'Aria')).rev, 2)
+  assert.equal(await row(desk, 'Aria').count(), 0)
+  const phone = await device()
+  await getBack(phone, words)
+  assert.equal(await row(phone, 'Aria').count(), 0)
+})
+
+// Leaves a copy of a score, renamed, as a page does that is gone before the
+// score is stored.
+function leaveCopy(page: Page, title: string, renamed: string): Promise<void> {
+  return page.evaluate(
+    ([wanted, renamed]) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () => {
+            const found = all.result.find(({ title }) => title === wanted)
+            const copy = {
+              ...found,
+              title: renamed,
+              score: { ...found.score, title: renamed },
+              updated: Date.now(),
+              written: 'a mark of its own',
+            }
+            localStorage.setItem(
+              `gakufu.leaving.${found.id}`,
+              JSON.stringify(copy),
+            )
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    [title, renamed] as const,
+  )
+}
+
+test('a copy a page left that the browser has no room for is not tried again and again, and is stored once there is room', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await turnsOver(desk)
+  await leaveCopy(desk, 'Aria', 'Aria in G')
+  // A full browser gives a write up, and says why to its transaction alone.
+  await desk.addInitScript(() => {
+    const state = { isFull: true, refused: 0 }
+    Object.assign(window, { state })
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = put.call(this, value, key)
+      if (state.isFull && this.name === 'scores') {
+        state.refused += 1
+        this.transaction.abort()
+      }
+      return request
+    }
+  })
+  await desk.reload()
+  await row(desk, 'Aria').waitFor()
+  await turnsOver(desk)
+  const refused = () =>
+    desk.evaluate(
+      () => (window as unknown as { state: { refused: number } }).state.refused,
+    )
+  const before = await refused()
+  assert.ok(before > 0)
+  await desk.waitForTimeout(1000)
+  assert.equal(await refused(), before)
+
+  await desk.evaluate(() => {
+    const { state } = window as unknown as { state: { isFull: boolean } }
+    state.isFull = false
+  })
+  await askNow(desk)
+  await kept(desk, 'Aria in G')
+  assert.deepEqual(
+    await desk.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.includes('leaving')),
+    ),
+    [],
+  )
+})
+
+test('a copy a page left that is damaged, or is not a score, holds up neither the library nor another copy', async () => {
+  const desk = await device()
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await row(desk, 'Aria').waitFor()
+  await desk.evaluate(() => {
+    localStorage.setItem('gakufu.leaving.a', '{"id":"a","title":')
+    localStorage.setItem('gakufu.leaving.b', 'null')
+    localStorage.setItem('gakufu.leaving.c', '{"id":"c","title":"C"}')
+  })
+  await leaveCopy(desk, 'Aria', 'Aria in G')
+  await desk.reload()
+  await row(desk, 'Aria in G').waitFor()
+  await assertListed(desk)
+  await openScore(desk, 'Aria in G')
 })
 
 test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
@@ -725,43 +957,344 @@ test('a score a newer Gakufu sealed is said to need one: an edit made here stays
   assert.deepEqual((await there.read(id))?.body, body)
 })
 
-test('a sync in another tab leaves a score that is open as it is, and its next edit and another device’s become two scores', async () => {
+// The scores of a device's library that a title names, second copies of it
+// included.
+function copiesOf(page: Page, title: string): Promise<string[]> {
+  return page
+    .getByRole('listitem')
+    .getByRole('link', { name: new RegExp(`^${title}`) })
+    .locator('.title')
+    .allTextContents()
+}
+
+// Two devices of one person, each with the score at its library, which is
+// at the place.
+async function twoWith(title: string): Promise<{ desk: Page; phone: Page }> {
   const desk = await device()
   const words = await startKeeping(desk)
-  await makeScore(desk, 'Aria')
+  await makeScore(desk, title)
   await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
-  await kept(desk, 'Aria')
+  await kept(desk, title)
   const phone = await device()
   await getBack(phone, words)
-  await kept(phone, 'Aria')
+  await kept(phone, title)
+  return { desk, phone }
+}
 
-  // The desk has the score open in one tab, and the phone changes it.
+// Writes over a score's first note on a device at its library, and waits
+// until the place has it.
+async function changeFirstNote(
+  page: Page,
+  title: string,
+  letter: string,
+): Promise<void> {
+  await openScore(page, title)
+  await writeFirstNote(page, letter)
+  await kept(page, title)
+}
+
+const askNow = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('online')))
+
+// Waits until the first note a device has stored for a score is `note`.
+function untilFirstNote(
+  page: Page,
+  title: string,
+  note: string,
+): Promise<void> {
+  return until(async () => firstNoteOf(await storedScore(page, title)) === note)
+}
+
+test('a score that is open and was not edited there takes another device’s change, whichever tab syncs, and shows it with the same note selected: the next edit is made on it, and there is one score', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  // The desk has the score open in one tab, with an edit of its own that the
+  // place has.
   await openScore(desk, 'Aria')
-  await openScore(phone, 'Aria')
-  await writeFirstNote(phone, 'g')
-  await kept(phone, 'Aria')
+  for (const key of ['e', 'n', 'ArrowRight', 'd'])
+    await desk.keyboard.press(key)
+  await desk.keyboard.press('Escape')
+  await until(async () => (await stored(desk, 'Aria')).rev === 2)
+  await askNow(phone)
+  await until(async () => (await stored(phone, 'Aria')).rev === 2)
+  await turnsOver(desk)
+  const drawn = () => desk.locator('.systems').innerHTML()
+  const before = await drawn()
+  await changeFirstNote(phone, 'Aria', 'g')
 
   // A second tab of the desk's browser opens, and syncs.
   const second = await desk.context().newPage()
   await second.goto(address)
   await second.getByText('Kept at the place.').waitFor()
-  assert.equal(await firstNote(second, 'Aria'), 'C6')
+  assert.equal(firstNoteOf(await storedScore(second, 'Aria')), 'G5')
+  await until(async () => (await drawn()) !== before)
 
+  // To undo the desk's own edit would take the phone's back with it.
+  await desk.keyboard.press('u')
+  await desk.getByText('Nothing to undo.').waitFor()
   await writeFirstNote(desk, 'a')
-  await desk.getByText('A second copy made.').waitFor({ timeout: 60_000 })
-  for (const page of [desk, second]) {
-    await kept(page, 'Aria')
-    await kept(page, 'Aria \\(from another device\\)')
+  await kept(desk, 'Aria')
+  await turnsOver(desk)
+  assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
+  const { rev } = await stored(desk, 'Aria')
+  assert.equal(rev, 4)
+  await askNow(phone)
+  await until(async () => (await stored(phone, 'Aria')).rev === rev)
+  assert.deepEqual(await copiesOf(phone, 'Aria'), ['Aria'])
+  for (const page of [desk, phone]) {
+    const score = await storedScore(page, 'Aria')
+    assert.deepEqual([firstNoteOf(score), firstNoteOf(score, 1)], ['G5', 'A5'])
   }
+})
+
+test('a score edited on two devices while each has it open and they are apart becomes two, and each editor keeps its own', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await openScore(desk, 'Aria')
+  await desk.context().setOffline(true)
+  await changeFirstNote(phone, 'Aria', 'g')
+  for (const key of ['e', 'n', 'a']) await desk.keyboard.press(key)
+  await untilFirstNote(desk, 'Aria', 'A5')
+  await desk.context().setOffline(false)
+  await until(async () => (await stored(desk, 'Aria')).rev === 3)
+  await toLibrary(desk)
+  await desk.getByText('A second copy made.').waitFor()
+  await kept(desk, 'Aria')
+  await kept(desk, 'Aria \\(from another device\\)')
   assert.equal(await firstNote(desk, 'Aria'), 'A5')
   assert.equal(await firstNote(desk, 'Aria (from another device)'), 'G5')
 
-  await phone.reload()
+  await askNow(phone)
   await kept(phone, 'Aria \\(from another device\\)')
   assert.equal(await firstNote(phone, 'Aria'), 'A5')
   assert.equal(await firstNote(phone, 'Aria (from another device)'), 'G5')
+})
+
+test('a score is opened as another device left it, and as it is here where the place does not answer', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await turnsOver(desk)
+  await changeFirstNote(phone, 'Aria', 'g')
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'C6')
+  await openScore(desk, 'Aria')
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
+
+  await toLibrary(desk)
+  await turnsOver(desk)
+  await changeFirstNote(phone, 'Aria', 'a')
+  const asking = await holdAsking(desk)
+  await openScore(desk, 'Aria')
+  await asking.held
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
+  // What the place answers after all is taken while the score is open.
+  asking.release()
+  await untilFirstNote(desk, 'Aria', 'A5')
+})
+
+test('a page in view asks the place once a minute, and when its window gets the focus, and takes what it finds', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  // Every timer of the page's goes by the test's clock.
+  await desk.clock.install()
+  await desk.reload()
+  await kept(desk, 'Aria')
+  await turnsOver(desk)
+  await changeFirstNote(phone, 'Aria', 'g')
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'C6')
+  await desk.clock.fastForward(60_000)
+  await untilFirstNote(desk, 'Aria', 'G5')
+
+  await changeFirstNote(phone, 'Aria', 'a')
+  await turnsOver(desk)
+  const focus = () =>
+    desk.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await desk.clock.fastForward(11_000)
+  await focus()
+  await untilFirstNote(desk, 'Aria', 'A5')
+
+  // With nothing changed a minute costs one request, and so does a window
+  // that gets the focus twice.
+  await turnsOver(desk)
+  const made = requestsOf(desk.context())
+  const toPlace = () =>
+    made.filter(({ origin }) => origin === place.address).length
+  const asked = () =>
+    desk.waitForResponse((answer) => answer.url().startsWith(place.address))
+  let answered = asked()
+  await desk.clock.fastForward(60_000)
+  await answered
+  await turnsOver(desk)
+  assert.equal(toPlace(), 1)
+  await desk.clock.fastForward(11_000)
+  answered = asked()
+  await focus()
+  await focus()
+  await answered
+  await turnsOver(desk)
+  assert.equal(toPlace(), 2)
+})
+
+test('another device’s change to an open score waits while something is typed or the score plays, nothing says that the score is kept meanwhile, and it is taken once that ends', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  const second = await desk.context().newPage()
+  await second.goto(address)
+  await kept(second, 'Aria')
+  await openScore(desk, 'Aria')
+  const waits = second.getByText('A change waits for the open score.')
+
+  const works: [begin: () => Promise<void>, end: () => Promise<void>][] = [
+    [
+      async () => {
+        await desk.keyboard.press('e')
+        await desk.keyboard.press(':')
+        await desk.locator('input:focus').waitFor()
+      },
+      () => desk.keyboard.press('Escape'),
+    ],
+    [
+      async () => {
+        await desk.keyboard.press('Space')
+        await desk.getByRole('button', { name: /^Pause/ }).waitFor()
+      },
+      async () => undefined,
+    ],
+  ]
+  let was = 'C6'
+  for (const [index, [begin, end]] of works.entries()) {
+    const [letter, note] = index === 0 ? ['g', 'G5'] : ['a', 'A5']
+    await changeFirstNote(phone, 'Aria', letter)
+    await begin()
+    await askNow(second)
+    await waits.waitFor()
+    assert.equal(await second.getByText('Kept at the place.').count(), 0)
+    assert.equal(
+      await row(second, 'Aria')
+        .getByRole('img', { name: 'Kept at the place' })
+        .count(),
+      0,
+    )
+    assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), was)
+    await end()
+    // The desk's own tab asks again, with nothing done to have it to.
+    await untilFirstNote(desk, 'Aria', note)
+    await kept(second, 'Aria')
+    await second.getByText('Kept at the place.').waitFor()
+    was = note
+  }
+})
+
+test('an open score that another device’s change waits for is duplicated as it is shown, and takes the change once it is left', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await desk.clock.install()
+  await desk.reload()
+  await openScore(desk, 'Aria')
+  // The person is at work while a press lasts, and for a while after it,
+  // which does not end while the page's clock stands still.
+  await stopClockIn(desk, 1000)
+  await desk.locator('.score-name h1').hover()
+  await desk.mouse.down()
+  await changeFirstNote(phone, 'Aria', 'g')
+  await askNow(desk)
+  await until(async () => {
+    await desk.clock.runFor(100)
+    return (await stored(desk, 'Aria')).waiting !== undefined
+  })
+  await desk.mouse.up()
+
+  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Duplicate' }).click()
+  await desk.locator('.score-name h1').getByText('Copy of Aria').waitFor()
+  await desk.clock.resume()
+  await toLibrary(desk)
+  await untilFirstNote(desk, 'Aria', 'G5')
+  await kept(desk, 'Copy of Aria')
+  assert.equal(await firstNote(desk, 'Copy of Aria'), 'C6')
+  assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
+  await askNow(phone)
+  await kept(phone, 'Copy of Aria')
+  assert.equal(await firstNote(phone, 'Copy of Aria'), 'C6')
+})
+
+test('a duplicate and a part made a new score are new at the place, and a duplicate undone is deleted there', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await changeFirstNote(desk, 'Aria', 'g')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  assert.ok(rev > 1)
+
+  await desk.getByRole('button', { name: 'More for Aria' }).click()
+  await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await kept(desk, 'Copy of Aria')
+  assert.equal((await stored(desk, 'Copy of Aria')).rev, 1)
+  assert.equal((await stored(desk, 'Aria')).rev, rev)
+  await assertListed(desk)
+  await askNow(phone)
+  await kept(phone, 'Copy of Aria')
+  assert.equal(await firstNote(phone, 'Copy of Aria'), 'G5')
+
+  await row(desk, 'Aria').getByRole('button', { name: 'Undo' }).click()
+  await until(async () => (await stored(desk, 'Copy of Aria')).rev === 2)
+  await askNow(phone)
+  await phone.getByText('Deleted “Copy of Aria”.').waitFor()
+
+  await desk.getByRole('button', { name: 'More for Aria' }).first().click()
+  await desk.getByRole('menuitem', { name: 'Part as a new score' }).click()
+  const form = desk.getByRole('dialog', { name: 'Part as a new score' })
+  await form.getByLabel('Instrument').selectOption('Piano')
+  await form.getByRole('button', { name: 'Make a score' }).click()
+  await desk.locator('.score-name h1').getByText('Aria (piano)').waitFor()
+  await until(async () => (await stored(desk, 'Aria (piano)')).rev === 1)
+  assert.equal((await stored(desk, 'Aria')).rev, rev)
+  await assertListed(desk)
+  await askNow(phone)
+  await phone.getByRole('link', { name: /^Aria \(piano\)/ }).waitFor()
+})
+
+test('another device’s change to an open score leaves the page where the reader has it', async () => {
+  const desk = await device()
+  await storeScores(desk, 1)
+  const words = await startKeeping(desk)
+  await notedCount(desk, 1, 1)
+  const phone = await device()
+  await getBack(phone, words)
+  await notedCount(phone, 1, 1)
+  await desk.setViewportSize({ width: 900, height: 400 })
+  await desk.reload()
+  await openScore(desk, 'Study 1')
+  const top = () =>
+    desk.locator('.sheet').evaluate((sheet) => Math.round(sheet.scrollTop))
+  await desk.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 400))
+  await until(async () => (await top()) === 400)
+  const drawn = () => desk.locator('.systems').innerHTML()
+  const before = await drawn()
+
+  await openScore(phone, 'Study 1')
+  await writeFirstNote(phone, 'c')
+  await notedCount(phone, 1, 2)
+  await askNow(desk)
+  await notedCount(desk, 1, 2)
+  await until(async () => (await drawn()) !== before)
+  assert.equal(await top(), 400)
+})
+
+test('a page that is hidden sends an edit at once, though it is never run again', async () => {
+  const { desk } = await twoWith('Aria')
+  await turnsOver(desk)
+  await openScore(desk, 'Aria')
+  await turnsOver(desk)
+  // No timer of the page's fires from here on, as in a page that is frozen.
+  await desk.clock.install()
+  await desk.clock.pauseAt(Date.now() + 60_000)
+  await turnsOver(desk)
+  const sent = desk.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' && request.url().startsWith(place.address),
+  )
+  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await sent
+  await until(async () => (await stored(desk, 'Aria')).rev === 2)
+  assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
 })
 
 test('a score deleted while it is being sent is deleted at the place too, so another device never has it', async () => {
@@ -948,7 +1481,7 @@ test('words the place has nothing for bring no scores back and choose no place, 
 })
 
 test('a place that takes no one new says so before it is taken, and is not chosen', async (t) => {
-  const full = await startOnNode({ PLACE_MOST_KEYS: '1' })
+  const full = await startOnNode()
   t.after(() => full.stop())
   const first = await device()
   await startKeeping(first, full.address)
@@ -985,6 +1518,65 @@ test('the words bring a person back on another device before any score has been 
   )
 })
 
+test('a browser that lacks what a place needs says so, and chooses none', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    const importKey = crypto.subtle.importKey.bind(crypto.subtle)
+    Object.defineProperty(crypto.subtle, 'importKey', {
+      value: (...asked: Parameters<typeof importKey>) =>
+        asked[2] === 'Ed25519'
+          ? Promise.reject(
+              new DOMException('Unrecognized name', 'NotSupportedError'),
+            )
+          : importKey(...asked),
+    })
+  })
+  await page.goto(address)
+  await openPanel(page)
+  await inPanel(page, 'This browser is too old for a place.').waitFor()
+  assert.equal(await page.getByLabel('Address').count(), 0)
+})
+
+test('what fails unforeseen is said, in the panel and by syncing, and nothing says that the scores are kept', async () => {
+  const desk = await device()
+  // The browser refuses to store who the person is.
+  await desk.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'identity') {
+        throw new DOMException('No room', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await findPlace(desk)
+  await desk.getByRole('button', { name: 'Keep my scores here' }).click()
+  const words = await desk.locator('.words-to-save li').allInnerTexts()
+  await desk.getByLabel('The words, typed back').fill(words.join(' '))
+  await desk.getByRole('button', { name: 'Start keeping' }).click()
+  await desk
+    .getByRole('alert')
+    .getByText('It failed: QuotaExceededError.')
+    .waitFor()
+
+  await desk.reload()
+  await startKeeping(desk)
+  await desk.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'noted') {
+        throw new DOMException('No room', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Asking the place failed. Reload the page.').waitFor()
+  assert.equal(await desk.getByText('Kept at the place.').count(), 0)
+})
+
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
   const desk = await device()
   await startKeeping(desk)
@@ -1004,6 +1596,7 @@ test('a place that fails is said to be down and is tried again, and is not said 
   await toLibrary(desk)
   await desk.clock.fastForward(4000)
   await desk.getByText('The place is down. Trying again.').waitFor()
+  await turnsOver(desk)
 
   await desk.unroute(isOfLibrary)
   await desk.clock.fastForward(30_000)
@@ -1067,7 +1660,9 @@ test('a sync that has kept its turn too long ends there, and goes on in a turn o
     .filter(({ origin }) => origin === place.address)
     .filter(({ method, path }) => method === 'PUT' || path === '/v1/library')
     .map(({ method, path }) => (method === 'PUT' ? 'a score' : path))
-  assert.deepEqual(asked.slice(0, 4), [
+  // Opening each score asked once before that.
+  const first = asked.indexOf('a score')
+  assert.deepEqual(asked.slice(first - 1, first + 3), [
     '/v1/library',
     'a score',
     '/v1/library',
@@ -1239,8 +1834,7 @@ test('a score opened straight from another is still held once the first is let g
 })
 
 // Suspends a tab, as the browser does, at the moment its sync has a
-// score's lock to replace the score: the second time it has that lock,
-// after the first, which only asks whether the score is open. The page's
+// score's lock to replace the score, the first time it does. The page's
 // root says when it is there. It hears nothing more until the window is
 // told to wake, and then of the lock it was given before it hears what
 // became of that lock.
@@ -1250,16 +1844,17 @@ async function suspendWhileReplacing(page: Page): Promise<void> {
     const woken = new Promise<void>((wake) => {
       window.addEventListener('wake', () => wake(), { once: true })
     })
-    let times = 0
+    let isSuspended = false
     Object.defineProperty(navigator.locks, 'request', {
       value(
         name: string,
         options: LockOptions,
         callback: (lock: Lock | null) => unknown,
       ) {
-        const isAScore = name.startsWith('gakufu-open-')
-        if (isAScore) times += 1
-        if (!isAScore || times !== 2) return request(name, options, callback)
+        if (!name.startsWith('gakufu-open-') || isSuspended) {
+          return request(name, options, callback)
+        }
+        isSuspended = true
         const begun = Promise.withResolvers<void>()
         const asked = request(name, options, async (lock) => {
           document.documentElement.dataset.suspended = 'yes'
@@ -1309,6 +1904,9 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   )
   await second.clock.fastForward(5000)
   await second.locator('.systems svg').first().waitFor()
+  // With a line being typed there it takes no change by itself.
+  await second.keyboard.press('e')
+  await second.keyboard.press(':')
 
   // The first tab wakes later than a sync keeps a score, and its turn ends
   // with the score as the second tab read it.
@@ -1317,6 +1915,7 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   await turnsOver(desk)
   assert.equal(await firstNote(second, 'Aria'), 'C6')
 
+  await second.keyboard.press('Escape')
   await writeFirstNote(second, 'a')
   await kept(second, 'Aria')
   await kept(second, 'Aria \\(from another device\\)')
@@ -1432,5 +2031,39 @@ test(
     await openPanel(page)
     await page.getByRole('button', { name: 'Add a passkey' }).click()
     await page.getByRole('alert').getByText('The place is full.').waitFor()
+  },
+)
+
+test(
+  'the words shown are those of the person who has the place now, though another tab began anew there since',
+  chromiumOnly('only Chromium gives a test a passkey'),
+  async () => {
+    const page = await device()
+    await authenticator(page, { hasPrf: true })
+    const words = await startKeeping(page)
+
+    // A second tab leaves the place, and takes it as someone else.
+    const second = await page.context().newPage()
+    await authenticator(second, { hasPrf: true })
+    await second.goto(address)
+    await second.getByText('Kept at the place.').waitFor()
+    await openPanel(second)
+    await second.getByRole('button', { name: 'Leave the place' }).click()
+    await second.getByLabel('Address').fill(place.address)
+    await second.getByRole('button', { name: 'Find it' }).click()
+    await second.getByRole('button', { name: 'Keep my scores here' }).click()
+    await second.getByRole('button', { name: 'Add a passkey' }).click()
+    await inPanel(second, 'Kept at the place.').waitFor()
+    await second.getByRole('button', { name: 'Show the words' }).click()
+    const shown = second.locator('.words-to-save li')
+    await shown.nth(23).waitFor()
+    assert.notEqual((await shown.allInnerTexts()).join(' '), words)
+
+    // The first tab still had the first person's secret. The second's
+    // passkey is on a key that the first has not.
+    await openPanel(page)
+    await page.getByRole('button', { name: 'Show the words' }).click()
+    await page.getByRole('alert').getByText('No passkey was used.').waitFor()
+    assert.equal(await page.locator('.words-to-save li').count(), 0)
   },
 )

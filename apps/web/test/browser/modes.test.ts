@@ -181,6 +181,22 @@ test('while the score plays the shapes go on with the music', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('while a passage repeats the shapes go round with it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Study in A minor')
+  await page.keyboard.press('m')
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('%')
+  const shape = (nth: number) =>
+    page.locator(`.shapes li:nth-child(${nth})[aria-current]`).waitFor()
+  await shape(2)
+  await shape(1)
+  await shape(2)
+  await page.getByText('Repeating.').waitFor()
+  assert.equal((await shapesOver(page)).next, G)
+  assert.deepEqual(errors, [])
+})
+
 test('through the upper notes of a trill the neck keeps the note it is over', async () => {
   const { page, errors } = await openApp()
   const whole = (fret: number, trilled: Partial<Event> = {}): Event => ({
@@ -1659,12 +1675,6 @@ test("a score's menu in the library changes its instrument, and takes the change
   const undone = await savedScore(page, 'Study in A minor')
   assert.deepEqual(undone.parts[0], guitarStudy().parts[0])
 
-  const ode = page.getByRole('listitem').filter({ hasText: 'Ode to Joy' })
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await ode.getByRole('alert').getByText('The lower staff is in use').waitFor()
-
   // Escape closes the menu and gives the keyboard back to its button.
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })
   await more.click()
@@ -1696,6 +1706,59 @@ test('a score deleted from its menu can be put back where it was, a double click
   await rows.first().getByRole('button', { name: 'Undo' }).click()
   await rows.first().getByRole('link', { name: /^Five/ }).waitFor()
   assert.deepEqual(await savedScore(page, 'Five'), before)
+  assert.deepEqual(errors, [])
+})
+
+test('the original pages open with a score while it has something to check, and stay hidden once hidden or once there is nothing', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const pages = page.getByRole('complementary', { name: 'Original pages' })
+  const toggle = async () => {
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('original pages show')
+    await page.keyboard.press('Enter')
+  }
+  const reopen = async () => {
+    await page.reload()
+    await page.locator('.systems svg').first().waitFor()
+  }
+  await reopen()
+  assert.equal(await pages.count(), 1)
+
+  await toggle()
+  await pages.waitFor({ state: 'detached' })
+  await reopen()
+  assert.equal(await pages.count(), 0)
+  await toggle()
+  await pages.waitFor()
+  await reopen()
+  assert.equal(await pages.count(), 1)
+
+  // Each thing to check is passed as right, until none is left.
+  const left = page.getByRole('button', { name: /to check/ })
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  while ((await left.count()) > 0) {
+    const before = await left.innerText()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(
+      (words) =>
+        ![...document.querySelectorAll('button')].some(
+          (button) => button.innerText === words,
+        ),
+      before,
+    )
+  }
+  await savedScore(page, 'Minuet in A minor')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Minuet/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await pages.count(), 0)
+  await reopen()
+  assert.equal(await pages.count(), 0)
   assert.deepEqual(errors, [])
 })
 

@@ -1,5 +1,4 @@
-// What the panels leave to Help: what each entry says, in a few plain
-// lines.
+// What each entry of Help on how things work says, in a few plain lines.
 
 import type { Topic } from './helpTopics.ts'
 
@@ -17,7 +16,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'With neither, what the place keeps can never be opened again. Write the words down.',
     'A ✓ marks a score the place has as it is here.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
-    'A score that is open takes another device’s change once it is closed.',
+    'A change from another device shows in the open score once you pause. Undo starts again from there.',
     'Scanned pages, lists, and soundfonts stay on the device they were made or imported on.',
     '“Leave the place” stops syncing. The scores stay here, and at the place.',
   ],
@@ -29,6 +28,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   sounds: [
     'A sound with a size is recordings of the instrument.',
     'They are fetched when it is first heard or chosen, then kept on this device.',
+    'Until they are here, a score plays in a sound made here.',
     '“Made here” needs nothing fetched.',
     'Export MIDI names the part’s instrument, not its sound.',
   ],
@@ -43,8 +43,22 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Also left out: what the wheels and pedals of a keyboard, or a harder strike, change besides the recording.',
     'And: the end some recordings have for after a key is let go, and a drum that cuts off another.',
     'And: a key or a strength that a file forces on every note, and the extra detail of 24-bit recordings.',
-    'A note outside the sound’s keys is silent, and one with no loop rings for 8 seconds at most.',
+    'A note outside the sound’s keys is played from the nearest. One with no loop rings for 8 seconds at most.',
     'All that is played at a time can take 200 MB of memory. A sound that needs more is refused.',
+  ],
+  silence: [
+    'Press Play again. Each press starts the sound afresh, so there is no need to reload.',
+    'A call, an alarm, or another app can hold the sound. End it, then press Play.',
+    'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
+  ],
+  repeating: [
+    'Select notes or measures, then “Repeat” in “This score”. With one note selected, its measure repeats.',
+    'Slow it down with Speed as it plays: it keeps its place.',
+    'Drag the knob at either end along the music to repeat more or less. It is heard from the next round.',
+    'The keys that select more or fewer notes move its end too.',
+    'Each round plays every measure once, as printed: repeats, endings, and jumps in it are not followed.',
+    '“Count-in” counts one measure before the first round.',
+    'Pause, Space, or Esc ends it. Nothing of it is kept in the score.',
   ],
   keys: [
     '“J K through a chord”: J and K go through a chord’s notes one at a time before the next staff.',
@@ -150,7 +164,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   lists: [
     'A list is scores to go through in an order, as for a lesson: a setlist, or a playlist.',
-    'A score can be in several lists.',
+    '“New list”, in the library, makes one. A score can be in several lists.',
     'Opening a list opens its first score for reading. The bar under it goes to the next score and the one before.',
     'A turn past a score’s last line opens the next score. So does a finger drawn sideways across the page.',
     'Each score is left where you stopped, until the tab is closed.',
