@@ -108,18 +108,63 @@ test('only the sixes are played as groups beside plain sixteenths in the same me
   )
 })
 
-test('with no beams in the file, sixes are offered where nothing else can be a group, and not among plain sixteenths', () => {
+test('with no beams in the file, notes alike in a row are groups where the whole measure has no room for them', () => {
   const score = pageAsRead(
     FULL,
     { right: 'rq ssssss ssssss ssssss', left: 'w' },
+    { right: 'eeeeeeeeeeee', left: 'q xx q xx q xx q' },
+  )
+  assert.deepEqual(offered(score), [undefined, 'six', 'three'])
+  const played = playUnsaidGroups(score, [1, 2])
+  assert.deepEqual(
+    [1, 2].map((measure) => writtenIn(played, measure)),
+    [
+      ['rq 18×s6', 'w'],
+      ['12×e3', '4×q'],
+    ],
+  )
+})
+
+test('a part that holds the whole measure says how long it is for the groups of another', () => {
+  const row = pageAsRead({ time: '4/4', right: 'rq ssssss ssssss ssssss' })
+  const held = pageAsRead({ time: '4/4', right: 'w' })
+  const score = { ...row, parts: [...row.parts, ...held.parts] }
+  assert.deepEqual(offered(row), [undefined])
+  assert.deepEqual(offered(score), ['six'])
+})
+
+test('with no beams in the file, notes that may be one too many are no group', () => {
+  const score = pageAsRead(
+    FULL,
+    { right: 'qqq eee', left: 'w' },
+    { right: 'eee qqq', left: 'w' },
+    { right: 'q eee qq', left: 'hh' },
+    { right: 'eeeeee h', left: 'w' },
     { right: 'q ssss q ssssss', left: 'w' },
     { right: 'ssss ssssss h', left: 'w' },
+    { right: 'eee ess ssssss ssss', left: 'w' },
   )
-  assert.deepEqual(offered(score), [undefined, 'six', 'six', undefined])
-  assert.deepEqual(writtenIn(playUnsaidGroups(score, [2]), 2), [
-    'q 4×s q 6×s6',
-    'w',
-  ])
+  assert.deepEqual(
+    offered(score),
+    score.measures.map(() => undefined),
+  )
+})
+
+test('with no beams in the file, notes in a row are no groups where every voice is as long as they are', () => {
+  const inTwo = pageAsRead(
+    { time: '2/4', right: 'eeeeee', left: 'q re q re' },
+    { right: 'eeeeee' },
+  )
+  assert.deepEqual(offered(inTwo), [undefined, undefined])
+})
+
+test('nothing is offered where a group of one hand has no room for the notes of the other, which have none of their own', () => {
+  const score = pageAsRead(
+    { time: '2/4', right: 'rs (sssss)(ess)', left: 'q (eee)' },
+    { right: 'q e q', left: 'q (eee)' },
+    { right: '(ee) xx q', left: '(eee) q' },
+  )
+  assert.deepEqual(offered(score), [undefined, undefined, undefined])
 })
 
 test('quarters in a row are no group, since they have no beam to show it', () => {
@@ -277,13 +322,4 @@ test('the groups are still found in a score saved to a file and opened again', (
   const opened = scoreFromFile(scoreToFile(score), score.id)
   assert.deepEqual(opened, score)
   assert.equal(unsaidGroupsIn(structuredClone(opened), 1), 'six')
-})
-
-test('nothing is offered where a group of one hand has no room for the notes of the other, which have none of their own', () => {
-  const score = pageAsRead(
-    { time: '2/4', right: 'rs (sssss)(ess)', left: 'q (eee)' },
-    { right: 'q e q', left: 'q (eee)' },
-    { right: '(ee) xx q', left: '(eee) q' },
-  )
-  assert.deepEqual(offered(score), [undefined, undefined, undefined])
 })

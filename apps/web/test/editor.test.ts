@@ -5695,6 +5695,23 @@ test('a measure passed as right is not played as groups with the others', () => 
   assert.deepEqual(writtenIn(played.score, 3), ['6×s6 q h', 'w'])
 })
 
+test('a measure whose groups are not sure leaves the others of its stretch theirs', () => {
+  const sixes = { right: '(ssssss)(ssssss)(ssssss)(ssssss)' }
+  const withRest = { right: 'rs (sssss)(ssssss)(ssssss)(ssssss)' }
+  const score = pageAsRead(
+    { ...sixes, time: '4/4' },
+    sixes,
+    withRest,
+    sixes,
+    sixes,
+  )
+  assert.deepEqual(fixes(score), [
+    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Right as written'],
+    ['Right as written'],
+    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Right as written'],
+  ])
+})
+
 test('eighths that are no group in the file’s beams are not made one once the time signature is put right', () => {
   const three = { right: 'q q q', left: 'h.' }
   const oneTooMany = { right: 'q (ee) e q', left: 'h.' }

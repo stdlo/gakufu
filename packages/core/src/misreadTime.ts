@@ -167,14 +167,14 @@ function misreadIn(
   const length = agreeing?.[0]?.length
   // Measures as long as the signature says are no sign that it is wrong.
   if (!agreeing || length === undefined || length === whole) return undefined
-  // Where all of them are right once their groups are played, it is the groups
-  // that make them long, and the time signature is right.
-  const areGroups = ({ measure }: { measure: number }) =>
-    unsaidGroupsIn(score, measure) !== undefined
-  if (agreeing.every(areGroups)) return undefined
   const ofGroups = agreeing.filter(
-    (one) => areGroups(one) || mayHaveUnsaidGroups(score, one.measure),
+    ({ measure }) =>
+      unsaidGroupsIn(score, measure) !== undefined ||
+      mayHaveUnsaidGroups(score, measure),
   )
+  // Where groups can be what makes each of them long, none speaks against the
+  // time signature.
+  if (ofGroups.length === agreeing.length) return undefined
   const voices = agreeing.flatMap(({ measure }) =>
     score.parts.flatMap(({ staves }) =>
       staves.flatMap((staff) =>
