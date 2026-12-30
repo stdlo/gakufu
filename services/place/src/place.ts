@@ -15,8 +15,8 @@ import {
   signerOf,
   type Changes,
   type Description,
-  type Refused,
 } from '@gakufu/place/protocol'
+import { bytes, bytesOf, HEADERS, json, Refusal, refused } from './answers.ts'
 import type { Database, Value } from './database.ts'
 import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
@@ -34,33 +34,6 @@ const MOST_DELETED_BYTES = 128
 // it may have that is not: a deleted score's entry is kept for good too.
 const ENTRIES_A_SCORE = 2
 
-// Any page may ask: nothing here is allowed by a cookie, only by a
-// signature, which a page of another site cannot make.
-const HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers':
-    'Authorization, Content-Type, If-Match, If-None-Match',
-  'Access-Control-Expose-Headers': 'ETag',
-  'Access-Control-Max-Age': '86400',
-  'Cache-Control': 'no-store',
-}
-
-// An answer of no, with why.
-class Refusal extends Error {
-  readonly status: number
-  readonly more: Pick<Refused, 'reason' | 'rev'>
-  constructor(
-    status: number,
-    why: string,
-    more: Pick<Refused, 'reason' | 'rev'> = {},
-  ) {
-    super(why)
-    this.status = status
-    this.more = more
-  }
-}
-
 function notKnown(): Refusal {
   return new Refusal(403, 'This place does not know this key', {
     reason: 'noNewKeys',
@@ -69,47 +42,6 @@ function notKnown(): Refusal {
 
 function usedInvite(): Refusal {
   return new Refusal(403, 'This invite code was used', { reason: 'usedInvite' })
-}
-
-// The answer that refuses a request, which a page of any site can read.
-export function refused(
-  status: number,
-  why: string,
-  more: Pick<Refused, 'reason' | 'rev'> = {},
-): Response {
-  const body: Refused = { error: why, protocol: PROTOCOL, ...more }
-  return json(body, status)
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...HEADERS, 'Content-Type': 'application/json' },
-  })
-}
-
-function bytes(
-  body: Uint8Array<ArrayBuffer>,
-  rev?: number,
-  status = 200,
-): Response {
-  return new Response(body, {
-    status,
-    headers: {
-      ...HEADERS,
-      'Content-Type': 'application/octet-stream',
-      ...(rev !== undefined && { ETag: `"${rev}"` }),
-    },
-  })
-}
-
-// A BLOB as bytes, as whichever SQLite read it: Node's gives bytes, and
-// D1 a list of numbers.
-function bytesOf(blob: unknown): Uint8Array<ArrayBuffer> {
-  if (blob instanceof Uint8Array) return new Uint8Array(blob)
-  if (blob instanceof ArrayBuffer) return new Uint8Array(blob)
-  if (Array.isArray(blob)) return Uint8Array.from(blob)
-  throw new Error('A stored body is not bytes')
 }
 
 // The name in an address, as it was before it was written there.

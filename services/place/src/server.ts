@@ -7,7 +7,8 @@ import {
   type ServerResponse,
 } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { createPlace, refused } from './place.ts'
+import { refused } from './answers.ts'
+import { createPlace } from './place.ts'
 import type { Settings } from './settings.ts'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
