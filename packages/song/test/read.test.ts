@@ -4,6 +4,7 @@ import {
   readSentSheet,
   readSong,
   SongError,
+  songText,
   type Line,
   type Song,
 } from '../src/index.ts'
@@ -110,8 +111,77 @@ test('a sheet as a page has it is read whole, its riff and its words in order', 
         },
       ],
     },
-    told: [],
+    told: [
+      { what: '“Paper Kites”, taken for the title', count: 1, line: 1 },
+      { what: '“The Tea Towels”, taken for the artist', count: 1, line: 1 },
+    ],
   })
+})
+
+const HILL = 'G       C\nMorning on the hill'
+
+// The title and the artist of a text, how many lines come before its first
+// chord, and what is told.
+function headOf(text: string) {
+  const { song, told } = readSong(text, 'read')
+  const lines = song.sections.flatMap((section) => section.lines)
+  const first = lines.findIndex(
+    (line) => line.kind === 'words' && line.chords.length > 0,
+  )
+  const said = told.map(({ what, line }) => `${line}: ${what}`)
+  return [song.title, song.artist, first, said]
+}
+
+test('two lines at the top are a title and an artist only right over facts, a section, or chords, and are told of', () => {
+  const names = 'Paper Kites\nThe Tea Towels\n'
+  const taken = [
+    'Paper Kites',
+    'The Tea Towels',
+    0,
+    [
+      '1: “Paper Kites”, taken for the title',
+      '2: “The Tea Towels”, taken for the artist',
+    ],
+  ]
+  assert.deepEqual(headOf(`${names}Capo 2\n\n${HILL}`), taken)
+  assert.deepEqual(headOf(`${names}Tempo 80\n\n${HILL}`), taken)
+  assert.deepEqual(headOf(`${names}[Verse]\n${HILL}`), taken)
+  assert.deepEqual(headOf(`${names}${HILL}`), taken)
+  assert.deepEqual(headOf(`Paper Kites\nby The Tea Towels\n\n${HILL}`), taken)
+  assert.deepEqual(headOf(`Paper Kites\n\n${HILL}`), [
+    'Paper Kites',
+    undefined,
+    0,
+    ['1: “Paper Kites”, taken for the title'],
+  ])
+})
+
+test('a verse with no chords at the top stays words, whether its page has a title or not', () => {
+  const verse = 'Paper kites above the lane\nBy the river they fall\nand rise\n'
+  const two = 'Paper kites above the lane\nClimb again and fall\n'
+  assert.deepEqual(headOf(`${two}\n${HILL}`), ['', undefined, 3, []])
+  assert.deepEqual(headOf(`${verse}\n[Verse 2]\n${HILL}`), [
+    '',
+    undefined,
+    3,
+    [],
+  ])
+  const sent = readSentSheet({ ...SENT, text: `${two}\n${HILL}` }, 'sent')
+  assert.equal(songText(sent.song), `${two}\n${HILL}`)
+  assert.deepEqual(sent.told, [])
+})
+
+test('a page’s title and artist at the top of its text are not written twice', () => {
+  const text = `Paper Kites\nThe Tea Towels\n\n${HILL}`
+  const { song, told } = readSentSheet({ ...SENT, text }, 'sent')
+  assert.equal(songText(song), HILL)
+  assert.deepEqual(told, [])
+})
+
+test('who typed a sheet and where it is from are remarks, not words', () => {
+  const { song } = readSong(`Kite\nTabbed by Ann\n\n${HILL}`, 'read')
+  assert.equal(song.title, 'Kite')
+  assert.equal(songText(song), `# Tabbed by Ann\n\n${HILL}`)
 })
 
 test('a chord stands over the character it is typed over, however wide that is and whatever is over it', () => {

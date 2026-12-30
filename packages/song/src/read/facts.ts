@@ -18,6 +18,7 @@ import {
 import { MOST } from '../checked.ts'
 import { isChordName, isKnownChord } from '../chordNames.ts'
 import type { ChordShape, Song } from '../song.ts'
+import type { Teller } from '../told.ts'
 import { hasWord, type TypedLine } from './line.ts'
 import type { Piece } from './riffs.ts'
 
@@ -127,23 +128,10 @@ function takeShapes(facts: Facts, text: string): boolean {
   return shapes.length > 0 && areAll.every(Boolean) && !isRest
 }
 
-// "The Song Chords by The Band", as a page names it, or a title alone.
-function takeTitle(facts: Facts, text: string): boolean {
-  const [, title, artist] =
-    /^\s*(.+?)\s+(?:(?:ukulele )?chords|(?:guitar |bass )?tabs?)\s+by\s+(.+?)\s*$/i.exec(
-      text,
-    ) ?? []
-  if (title === undefined) return settle(facts, 'title', titleIn(text))
-  const isTitle = settle(facts, 'title', title)
-  return settle(facts, 'artist', artist) && isTitle
-}
-
-// "Artist: The Band", "by The Band", or "Title: The Song".
+// "Artist: The Band", "by: The Band", or "Title: The Song".
 function takeNamed(facts: Facts, text: string): boolean {
   const [, what = '', value = ''] =
-    /^\s*(title|song|artist|by)\s*[:=]\s*(\S.*?)\s*$/i.exec(text) ??
-    /^\s*(by)\s+(\S.*?)\s*$/i.exec(text) ??
-    []
+    /^\s*(title|song|artist|by)\s*[:=]\s*(\S.*?)\s*$/i.exec(text) ?? []
   if (!value) return false
   return settle(
     facts,
@@ -230,43 +218,112 @@ function isOfMusic(piece: Piece): boolean {
   )
 }
 
-// Where the music starts: at the first line of it, or at the words right over
-// that where there are two or more, which are sung. One alone is a title, unless
-// the song has one.
-function startOfMusic(pieces: Piece[], hasTitle: boolean): number {
-  const first = pieces.findIndex(isOfMusic)
-  const piece = pieces[first]
-  if (piece?.kind !== 'line' || piece.line.read.section !== undefined) {
-    return first
+// Who typed a sheet, or where it is from, which nobody sings.
+const OF_SHEET = /^\W*(?:tabbed|transcribed|arranged) by\b|https?:|\bwww\./i
+
+// Takes what a piece says of the song, and gives what is left of it. Words that
+// say nothing are left as they are, for they may be sung.
+function withoutFact(
+  piece: Piece,
+  isBeforeMusic: boolean,
+  facts: Facts,
+): Piece[] {
+  if (piece.kind !== 'line') return [piece]
+  const { line } = piece
+  const { read, text, number } = line
+  if (read.kind === 'directive') return withoutDirective(facts, line)
+  if (read.kind === 'shape') return takeShapes(facts, text) ? [] : [piece]
+  const isWords = read.kind === 'words' && isBeforeMusic
+  if (read.kind !== 'fact' && !isWords) return [piece]
+  const isTaken =
+    takeSaid(facts, text) || takeShapes(facts, text) || takeNamed(facts, text)
+  if (isTaken) return []
+  return isWords && !OF_SHEET.test(text)
+    ? [piece]
+    : [{ kind: 'remark', number, text: text.trim() }]
+}
+
+// "The Song Chords by The Band", as a page names it.
+const PAGE_NAME =
+  /^\s*(.+?)\s+(?:(?:ukulele )?chords|(?:guitar |bass )?tabs?)\s+by\s+(.+?)\s*$/i
+
+// The title and the artist in the words a text starts with, and how many lines
+// they are in. One line alone is a title. Two are a title and an artist where
+// the second starts with "by" or is the artist the song has, or where what tells
+// of the song or is played comes right after them. Any others are words.
+function namesIn(
+  [first = '', second = '', ...others]: string[],
+  isMusicNext: boolean,
+  knownArtist: string | undefined,
+): { title: string; artist?: string; lines: number } | undefined {
+  const [, named, player] = PAGE_NAME.exec(first) ?? []
+  if (named !== undefined && player !== undefined) {
+    return { title: named, artist: player, lines: 1 }
   }
-  const isWords = (other: Piece | undefined) =>
-    other?.kind === 'line' && other.line.read.kind === 'words'
-  let start = first
-  while (isWords(pieces[start - 1])) start -= 1
-  return hasTitle || first - start > 1 ? start : first
+  const title = titleIn(first)
+  if (title === undefined || others.length > 0) return undefined
+  if (!second) return { title, lines: 1 }
+  const [, by] = /^\s*by\s+(\S.*?)\s*$/i.exec(second) ?? []
+  const artist = by ?? second.trim()
+  const areNames = by !== undefined || artist === knownArtist || isMusicNext
+  return areNames ? { title, artist, lines: 2 } : undefined
+}
+
+// Takes the title and the artist from the words a text starts with, tells of
+// each that was not known, and gives how many of the lines say no more than the
+// song now does.
+function takeNames(
+  lines: TypedLine[],
+  isMusicNext: boolean,
+  facts: Facts,
+  { tell }: Teller,
+): number {
+  const texts = lines.map(({ text }) => text)
+  const { title: knownTitle, artist: knownArtist } = facts
+  const names = namesIn(texts, isMusicNext, knownArtist)
+  if (!names) return 0
+  const { title, artist, lines: count } = names
+  if (!settle(facts, 'title', title)) return 0
+  if (!knownTitle) tell(`“${title}”, taken for the title`, lines[0]?.number)
+  if (artist === undefined) return count
+  if (!settle(facts, 'artist', artist)) return count - 1
+  if (!knownArtist) {
+    tell(`“${artist}”, taken for the artist`, lines[count - 1]?.number)
+  }
+  return count
 }
 
 // Takes what the lines of a text say of the song, and gives the pieces that
 // are left. The first to say a thing is taken.
-export function withoutFacts(pieces: Piece[], facts: Facts): Piece[] {
-  const start = startOfMusic(pieces, Boolean(facts.title))
-  let isTitleNext = true
-  return pieces.flatMap((piece, index): Piece[] => {
-    if (piece.kind !== 'line') return [piece]
-    const { line } = piece
-    const { read, text, number } = line
-    if (read.kind === 'directive') return withoutDirective(facts, line)
-    if (read.kind === 'shape') {
-      return takeShapes(facts, text) ? [] : [piece]
-    }
-    const isHeading = index < start && read.kind === 'words'
-    if (read.kind !== 'fact' && !isHeading) return [piece]
-    if (takeSaid(facts, text) || takeShapes(facts, text)) return []
-    if (takeNamed(facts, text)) return []
-    if (isHeading && isTitleNext) {
-      isTitleNext = false
-      if (takeTitle(facts, text)) return []
-    }
-    return [{ kind: 'remark', number, text: text.trim() }]
-  })
+export function withoutFacts(
+  pieces: Piece[],
+  facts: Facts,
+  teller: Teller,
+): Piece[] {
+  const start = pieces.findIndex(isOfMusic)
+  const left = pieces.map((piece, index) =>
+    withoutFact(piece, index < start, facts),
+  )
+  // The words a text starts with, up to the first line of anything else.
+  const isWords = (piece: Piece | undefined, index: number) =>
+    index < start &&
+    piece?.kind === 'line' &&
+    piece.line.read.kind === 'words' &&
+    left[index]?.[0] === piece
+  const from = pieces.findIndex(isWords)
+  if (from === -1) return left.flat()
+  const length = pieces
+    .slice(from)
+    .findIndex((piece, index) => !isWords(piece, from + index))
+  const lines = pieces
+    .slice(from, from + length)
+    .flatMap((piece) => (piece.kind === 'line' ? [piece.line] : []))
+  const next = pieces[from + length]
+  const isMusicNext =
+    next?.kind === 'riff' ||
+    (next?.kind === 'line' &&
+      (next.line.read.section !== undefined ||
+        !['blank', 'remark'].includes(next.line.read.kind)))
+  const taken = takeNames(lines, isMusicNext, facts, teller)
+  return left.toSpliced(from, taken).flat()
 }

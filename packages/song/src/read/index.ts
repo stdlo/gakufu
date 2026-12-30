@@ -72,7 +72,7 @@ function songIn(
   const isSpaced = isDoubleSpaced(typed.map((line) => line.text))
   const lines = isSpaced ? typed.filter((line) => line.text) : typed
   const teller = createTeller()
-  const pieces = withoutFacts(withListsAside(withRiffs(lines)), facts)
+  const pieces = withoutFacts(withListsAside(withRiffs(lines)), facts, teller)
   const sections = sectionsOf(pieces, teller)
   for (const shape of page.shapes ?? []) addShape(facts.shapes, shape)
   const { strums } = page
