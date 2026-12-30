@@ -693,19 +693,22 @@ test('a press on the music that closes something open over it changes nothing', 
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
+  await page.getByRole('button', { name: 'Flatten' }).click()
+  const before = await savedScore(page, 'Ode to Joy')
+  assert.notDeepEqual(before.parts, odeToJoy().parts)
   const { x, y } = await overNote(page, 1)
   const covers: [open: () => Promise<void>, cover: string][] = [
     [() => openOptions(page), '#options:popover-open'],
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
-  // A tool that would change the score, and that Options does not cover in a
-  // window this wide.
-  const flatten = page.getByRole('button', { name: 'Flatten' })
+  // A tool that would change the score, and that stands first in its bar: how
+  // much of the bar Options covers goes by the letters the browser has.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
   for (const [open, cover] of covers) {
     for (const press of [
       () => page.mouse.click(x, y),
-      () => flatten.click(),
+      () => undo.click(),
       () => page.getByRole('button', { name: 'Fingers' }).click(),
       () => page.getByRole('link', { name: 'Back to the library' }).click(),
     ]) {
@@ -717,11 +720,11 @@ test('a press on the music that closes something open over it changes nothing', 
     }
   }
   const untouched = await savedScore(page, 'Ode to Joy')
-  assert.deepEqual(untouched.parts, odeToJoy().parts)
+  assert.deepEqual(untouched.parts, before.parts)
   // With nothing open, the same press writes a note.
   await page.mouse.click(x, y)
   const written = await savedScore(page, 'Ode to Joy')
-  assert.notDeepEqual(written.parts, odeToJoy().parts)
+  assert.notDeepEqual(written.parts, before.parts)
   assert.deepEqual(errors, [])
 })
 
