@@ -66,6 +66,22 @@ test('% repeats the selected measure in time and marks it over both staves, more
   assert.deepEqual(errors, [])
 })
 
+test('% repeats nothing in the library, in a lyric box, which takes it as text, or behind something open over the score', async () => {
+  const { page, errors } = await openApp()
+  await page.keyboard.press('%')
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.keyboard.press('%')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  await page.keyboard.type('%')
+  assert.equal(await page.locator('.text-entry').inputValue(), '%')
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  assert.deepEqual(await marked(page), [])
+  assert.deepEqual(errors, [])
+})
+
 test('a finger repeats a measure from “This score”, and Pause ends it, so that Play plays on past it', async () => {
   const { page, errors } = await phone.openApp()
   await phone.openSample(page, 'Ode to Joy')

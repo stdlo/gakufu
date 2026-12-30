@@ -284,6 +284,24 @@ export function ScoreSurface(props: {
     setRepeating(drawn ? passageLines(drawn, getEditor()) : [])
   }, [isPlaying, passage, score, width, look, placings])
 
+  // While reading, a passage that starts to repeat, or that repeats as
+  // reading starts, has its first line brought to the top unless all of it is
+  // in sight. Where it fits the screen the page then stays there, also as an
+  // end of it is drawn along the music.
+  const isRepeating = isPlaying && passage !== undefined
+  useEffect(() => {
+    const scroller = sheet.current
+    const root = systems.current
+    const starting = getEditor().passage
+    if (!reading || !isRepeating || !starting || !scroller || !root) return
+    const first = view.current?.lineWith(starting.first)
+    const last = view.current?.lineWith(starting.last)
+    if (!first || !last) return
+    const from = scroller.scrollTop - viewTop(scroller, root)
+    const to = from + scroller.clientHeight
+    if (first.top < from || last.bottom > to) showFrom(first.top)
+  }, [reading, isRepeating])
+
   // Keeps the line that follows the sound in sight. While reading, the page
   // turns as the sound leaves the screen: the line that sounds goes to the
   // top, with what follows it under it.

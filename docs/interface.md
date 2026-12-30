@@ -82,7 +82,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Reading
 
 - Reading is a way of viewing, not a mode: the status line's word stays View, and what ends it is Escape, its own key, or a tap in the middle of the page.
-- While a score is read nothing is on the screen but the music, and in a list the bar that says where you are. No tap or key there selects or changes anything.
+- While a score is read nothing is on the screen but the music, and in a list the bar that says where you are, and while a passage repeats, its marks. No tap or key there selects or changes anything.
 - A turn shows the last whole line that was in sight again, at the top, and is made at once, with no slide: a player's eye is on the page. A turn back to the first line goes to the page's top, where the title is, or to that line first where the screen has no room for both.
 - A turn lays nothing out and draws only the lines it brings into sight, before it shows them.
 - The music is as large as the width allows: a line holds what a line of the full sheet holds, drawn to the width of the screen, and never smaller than the size chosen in Options.

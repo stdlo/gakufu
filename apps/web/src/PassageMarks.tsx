@@ -1,5 +1,6 @@
 import type { ScoreView } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
+import { isReading } from './modes.ts'
 import { changePassage, passagesDrawnTo, type PassageEnd } from './passage.ts'
 import { endAcross, type PassageLine } from './passageMarks.ts'
 import { getEditor, update } from './store.ts'
@@ -85,12 +86,14 @@ function End(props: Page & { end: PassageEnd; line: PassageLine }) {
 
 // The marks of the passage that repeats: a tint over it on every line it
 // stands on, and its two ends. It is brought into sight as it starts, all of
-// it where the screen has the room and else its beginning.
+// it where the screen has the room and else its beginning. While reading, the
+// page is turned to it instead, by whole lines.
 export function PassageMarks(props: Page & { lines: PassageLine[] }) {
   const { lines, ...page } = props
   const { onDrawing } = props
   const tints = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (isReading(getEditor())) return
     const drawn = tints.current
     drawn?.lastElementChild?.scrollIntoView({ block: 'nearest' })
     drawn?.firstElementChild?.scrollIntoView({ block: 'nearest' })

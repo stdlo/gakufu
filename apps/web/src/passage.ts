@@ -17,6 +17,7 @@ import {
   type Editor,
   type ModeName,
 } from './editor.ts'
+import { isReading } from './modes.ts'
 import { select } from './selection.ts'
 import { selectedRange } from './verseText.ts'
 
@@ -48,11 +49,13 @@ function passageOfSelection(editor: Editor): Passage | undefined {
 
 // The editor with the notes of its passage selected, in the voice the
 // selection is in, or in the first voice where that has no notes at both
-// ends. `moving` is the end that moves when the selection grows.
+// ends. `moving` is the end that moves when the selection grows. While reading
+// nothing is selected, since no selection is shown.
 function withPassageSelected(editor: Editor, moving: PassageEnd): Editor {
   const { score, mode, passage } = editor
   const at = here(editor)
-  if (!passage || !at || !SELECTED_IN.includes(mode.name)) return editor
+  if (!passage || !at || isReading(editor)) return editor
+  if (!SELECTED_IN.includes(mode.name)) return editor
   const { first, from, last, to } = passage
   for (const voice of [at.voice, 0]) {
     const opening = eventAtTick(score, {
