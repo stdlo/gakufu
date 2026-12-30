@@ -1306,6 +1306,8 @@ for (const [width, height] of UPRIGHT) {
     await openSample(page, 'Ode to Joy')
     const aboutKeys = async () => {
       await press(page, 'This score', 'Options')
+      const folded = page.locator('#options details:not([open]) > summary')
+      if (await folded.isVisible()) await folded.tap()
       const shown = await page.getByText('Keys being tried').isVisible()
       await press(page, 'Close')
       await press(page, 'This score', 'Commands')

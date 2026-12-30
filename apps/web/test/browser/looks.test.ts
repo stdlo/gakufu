@@ -11,6 +11,7 @@ import {
   openOptions,
   openSample,
   popoversOpen,
+  unfoldOptions,
 } from './editorPage.ts'
 
 test('an appearance option is applied at once and kept after a reload', async () => {
@@ -331,6 +332,10 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await openWithKeys(page, 'Options')
+    await unfoldOptions(page)
+    // The ring is for the keyboard, so a key is the last thing pressed.
+    await page.keyboard.press('Shift')
+    await page.locator('#options input:checked').first().focus()
     const groups = await page
       .locator('#options fieldset[data-setting] legend')
       .filter({ visible: true })
@@ -348,6 +353,11 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       // Riso's switch stands under the looks.
       if (look === 'riso' && group === 'Look') {
         assert.deepEqual(await ringShown(page, '--accent'), ring, 'the switch')
+        await page.keyboard.press('Tab')
+      }
+      // Syncing and the line that folds the rest stand between the two.
+      if (group === 'Colour') {
+        await page.keyboard.press('Tab')
         await page.keyboard.press('Tab')
       }
     }
@@ -441,6 +451,8 @@ for (const [screen, options] of Object.entries({
     await page.getByRole('button', { name: 'Options' }).click()
     const panel = page.locator('#options')
     await panel.locator('.miniature[data-look=riso] .mini-bar').waitFor()
+    const more = panel.locator('summary')
+    await ('hasTouch' in options ? more.tap() : more.click())
     const moves: string[] = []
     let worn = ''
     const press = async (choice: Locator) => {
@@ -1177,6 +1189,7 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
     music: 'invert(1) hue-rotate(180deg)',
     playhead: 'rgb(229, 98, 61)',
   })
+  await unfoldOptions(page)
   const choice = page.getByRole('group', { name: 'Score when dark' })
   assert.equal(await choice.getByLabel('As the app').isChecked(), true)
   await choice.getByLabel('On its paper').check()
@@ -1262,6 +1275,7 @@ test('a score is printed as ink on white paper in every look', async () => {
   for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
     await openOptions(page)
     await page.getByRole('radio', { name: look }).check()
+    await unfoldOptions(page)
     await page.getByRole('radio', { name: 'Cream' }).check()
     await page.keyboard.press('Escape')
     await page.emulateMedia({ media: 'print' })
@@ -1357,13 +1371,22 @@ test('the menu of an open score offers what its menu in the library does, but De
   const options = page.getByRole('dialog', { name: 'Options' })
   assert.equal(await options.getByText('Guitar tablature').count(), 0)
   assert.equal(await options.locator('.sounds').count(), 0)
-  assert.deepEqual(await options.locator('legend').allTextContents(), [
+  // How the app looks is in sight, and what is set once is folded.
+  const legends = options.locator('legend')
+  assert.deepEqual(await legends.filter({ visible: true }).allTextContents(), [
     'Look',
     'Light or dark',
-    'Score when dark',
+    'Music size',
+    'Colour',
+  ])
+  await unfoldOptions(page)
+  assert.deepEqual(await legends.filter({ visible: true }).allTextContents(), [
+    'Look',
+    'Light or dark',
+    'Music size',
     'Colour',
     'Paper',
-    'Music size',
+    'Score when dark',
     'Shown',
     'Keys being tried',
   ])
@@ -1389,6 +1412,7 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   // keyboard to the button of Options.
   await page.getByRole('button', { name: 'Options' }).focus()
   await page.keyboard.press('Enter')
+  await unfoldOptions(page)
   await page.getByRole('button', { name: 'build dev' }).focus()
   await page.keyboard.press('Enter')
   await changes.getByRole('heading', { name: 'Unreleased' }).waitFor()
