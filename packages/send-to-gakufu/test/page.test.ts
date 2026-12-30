@@ -91,7 +91,7 @@ test('a page that has only the text of a free tab gives it, with everything else
   })
 })
 
-test('facts of another kind than expected are passed over', () => {
+test('facts of another kind than expected are passed over, and strum patterns sent as none', () => {
   const odd = pageWith(
     { song_name: 7, tonality_name: 'Em', tab_access_type: 'public' },
     {
@@ -109,7 +109,7 @@ test('facts of another kind than expected are passed over', () => {
     tuning: '',
     key: 'Em',
     shapes: [],
-    strums: [],
+    strums: [null, null],
   })
 })
 

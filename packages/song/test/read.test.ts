@@ -573,3 +573,19 @@ test('a tuning or a key that a page names in no known way is told of', () => {
     { what: 'The key “H”, which can’t be read', count: 1 },
   ])
 })
+
+test('a strum pattern a page has that can’t be read is told of, and the others are kept', () => {
+  const [strum] = SENT.strums
+  assert.ok(strum)
+  const { song, told } = readSentSheet(
+    { ...SENT, strums: [{ ...strum, division: 32 }, null, strum] },
+    'sent',
+  )
+  assert.deepEqual(
+    song.strums?.map(({ part }) => part),
+    ['Verse'],
+  )
+  assert.deepEqual(told, [
+    { what: 'Strum patterns that can’t be read', count: 2 },
+  ])
+})

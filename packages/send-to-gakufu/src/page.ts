@@ -3,11 +3,7 @@
 // too, which those scripts take out as they start. The site may change it at
 // any time, so nothing in it is taken for granted.
 
-import {
-  withoutSiteMarks,
-  type SheetOnPage,
-  type StrumOnPage,
-} from '@gakufu/core/sheetFragment'
+import { withoutSiteMarks, type SheetOnPage } from '@gakufu/core/sheetFragment'
 
 // Thrown when a page has no sheet to take. Its message is for the person
 // looking at the page.
@@ -48,27 +44,25 @@ function shapesIn(applicature: unknown): SheetOnPage['shapes'] {
   })
 }
 
-// The strum patterns the page draws. A pattern whose steps can't be read is
-// left out, and the sheet is still whole.
-function strumsIn(strummings: unknown): StrumOnPage[] {
+// The strum patterns the page draws, and null for one whose steps can't be read,
+// so that Gakufu can say so. The sheet is still whole.
+function strumsIn(strummings: unknown): SheetOnPage['strums'] {
   if (!Array.isArray(strummings)) return []
-  return strummings.flatMap((strumming: unknown) => {
+  return strummings.map((strumming: unknown) => {
     const tempo = Math.round(Number(at(strumming, 'bpm')))
     const division = Number(at(strumming, 'denuminator'))
     const steps = at(strumming, 'measures')
     const codes = Array.isArray(steps)
       ? steps.map((step: unknown) => Number(at(step, 'measure')))
       : []
-    if (codes.length === 0 || !codes.every(Number.isInteger)) return []
-    return [
-      {
-        part: textAt(strumming, 'part'),
-        tempo: tempo > 0 ? tempo : 0,
-        division,
-        triplets: Boolean(at(strumming, 'is_triplet')),
-        codes,
-      },
-    ]
+    if (codes.length === 0 || !codes.every(Number.isInteger)) return null
+    return {
+      part: textAt(strumming, 'part'),
+      tempo: tempo > 0 ? tempo : 0,
+      division,
+      triplets: Boolean(at(strumming, 'is_triplet')),
+      codes,
+    }
   })
 }
 

@@ -143,6 +143,8 @@ export function sheetFromLink(fragment: string): SentSheet {
       const frets = given.map((fret) => fret ?? undefined)
       return { name, written: writtenShape(frets), frets }
     }),
-    strums: (sheet.strums ?? []).filter(isStrum),
+    strums: (sheet.strums ?? []).map((strum) =>
+      isStrum(strum) ? strum : null,
+    ),
   }
 }

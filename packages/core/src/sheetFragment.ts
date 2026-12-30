@@ -17,7 +17,8 @@ export type SheetOnPage = {
   // The fret of each string, the lowest string first, and null for one that
   // is not played.
   shapes: { name: string; frets: (number | null)[] }[]
-  strums: StrumOnPage[]
+  // Null for a pattern on the page that can't be read.
+  strums: (StrumOnPage | null)[]
 }
 
 // A strum pattern as the page's data has it.

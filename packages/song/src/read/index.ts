@@ -127,9 +127,14 @@ export function readSentSheet(
     if (named) facts.key = named
     else tell(`The key “${key}”, which can’t be read`)
   }
+  const patterns = strums.flatMap((strum) => {
+    const pattern = patternOnPage(strum)
+    if (!pattern) tell('Strum patterns that can’t be read')
+    return pattern ?? []
+  })
   const read = orSongError(() =>
     songIn(text, id, facts, {
-      strums: strums.flatMap((strum) => patternOnPage(strum) ?? []),
+      strums: patterns,
       shapes: shapes.map(({ name, frets }) => ({
         name,
         frets: frets.map((fret) => fret ?? null),

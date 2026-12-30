@@ -79,7 +79,7 @@ test('a sheet’s fragment gives back its text, its facts, and its shapes', () =
   })
 })
 
-test('a sheet’s strum patterns arrive with it, but for one that no page has', () => {
+test('a sheet’s strum patterns arrive with it, each that can’t be read as none', () => {
   const strum = {
     part: 'Verse',
     tempo: 92,
@@ -98,11 +98,12 @@ test('a sheet’s strum patterns arrive with it, but for one that no page has', 
           { ...strum, codes: ['1'] },
           { ...strum, tempo: -1 },
           'down',
+          null,
         ],
       }),
     ),
   )
-  assert.deepEqual(strums, [strum])
+  assert.deepEqual(strums, [strum, null, null, null, null, null, null])
 })
 
 test('a fragment that is no sheet’s is told from one that is', () => {

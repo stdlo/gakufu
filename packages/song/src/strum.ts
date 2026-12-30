@@ -61,9 +61,12 @@ const SITE_STROKES = new Map<number, Stroke>([
   [203, 'rest'],
 ])
 
-// A pattern as a tab's page has it, or none for one in steps of a length that
-// the site does not have.
-export function patternOnPage(strum: StrumOnPage): StrumPattern | undefined {
+// A pattern as a tab's page has it, or none for one that can't be read, as in
+// steps of a length that the site is not known to have.
+export function patternOnPage(
+  strum: StrumOnPage | null,
+): StrumPattern | undefined {
+  if (!strum) return undefined
   const { part, tempo, division, triplets, codes } = strum
   if (!isOneOf(division, DIVISIONS)) return undefined
   return {
