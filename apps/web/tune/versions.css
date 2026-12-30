@@ -1,0 +1,15 @@
+/* DialKit lays the versions out side by side in the page itself, where the
+   app's rules for a button reach them, and doesn't see the panel, which is
+   out of the page's reach. These undo the one and leave room for the other. */
+.dialkit-version-overlay button {
+  border: none !important;
+  border-radius: var(--dialkit-card-radius, 14px) !important;
+  background: var(--dialkit-overlay-card) !important;
+  color: var(--dialkit-overlay-text) !important;
+  box-shadow: var(--dialkit-overlay-shadow) !important;
+  translate: none !important;
+}
+
+.dialkit-version-overlay-scroll {
+  padding-right: 340px !important;
+}

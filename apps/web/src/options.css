@@ -83,7 +83,7 @@
    on, name and picture together, has a ring of the colour round all of it,
    so that both show on the one that is chosen. */
 .pictures .name + * {
-  outline: 1px solid var(--edge);
+  outline: var(--line) solid var(--edge);
   outline-offset: 1px;
 }
 
@@ -116,7 +116,7 @@
   gap: var(--space-2);
   padding: 0 var(--space-4);
   background: var(--chrome);
-  border-bottom: 1px solid var(--edge);
+  border-bottom: var(--line) solid var(--edge);
 }
 
 .miniature .mini-bar i {
@@ -156,7 +156,7 @@
 
 .miniature .mini-foot {
   background: var(--chrome);
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
 }
 
 .miniature .mini-foot i {

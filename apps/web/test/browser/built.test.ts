@@ -72,6 +72,11 @@ const unendingFetch = new EventEmitter<{ asked: []; leftOff: [] }>()
 let slowFolder: string | undefined
 type Sending = { response: ServerResponse; left: Buffer }
 const sending = new Set<Sending>()
+// Whether what reads a PDF runs with no way to switch stacks in WebAssembly,
+// as in Safari before 27.
+let isWithoutSwitching = false
+const NO_SWITCHING =
+  'delete WebAssembly.Suspending; delete WebAssembly.promising;\n'
 let server: Server
 let browser: Browser
 let address: string
@@ -122,6 +127,9 @@ before(async () => {
           'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
           'cache-control': isKept ? 'max-age=600' : 'no-store',
         })
+        if (isWithoutSwitching && file.startsWith('reader/readPages')) {
+          response.write(NO_SWITCHING)
+        }
         if (slowFolder && file.startsWith(slowFolder)) {
           response.flushHeaders()
           const slowly = { response, left: body }
@@ -346,9 +354,9 @@ function pressRead(page: Page): Promise<void> {
   return page.getByRole('button', { name: 'Read', exact: true }).click()
 }
 
-// The reader has all it needs and has begun on the page.
+// The reader has all it needs, and has found the staves of the page.
 function readingBegun(page: Page): Promise<void> {
-  return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 120_000 })
+  return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 300_000 })
 }
 
 // The reader's workers have ended, which a browser may tell a test a
@@ -370,10 +378,11 @@ async function cancelReading(page: Page): Promise<void> {
 const TIME_TO_READ = { timeout: 600_000 }
 
 test(
-  'a PDF is read in the page once “Read” is pressed, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
+  'a PDF is read in the page once “Read” is pressed, in a browser that can’t switch stacks in WebAssembly, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
   TIME_TO_READ,
   async () => {
     asked.length = 0
+    isWithoutSwitching = true
     const page = await openControlled()
     const elsewhere: string[] = []
     const sent: string[] = []
@@ -392,6 +401,7 @@ test(
 
     await pressRead(page)
     await page.locator('.systems svg').first().waitFor({ timeout: 600_000 })
+    isWithoutSwitching = false
     // Its title and its composer are the words the PDF holds over the music.
     const score = await savedScore(page, 'Minuet in A minor')
     assert.equal(score.composer, 'Johann Sebastian Bach')
@@ -450,9 +460,12 @@ test('“Cancel” ends the reader’s workers, and “Read” is there again wi
   await page.context().close()
 })
 
+const SEGNET =
+  'reader/homr-1.0.0/segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f.zip'
+
 test('“Cancel” leaves off fetching what reads the music', async () => {
   const page = await openControlled()
-  unending = 'reader/homr-1.0.0/numbers_v1.zip'
+  unending = SEGNET
   const within = { signal: AbortSignal.timeout(60_000) }
   const asked = once(unendingFetch, 'asked', within)
   const leftOff = once(unendingFetch, 'leftOff', within)
@@ -504,7 +517,7 @@ test(
     await page
       .getByRole('alert')
       .getByText('The reader didn’t load. Check the network, then “Read”.')
-      .waitFor({ timeout: 120_000 })
+      .waitFor({ timeout: 300_000 })
     await workersEnded(page)
     refused = undefined
     await pressRead(page)
@@ -544,10 +557,93 @@ test(
   },
 )
 
-test('a device that says it has 2 GB of memory is told to use the script, and nothing is fetched', async () => {
+const CUT_SHORT =
+  'The browser stopped the reader. Close tabs, or use a computer.'
+
+test(
+  'a reading that the browser ended with the page is told of once, the next time the library is opened',
+  chromiumOnly('Only Chromium lets a test end a page as a lack of memory does'),
+  async () => {
+    const page = await openControlled()
+    const context = page.context()
+    await chooseMinuet(page)
+    await pressRead(page)
+    await page.getByText('Fetching the reader…').waitFor()
+    // Another page opened meanwhile has nothing to tell of.
+    const other = await context.newPage()
+    await other.goto(address)
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
+    assert.equal(await other.getByText(CUT_SHORT).count(), 0)
+
+    const crashed = page.waitForEvent('crash')
+    const browserSide = await context.newCDPSession(page)
+    // Never answered, since there is no page left to answer.
+    void browserSide.send('Page.crash').catch(() => undefined)
+    await crashed
+    await other.reload()
+    await other.getByRole('alert').getByText(CUT_SHORT).waitFor()
+    await other.reload()
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
+    assert.equal(await other.getByText(CUT_SHORT).count(), 0)
+    await context.close()
+  },
+)
+
+test('a reading that was cancelled, or left by loading the page again, is not told of as one the browser ended', async () => {
+  const page = await openControlled()
+  await chooseMinuet(page)
+  await pressRead(page)
+  await cancelReading(page)
+  await page.reload()
+  await chooseMinuet(page)
+  assert.equal(await page.getByText(CUT_SHORT).count(), 0)
+  await pressRead(page)
+  await page.getByText('Fetching the reader…').waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: 'Bring in' }).waitFor()
+  assert.equal(await page.getByText(CUT_SHORT).count(), 0)
+  await page.context().close()
+})
+
+test('over plain HTTP, where a browser has no locks and no service worker, a reading begins', async () => {
+  const context = await browser.newContext()
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(Navigator.prototype, 'locks')
+    Reflect.deleteProperty(Navigator.prototype, 'serviceWorker')
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page.getByText('Fetching the reader…').waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  await cancelReading(page)
+  await workersEnded(page)
+  await context.close()
+})
+
+test('a browser older than the reader needs is told which would do, and nothing is fetched', async () => {
   const context = await browser.newContext()
   await context.addInitScript(() =>
-    Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }),
+    Reflect.deleteProperty(Promise, 'withResolvers'),
+  )
+  const page = await context.newPage()
+  await page.goto(address)
+  asked.length = 0
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page
+    .getByRole('alert')
+    .getByText('Needs Safari 17.4, Chrome 119, or newer. Or use the script.')
+    .waitFor()
+  assert.deepEqual(askedOfReader(), [])
+  await context.close()
+})
+
+test('a device that says it has 1 GB of memory is told to use the script, and nothing is fetched', async () => {
+  const context = await browser.newContext()
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, 'deviceMemory', { get: () => 1 }),
   )
   const page = await context.newPage()
   await page.goto(address)
@@ -974,6 +1070,7 @@ test('the licences, opened from Options, name every package in the app with the 
     'homr model weights by the homr contributors, https://github.com/liebharc/homr, licensed under CC BY-SA 4.0',
     'Creative Commons Attribution-ShareAlike 4.0 International Public License',
     'Mozilla Public License Version 2.0',
+    'Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru)',
     'PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2',
     'Copyright (c) Microsoft Corporation',
     'Author: Alexander Holm',

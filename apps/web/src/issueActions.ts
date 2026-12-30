@@ -3,8 +3,10 @@
 
 import {
   clearUnsure,
+  correctTime,
   fillWithRests,
   passAsRight,
+  playUnsaidGroups,
   setPickup,
   setTime,
   shortenHold,
@@ -13,17 +15,13 @@ import {
   type EventRef,
   type MeasureRef,
   type Score,
+  type UnsaidGroups,
 } from '@gakufu/core'
 import { commit, holdsSelecting, refuse, type Editor } from './editor.ts'
+import { isInRange } from './findings.ts'
 import { inWords, type Told } from './pointer.ts'
 import { goToMeasure, select } from './selection.ts'
-import {
-  isInRange,
-  isUnsureKind,
-  issuesOf,
-  type Issue,
-  type IssueKind,
-} from './issues.ts'
+import { isUnsureKind, issuesOf, type Issue, type IssueKind } from './issues.ts'
 
 export const NO_ISSUES = 'No issues.'
 
@@ -102,11 +100,12 @@ export function passIssue(editor: Editor): Editor {
   return { ...there, notice: leftWords(done.score) }
 }
 
-// Takes in a change that puts right an issue, and says how many are left.
-function fixed(editor: Editor, changed: Score): Editor {
+// Takes in a change that puts right an issue, and says how many are left, after
+// what else there is to say of it.
+function fixed(editor: Editor, changed: Score, says = ''): Editor {
   const done = commit(editor, changed, {})
   if (done.score === editor.score || done.notice) return done
-  return { ...done, notice: leftWords(done.score) }
+  return { ...done, notice: says + leftWords(done.score) }
 }
 
 function eventsOf(score: Score, issue: Issue): EventRef[] {
@@ -131,12 +130,48 @@ function timeFrom(score: Score, first: number): number {
   return score.measures[first - 1]?.pickup ? first - 1 : first
 }
 
+// What the button says that plays groups with no figure over them as groups.
+const TO_A_BEAT: Record<UnsaidGroups, string> = {
+  six: 'Six to a beat',
+  three: 'Three to a beat',
+  both: '3 and 6 a beat',
+}
+
+// Plays the groups of an issue as groups, in its measures and in every
+// other of the score that the same makes right.
+function groupsFix(score: Score, groups: UnsaidGroups): Fix {
+  const alike = issuesOf(score).filter((issue) => issue.groups === groups)
+  const measures = [
+    ...new Set(alike.flatMap(({ at }) => at.map(({ measure }) => measure))),
+  ]
+  const name = TO_A_BEAT[groups]
+  // Most of the measures may be out of sight, so how many there are is said
+  // before the press and after it.
+  const count = measures.length > 1 ? `${measures.length} measures` : undefined
+  return {
+    label: count ? `${name}, ${count}` : name,
+    does: (editor) =>
+      fixed(
+        editor,
+        playUnsaidGroups(editor.score, measures),
+        count && `${count} changed. `,
+      ),
+  }
+}
+
 // What can be done about an issue, each as a button: the changes that put it
 // right, then leaving it as it is.
 export function fixesFor(issue: Issue, score: Score): Fix[] {
-  const { kind, first, last, time } = issue
+  const { kind, first, last, time, groups, misread } = issue
   const one = first === last
   const fixes: Fix[] = []
+  if (misread) {
+    fixes.push({
+      label: `Make it ${misread.time.beats}/${misread.time.beatType}`,
+      does: (editor) => fixed(editor, correctTime(editor.score, misread)),
+    })
+  }
+  if (groups) fixes.push(groupsFix(score, groups))
   if (time) {
     fixes.push({
       label: `Set ${time.beats}/${time.beatType} from here`,
@@ -184,6 +219,7 @@ export function fixesFor(issue: Issue, score: Score): Fix[] {
 export const TAGS: Record<IssueKind, string> = {
   short: 'short',
   long: 'long',
+  time: 'time',
   page: 'unsure',
   take: 'unsure',
   unsure: 'unsure',

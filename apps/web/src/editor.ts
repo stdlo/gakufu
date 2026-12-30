@@ -30,10 +30,10 @@ import {
   type Pitch,
   type Score,
 } from '@gakufu/core'
+import { withoutStalePasses } from './findings.ts'
 import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, pressedBy, type Told } from './pointer.ts'
-import { withoutStalePasses } from './issues.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is

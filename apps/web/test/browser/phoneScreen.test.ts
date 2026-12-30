@@ -1177,7 +1177,7 @@ for (const [width, height, music] of [
   test(`while a score read from a page is checked, its music is at least ${music} pixels wide with a whole line in sight, and the line being checked and its measure in the score and on the page are in reach, on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
     const list = await checkMinuet(page)
-    const line = list.locator('.issue-line', { hasText: 'Measure 13:' })
+    const line = list.locator('.issue-line', { hasText: 'Measure 13,' })
     const inScore = page.locator('.overlay .issue-tag.current')
     const onPage = page.locator('.source-page .current')
     const original = list.getByRole('button', { name: 'Original' })
@@ -1227,7 +1227,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   const original = list.getByRole('button', { name: 'Original' })
   const score = page.locator('.sheet')
   const pages = page.getByLabel('Original pages')
-  await list.locator('.issue-line', { hasText: 'Measure 13:' }).tap()
+  await list.locator('.issue-line', { hasText: 'Measure 13,' }).tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
     [true, false],

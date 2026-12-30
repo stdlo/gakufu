@@ -137,6 +137,21 @@ function areClefChanges(value: unknown, start: unknown): boolean {
   })
 }
 
+// The beams of a voice: each from a tick of the measure up to a later one.
+function areBeams(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= MOST.events &&
+      value.every(
+        (beam) =>
+          isObject(beam) &&
+          isWithin(beam.from, 0, MOST.measureTicks) &&
+          isWithin(beam.to, beam.from + 1, MOST.measureTicks),
+      ))
+  )
+}
+
 // A staff's measure with one or two voices, the first of which is never
 // empty: the editor always leaves rests there. Every rest of the first is
 // printed, and something of a second is.
@@ -165,6 +180,7 @@ function isStaffMeasure(
         Array.isArray(voice.events) &&
         voice.events.length <= MOST.events &&
         voice.events.every((event) => isEvent(event, instrument)) &&
+        areBeams(voice.beams) &&
         (voice.events.length === 0 ||
           voice.events.some((event) => !event.hidden)),
     ) &&

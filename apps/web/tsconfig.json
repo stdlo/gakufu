@@ -5,5 +5,12 @@
     "types": ["vite/client", "node"],
     "jsx": "react-jsx"
   },
-  "include": ["icon", "src", "test", "vite.config.ts", "sendToGakufu.ts"]
+  "include": [
+    "icon",
+    "src",
+    "test",
+    "tune",
+    "vite.config.ts",
+    "sendToGakufu.ts"
+  ]
 }

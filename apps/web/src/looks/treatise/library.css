@@ -31,7 +31,7 @@
   [data-look='treatise'] .library .rows > li {
     background: none;
     border: none;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: var(--line) solid var(--ink);
   }
 
   [data-look='treatise'] .library .rows > li:has(> a) {
@@ -74,8 +74,7 @@
   /* The round label is a circle with the foot of it filled in, and a staff
      cut out of the black. */
   [data-look='treatise'] .sticker {
-    --sticker-most: 216px;
-    border: 1px solid var(--ink);
+    border: var(--line) solid var(--ink);
     background:
       repeating-linear-gradient(
           to bottom,
@@ -111,7 +110,7 @@
        makes the label: the room the black takes is kept under the print. */
     [data-look='treatise'] .library > .sticker button {
       align-content: center;
-      font-size: 0.68rem;
+      font-size: var(--treatise-print);
       line-height: 1.6;
     }
 

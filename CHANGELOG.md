@@ -162,6 +162,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A time signature that was read wrong is one line in “Issues”, where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
+- Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in “Issues”, in every measure that comes right by it.
+- A PDF or a photo is read in Safari from 17.4, on an iPhone and an iPad too, in Chrome from 119, and in Firefox from 124, where it needed Safari 27, Chrome 137, or Firefox 153.
+- Reading a page of a PDF takes about 1 GB of memory, where it took 1.7 GB in Chrome and 2.7 GB in Safari’s engine.
+- A reading that the browser stops, as an iPhone does to a page that takes too much memory, is told of the next time the library is opened, and what a browser can’t read is refused with what would read it.
 - A pasted tab keeps its hammer-ons (`5h7`), pull-offs (`7p5`), slides (`5/7`, `/7`, `7\`), and bends (`7b9`, `7b9r7`): the fret a bend goes to was a note of its own before.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
@@ -248,7 +253,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
-- Options stays still while it is chosen from: the panel and every control in it keep their places in every look, light or dark, and roomy or compact.
+- Options stays still while it is chosen from: the panel and every control in it keep their places in every look, light or dark.
 - A second press right after choosing Treatise in Options no longer closes it.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
 - Lists, in the library: a named list of scores for a lesson or a session, ordered by dragging or with the arrow keys, which opens on its first score for reading, says where you are, as “3 of 8”, and goes to the score before and after from an arrow in each corner, a finger drawn sideways, or `Shift+PgDn` and `Shift+PgUp`. Each score comes back at the line it was left at.

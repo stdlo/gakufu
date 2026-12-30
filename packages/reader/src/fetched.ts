@@ -1,27 +1,38 @@
-// Fetches one of the app's own files whole, telling how much has come.
-export async function fetched(
+// Thrown when one of the app's own files did not come, or not whole. Anything
+// else that breaks, as for want of memory, is another error.
+export class NotFetched extends Error {}
+
+// What comes of a promise that only the network is likely to break.
+export async function orNotFetched<T>(coming: Promise<T>): Promise<T> {
+  try {
+    return await coming
+  } catch (error) {
+    if (error instanceof NotFetched) throw error
+    throw new NotFetched('A file did not come', { cause: error })
+  }
+}
+
+// Fetches one of the app's own files.
+export async function fetched(address: string): Promise<Response> {
+  const response = await orNotFetched(fetch(address))
+  if (!response.ok) {
+    throw new NotFetched(`${address} answered ${response.status}`)
+  }
+  return response
+}
+
+// Fetches one of the app's own files and gives each piece of it as it comes,
+// for a file too large to be held whole.
+export async function fetchedInPieces(
   address: string,
-  onBytes: (count: number) => void,
-): Promise<Uint8Array> {
-  const response = await fetch(address)
-  if (!response.ok || !response.body) {
-    throw new Error(`${address} answered ${response.status}`)
-  }
-  const pieces: Uint8Array[] = []
-  let length = 0
-  const reader = response.body.getReader()
+  onPiece: (piece: Uint8Array<ArrayBuffer>) => Promise<void>,
+): Promise<void> {
+  const { body } = await fetched(address)
+  if (!body) throw new NotFetched(`${address} answered with nothing`)
+  const reader = body.getReader()
   for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    pieces.push(value)
-    length += value.length
-    onBytes(value.length)
+    const { done, value } = await orNotFetched(reader.read())
+    if (done) return
+    await onPiece(value)
   }
-  const whole = new Uint8Array(length)
-  let filled = 0
-  for (const piece of pieces) {
-    whole.set(piece, filled)
-    filled += piece.length
-  }
-  return whole
 }
