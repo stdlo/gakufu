@@ -1,54 +1,100 @@
 // homr's models under ONNX Runtime Web, as the stand-in for Python's
-// onnxruntime asks for them (`python/onnxruntime`).
+// onnxruntime asks for them (`python/onnxruntime`): each is answered at
+// once, which every browser's WebAssembly can wait for.
 
-import { InferenceSession, Tensor } from 'onnxruntime-web/wasm'
+import { Unzip, UnzipPassThrough } from 'fflate'
+import { fetchedInPieces } from './fetched.ts'
+import type { OnnxRuntime, Session, Tensor } from './onnxRuntime.ts'
 
 export type PageModels = {
-  tensor: (kind: Tensor.Type, data: Tensor.DataType, dims: number[]) => Tensor
-  open: (path: string) => Promise<InferenceSession>
+  tensor: (kind: string, dims: number[]) => Tensor
+  open: (path: string) => Session
   run: (
-    session: InferenceSession,
-    feeds: InferenceSession.FeedsType,
-    names?: string[],
-  ) => Promise<Tensor[]>
+    session: Session,
+    inputs: Map<string, Tensor>,
+    outputs?: string[],
+  ) => Tensor[]
 }
 
-// `model` gives a model's file by its name. `onRun` is told the name of
-// the model each time one has run.
+// Opens the model whose zip is at `address`. It is unpacked as it comes,
+// into the runtime's own memory: neither the zip nor the model is ever held
+// whole beside it. `onBytes` is told of each piece that comes.
+export function openModel(
+  runtime: OnnxRuntime,
+  address: string,
+  unzipped: number,
+  onBytes: (count: number) => void,
+): Promise<Session> {
+  return runtime.open(unzipped, async (room) => {
+    const inflating = new DecompressionStream('deflate-raw')
+    let filled = 0
+    const filling = inflating.readable.pipeTo(
+      new WritableStream({
+        write(piece) {
+          room.set(piece, filled)
+          filled += piece.length
+          // Its memory is given back now, not when the browser next tidies up,
+          // or the pieces take as much again as the model.
+          piece.buffer.transfer(0)
+        },
+      }),
+    )
+    const packed = inflating.writable.getWriter()
+    // What fails in the unpacking is told of by the filling.
+    const ignore = () => undefined
+    filling.catch(ignore)
+    let isWhole = false
+    const unzip = new Unzip((file) => {
+      file.ondata = (error, piece, isLast) => {
+        if (error) throw error
+        packed.write(piece).catch(ignore)
+        if (!isLast) return
+        isWhole = true
+        packed.close().catch(ignore)
+      }
+      file.start()
+    })
+    // The browser unpacks the file, and only the zip around it is read here.
+    unzip.register(StillPacked)
+    await fetchedInPieces(address, async (piece) => {
+      onBytes(piece.length)
+      unzip.push(piece)
+      await packed.ready
+    })
+    if (!isWhole) throw new Error(`${address} came in part`)
+    await filling
+    if (filled !== unzipped) {
+      throw new Error(`${address} is not the size it was published at`)
+    }
+  })
+}
+
+// Hands on a file of a zip as it is packed.
+class StillPacked extends UnzipPassThrough {
+  static override compression = 8
+}
+
+// `opened` has each model that is open by its name. `onRun` is told the name
+// of a model each time it has run.
 export function pageModels(
-  model: (name: string) => Promise<Uint8Array>,
+  runtime: OnnxRuntime,
+  opened: Map<string, Session>,
   onRun: (name: string) => void,
 ): PageModels {
-  // homr opens some of its models afresh for every page, and each is
-  // started once.
-  const sessions = new Map<string, Promise<InferenceSession>>()
-  const names = new Map<InferenceSession, string>()
-
-  async function start(name: string): Promise<InferenceSession> {
-    // One thread and no graphics card, which every browser has.
-    const session = await InferenceSession.create(await model(name), {
-      executionProviders: ['wasm'],
-    })
-    names.set(session, name)
-    return session
-  }
-
+  const names = new Map<Session, string>()
   return {
-    tensor: (kind, data, dims) => new Tensor(kind, data, dims),
+    tensor: runtime.tensor,
     open(path) {
       const name = path.slice(path.lastIndexOf('/') + 1)
-      const session = sessions.get(name) ?? start(name)
-      sessions.set(name, session)
+      const session = opened.get(name)
+      if (!session) throw new Error(`${name} is not open`)
+      names.set(session, name)
       return session
     },
-    async run(session, feeds, wanted) {
-      const outputs = await session.run(feeds)
+    run(session, inputs, outputs) {
+      const given = session.run(inputs, outputs)
       onRun(names.get(session) ?? '')
-      return (wanted ?? session.outputNames).map((name) => {
-        const output = outputs[name]
-        if (!output) throw new Error(`The model gave no ${name}`)
-        return output
-      })
+      return given
     },
   }
 }

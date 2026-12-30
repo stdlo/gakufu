@@ -6,8 +6,8 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
-} from 'pdfjs-dist'
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker'
+} from 'pdfjs-dist/legacy/build/pdf.mjs'
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
 import { PDFJS } from './files.ts'
 import type { Word } from './words.ts'
 
@@ -95,6 +95,11 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
     // Letters are drawn from their outlines: a worker has no document to
     // load a PDF's fonts into.
     disableFontFace: true,
+    // Whether its worker sends a picture in the PDF as a bitmap, or as its
+    // numbers. The engine of an earlier Safari can lose a large bitmap on the
+    // way, and takes far more memory for it. It is told by having no
+    // `ImageDecoder`, without which the picture is the same either way.
+    isOffscreenCanvasSupported: 'ImageDecoder' in globalThis,
     // The names of the fonts, by which the fonts of music are told.
     fontExtraProperties: true,
   }).promise
@@ -149,14 +154,22 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
         ]
       })
       page.cleanup()
-      return {
-        picture: await canvas.convertToBlob({ type: 'image/png' }),
-        width: canvas.width,
-        height: canvas.height,
-        words,
-      }
+      return { ...(await pictureOf(canvas, { type: 'image/png' })), words }
     },
   }
+}
+
+// A page drawn on a canvas, as a file. The canvas is emptied: it is four
+// times the size of the page's pixels, and would last until the browser next
+// tidies up.
+export async function pictureOf(
+  canvas: OffscreenCanvas,
+  options: ImageEncodeOptions,
+): Promise<PagePicture> {
+  const { width, height } = canvas
+  const picture = await canvas.convertToBlob(options)
+  canvas.width = canvas.height = 0
+  return { picture, width, height }
 }
 
 export function contextOf(

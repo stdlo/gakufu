@@ -34,7 +34,7 @@ function tell(message: FromReader): void {
 addEventListener('message', ({ data }: MessageEvent<ToReader>) => {
   let doing: 'fetching' | 'reading' = 'fetching'
   readFiles(data.files, data.pages, data.base, (progress) => {
-    doing = progress.kind
+    doing = progress.kind === 'fetching' ? 'fetching' : 'reading'
     tell(progress)
   }).then(
     (read) => tell({ kind: 'read', read }),
