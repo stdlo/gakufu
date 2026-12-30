@@ -35,6 +35,13 @@ export type Changes = {
 // The most changes one answer lists. An answer of this many has more after it.
 export const MOST_CHANGES = 500
 
+// How long what is left at a place for a person's new device can be taken,
+// in seconds.
+export const HANDOVER_LASTS = 300
+
+// `GET /v1/handover/<name>`: whether a device has taken what was left.
+export type HandoverStanding = { taken: boolean }
+
 // Why a place refused, of the reasons the app says in words of its own.
 export const REASONS = [
   // The request was signed at a time too far from the place's clock.
@@ -48,6 +55,9 @@ export const REASONS = [
   'usedInvite',
   // Too many codes were tried from the same network in the last minute.
   'tooManyTries',
+  // Nothing is left under that name for a new device: it never was, another
+  // device has taken it, or its time is up.
+  'noHandover',
 ] as const
 export type Reason = (typeof REASONS)[number]
 

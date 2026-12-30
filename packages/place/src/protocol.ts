@@ -4,11 +4,13 @@
 
 export { sha256Hex, utf8 } from './bytes.ts'
 export {
+  HANDOVER_LASTS,
   MOST_CHANGES,
   PROTOCOL,
   type Change,
   type Changes,
   type Description,
+  type HandoverStanding,
   type Reason,
   type Refused,
 } from './contract.ts'

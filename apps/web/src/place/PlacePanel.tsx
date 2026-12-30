@@ -2,8 +2,8 @@ import {
   AddressError,
   checkInvite,
   checkPlace,
+  CodeError,
   identityOf,
-  InviteError,
   inviteOf,
   newSecret,
   OtherProtocol,
@@ -51,7 +51,7 @@ async function isAble(): Promise<boolean> {
 function whyNot(error: unknown): string {
   if (
     error instanceof AddressError ||
-    error instanceof InviteError ||
+    error instanceof CodeError ||
     error instanceof PhraseError
   ) {
     return error.message

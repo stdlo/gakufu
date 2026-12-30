@@ -10,8 +10,17 @@ export {
   type Held,
   type Place,
 } from './client.ts'
+export { HANDOVER_LASTS } from './contract.ts'
+export {
+  handoverIn,
+  handoverOf,
+  handoverText,
+  newHandover,
+  secretLeft,
+} from './handover.ts'
+export { CodeError } from './codes.ts'
 export { identityOf, newSecret, type Identity } from './identity.ts'
-export { InviteError, inviteOf } from './invite.ts'
+export { inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export {
   nothingFound,

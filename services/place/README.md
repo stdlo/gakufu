@@ -17,6 +17,9 @@ What has run: the Worker on Cloudflare and in its own local runtime, `wrangler d
 | `PUT /v1/library` | yes | Makes the key known, by the invite code in the body, which then lets nobody else in. A key that is known needs no code. `403` where it is not let in. |
 | `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; and whether the server knows the key. |
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes. |
+| `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
+| `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
+| `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name. |
 | `PUT /v1/library/<id>` | yes | Stores a sealed score: `If-None-Match: *` for a new one, `If-Match: "<rev>"` in the place of that revision. `412` when the score is at another. |
 | `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted, of 128 bytes at most. What it held before is then dropped. |
 
@@ -32,9 +35,19 @@ A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`.
 
 The server checks them against the request as it arrived and against its own address, and takes a signature for five minutes either side of its own clock. So a request made for one server is refused by another, and a write is taken once: it is taken only while the score is at the revision it names, which the write itself ends. A read can be asked again within the five minutes, which gives out only what is there. `signedLines` in `packages/place/src/signing.ts` builds the lines for both sides.
 
-The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `wrongInvite`, `usedInvite`, `tooManyTries`); and `rev`, the revision a score is at when a write named another.
+The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`); and `rev`, the revision a score is at when a write named another.
 
 A key that is not known is refused every write. One key may have twice as many scores as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
+
+## Adding a device
+
+A new device is given the person's secret by one that has it, through the server, which can't read it on the way. The device that has it makes a code of 60 random bits and shows it as letters and as a picture. From the code it makes a name and a key, by 600,000 rounds of PBKDF2 and then HKDF, seals the secret with the key, and leaves it under the name. The new device makes the same two from the code and takes what is there. `packages/place/src/handover.ts` is both sides.
+
+- The server is told the name and never the code. The name can't be worked back to the code, but by trying codes.
+- What was left is given out once, for five minutes. It is gone from its row as soon as it is taken, and the row itself with the next request about any handover after its time.
+- A backup, or a server that keeps what it should not, still has the sealed secret. To open it is to try the codes one by one: at a hundred thousand a second, half of them take over 180,000 years.
+- Tries at the server are not counted: with a few names there at a time among so many, a guess never meets one.
+- A key has one handover at most, so they take no room.
 
 ## Settings
 
@@ -64,7 +77,7 @@ It needs a Cloudflare account, which is free, and this repo with `pnpm install` 
 
 In the app, “Turn on syncing” in Options takes the code, and “Another server” under it the address. A later version is steps 3 and 4 again, in that order: whoever is in stays in, and goes on syncing in between.
 
-A page in view asks the server once a minute, and when its window gets the focus or a score is opened. Asking is one request while nothing has changed, and now and then one more, by which the browser checks that it may ask. So a device in view for eight hours costs about 500 requests, and one in view day and night about 1,500. A change costs each device a few more. A hidden page asks nothing.
+A page in view asks the server once a minute, and when its window gets the focus or a score is opened. Asking is one request while nothing has changed, and now and then one more, by which the browser checks that it may ask. So a device in view for eight hours costs about 500 requests, and one in view day and night about 1,500. A change costs each device a few more. A hidden page asks nothing. While a code for a new device is on the screen, its device asks every three seconds whether it was used, 100 requests at most.
 
 On the free plan nothing is billed. Past a day's limits (100,000 requests, 100,000 rows written) requests fail until midnight UTC, and the app waits and tries again.
 
@@ -90,7 +103,7 @@ pnpm invite 10
 
 At home the same command is told the SQLite file, `PLACE_DB=place.sqlite pnpm invite 10`, or run in the container, from the repo's root: `podman compose -f services/place/compose.yaml exec gakufu-place node /app/services/place/src/invite.ts 10`.
 
-It shows as many codes as it is asked for, once, on your screen alone: the server is given only their hashes. Give each to one person, who types it under “Turn on syncing”. A code lets in one new person, once, and does not run out. That person's other devices need none: they are let in by the 24 words. So the server takes as many people as it gave out codes.
+It shows as many codes as it is asked for, once, on your screen alone: the server is given only their hashes. Give each to one person, who types it under “Turn on syncing”. A code lets in one new person, once, and does not run out. That person's other devices need none: they are let in by the code that a synced device shows, or by the 24 words. So the server takes as many people as it gave out codes.
 
 A code is 80 random bits, and twenty wrong ones a minute are looked at from one sender. Past that every code of theirs is refused until the minute is over, which touches nobody else and nobody who is in. A sender is an IPv4 address, or the first half of an IPv6 one, since one connection is given all the addresses that share it. Senders whose address isn't known count as one.
 
@@ -106,7 +119,7 @@ To count, the server holds a SHA-256 of the sender's address and the minute, in 
 The tables are in `migrations`. A key is a row of `owners`, and its scores are rows of `library`.
 
 - Who uses it, and how much: `SELECT owner, COUNT(*), SUM(LENGTH(body)) FROM library GROUP BY owner`.
-- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted.
+- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted. All of a person's devices are one key, so this is also how to shut out a device that got hold of a person's secret: they stop syncing, start again with a new invite code, and their old key is blocked. A device signs with its key, so the key to block is the one with their scores in the statement above.
 - A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. A database made again knows nobody: each person stops syncing and starts again with a new code, and their library, which is still in their browser, is sent again.
 - On Cloudflare a statement is run with `pnpm exec wrangler d1 execute gakufu-place --remote --command "<statement>"`. At home it is run on the SQLite file, which is also all there is to back up.
 

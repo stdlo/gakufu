@@ -3,9 +3,13 @@ import { test } from 'node:test'
 import { odeToJoy, scoreToFile } from '@gakufu/core'
 import {
   AddressError,
+  CodeError,
+  handoverIn,
+  handoverOf,
+  handoverText,
   identityOf,
-  InviteError,
   inviteOf,
+  newHandover,
   newSecret,
   PhraseError,
   phraseOf,
@@ -171,7 +175,7 @@ test('an invite code is taken however it is typed, and one that can’t be one s
   ]) {
     assert.equal(inviteOf(typed), code)
   }
-  const isNone = new InviteError('A code has 16 letters and digits.')
+  const isNone = new CodeError('A code has 16 letters and digits.')
   for (const typed of ['', 'AB1D-0FGH-2345', 'AB1D-0FGH-2345-678!']) {
     assert.throws(() => inviteOf(typed), isNone)
   }
@@ -183,6 +187,48 @@ test('invite codes are made in four groups of four, none like another', () => {
   for (const code of codes) {
     assert.match(code, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/)
     assert.equal(inviteOf(code), code.replaceAll('-', ''))
+  }
+})
+
+test('a secret made ready to be handed over is sealed, under a name that says nothing of its code, and no two are alike', async () => {
+  const secret = filled(1)
+  const first = await newHandover(secret)
+  const second = await newHandover(secret)
+  assert.match(first.code, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/)
+  assert.notEqual(first.code, second.code)
+  assert.notEqual(first.name, second.name)
+  assert.equal(first.name.includes(handoverOf(first.code)), false)
+  assert.equal(first.sealed.length, 60)
+  assert.equal(
+    Buffer.from(first.sealed).includes(Buffer.from(secret.slice(0, 4))),
+    false,
+  )
+})
+
+test('the picture of a code says at which place it is good, and a picture of anything else is not taken for one', () => {
+  const text = 'gakufu:https://place.example.org#7K2MQ9XD4TRB'
+  assert.equal(
+    handoverText('https://place.example.org', '7K2M-Q9XD-4TRB'),
+    'gakufu:https://place.example.org#7K2M-Q9XD-4TRB',
+  )
+  for (const read of [
+    text,
+    'gakufu:https://place.example.org#7K2M-Q9XD-4TRB',
+  ]) {
+    assert.deepEqual(handoverIn(read), {
+      address: 'https://place.example.org',
+      code: '7K2MQ9XD4TRB',
+    })
+  }
+  for (const other of [
+    '',
+    'https://place.example.org#7K2MQ9XD4TRB',
+    'gakufu:https://place.example.org',
+    'gakufu:https://place.example.org#7K2M',
+    'gakufu:http://place.example.org#7K2MQ9XD4TRB',
+    `${text}#more`,
+  ]) {
+    assert.equal(handoverIn(other), undefined)
   }
 })
 

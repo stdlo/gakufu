@@ -1,8 +1,8 @@
-// A score sealed in the browser before it goes to a place, which holds what
-// it cannot read: the Gakufu file, compressed, under AES-GCM with a fresh
-// nonce. What is sealed is bound to the score's id, to the revision it is
-// stored as, and to whether it is the score or the word that it was deleted,
-// so a place cannot hand out one score for another, an earlier revision for
+// What is sealed in the browser before it goes to a place, which holds what
+// it cannot read: under AES-GCM with a fresh nonce. A score is its Gakufu
+// file, compressed, and is bound to its id, to the revision it is stored as,
+// and to whether it is the score or the word that it was deleted, so a place
+// cannot hand out one score for another, an earlier revision for
 // the latest, or a deletion nobody made.
 
 import { utf8 } from './bytes.ts'
@@ -27,18 +27,47 @@ async function through(
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
+// Seals bytes, bound to `as`, which says what they are and must be given
+// again to open them.
+export async function sealBytes(
+  key: CryptoKey,
+  as: Uint8Array<ArrayBuffer>,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES))
+  const sealed = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: as },
+    key,
+    bytes,
+  )
+  return Uint8Array.from([...nonce, ...new Uint8Array(sealed)])
+}
+
+export async function unsealBytes(
+  key: CryptoKey,
+  as: Uint8Array<ArrayBuffer>,
+  sealed: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const nonce = sealed.slice(0, NONCE_BYTES)
+  try {
+    const opened = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: nonce, additionalData: as },
+      key,
+      sealed.slice(NONCE_BYTES),
+    )
+    return new Uint8Array(opened)
+  } catch {
+    throw new SealError('Not sealed with this key as what it is said to be')
+  }
+}
+
 export async function seal(
   key: CryptoKey,
   bound: Bound,
   file: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES))
-  const sealed = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: nonce, additionalData: boundTo(bound) },
-    key,
-    await through(utf8(file), new CompressionStream('deflate-raw')),
-  )
-  return Uint8Array.from([...nonce, ...new Uint8Array(sealed)])
+  const packed = await through(utf8(file), new CompressionStream('deflate-raw'))
+  return sealBytes(key, boundTo(bound), packed)
 }
 
 export async function unseal(
@@ -46,23 +75,7 @@ export async function unseal(
   bound: Bound,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
-  let opened: ArrayBuffer
-  try {
-    opened = await crypto.subtle.decrypt(
-      {
-        name: 'AES-GCM',
-        iv: bytes.slice(0, NONCE_BYTES),
-        additionalData: boundTo(bound),
-      },
-      key,
-      bytes.slice(NONCE_BYTES),
-    )
-  } catch {
-    throw new SealError('Not sealed with this key as what it is said to be')
-  }
-  const file = await through(
-    new Uint8Array(opened),
-    new DecompressionStream('deflate-raw'),
-  )
+  const opened = await unsealBytes(key, boundTo(bound), bytes)
+  const file = await through(opened, new DecompressionStream('deflate-raw'))
   return new TextDecoder().decode(file)
 }

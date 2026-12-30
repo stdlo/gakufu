@@ -14,6 +14,7 @@ import {
   PlaceError,
   PlaceLies,
   placeOf,
+  secretLeft,
 } from '../src/index.ts'
 
 // A server that answers every request with `answer`, until the test ends.
@@ -133,4 +134,31 @@ test('a place that takes itself to be at another address than the one asked is n
     }),
   )
   await assert.rejects(checkPlace(place.address), AddressError)
+})
+
+// What a device leaves for the code 7K2MQ9XD4TRB, and under what name, made
+// with Node's own cryptography from what `handover.ts` says.
+const LEFT_AS = 'm-KkkUnNz_yrlwn3p93yb1Ywq3PVSBCzzrmksAbRPHo'
+const LEFT =
+  '050505050505050505050505a58b7c26e1d90a48d59d2008db0a2780d747b01d6f21f2d4918db64a346a23a9578d9c142cd38862d3787f81c87ba488'
+
+test('a code brings back the secret that was left for it, and the place is asked for its name and told neither the code nor who asks', async (t) => {
+  const asked: unknown[] = []
+  const place = await answering(t, (response) => {
+    const { method, url, headers } = response.req
+    asked.push([method, url, headers.authorization])
+    response.end(Buffer.from(LEFT, 'hex'))
+  })
+  assert.deepEqual(
+    await secretLeft(place.address, '7K2MQ9XD4TRB'),
+    new Uint8Array(32).fill(7),
+  )
+  assert.deepEqual(asked, [['POST', `/v1/handover/${LEFT_AS}`, undefined]])
+})
+
+test('a place that gives out what was not left for the code is found out', async (t) => {
+  const place = await answering(t, (response) =>
+    response.end(Buffer.from(LEFT, 'hex')),
+  )
+  await assert.rejects(secretLeft(place.address, '7K2MQ9XD4TRC'), PlaceLies)
 })
