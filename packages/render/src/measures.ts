@@ -42,6 +42,21 @@ export function sameInputs(a: unknown[] | undefined, b: unknown[]): boolean {
   )
 }
 
+// For each measure of a score that says where its lines start, the measure that
+// the next line starts with, or how many there are.
+function lineEnds(score: Score): number[] | undefined {
+  const starts = lineStarts(score)
+  if (!starts) return undefined
+  const isStart = new Set(starts)
+  const ends: number[] = []
+  let end = score.measures.length
+  for (let index = end - 1; index >= 0; index -= 1) {
+    ends[index] = end
+    if (isStart.has(index)) end = index
+  }
+  return ends
+}
+
 type Widths = WeakMap<object, { inputs: unknown[]; width: number }>
 
 // Everything that decides how measure `index` of a score is drawn: its
@@ -122,9 +137,9 @@ export class Measures {
   private readonly inputs: unknown[][] = []
   private readonly known: number[] = []
   private readonly numbers: number[]
-  // The measures after the first that the score has lines start with, where it
-  // says so.
-  private readonly lineStarts: number[] | undefined
+  // For each measure, the one that the line after its own is to start with,
+  // where the score says so.
+  private readonly lineEnds: number[] | undefined
   // The score as it is drawn, which is so far as it is written but for
   // these staves of its first `fitted` measures.
   private drawn: Score
@@ -144,7 +159,7 @@ export class Measures {
     this.startWidths = before?.startWidths ?? new Map()
     this.warningWidths = before?.warningWidths ?? new Map()
     this.numbers = measureNumbers(score.measures)
-    this.lineStarts = lineStarts(score)
+    this.lineEnds = lineEnds(score)
     this.staves = soundingStaves(score)
     this.runs = runningAlong(this.staves.length, this.count, (index) =>
       soundingStaves(this.drawn).map((measures) => measures[index]),
@@ -164,18 +179,24 @@ export class Measures {
   // with, or how many there are for the last line. Undefined where a line holds
   // as many as fit.
   lineEnd(first: number): number | undefined {
-    if (!this.lineStarts) return undefined
-    return this.lineStarts.find((start) => start > first) ?? this.count
+    return this.lineEnds?.[first]
+  }
+
+  // The line that the score wants to start at `first`, if it wants one there.
+  wantedLine(first: number): Line | undefined {
+    const end = this.lineEnd(first)
+    const isStart = first === 0 || this.lineEnd(first - 1) === first
+    return end !== undefined && isStart
+      ? { first, count: end - first }
+      : undefined
   }
 
   // Every line as the score wants it, or none where a line holds as many as
   // fit.
   wantedLines(): Line[] {
-    if (!this.lineStarts) return []
-    return [0, ...this.lineStarts].map((first) => ({
-      first,
-      count: (this.lineEnd(first) ?? this.count) - first,
-    }))
+    return (this.lineEnds ?? []).flatMap(
+      (_, first) => this.wantedLine(first) ?? [],
+    )
   }
 
   // The score as it is drawn on lines this wide: itself, but for measures
@@ -332,9 +353,10 @@ export class Measures {
     return width
   }
 
-  // A measure's width as it is written, whatever the width of a line.
-  writtenWidth(index: number): number {
-    return this.ownWidth(index, true)
+  // A measure's width as it is written, whatever the width of a line, or
+  // undefined where it is not known and may not be measured.
+  writtenWidth(index: number, mayMeasure: boolean): number | undefined {
+    return this.ownWidth(index, mayMeasure)
   }
 
   // A measure's width if it is known without measuring it.

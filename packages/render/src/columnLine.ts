@@ -80,7 +80,8 @@ const CLOSEST = 0.9
 // written in it makes the music smaller now and then and not at each note.
 const SIZES = 20
 
-// How many lines are measured to tell the size of a score by.
+// How many lines are measured to tell the size of a score by, before any is
+// laid out.
 const LINES_MEASURED = 4
 
 // The width the measures of a line share, in drawing units.
@@ -164,8 +165,33 @@ export function countFrom(
   return most && Math.min(most, Math.ceil(wanted / 2))
 }
 
+// How large the music may be, as a share of the size it is asked for in, for a
+// line whose end the score says to hold all its measures: 0 where that is
+// smaller than may be. Without `mayMeasure`, it is undefined where that takes a
+// width nobody has measured.
+function shareFor(
+  measures: Measures,
+  { first, count }: Line,
+  { width, look }: Shape,
+  mayMeasure: boolean,
+): number | undefined {
+  let needed =
+    SYSTEM_INDENT +
+    2 +
+    measures.startWidth(first) +
+    measures.warningWidth(first + count)
+  for (let index = first; index < first + count; index += 1) {
+    const own = measures.writtenWidth(index, mayMeasure)
+    if (own === undefined) return undefined
+    needed += own * CLOSEST
+    // One line of a hundred measures is not measured whole to say so.
+    if (width / needed < look.scale * look.smallest) return 0
+  }
+  return Math.min(1, width / needed / look.scale)
+}
+
 // How much there is to put side by side in a measure: the notes and rests of
-// the voice that has the most. It tells which lines are the fullest with
+// the voice that has the most. It tells which lines are likely the widest with
 // nothing measured.
 function fullness({ parts }: Score, index: number): number {
   const counts = parts.flatMap(({ staves }) =>
@@ -178,35 +204,49 @@ function fullness({ parts }: Score, index: number): number {
 
 // The look the score is drawn with on a page of this shape. Where the score
 // says which measures share a line, all of it is drawn smaller, as far as its
-// fullest line needs. Where that is smaller than may be, it is drawn at its
+// widest line needs. Where that is smaller than may be, it is drawn at its
 // full size, and the lines that don't fit are broken further.
-export function fittedLook(measures: Measures, { width, look }: Shape): Look {
-  const lines = measures.wantedLines()
-  if (lines.length === 0) return look
-  const full = lines
-    .map(({ first, count }) => {
-      const each = Array.from({ length: count }, (_, offset) =>
-        fullness(measures.score, first + offset),
-      )
-      return { first, count, held: each.reduce((sum, one) => sum + one, 0) }
-    })
-    .toSorted((a, b) => b.held - a.held)
-    .slice(0, LINES_MEASURED)
-  const shares = full.map(({ first, count }) => {
-    let needed =
-      SYSTEM_INDENT +
-      2 +
-      measures.startWidth(first) +
-      measures.warningWidth(first + count)
-    for (let index = first; index < first + count; index += 1) {
-      needed += measures.writtenWidth(index) * CLOSEST
-      // One line of a hundred measures is not measured whole to say so.
-      if (width / needed < look.scale * look.smallest) return 0
-    }
-    return width / needed / look.scale
+//
+// So that a long score is not measured whole to show its start, the widest is
+// looked for among the lines with the most notes, which are measured, and those
+// whose widths are known already. `needsOtherSize` says when a line that is
+// laid out later turns out wider.
+export function fittedLook(measures: Measures, shape: Shape): Look {
+  const { look } = shape
+  const lines = measures.wantedLines().map((line) => {
+    const each = Array.from({ length: line.count }, (_, offset) =>
+      fullness(measures.score, line.first + offset),
+    )
+    return { line, held: each.reduce((sum, one) => sum + one, 0) }
   })
+  const shares = lines
+    .toSorted((a, b) => b.held - a.held)
+    .map(
+      ({ line }, index) =>
+        shareFor(measures, line, shape, index < LINES_MEASURED) ?? 1,
+    )
   const share = Math.floor(Math.min(1, ...shares) * SIZES) / SIZES
   return share < look.smallest ? look : { ...look, scale: look.scale * share }
+}
+
+// Whether one of the systems just laid out is cut short of the line the score
+// wants, and that line, now measured, changes the size the score is to be drawn
+// at from `drawn`. `asked` is the shape before any such change.
+export function needsOtherSize(
+  measures: Measures,
+  systems: System[],
+  asked: Shape,
+  drawn: Look,
+): boolean {
+  let isAnyCut = false
+  for (const { plan, isChecked } of systems) {
+    const { first, count } = plan.line
+    const wanted = isChecked ? measures.wantedLine(first) : undefined
+    if (!wanted || wanted.count <= count) continue
+    shareFor(measures, wanted, asked, true)
+    isAnyCut = true
+  }
+  return isAnyCut && fittedLook(measures, asked).scale !== drawn.scale
 }
 
 // What decides the plan of the system of a line, but for the lines after

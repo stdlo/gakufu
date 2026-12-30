@@ -203,26 +203,36 @@ test('a pickup is not counted in the measure numbers', async () => {
   assert.deepEqual(numbers(await draw(pickup, 700)), [undefined, '8', '16'])
 })
 
+// How large the music of an open score is, 1 being the size it is asked for in.
+function sizeDrawn(page: Page): Promise<number | undefined> {
+  return page
+    .locator('.systems .vf-stave path')
+    .first()
+    .evaluate((path: SVGPathElement) => path.getScreenCTM()?.a)
+}
+
+// How large the music is on a page of a width, and the measure number of each
+// line.
+async function linesDrawn(
+  score: Score,
+  width: number,
+): Promise<(number | string | undefined)[]> {
+  const page = await openDrawn(score, width)
+  const numbers: (string | undefined)[] = []
+  for (const svg of await page.locator('.systems svg').all()) {
+    numbers.push(numberOf(await svg.evaluate(readMarks)))
+  }
+  const size = await sizeDrawn(page)
+  await page.context().close()
+  return [size, ...numbers]
+}
+
 test('lines start where they did in print, drawn smaller on a narrower page down to two thirds of the size, and are broken further at full size on one narrower still', async () => {
   const measures = Array.from({ length: 12 }, () => 'C5/e '.repeat(8).trim())
   const score = toggleLineStart(toggleLineStart(written([measures]), 4), 8)
-  // The measure number of each line, and how much smaller the music is.
-  const drawn = async (shown: Score, width: number) => {
-    const page = await openDrawn(shown, width)
-    const numbers: (string | undefined)[] = []
-    for (const svg of await page.locator('.systems svg').all()) {
-      numbers.push(numberOf(await svg.evaluate(readMarks)))
-    }
-    const size = await page
-      .locator('.systems .vf-stave path')
-      .first()
-      .evaluate((path: SVGPathElement) => path.getScreenCTM()?.a)
-    await page.context().close()
-    return [size, ...numbers]
-  }
-  assert.deepEqual(await drawn(score, 1200), [1, undefined, '5', '9'])
-  assert.deepEqual(await drawn(score, 700), [0.85, undefined, '5', '9'])
-  assert.deepEqual(await drawn(score, 400), [
+  assert.deepEqual(await linesDrawn(score, 1200), [1, undefined, '5', '9'])
+  assert.deepEqual(await linesDrawn(score, 700), [0.85, undefined, '5', '9'])
+  assert.deepEqual(await linesDrawn(score, 400), [
     1,
     undefined,
     '2',
@@ -232,19 +242,62 @@ test('lines start where they did in print, drawn smaller on a narrower page down
     '9',
     '11',
   ])
-  assert.deepEqual(await drawn(setLineBreaks(score, 3), 1200), [
+  assert.deepEqual(await linesDrawn(setLineBreaks(score, 3), 1200), [
     1,
     undefined,
     '4',
     '7',
     '10',
   ])
-  assert.deepEqual(await drawn(setLineBreaks(score, 'fit'), 1200), [
+  assert.deepEqual(await linesDrawn(setLineBreaks(score, 'fit'), 1200), [
     1,
     undefined,
     '6',
     '11',
   ])
+})
+
+// A tune of eighth notes with a line in print every four measures, sharps
+// making the last `wide` measures wider, and every line of as many notes.
+function wideAtTheEnd(count: number, wide: number): Score {
+  const measures = Array.from({ length: count }, (_, index) =>
+    `${index < count - wide ? 'C5' : 'C#5'}/e D${index < count - wide ? '' : '#'}5/e `
+      .repeat(4)
+      .trim(),
+  )
+  let score = written([measures])
+  for (let start = 4; start < count; start += 4) {
+    score = toggleLineStart(score, start)
+  }
+  return score
+}
+
+test('a line of print wider than those before it makes the whole score smaller, and is not broken', async () => {
+  const score = wideAtTheEnd(24, 8)
+  const lines = [undefined, '5', '9', '13', '17', '21']
+  assert.deepEqual(await linesDrawn(score, 1200), [1, ...lines])
+  assert.deepEqual(await linesDrawn(score, 900), [0.85, ...lines])
+  assert.deepEqual(await linesDrawn(score, 800), [0.75, ...lines])
+})
+
+test('a line of print far under the screen that is wider than the others makes the score smaller once it is laid out, and the page stays where it is', async () => {
+  const context = await newContext({ viewport: { width: 900, height: 600 } })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(wideAtTheEnd(160, 4))),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.locator('.system >> nth=39').waitFor({ state: 'attached' })
+  assert.equal(await page.locator('.system').count(), 40)
+  assert.equal(await sizeDrawn(page), 0.85)
+  assert.equal(
+    await page.evaluate(() => document.querySelector('.sheet')?.scrollTop),
+    0,
+  )
+  await context.close()
 })
 
 test('a tempo is counted in the beat and stands over the time signature', async () => {
