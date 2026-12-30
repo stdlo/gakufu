@@ -156,6 +156,7 @@ import {
   passCheck,
   stepCheck,
 } from '../src/checking.ts'
+import { wrongLength } from '../src/findings.ts'
 import { toCheck } from '../src/toCheck.ts'
 import { tiedToPages, withUnsureOfPages } from '../src/pages.ts'
 import {
@@ -5693,6 +5694,15 @@ test('a measure passed as right is not played as groups with the others', () => 
   const played = pressed(stepCheck(passed, 1), 'Six to a beat')
   assert.deepEqual(writtenIn(played.score, 1), ['6×s q h', 'w'])
   assert.deepEqual(writtenIn(played.score, 3), ['6×s6 q h', 'w'])
+})
+
+test('an edit leaves what was found of the length of every other measure as it was', () => {
+  const at = { ...upper(1), part: 0 }
+  const short = rewritten(quarters(3).score, upper(1), oneLess)
+  const found = wrongLength(short, at)
+  assert.equal(found?.kind, 'short')
+  const edited = rewritten(short, upper(2), oneLess)
+  assert.equal(wrongLength(edited, at), found)
 })
 
 test('a measure whose groups are not sure leaves the others of its stretch theirs', () => {

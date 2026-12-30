@@ -19,6 +19,7 @@ import {
   type Line,
   type Place,
 } from './groupPlaces.ts'
+import { lengthsIn } from './measures.ts'
 import {
   measureMetaAt,
   staffMeasureAt,
@@ -198,14 +199,6 @@ function findIn(score: Score, measure: number): Found | undefined {
   // is to be, its measure does not say.
   if (beat.dots > 0 || pickup) return undefined
   const whole = measureTicks(time)
-  const isTooLong = score.parts.some(({ staves }) =>
-    staves.some((staff) =>
-      staff.measures[measure]?.voices.some(
-        (voice) => voiceTicks(voice) > whole,
-      ),
-    ),
-  )
-  if (!isTooLong) return undefined
   const beatTicks = durationTicks(beat)
   const plain = plainLength(beatTicks)
   const lines = score.parts.map((part) =>
@@ -250,12 +243,15 @@ const lastFound = new WeakMap<
 
 function foundIn(score: Score, measure: number): Found | undefined {
   const meta = measureMetaAt(score, measure)
-  const from = [
-    pickupAfter(score, measure),
-    ...score.parts.flatMap(({ staves }) =>
-      staves.map((staff) => staff.measures[measure]),
-    ),
-  ]
+  const staves = score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => staff.measures[measure] ?? []),
+  )
+  const whole = measureTicks(meta.time)
+  const isTooLong = staves.some((staff) =>
+    lengthsIn(staff).some((length) => length > whole),
+  )
+  if (!isTooLong) return undefined
+  const from = [pickupAfter(score, measure), ...staves]
   const last = lastFound.get(meta)
   const isSame =
     last?.from.length === from.length &&

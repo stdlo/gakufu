@@ -3,7 +3,7 @@
 // the time signature itself.
 
 import {
-  correctTime,
+  isEmpty,
   measureFullness,
   misreadTimes,
   staffMeasureAt,
@@ -45,26 +45,36 @@ function isPassed(score: Score, measure: number): boolean {
   })
 }
 
+const NOTHING_WRONG: Rhythm = {
+  groups: new Map(),
+  misread: [],
+  isMisread: () => false,
+}
+
 export function rhythmOf(score: Score): Rhythm {
+  const wrong = score.measures.flatMap((_, measure) =>
+    stavesAt(score, measure).filter((at) => wrongLength(score, at)),
+  )
+  if (wrong.length === 0) return NOTHING_WRONG
   const passed = (measure: number) => isPassed(score, measure)
   const times = misreadTimes(score, passed)
   const sure = times.filter(({ isDoubtful }) => !isDoubtful)
   const misread = sure.map((time) => {
-    const corrected = correctTime(score, time)
-    const at = Array.from({ length: time.end - time.from }, (_, index) =>
-      stavesAt(score, time.from + index),
+    // A measure with no notes gets rests of the new length.
+    const comesRight = (at: MeasureRef) =>
+      isEmpty(staffMeasureAt(score, at)) ||
+      measureFullness(score, at, time.time) === undefined
+    const at = wrong.filter(
+      (one) =>
+        time.from <= one.measure &&
+        one.measure < time.end &&
+        !passed(one.measure) &&
+        comesRight(one),
     )
-      .flat()
-      .filter(
-        (ref) =>
-          !passed(ref.measure) &&
-          measureFullness(score, ref) !== undefined &&
-          measureFullness(corrected, ref) === undefined,
-      )
     return { time, at }
   })
   const groups = new Map<number, UnsaidGroups>()
-  score.measures.forEach((_, measure) => {
+  new Set(wrong.map(({ measure }) => measure)).forEach((measure) => {
     // Under a time signature that may be wrong nothing says how long it is to
     // be.
     const isTimeWrong = times.some(

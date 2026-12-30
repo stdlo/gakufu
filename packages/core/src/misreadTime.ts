@@ -2,7 +2,7 @@
 // length than the one it says.
 
 import { produce } from 'immer'
-import { isEmpty, setTime } from './measures.ts'
+import { lengthsIn, setTime } from './measures.ts'
 import type { Event, MeasureMeta, Score, TimeSignature } from './model.ts'
 import {
   beatOf,
@@ -11,7 +11,6 @@ import {
   measureTicks,
   pickupAfter,
   TICKS_PER_QUARTER,
-  voiceTicks,
 } from './ticks.ts'
 import { mayHaveUnsaidGroups } from './groupPlaces.ts'
 import { unsaidGroupsIn } from './unsaidGroups.ts'
@@ -51,30 +50,27 @@ function stretches(measures: MeasureMeta[]): { from: number; end: number }[] {
   }))
 }
 
+// How long the voices of a measure are on each staff with notes in it.
+function stavesIn(score: Score, measure: number): number[][] {
+  return score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => {
+      const held = staff.measures[measure]
+      const lengths = held ? lengthsIn(held) : []
+      return lengths.length > 0 ? [lengths] : []
+    }),
+  )
+}
+
 // How long a measure is, when every staff with notes in it says the same. A
 // voice after the first may end early.
 function lengthOf(score: Score, measure: number): number | undefined {
-  const staves = score.parts.flatMap((part) =>
-    part.staves.flatMap((staff) => {
-      const held = staff.measures[measure]
-      return held && !isEmpty(held) ? [held.voices.map(voiceTicks)] : []
-    }),
-  )
+  const staves = stavesIn(score, measure)
   const [[length = 0] = []] = staves
   const agree = staves.every(
     ([first, ...others]) =>
       first === length && others.every((ticks) => ticks <= length),
   )
   return agree && length > 0 ? length : undefined
-}
-
-function hasNotes(score: Score, measure: number): boolean {
-  return score.parts.some((part) =>
-    part.staves.some((staff) => {
-      const held = staff.measures[measure]
-      return held !== undefined && !isEmpty(held)
-    }),
-  )
 }
 
 // How many notes of a measure hide a beat of a time: each that sounds over one
@@ -129,7 +125,7 @@ function misreadIn(
   // may be as long as they are for that reason, so they are held to no length,
   // though they can be of the one the others agree on.
   const held = Array.from({ length: end - from }, (_, at) => from + at)
-    .filter((measure) => hasNotes(score, measure))
+    .filter((measure) => stavesIn(score, measure).length > 0)
     .map((measure) => ({
       measure,
       length: isPassed(measure) ? whole : lengthOf(score, measure),

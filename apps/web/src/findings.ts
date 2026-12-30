@@ -8,9 +8,11 @@ import {
   measureFullness,
   measureMetaAt,
   measureTicks,
+  pickupAfter,
   staffMeasureAt,
   tabPositions,
   voiceTicks,
+  type MeasureMeta,
   type MeasureRef,
   type Part,
   type Score,
@@ -53,10 +55,28 @@ export type WrongLength = {
   ticks: number
 }
 
+// What was last found of a staff's measure, and what besides the measure itself
+// decided it. An edit leaves nearly every measure as it was.
+const lastLength = new WeakMap<
+  StaffMeasure,
+  { meta: MeasureMeta; after: number; wrong: WrongLength | undefined }
+>()
+
 export function wrongLength(
   score: Score,
   at: MeasureRef,
 ): WrongLength | undefined {
+  const measure = staffMeasureAt(score, at)
+  const meta = measureMetaAt(score, at.measure)
+  const after = pickupAfter(score, at.measure)
+  const last = lastLength.get(measure)
+  if (last?.meta === meta && last.after === after) return last.wrong
+  const wrong = lengthWrongIn(score, at)
+  lastLength.set(measure, { meta, after, wrong })
+  return wrong
+}
+
+function lengthWrongIn(score: Score, at: MeasureRef): WrongLength | undefined {
   const fullness = measureFullness(score, at)
   if (!fullness) return undefined
   // Too long is said of the longest voice, and too short of the first,
