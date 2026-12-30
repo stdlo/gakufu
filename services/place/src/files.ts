@@ -215,7 +215,15 @@ export function filesIn(
       size,
       limits.everyone,
     )
-    if (counted === 0) throw await whyNoRoom(key, size)
+    if (counted > 0) return true
+    // Another device may have begun the same part since it was looked for.
+    const [begunSince] = await database.all(
+      'SELECT part FROM file_parts WHERE stem = ? AND part = ? AND bytes = ?',
+      stem,
+      part,
+      size,
+    )
+    if (!begunSince) throw await whyNoRoom(key, size)
     return true
   }
 
