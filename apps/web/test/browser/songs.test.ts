@@ -142,6 +142,18 @@ test('a pasted song is in the library as a song and by whom, is found by either,
   assert.deepEqual(errors, [])
 })
 
+test('a capo typed as 0 with a pasted song is none, whatever the sheet says', async () => {
+  const { page, errors } = await openApp()
+  await button(page, 'Import').click()
+  await button(page, 'Paste a tab').click()
+  await page.getByLabel('Tab or chord sheet').fill(PAPER_KITES)
+  await page.getByLabel('Capo').fill('0')
+  await button(page, 'Make it').click()
+  await sheet(page).waitFor()
+  assert.equal(await facts(page), '96 bpm')
+  assert.deepEqual(errors, [])
+})
+
 test('a tab under the names of its strings is a score, one longer than any song too', async () => {
   const { page, errors } = await openApp()
   const row = `|${'-'.repeat(32)}|${'-'.repeat(31)}|`

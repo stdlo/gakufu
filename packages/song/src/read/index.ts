@@ -124,17 +124,21 @@ export function readSong(
   return orSongError(() => songIn(text, id, { shapes: [] }))
 }
 
-// The song in a sheet that a tab's page sent. What the page says of it comes
-// before what its text says, which stays as a remark where it is another thing.
+// A sheet to make a song of, and what is known of it besides its text. A capo of
+// 0 is none, whatever the text says.
+export type SheetToRead = Omit<SentSheet, 'capo'> & { capo: number | undefined }
+
+// The song in a sheet. What is known of it comes before what its text says,
+// which stays as a remark where it is another thing.
 export function readSentSheet(
-  sheet: SentSheet,
+  sheet: SheetToRead,
   id: string,
 ): { song: Song; told: Told[] } {
   const { text, title, artist, capo, tuning, key, shapes, strums } = sheet
   const facts: Facts = {
     ...(title && { title }),
     ...(artist && { artist }),
-    ...(capo > 0 && { capo }),
+    ...(capo !== undefined && { capo }),
     shapes: [],
   }
   const { tell, told } = createTeller()

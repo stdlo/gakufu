@@ -37,7 +37,12 @@ export {
   songToFile,
 } from './file.ts'
 export { keyOf, semitonesAbove, stringNames } from './key.ts'
-export { isTabAlone, readSentSheet, readSong } from './read/index.ts'
+export {
+  isTabAlone,
+  readSentSheet,
+  readSong,
+  type SheetToRead,
+} from './read/index.ts'
 export { sectionPlayed } from './sections.ts'
 export {
   countsOf,

@@ -592,6 +592,16 @@ test('a strum pattern a page has that can’t be read is told of, and the others
   ])
 })
 
+test('a capo of 0 that is known of a sheet is none, whatever its text says', () => {
+  const text = 'Capo 2\n\nG\nla la'
+  const sheet = { ...SENT, text, tuning: '', key: '', strums: [] }
+  const capoOf = (capo: number | undefined) =>
+    readSentSheet({ ...sheet, capo }, 'sent').song.capo
+  assert.equal(capoOf(undefined), 2)
+  assert.equal(capoOf(5), 5)
+  assert.equal(capoOf(0), undefined)
+})
+
 const TAB = [
   'e|---0---1---|',
   'B|---1---3---|',
