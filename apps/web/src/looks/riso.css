@@ -261,13 +261,20 @@
   }
 
   [data-look='riso']
-    :is(.status, .saying, .typed-line, .plus-sheet, .under-score:not(:empty)) {
+    :is(
+      .status,
+      .saying,
+      .typed-line,
+      .plus-sheet,
+      .bar.under,
+      .under-score:not(:empty)
+    ) {
     border-top: 3px solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 -3px 0 var(--riso-first);
   }
 
-  [data-look='riso'] .bar.edit .group + .group:not(.segmented) {
+  [data-look='riso'] .bar.edit .group + .group {
     border-left-width: 2px;
     border-left-color: var(--riso-second);
   }

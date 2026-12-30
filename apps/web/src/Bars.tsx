@@ -5,31 +5,15 @@ import { Opener, Popover } from './Popover.tsx'
 import { commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
-import {
-  DotTool,
-  FLAT,
-  LengthTools,
-  SHARP,
-  useShownLength,
-} from './noteTools.tsx'
+import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { toCheck } from './toCheck.ts'
 import { useWholeRow } from './wholeRow.ts'
-import { MenuOpener } from './CommandMenu.tsx'
+import { closingFirst, MenuOpener } from './CommandMenu.tsx'
 import { HelpOpener } from './Help.tsx'
 import { ToCheckCount } from './ToCheck.tsx'
-import { hint, keepFocus, Tool, type Run } from './Tool.tsx'
+import { buttonWord, hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
-// The two shortest lengths are apart, since Measures does not offer them.
-const SHORTEST: DurationBase[] = ['64th', '32nd']
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
-
-// More of the music font: a triplet's number, the hairpins, the pedal's mark,
-// and the 8va an octave line starts with.
-const TRIPLET = '\uE883'
-const CRESCENDO = '\uE53E'
-const DIMINUENDO = '\uE53F'
-const PEDAL = '\uE650'
-const OTTAVA = '\uE511'
 
 // What the top bar has words on, the least needed first: the count is told by
 // its number, and Help and the command list by signs that every app has. What is done to the score keeps its words longest.
@@ -37,8 +21,6 @@ const WORDED = [
   '.to-check',
   '.help-opener',
   '.commands',
-  '.piano-opener',
-  '.app-options',
   '.fingering',
   '.this-score',
   '.read',
@@ -92,8 +74,6 @@ export function TopBar(props: {
   back: Back
   playing: boolean
   sidePanel: boolean
-  // Whether the piano keys are shown under the score.
-  piano: boolean
   // Whether the list of what is left to check is shown.
   checks: boolean
   // Whether the command list is open.
@@ -154,15 +134,6 @@ export function TopBar(props: {
         />
       </div>
       <ThisScoreOpener isNamed />
-      <Opener
-        popover="options"
-        className="tool app-options"
-        title={hint(commandById('options'))}
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sliders" />
-        <span>Options</span>
-      </Opener>
       <div className="commands">
         <Tool
           id="palette"
@@ -170,16 +141,6 @@ export function TopBar(props: {
           icon="search"
           text="Commands"
           opened={props.listing}
-        />
-      </div>
-      <div className="piano-opener">
-        <Tool
-          id="piano"
-          run={run}
-          icon="piano"
-          text="Piano"
-          label="Piano keys"
-          pressed={props.piano}
         />
       </div>
       <HelpOpener />
@@ -216,75 +177,63 @@ function ModeTools(props: { run: Run }) {
 }
 
 // The bar for changing the score, shown only while editing. Every tool has
-// one place, whatever the mode: first those that work in every mode, then
-// the length of the next note and the marks a note can carry, which some
-// modes dim. What is wanted less often is in the menus its buttons open.
-export function EditBar(props: {
-  run: Run
-  // Whether the typed line is open.
-  lining: boolean
-}) {
+// one place, whatever the mode: undo, the modes, the length of the next note,
+// and what most notes are given, which some modes dim. What is wanted less
+// often is in the menus its last buttons open.
+export function EditBar(props: { run: Run }) {
   const { run } = props
-  const duration = useShownLength()
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
-  const voice = useEditor((editor) =>
-    editor.mode.name === 'notes'
-      ? editor.cursor.voice
-      : (editor.selection?.head.voice ?? 0),
-  )
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
-      <div className="group undoing">
+      <div className="group">
         <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
         <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
       </div>
       <div className="group modes" role="group" aria-label="Mode">
         <ModeTools run={run} />
       </div>
-      <div className="group always">
-        <Tool id="addMeasure" run={run} icon="plus" />
-        <MenuOpener place="measure">Measure</MenuOpener>
-        <Tool id="line" run={run} text="Line" opened={props.lining} />
-        <TransposeOpener />
-        <PlayInOpener />
-      </div>
       <div className="group">
-        {[SHORTEST, LENGTHS].map((lengths) => (
-          <div
-            key={lengths[0]}
-            className={lengths === SHORTEST ? 'lengths shortest' : 'lengths'}
-          >
-            <LengthTools run={run} bases={lengths} />
-          </div>
-        ))}
+        <LengthTools run={run} bases={LENGTHS} />
         <DotTool run={run} />
-        <Tool
-          id="triplet"
-          run={run}
-          glyph={TRIPLET}
-          glyphKind="small"
-          pressed={duration.tuplet !== undefined}
-        />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        <Tool id="crescendo" run={run} glyph={CRESCENDO} glyphKind="low" />
-        <Tool id="diminuendo" run={run} glyph={DIMINUENDO} glyphKind="low" />
-        <Tool id="pedal" run={run} glyph={PEDAL} glyphKind="low" />
-        <MenuOpener place="octaves" glyph={OTTAVA}>
-          Octave lines
-        </MenuOpener>
         <MenuOpener place="marks">Marks</MenuOpener>
       </div>
-      <div className="group segmented" role="group" aria-label="Voice">
-        <Tool id="voice1" run={run} text="Voice 1" pressed={voice === 0} />
-        <Tool id="voice2" run={run} symbol="2" pressed={voice === 1} />
+      <div className="group">
+        <MenuOpener place="measure">Measure</MenuOpener>
+        <Opener popover="more" className="tool" onPointerDown={keepFocus}>
+          More
+        </Opener>
       </div>
     </div>
+  )
+}
+
+// What the editing bar has no button for, in one press more. A choice closes
+// it, and the ways into other panels open them in its place.
+export function MorePanel(props: { run: Run }) {
+  const run = closingFirst('more', props.run)
+  const tools = (...ids: string[]) =>
+    ids.map((id) => (
+      <Tool key={id} id={id} run={run} text={buttonWord(commandById(id))} />
+    ))
+  return (
+    <Popover id="more" title="More">
+      <div className="actions">
+        {tools('line')}
+        <TransposeOpener />
+        <PlayInOpener />
+        {tools('triplet', 'length-32nd', 'length-64th')}
+        {tools('crescendo', 'diminuendo', 'pedal')}
+        <MenuOpener place="octaves">Octave lines</MenuOpener>
+        {tools('voice1', 'voice2')}
+      </div>
+    </Popover>
   )
 }
 
@@ -319,7 +268,7 @@ export function PlayInOpener() {
 export function TransposePanel(props: { run: Run }) {
   const { run } = props
   return (
-    <Popover id="transpose" title="Transpose" staysOpen>
+    <Popover id="transpose" title="Transpose" staysOpen standsUnder="more">
       <p>What is selected, or the whole score.</p>
       {[...DISTANCES.keys()].map((semitones) => (
         <div key={semitones} className="segmented">

@@ -887,36 +887,26 @@ function hintsAt(where: Where): string[] {
   return hintsIn(where).map(({ keys, does }) => `${keys} ${does}`)
 }
 
-test('the key hints are made from the same commands as the keys', () => {
+test('the key hints are a mode’s first three, made from the same commands as the keys, and the key that lists them all', () => {
   assert.deepEqual(hintsAt(at('view')), [
     'E edits',
     'R reads',
     'M selects the measure',
-    'H L go from note to note',
-    '^ $ first and last measure',
-    'J K change staff',
-    'Space plays',
+    '? every key',
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.
-  const normal = hintsAt(at('normal'))
-  assert.deepEqual(normal.slice(0, 8), [
+  assert.deepEqual(hintsAt(at('normal')), [
     'N writes notes',
     '# fingers',
     'W lyrics',
-    'Q chord symbols',
-    'M measures',
-    'V selects',
-    '1 to 7 the length',
-    '; , one note',
+    '? every key',
   ])
-  assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
-  assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
+  assert.deepEqual(hintsAt(at('notes')), [
     'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
-    '1 to 7 the length',
-    '; , one note',
+    '? every key',
   ])
 })
 

@@ -52,7 +52,7 @@ type ToolLook = {
   // mark is low over it, and a dot or a tuplet's number is small beside a
   // note, so it is drawn larger.
   glyph?: string
-  glyphKind?: 'centred' | 'low' | 'small'
+  glyphKind?: 'centred' | 'small'
   // Words on the button, which are then its name unless `label` names it.
   text?: string
   // A symbol on the button, which is named by its command or by `label`.

@@ -183,7 +183,7 @@ export const MOVING_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'edit',
+    button: 'more',
     id: 'voice1',
     in: 'any',
     title: 'Voice 1',
@@ -192,7 +192,7 @@ export const MOVING_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'edit',
+    button: 'more',
     id: 'voice2',
     in: 'any',
     title: 'Voice 2',

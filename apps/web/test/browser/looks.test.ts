@@ -8,6 +8,7 @@ import {
   focusedName,
   openApp,
   openFrom,
+  openOptions,
   openSample,
   popoversOpen,
 } from './editorPage.ts'
@@ -263,7 +264,7 @@ test('in every look, on every ground, paper, and colour, words read and the mode
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   // Options has a picture of each look, and so every look's stylesheet.
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openOptions(page)
   for (const look of ['label', 'plain', 'treatise', 'riso']) {
     await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
   }
@@ -329,7 +330,6 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
   const ring = { isDrawn: true, isInColour: true }
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
-    await openSample(page, 'Ode to Joy')
     await openWithKeys(page, 'Options')
     const groups = await page
       .locator('#options fieldset[data-setting] legend')
@@ -351,7 +351,10 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       }
     }
     await page.keyboard.press('Escape')
+    await openSample(page, 'Ode to Joy')
     const pressed = page.getByRole('button', { name: 'View', exact: true })
+    // The ring is for the keyboard, so a key is the last thing pressed.
+    await page.keyboard.press('Shift')
     await pressed.focus()
     assert.deepEqual(await ringShown(page, '--on-pressed'), ring, look)
     assert.deepEqual(errors, [])
@@ -374,16 +377,17 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
     for (const [on, off] of [
       ['Edit', 'View'],
       ['Normal', 'Notes'],
-      ['Voice 1', 'Voice 2'],
     ] as const) {
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
-    await openWithKeys(page, 'Options')
+    await openWithKeys(page, 'This score')
     // The button is told that its popover opened a moment after it shows.
     await page
-      .getByRole('button', { name: 'Options', exact: true, expanded: true })
+      .getByRole('button', { name: 'This score', exact: true, expanded: true })
       .waitFor()
-    assert.equal(await ground('Options'), await ground('Edit'), look)
+    assert.equal(await ground('This score'), await ground('Edit'), look)
+    await page.getByRole('button', { name: 'Options', exact: true }).focus()
+    await page.keyboard.press('Enter')
     const outlineOf = (selector: string) =>
       page
         .locator(`#options ${selector}`)
@@ -994,7 +998,7 @@ function sheetShown(page: Page) {
 test('a dark theme leaves the score on its light paper where Options says so, with the app dark around it, and the choice is kept', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openOptions(page)
   await page.getByRole('radio', { name: 'Dark', exact: true }).check()
   assert.deepEqual(await sheetShown(page), {
     desk: 'rgb(9, 9, 9)',
@@ -1086,7 +1090,7 @@ test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
-    await page.getByRole('button', { name: 'Options' }).click()
+    await openOptions(page)
     await page.getByRole('radio', { name: look }).check()
     await page.getByRole('radio', { name: 'Cream' }).check()
     await page.keyboard.press('Escape')
@@ -1148,6 +1152,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'PDF',
     'Change to recorder',
     'Change to guitar',
+    'Options',
   ])
   await menu
     .getByText('Ode to Joy · Ludwig van Beethoven · 16 measures')
@@ -1166,10 +1171,9 @@ test('the menu of an open score offers what its menu in the library does, but De
   await openFrom(page, 'This score')
   await menu.getByRole('button', { name: 'Change to recorder' }).click()
   await menu.getByText(/The lower staff is in use/).waitFor()
-  // The app's own options open from the bar, where it has room for their
-  // button, and have nothing of the score in them.
-  assert.equal(await menu.getByRole('button', { name: 'Options' }).count(), 0)
-  await openFrom(page, 'Options')
+  // The app's own options open from its foot, in its place, and have nothing
+  // of the score in them.
+  await menu.getByRole('button', { name: 'Options' }).click()
   assert.deepEqual(await popoversOpen(page), [
     { name: 'Options', isUnder: true },
   ])

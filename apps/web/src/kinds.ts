@@ -30,13 +30,14 @@ export const KINDS = Object.keys(KIND_WORD) as Kind[]
 const PLACE_WORD: Record<Place, string> = {
   top: 'top bar',
   edit: 'editing bar',
-  under: 'bar under the score',
+  more: '“More” on the editing bar',
+  under: 'bar that a click on the music opens',
   measure: '“Measure” on the editing bar',
   score: '“This score” on the top bar',
   marks: '“Marks” on the editing bar',
-  octaves: '“8va” on the editing bar',
-  rests: '“Rests” on the bar under the score',
-  transpose: '“Transpose” on the editing bar',
+  octaves: '“Octave lines” in “More”',
+  rests: '“Rests” on the bar that a click on the music opens',
+  transpose: '“Transpose” in “More”',
   help: 'Help',
 }
 
@@ -45,6 +46,7 @@ const PLACE_WORD: Record<Place, string> = {
 const PLACE_BY_TOUCH: Record<Place, string> = {
   top: 'bar under the page',
   edit: '“+” while changing',
+  more: '“+” while changing',
   under: '“+” while changing',
   measure: '“Measure” in “+”',
   score: '“This score” under the page',

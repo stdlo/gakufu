@@ -36,25 +36,6 @@
     order: 0;
   }
 
-  .bar.top > .piano-opener {
-    display: none;
-  }
-
-  /* The bar has no room for the app's options, which open from the foot
-     of "This score", nor for Help, which opens from the end of the status
-     line, as high there as a finger. */
-  .bar.top > :is(.app-options, .help-opener) {
-    display: none;
-  }
-
-  .status {
-    padding-right: 0;
-  }
-
-  .status .help-opener {
-    display: inline-flex;
-  }
-
   /* The round label stands at the foot of Options, and says there which
      build it is. */
   #options .sticker {
@@ -82,8 +63,7 @@
   .status {
     flex-wrap: wrap;
     gap: 0 var(--space-12);
-    /* Help's button and the thickest rule that a look has over the line, so
-       that the line is as high in every look. */
+    /* As high in every look, with the thickest rule that one has over it. */
     min-height: calc(var(--control) + 3px);
     white-space: normal;
   }
@@ -96,7 +76,7 @@
     margin-left: auto;
   }
 
-  /* The row is as high as Help's button, so what is said of the mode has two
+  /* The row is as high as a button, so what is said of the mode has two
      lines there, and is cut short after them before the mode's word is. */
   .status .mode-detail {
     display: -webkit-box;

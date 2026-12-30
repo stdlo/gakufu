@@ -1,4 +1,5 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
+import { useEffect, useState } from 'react'
 import { pickNeeds } from './chordNotes.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
@@ -10,16 +11,48 @@ import { useEditor } from './store.ts'
 import { REPEAT_SIGNS, REST } from './noteTools.tsx'
 import { Tool, type Run } from './Tool.tsx'
 
-// The bar under the score, which does to the selection what a keyboard's
-// keys do, for a mouse: it goes from note to note, moves the selected notes,
-// deletes, copies, and pastes them, where the mode does, holds selecting on,
-// picks one note of a chord, opens what can be done to their rests, and holds
-// a mode's own keys: the letters, a rest, and Stack in Notes, the fingers in
-// Fingers, and in Measures a chord held longer or shorter, the repeat signs,
-// and the endings. In Lyrics it has the hyphen that carries a word on, the
-// verses, a verse's words moved a note, and the verses as text.
+const HELD_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
+
+// Whether a mouse was pressed on the music and no key since, which says that
+// the mouse alone is in use. A key that is held while the mouse is pressed is
+// part of that press.
+export function useAtMouse(): boolean {
+  const [isAtMouse, setAtMouse] = useState(false)
+  useEffect(() => {
+    // The press is over by then, so that nothing moves under it.
+    const onPointerUp = ({ pointerType, target }: PointerEvent) => {
+      const isOnMusic = target instanceof Element && target.closest('.music')
+      if (pointerType === 'mouse' && isOnMusic) setAtMouse(true)
+    }
+    const onKeyDown = ({ key }: KeyboardEvent) => {
+      if (!HELD_KEYS.includes(key)) setAtMouse(false)
+    }
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('keydown', onKeyDown, { capture: true })
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('keydown', onKeyDown, { capture: true })
+    }
+  }, [])
+  return isAtMouse
+}
+
+// The bar over the foot of the page, which does to the selection what a
+// keyboard's keys do, for a mouse: it goes from note to note, moves the
+// selected notes, deletes, copies, and pastes them, where the mode does, holds
+// selecting on, picks one note of a chord, opens what can be done to their
+// rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes,
+// the fingers in Fingers, and in Measures a chord held longer or shorter, the
+// repeat signs, and the endings. In Lyrics it has the hyphen that carries a
+// word on, the verses, a verse's words moved a note, and the verses as text.
+// What is selected is brought from under it as it comes.
 export function UnderBar(props: { run: Run }) {
   const { run } = props
+  useEffect(() => {
+    document
+      .querySelector('.overlay .selected')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const stacking = useEditor(isStacking)

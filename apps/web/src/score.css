@@ -325,7 +325,7 @@
 
 /* The fingering panel: the guitar's neck, then chords. */
 .side {
-  flex: 0 0 360px;
+  flex: 0 0 var(--side);
   overflow: hidden auto;
   overscroll-behavior: contain;
   border-left: 1px solid var(--edge);

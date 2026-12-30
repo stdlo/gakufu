@@ -189,10 +189,6 @@
     letter-spacing: 0.04em;
   }
 
-  [data-look='treatise'] .bar.edit > .segmented {
-    border: none;
-  }
-
   /* The heavy line under the top of the page. */
   [data-look='treatise'] .bar {
     border-bottom: 1px solid var(--ink);

@@ -25,15 +25,11 @@ function nameOf(command: Command): string {
 }
 
 // A button of a bar that opens the menu of a place, with the menu's name on
-// it, or a sign of the music font that says it. Like a tool, it keeps its
-// place and is dimmed where the mode offers nothing of its menu, and its
-// tooltip says where the menu's commands work; it still opens.
-export function MenuOpener(props: {
-  place: Place
-  glyph?: string
-  children: string
-}) {
-  const { glyph, children: name } = props
+// it. Like a tool, it keeps its place and is dimmed where the mode offers
+// nothing of its menu, and its tooltip says where the menu's commands work;
+// it still opens.
+export function MenuOpener(props: { place: Place; children: string }) {
+  const { children: name } = props
   const commands = commandsAt(props.place)
   const [first] = commands
   const offered = useEditor((editor) =>
@@ -43,13 +39,12 @@ export function MenuOpener(props: {
   return (
     <Opener
       popover={menuId(props.place)}
-      className={glyph ? 'tool glyph low' : 'tool'}
-      label={glyph && name}
-      title={where ? `${name}, ${where}` : glyph && name}
+      className="tool"
+      title={where && `${name}, ${where}`}
       dimmed={!offered}
       onPointerDown={keepFocus}
     >
-      {glyph ?? name}
+      {name}
     </Opener>
   )
 }

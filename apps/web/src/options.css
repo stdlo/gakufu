@@ -320,6 +320,17 @@
   gap: 0 var(--space-16);
 }
 
+/* What is shown under a score, one under another in two columns while their
+   words fit. */
+#this-score .checks {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 10rem), max-content)
+  );
+  gap: var(--space-4) var(--space-16);
+}
+
 /* The build is set like the words before it. */
 #options .build button {
   letter-spacing: inherit;

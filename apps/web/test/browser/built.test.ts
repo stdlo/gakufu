@@ -28,7 +28,7 @@ import {
 import type { Browser, CDPSession, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
-import { openSounds } from './editorPage.ts'
+import { openInMore, openOptions, openSounds } from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -235,7 +235,7 @@ function askedLater(): string[] {
 async function openRecordedTake(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Play in' }).click()
+  await openInMore(page, 'Play in')
   await page.getByLabel('From').selectOption('recording')
 }
 
@@ -600,7 +600,7 @@ test(
     const page = await openControlled()
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
-    await page.getByRole('button', { name: 'This score' }).click()
+    await openSounds(page)
     await page.context().setOffline(true)
     const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
     await flute.click()
@@ -964,7 +964,7 @@ test('the built page and its music are light or dark as chosen, or as the system
     await page.goto(address)
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
-    await page.getByRole('button', { name: 'Options' }).click()
+    await openOptions(page)
     await page.getByRole('radio', { name: chosen }).check()
     assert.deepEqual(
       await page.evaluate(() => {
@@ -1038,7 +1038,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   // A changed recording has another name, so the browser has no copy of it
   // to give in the server's place: neither may it keep one of these.
   isKept = false

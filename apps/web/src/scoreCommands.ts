@@ -91,7 +91,7 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'playing',
-    button: 'edit',
+    button: 'more',
     id: 'playIn',
     title: 'Play in',
     words: 'from a midi instrument microphone record',
@@ -119,7 +119,7 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'app',
-    button: 'top',
+    button: 'score',
     id: 'options',
     in: 'any',
     title: 'Options',
@@ -171,7 +171,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'measure',
     id: 'addMeasure',
     title: 'Add a measure after',
-    byTouch: 'Add measure',
+    name: 'Add measure',
     words: 'insert new',
     key: 'Ctrl+B',
     edit: (e) => addMeasure(e, 'after'),

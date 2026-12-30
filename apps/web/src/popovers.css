@@ -94,6 +94,7 @@
 
 /* How fast the score is played: how much, beside the field's name. */
 .speed input {
+  margin: 0;
   width: 100%;
   padding: 0;
   border: none;
@@ -113,9 +114,10 @@
   gap: var(--space-12);
 }
 
-/* Fields side by side. */
+/* Fields side by side, their names level. */
 .fields {
   display: grid;
+  align-items: end;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
 }
@@ -213,6 +215,7 @@
 
 .popover-body > details > summary > .detail {
   float: inline-end;
+  line-height: 1lh;
 }
 
 /* A part's sounds: each on a row of its own, the button that chooses it

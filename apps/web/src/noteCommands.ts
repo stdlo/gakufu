@@ -76,13 +76,13 @@ const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 export const NOTE_COMMANDS: Command[] = [
   ...BASES.map((base, index): Command => ({
     kind: 'lengths',
-    button: 'edit',
+    button: index < 2 ? 'more' : 'edit',
     id: `length-${base}`,
     // In Measures 1 and 2 are the endings, so the two shortest are not
     // offered there.
     in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,
     title: `Length: ${base} note`,
-    byTouch: base,
+    name: base,
     words: 'change convert many notes at once',
     key: String(index + 1),
     hint: 'the length',
@@ -100,7 +100,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'lengths',
-    button: 'edit',
+    button: 'more',
     id: 'triplet',
     in: ['normal', 'notes'],
     title: 'Triplet',

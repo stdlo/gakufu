@@ -15,6 +15,8 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
+  openInMore,
+  openOptions,
   openSample,
   popoversOpen,
 } from './editorPage.ts'
@@ -355,7 +357,7 @@ test('transposing a long score from its middle leaves the lines on the screen wh
       return over.map((system) => system.getBoundingClientRect().height)
     })
   const heightsBefore = await heights()
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.deepEqual(await place(), before)
   await laidOut(page)
@@ -511,7 +513,7 @@ test('narrowing the window before a transposed long score is laid out again leav
   const before = await topOfSelectedLine(page)
   assert.ok(before !== undefined)
   await holdIdle(page, true)
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 800, height: 720 })
@@ -691,22 +693,17 @@ test('a press on the music that closes something open over it changes nothing', 
   await page.keyboard.press('n')
   const { x, y } = await overNote(page, 1)
   const covers: [open: () => Promise<void>, cover: string][] = [
-    [
-      () => page.getByRole('button', { name: 'Options' }).click(),
-      '#options:popover-open',
-    ],
+    [() => openOptions(page), '#options:popover-open'],
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
   // A tool that Options, which is wide, does not cover, and that would
   // change the score.
-  const adding = page.getByRole('button', {
-    name: 'Add a measure after',
-  })
+  const flatten = page.getByRole('button', { name: 'Flatten' })
   for (const [open, cover] of covers) {
     for (const press of [
       () => page.mouse.click(x, y),
-      () => adding.click(),
+      () => flatten.click(),
       () => page.getByRole('button', { name: 'Fingers' }).click(),
       () => page.getByRole('link', { name: 'Back to the library' }).click(),
     ]) {
@@ -826,17 +823,17 @@ test('Transpose and Play in stay open while the score is worked on, one at a tim
   await page.keyboard.press('e')
   const names = async () => (await popoversOpen(page)).map(({ name }) => name)
   for (const name of ['Transpose', 'Play in']) {
-    await openFrom(page, name)
+    await openInMore(page, name)
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), null)
     const { x, y } = await overNote(page, 60)
     await page.mouse.click(x, y)
     assert.deepEqual(await names(), [name])
   }
-  await openFrom(page, 'Options')
+  await openOptions(page)
   assert.deepEqual(await names(), ['Options'])
   await page.keyboard.press('Escape')
-  await openFrom(page, 'Transpose')
+  await openInMore(page, 'Transpose')
   await page.keyboard.press('n')
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
   await page.keyboard.press('Escape')

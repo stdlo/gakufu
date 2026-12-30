@@ -40,7 +40,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'app',
-    button: 'edit',
+    button: 'more',
     name: 'Line',
     id: 'line',
     title: 'Type a line',
@@ -226,7 +226,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'top',
+    button: 'score',
     id: 'piano',
     in: 'any',
     title: 'Piano keys',

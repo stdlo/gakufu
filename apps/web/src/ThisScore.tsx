@@ -6,7 +6,6 @@ import {
   CommandGroup,
   commandsAt,
 } from './CommandMenu.tsx'
-import { Icon } from './icons.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
@@ -51,6 +50,8 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf !== undefined ||
     id === 'importSound' ||
     id === 'startingTempo' ||
+    id === 'piano' ||
+    id === 'options' ||
     ROWS.some((row) => row.id === id) ||
     UNCHANGING_ACTIONS.some(({ command }) => command === id)
   )
@@ -101,13 +102,15 @@ function Speed() {
 // list that sets something closes the menu, as in every menu of commands.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
-// line offers beside it. For a finger, whose bar has only what a score is
-// read with, the ways to the app's options, to Help, and to every command are
-// at its foot.
+// line offers beside it. The way to the app's options is at its foot, and for
+// a finger, whose bar has only what a score is read with, the ways to Help and
+// to every command.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
   isLinked: boolean
+  // Whether the piano keys are shown under it.
+  piano: boolean
 }) {
   const { run } = props
   const score = useEditor((editor) => editor.score)
@@ -186,40 +189,51 @@ export function ThisScore(props: {
       {!props.isLinked && tools(instrumentActions(part.instrument))}
       {isRecorder && group(RECORDER)}
       <fieldset>
-        <legend>Under the staves</legend>
-        {ROWS.map(({ id, label, key }) => (
-          <label key={id} className="check">
+        <legend>Shown under it</legend>
+        <div className="checks">
+          {ROWS.map(({ id, label, key }) => (
+            <label key={id} className="check">
+              <input
+                type="checkbox"
+                checked={part[key] === true}
+                onChange={() => run(commandById(id))}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+          <label className="check">
             <input
               type="checkbox"
-              checked={part[key] === true}
-              onChange={() => run(commandById(id))}
+              checked={props.piano}
+              onChange={() => run(commandById('piano'))}
             />
-            <span>{label}</span>
+            <span>Piano keys</span>
           </label>
-        ))}
+        </div>
       </fieldset>
       <Sounds run={run} />
       {hasPages && group(PAGES)}
-      {isByTouch && (
-        <div className="actions">
-          <Opener
-            popover="options"
-            className="tool"
-            title={hint(commandById('options'))}
-          >
-            <Icon name="sliders" />
-            Options
-          </Opener>
-          <Opener
-            popover="help"
-            className="tool"
-            title={hint(commandById('help'))}
-          >
-            Help
-          </Opener>
-          <Tool id="palette" run={closing} text="Commands" />
-        </div>
-      )}
+      <div className="actions">
+        <Opener
+          popover="options"
+          className="tool"
+          title={hint(commandById('options'))}
+        >
+          Options
+        </Opener>
+        {isByTouch && (
+          <>
+            <Opener
+              popover="help"
+              className="tool"
+              title={hint(commandById('help'))}
+            >
+              Help
+            </Opener>
+            <Tool id="palette" run={closing} text="Commands" />
+          </>
+        )}
+      </div>
     </Popover>
   )
 }

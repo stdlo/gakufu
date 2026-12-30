@@ -171,6 +171,7 @@ export function PlayIn() {
       isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
+      standsUnder="more"
       about="playIn"
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}

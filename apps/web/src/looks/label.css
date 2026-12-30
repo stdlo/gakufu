@@ -130,6 +130,7 @@
     border-bottom: var(--label-rule);
   }
 
+  [data-look='label'] .foot > .bar.under,
   [data-look='label'] .foot > :first-child:not(:empty),
   [data-look='label'] .foot > :first-child:empty + * {
     border-top: var(--label-rule);

@@ -33,12 +33,15 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
+  openInMore,
   openLink,
+  openOptions,
   openSample,
   openVersesAsText,
   pianoNotes,
   staffMeasures,
   startFromMicrophone,
+  switchPiano,
   takeIsOver,
   versesBox,
 } from './editorPage.ts'
@@ -181,9 +184,7 @@ test('the piano keys are shown for a mouse when they are asked for, and a click 
   await page.keyboard.press('n')
   const piano = page.getByRole('group', { name: 'Piano keys' })
   assert.equal(await piano.count(), 0)
-  const button = page.getByRole('button', { name: /^Piano keys/ })
-  await button.click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  await switchPiano(page)
   await piano.getByRole('button', { name: 'G5', exact: true }).click()
   await piano
     .getByRole('button', { name: 'F♯5' })
@@ -193,7 +194,7 @@ test('the piano keys are shown for a mouse when they are asked for, and a click 
     events?.slice(0, 2).map(({ notes }) => notes.map((n) => n.step + n.alter)),
     [['G0'], ['F1']],
   )
-  await button.click()
+  await switchPiano(page)
   assert.equal(await piano.count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -202,15 +203,12 @@ test('the piano keys are shown in every mode, View too, light what is selected o
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const piano = page.getByRole('group', { name: 'Piano keys' })
-  const button = page.getByRole('button', { name: /^Piano keys/ })
   const key = (name: string) => piano.getByRole('button', { name, exact: true })
   const lit = () =>
     piano
       .locator('[data-lit]')
       .evaluateAll((keys) => keys.map((one) => one.getAttribute('aria-label')))
-  assert.equal(await button.getAttribute('aria-disabled'), null)
-  await button.click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  await switchPiano(page)
   for (const pressed of ['Home', 'm']) await page.keyboard.press(pressed)
   assert.deepEqual(await lit(), ['E4', 'F4', 'G4'])
 
@@ -238,7 +236,7 @@ test('the piano keys are shown in every mode, View too, light what is selected o
   ])
   await page.keyboard.press('z')
   await piano.waitFor()
-  await button.click()
+  await switchPiano(page)
   assert.equal(await piano.count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -246,7 +244,7 @@ test('the piano keys are shown in every mode, View too, light what is selected o
 test('a piano key sounds and changes nothing in any mode but Notes, whatever is selected, nor in a score from a link', async () => {
   const { page, errors } = await openApp(pianoNoted)
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(page)
   const mode = page.locator('.status .mode')
   const assertOnlySounds = async (on: Page, where: string) => {
     const before = (await pianoNotes(on)).length
@@ -295,7 +293,7 @@ test('a piano key sounds and changes nothing in any mode but Notes, whatever is 
   const linked = await openLink(linkTo(odeToJoy()))
   await linked.page.evaluate(pianoNoted)
   await linked.page.locator('.systems svg').first().waitFor()
-  await linked.page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(linked.page)
   await assertOnlySounds(linked.page, 'a score from a link')
   await linked.page.getByRole('button', { name: 'Keep in my library' }).click()
   await linked.page
@@ -311,7 +309,7 @@ test('a piano key sounds and changes nothing in any mode but Notes, whatever is 
 test('a piano key sounds as it goes down, and keys pressed one after another sound together', async () => {
   const { page, errors } = await openApp(pianoNoted)
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(page)
   const piano = page.getByRole('group', { name: 'Piano keys' })
   await piano.getByRole('button', { name: 'C4', exact: true }).hover()
   await page.mouse.down()
@@ -335,7 +333,7 @@ test('while a take is played in, a piano key makes no sound a microphone could h
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(pianoNoted)
   await newPianoScore(page, 'Quiet')
-  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(page)
   const key = page
     .getByRole('group', { name: 'Piano keys' })
     .getByRole('button', { name: 'A4', exact: true })
@@ -421,12 +419,6 @@ test('notes dragged across are all given the length a button names, and copied b
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  const paste = page.getByRole('button', { name: 'Paste', exact: true })
-  assert.equal(await paste.getAttribute('aria-disabled'), 'true')
-  assert.match(
-    (await paste.getAttribute('title')) ?? '',
-    /Nothing copied\. Select notes/,
-  )
   const { melody } = await firstLine(page)
   const [first, fourth] = [melody[0], melody[3]]
   assert.ok(first && fourth)
@@ -434,6 +426,12 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.mouse.down()
   await page.mouse.move(fourth.x, fourth.y, { steps: 8 })
   await page.mouse.up()
+  const paste = page.getByRole('button', { name: 'Paste', exact: true })
+  assert.equal(await paste.getAttribute('aria-disabled'), 'true')
+  assert.match(
+    (await paste.getAttribute('title')) ?? '',
+    /Nothing copied\. Select notes/,
+  )
   const status = page.locator('.status')
   assert.equal(await status.locator('.mode').textContent(), 'Select')
   assert.equal(await status.locator('.mode-detail').textContent(), '4 notes')
@@ -456,6 +454,7 @@ test('notes dragged across are all given the length a button names, and copied b
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, 'Study in A minor')
   await page.keyboard.press('e')
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
   await paste.click()
   const pasted = await savedScore(page, 'Study in A minor')
   assert.deepEqual(
@@ -483,7 +482,7 @@ test('a drag let go outside the score is over: a later press drawn over the musi
   await page.mouse.up()
   const dragged = await melodyIn(page, 0)
   assert.notEqual(dragged[1], 'G4')
-  await page.getByRole('button', { name: 'Add a measure after' }).click()
+  await page.keyboard.press('Control+b')
   const measures = async () =>
     (await savedScore(page, 'Ode to Joy')).measures.length
   assert.equal(await measures(), 17)
@@ -620,7 +619,7 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   // Off, J goes to the left hand's chord and K straight back.
   for (const key of ['j', 'k', 'j']) await page.keyboard.press(key)
   assert.deepEqual(await shown(), ['Normal'])
-  await openFrom(page, 'Options')
+  await openOptions(page)
   const through = page.getByRole('checkbox', {
     name: /^J K through a chord/,
   })
@@ -642,7 +641,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await page.keyboard.press('e')
   await page.keyboard.press('ArrowDown')
   assert.equal((await melodyIn(page, 0))[0], 'D4')
-  await openFrom(page, 'Options')
+  await openOptions(page)
   await page
     .getByRole('checkbox', {
       name: /^Arrows as H J K L/,
@@ -656,6 +655,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await page.keyboard.press('Shift+ArrowDown')
   assert.equal(await firstChord(page), 'B2 D3 F3')
   // A button's tooltip and Help name the arrows by what they do now.
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
   assert.equal(
     await page
       .getByRole('button', { name: 'Up a step', exact: true })
@@ -745,7 +745,7 @@ test('a key that does nothing where it is pressed says so with the button that m
   assert.deepEqual(errors, [])
 })
 
-test('the + adds a measure, and the Measure menu sets the key from the selected measure and deletes it', async () => {
+test('the Measure menu adds a measure, sets the key from the selected measure and deletes it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
@@ -754,10 +754,11 @@ test('the + adds a measure, and the Measure menu sets the key from the selected 
     return { count: measures.length, sharps: measures[0]?.key.fifths }
   }
   assert.deepEqual(await saved(), { count: 16, sharps: 0 })
-  await page.getByRole('button', { name: 'Add a measure after' }).click()
+  const menu = page.getByRole('dialog', { name: 'Measure' })
+  await openFrom(page, 'Measure')
+  await menu.getByRole('button', { name: 'Add measure' }).click()
   assert.deepEqual(await saved(), { count: 17, sharps: 0 })
 
-  const menu = page.getByRole('dialog', { name: 'Measure' })
   await openFrom(page, 'Measure')
   await menu
     .getByRole('combobox', { name: 'Key from here' })
@@ -780,6 +781,7 @@ test('a menu opened from the foot of the page stands whole over its button', asy
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
   await openFrom(page, 'Rests')
   const menu = await page.getByRole('dialog', { name: 'Rests' }).boundingBox()
   const opener = await page
@@ -872,7 +874,7 @@ test('Help opens from the library and from a score, starts with the first things
   // What is called by the word comes before the rest of its kind.
   await search.fill('copy')
   assert.deepEqual(await told(), [
-    ['Copy', 'Ctrl+C', 'bar under the score'],
+    ['Copy', 'Ctrl+C', 'bar that a click on the music opens'],
     ['Save a copy', 'Ctrl+S', '“This score” on the top bar'],
   ])
   // Any name a newcomer has for a thing finds it, whole words first.
@@ -934,16 +936,20 @@ function onTheBars(page: Page) {
   })
 }
 
+// The menus that “More” opens in its own place.
+const IN_MORE = ['Octave lines', 'Transpose']
+
 // What a menu has to press, once its button has opened it: the hint of
 // each button, and the words of each choice.
 async function inTheMenu(page: Page, name: string): Promise<string[]> {
-  await openFrom(page, name)
+  if (IN_MORE.includes(name)) await openInMore(page, name)
+  else await openFrom(page, name)
   const held = await page
     .locator('[popover]:popover-open :is(button, option, label)')
     .evaluateAll((all) =>
       all.map((one) => (one as HTMLElement).title || (one.textContent ?? '')),
     )
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.keyboard.press('Escape')
   return held
 }
 
@@ -957,10 +963,11 @@ function isTakenOver(command: Command, where: Where): boolean {
   )
 }
 
-test('every command the table gives a button has it on the screen: on the top and editing bars and in the menus in every mode that offers it, and under the score in one that does', async () => {
+test('every command the table gives a button has it on the screen: on the top and editing bars and in the menus in every mode that offers it, and where a click on the music opens them in one that does', async () => {
   const { page, errors } = await openApp()
   // The menu that holds the commands of each place that has one.
   const menuOf: Partial<Record<Place, string>> = {
+    more: 'More',
     measure: 'Measure',
     score: 'This score',
     marks: 'Marks',
@@ -969,7 +976,7 @@ test('every command the table gives a button has it on the screen: on the top an
     transpose: 'Transpose',
     help: 'Help',
   }
-  const menus = [...Object.values(menuOf), 'Options']
+  const menus = Object.values(menuOf).filter((menu) => menu !== 'Rests')
   const editing: [ModeName, string[]][] = [
     ['normal', ['e']],
     ['notes', ['n']],
@@ -990,7 +997,7 @@ test('every command the table gives a button has it on the screen: on the top an
     }
     // While viewing, the screen keeps to the top bar and “This score”.
     const viewing = await onTheBars(page)
-    assert.deepEqual(viewing.openers, ['This score', 'Options', 'Help'])
+    assert.deepEqual(viewing.openers, ['This score', 'Help'])
     const held = new Map<string, string[]>()
     const underTheScore = new Set<string>()
     for (const [mode, keys] of editing) {
@@ -1000,12 +1007,18 @@ test('every command the table gives a button has it on the screen: on the top an
         MODE_WORD[mode],
       )
       const where = { mode, instrument }
-      const { hints, openers } = await onTheBars(page)
+      // A click on the music opens the bar that does to it what keys do.
+      const note = page.locator('.systems .vf-notehead').first()
+      await note.click({ force: true })
       // A menu holds the same whatever the mode, so each is read once, and
       // its button looked for in every mode.
       if (mode === 'normal') {
+        held.set('Rests', await inTheMenu(page, 'Rests'))
         for (const menu of menus) held.set(menu, await inTheMenu(page, menu))
+        await note.click({ force: true })
       }
+      const { hints, openers } = await onTheBars(page)
+      openers.push(...IN_MORE)
       for (const command of COMMANDS) {
         const { button, title, oneOf, name } = command
         if (!button || !isOffered(command, where)) continue
@@ -1038,7 +1051,7 @@ test('every command the table gives a button has it on the screen: on the top an
       )
       if (command.button !== 'under' || !isHere) continue
       if (!underTheScore.has(command.title)) {
-        missing.push(`${command.title}, under the score on a ${instrument}`)
+        missing.push(`${command.title}, at a click on a ${instrument}`)
       }
     }
     await page.getByRole('link', { name: 'Back to the library' }).click()
@@ -1158,8 +1171,9 @@ test('while the words are typed as text the list stands clear of them, Enter the
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
   await page.locator('.systems svg').first().waitFor()
-  for (const key of ['!', 'e', 'w']) await page.keyboard.press(key)
-  await page.getByRole('button', { name: 'As text' }).click()
+  for (const key of ['!', 'e', 'w', 'Shift+Enter']) {
+    await page.keyboard.press(key)
+  }
   const words = versesBox(page)
   await words.fill('one')
   await page.keyboard.press('Enter')
@@ -1179,7 +1193,7 @@ test('while the words are typed as text the list stands clear of them, Enter the
   assert.equal((await checkLines(page)).length, 4)
   assert.equal(await page.locator('.status .notice').count(), 0)
   await page.keyboard.press('w')
-  await page.getByRole('button', { name: 'As text' }).click()
+  await page.keyboard.press('Shift+Enter')
 
   await list.getByRole('button', { name: /Measure 2: 3 beats where/ }).click()
   await page.getByText('1 of 4 to check.').waitFor()
@@ -1932,7 +1946,7 @@ test('a dark theme, and a score left on its light paper under it, change how the
   assert.ok(count >= 3, `${count} lines`)
   assert.deepEqual(await filters(), Array(count).fill('none'))
 
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openOptions(page)
   await page.getByRole('radio', { name: 'Dark', exact: true }).check()
   assert.deepEqual(
     await filters(),
@@ -1960,7 +1974,7 @@ test('the music made larger, and smaller again, leaves every line as the score o
   await openQuarters(page, quarters('Sizes', 12))
   const opened = await drawings(page)
 
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openOptions(page)
   const size = page.getByRole('group', { name: 'Music size' })
   await size.getByLabel('Large').check()
   await laidOut(page)
@@ -1969,7 +1983,7 @@ test('the music made larger, and smaller again, leaves every line as the score o
   await page.keyboard.press('Escape')
   assert.deepEqual(await drawnAnew(page, 'Sizes'), large)
 
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openOptions(page)
   await size.getByLabel('Medium').check()
   await laidOut(page)
   assert.deepEqual(await drawings(page), opened)

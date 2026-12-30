@@ -11,6 +11,7 @@ import {
   firstVoice,
   openApp,
   openFrom,
+  openInMore,
   openSample,
   openSounds,
   settled,
@@ -441,7 +442,7 @@ test('the Transpose button moves the whole piece and its key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a tone' }).click()
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })

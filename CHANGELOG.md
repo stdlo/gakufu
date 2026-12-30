@@ -10,21 +10,20 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
-- The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar under the score: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
+- The words of the verses typed, pasted, or mended as one text, with `Shift+Enter` in the lyric box or “As text” on the bar that a click on the music opens: a hyphen in a word at each syllable, `_` to hold one for another note, `*` to pass a note, and a blank line for the next verse, drawn on the notes as they are typed and kept as one change.
 - “Split words” in the verses’ text puts a hyphen at each syllable of the words that have none, and “Hold along slurs” holds a syllable along each slur.
 - `Alt` with `Right` or `Left` in Lyrics moves a verse’s words, from the note on, one note later or earlier.
 - In Lyrics a space or `Tab` goes past a rest and a note tied from the one before, what is typed under a note takes the place of its word, and a new verse starts under the first word.
-- In Lyrics the bar under the score has keys for the hyphen, the verses, moving a verse’s words, and the verses as text, which a phone's keyboard has none for.
+- In Lyrics the bar that a click on the music opens has keys for the hyphen, the verses, moving a verse’s words, and the verses as text, which a phone's keyboard has none for.
 - A key of the lyric box chosen from the command list is done, where it was refused.
-- Selecting has a key and a name: `V`, or “Select” on the bar under the score, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
+- Selecting has a key and a name: `V`, or “Select” on the bar that a click on the music opens, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
 - `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
-- One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar under the score; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
+- One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar that a click on the music opens; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
 - A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do, and every list of keys and tooltip then says so. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
 - Guitar tablature is shown and hidden by `tab` on the typed line and from “This score”; `Shift+T` no longer does it, so that Shift with a letter always changes the music.
 - The status line says while a score is playing, and `Esc` stops it; a score opened from a link is named as one there until it is kept.
 - A longer length for one note is refused, with the reason, where it would take the place of a note after it, in its measure or past the barline, as it is for several notes; it still goes over rests.
 - A key or a press that changes nothing says why: a length the note has already, which no longer leaves a step for Undo, a dot with several notes selected, `Shift` with up or down, a move past either end of the score, a voice that is not there, a step on a rest, Undo with nothing to undo, and `Enter` where no measure waits for a look.
-- In Notes the bar under the score has the octave buttons, for a mouse.
 - Stack is named on the status line as a part of Notes, `NOTES · STACK`, and ends when Notes is left.
 - With one note of a chord picked, `Shift` with a letter adds that letter nearest the picked note, so a note goes under the top of a chord. A note the chord has already says so.
 - Octave lines: `8va`, `8vb`, `15ma`, and `15mb`, typed, from `Ctrl+K`, or in Marks on the editing bar, put a line over or under the selected notes, the notes under a line are written an octave or two from where they sound, and Gakufu, MusicXML, and MuseScore files, and copied passages, keep the lines.
@@ -33,9 +32,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A note dragged up or down by its head with the mouse moves by steps, as one step for Undo; Escape during the drag puts it back.
 - Steps, octaves, and accidentals stop at the range of the part’s instrument, and nothing writes a note that a Gakufu file has no room for.
 - A click or a tap on one note of a chord picks it, to move, sharpen, flatten, finger, cut, or delete it alone, over the chord’s other notes; `;` picks from the keyboard.
-- The bar under the score is there with a mouse too, and has Copy, Cut, Paste, select everything, and “Add note”, which adds a note to a chord or puts one on a rest.
+- A click on the music while editing opens a bar over the foot of the page that does what the keys do, with Copy, Cut, Paste, select everything, and “Add note”, which adds a note to a chord or puts one on a rest; the next key puts it away.
 - The status line says how many notes are selected and what applies to all of them, and what Copy took; Copy, Cut, and Paste are in Notes too, and what was copied can be pasted into the next score opened.
-- Menus for what was only in the command list or on the typed line: Measure and Marks on the editing bar, and Rests on the bar under the score. Transpose has every distance.
+- Menus for what was only in the command list or on the typed line: Measure and Marks on the editing bar, and Rests on the bar that a click on the music opens. Transpose has every distance.
 - "Clef from here", in `Ctrl+K` and on the typed line, changes the clef at the selected note, and in Measures at the first selected measure. Setting the clef from before a change removes it. A typed or clicked note, a guitar's finger slot, and the fingering panel go by the clef where the note is.
 - A measure added before the first is in the clef the first one starts in.
 - Notes mode begun on a note picks that note's length, where a pitch typed over it had the length last chosen and could run over the notes after it.
@@ -58,7 +57,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - `Esc` goes back to Normal from any mode, keeps what was written, a word in the lyric box included, and stops there: viewing is reached with `V` or the View button.
 - A word undone from the button is undone in the lyric box too, which kept it and wrote it again.
 - A tempo that is no number of beats a minute, or one no score holds, is refused, where it took the tempo off or was kept.
-- Every tool of the editing bar has one place in every mode: one that does nothing in the mode that is on is dimmed, and says where it works when it is pressed. All of them fit a window 1200 pixels wide, and on a narrower one the edge is shaded while there is more past it. On a phone the tools that work in the mode come first.
+- Every tool of the editing bar has one place in every mode: one that does nothing in the mode that is on is dimmed, and says where it works when it is pressed. All of them fit a window 1024 pixels wide, and on a narrower one the edge is shaded while there is more past it.
 - Measures mode on `M`: the measure is selected whole and boxed, `M` again takes it on both staves of the part, `H` and `L` go by measure, and `R`, `1`, and `2` put repeat signs, a first ending, and a second ending on the selected measures, always as print has them. Delete, the marks, a slur, transposing, copying, and pasting act on both staves when measures are selected on both, and on a touch screen the signs are keys under the score.
 - Editing is done in modes, as in a modal text editor: View, Normal, Notes, Fingers, Lyrics, Chords, and Measures. The mode's word stands at the start of the status line in a block of the mode's colour, the cursor on the page has the same colour and a shape of its own in each mode, hiding the key hints hides neither, and the editing bar has a button for each mode.
 - Keys for writing without the mouse: `H` and `L` go from note to note, `J` and `K` from staff to staff, `Shift+J` and `Shift+K` move a note, `[` and `]` go by measure, `I` starts note entry, `U` undoes, `O` stacks typed, clicked, and picked notes into a chord, `Shift+T` shows a guitar's tablature, and `?` lists every key. Lyrics are now on `W` and chord symbols on `Q`.
@@ -76,7 +75,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
 - Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
 - Grace notes before a note or a chord, with a stroke through the stem or without: typed as `grace d` or `appoggiatura c# d slur` on the `:` line or in Marks, drawn, played before the beat or on it, and kept through MusicXML and MuseScore files, where an import left them out.
-- Octave lines have a tool on the editing bar, an 8va beside the pedal: it opens 8va, 8vb, 15ma, 15mb, and “Fewer ledger lines here”, which were in Marks. A phone’s “More” lists it too.
+- Octave lines are in “More” on the editing bar: 8va, 8vb, 15ma, 15mb, and “Fewer ledger lines here”, which were in Marks.
 - A lyric of several words is set in rows, narrower ones where the page is, so that words over rests and under strums stay on a phone's page, and a space or a hyphen is typed in it, where it moved on to the next note.
 - The `:` line takes a dynamic, as `mf`.
 - Jumps: segno, coda, To Coda, Fine, D.C., and D.S. with al Fine or al Coda are set on a measure, typed as `dc al fine`, files keep them, and playing follows them.
@@ -204,7 +203,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A piano staff is shown on a guitar's neck too, as the shapes of eight measures, under Guitar in the fingering panel.
 - On a piano staff the panel shows the keys under the hand with their fingers, and those it goes to next.
 - On a recorder's staff the panel shows the fingering beside the next one, with the holes that change marked.
-- The piano keys under the score are shown and hidden from the top bar in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
+- The piano keys under the score are shown and hidden from “This score” in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.
@@ -231,7 +230,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A change “This score” refuses while viewing is told of there with the Edit button beside it, and on a phone the menu no longer covers the only way on.
 - “New score” has each sample score the library lacks, under “Sample scores”: a library begun before the recorder’s sample gets its Jingle Bells there.
 - The top bar has every control in sight on a window or a tablet of any width: where its words do not all fit, those needed least give way to their icons.
-- The status line’s key hints are whole, as many as there is room for, where the last was cut off.
+- The status line has a mode’s first three key hints, each whole, and `?` for every key, where it had as many as there was room for and cut the last off.
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
@@ -240,15 +239,17 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The fingering panel starts with how to play what is selected, and has the chord look-up, its transposing, and the instruments shown folded at its foot.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.
-- No words are smaller than 11 pixels in any look, and the piano’s button on the top bar has its word.
+- No words are smaller than 11 pixels in any look.
 - The pictures of Options turn dark or light with the system when it changes while the app is open, where they stayed as they were until something was chosen.
 - Under a contrast theme of Windows, the score's title and composer in Firefox, and a fingering's drawing in every browser, are in the look's ink on the look's ground, where a theme chosen against the system's left them white on white or black on black.
 - A look's font is fetched when the look is first worn in Firefox and Safari too, where opening Options, or wearing another look, fetched it for the look's picture.
 - The app fetches nothing from another site: the music's fonts come with it, where each start asked a font server for them, and Safari with no network showed a blank page.
 - A library of many scores opens sooner, and a score's menu opens without a pause: the library lists its scores from a small record kept for each, where it read every score whole.
 - The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened. A score opened before they are there shows its title and that it is opening, with the way back to the library.
+- The editing bar has half the buttons it had, about thirty in sight with the top bar while notes are written, and “More” has the rest: the typed line, Transpose, Play in, the triplet, the 32nd and the 64th, hairpins, the pedal, octave lines, and the voices.
+- The piano keys’ switch and Options are in “This score”, and no longer on the top bar.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
-- Help, on the top bar and in the library, at the end of a phone's status line, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
+- Help, on the top bar, in the library, at the foot of “This score” for a finger, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.
 - Options has the choice of roomy or compact buttons again. On a phone compact now has smaller letters and less room between things, with every button as large as a finger, and a phone starts with it.
 - The round label shows in the library from a tablet up, small where there is little room, and at the foot of Options on a phone, in each look's own form.
@@ -269,7 +270,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Options begins with what is shown under the staff of the open score.
 - Why a file was not opened is said in the popover it was asked for in, where it was hidden under it.
 - `Tab` goes round inside what has opened over the page, and closes a score's menu.
-- Line and Commands look pressed while what they open is open, and the top bar's buttons stand in one place whatever the length of the title.
+- Commands looks pressed while what it opens is open, and the top bar's buttons stand in one place whatever the length of the title.
 - Transpose and Play in stay open while the score under them is worked on, and leave it its keys.
 - What a button opens stands under it, one at a time, with a heading and Close, and Escape gives the keyboard back to the button. New score, Import PDF, and Paste a tab open that way too, where they stacked up in the page, and what was typed in them is still there when they are opened again.
 - The two sample scores are given once: a library emptied since stays empty, and says how to start a score.
@@ -297,18 +298,18 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### On a phone
 
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
-- With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes, the editing bar, and the bar under the score are for a mouse and a keyboard.
+- With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes and their bars are for a mouse and a keyboard.
 - With a finger the endings, a longer or shorter chord, the rest commands, moving a verse’s words, the other side for a finger number, and “no finger” are found by “Everything else”, with no button of their own.
 - With a finger a new score opens at the piano’s keys, ready for its first note.
 - With a finger a word, a chord name, a piano’s or a plucking finger, and a measure tapped twice are each changed where they stand, with a few tools of their own.
 - The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.
 - While a score read from a PDF is checked, the score keeps its width: on a tablet the list stands under the original page, and on a phone “Original” beside the list’s heading turns between the page and the score, where the three stood side by side and the score was a strip.
 - On a tablet the status line has key hints only once a key has been pressed, where it had them with no keyboard there.
-- With letters set larger in the browser, up to twice the size, nothing on a phone slides sideways: the top bar's buttons share its width, the keys under the score keep to theirs, and the round label at the foot of Options grows with its print.
+- With letters set larger in the browser, up to twice the size, nothing on a phone slides sideways: a bar's buttons share its width, the keys under the score keep to theirs, and the round label at the foot of Options grows with its print.
 - On a short phone, 600 pixels high or less, the piano keys are a finger high, which leaves the score more room while notes are written.
 - Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.
 - While editing, a finger lifted from a note it rested on selects on to it; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
-- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A button on the top bar shows it for a mouse.
+- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A switch in “This score” shows it for a mouse.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.
 - A score's menu opened at the foot of a phone's screen comes into sight whole.
@@ -321,4 +322,3 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - With a finger no key is named, the typed line and the options about keys are not offered, and Play in has no MIDI where the browser has none, until a key is pressed.
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - On a phone, a finger or a pen scrolls the score without writing notes on it, two fingers zoom it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
-- On a phone, a bar under the score with the letters, a rest, the arrows, octaves, and delete, for writing and changing notes with no keyboard.

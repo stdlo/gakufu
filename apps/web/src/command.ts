@@ -67,6 +67,7 @@ export type Kind =
 export type Place =
   | 'top'
   | 'edit'
+  | 'more'
   | 'under'
   | 'measure'
   | 'score'

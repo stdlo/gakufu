@@ -42,6 +42,7 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
+  --side: 360px;
   --control: max(34px, 2.25rem);
   /* The letters of the app's name and of titles. The music's scripts bring
      them as Academico, after the library is shown, so until then the page

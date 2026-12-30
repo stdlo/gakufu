@@ -214,7 +214,7 @@ test(
   'what is open over the page scrolls up and down alone, and the page behind it stays put',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
-    const { page, errors } = await openApp(320, 480)
+    const { page, errors } = await openApp(320, 400)
     await press(page, 'Options')
     const start = await places(page)
     const body = '#options .popover-body'
@@ -476,9 +476,7 @@ async function openTwoOctaves(page: Page): Promise<void> {
       mimeType: 'application/json',
       buffer: Buffer.from(scoreToFile(score)),
     })
-  await page
-    .getByRole('heading', { name: 'Apart', level: 1 })
-    .waitFor({ state: 'attached' })
+  await page.locator('.systems svg').first().waitFor()
   await press(page, 'This score', 'Commands')
   await page
     .getByRole('combobox', { name: 'Search commands' })

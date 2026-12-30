@@ -27,11 +27,12 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
-  openSounds,
   openLink,
   openSample,
+  openSounds,
   openVersesAsText,
   settled,
+  switchPiano,
   versesBox,
 } from './editorPage.ts'
 
@@ -51,7 +52,7 @@ test('nothing that is a control is printed, the piano keys included', async () =
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
-  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(page)
   const controls = () =>
     page
       .locator('button, input, select, textarea, a, .entry-piano')
@@ -401,6 +402,7 @@ test('“This score” offers for a score from a link only what works without ke
     'MusicXML',
     'MIDI',
     'PDF',
+    'Options',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByRole('button', { name: 'Share a link' }).click()

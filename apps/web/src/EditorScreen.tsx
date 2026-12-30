@@ -5,7 +5,7 @@ import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
-import { EditBar, TopBar, TransposePanel } from './Bars.tsx'
+import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
@@ -62,7 +62,7 @@ import { SourcePane } from './SourcePane.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
-import { UnderBar } from './UnderBar.tsx'
+import { UnderBar, useAtMouse } from './UnderBar.tsx'
 import { ToCheckPanel } from './ToCheck.tsx'
 import { toCheck, type Check } from './toCheck.ts'
 import { VerseText } from './VerseText.tsx'
@@ -177,6 +177,7 @@ export function EditorScreen(props: {
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
   const isByTouch = usePointer() === 'touch'
+  const isAtMouse = useAtMouse()
   const staysForFinger =
     isByTouch &&
     mode === 'notes' &&
@@ -393,12 +394,8 @@ export function EditorScreen(props: {
       data-help={isByTouch ? 'touch' : mode}
       data-reading={reading || undefined}
     >
-      {!isByTouch && (
-        <TopBar {...onBar} piano={showsPiano} listing={palette !== undefined} />
-      )}
-      {!isByTouch && mode !== 'view' && (
-        <EditBar run={run} lining={typedLine} />
-      )}
+      {!isByTouch && <TopBar {...onBar} listing={palette !== undefined} />}
+      {!isByTouch && mode !== 'view' && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
@@ -454,7 +451,6 @@ export function EditorScreen(props: {
             {!hasKit && pianoKeys}
             {hasKit && <Kit run={run} mode={mode} piano={pianoKeys} />}
             {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
-            {!isByTouch && mode !== 'view' && <UnderBar run={run} />}
           </div>
         )}
         {props.list && mode === 'view' && (
@@ -474,7 +470,11 @@ export function EditorScreen(props: {
           linked={props.linked !== undefined}
           run={run}
         />
+        {isAtMouse && !isByTouch && mode !== 'view' && !isTextOpen && (
+          <UnderBar run={run} />
+        )}
       </div>
+      {mode !== 'view' && <MorePanel run={run} />}
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
@@ -486,7 +486,11 @@ export function EditorScreen(props: {
       )}
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
-      <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <ThisScore
+        run={run}
+        isLinked={props.linked !== undefined}
+        piano={showsPiano}
+      />
       <Options standsUnder="this-score" />
       {palette && (
         <Palette

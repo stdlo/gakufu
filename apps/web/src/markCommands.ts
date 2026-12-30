@@ -107,7 +107,7 @@ const JUMPS = Object.keys(JUMP_WORDS) as Jump[]
 export const MARK_COMMANDS: Command[] = [
   {
     kind: 'marks',
-    button: 'edit',
+    button: 'more',
     id: 'crescendo',
     in: OVER_SELECTION,
     title: 'Crescendo',
@@ -117,7 +117,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'edit',
+    button: 'more',
     id: 'diminuendo',
     in: OVER_SELECTION,
     title: 'Diminuendo',
@@ -127,7 +127,7 @@ export const MARK_COMMANDS: Command[] = [
   },
   {
     kind: 'marks',
-    button: 'edit',
+    button: 'more',
     id: 'pedal',
     in: OVER_SELECTION,
     on: 'piano',

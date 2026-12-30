@@ -2,7 +2,6 @@ import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
-import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
@@ -170,7 +169,6 @@ function WholeLine(props: LineProps) {
             : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
         </span>
       )}
-      <HelpOpener />
     </footer>
   )
 }
