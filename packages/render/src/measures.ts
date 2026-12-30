@@ -5,12 +5,14 @@
 // after its last.
 
 import {
+  lineStarts,
   measureNumbers,
   octaveLinesKey,
   pickupAfter,
   type Score,
   type StaffMeasure,
 } from '@gakufu/core'
+import type { Line } from './breakLines.ts'
 import {
   hasWords,
   ROW_LENGTHS,
@@ -118,6 +120,9 @@ export class Measures {
   private readonly inputs: unknown[][] = []
   private readonly known: number[] = []
   private readonly numbers: number[]
+  // The measures after the first that the score has lines start with, where it
+  // says so.
+  private readonly lineStarts: number[] | undefined
   // The score as it is drawn, which is so far as it is written but for
   // these staves of its first `fitted` measures.
   private drawn: Score
@@ -137,6 +142,7 @@ export class Measures {
     this.startWidths = before?.startWidths ?? new Map()
     this.warningWidths = before?.warningWidths ?? new Map()
     this.numbers = measureNumbers(score.measures)
+    this.lineStarts = lineStarts(score)
     this.staves = soundingStaves(score)
     this.runs = runningAlong(this.staves.length, this.count, (index) =>
       soundingStaves(this.drawn).map((measures) => measures[index]),
@@ -150,6 +156,24 @@ export class Measures {
   // The number a measure is printed with.
   number(index: number): number | undefined {
     return this.numbers[index]
+  }
+
+  // The measure that the line after one that starts at `first` is to start
+  // with, or how many there are for the last line. Undefined where a line holds
+  // as many as fit.
+  lineEnd(first: number): number | undefined {
+    if (!this.lineStarts) return undefined
+    return this.lineStarts.find((start) => start > first) ?? this.count
+  }
+
+  // Every line as the score wants it, or none where a line holds as many as
+  // fit.
+  wantedLines(): Line[] {
+    if (!this.lineStarts) return []
+    return [0, ...this.lineStarts].map((first) => ({
+      first,
+      count: (this.lineEnd(first) ?? this.count) - first,
+    }))
   }
 
   // The score as it is drawn on lines this wide: itself, but for measures
@@ -199,6 +223,8 @@ export class Measures {
 
   // A measure's width as it is written, or undefined where it is not
   // known and may not be measured.
+  private ownWidth(index: number, mayMeasure: true): number
+  private ownWidth(index: number, mayMeasure: boolean): number | undefined
   private ownWidth(index: number, mayMeasure: boolean): number | undefined {
     const inputs = this.ownInputsOf(index)
     const notes = this.staves[0]?.[index]
@@ -302,6 +328,11 @@ export class Measures {
     const width = measureWidth(this.drawn, index)
     if (notes) this.fittedWidths.set(notes, { inputs, width })
     return width
+  }
+
+  // A measure's width as it is written, whatever the width of a line.
+  writtenWidth(index: number): number {
+    return this.ownWidth(index, true)
   }
 
   // A measure's width if it is known without measuring it.

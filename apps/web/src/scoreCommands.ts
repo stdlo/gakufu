@@ -13,6 +13,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
+import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
@@ -222,6 +223,7 @@ export const SCORE_COMMANDS: Command[] = [
     })),
   ),
   ...SIGNATURE_COMMANDS,
+  ...LINE_COMMANDS,
   ...DYNAMICS.map((dynamic) => ({
     kind: 'marks' as const,
     button: 'marks' as const,

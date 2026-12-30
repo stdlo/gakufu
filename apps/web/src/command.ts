@@ -143,6 +143,8 @@ export type Command = {
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.
   oneOf?: string
+  // Whether it is the answer in force, for a choice whose list says which is.
+  isInForce?: (editor: Editor) => boolean
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
   // A second key for it, nearer the hand than the first.

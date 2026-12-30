@@ -7,10 +7,10 @@
 
 import type { Score } from '@gakufu/core'
 import { Renderer } from 'vexflow/bravura'
-import { fillLine } from './breakLines.ts'
 import {
+  countFrom,
   endOf,
-  fits,
+  fittedLook,
   holds,
   keptSystem,
   lineWidth,
@@ -73,7 +73,12 @@ export class Column {
   private systems: System[] = []
   private shape: Shape = {
     width: 0,
-    look: { scale: 1, measureNumbers: true, octaveMarks: true },
+    look: {
+      scale: 1,
+      smallest: 1,
+      measureNumbers: true,
+      octaveMarks: true,
+    },
   }
   private readonly observer: IntersectionObserver
   // Calls off the turn of laying out that waits for the page to be idle.
@@ -113,6 +118,11 @@ export class Column {
     )
   }
 
+  // The size the music is drawn at, which may be smaller than was asked.
+  get scale(): number {
+    return this.shape.look.scale
+  }
+
   // How many measures a line from before keeps if they still fit, or
   // undefined when it is filled afresh: where the score now ends before
   // the line did, and where the score's last line is no longer its last,
@@ -146,15 +156,19 @@ export class Column {
   // width, the score ends under the screen for now.
   update(score: Score, width: number, look: Look): void {
     const old = this.systems
-    // At the same width, lines that still fit stay as they are.
-    const shape = { width, look }
-    const keeps =
-      width === this.shape.width && look.scale === this.shape.look.scale
-    const room = lineWidth(shape)
-    if (score !== this.measures?.score || room !== this.measures.lineWidth) {
-      this.measures = new Measures(score, room, this.measures)
+    const asked = { width, look }
+    let { measures } = this
+    if (measures?.score !== score) {
+      measures = new Measures(score, lineWidth(asked), measures)
     }
-    const { measures } = this
+    const shape = { width, look: fittedLook(measures, asked) }
+    if (measures.lineWidth !== lineWidth(shape)) {
+      measures = new Measures(score, lineWidth(shape), measures)
+    }
+    // At the same width and size, lines that still fit stay as they are.
+    const keeps =
+      width === this.shape.width && shape.look.scale === this.shape.look.scale
+    this.measures = measures
     this.shape = shape
     const total = measures.count
     const made: System[] = []
@@ -186,9 +200,9 @@ export class Column {
         // no planning. Any other stays as it was, to be checked when the
         // page is idle or it comes near.
         const line = { first, count: before }
-        const kept = fits(measures, line, shape, false)
-          ? keptSystem(measures, line, shape, here)
-          : undefined
+        const count = countFrom(measures, first, shape, false, before)
+        const kept =
+          count === before ? keptSystem(measures, line, shape, here) : undefined
         if (!kept) here.isChecked = false
         const system = kept ?? here
         made.push(system)
@@ -201,12 +215,7 @@ export class Column {
       // from before, they are made as far as the screen reaches.
       const meets = keeps && before === undefined && at < old.length
       if (!here?.near && !meets && !endsShort()) break
-      const count = fillLine(
-        first,
-        total,
-        (count) => fits(measures, { first, count }, shape, true),
-        before,
-      )
+      const count = countFrom(measures, first, shape, true, before)
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
       height += system.height
@@ -275,13 +284,7 @@ export class Column {
         break
       }
       const before = here && this.countToKeep(here, total)
-      const count = fillLine(
-        first,
-        total,
-        (count) => fits(measures, { first, count }, this.shape, true),
-        before,
-        isHeld,
-      )
+      const count = countFrom(measures, first, this.shape, true, before, isHeld)
       made.push(this.systemFor(measures, { first, count }, here))
       first += count
     }

@@ -96,6 +96,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A score’s lines break where they did on the page it came from, when its MusicXML, its PDF, or its MuseScore file says so; “Line breaks” in “This score” has as many measures as fit instead, or a number of them, and “Line break here” in the Measure menu adds or takes away one.
 - A glissando is drawn on a guitar’s tablature too.
 - A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.

@@ -27,6 +27,7 @@ import {
   setTremolo,
   setTremoloToNext,
   setKey,
+  setLineBreaks,
   setLyric,
   setPluck,
   setTime,
@@ -37,6 +38,7 @@ import {
   setWords,
   setPickup,
   toggleHairpin,
+  toggleLineStart,
   toggleOctaveLine,
   togglePedal,
   type Alter,
@@ -198,6 +200,50 @@ test('a pickup is not counted in the measure numbers', async () => {
   assert.deepEqual(numbers(await draw(score, 700)), [undefined, '9', '17'])
   const pickup = setPickup(score, 0, true)
   assert.deepEqual(numbers(await draw(pickup, 700)), [undefined, '8', '16'])
+})
+
+test('lines start where they did in print, drawn smaller on a narrower page down to two thirds of the size, and are broken further at full size on one narrower still', async () => {
+  const measures = Array.from({ length: 12 }, () => 'C5/e '.repeat(8).trim())
+  const score = toggleLineStart(toggleLineStart(written([measures]), 4), 8)
+  // The measure number of each line, and how much smaller the music is.
+  const drawn = async (shown: Score, width: number) => {
+    const page = await openDrawn(shown, width)
+    const numbers: (string | undefined)[] = []
+    for (const svg of await page.locator('.systems svg').all()) {
+      numbers.push(numberOf(await svg.evaluate(readMarks)))
+    }
+    const size = await page
+      .locator('.systems .vf-stave path')
+      .first()
+      .evaluate((path: SVGPathElement) => path.getScreenCTM()?.a)
+    await page.context().close()
+    return [size, ...numbers]
+  }
+  assert.deepEqual(await drawn(score, 1200), [1, undefined, '5', '9'])
+  assert.deepEqual(await drawn(score, 700), [0.85, undefined, '5', '9'])
+  assert.deepEqual(await drawn(score, 400), [
+    1,
+    undefined,
+    '2',
+    '4',
+    '5',
+    '7',
+    '9',
+    '11',
+  ])
+  assert.deepEqual(await drawn(setLineBreaks(score, 3), 1200), [
+    1,
+    undefined,
+    '4',
+    '7',
+    '10',
+  ])
+  assert.deepEqual(await drawn(setLineBreaks(score, 'fit'), 1200), [
+    1,
+    undefined,
+    '6',
+    '11',
+  ])
 })
 
 test('a tempo is counted in the beat and stands over the time signature', async () => {

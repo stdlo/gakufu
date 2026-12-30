@@ -31,6 +31,11 @@ import { openText, shownScore } from './verseText.ts'
 // the sheet and is as large as the screen's width allows.
 const FULL_LINE = 1036
 
+// The smallest the music is drawn on a screen, as a share of the size chosen in
+// Options, for a line to hold the measures that the score says it holds: a
+// staff is then as high as in a pocket score on a phone held as a book is.
+const SMALLEST = 2 / 3
+
 // How far a finger goes sideways, in CSS pixels, and how much further than
 // up or down, to go to another score of a list and not turn the page.
 const SWIPE = 60
@@ -97,6 +102,7 @@ export function ScoreSurface(props: {
   const look = useMemo(
     (): Look => ({
       scale: SCORE_SCALE[settings.scoreSize],
+      smallest: SMALLEST,
       measureNumbers: settings.measureNumbers === 'shown',
       octaveMarks: settings.octaveMarks === 'shown',
     }),

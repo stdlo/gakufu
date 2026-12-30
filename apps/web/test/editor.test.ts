@@ -3630,9 +3630,42 @@ test('a jump that cannot be followed is said once, where it is made', () => {
   assert.equal(found.notice, undefined)
 })
 
+test('how the lines break is chosen while viewing and is no step for Undo', () => {
+  const start = setEditing(piano(8), false)
+  const fours = typedLine(start, 'lines 4')
+  assert.equal(fours.score.lines, 4)
+  assert.equal(fours.past.length, 0)
+  const says = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(says(fours, 'lines 4'), 'That is how it is already.')
+  assert.equal(
+    says(fours, 'lines printed'),
+    'This score has no line breaks of its own.',
+  )
+})
+
+test('a line break is put at the first selected measure and taken off again', () => {
+  const start = select(piano(8), eventOf(2, 0))
+  const broken = typedLine(start, 'break')
+  assert.equal(broken.score.measures[2]?.starts, 'line')
+  assert.equal(typedLine(broken, 'break').score.measures[2]?.starts, undefined)
+  assert.equal(undo(broken).score.measures[2]?.starts, undefined)
+  assert.equal(
+    readLine('break', piano(8)).says,
+    'The first measure starts a line.',
+  )
+})
+
+test('a line break put where the printed lines are not shown shows them again, and says so', () => {
+  const printed = typedLine(select(piano(8), eventOf(2, 0)), 'break')
+  const fours = typedLine(printed, 'lines 4')
+  const added = typedLine(select(fours, eventOf(5, 0)), 'break')
+  assert.equal(added.score.lines, undefined)
+  assert.equal(added.notice, 'The lines break as printed again.')
+})
+
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type finger, key, time, clef, tempo, title, composer, or a mark.',
+    says: 'Type finger, key, time, clef, tempo, lines, title, composer, or a mark.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3641,7 +3674,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'Type finger, key, time, clef, tempo, title, composer, or a mark. “barre” is none of these.',
+    says: 'Type finger, key, time, clef, tempo, lines, title, composer, or a mark. “barre” is none of these.',
   })
 })
 
