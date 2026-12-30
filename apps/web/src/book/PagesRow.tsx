@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { deleteScore, type Listed } from '../db.ts'
 import { loadPages } from '../lazy.ts'
 import { Menu, type MenuItem } from '../Menu.tsx'
+import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
 import { ON_THIS_DEVICE, pagesInWords } from './inWords.ts'
 import { usePdfExport } from './usePdfExport.tsx'
@@ -42,6 +43,13 @@ export function PagesRow(props: {
   }
 
   const items: MenuItem[] = [
+    {
+      label: 'Cut into pieces',
+      run: () =>
+        void run(async () => {
+          location.hash = bookAddress((await read()).book.id)
+        }),
+    },
     {
       label: 'Duplicate',
       run: () =>

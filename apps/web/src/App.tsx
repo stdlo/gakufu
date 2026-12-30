@@ -5,7 +5,9 @@ import {
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
+import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
+import { CutOpener } from './book/CutOpener.tsx'
 import {
   listScores,
   loadList,
@@ -86,6 +88,7 @@ async function keepReport(id: string, report: ImportReport): Promise<void> {
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
+  const [book, setBook] = useState(() => bookAt(location.hash))
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -106,6 +109,7 @@ export function App() {
     const onHash = () => {
       setAddress(scoreAddress())
       setList(listPage())
+      setBook(bookAt(location.hash))
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -280,6 +284,7 @@ export function App() {
   }
 
   if (list) return <ListPage key={list} id={list} />
+  if (book) return <CutOpener key={book} book={book} />
   if (!address) {
     return (
       <Library

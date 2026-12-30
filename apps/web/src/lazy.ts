@@ -75,7 +75,8 @@ export function loadEditingWhenIdle(): void {
   else setTimeout(load, SETTLE_MS)
 }
 
-// What keeps a book as its pages and shows it. Most visits have none.
+// What keeps a book as its pages, shows it, and cuts it into its pieces. Most
+// visits have none.
 export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   return fetched(
     () => import('./book/showing.ts'),

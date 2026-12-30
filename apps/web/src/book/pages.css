@@ -65,3 +65,124 @@
   filter: none;
   mix-blend-mode: normal;
 }
+
+/* A book that is cut into its pieces: its pages under each other, and over
+   them a line where each piece starts and ends. */
+.cut-page > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-8) 0;
+  background: var(--desk);
+}
+
+.cut-page > header > input {
+  flex: 1 1 8ch;
+  min-width: 8ch;
+  font-weight: 600;
+}
+
+.cut-page > header > p {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--control);
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.book-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  margin: var(--space-24) 0;
+  padding: 0;
+  color: var(--ink);
+  list-style: none;
+}
+
+.book-pages > li {
+  position: relative;
+  background: var(--paper);
+  box-shadow: 0 1px 2px var(--shadow-near);
+}
+
+.book-pages .face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: none;
+  border-radius: 0;
+  cursor: crosshair;
+}
+
+.book-pages .outside {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: var(--desk);
+  opacity: 0.7;
+}
+
+/* It stands on its line, in the empty paper that is cut through. */
+.book-pages .cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.book-pages .cut::before {
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 1px);
+  right: 0;
+  left: 0;
+  border-top: 2px solid var(--accent);
+  content: '';
+}
+
+.book-pages .cut.end::before {
+  border-top-style: dashed;
+}
+
+.book-pages .cut > * {
+  pointer-events: auto;
+}
+
+.book-pages .cut > input {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+
+.book-pages .cut > span {
+  overflow: hidden;
+  padding: 0 var(--space-6);
+  background: var(--paper);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-pages .handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: max(44px, var(--control));
+  min-height: max(44px, var(--control));
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+}

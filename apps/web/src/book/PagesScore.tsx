@@ -5,13 +5,15 @@ import { HelpAt } from '../HelpAt.tsx'
 import { Icon } from '../icons.tsx'
 import { usePlace } from '../place.ts'
 import { Opener, Popover } from '../Popover.tsx'
-import { duplicatePiece, rename } from './changeBooks.ts'
+import { bookAddress } from './address.ts'
+import { duplicatePiece, piecesOf, rename } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { ON_THIS_DEVICE, pagesInWords, sizeInWords } from './inWords.ts'
 import type { Shown } from './showPages.ts'
 import { usePdfExport } from './usePdfExport.tsx'
 
 const NOT_DONE = 'It couldn’t be stored. Reload the page.'
+const IS_CUT = 'A piece is cut on it. Remove the cut, then turn it.'
 
 // Everything about an open score that is pages: what it is called, its pages,
 // what is done with it, and which of its pages are shown as they were before
@@ -66,6 +68,15 @@ export function PagesScore(props: {
   }
 
   async function turn(index: number) {
+    const pieces = await piecesOf(book.id)
+    const height = book.pages[index]?.height ?? 0
+    const isCut = pieces.some(({ parts = [] }) =>
+      parts.some(
+        ({ page, top, bottom }) =>
+          page === index && (top > 0 || bottom < height),
+      ),
+    )
+    if (isCut) return setProblem(IS_CUT)
     setTurning(true)
     try {
       await props.onTurn(index)
@@ -147,6 +158,14 @@ export function PagesScore(props: {
           }
         >
           Duplicate
+        </button>
+        <button
+          className="tool"
+          onClick={() => {
+            location.hash = bookAddress(book.id)
+          }}
+        >
+          Cut into pieces
         </button>
       </div>
       {pdf.said && <p role="status">{pdf.said}</p>}

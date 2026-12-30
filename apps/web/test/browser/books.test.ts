@@ -1,5 +1,5 @@
-// Books kept as their own pages, from a PDF or photos: taking them, and
-// reading them on a music stand.
+// Books kept as their own pages, from a PDF or photos: taking them, reading
+// them on a music stand, and cutting them into the scores that are in them.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -356,6 +356,7 @@ test('what only notes can do is not there on a score that is pages, and its name
   assert.deepEqual(names.toSorted(), [
     '?',
     'Close',
+    'Cut into pieces',
     'Duplicate',
     'Export PDF',
     'Help',
@@ -436,6 +437,100 @@ test('print is exported as the file it came as, and a scan as a PDF of its clean
   assert.match(cleaned, /\/Count 3/)
 })
 
+test('a book is cut into its pieces where each starts, named and numbered, and is then a list of them that is read through', async () => {
+  const { page, errors } = await openApp()
+  await keepPages(page, THREE_PAGES)
+  await (
+    await openMenu(page)
+  )
+    .getByRole('button', { name: 'Cut into pieces' })
+    .tap()
+  await page.getByText('Press where each piece starts.').waitFor()
+  const face = (number: number) => button(page, `Page ${number}`)
+  // How far down a page to press: a staff is 18 spaces of the page's 170 from
+  // the next, and the first starts at 16.
+  async function press(number: number, share: number) {
+    const box = await face(number).boundingBox()
+    if (!box) throw new Error('No page')
+    await face(number).tap({
+      position: { x: box.width * 0.7, y: box.height * share },
+    })
+  }
+  const cut = (title: string) => page.getByRole('group', { name: title })
+  await press(1, 0.05)
+  await cut('Finger book, No. 1').waitFor()
+  // On the fifth staff, which then is the first of the piece.
+  await press(1, 0.54)
+  await cut('Finger book, No. 2').waitFor()
+  await press(3, 0.05)
+  await cut('Finger book, No. 3').waitFor()
+
+  const name = page.getByLabel('Name of Finger book, No. 2')
+  await name.fill('Minuet')
+  await name.press('Enter')
+  // Where a piece ends, if not at the next one's start.
+  await cut('Minuet').getByRole('button', { name: 'End' }).tap()
+  await page.getByText('Press where “Minuet” ends.').waitFor()
+  await press(2, 0.3)
+  await cut('End of Minuet').waitFor()
+
+  await button(page, 'Read').tap()
+  await page.locator('.list-bar').getByText('1 of 3').waitFor()
+  await shows(page, 'Page 1')
+  await page.keyboard.press('PageDown')
+  await page.locator('.list-bar').getByText('2 of 3').waitFor()
+  await shows(page, 'Pages 1, 2')
+  // Its four staves of the first page and the next two or three, and neither
+  // the staves before it nor those after its end.
+  const shares = await page
+    .locator('.pages > .screen:not([aria-hidden="true"]) .drawing')
+    .evaluateAll((all) => all.map((one) => one.clientHeight / one.clientWidth))
+  assert.equal(shares.length, 2)
+  assert.ok((shares[0] ?? 0) > 0.5 && (shares[0] ?? 0) < 0.8)
+  assert.ok((shares[1] ?? 0) > 0.25 && (shares[1] ?? 0) < 0.55)
+  await page.keyboard.press('PageDown')
+  await page.locator('.list-bar').getByText('3 of 3').waitFor()
+
+  await toLibrary(page)
+  await page.getByRole('link', { name: /Finger book\s*3 scores/ }).waitFor()
+  await page.getByRole('link', { name: /^Minuet\s*2 pages/ }).waitFor()
+  assert.deepEqual(await stored(page), { books: 1, bookBytes: 5, pieces: 4 })
+
+  // A cut that is removed takes its score along, and the piece before runs on.
+  await button(page, 'More for Minuet').tap()
+  await page.getByRole('menuitem', { name: 'Cut into pieces' }).tap()
+  await cut('Minuet').getByRole('button', { name: 'Remove' }).tap()
+  await cut('Finger book, No. 2').waitFor()
+  await until(async () => (await stored(page)).pieces === 3)
+  assert.equal(await cut('Finger book, No. 3').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a cut is moved by its handle, and with the arrow keys', async () => {
+  const { page } = await openApp()
+  await keepPages(page, printedPdf(1))
+  await (
+    await openMenu(page)
+  )
+    .getByRole('button', { name: 'Cut into pieces' })
+    .tap()
+  await button(page, 'Page 1').tap({ position: { x: 500, y: 400 } })
+  const line = page.getByRole('group', { name: 'Printed, No. 1' })
+  const top = () => line.evaluate((element: HTMLElement) => element.offsetTop)
+  const handle = line.getByRole('button', { name: 'Move Printed, No. 1' })
+  const before = await top()
+  const box = await handle.boundingBox()
+  if (!box) throw new Error('No handle')
+  await page.mouse.move(box.x + 20, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 20, box.y + 120, { steps: 4 })
+  await page.mouse.up()
+  const dragged = (await top()) - before
+  assert.ok(dragged > 90 && dragged < 130, `${dragged}`)
+  await handle.press('ArrowUp')
+  assert.ok((await top()) < before + dragged)
+})
+
 test('a list goes on from the last page of a score that is pages to a score of notes, and back', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(2))
@@ -484,7 +579,7 @@ test(
 )
 
 for (const phone of [PHONE, NARROW_PHONE]) {
-  test(`on a phone ${phone.width} wide a book is read and named with nothing past the screen’s side`, async () => {
+  test(`on a phone ${phone.width} wide a book is read, cut, and named with nothing past the screen’s side`, async () => {
     const { page } = await openApp(phone)
     await keepPages(page, THREE_PAGES)
     await shows(page, 'Page 1')
@@ -492,11 +587,19 @@ for (const phone of [PHONE, NARROW_PHONE]) {
       page.evaluate(
         () =>
           document.documentElement.scrollWidth <= window.innerWidth &&
-          [...document.querySelectorAll('.bar.top > *')].every(
+          [
+            ...document.querySelectorAll(
+              '.bar.top > *, .cut > *, .cut-page > header > *',
+            ),
+          ].every(
             (one) => one.getBoundingClientRect().right <= window.innerWidth,
           ),
       )
-    await openMenu(page)
+    const menu = await openMenu(page)
+    assert.ok(await isInside())
+    await menu.getByRole('button', { name: 'Cut into pieces' }).tap()
+    await button(page, 'Page 1').tap({ position: { x: 200, y: 40 } })
+    await page.getByRole('group', { name: 'Finger book, No. 1' }).waitFor()
     assert.ok(await isInside())
   })
 }

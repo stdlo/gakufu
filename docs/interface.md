@@ -142,8 +142,8 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 
 ## Words
 
-- Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
-- A book is what is kept as its pages, and a score that is pages has no notes. Keep as pages for making one, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
+- Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure. A piece is only what is cut from a book, and it is a score once it is cut.
+- A book is what is kept as its pages, and a score that is pages has no notes. Keep as pages for making one, Cut into pieces for making scores of it, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
 - To check is the one list of what may be wrong in a score, and the name of its panel, its button, and its commands. Nothing is called a problem, a warning, or an error there, and a thing on it is passed as right, not resolved.

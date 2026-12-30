@@ -228,6 +228,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A book is cut into its pieces with “Cut into pieces”: press where each starts, and each is a score under the book’s name and a number, or the name you type, in a list in their order.
 - “Keep as pages”, in “Import PDF”, keeps a book, a printout, or photos of one as its own pages beside the scores: no notes are read, scans and photos are straightened on white paper with the page as it was one press away, and they open to be read, in lists too, with no network.
 - Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
 - A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
