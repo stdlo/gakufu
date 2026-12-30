@@ -20,6 +20,9 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 export function SongBar(props: {
   title: string
   artist: string | undefined
+  // Where the way back goes for a song read in a list: to the list, by its
+  // name.
+  back: { to: string; name: string } | undefined
   canUndo: boolean
   canRedo: boolean
   isTextOpen: boolean
@@ -28,16 +31,16 @@ export function SongBar(props: {
   onText: () => void
   onRead: () => void
 }) {
-  const { title, artist } = props
+  const { title, artist, back } = props
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, leastNeededWords)
   return (
     <header className="bar top" ref={bar}>
       <a
         className="tool"
-        href="#/"
-        aria-label="Back to the library"
-        title="Library"
+        href={back?.to ?? '#/'}
+        aria-label={back ? 'Back to the list' : 'Back to the library'}
+        title={back?.name ?? 'Library'}
       >
         <Icon name="back" />
       </a>

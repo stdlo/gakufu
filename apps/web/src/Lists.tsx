@@ -53,6 +53,18 @@ function notStored(error: unknown): string {
   )
 }
 
+// How many scores there are and how many songs, as “2 scores · 1 song”.
+function countInWords(listed: Listed[]): string {
+  const songs = listed.filter(({ song }) => song !== undefined).length
+  const scores = listed.length - songs
+  return [
+    ...(scores > 0 || songs === 0
+      ? [`${scores} ${scores === 1 ? 'score' : 'scores'}`]
+      : []),
+    ...(songs > 0 ? [`${songs} ${songs === 1 ? 'song' : 'songs'}`] : []),
+  ].join(' · ')
+}
+
 // The library's lists: each a link that opens its first score to be read
 // through, with its own page and deleting it in a menu. With no list there
 // is nothing of them here. One deleted here can be put back until the
@@ -120,9 +132,7 @@ export function Lists(props: {
             <li key={list.id}>
               <a href={listAddress(list.id, first?.id)}>
                 <span className="title">{list.name}</span>
-                <span className="detail">
-                  {scores.length} {scores.length === 1 ? 'score' : 'scores'}
-                </span>
+                <span className="detail">{countInWords(scores)}</span>
               </a>
               <Menu
                 label={`More for ${list.name}`}

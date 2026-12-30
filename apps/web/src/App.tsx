@@ -69,6 +69,7 @@ type OpenSong = {
   address: string
   id: string
   open: ReturnType<Songs['openStoredSong']>
+  list?: ReadIn
   Screen: Songs['SongScreen']
 }
 
@@ -194,7 +195,12 @@ export function App() {
         setOpenPages({ ...open, Screen: PagesScreen })
       })
 
-    const showSong = (from: string, stored: StoredSong, held: Held) =>
+    const showSong = (
+      from: string,
+      stored: StoredSong,
+      held: Held,
+      list?: ReadIn,
+    ) =>
       showWith(from, stored.title, loadSongs, (songs) => {
         setOpenSong({
           address: from,
@@ -202,6 +208,7 @@ export function App() {
           open: songs.openStoredSong(stored, held, closing.signal, (saved) => {
             lastSave = saved
           }),
+          ...(list && { list }),
           Screen: songs.SongScreen,
         })
       })
@@ -230,7 +237,7 @@ export function App() {
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
-        else if (song) await showSong(from, song, held)
+        else if (song) await showSong(from, song, held, list)
         else location.hash = '#/'
         return
       }
@@ -347,11 +354,12 @@ export function App() {
     )
   }
   if (openSong?.address === address) {
-    const { Screen, id, open } = openSong
+    const { Screen, id, open, list } = openSong
     return (
       <Screen
         key={address}
         open={open}
+        list={list}
         told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
       />

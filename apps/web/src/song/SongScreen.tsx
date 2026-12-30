@@ -12,9 +12,12 @@ import { CommandList } from '../CommandList.tsx'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
+import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
-import { pressedBy, usePointer } from '../pointer.ts'
+import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
+import { useSwipe } from '../swiping.ts'
 import { duplicateSong } from './changeSongs.ts'
 import {
   CHORD_POPOVER,
@@ -51,18 +54,21 @@ function showPopover(id: string): void {
 }
 
 // A song, open to be played from: its sheet with what is used most over it, and
-// the bars away once they are not wanted.
+// the bars away once they are not wanted. Read in a list, it opens with them
+// away.
 export function SongScreen(props: {
   open: OpenSong
+  // Given for a song read in a list: the list, and where the song is in it.
+  list: ReadIn | undefined
   // What the reading of the sheet it was just made of left out or guessed.
   told: Told[]
   onToldClosed: () => void
 }) {
-  const { open } = props
+  const { open, list } = props
   const editing = useSyncExternalStore(open.onChange, open.now)
   const { song, text } = editing
   const [held, setHeld] = useState<ChordHeld>()
-  const [isReading, setReading] = useState(false)
+  const [isReading, setReading] = useState(list !== undefined)
   const [typing, setTyping] = useState<'commands' | 'line'>()
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
@@ -74,8 +80,11 @@ export function SongScreen(props: {
   const { songSize, songShapes } = useSettings()
   const dress = useScoreDress()
   const isByTouch = usePointer() === 'touch'
+  // On a phone or a tablet the words are as large as for reading all the time,
+  // so that the bars come and go with no word moved.
+  const [isAlwaysLarge] = useState(isHandheld)
   const isUnsaved = useUnsaved()
-  useSteadyPlace(sheet)
+  useSteadyPlace(sheet, list && song.id)
 
   useEffect(() => {
     document.title = `${song.title} · Gakufu`
@@ -128,8 +137,23 @@ export function SongScreen(props: {
     if (name !== undefined) play(name)
   }
 
+  // Opens what is before or after this song in its list, in this one's place,
+  // so that going back leaves the list. With none, it says so.
+  function openNeighbour(direction: 1 | -1) {
+    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+    if (list && neighbour) {
+      location.replace(listAddress(list.id, neighbour.id))
+      return
+    }
+    const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
+    setNotice(list ? end : 'Not read in a list.')
+  }
+
+  // While a list is read, the page after a song's last is the next one's first.
+  // A song that is being typed is not left by a turn.
   function turn(direction: 1 | -1) {
-    if (sheet.current) turnSheet(sheet.current, direction)
+    const hasTurned = sheet.current && turnSheet(sheet.current, direction)
+    if (!hasTurned && list && !text) openNeighbour(direction)
   }
 
   async function duplicate() {
@@ -146,6 +170,7 @@ export function SongScreen(props: {
     undo,
     redo,
     toggleText,
+    openNeighbour,
     openLine() {
       // The line stands with the bars.
       setReading(false)
@@ -174,16 +199,28 @@ export function SongScreen(props: {
     openCommands: () => setTyping('commands'),
   })
 
-  // A tap on the sheet takes the bars away, and another brings them back. The
-  // mouse only brings them back, since a click may be for selecting words.
-  function onTap({ target }: React.MouseEvent) {
+  // While reading, a tap on either side turns the page, and one in the middle
+  // brings the bars back. While they are there, a finger's tap puts them away;
+  // the mouse's may be for selecting words.
+  function onTap(event: React.MouseEvent) {
+    const { target, currentTarget, clientX } = event
     const isOnControl =
       target instanceof Element &&
       target.closest('button, a, summary, form, .bar, .report') !== null
     if (isOnControl || getSelection()?.isCollapsed === false) return
-    setNotice(undefined)
-    setReading((reading) => !reading && pressedBy() === 'touch')
+    if (!isReading) {
+      setNotice(undefined)
+      setReading(pressedBy() === 'touch')
+      return
+    }
+    const { left: edge, width } = currentTarget.getBoundingClientRect()
+    const third = Math.floor(((clientX - edge) / width) * 3)
+    if (third === 1) setReading(false)
+    else turn(third < 1 ? -1 : 1)
   }
+  const swipe = useSwipe((direction) => {
+    if (list) openNeighbour(direction)
+  })
 
   const size: CSSProperties & Record<'--size', string> = { '--size': songSize }
   const tools = (
@@ -202,13 +239,16 @@ export function SongScreen(props: {
           className="song"
           ref={sheet}
           data-reading={isReading || undefined}
+          data-large={isReading || isAlwaysLarge || undefined}
           style={size}
           onClick={onTap}
+          {...(isReading && swipe)}
         >
           <div className="song-head">
             <SongBar
               title={song.title}
               artist={song.artist}
+              back={list && { to: listAddress(list.id), name: list.name }}
               canUndo={canUndo(editing)}
               canRedo={editing.future.length > 0}
               isTextOpen={text !== undefined}
@@ -286,6 +326,9 @@ export function SongScreen(props: {
           />
         )}
       </div>
+      {list && !text && (
+        <ListBar title={song.title} list={list} onOpen={openNeighbour} />
+      )}
       {typing === 'commands' && (
         <CommandList
           name="Commands"

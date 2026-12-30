@@ -28,6 +28,7 @@ export function useSongKeys(on: {
   undo: () => void
   redo: () => void
   turn: (direction: 1 | -1) => void
+  openNeighbour: (direction: 1 | -1) => void
   toggleText: () => void
   toggleReading: () => void
   // Leaves the text, or else the reading view.
@@ -52,7 +53,10 @@ export function useSongKeys(on: {
     const isOnButton =
       target instanceof Element && target.closest('button, a, summary') !== null
     const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
-    if (direction) return () => on.turn(direction)
+    if (direction) {
+      const isOfList = shiftKey && key.startsWith('Page')
+      return () => (isOfList ? on.openNeighbour : on.turn)(direction)
+    }
     switch (key.toLowerCase()) {
       case 'u':
         return shiftKey ? on.redo : on.undo

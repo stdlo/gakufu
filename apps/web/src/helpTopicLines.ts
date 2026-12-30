@@ -134,8 +134,9 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'For piano the names are what sounds, so no capo is said.',
     '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',
     'A section’s name goes in brackets on a line of its own, as [Chorus], and a remark after #.',
-    'A tap on the sheet takes the bars away, and another brings them back. With keys it is R.',
-    'Songs stay out of the lists.',
+    'A tap on the sheet takes the bars away. With keys it is R.',
+    'While they are away, a tap on a side turns, and one in the middle brings them back.',
+    'In a list a song stands among the scores, and a turn past its end goes on to the next.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',
@@ -224,7 +225,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
   lists: [
-    'A list is scores to go through in an order, as for a lesson: a setlist, or a playlist.',
+    'A list is scores and songs to go through in an order, as for a lesson: a setlist, or a playlist.',
     '“New list”, in the library, makes one. A score can be in several lists.',
     'Opening a list opens its first score for reading. The bar under it goes to the next score and the one before.',
     'A turn past a score’s last line opens the next score. So does a finger drawn sideways across the page.',

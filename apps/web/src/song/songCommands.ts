@@ -24,6 +24,7 @@ export function songCommands(on: {
   // Says why nothing was done.
   refuse: (why: string) => void
   read: () => void
+  openNeighbour: (direction: 1 | -1) => void
   openLine: () => void
   showSong: () => void
   showOptions: () => void
@@ -84,6 +85,18 @@ export function songCommands(on: {
       words: 'full screen stand bars hide show',
       keys: ['r'],
       run: on.read,
+    },
+    {
+      title: 'Next score of the list',
+      words: 'song',
+      keys: ['Shift+PageDown'],
+      run: () => on.openNeighbour(1),
+    },
+    {
+      title: 'Previous score of the list',
+      words: 'song',
+      keys: ['Shift+PageUp'],
+      run: () => on.openNeighbour(-1),
     },
     {
       title: 'Type a command',

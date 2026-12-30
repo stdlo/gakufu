@@ -101,10 +101,12 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Songs
 
+- A song is a full member of the library: whatever is done with any score, in a list or by syncing, is done with a song, under the same names.
 - A song is a sheet to play from, read and changed on one screen: it has no modes. A plain letter does not change it, but for `U`.
 - What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
 - The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
 - A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
+- While a song is read, and on a phone or a tablet always, it has the screen's whole width, and its words grow with that to 2.6rem. A tap there turns the page or brings the bars back, on a chord too.
 - A riff is fixed letters. It is made smaller to fit, down to 11 pixels, and is then slid to: its lines never break.
 - A chord is pressed as a button is and looks like text: bold, in the one colour. A chord's name is spelled as it is typed, with `b` and `#`, as in the text and on tab sites.
 - The bars lie over the sheet, and the sheet has their room, so a tap that takes them away moves no word. A change of size keeps the line that is read where it is.

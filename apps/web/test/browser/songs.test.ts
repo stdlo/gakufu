@@ -415,21 +415,126 @@ test('what a pasted sheet left out is said once, in a line that opens', async ()
   assert.deepEqual(errors, [])
 })
 
-test('a tap on a phone takes the bars off the song and another brings them back, with every word where it was', async () => {
+test('a tap on a phone takes the bars off the song and one in the middle brings them back, with every word where it was', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page)
   const words = sheet(page).locator('.words').first()
   const at = async () => (await words.boundingBox())?.y
-  const tools = page.getByRole('toolbar', { name: 'Song tools' })
   const before = await at()
-  assert.equal(await tools.isVisible(), true)
-  const { x = 0, y = 0 } =
-    (await sheet(page).locator('.heading').boundingBox()) ?? {}
-  await page.touchscreen.tap(x + 5, y + 5)
-  await tools.waitFor({ state: 'hidden' })
+  assert.equal(await tools(page).isVisible(), true)
+  await tapAt(page, 1 / 2)
+  await tools(page).waitFor({ state: 'hidden' })
   assert.equal(await at(), before)
-  await page.touchscreen.tap(x + 5, y + 5)
-  await tools.waitFor()
+  await tapAt(page, 1 / 2)
+  await tools(page).waitFor()
   assert.equal(await at(), before)
+  assert.deepEqual(errors, [])
+})
+
+const tools = (page: Page) => page.getByRole('toolbar', { name: 'Song tools' })
+
+// Taps a phone's screen half way down, so far across.
+async function tapAt(page: Page, across: number): Promise<void> {
+  await page.touchscreen.tap(PHONE.width * across, PHONE.height / 2)
+}
+
+// Several screens of a song on a phone.
+const LONG = [
+  'Long Song',
+  ...Array.from(
+    { length: 13 },
+    (_, index) =>
+      `\n[Verse ${index + 1}]\nG        Em\nVerse ${index + 1} of the paper kites\nF          G\nTied to a garden chair`,
+  ),
+].join('\n')
+
+// Makes a list of these and opens the first of them, to be read.
+async function readList(page: Page, titles: string[]): Promise<void> {
+  await toLibrary(page)
+  await press(button(page, 'New list'))
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await press(button(page, 'Make'))
+  for (const title of titles) {
+    await press(button(page, `Add ${title}`))
+    await button(page, `Move ${title}`).waitFor()
+  }
+  await press(button(page, 'Read'))
+}
+
+test('in a list a song opens with the bars away, turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
+  const { page, errors } = await openApp(PHONE)
+  await paste(page, LONG)
+  await readList(page, ['Long Song', 'Ode to Joy'])
+  const bar = page.locator('.list-bar')
+  await bar.getByText('1 of 2').waitFor()
+  assert.equal(await tools(page).isVisible(), false)
+  const from = () =>
+    page.locator('.song').evaluate((song) => Math.round(song.scrollTop))
+  assert.equal(await from(), 0)
+  await tapAt(page, 5 / 6)
+  const second = await from()
+  assert.ok(second > 0)
+  await tapAt(page, 5 / 6)
+  const third = await from()
+  assert.ok(third > second)
+  await tapAt(page, 1 / 6)
+  assert.equal(await from(), second)
+
+  // Past its last line comes the score.
+  while (await page.locator('.song').count()) await tapAt(page, 5 / 6)
+  await bar.getByText('2 of 2').waitFor()
+  const left = await page.evaluate(() => sessionStorage.length)
+  assert.notEqual(left, 0)
+  await press(button(page, 'Previous score'))
+  await bar.getByText('1 of 2').waitFor()
+  assert.ok((await from()) > second)
+  assert.deepEqual(errors, [])
+})
+
+test('in a list a song is turned by the keys a pedal sends and left by Shift with Page Down, its way back is to the list, and the library counts it as a song', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, LONG)
+  await readList(page, ['Ode to Joy', 'Long Song'])
+  const bar = page.locator('.list-bar')
+  await bar.getByText('1 of 2').waitFor()
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('Shift+PageDown')
+  await bar.getByText('2 of 2').waitFor()
+  const top = () => page.locator('.song').evaluate((song) => song.scrollTop)
+  await page.keyboard.press('ArrowRight')
+  const turned = await top()
+  assert.ok(turned > 0)
+  await page.keyboard.press('PageDown')
+  assert.ok((await top()) > turned)
+
+  await page.keyboard.press('r')
+  await page.getByRole('link', { name: 'Back to the list' }).click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page
+    .getByRole('link', { name: /^Evening/ })
+    .getByText('1 score · 1 song', { exact: true })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('while it is read a song has the whole width of the screen in larger words', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const drawn = () =>
+    sheet(page).evaluate((page) => {
+      const words = page.querySelector('.words')
+      return {
+        width: page.getBoundingClientRect().width,
+        size: words ? Number.parseFloat(getComputedStyle(words).fontSize) : 0,
+      }
+    })
+  const before = await drawn()
+  await button(page, 'Read').click()
+  const read = await drawn()
+  assert.equal(before.width, 1100)
+  assert.ok(read.width > 1240, `${read.width}`)
+  assert.ok(read.size > before.size * 1.1, `${before.size} to ${read.size}`)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await drawn(), before)
   assert.deepEqual(errors, [])
 })
