@@ -1,9 +1,15 @@
 /* A score that is pages: the pages alone, as large as the screen. What is on
    them is drawn as ink on white, which takes the colour of the paper, and on a
    dark sheet is turned over, as the music of a score is. */
+.pages-and-tools {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+
 .pages {
   position: relative;
-  flex: 1;
   min-height: 0;
   overflow: hidden;
   background: var(--paper);
@@ -15,19 +21,24 @@
   isolation: isolate;
 }
 
-/* One that was made larger is moved with a finger. */
-.pages[data-larger] {
+/* One that was made larger is moved with a finger, unless that writes. */
+.pages[data-larger]:not([data-by-hand]) {
   touch-action: manipulation;
 }
 
-.pages > .screen {
+.pages > .screen,
+.pages > .written {
   position: absolute;
   inset: 0;
+}
+
+.pages > .screen {
   background: var(--paper);
 }
 
 /* The next pages and those before are drawn, and not in sight. */
-.pages > .screen[aria-hidden='true']:not(.over) {
+.pages > .screen[aria-hidden='true']:not(.over),
+.pages > .written[data-near] {
   visibility: hidden;
 }
 
@@ -35,6 +46,70 @@
   position: absolute;
   background: var(--paper);
   isolation: isolate;
+}
+
+/* What is written on the page. Its lines are as round as a pencil's. */
+.marks {
+  position: absolute;
+  overflow: hidden;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* The tools stand on an edge of the screen, over the page and off again, and
+   are dressed as it is, so that each ink is seen as it is on the page. */
+.writing-tools {
+  -webkit-user-select: none;
+  user-select: none;
+  position: absolute;
+  left: 50%;
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-4);
+  background: var(--chrome);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  box-shadow: 0 1px 2px var(--shadow-near);
+  color: var(--ink);
+  transform: translateX(-50%);
+}
+
+.writing-tools[data-edge='top'] {
+  top: 0;
+}
+
+.writing-tools[data-edge='bottom'] {
+  bottom: 0;
+}
+
+.writing-tools > .tool {
+  display: grid;
+  flex: 0 1 auto;
+  place-items: center;
+  min-width: 36px;
+  min-height: max(44px, var(--control));
+}
+
+.writing-tools .ink {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+
+.off-the-page {
+  position: absolute;
+  bottom: var(--space-8);
+  left: 50%;
+  margin: 0;
+  padding: var(--space-4) var(--space-12);
+  background: var(--chrome);
+  border: 1px solid var(--edge);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 /* What lies over the page leaves it in sight until it is drawn itself. */

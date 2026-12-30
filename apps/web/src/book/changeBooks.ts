@@ -15,7 +15,9 @@ import {
 } from '@gakufu/pages'
 import { textThatFits } from '@gakufu/core'
 import {
+  BOOK,
   BOOKS,
+  deleteBook,
   library,
   LISTS,
   newId,
@@ -28,7 +30,6 @@ import {
 import { askToKeep } from '../keeping.ts'
 import type { ScoreList } from '../lists.ts'
 import { deletedNow, storedPiece, type StoredPiece } from '../stored.ts'
-import { BOOK_BYTES, bytesOf } from './bookBytes.ts'
 import { loadPiece } from './books.ts'
 
 // Runs one change in one transaction, and resolves once it is stored. The
@@ -69,10 +70,7 @@ export async function keepBook(book: Book, composer: string): Promise<string> {
 
 // Drops a book that was not kept, and what was taken of it.
 export function dropBook(id: string): Promise<void> {
-  return change([BOOKS, BOOK_BYTES], (transaction) => {
-    transaction.objectStore(BOOKS).delete(id)
-    transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
-  })
+  return change([...BOOK], (transaction) => deleteBook(transaction, id))
 }
 
 // Changes a book as it is stored then, which another tab may have changed, and

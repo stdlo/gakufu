@@ -60,6 +60,55 @@ export function screenOf(screens: Shown[][], place: PlaceIn): number {
   return Math.max(0, found)
 }
 
+// The same parts of pages, each with the empty screen round it, where a hand
+// goes on writing past the edge of a page whose margins were cut. A part that
+// was cut from its page ends at the cut: past it is another piece.
+export function withRoom(screen: Shown[], size: Size): Shown[] {
+  return screen.map((shown) => {
+    const { at, box, page } = shown
+    const [right, bottom] = [at.left + at.width, at.top + at.height]
+    const before = screen
+      .map((other) => other.at.left + other.at.width)
+      .filter((edge) => edge <= at.left)
+    const after = screen
+      .map((other) => other.at.left)
+      .filter((edge) => edge >= right)
+    const column = screen.filter((other) => other.at.left === at.left)
+    const over = column
+      .filter((other) => other.at.top < at.top)
+      .map((other) => other.at.top + other.at.height)
+    const under = column
+      .map((other) => other.at.top)
+      .filter((edge) => edge > at.top)
+    // Between two pages side by side, each has half of the room.
+    const room = {
+      left: before.length > 0 ? (Math.max(...before) + at.left) / 2 : 0,
+      right: after.length > 0 ? (Math.min(...after) + right) / 2 : size.width,
+      top: box.top > page.frame.top ? at.top : Math.max(0, ...over),
+      bottom:
+        box.bottom < page.frame.bottom
+          ? bottom
+          : Math.min(size.height, ...under),
+    }
+    const scale = (box.right - box.left) / at.width
+    return {
+      ...shown,
+      box: {
+        left: box.left + (room.left - at.left) * scale,
+        right: box.left + (room.right - at.left) * scale,
+        top: box.top + (room.top - at.top) * scale,
+        bottom: box.top + (room.bottom - at.top) * scale,
+      },
+      at: {
+        left: room.left,
+        top: room.top,
+        width: room.right - room.left,
+        height: room.bottom - room.top,
+      },
+    }
+  })
+}
+
 // What is in sight of a screen that is made larger, as parts of its pages that
 // stand where they are on it. `sight` is in the screen's own pixels.
 export function shownIn(screen: Shown[], sight: Box): Shown[] {

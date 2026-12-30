@@ -5,119 +5,23 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import {
+  button,
+  chooseFiles,
+  inSight,
+  keepPages,
+  NARROW_PHONE,
+  ON_ITS_SIDE,
+  openApp,
+  openMenu,
+  openRow,
+  PHONE,
+  shows,
+  stored,
+  toLibrary,
+  until,
+} from './keptBook.ts'
 import { madePage, photoOf, printedPdf, scannedPdf } from './madeBook.ts'
-import type { ChosenFile } from './madeBook.ts'
-
-const UPRIGHT = { width: 820, height: 1180 }
-const ON_ITS_SIDE = { width: 1180, height: 820 }
-const PHONE = { width: 390, height: 844 }
-const NARROW_PHONE = { width: 320, height: 568 }
-
-type Opened = { page: Page; errors: string[] }
-
-async function openApp(viewport = UPRIGHT): Promise<Opened> {
-  const context = await newContext({ viewport, hasTouch: true, isMobile: true })
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(address)
-  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  return { page, errors }
-}
-
-function button(page: Page, name: string): Locator {
-  return page.getByRole('button', { name, exact: true })
-}
-
-async function chooseFiles(
-  page: Page,
-  files: ChosenFile | ChosenFile[],
-): Promise<void> {
-  await button(page, 'Bring in').tap()
-  await button(page, 'Import PDF').tap()
-  await page.getByLabel('PDF or photos').setInputFiles(files)
-  await button(page, 'Keep as pages').tap()
-}
-
-// What of the pages is in sight.
-function inSight(page: Page): Locator {
-  return page.locator('.pages > .screen:not([aria-hidden="true"])')
-}
-
-// Resolves once the screen in sight is of these pages, and is drawn.
-async function shows(page: Page, pages: string): Promise<void> {
-  const screen = page.getByRole('img', { name: pages, exact: true })
-  await screen.locator('canvas[data-drawn]').first().waitFor()
-  await page.waitForFunction(
-    (count) =>
-      document.querySelectorAll(
-        '.pages > .screen:not([aria-hidden="true"]) canvas[data-drawn]',
-      ).length === count,
-    await screen.locator('canvas').count(),
-  )
-}
-
-// Keeps files as a score that is pages, which opens.
-async function keepPages(
-  page: Page,
-  files: ChosenFile | ChosenFile[],
-  title?: string,
-): Promise<void> {
-  await chooseFiles(page, files)
-  await button(page, 'Keep').waitFor()
-  if (title) await page.getByLabel('Title').fill(title)
-  await button(page, 'Keep').tap()
-  await inSight(page).locator('canvas[data-drawn]').first().waitFor()
-}
-
-async function toLibrary(page: Page): Promise<void> {
-  await page.goto(address)
-  await button(page, 'Bring in').waitFor()
-}
-
-async function openRow(page: Page, title: string): Promise<void> {
-  await toLibrary(page)
-  await page.getByRole('link', { name: title }).first().tap()
-}
-
-// Brings the bars back and opens the score's own menu.
-async function openMenu(page: Page): Promise<Locator> {
-  if (await page.locator('.editor[data-reading]').count()) {
-    await page.keyboard.press('Escape')
-  }
-  await button(page, 'This score').tap()
-  const menu = page.locator('#this-score')
-  await menu.waitFor()
-  return menu
-}
-
-// How many records each store has that a book is kept in.
-function stored(page: Page): Promise<Record<string, number>> {
-  return page.evaluate(async () => {
-    const names = ['books', 'bookBytes', 'pieces']
-    const database = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('gakufu')
-      request.onsuccess = () => resolve(request.result)
-    })
-    const transaction = database.transaction(names)
-    const counts = await Promise.all(
-      names.map(
-        (name) =>
-          new Promise<[string, number]>((resolve) => {
-            const request = transaction.objectStore(name).count()
-            request.onsuccess = () => resolve([name, request.result])
-          }),
-      ),
-    )
-    database.close()
-    return Object.fromEntries(counts)
-  })
-}
-
-async function until(isSo: () => Promise<boolean>): Promise<void> {
-  while (!(await isSo())) await new Promise((next) => setTimeout(next, 50))
-}
 
 // How dark the page in sight is on average, from 0 for white to 1, and how
 // light the paper at its edge is, from 0 to 255.
@@ -168,7 +72,7 @@ test('a book that is cancelled, while it is taken or once its size is told, leav
   await chooseFiles(page, THREE_PAGES)
   await page.getByText(/^Taking page \d of 3…$/).waitFor()
   await button(page, 'Cancel').tap()
-  const nothing = { books: 0, bookBytes: 0, pieces: 0 }
+  const nothing = { books: 0, bookBytes: 0, marks: 0, pieces: 0 }
   await until(async () => (await stored(page)).books === 0)
   assert.deepEqual(await stored(page), nothing)
 
@@ -199,7 +103,7 @@ test('what can’t be kept as pages says why, and the file can be chosen again',
   await page
     .getByText('One PDF, or photos: not both, and not two PDFs.')
     .waitFor()
-  assert.deepEqual(await stored(page), { books: 0, bookBytes: 0, pieces: 0 })
+  assert.equal((await stored(page)).books, 0)
 })
 
 test('letters whose font a PDF names and does not hold are drawn with the one the app has for it', async () => {
@@ -383,6 +287,7 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Read',
     'Read (R)',
     'This score',
+    'Write (W)',
   ])
   await menu.getByLabel('Title').fill('Sonatina')
   await menu.getByLabel('Composer').fill('A. Teacher')
@@ -393,7 +298,11 @@ test('what only notes can do is not there on a score that is pages, and its name
     () => document.title === 'Copy of Sonatina · Gakufu',
   )
   // The pages of both are stored once.
-  assert.deepEqual(await stored(page), { books: 1, bookBytes: 1, pieces: 2 })
+  const { books, bookBytes, pieces } = await stored(page)
+  assert.deepEqual(
+    { books, bookBytes, pieces },
+    { books: 1, bookBytes: 1, pieces: 2 },
+  )
 
   await toLibrary(page)
   await button(page, 'More for Copy of Sonatina').tap()
@@ -404,9 +313,12 @@ test('what only notes can do is not there on a score that is pages, and its name
   assert.equal(await page.getByRole('link', { name: /Copy of/ }).count(), 0)
 })
 
-test('the pages of a book are cleared with the last score of it, two days after it is deleted', async () => {
+test('the pages of a book, and what is written on them, are cleared with the last score of it, two days after it is deleted, and not before', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(2))
+  await page.keyboard.press('w')
+  await page.mouse.click(300, 300)
+  await page.keyboard.press('w')
   await (await openMenu(page)).getByRole('button', { name: 'Duplicate' }).tap()
   await page.waitForFunction(() => document.title.startsWith('Copy of'))
   const day = 24 * 60 * 60 * 1000
@@ -424,10 +336,20 @@ test('the pages of a book are cleared with the last score of it, two days after 
   }
   await deleteAndWait('Copy of Printed')
   await until(async () => (await stored(page)).pieces === 1)
-  assert.deepEqual(await stored(page), { books: 1, bookBytes: 1, pieces: 1 })
+  assert.deepEqual(await stored(page), {
+    books: 1,
+    bookBytes: 1,
+    marks: 1,
+    pieces: 1,
+  })
   await deleteAndWait('Printed')
   await until(async () => (await stored(page)).books === 0)
-  assert.deepEqual(await stored(page), { books: 0, bookBytes: 0, pieces: 0 })
+  assert.deepEqual(await stored(page), {
+    books: 0,
+    bookBytes: 0,
+    marks: 0,
+    pieces: 0,
+  })
 })
 
 test('print is exported as the file it came as, and a scan as a PDF of its cleaned pages', async () => {

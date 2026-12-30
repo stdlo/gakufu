@@ -1,5 +1,11 @@
 import type { ImportReport } from '@gakufu/core'
-import { addedTurns, framed, partsOf, type Book } from '@gakufu/pages'
+import {
+  addedTurns,
+  framed,
+  partsOf,
+  type Book,
+  type Writing,
+} from '@gakufu/pages'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { keepAwake } from '../awake.ts'
 import { HelpEntries } from '../Help.tsx'
@@ -24,12 +30,15 @@ import {
   type PlaceIn,
   type Shown,
 } from './showPages.ts'
+import { framedByMarks } from './useMarks.ts'
+import { usePagesWriting } from './usePagesWriting.tsx'
 import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'
 
 const START: PlaceIn = { part: 0, from: 0 }
 
 const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
+const NOT_WRITTEN = 'What you write isn’t being stored. Reload the page.'
 
 // The keys that turn the page. A pedal sends the arrows or the page keys.
 const TURNS: Record<string, 1 | -1> = {
@@ -73,6 +82,9 @@ export function PagesScreen(props: {
   const [problem, setProblem] = useState<string>()
   // Whether the key that shows the page as it was is down.
   const [isAsked, setAsked] = useState(false)
+  // What was written when the pages were last laid on their screens. They are
+  // not laid anew under a hand that is writing.
+  const [laidFor, setLaidFor] = useState<Writing['strokes']>(new Map())
   const sheet = useRef<HTMLDivElement>(null)
   const sight = useSight(sheet)
   const dress = useScoreDress()
@@ -80,21 +92,20 @@ export function PagesScreen(props: {
   const parts = useMemo(() => book && partsOf(piece, book), [piece, book])
   const screens = useMemo(
     () =>
-      book && parts && size.width > 0 ? shownScreens(book, parts, size) : [],
-    [book, parts, size],
+      book && parts && size.width > 0
+        ? shownScreens(framedByMarks(book, laidFor), parts, size)
+        : [],
+    [book, parts, size, laidFor],
   )
   const now = screenOf(screens, place)
   const screen = screens[now] ?? []
+  // The screen that is read, and drawn before they are turned to, the next one
+  // and the one before. No other is held.
+  const near = useMemo(
+    () => [now, now + 1, now - 1].filter((index) => screens[index]),
+    [now, screens],
+  )
 
-  useEffect(() => {
-    loadBook(piece.book).then(
-      (stored) => {
-        if (stored) setBook(stored)
-        else location.replace('#/')
-      },
-      () => setProblem('The pages couldn’t be read. Reload the page.'),
-    )
-  }, [piece.book])
   useEffect(() => () => worker.end(), [worker])
   useEffect(() => {
     document.title = `${piece.title} · Gakufu`
@@ -122,24 +133,70 @@ export function PagesScreen(props: {
     }
   }
 
+  function goTo(to: PlaceIn) {
+    writing.putAway()
+    setLaidFor(writing.strokesNow())
+    setPlace(to)
+  }
+
   // After the last page comes the first of the list's next score.
   function turn(direction: 1 | -1) {
     const first = screens[now + direction]?.[0]
-    if (first) setPlace({ part: first.part, from: first.from })
+    if (first) goTo({ part: first.part, from: first.from })
     else if (screens.length > 0) openNeighbour(direction)
   }
 
-  const { isHeld, handlers } = useTouch({
+  const { isHeld, ignore, handlers } = useTouch({
     isLarger: sight !== undefined,
     onTurn: turn,
     onMiddle: () => setReading((reading) => !reading),
   })
 
+  const isOther = isHeld || isAsked
+  const writing = usePagesWriting({
+    piece,
+    element: sheet,
+    size,
+    screens,
+    now,
+    near,
+    isOther,
+    sight,
+    dress,
+    onFailed: () => setProblem(NOT_WRITTEN),
+  })
+
+  const { open } = writing
+  const opened = useRef(open)
+  useEffect(() => {
+    Promise.all([loadBook(piece.book), opened.current()]).then(
+      ([stored, strokes]) => {
+        if (!stored) return location.replace('#/')
+        setLaidFor(strokes)
+        setBook(stored)
+      },
+      () => setProblem('The pages couldn’t be read. Reload the page.'),
+    )
+  }, [piece.book])
+
+  function write() {
+    setReading(true)
+    writing.writeByHand(true)
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const { key, target } = event
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isTyping(target) || isCovered()) return
+      if (event.altKey || isTyping(target) || isCovered()) return
+      const letter = key.toLowerCase()
+      const isUndo = letter === (event.ctrlKey || event.metaKey ? 'z' : 'u')
+      if (isUndo) {
+        event.preventDefault()
+        if (event.shiftKey) writing.redo()
+        else writing.undo()
+        return
+      }
+      if (event.ctrlKey || event.metaKey) return
       const isOnButton =
         target instanceof Element && target.closest('button, a') !== null
       const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
@@ -147,10 +204,14 @@ export function PagesScreen(props: {
         event.preventDefault()
         if (event.shiftKey && key.startsWith('Page')) openNeighbour(direction)
         else turn(direction)
-      } else if (key === 'r' || key === 'R') {
-        setReading((reading) => !reading)
-      } else if (key === 'Escape') setReading(false)
-      else if (key === 'o' || key === 'O') setAsked(true)
+      } else if (letter === 'r') setReading((reading) => !reading)
+      else if (letter === 'w') {
+        if (writing.isByHand) writing.writeByHand(false)
+        else write()
+      } else if (key === 'Escape') {
+        if (writing.isByHand) writing.writeByHand(false)
+        else setReading(false)
+      } else if (letter === 'o') setAsked(true)
       else if (key === 'F1') {
         event.preventDefault()
         document.getElementById('help')?.showPopover()
@@ -220,10 +281,28 @@ export function PagesScreen(props: {
     )
   }
 
-  // The screen that is read, and drawn before they are turned to, the next one
-  // and the one before. No other is held.
-  const near = [now, now + 1, now - 1].filter((index) => screens[index])
-  const isOther = isHeld || isAsked
+  // The pencil's press, and that of the hand beside it, turns no page.
+  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } =
+    writing.handlers
+  const pressed = {
+    ...handlers,
+    onPointerDown(event: React.PointerEvent) {
+      if (onPointerDown(event)) ignore()
+      else handlers.onPointerDown(event)
+    },
+    onPointerMove(event: React.PointerEvent) {
+      onPointerMove(event)
+      handlers.onPointerMove(event)
+    },
+    onPointerUp(event: React.PointerEvent) {
+      onPointerUp(event)
+      handlers.onPointerUp(event)
+    },
+    onPointerCancel(event: React.PointerEvent) {
+      onPointerCancel(event)
+      handlers.onPointerCancel()
+    },
+  }
   return (
     <div
       className="editor"
@@ -234,48 +313,54 @@ export function PagesScreen(props: {
         piece={piece}
         back={list && { to: listAddress(list.id), name: list.name }}
         onRead={() => setReading(true)}
+        onWrite={write}
       />
       {problem && (
         <p className="problem" role="alert">
           {problem}
         </p>
       )}
-      <div
-        className="pages"
-        ref={sheet}
-        data-larger={sight ? '' : undefined}
-        {...dress}
-        {...handlers}
-      >
-        {near.map((index) => (
-          <div
-            key={index}
-            className="screen"
-            role="img"
-            aria-label={pagesNamed(screens[index] ?? [])}
-            aria-hidden={index !== now}
-          >
-            {screens[index]?.map((shown) =>
-              draw(shown, `${shown.part} ${shown.from}`),
-            )}
-          </div>
-        ))}
-        {sight && (
-          <div className="screen over" aria-hidden>
-            {shownIn(screen, sight).map((shown) =>
-              draw(shown, `${now} ${shown.part}`, { sharpness: sight.scale }),
-            )}
-          </div>
-        )}
-        {isOther && (
-          <div className="screen over" aria-hidden>
-            {screen
-              .filter(({ page }) => page.cleaned)
-              .map((shown) =>
-                draw(shown, `${now} ${shown.part}`, { isOther: true }),
+      <div className="pages-and-tools">
+        <div
+          className="pages"
+          ref={sheet}
+          data-larger={sight ? '' : undefined}
+          data-by-hand={writing.isByHand || undefined}
+          {...dress}
+          {...pressed}
+        >
+          {near.map((index) => (
+            <div
+              key={index}
+              className="screen"
+              role="img"
+              aria-label={pagesNamed(screens[index] ?? [])}
+              aria-hidden={index !== now}
+            >
+              {screens[index]?.map((shown) =>
+                draw(shown, `${shown.part} ${shown.from}`),
               )}
-          </div>
-        )}
+            </div>
+          ))}
+          {sight && (
+            <div className="screen over" aria-hidden>
+              {shownIn(screen, sight).map((shown) =>
+                draw(shown, `${now} ${shown.part}`, { sharpness: sight.scale }),
+              )}
+            </div>
+          )}
+          {isOther && (
+            <div className="screen over" aria-hidden>
+              {screen
+                .filter(({ page }) => page.cleaned)
+                .map((shown) =>
+                  draw(shown, `${now} ${shown.part}`, { isOther: true }),
+                )}
+            </div>
+          )}
+          {writing.layers}
+        </div>
+        {writing.over}
       </div>
       {list && (
         <ListBar title={piece.title} list={list} onOpen={openNeighbour} />
@@ -288,7 +373,7 @@ export function PagesScreen(props: {
           parts={parts}
           inSight={screen}
           onPiece={setPiece}
-          onGo={(part) => setPlace(part === 0 ? START : { part, from: 0 })}
+          onGo={(part) => goTo(part === 0 ? START : { part, from: 0 })}
           onAsItWas={showAsItWas}
           onTurn={turnPage}
           onRead={props.onImported}

@@ -36,6 +36,13 @@ export function useTouch(props: {
   }
   useEffect(() => letGo, [])
 
+  // For a press that is not the page's to answer, as the pencil's is not, nor
+  // that of the hand that rests beside it.
+  function ignore() {
+    letGo()
+    isDone.current = true
+  }
+
   const handlers = {
     onPointerDown(event: React.PointerEvent) {
       letGo()
@@ -89,5 +96,5 @@ export function useTouch(props: {
       else onTurn(third < 1 ? -1 : 1)
     },
   }
-  return { isHeld, handlers }
+  return { isHeld, ignore, handlers }
 }
