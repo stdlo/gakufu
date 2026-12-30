@@ -657,3 +657,30 @@ test('a piano’s note in parentheses, the full-sized note of a chord of small o
     ['Notes in parentheses, now silent'],
   )
 })
+
+test('a slash for the head of a chord is a slash, on its beat where MuseScore gives it no stem', () => {
+  const chord = (stem: string) =>
+    `<Chord><durationType>quarter</durationType>${stem}
+      <Note><head>slash</head><pitch>71</pitch><tpc>19</tpc>
+        <fixed>1</fixed><fixedLine>4</fixedLine></Note></Chord>`
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.60"><Score>
+        <Part><Staff/><trackName>Piano</trackName><Instrument>
+          <instrumentId>keyboard.piano</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>
+          ${chord('<noStem>1</noStem>')}${chord('<noStem>1</noStem>')}
+          ${chord('')}${chord('')}
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const quarter = { duration: { base: 'quarter', dots: 0 }, notes: [] }
+  assert.deepEqual(score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events, [
+    { ...quarter, slash: 'beat' },
+    { ...quarter, slash: 'beat' },
+    { ...quarter, slash: 'rhythm' },
+    { ...quarter, slash: 'rhythm' },
+  ])
+  assert.deepEqual(lines(report), [])
+})

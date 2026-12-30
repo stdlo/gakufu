@@ -1388,3 +1388,105 @@ test('the text over and under the music is exported as credits, with the title a
   assert.equal(back.score.title, 'Study in A minor')
   assert.ok(!exportMusicXml(guitarStudy()).includes('<credit'))
 })
+
+describe('slashes survive export and import', () => {
+  const quarter = { base: 'quarter', dots: 0 } as const
+  const eighth = { base: 'eighth', dots: 0 } as const
+  const beat: Event = { duration: quarter, notes: [], slash: 'beat' }
+  const inRhythm: Event = { duration: eighth, notes: [], slash: 'rhythm' }
+  const strummed: Event[] = [
+    { ...inRhythm, duration: { base: 'quarter', dots: 1 }, chordSymbol: 'G' },
+    { ...inRhythm, slashTied: true, articulations: ['accent'] },
+    { ...inRhythm, slashTied: true },
+    inRhythm,
+    { duration: quarter, notes: [] },
+  ]
+  const note: Event = {
+    duration: quarter,
+    notes: [{ step: 'E', alter: 0, octave: 4 }],
+  }
+
+  const empty = (instrument: Part['instrument']) =>
+    newScore({
+      id: 'id',
+      title: 'Slashes',
+      instrument,
+      key: { fifths: 1, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    })
+
+  test('on the beat and in a rhythm, beside notes', () => {
+    const { score } = writeEvents(empty('piano'), START, [
+      { ...beat, chordSymbol: 'C' },
+      beat,
+      note,
+      note,
+      ...strummed,
+    ])
+    const again = importMusicXml(exportMusicXml(score), score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  })
+
+  test('in one of two voices, on its own side of the staff', () => {
+    const upper = writeEvents(empty('piano'), START, [note, note, note, note])
+    const { score } = writeEvents(upper.score, { ...START, voice: 1 }, [
+      beat,
+      beat,
+      beat,
+      beat,
+    ])
+    const xml = exportMusicXml(score)
+    assert.match(xml, /<except-voice>1<\/except-voice>/)
+    assert.deepEqual(importMusicXml(xml, score.id).score, score)
+  })
+
+  test('on a guitar with tablature, which has nothing under them', () => {
+    const { score } = writeEvents(empty('guitar'), START, strummed)
+    const guitar = produce(score, (draft) => {
+      const [part] = draft.parts
+      if (part) part.showTab = true
+    })
+    const xml = exportMusicXml(guitar)
+    assert.ok(!xml.includes('<fret>'))
+    const again = importMusicXml(xml, score.id)
+    assert.deepEqual(again.score.parts[0]?.staves, guitar.parts[0]?.staves)
+    assert.deepEqual(again.report.items, [])
+  })
+})
+
+test('a slash is exported as a head of its kind on the middle line, in a stretch of slash notation that stops with its measure', () => {
+  const half = { base: 'half', dots: 0 } as const
+  const empty = newScore({
+    id: 'id',
+    title: 'Slashes',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(empty, START, [
+    { duration: half, notes: [], slash: 'beat' },
+    { duration: half, notes: [], slash: 'rhythm' },
+  ])
+  const compact = exportMusicXml(score).replace(/>\s+</g, '><')
+  const style = (slash: string) =>
+    `<attributes><measure-style number="1">${slash}</measure-style></attributes>`
+  const head = (stem: string) =>
+    '<note><pitch><step>B</step><octave>4</octave></pitch>' +
+    `<duration>13440</duration><voice>1</voice><type>half</type>${stem}` +
+    '<notehead>slash</notehead><staff>1</staff></note>'
+  const upper = compact.slice(
+    compact.indexOf(style('<slash type="start" use-stems="no"/>')),
+    compact.indexOf('<backup>'),
+  )
+  assert.equal(
+    upper,
+    style('<slash type="start" use-stems="no"/>') +
+      head('<stem>none</stem>') +
+      style('<slash type="start" use-stems="yes"/>') +
+      head('') +
+      style('<slash type="stop"/>'),
+  )
+})

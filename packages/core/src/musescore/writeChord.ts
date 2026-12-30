@@ -159,7 +159,9 @@ export function writeChord(
     const isSmall = [chord, note].some(
       (sized) => childText(sized, 'small') === '1',
     )
-    const isCue = isSmall && childText(note, 'play') === '0'
+    // A slash is never played, small or not.
+    const isSlash = childText(note, 'head') === 'slash'
+    const isCue = isSmall && !isSlash && childText(note, 'play') === '0'
     return element('note', {}, [
       ...lead,
       ...(isCue ? [element('cue')] : []),
@@ -174,6 +176,7 @@ export function writeChord(
       ...(isInParentheses(note)
         ? [element('notehead', { parentheses: 'yes' }, 'normal')]
         : []),
+      ...(isSlash ? [element('notehead', {}, 'slash')] : []),
       ...writeNoteMarks(place, note),
       ...writeChordLines(chord),
       ...(index === 0 ? marks : []),
@@ -234,7 +237,7 @@ function isInTremoloPair(chord: XmlElement): boolean {
   return chord.name === 'Chord' && child(chord, 'duration') !== undefined
 }
 
-// Which way a stem points, as MuseScore draws it: the way it was turned, or
+// Which way a stem points, as MuseScore draws it: none, the way it was turned, or
 // with several voices on the staff by the voice, or from a chord on the other
 // staff towards its own. Otherwise it goes by the height of the notes, which
 // tells voices apart no more than they do.
@@ -243,6 +246,7 @@ function writeStem(
   chord: XmlElement,
   move: number,
 ): XmlElement[] {
+  if (childText(chord, 'noStem') === '1') return [element('stem', {}, 'none')]
   const turned = childText(chord, 'StemDirection')
   if (turned === 'up' || turned === 'down') {
     return [element('stem', {}, turned)]

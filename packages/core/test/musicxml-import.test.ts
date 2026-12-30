@@ -3190,3 +3190,105 @@ test('an import says how many of a piano’s notes in parentheses are silent and
   ])
   assert.deepEqual(said('Guitar'), [])
 })
+
+describe('importing slashes', () => {
+  const style = (slash: string) =>
+    `<attributes><measure-style>${slash}</measure-style></attributes>`
+  const onBeats = style('<slash type="start" use-stems="no"/>')
+  const stopped = style('<slash type="stop"/>')
+  // Each event as 'beat' or 'rhythm' for a slash, 'rest', or its notes, with
+  // its length.
+  const slashesIn = (score: Score, measure: number, voice = 0) =>
+    voiceAt(score, { ...FIRST, measure, voice }).events.map(
+      ({ slash, notes, duration }) =>
+        `${slash ?? (notes.map(({ step }) => step).join('') || 'rest')} ` +
+        `${duration.base}${'.'.repeat(duration.dots)}`,
+    )
+  const whole =
+    '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>'
+  const eighth = (step: string) =>
+    quarter(step)
+      .replace('<duration>4', '<duration>2')
+      .replace('quarter', 'eighth')
+
+  test('a stretch of slashes has one on each beat, whatever is written under them, until it stops', () => {
+    const { score, report } = importMusicXml(
+      document(
+        'Piano',
+        PLAIN_ATTRIBUTES + onBeats + whole,
+        quarter('C') + eighth('D') + eighth('E') + quarter('F') + quarter('G'),
+        stopped + FOUR_NOTES,
+      ),
+      'id',
+    )
+    const beats = ['beat', 'beat', 'beat', 'beat'].map(
+      (one) => `${one} quarter`,
+    )
+    assert.deepEqual(slashesIn(score, 0), beats)
+    assert.deepEqual(slashesIn(score, 1), beats)
+    assert.deepEqual(slashesIn(score, 2), [
+      'C quarter',
+      'D quarter',
+      'E quarter',
+      'F quarter',
+    ])
+    assert.deepEqual(report.items, [])
+  })
+
+  test('a stretch with stems has its notes’ rhythm and rests, and a voice it leaves out keeps its notes', () => {
+    const { score } = importMusicXml(
+      document(
+        'Piano',
+        PLAIN_ATTRIBUTES +
+          style(
+            '<slash type="start" use-stems="yes">' +
+              '<except-voice>2</except-voice></slash>',
+          ) +
+          eighth('B') +
+          eighth('B') +
+          quarter('B') +
+          '<note><rest/><duration>8</duration><voice>1</voice>' +
+          '<type>half</type></note>' +
+          '<backup><duration>16</duration></backup>' +
+          ['C', 'D', 'E', 'F'].map((step) => quarter(step, '', '2')).join(''),
+      ),
+      'id',
+    )
+    assert.deepEqual(slashesIn(score, 0), [
+      'rhythm eighth',
+      'rhythm eighth',
+      'rhythm quarter',
+      'rest half',
+    ])
+    assert.deepEqual(slashesIn(score, 0, 1), [
+      'C quarter',
+      'D quarter',
+      'E quarter',
+      'F quarter',
+    ])
+  })
+
+  test('a note with a slash for its head is one, on its beat where it has no stem, and a chord of them is one slash', () => {
+    const head = '<notehead>slash</notehead>'
+    const chord = quarter('G', head).replace('<note>', '<note><chord/>')
+    const { score, report } = importMusicXml(
+      document(
+        'Piano',
+        PLAIN_ATTRIBUTES +
+          quarter('B', `<stem>none</stem>${head}`) +
+          quarter('B', `<stem>up</stem>${head}`) +
+          quarter('E', head) +
+          chord +
+          quarter('C'),
+      ),
+      'id',
+    )
+    assert.deepEqual(slashesIn(score, 0), [
+      'beat quarter',
+      'rhythm quarter',
+      'rhythm quarter',
+      'C quarter',
+    ])
+    assert.deepEqual(report.items, [])
+  })
+})

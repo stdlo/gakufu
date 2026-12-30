@@ -16,7 +16,8 @@ import {
   type StaffMeasure,
   type TimeSignature,
 } from '../model.ts'
-import { clefsIn, endClef } from '../clefs.ts'
+import { clefsIn, clefsOfEvents, endClef } from '../clefs.ts'
+import { unprinted } from '../fill.ts'
 import { legatoSlurs } from '../legato.ts'
 import { partSound } from '../partSound.ts'
 import { neckPlaces } from '../neck.ts'
@@ -31,7 +32,12 @@ import {
 import { MAX_VOICES } from '../write.ts'
 import { writeCredits } from './credits.ts'
 import { octaveLineMarks } from './writeOctaveLines.ts'
-import { newVoiceLine, writeVoice, type VoiceLine } from './writeVoice.ts'
+import {
+  newVoiceLine,
+  voiceNumber,
+  writeVoice,
+  type VoiceLine,
+} from './writeVoice.ts'
 import { element, formatXml, type XmlElement } from './xml.ts'
 
 const HEADING =
@@ -103,7 +109,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         ...(index === 0
           ? [...rehearsalMark(meta), ...signs(meta), ...tempoMark(meta)]
           : []),
-        ...writeStaves(part, staves, measure, lines, slurs),
+        ...writeStaves(part, staves, measure, meta.key, lines, slurs),
         ...(index === 0 ? jumpWords(meta) : []),
         ...endBarline(score, measure),
       ])
@@ -151,6 +157,7 @@ function writeStaves(
   part: Part,
   staves: Staff[],
   measure: number,
+  key: KeySignature,
   lines: VoiceLine[][],
   slurs: LegatoSlurs[][][],
 ): XmlElement[] {
@@ -180,11 +187,13 @@ function writeStaves(
       written.push(
         ...writeVoice(voice, line, {
           staff: staffIndex + 1,
-          number: staffIndex * MAX_VOICES + voiceIndex + 1,
+          number: voiceNumber(staffIndex, voiceIndex),
           instrument: part.instrument,
           hand: handOf(part, staffIndex),
           voice: voiceIndex,
           voices,
+          key,
+          clefs: staffMeasure ? clefsOfEvents(staffMeasure, voice) : [],
           isPedalledNext:
             staff.measures[measure + 1]?.voices[voiceIndex]?.events[0]
               ?.pedalStart === true,
@@ -291,12 +300,15 @@ function hasTabStaff(part: Part): boolean {
 // it so. What is written around the notes stays on the staff above, and so
 // do their fingers, fermatas, hairpins, and pedals, which are said once. How
 // a string is played is said on both, since each draws it.
-// An octave line is for notes on a staff, so the tablature has none.
+// An octave line is for notes on a staff, so the tablature has none, and where
+// the staff has a slash the tablature is empty.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []
   const { tuning = STANDARD_GUITAR_TUNING, capo = 0 } = part
   const onNeck = (measure: StaffMeasure, voice: number): Event[] =>
-    (measure.voices[voice]?.events ?? []).map(({ duration, notes }, event) => {
+    (measure.voices[voice]?.events ?? []).map((written, event) => {
+      if (written.slash) return unprinted(written)
+      const { duration, notes } = written
       const places = neckPlaces(measure, { voice, event }, { tuning, capo })
       return {
         duration,

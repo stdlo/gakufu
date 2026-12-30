@@ -7,6 +7,7 @@ import {
   fermataSide,
   fingerSide,
   handOf,
+  isRest,
   pluckSide,
   voicesIn,
   type Clef,
@@ -33,6 +34,7 @@ import {
   type RawSlur,
 } from './rawPart.ts'
 import { attachLegatos } from './readLegato.ts'
+import { putSlashesOnBeats } from './readSlash.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'
 
@@ -44,6 +46,7 @@ export function assembleStaves(
   startClefs: Clef[],
   reporter: Reporter,
 ): { staves: Staff[]; pedals: RawPedal[] } {
+  putSlashesOnBeats(part)
   const staffVoices = startClefs.map((_, staff) =>
     keptVoices(part, staff, reporter),
   )
@@ -266,7 +269,7 @@ function holdSyllables(part: RawPart, measures: RawEvent[][][]): void {
         if (isSungAt(line[index - 1]?.event, event)) {
           if (event.lyrics?.some((sung) => sung.verse === verse)) break
           heldOver += 1
-        } else if (event.notes.length === 0 && !to) break
+        } else if (isRest(event) && !to) break
         if (raw === to) break
       }
       if (heldOver > 0) lyric.heldOver = heldOver

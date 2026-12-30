@@ -33,6 +33,7 @@ import {
 import { isInParentheses, readHead } from './readHead.ts'
 import { readLegato, readSlideOfItsOwn } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
+import { isSlashedThere, slashOf } from './readSlash.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
   moveTo,
@@ -256,8 +257,8 @@ function isOnTablature({ part }: MeasureReader, note: XmlElement): boolean {
   return part.tabStaffNumbers.includes(childNumber(note, 'staff') ?? 1)
 }
 
-// Adds a note or rest to its staff: a new event, or one more note of the
-// chord it belongs to. Returns the event it is in and, but for a rest, the
+// Adds a note, a rest, or a slash to its staff: a new event, or one more note
+// of the chord it belongs to. Returns the event it is in and, for a note, the
 // note as it is there, or undefined when it was dropped.
 function placeNote(
   reader: MeasureReader,
@@ -269,7 +270,7 @@ function placeNote(
   const staffNumber = childNumber(element, 'staff')
   const staff = staffIndex(reader.part, staffNumber)
   const events = staff === undefined ? undefined : reader.raw.staves[staff]
-  if (!events) {
+  if (staff === undefined || !events) {
     if (isOnTablature(reader, element)) readFrettedNote(reader, element)
     return undefined
   }
@@ -277,17 +278,28 @@ function placeNote(
     reporter.dropped('Cue notes', reader.index)
     return undefined
   }
-  const note = hasChild(element, 'rest')
-    ? undefined
-    : readPitchedNote(reader, element)
-  if (!note && !hasChild(element, 'rest')) {
-    reporter.dropped('Notes with no pitch, such as drums', reader.index)
-    return undefined
-  }
   const voice = voiceOf(element)
   const start = reader.lastStart
   const previous = events.findLast((raw) => raw.voice === voice)
-  if (previous && hasChild(element, 'chord') && previous.start === start) {
+  const isInChord =
+    previous !== undefined &&
+    hasChild(element, 'chord') &&
+    previous.start === start
+  // One slash stands for all the notes of its chord.
+  if (isInChord && previous.event.slash) {
+    return { raw: previous, note: undefined }
+  }
+  const slash = slashOf(reader, staff, element)
+  if (slash === 'beat' && isSlashedThere(events, voice, start)) return undefined
+  const note =
+    slash || hasChild(element, 'rest')
+      ? undefined
+      : readPitchedNote(reader, element)
+  if (!note && !slash && !hasChild(element, 'rest')) {
+    reporter.dropped('Notes with no pitch, such as drums', reader.index)
+    return undefined
+  }
+  if (isInChord) {
     const added = note && addToChord(reader, element, previous, note)
     return { raw: previous, note: added }
   }
@@ -302,9 +314,14 @@ function placeNote(
     voice,
     start,
     end: start + ticks,
-    event: { duration, notes: note ? [note] : [] },
+    event: {
+      duration,
+      notes: note ? [note] : [],
+      ...(slash && { slash }),
+      ...(slash === 'rhythm' && startsTie(element) && { slashTied: true }),
+    },
     durations,
-    isHidden: !note && element.attributes['print-object'] === 'no',
+    isHidden: !note && !slash && element.attributes['print-object'] === 'no',
     stem: readStem(element),
     headSizes: new Map(),
     beam: readBeam(element),
@@ -363,6 +380,21 @@ function addToChord(
   return note
 }
 
+// The ties a note is written with, once as they sound and once as they are
+// printed.
+function tiesOf(element: XmlElement): XmlElement[] {
+  return [
+    ...childrenNamed(element, 'tie'),
+    ...childrenNamed(element, 'notations').flatMap((notations) =>
+      childrenNamed(notations, 'tied'),
+    ),
+  ]
+}
+
+function startsTie(element: XmlElement): boolean {
+  return tiesOf(element).some((tie) => tie.attributes['type'] === 'start')
+}
+
 function readPitchedNote(
   reader: MeasureReader,
   element: XmlElement,
@@ -378,17 +410,12 @@ function readPitchedNote(
     )
   }
   const note: Note = pitch
-  const notations = childrenNamed(element, 'notations')
-  const ties = [
-    ...childrenNamed(element, 'tie'),
-    ...notations.flatMap((notation) => childrenNamed(notation, 'tied')),
-  ]
-  if (ties.some((tie) => tie.attributes['type'] === 'start')) {
-    note.tieToNext = true
-  }
+  if (startsTie(element)) note.tieToNext = true
   if (isInParentheses(element)) {
     note.inParentheses = true
-    const isTiedFrom = ties.some((tie) => tie.attributes['type'] === 'stop')
+    const isTiedFrom = tiesOf(element).some(
+      (tie) => tie.attributes['type'] === 'stop',
+    )
     if (instrument === 'piano' && !isTiedFrom) {
       reporter.changed('Notes in parentheses, now silent', reader.index)
     }
@@ -493,6 +520,7 @@ function readNotations(
   played: Note | undefined,
 ): void {
   const { reporter } = reader.part
+  const hasNotes = raw.event.notes.length > 0
   const drop = (element: XmlElement) => {
     if (element.attributes['type'] === 'stop') return
     reporter.dropped(elementName(element.name), reader.index)
@@ -510,7 +538,7 @@ function readNotations(
         const breakAfter = BREAKS[mark.name]
         if (articulations) addArticulations(raw.event, articulations)
         // Only a note has a breath mark or a caesura after it.
-        else if (breakAfter && !child(note, 'rest')) {
+        else if (breakAfter && hasNotes) {
           raw.event.breakAfter = breakAfter
         } else if (!played || !readSlideOfItsOwn(reader, mark, played)) {
           drop(mark)
@@ -532,7 +560,7 @@ function readNotations(
         .forEach(drop)
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)
-    } else if (child(note, 'rest')) {
+    } else if (!hasNotes) {
       // Only a note has an ornament, an arpeggio sign, or a glissando.
       if (notation.name === 'ornaments') notation.children.forEach(drop)
       else drop(notation)

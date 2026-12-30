@@ -198,6 +198,7 @@ function importPart(
     openSlurs: new Map(),
     openLegatos: new Map(),
     openHolds: new Map(),
+    slashStyles: new Map(),
     ending: undefined,
     measures: Array.from({ length: measureCount }, () =>
       emptyRawMeasure(staffCount),

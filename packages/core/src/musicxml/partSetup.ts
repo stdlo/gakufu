@@ -106,8 +106,8 @@ function saysKeyboard(
 // name for.
 const NO_NAME = /^\s*(voice)?\s*$/i
 
-// Whether a part that no one gave a name has a chord, which a hand on a keyboard
-// plays, and a voice or a recorder does not.
+// Whether a part that no one gave a name has a chord or a slash, which stands
+// for one. A hand on a keyboard plays them, and a voice or a recorder does not.
 function isUnnamedWithChords(
   part: XmlElement,
   names: string[],
@@ -116,7 +116,8 @@ function isUnnamedWithChords(
   return (
     names.every((name) => NO_NAME.test(name)) &&
     !isForDrums(clefs) &&
-    descendants(part, 'chord').length > 0
+    (descendants(part, 'chord').length > 0 ||
+      descendants(part, 'notehead').some(({ text }) => text.trim() === 'slash'))
   )
 }
 

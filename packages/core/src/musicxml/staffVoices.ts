@@ -66,8 +66,12 @@ export function keptVoices(
   })
 }
 
+// How many notes these events have, a slash being one.
 function countNotes(events: RawEvent[]): number {
-  return events.reduce((total, raw) => total + raw.event.notes.length, 0)
+  return events.reduce(
+    (total, { event }) => total + (event.slash ? 1 : event.notes.length),
+    0,
+  )
 }
 
 // Puts the voices together that never have anything printed at the same time.

@@ -4,7 +4,7 @@
 // measure that is short may be too long once a time signature that was read
 // wrong is put right.
 
-import type { Beam, Score, Staff } from '../model.ts'
+import { isRest, type Beam, type Score, type Staff } from '../model.ts'
 import { unevenMeasures } from '../ticks.ts'
 import type { RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 
@@ -52,7 +52,7 @@ function beamsOf(measure: RawMeasure): (Beam & { notes: RawEvent[] })[] {
     const beams: ReturnType<typeof beamsOf> = []
     let open: RawEvent[] = []
     for (const raw of events.toSorted((a, b) => a.start - b.start)) {
-      if (raw.event.notes.length === 0) continue
+      if (isRest(raw.event)) continue
       const goesOn = raw.beam !== 'begin' && raw.beam && open.length > 0
       open = goesOn ? [...open, raw] : raw.beam === 'begin' ? [raw] : []
       const [first] = open

@@ -10,18 +10,22 @@ import {
   fermataSide,
   fingerSide,
   pluckSide,
+  isRest,
   type Alter,
   type Arpeggio,
   type Articulation,
+  type Clef,
   type Event,
   type Hairpin,
   type Hand,
   type Instrument,
+  type KeySignature,
   type Legato,
   type Note,
   type Ornament,
   type OrnamentKind,
   type Pitch,
+  type Slash,
   type SlideWay,
   type TremoloStrokes,
   type Tuplet,
@@ -29,8 +33,10 @@ import {
 } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
 import { spelledMark } from '../spelledMarks.ts'
+import { pitchAtStaffLine, slashLine } from '../staff.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
+import { MAX_VOICES } from '../write.ts'
 import { writeHarmony } from './harmony.ts'
 import { circledFinger } from './circledFinger.ts'
 import { onlyWords } from './onlyWords.ts'
@@ -70,6 +76,12 @@ export function newVoiceLine(): VoiceLine {
   }
 }
 
+// The number the file knows a voice of a part by, and of a staff, counting
+// both from 0.
+export function voiceNumber(staff: number, voice: number): number {
+  return staff * MAX_VOICES + voice + 1
+}
+
 // The numbers the file knows a voice and its staff by, and what decides
 // the side its marks are printed on: its part's instrument, the hand its staff
 // would be for on a piano, which voice of its staff it is, counted from 0, and
@@ -81,6 +93,9 @@ export type VoicePlace = {
   hand: Hand
   voice: number
   voices: number
+  // What the measure is in, and the clef of each event of the voice.
+  key: KeySignature
+  clefs: Clef[]
   // The voice goes on in the next measure with the pedal going down.
   isPedalledNext: boolean
   // Which events of the voice in this measure start and end a slur over
@@ -134,7 +149,9 @@ export function writeVoice(
   if (voice.events.length === 0) line.tied = []
   const marks = tupletMarks(voice.events)
   const ends = tremoloEnds(voice.events)
+  const styles = slashStyles(voice.events, place)
   const written = voice.events.flatMap((event, index) => [
+    ...(styles.starts[index] ?? []),
     ...(event.chordSymbol
       ? [writeHarmony(event.chordSymbol, place.staff)]
       : []),
@@ -148,15 +165,50 @@ export function writeVoice(
         tremolo: tremoloBetween(voice.events, ends, index),
         startsLegato: place.legatoSlurs.starts.has(index),
         stopsLegato: place.legatoSlurs.stops.has(index),
+        clef: place.clefs[index] ?? 'treble',
       },
       line,
       place,
     ),
     ...(event.hairpinEnd ? [wedge(place, 'stop')] : []),
   ])
+  written.push(...styles.end)
   if (place.isPedalledNext || !line.pedalLifts) return written
   line.pedalLifts = false
   return [...written, below(place, 'pedal', { type: 'stop', line: 'yes' })]
+}
+
+// Where slash notation starts, changes, and stops among the events of a
+// voice in one measure. A slash says it is one by its head too, but MuseScore
+// plays the pitch under such a head, and Dorico makes slashes only of this.
+// Rests among slashes on a written rhythm are a part of it. The other voice
+// of the staff keeps its notes.
+function slashStyles(
+  events: Event[],
+  { staff, voice, voices }: VoicePlace,
+): { starts: XmlElement[][]; end: XmlElement[] } {
+  const mark = (slash: Slash | undefined) => {
+    const attributes: Record<string, string> = slash
+      ? { type: 'start', 'use-stems': slash === 'rhythm' ? 'yes' : 'no' }
+      : { type: 'stop' }
+    const others =
+      slash && voices > 1
+        ? [element('except-voice', {}, voiceNumber(staff - 1, 1 - voice))]
+        : []
+    return element('attributes', {}, [
+      element('measure-style', { number: String(staff) }, [
+        element('slash', attributes, others),
+      ]),
+    ])
+  }
+  let style: Slash | undefined
+  const starts = events.map((event) => {
+    const goesOn = style === 'rhythm' && isRest(event)
+    if (goesOn || event.slash === style) return []
+    style = event.slash
+    return [mark(style)]
+  })
+  return { starts, end: style ? [mark(undefined)] : [] }
 }
 
 // A mark under the staff at the time the next note is written at.
@@ -229,13 +281,24 @@ function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
 }
 
 // What an event's place among the others of its measure gives it: the ends
-// of the tuplets it is in, the tremolo between it and a note beside it, and
-// the ends of a slur over notes that lead from one to the next on a string.
+// of the tuplets it is in, the tremolo between it and a note beside it, the
+// ends of a slur over notes that lead from one to the next on a string, and
+// the clef it is under.
 type Among = {
   tuplets: TupletMark[]
   tremolo: TremoloBetween | undefined
   startsLegato: boolean
   stopsLegato: boolean
+  clef: Clef
+}
+
+// The notes an event is written with. A slash has none, and MusicXML gives
+// it one on the line where it is printed.
+function headsOf(event: Event, clef: Clef, place: VoicePlace): Note[] {
+  if (!event.slash) return event.notes
+  const line = slashLine(place.voice, place.voices)
+  const head = pitchAtStaffLine(clef, line, place.key)
+  return [event.slashTied ? { ...head, tieToNext: true } : head]
 }
 
 function writeEvent(
@@ -245,7 +308,8 @@ function writeEvent(
   place: VoicePlace,
 ): XmlElement[] {
   const tiedBefore = line.tied
-  line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  const heads = headsOf(event, among.clef, place)
+  line.tied = heads.filter((note) => note.tieToNext).map(midiNumber)
   const glidesIn = line.glides
   line.glides = event.glissando !== undefined
   const ledTo = line.legatos
@@ -262,7 +326,7 @@ function writeEvent(
   }
   const lyrics = writeLyrics(event, line)
   // A rest is written as a note too, one with no pitch.
-  const notes = event.notes.length > 0 ? event.notes : [undefined]
+  const notes = heads.length > 0 ? heads : [undefined]
   // A tremolo's two notes are each written with the length of both, and
   // as a tuplet of two, which is how MuseScore and Finale write them.
   const both = among.tremolo && LENGTH_OF_BOTH[event.duration.base]
@@ -298,6 +362,7 @@ function writeEvent(
       ...(note?.inParentheses
         ? [element('notehead', { parentheses: 'yes' }, 'normal')]
         : []),
+      ...(event.slash ? [element('notehead', {}, 'slash')] : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
       ...(isFirst ? lyrics : []),
@@ -348,8 +413,9 @@ function graceNotes(event: Event, place: VoicePlace): XmlElement[] {
 // The stems tell a reader which of two voices is the upper, whatever their
 // numbers, and that a whole note has none is said too, so that its pitch is
 // not taken for a sign. A voice alone has them by the height of its notes, which is left
-// to whoever draws it.
+// to whoever draws it. A slash on a beat has none.
 function stem(event: Event, place: VoicePlace): XmlElement[] {
+  if (event.slash === 'beat') return [element('stem', {}, 'none')]
   if (place.voices === 1) return []
   if (event.duration.base === 'whole') return [element('stem', {}, 'none')]
   return [element('stem', {}, place.voice === 0 ? 'up' : 'down')]

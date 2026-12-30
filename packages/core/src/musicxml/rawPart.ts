@@ -19,6 +19,7 @@ import type { TabPosition } from '../neck.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
 import type { WaitingGrace } from './readGrace.ts'
 import type { RawLegato } from './readLegato.ts'
+import type { SlashStyle } from './readSlash.ts'
 import type { Reporter } from './report.ts'
 
 // One note, chord, or rest of the file. Ticks are counted from the start
@@ -141,6 +142,8 @@ export type PartReader = RawPart & {
   // syllable has followed yet.
   openHolds: Map<string, RawHold>
   ending: number[] | undefined
+  // The staves that are in slash notation where reading stands.
+  slashStyles: Map<number, SlashStyle>
 }
 
 // A clef, key, or time, which takes effect in a measure from a tick on.

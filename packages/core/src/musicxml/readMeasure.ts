@@ -17,6 +17,7 @@ import {
 import { readDirection, readHarmonyMark, readSound } from './readDirection.ts'
 import { reportGraceLeft } from './readGrace.ts'
 import { readNote } from './readNote.ts'
+import { readSlashStyle } from './readSlash.ts'
 import { readClef, readKey, readPasses, readTime } from './readValues.ts'
 import { elementName } from './report.ts'
 import {
@@ -32,7 +33,7 @@ import {
 // about them.
 const NOT_MUSIC = ['listening', 'grouping', 'link', 'bookmark']
 const PLAIN_BARLINES = ['regular', 'light-heavy', 'heavy-light', 'none']
-const REPEATED_CONTENT = ['beat-repeat', 'measure-repeat', 'slash']
+const REPEATED_CONTENT = ['beat-repeat', 'measure-repeat']
 
 export function readMeasure(
   part: PartReader,
@@ -129,6 +130,7 @@ function readAttributes(reader: MeasureReader, attributes: XmlElement): void {
   readClefs(reader, attributes)
   for (const style of childrenNamed(attributes, 'measure-style')) {
     for (const mark of style.children) {
+      if (mark.name === 'slash') readSlashStyle(part, style, mark)
       const isStart = mark.attributes['type'] !== 'stop'
       if (REPEATED_CONTENT.includes(mark.name) && isStart) {
         part.reporter.dropped('Signs that repeat a beat or a measure', index)
