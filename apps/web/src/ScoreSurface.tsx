@@ -30,6 +30,10 @@ const FULL_LINE = 1036
 const SWIPE = 60
 const SWIPE_SLANT = 2
 
+// The marks where nothing repeats: one list, so that an edit then draws the
+// surface no second time.
+const NOT_REPEATING: PassageLine[] = []
+
 export function ScoreSurface(props: {
   // A press on a mark for a thing to check.
   onCheck: (check: Check) => void
@@ -91,7 +95,7 @@ export function ScoreSurface(props: {
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
   // Where the passage that repeats is marked, read then too.
-  const [repeating, setRepeating] = useState<PassageLine[]>([])
+  const [repeating, setRepeating] = useState(NOT_REPEATING)
   const [isDrawingEnd, setDrawingEnd] = useState(false)
   // How many times the view has drawn or moved systems by itself while
   // that box or those marks were there: they are placed again each time.
@@ -281,7 +285,7 @@ export function ScoreSurface(props: {
 
   useLayoutEffect(() => {
     const drawn = isPlaying && passage && width > 0 ? view.current : undefined
-    setRepeating(drawn ? passageLines(drawn, getEditor()) : [])
+    setRepeating(drawn ? passageLines(drawn, getEditor()) : NOT_REPEATING)
   }, [isPlaying, passage, score, width, look, placings])
 
   // While reading, a passage that starts to repeat, or that repeats as
