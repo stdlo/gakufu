@@ -1,13 +1,13 @@
 /* The library: the app's name and the ways to everything in one row, and under
    it all there is in one list. */
 .library {
-  --edge: var(--space-24);
+  --around: var(--space-24);
   position: relative;
   display: flex;
   flex-direction: column;
   max-width: 820px;
   margin: 0 auto;
-  padding: var(--edge) var(--space-16);
+  padding: var(--around) var(--space-16);
 }
 
 .library > header {
@@ -33,7 +33,7 @@
    too. */
 @media screen and (any-pointer: coarse) {
   .library > header {
-    --over: max(var(--edge), var(--inset-top));
+    --over: max(var(--around), var(--inset-top));
     position: sticky;
     top: var(--over);
     /* A score's menu goes over it, as the screen may be no higher than that. */
@@ -263,8 +263,8 @@
 /* A phone has no room beside the rows. */
 @media (max-width: 520px) {
   .library {
-    --edge: var(--space-8);
-    padding: var(--edge);
+    --around: var(--space-8);
+    padding: var(--around);
   }
 
   .library > .sticker {
@@ -569,6 +569,9 @@
   z-index: 5;
   display: grid;
   min-width: 13rem;
+  /* On a screen no higher than the menu it scrolls. */
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
   padding: var(--space-4);
 }
 

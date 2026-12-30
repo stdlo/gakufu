@@ -611,8 +611,11 @@ test(
     }
     await cutAgain()
     await keep(3)
-    assert.equal(await seenOn(/^Studies, No. 2/), 1)
-    assert.equal(await seenOn(/^Studies, No. 1/), 1)
+    // Its pieces are in the row of the book, which stays open from now on.
+    await toLibrary(page)
+    await page.getByText('Studies', { exact: true }).tap()
+    assert.equal(await seenOn(/^No. 2/), 1)
+    assert.equal(await seenOn(/^No. 1/), 1)
     // “Clear” leaves what is written in the other piece of the page.
     await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)
@@ -627,7 +630,7 @@ test(
     await cutAgain()
     await button(page, 'Join No. 2 to the one before').tap()
     await keep(2)
-    assert.equal(await seenOn(/^Studies, No. 1/), 2)
+    assert.equal(await seenOn(/^No. 1/), 2)
 
     await (await openMenu(page)).getByLabel('Marks').tap()
     await haveLines(page, 0)
@@ -645,6 +648,7 @@ test(
     await keep(1)
     await toLibrary(page)
     const row = (title: RegExp) => page.getByRole('link', { name: title })
+    // A book of one piece is that piece's own row.
     await row(/^Studies, No. 2/).waitFor()
     assert.equal(await row(/^Studies, No. 1/).count(), 0)
     await openRow(page, /^Studies, No. 2/)
@@ -652,7 +656,7 @@ test(
     await cutAgain()
     await first.check()
     await keep(2)
-    await openRow(page, /^Studies, No. 1/)
+    await openRow(page, /^No. 1/)
     await isHidden()
 
     const menu = await openMenu(page)
@@ -662,7 +666,7 @@ test(
     await (await openMenu(page)).getByLabel('Marks').tap()
     await haveLines(page, 2)
     // Hidden on the one alone, until it is written on.
-    await openRow(page, /^Studies, No. 1/)
+    await openRow(page, /^No. 1/)
     await isHidden()
     await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)

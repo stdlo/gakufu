@@ -40,8 +40,8 @@
   }
 
   .library {
-    padding-top: max(var(--edge), var(--inset-top));
-    padding-bottom: max(var(--edge), var(--inset-bottom));
+    padding-top: max(var(--around), var(--inset-top));
+    padding-bottom: max(var(--around), var(--inset-bottom));
   }
 
   /* A bar over the pages or under them is what stands at that edge. */
