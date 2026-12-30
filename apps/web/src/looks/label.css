@@ -221,6 +221,10 @@
     font-weight: 400;
   }
 
+  [data-look='label'] .library .in-book > li .title {
+    font-size: 1.1rem;
+  }
+
   /* The round label, as a record has: a disc of the colour with the hole
      for the spindle through it, the name over the hole and the pressing
      under it, and a groove of the record round it. */

@@ -31,6 +31,13 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
 - The top of the library is one row at any width: the name, the search, New score, “Import”, which has the ways to bring a score in, Options, and Help. Each button has an icon and its word, and where the row has no room for all the words, they give way from Help to New score. Up to 560 pixels wide the search is a button between Import and Options, which opens its box under the row with the keyboard in it. The box stays until that button, its ×, or Escape closes it, which clears it too. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
+## The library
+
+- It is one list, and nothing in it is a kind to be chosen first: there is no section, tab, or folder. A row is a sign, a name of two lines at most, and one line that says what it is and, where the order goes by a day, that day. A phone shows eight rows or more.
+- The sign says what a row is with no legend: a note for a score of notes, a sheet for one that is pages, an open book for a book, and lines with dots for a list.
+- A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go.
+- Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
+
 ## Colour
 
 - The marks of a hand on a neck or on keys are told apart by their outline: filled for the notes at the cursor, whole for the rest of the hand, and broken for where it goes next, with a second ring round what stays. The frame of the next shape in a row of them is broken too.
@@ -179,7 +186,8 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
 - Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
-- The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- The ✓ at the end of a score's line, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- Last opened, Last added, and A to Z are the orders of the library, and Continue at goes on in a book. All pages is a book whole. Never sort, recent, or folder.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark. Delete for good for a deleted score that is then not to be put back.

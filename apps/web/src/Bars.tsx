@@ -10,6 +10,7 @@ import { issuesOf } from './issues.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
+import type { Back } from './ListBar.tsx'
 import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
 import { CommandTool, hint, keepFocus, Tool, type Run } from './Tool.tsx'
@@ -33,10 +34,6 @@ function leastNeededWords(bar: HTMLElement): Element[] {
     (element) => element !== null,
   )
 }
-
-// Where the way back goes for a score read in a list: to the list, by its
-// name.
-export type Back = { to: string; name: string } | undefined
 
 // The way back from the score, to its list or else to the library.
 export function BackLink({ back }: { back: Back }) {

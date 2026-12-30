@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { deleteList, newId, saveList, type Listed } from './db.ts'
-import { DeletedRow } from './DeletedRow.tsx'
-import { listAddress, newList, scoresOf, type ScoreList } from './lists.ts'
+import { deleteList, newId, saveList } from './db.ts'
+import { RowLink } from './LibraryRow.tsx'
+import { listAddress, newList } from './lists.ts'
 import { Menu } from './Menu.tsx'
 import { Opener } from './Popover.tsx'
+import type { ListShown } from './shelf.ts'
 
 // Opens the box a new list is named in.
 export function NewListOpener() {
@@ -46,108 +46,50 @@ export function NewList(props: { onRefused: (why: string) => void }) {
   )
 }
 
-function notStored(error: unknown): string {
+export function notStored(error: unknown): string {
   return (
     'The list could not be stored. ' +
     (error instanceof Error ? error.message : String(error))
   )
 }
 
-// The library's lists: each a link that opens its first score to be read
-// through, with its own page and deleting it in a menu. With no list there
-// is nothing of them here. One deleted here can be put back until the
-// library is left.
-export function Lists(props: {
-  lists: ScoreList[]
-  library: Listed[]
-  // The lists have changed, and are to be read again.
-  onChanged: () => Promise<void>
+// A list in the library: a link that opens its first score to be read through,
+// with its own page and deleting it in a menu.
+export function ListRow(props: {
+  shown: ListShown
+  time: number | undefined
+  onDeleted: () => void
   onRefused: (why: string) => void
 }) {
-  const { library, onChanged } = props
-  const [deleted, setDeleted] = useState<ScoreList[]>([])
-  // A deleted list has one row, the one it is put back from, whether or not
-  // the stored lists have been read again since.
-  const stored = props.lists.filter(
-    (list) => !deleted.some((one) => one.id === list.id),
-  )
-  const lists = [...stored, ...deleted].toSorted((a, b) =>
-    a.name.localeCompare(b.name),
-  )
-
-  // Changes what is stored and reads the lists again. False when the
-  // browser refused, which is then said.
-  async function run(work: () => Promise<void>): Promise<boolean> {
-    try {
-      await work()
-      await onChanged()
-      return true
-    } catch (error) {
-      props.onRefused(notStored(error))
-      return false
-    }
-  }
-
-  // Its row stays until the list is read back as stored.
-  async function putBack(list: ScoreList) {
-    if (await run(() => saveList(list))) {
-      setDeleted((all) => all.filter((one) => one !== list))
-    }
-  }
-
-  if (lists.length === 0) return null
+  const { shown, time } = props
+  const { list, count, first } = shown
+  const { id, name } = list
   return (
-    <section className="lists" aria-labelledby="lists">
-      <header>
-        <h2 id="lists">Lists</h2>
-        {stored.length > 0 && <NewListOpener />}
-      </header>
-      <ul className="rows">
-        {lists.map((list) => {
-          if (deleted.includes(list)) {
-            return (
-              <DeletedRow
-                key={list.id}
-                title={list.name}
-                isJustNow
-                onUndo={() => void putBack(list)}
-              />
-            )
-          }
-          const scores = scoresOf(list, library)
-          const [first] = scores
-          return (
-            <li key={list.id}>
-              <a href={listAddress(list.id, first?.id)}>
-                <span className="title">{list.name}</span>
-                <span className="detail">
-                  {scores.length} {scores.length === 1 ? 'score' : 'scores'}
-                </span>
-              </a>
-              <Menu
-                label={`More for ${list.name}`}
-                items={[
-                  {
-                    label: 'Edit',
-                    run: () => {
-                      location.hash = listAddress(list.id)
-                    },
-                  },
-                  {
-                    label: 'Delete',
-                    run: () =>
-                      void run(async () => {
-                        await deleteList(list.id)
-                        setDeleted((all) => [...all, list])
-                      }),
-                  },
-                ]}
-                onOpen={() => undefined}
-              />
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+    <li>
+      <RowLink
+        face={{ name, address: listAddress(id, first?.id), time }}
+        sign="list"
+        facts={[`${count} ${count === 1 ? 'score' : 'scores'}`]}
+      />
+      <Menu
+        label={`More for ${name}`}
+        items={[
+          {
+            label: 'Edit',
+            run: () => {
+              location.hash = listAddress(id)
+            },
+          },
+          {
+            label: 'Delete',
+            run: () =>
+              void deleteList(id).then(props.onDeleted, (error: unknown) =>
+                props.onRefused(notStored(error)),
+              ),
+          },
+        ]}
+        onOpen={() => undefined}
+      />
+    </li>
   )
 }

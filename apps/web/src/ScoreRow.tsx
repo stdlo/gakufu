@@ -9,8 +9,8 @@ import {
   type Stored,
 } from './db.ts'
 import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
+import { RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
-import { KeptMark } from './Place.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
 import { libraryActions } from './scoreActions.ts'
@@ -33,19 +33,20 @@ function withInstrument(score: Score, instrument: Instrument): Score {
 // nothing, is said in the row.
 export function ScoreRow(props: {
   listed: Listed
+  face: Face
   // Whether a place has the score as it is here.
   isKept: boolean
   // The library has changed, and is to be read again.
   onChanged: () => Promise<void>
   // The score was read again as it is stored now, or is no longer there.
   onRead: (stored: Stored | undefined) => Promise<void>
-  onDeleted: () => Promise<void>
+  onDeleted: (ids: string[]) => Promise<void>
   // A part of the score is to be made a new one, for the instrument it was to
   // be changed to, if it was.
-  onTakePart: (score: Score, instrument?: Instrument) => void
+  onTakePart: (score: Score, instrument?: Instrument) => Promise<void>
 }) {
-  const { listed, onChanged, onRead, onDeleted, onTakePart } = props
-  const { id, title, instruments } = listed
+  const { listed, face, onChanged, onRead, onDeleted, onTakePart } = props
+  const { id, instruments, measures } = listed
   // The read of the score that began when the menu last opened. The
   // library lists the scores without reading them, and another tab may have
   // changed this one since. It begins as the menu opens and not at a choice
@@ -109,7 +110,8 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
-  // The copy is listed first, as the score changed last.
+  // The copy is listed where the library's order has it, and in a book after the
+  // score.
   async function makeCopy(score: Score) {
     const id = await duplicate(score)
     setChange(undefined)
@@ -171,7 +173,7 @@ export function ScoreRow(props: {
           run: () =>
             run(async () => {
               await deleteScore(id)
-              await onDeleted()
+              await onDeleted([id])
             }),
         }
     }
@@ -179,26 +181,17 @@ export function ScoreRow(props: {
 
   return (
     <li>
-      <a
-        href={`#/score/${encodeURIComponent(id)}`}
-        // The second click of a double click on a menu's item falls on the
-        // row the menu was over.
-        onClick={(event) => {
-          if (event.detail > 1) event.preventDefault()
-        }}
-      >
-        <span className="title">{title}</span>
-        <span className="detail">
-          {instruments.map((name) => INSTRUMENT_NAMES[name]).join(', ')}
-          {' · '}
-          {listed.measures} {listed.measures === 1 ? 'measure' : 'measures'}
-          {' · '}
-          {new Date(listed.updated).toLocaleDateString()}
-          {props.isKept && <KeptMark />}
-        </span>
-      </a>
+      <RowLink
+        face={face}
+        sign="note"
+        facts={[
+          instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
+          `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
+        ]}
+        isKept={props.isKept}
+      />
       <Menu
-        label={`More for ${title}`}
+        label={`More for ${face.name}`}
         items={items}
         // When the score can't be read, the menu is for it as the row lists
         // it, and a choice that needs it says that it could not be read.

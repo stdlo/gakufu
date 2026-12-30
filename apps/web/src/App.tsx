@@ -70,7 +70,8 @@ async function readIn(
 ): Promise<ReadIn | undefined> {
   const [stored, library] = await Promise.all([loadList(list), listScores()])
   const place = stored && placeOf(scoresOf(stored, library), score)
-  return place && { id: list, name: stored.name, place }
+  if (!place) return undefined
+  return { id: list, name: stored.name, isBook: Boolean(stored.book), place }
 }
 
 export function App() {
@@ -168,7 +169,8 @@ export function App() {
       }
     }
 
-    // A score read in a list opens for reading, and one alone for viewing.
+    // A score read in a list opens for reading, and one alone or in a book for
+    // viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
       // either read here or left to the editor.
@@ -201,7 +203,7 @@ export function App() {
         (editing) =>
           editing.edit(
             stored,
-            list !== undefined,
+            list !== undefined && !list.isBook,
             held,
             closing.signal,
             (saved) => {

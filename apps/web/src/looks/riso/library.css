@@ -30,24 +30,41 @@
     }
   }
 
-  /* Each score is a card, with one ink or the other showing behind it. */
+  [data-look='riso'] .library > .order > select {
+    background: none;
+    border-color: transparent;
+  }
+
+  /* Each row is a card, with one ink or the other showing behind it, and a book
+     is one with both. */
   [data-look='riso'] .library .rows {
-    gap: var(--space-16);
+    gap: var(--space-12);
   }
 
   [data-look='riso'] .library .rows > li {
     border: none;
-    box-shadow: calc(var(--riso-askew) * 5px) 5px 0 var(--riso-second);
+    box-shadow: calc(var(--riso-askew) * 4px) 4px 0 var(--riso-second);
   }
 
   [data-look='riso'] .library .rows > li:nth-child(even) {
-    box-shadow: calc(var(--riso-askew) * 5px) 5px 0 var(--riso-first);
+    box-shadow: calc(var(--riso-askew) * 4px) 4px 0 var(--riso-first);
   }
 
-  [data-look='riso'] .library .rows > li .title {
+  [data-look='riso'] .library .rows > .book:nth-child(n) {
+    box-shadow:
+      calc(var(--riso-askew) * 4px) 4px 0 var(--riso-second),
+      calc(var(--riso-askew) * 7px) 7px 0 var(--riso-first);
+  }
+
+  [data-look='riso'] .library .rows .title {
     font-weight: 800;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     letter-spacing: -0.02em;
+  }
+
+  [data-look='riso'] .library .in-book > li .title {
+    font-weight: 600;
+    font-size: 1.1rem;
   }
 
   [data-look='riso'] .library .empty {

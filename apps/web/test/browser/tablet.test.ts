@@ -450,21 +450,22 @@ function storedList(page: Page, name: string): Promise<string[]> {
   )
 }
 
-test('lists take a button’s room in the library until there is one, and stand over the scores then', async () => {
+test('lists take a button’s room under the library until there is one, and each is a row among the scores then', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   const make = page.getByRole('button', { name: 'New list' })
-  const lists = page.getByRole('region', { name: 'Lists' })
   const topOf = async (locator: Locator) =>
     (await locator.boundingBox())?.y ?? Number.NaN
   const score = page.getByRole('link', { name: /^Ode to Joy/ })
   await score.waitFor()
-  assert.equal(await lists.count(), 0)
   assert.equal(await make.count(), 1)
   assert.ok((await topOf(make)) > (await topOf(score)))
 
   await makeList(page, 'Lesson', ['Ode to Joy'])
   await page.getByRole('link', { name: 'Back to the library' }).tap()
-  await lists.getByRole('link', { name: /^Lesson/ }).waitFor()
+  await page
+    .getByRole('listitem')
+    .getByRole('link', { name: /^Lesson/ })
+    .waitFor()
   assert.equal(await make.count(), 1)
   assert.ok((await topOf(make)) < (await topOf(score)))
   assert.deepEqual(errors, [])
@@ -513,11 +514,8 @@ test('a list is ordered from the keyboard, and a score taken out of it stays in 
   await makeList(page, 'Morning', ['Jingle Bells'])
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await page.getByRole('link', { name: /Morning/ }).waitFor()
-  const rows = page.locator('.lists .rows a')
-  assert.deepEqual(await rows.allTextContents(), [
-    'Evening2 scores',
-    'Morning1 score',
-  ])
+  await page.getByRole('link', { name: /^Evening\s*2 scores/ }).waitFor()
+  await page.getByRole('link', { name: /^Morning\s*1 score/ }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -546,7 +544,11 @@ test('a score deleted from the library is left out of its list, and a deleted li
   await page.getByText('Deleted “Evening”.').waitFor()
   assert.equal(await page.getByRole('link', { name: /Evening/ }).count(), 0)
   await page.getByRole('link', { name: /Jingle Bells/ }).waitFor()
-  await page.locator('.lists').getByRole('button', { name: 'Undo' }).tap()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Deleted “Evening”.' })
+    .getByRole('button', { name: 'Undo' })
+    .tap()
   await page.getByRole('link', { name: /Evening/ }).waitFor()
   assert.deepEqual(errors, [])
 })

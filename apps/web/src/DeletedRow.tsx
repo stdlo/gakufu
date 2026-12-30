@@ -108,18 +108,20 @@ function Row(props: {
   )
 }
 
-// One deleted score or list. The keyboard goes to Undo when it was deleted
-// just now.
+// One deleted score, book, or list. The keyboard goes to Undo when it was
+// deleted just now.
 export function DeletedRow(props: {
   title: string
+  // How many pieces went with it, for a book.
+  pieces?: number | undefined
   isJustNow: boolean
   onUndo: () => void
   forGood?: Question & { id: string; onYes: () => void }
 }) {
-  const { forGood } = props
+  const { title, pieces, forGood } = props
   return (
     <Row
-      says={`Deleted “${props.title}”.`}
+      says={`Deleted “${title}”${pieces ? `, ${pieces} pieces` : ''}.`}
       undo={
         <button autoFocus={props.isJustNow} onClick={props.onUndo}>
           Undo
