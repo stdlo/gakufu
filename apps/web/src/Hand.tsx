@@ -131,7 +131,7 @@ export function Hand(props: Props) {
       passage={isPassage ? groups : undefined}
       ways={
         reading && !isPassage
-          ? () => <RecorderWays {...{ reading, recorder }} isUnderNote />
+          ? (drawn) => <RecorderWays {...{ reading, recorder, drawn }} />
           : undefined
       }
     />

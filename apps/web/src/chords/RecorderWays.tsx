@@ -97,15 +97,16 @@ export function RecorderPassage(props: {
 type Props = {
   reading: Reading
   recorder: Recorder
-  // Whether the usual way to play the note is drawn over these: it is left out.
-  isUnderNote?: boolean
+  // The note whose usual fingering is drawn over these already: that is left
+  // out.
+  drawn?: RecorderNote | undefined
 }
 
 // A recorder plays one note at a time, so a chord is its notes in turn, low to
 // high. A chord looked up by name is set in the recorder's range. One note has
 // each of the ways to finger it.
 export function RecorderWays(props: Props) {
-  const { reading, recorder, isUnderNote = false } = props
+  const { reading, recorder, drawn } = props
   const { chord, events, isPassage } = reading
   if (isPassage) return <RecorderPassage events={events} recorder={recorder} />
   const read = readFromStaves(events, recorder)
@@ -114,25 +115,29 @@ export function RecorderWays(props: Props) {
       ? recorderArpeggio(chord, recorder)
       : distinct(read)
   const notes = played.map((pitch) => recorderNote(pitch, recorder))
+  const isDrawn = ({ asked }: RecorderNote) =>
+    drawn !== undefined && midiNumber(asked) === midiNumber(drawn.asked)
   const [only, ...others] = notes
   if (!only || others.length > 0) {
     return (
       <ul className="ways fingerings">
-        {notes.map((note) =>
-          note.fingerings
-            .slice(0, 1)
-            .map((fingering) => (
-              <NoteFingering
-                key={pitchName(note.asked)}
-                note={note}
-                fingering={fingering}
-              />
-            )),
-        )}
+        {notes
+          .filter((note) => !isDrawn(note))
+          .map((note) =>
+            note.fingerings
+              .slice(0, 1)
+              .map((fingering) => (
+                <NoteFingering
+                  key={pitchName(note.asked)}
+                  note={note}
+                  fingering={fingering}
+                />
+              )),
+          )}
       </ul>
     )
   }
-  const left = isUnderNote ? 1 : 0
+  const left = isDrawn(only) ? 1 : 0
   if (only.fingerings.length <= left) return <p>{NO_OTHER_WAY}</p>
   return (
     <ul className="ways fingerings">

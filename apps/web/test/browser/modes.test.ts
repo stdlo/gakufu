@@ -494,6 +494,23 @@ test('while a passage repeats, a recorder’s last note has the passage’s firs
   assert.deepEqual(errors, [])
 })
 
+test('a recorder’s other ways for a chord leave out the note that is drawn already', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await showAlso(page, 'Piano + Recorder')
+  // The lower staff begins with C, E, and G.
+  await page.keyboard.press('j')
+  const recorder = page.getByRole('region', { name: 'Recorder' })
+  await recorder.locator('[aria-current]').getByText('G5').waitFor()
+  await recorder.getByRole('button', { name: 'Other ways' }).click()
+  assert.deepEqual(
+    await recorder.locator('.other-ways strong').allTextContents(),
+    ['C5', 'E5'],
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a piano staff is shown on a guitar’s neck as the shapes of its measures', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

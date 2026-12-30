@@ -105,11 +105,12 @@ export function HandOnRecorder(props: {
   recorder: Recorder
   // The notes shown, where they are played one after another.
   passage: NoteGroup[] | undefined
-  // The other ways to play the note, once they are asked for.
-  ways: (() => ReactNode) | undefined
+  // The other ways to play the notes than the one that is drawn, once they are
+  // asked for.
+  ways: ((drawn: RecorderNote | undefined) => ReactNode) | undefined
   onHear: (notes: Note[]) => void
 }) {
-  const { looking, part, staff, recorder, passage } = props
+  const { looking, part, staff, recorder, passage, ways } = props
   const { score, from } = looking
   const at = eventAtTick(score, { part, staff, voice: 0, ...from })
   const now = at && noteOf(score, at)
@@ -119,7 +120,7 @@ export function HandOnRecorder(props: {
   return (
     <HandSection
       title={props.title}
-      ways={props.ways}
+      ways={ways && (() => ways(present))}
       onHear={now && !passage ? () => props.onHear([now]) : undefined}
     >
       {passage && <RecorderPassage events={passage} recorder={recorder} />}
