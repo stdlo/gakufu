@@ -4,7 +4,7 @@
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, onLibraryChange } from './db.ts'
-import { loadPlacePanel } from './lazy.ts'
+import { loadPeoplePanel, loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isKeptAtPlace, markOf } from './stored.ts'
@@ -45,19 +45,33 @@ function Panel(props: { load: () => Promise<ComponentType> }) {
   )
 }
 
-// It is made anew each time it opens: a step taken by mistake, or the 24 words
-// once shown, are not there the next time.
+// Syncing, and what an admin of the server opens from there. Nobody else has a
+// button for that, and the server gives it to nobody else. Both are made anew
+// each time they open: a step taken by mistake, or the 24 words or a code once
+// shown, are not there the next time.
 export function Place(props: { standsUnder?: string }) {
+  const { standsUnder } = props
   return (
-    <Popover
-      id="place"
-      title="Syncing"
-      standsUnder={props.standsUnder}
-      about="place"
-      isFresh
-    >
-      <Panel load={loadPlacePanel} />
-    </Popover>
+    <>
+      <Popover
+        id="place"
+        title="Syncing"
+        standsUnder={standsUnder}
+        about="place"
+        isFresh
+      >
+        <Panel load={loadPlacePanel} />
+      </Popover>
+      <Popover
+        id="people"
+        title="People"
+        standsUnder={standsUnder}
+        about="place"
+        isFresh
+      >
+        <Panel load={loadPeoplePanel} />
+      </Popover>
+    </>
   )
 }
 

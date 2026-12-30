@@ -25,6 +25,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
     'A change from another device shows in the open score once you pause. Undo starts again from there.',
     'Scanned pages, books kept as pages, lists, and soundfonts stay on the device they came to.',
+    'Options, “Syncing”, says how much room you use on the server, and how much there is for you.',
+    'Whoever runs the server has “People” there: who uses how much, and “Invite someone”.',
     '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new code.',
   ],
   files: [

@@ -50,6 +50,11 @@
     border: 2px solid CanvasText;
   }
 
+  .room-bar > span {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
   /* A picture of a colour, a paper, or a look is of its own colours. */
   .pictures > label > .name + * {
     forced-color-adjust: none;

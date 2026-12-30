@@ -389,6 +389,55 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Who syncs with the server: each a line with how much they use at its other
+   end and under it as a bar, and folded what there is to say and do. */
+:is(.people, .codes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+:is(.whole-room, .people summary) > .detail {
+  float: inline-end;
+  line-height: 1lh;
+}
+
+.people .form {
+  padding-block: var(--space-8);
+}
+
+.room-bar {
+  display: block;
+  height: var(--space-8);
+  margin-top: var(--space-4);
+  border: var(--line) solid var(--field-edge);
+}
+
+.room-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.codes > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.popover-body p.invite-code {
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-size: 1.25rem;
+  text-align: center;
+  user-select: all;
+}
+
 /* The mark of a score that a place has kept. */
 .kept-mark {
   margin-left: var(--space-4);

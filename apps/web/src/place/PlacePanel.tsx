@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { onSynced, usePlace } from '../place.ts'
 import { loadKept, type Kept } from './identity.ts'
 import { PLAIN, typedIn, useWork, WordsField } from './panelParts.tsx'
+import { RoomLine } from './RoomLine.tsx'
 import { wordsOf } from './standingWords.ts'
 import { isKnownAt, joinPlace, leavePlace, noteWords } from './syncing.ts'
 
@@ -267,6 +268,7 @@ function Chosen(props: { address: string }) {
         <p className="detail typed">{new URL(props.address).host}</p>
       )}
       <p role="status">{standing === 'noWords' ? wordsOf('kept') : says}</p>
+      {kept && <RoomLine address={kept.address} />}
       {kept?.hasPasskey && <WordsCheck kept={kept} />}
       <button disabled={isBusy} onClick={() => run(leavePlace)}>
         Stop syncing
