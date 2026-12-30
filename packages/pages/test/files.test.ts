@@ -38,6 +38,7 @@ test('a PDF has each picture where it is put, and says where its objects are', a
         { picture, left: 0, top: 0, width: 600, height: 300 },
         { picture: jpeg, left: 10, top: 300, width: 580, height: 400 },
       ],
+      lines: [],
     },
   ])
   const text = Buffer.from(pdf).toString('latin1')

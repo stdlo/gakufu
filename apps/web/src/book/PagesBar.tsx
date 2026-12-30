@@ -7,7 +7,13 @@ import { keepFocus } from '../Tool.tsx'
 import { useWholeRow } from '../wholeRow.ts'
 
 // What the bar has words on, the least needed first.
-const WORDED = ['.help-opener', '.app-options', '.this-score', '.read > .tool']
+const WORDED = [
+  '.help-opener',
+  '.app-options',
+  '.this-score',
+  '.read > .tool',
+  '.write',
+]
 
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
@@ -23,6 +29,8 @@ export function PagesBar(props: {
   // name.
   back: { to: string; name: string } | undefined
   onRead: () => void
+  // Writing with a finger or the mouse, as the pencil always does.
+  onWrite: () => void
 }) {
   const { back } = props
   const { title, composer } = props.piece
@@ -53,6 +61,15 @@ export function PagesBar(props: {
           <span>Read</span>
         </button>
       </div>
+      <button
+        className="tool write"
+        title="Write (W)"
+        onPointerDown={keepFocus}
+        onClick={props.onWrite}
+      >
+        <Icon name="pencil" />
+        <span>Write</span>
+      </button>
       <Opener
         popover="this-score"
         className="tool this-score"
