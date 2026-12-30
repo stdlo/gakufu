@@ -530,18 +530,20 @@ test('a book that is kept as pages opens with its cuts proposed and nothing made
   assert.deepEqual(errors, [])
 })
 
+// Opens the cuts of the book from the library.
+async function cutAgain(page: Page): Promise<void> {
+  await page.goto(address)
+  await page
+    .locator('main > .rows')
+    .getByRole('button', { name: 'More for Studies', exact: true })
+    .click()
+  await page.getByRole('menuitem', { name: 'Cut into pieces' }).click()
+  await page.getByLabel('Name of the book').waitFor()
+}
+
 test('a book that was cut opens as it was cut, and what is changed there is changed in its scores once they are kept again', async () => {
   const { page, errors } = await keepBook()
   await button(page, 'Keep 3').click()
-  const cutAgain = async () => {
-    await page.goto(address)
-    await page
-      .locator('main > .rows')
-      .getByRole('button', { name: 'More for Studies', exact: true })
-      .click()
-    await page.getByRole('menuitem', { name: 'Cut into pieces' }).click()
-    await page.getByLabel('Name of the book').waitFor()
-  }
   await button(page, 'Move Studies, No. 1').waitFor()
   // A title that a score was given by itself stays.
   await page.getByRole('link', { name: /Studies, No. 1/ }).click()
@@ -552,7 +554,7 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   await page.getByLabel('Title').press('Enter')
   await page.getByRole('heading', { name: 'Air' }).waitFor()
 
-  await cutAgain()
+  await cutAgain(page)
   await page
     .getByRole('checkbox', { name: 'Keep No. 3', exact: true })
     .uncheck()
@@ -564,7 +566,7 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   await button(page, 'Move Air').waitFor()
   assert.deepEqual(await listed(page), ['Air', 'Studies, Minuet'])
 
-  await cutAgain()
+  await cutAgain(page)
   assert.deepEqual(await names(page), ['No. 1', 'Minuet', 'No. 2'])
   await page.getByText('End of Minuet').waitFor()
   assert.equal(
@@ -573,6 +575,86 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
       .isChecked(),
     false,
   )
+  assert.deepEqual(errors, [])
+})
+
+// The parts that a score of the book has of its pages, and how high each page
+// of the book is.
+function partsOf(page: Page, score: string): Promise<unknown> {
+  return page.evaluate(async (wanted) => {
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('gakufu')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const all = <Stored>(name: string) =>
+      new Promise<Stored[]>((resolve) => {
+        const read = database.transaction(name).objectStore(name).getAll()
+        read.onsuccess = () => resolve(read.result)
+      })
+    const pieces = await all<{ title: string; piece: { parts: unknown } }>(
+      'pieces',
+    )
+    const [book] = await all<{ pages: { height: number }[] }>('books')
+    database.close()
+    return {
+      parts: pieces.find(({ title }) => title === wanted)?.piece.parts,
+      heights: book?.pages.map(({ height }) => height),
+    }
+  }, score)
+}
+
+test('a page that is turned is whole in every piece that has it, and one that a piece is cut on is not turned', async () => {
+  const [first = [], second = []] = BOOK
+  const whole: DrawnLine[] = [
+    { top: 120, name: 'No. 4' },
+    { top: 320, isLast: true },
+  ]
+  const { page, errors } = await choosePhotos(
+    [first, second, whole],
+    'Keep as pages',
+  )
+  await page.getByLabel('Title').fill('Studies')
+  await button(page, 'Keep').click()
+  await button(page, 'Keep 4').click()
+  const menu = page.locator('#this-score')
+  const openMenu = async (title: string) => {
+    await page.goto(address)
+    await page.getByRole('link', { name: title }).first().click()
+    await page.locator('.editor[data-reading]').waitFor()
+    await page.keyboard.press('Escape')
+    await button(page, 'This score').click()
+  }
+  const turn = menu.getByRole('button', { name: 'Page 1', exact: true })
+  await button(page, 'Move Studies, No. 4').waitFor()
+  await openMenu('Studies, No. 4')
+  await turn.click()
+  await menu.getByText('Cleaning it again…').waitFor()
+  await menu.getByText('Cleaning it again…').waitFor({ state: 'detached' })
+  assert.deepEqual(await partsOf(page, 'Studies, No. 4'), {
+    parts: [{ page: 2, top: 0, bottom: 850 }],
+    heights: [1100, 1100, 850],
+  })
+
+  await openMenu('Studies, No. 3')
+  await turn.click()
+  await menu
+    .getByText('A piece is cut on it. Join the pieces, then turn it.')
+    .waitFor()
+  await menu.getByRole('button', { name: 'Duplicate' }).click()
+  await page.waitForFunction(() => document.title.startsWith('Copy of'))
+  // With the cut taken away, only the copy has a part of the page.
+  await cutAgain(page)
+  await button(page, 'Join No. 3 to the one before').click()
+  await button(page, 'Join No. 2 to the one before').click()
+  await button(page, 'Keep 2').click()
+  await button(page, 'Move Studies, No. 1').waitFor()
+  await openMenu('Studies, No. 1')
+  await menu.getByRole('button', { name: 'Page 2', exact: true }).click()
+  await menu
+    .getByText(
+      '“Copy of Studies, No. 3” is a part of it. Delete that, then turn it.',
+    )
+    .waitFor()
   assert.deepEqual(errors, [])
 })
 

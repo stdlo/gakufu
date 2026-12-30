@@ -3,6 +3,7 @@
 // cleared with the last of these, by `clearDeleted`.
 
 import {
+  framed,
   namesIn,
   pagesUnder,
   partsOf,
@@ -10,6 +11,7 @@ import {
   titleIn,
   withScore,
   type Book,
+  type BookPage,
   type Cutting,
   type PagesPiece,
 } from '@gakufu/pages'
@@ -89,6 +91,40 @@ export async function changeBook(
       if (!read.result) return
       changed = made(read.result)
       store.put(changed)
+    }
+  })
+  return changed
+}
+
+// Puts a page that was turned in the place of what it was before, and resolves
+// with the book. Each score that has some of the page then has all of it, however
+// high it is now. A page that a piece is cut on is not turned, so only one that
+// was deleted, and may be put back, had less.
+export async function keepTurned(
+  id: string,
+  index: number,
+  page: BookPage,
+): Promise<StoredBook | undefined> {
+  let changed: StoredBook | undefined
+  const whole = { page: index, top: 0, bottom: page.height }
+  await change([...PIECE, BOOKS], (transaction) => {
+    const books = transaction.objectStore(BOOKS)
+    const read: IDBRequest<StoredBook | undefined> = books.get(id)
+    const all: IDBRequest<StoredPiece[]> = transaction
+      .objectStore('pieces')
+      .getAll()
+    all.onsuccess = () => {
+      if (!read.result) return
+      const { pages, from } = read.result
+      changed = { ...read.result, pages: framed(pages.with(index, page), from) }
+      books.put(changed)
+      for (const record of all.result) {
+        const { piece } = record
+        const at = (piece.parts ?? []).findIndex((part) => part.page === index)
+        if (piece.book !== id || !piece.parts || at === -1) continue
+        const parts = piece.parts.with(at, whole)
+        putRecord(transaction, { ...record, piece: { ...piece, parts } })
+      }
     }
   })
   return changed

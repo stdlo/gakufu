@@ -11,8 +11,8 @@ import { Options } from '../Options.tsx'
 import { keepPlace, leftAt } from '../places.ts'
 import { useScoreDress } from '../settings.ts'
 import type { StoredPiece } from '../stored.ts'
-import { loadBook } from './books.ts'
-import { changeBook } from './changeBooks.ts'
+import { loadBook, loadPiece } from './books.ts'
+import { changeBook, keepTurned } from './changeBooks.ts'
 import { PagesFailed, PagesWorker } from './drawing.ts'
 import { PageCanvas } from './PageCanvas.tsx'
 import { PagesBar } from './PagesBar.tsx'
@@ -187,16 +187,11 @@ export function PagesScreen(props: {
     if (!book || !page?.cleaned) return
     const turn = addedTurns(page.cleaned.turn, 1)
     const taken = await worker.take(book, page.number, { turn })
-    const changed = await changeBook(book.id, (stored) => ({
-      ...stored,
-      pages: framed(
-        stored.pages.map((one, at) =>
-          at === index ? { ...taken, asItWas: one.asItWas === true } : one,
-        ),
-        stored.from,
-      ),
-    }))
+    const asItWas = page.asItWas === true
+    const changed = await keepTurned(book.id, index, { ...taken, asItWas })
+    const stored = await loadPiece(id)
     if (changed) setBook(changed)
+    if (stored) setPiece(stored.piece)
   }
 
   function draw(
