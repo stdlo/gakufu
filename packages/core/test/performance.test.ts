@@ -1416,6 +1416,46 @@ test('a glissando is from the top note of a chord, and to a rest it plays nothin
   ])
 })
 
+// A score of so many measures of quarter notes, each with these marks.
+function markedThroughout(measures: number, marks: Partial<Event>): Score {
+  const score = structuredClone(melody(measures, []))
+  for (const measure of score.parts[0]?.staves[0]?.measures ?? []) {
+    const events = (['C', 'D', 'E', 'F'] as const).map((step) => ({
+      ...note(step, 'quarter'),
+      ...marks,
+    }))
+    measure.voices = [{ events }]
+  }
+  return score
+}
+
+// The least time of the processor's that playing a score took in three
+// tries, which other work on the machine adds little to.
+function workToPlay(score: Score): number {
+  const tries = Array.from({ length: 3 }, () => {
+    const before = process.cpuUsage()
+    performScore(score)
+    return process.cpuUsage(before).user
+  })
+  return Math.min(...tries)
+}
+
+test('the work of playing a score grows with its length and not with its square, whatever marks are on every note', () => {
+  for (const marks of [
+    { ornament: { kind: 'trill' } },
+    { dynamic: 'sfz' },
+    { dynamic: 'fp' },
+    { hairpinStart: 'crescendo', hairpinEnd: true, dynamic: 'p' },
+  ] satisfies Partial<Event>[]) {
+    const short = workToPlay(markedThroughout(400, marks))
+    const long = workToPlay(markedThroughout(6400, marks))
+    // Sixteen times the notes are sixteen times the work, or 256 times if
+    // each note looks at all the others.
+    const times = long / short
+    assert.ok(times < 64, `${JSON.stringify(marks)}: ${times} times the work`)
+  }
+})
+
 test('ppp and fff are as soft and as loud as MuseScore plays them', () => {
   const score = melody(1, [
     { ...note('C', 'half'), dynamic: 'ppp' },

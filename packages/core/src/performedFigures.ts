@@ -3,7 +3,7 @@
 
 import { isTremoloPair } from './betweenNotes.ts'
 import type { KeySignature, Pitch } from './model.ts'
-import type { Played, PerformedNote } from './performance.ts'
+import type { Played, PerformedMeasure, PerformedNote } from './performance.ts'
 import { midiNumber, stepInKey } from './pitch.ts'
 import {
   alternatingCount,
@@ -22,12 +22,12 @@ type Pair = { first: Played; second: Played }
 
 // What a part's figures are worked out from besides their notes: the key
 // of each measure, how many times the written tempo the score is played
-// at, the part's events in the order they start, which have the
-// accidentals of each measure, and what leads from one event to the next.
+// at, the events of each playing of a measure in the order they start, which
+// have its accidentals, and what leads from one event to the next.
 export type Figuring = {
   keyAt: (measure: number) => KeySignature
   tempoScale: number
-  events: Played[]
+  inMeasure: Map<PerformedMeasure, Played[]>
   pairs: Map<Played, Pair>
   // The event each glissando leads to.
   glides: Map<Played, Played>
@@ -83,15 +83,13 @@ function readBeside(
   written: Pitch,
   steps: number,
   played: Played,
-  { keyAt, events }: Figuring,
+  { keyAt, inMeasure }: Figuring,
 ): Pitch {
   const inKey = stepInKey(written, steps, keyAt(played.measure.measure))
   let { alter } = inKey
-  for (const other of events) {
+  for (const other of inMeasure.get(played.measure) ?? []) {
     const isBefore =
-      other.measure === played.measure &&
-      other.source.staff === played.source.staff &&
-      other.tick <= played.tick
+      other.source.staff === played.source.staff && other.tick <= played.tick
     if (!isBefore) continue
     for (const note of other.event.notes) {
       if (note.step === inKey.step && note.octave === inKey.octave) {

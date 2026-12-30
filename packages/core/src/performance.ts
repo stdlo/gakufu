@@ -5,6 +5,7 @@ import {
   accented,
   DEFAULT_VELOCITY,
   dynamicMarks,
+  hasMoment,
   isAccent,
   loudness,
 } from './loudness.ts'
@@ -442,7 +443,7 @@ function performPart(
   const notes = joinTied(events, part.instrument, {
     keyAt: (measure) => measureMetaAt(score, measure).key,
     tempoScale,
-    events,
+    inMeasure: Map.groupBy(events, ({ measure }) => measure),
     ...betweenEvents(events),
   })
   if (part.sound) for (const note of notes) note.sound = part.sound
@@ -460,10 +461,8 @@ function performPart(
   const loudnessAt = loudness(dynamics, swellsOf(events, turns))
   for (const note of notes) {
     const velocity = loudnessAt(note.start)
-    const isStruckHard = accents.some(
-      (time) => Math.abs(time - note.start) < SAME_TIME,
-    )
-    if (isStruckHard) note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
+    if (hasMoment(accents, note.start))
+      note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
     else if (velocity !== undefined) note.velocity = velocity
   }
   return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
