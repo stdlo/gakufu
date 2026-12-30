@@ -29,8 +29,10 @@ import {
   openFrom,
   openLink,
   openSample,
+  openSounds,
   openVersesAsText,
   settled,
+  switchPiano,
   versesBox,
 } from './editorPage.ts'
 
@@ -50,7 +52,7 @@ test('nothing that is a control is printed, the piano keys included', async () =
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
-  await page.getByRole('button', { name: /^Piano keys/ }).click()
+  await switchPiano(page)
   const controls = () =>
     page
       .locator('button, input, select, textarea, a, .entry-piano')
@@ -374,7 +376,7 @@ test('a score in an imported sound that comes by a link says the soundfont is no
   await page
     .getByRole('region', { name: 'From a link' })
     .waitFor({ state: 'detached' })
-  await openFrom(page, 'This score')
+  await openSounds(page)
   await page
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()
@@ -395,11 +397,13 @@ test('“This score” offers for a score from a link only what works without ke
   await openFrom(page, 'This score')
   const menu = page.getByRole('dialog', { name: 'This score' })
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
+    'Issues None',
     'Share a link',
     'Save a copy',
-    'Export MusicXML',
-    'Export MIDI',
-    'Export PDF',
+    'MusicXML',
+    'MIDI',
+    'PDF',
+    'Options',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByRole('button', { name: 'Share a link' }).click()
@@ -716,6 +720,7 @@ test('a PDF is not sent to an import service when what reads its result cannot b
     asked.push(route.request().method())
     return route.fulfill({ json: { jobId: 'one' } })
   })
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   await page.getByText('Or an import service').click()
@@ -747,6 +752,7 @@ const TAB = [
 
 test('a pasted tab opens as a score with its tablature and its report', async () => {
   const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   const make = page.getByRole('button', { name: 'Make a score' })
@@ -831,7 +837,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const tinted = page.locator('.overlay .unsure')
   assert.equal(await tinted.count(), 1)
   await page.keyboard.press('F8')
-  await page.getByText('Measure 4: this held chord is a guess.').waitFor()
+  await page.getByText('Measure 4: the import added this chord.').waitFor()
   await page.keyboard.press('e')
   await page.keyboard.press('Enter')
   await tinted.waitFor({ state: 'detached' })

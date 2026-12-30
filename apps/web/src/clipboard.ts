@@ -280,10 +280,10 @@ function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
     measures > 0
       ? `${measures} ${measures === 1 ? 'measure' : 'measures'}`
       : countInWords(events)
-  const where = NOTE_CHANGING.includes(mode.name) ? '' : ' in Normal'
+  const isHere = NOTE_CHANGING.includes(mode.name)
   return {
-    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${where}.`,
-    touch: `${did} ${what}. Next: “Paste”${where}.`,
+    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${isHere ? '' : ' in Normal'}.`,
+    touch: `${did} ${what}. Next: ${isHere ? '' : '“Change”, '}“Paste”.`,
   }
 }
 

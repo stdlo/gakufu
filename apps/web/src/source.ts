@@ -7,6 +7,9 @@ export type OpenSource = Source & {
   // An address for each page's image, to draw it from.
   urls: string[]
   shown: boolean
+  // Whether the pages have the score's place, on a small screen that shows
+  // one of the two at a time beside the list of issues.
+  isInFront: boolean
 }
 
 let current: OpenSource | undefined
@@ -58,18 +61,19 @@ function keepHidden(id: string, isHidden: boolean): void {
   }
 }
 
-// Opens a score's pages with it. They are in sight while there is something
-// to check against them, unless they were hidden by hand.
+// Opens a score's pages with it. They are in sight while the score has issues
+// to look up on them, unless they were hidden by hand.
 export async function openSource(
   id: string,
-  isToBeChecked: boolean,
+  hasIssues: boolean,
 ): Promise<void> {
   const source = await loadSource(id)
   set(
     source && {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
-      shown: isToBeChecked && !hiddenByHand().includes(id),
+      shown: hasIssues && !hiddenByHand().includes(id),
+      isInFront: false,
     },
   )
 }
@@ -79,15 +83,38 @@ export function closeSource(): void {
   set(undefined)
 }
 
+// Shows the pages, in front where they take turns with the score, or hides
+// them.
 export function toggleSourceShown(): void {
   if (!current) return
-  keepHidden(current.id, current.shown)
-  set({ ...current, shown: !current.shown })
+  const shown = !current.shown
+  keepHidden(current.id, !shown)
+  set({ ...current, shown, isInFront: shown })
 }
 
 // Shows the pages, for a place on them to be looked at.
 export function showSource(): void {
   if (current && !current.shown) set({ ...current, shown: true })
+}
+
+// Shows the pages where the window has room for them, the score, and the list
+// of issues side by side.
+export function showSourceBeside(): void {
+  const hasRoom = window.matchMedia(
+    '(min-width: 801px) and (min-height: 501px)',
+  ).matches
+  if (hasRoom) showSource()
+}
+
+// Gives the pages the score's place, or gives it back to the score.
+export function turnSource(): void {
+  if (!current) return
+  set({ ...current, shown: true, isInFront: !current.isInFront })
+}
+
+// Gives the score its place back.
+export function turnToScore(): void {
+  if (current?.isInFront) set({ ...current, isInFront: false })
 }
 
 // Removes the pages from the score for good.

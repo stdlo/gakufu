@@ -6,15 +6,17 @@ import { MODE_WORD } from './editor.ts'
 import { keyName } from './keyNames.ts'
 import { keysIn } from './keys.ts'
 import { useLeaving } from './leaving.ts'
+import { useHasKeyboard } from './pointer.ts'
 
 // Which commands the list holds: every one, or those with a key that is
 // live where the editor is.
 export type Listed = 'commands' | 'keys'
 
-// Whether a command has every word typed, in its title or in what else it
-// is called.
+// Whether a command has every word typed, in its title, in a finger's word for
+// it, or in what else it is called.
 function matches(command: Command, words: string[]): boolean {
-  const told = `${command.title} ${command.words ?? ''}`.toLowerCase()
+  const { title, byTouch = '', words: also = '' } = command
+  const told = `${title} ${byTouch} ${also}`.toLowerCase()
   return words.every((word) => told.includes(word))
 }
 
@@ -50,14 +52,18 @@ export function Palette(props: {
     input.current?.focus()
   }, [])
 
+  // A line to type a command on is for a keyboard alone.
+  const hasKeyboard = useHasKeyboard()
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   const rows =
     props.listed === 'keys'
       ? keysIn(props.where)
-      : COMMANDS.map((command) => ({
-          command,
-          keys: keysNow(command, props.where.arrows),
-        }))
+      : COMMANDS.filter(({ id }) => hasKeyboard || id !== 'line').map(
+          (command) => ({
+            command,
+            keys: keysNow(command, props.where.arrows),
+          }),
+        )
   const found = asking
     ? []
     : rows

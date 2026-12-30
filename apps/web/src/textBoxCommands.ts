@@ -15,6 +15,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'wordsOn',
+    kits: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Keep words, next note',
@@ -24,6 +25,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'carryOn',
+    kits: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     isForOneWord: true,
@@ -34,6 +36,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'nextVerse',
+    touch: 'putOn',
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Next verse',
@@ -43,9 +46,11 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'previousVerse',
+    touch: 'putOn',
     kind: 'lyrics',
     in: 'lyrics',
     title: 'Previous verse',
+    byTouch: 'Verse before',
     key: 'ArrowUp',
     box: 'verseUp',
   },
@@ -92,6 +97,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'textBack',
+    kits: ['lyrics'],
     in: TEXT_BOXES,
     kind: 'lyrics',
     title: 'Keep text, note before',

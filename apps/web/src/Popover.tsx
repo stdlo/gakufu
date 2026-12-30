@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import type { HelpEntry } from './helpOn.ts'
 
 // What the keyboard starts on in a popover: its first control, and of a
 // setting's choices the one that is chosen.
@@ -15,8 +16,7 @@ function subscribe(listener: () => void): () => void {
 
 // The opener whose press is being answered, which the popover it opens
 // reads as it opens.
-type Pressed = { opener: HTMLElement; isOver: boolean }
-let pressed: Pressed | undefined
+let pressed: HTMLElement | undefined
 
 // What each popover was last opened from: the button it stands under, and
 // what the keyboard goes back to once it closes.
@@ -29,29 +29,17 @@ function openPopover(id: string): HTMLElement | undefined {
   return box?.matches(':popover-open') ? box : undefined
 }
 
-// The popovers open over `box`, each opened from something inside it.
-export function openOver(box: Element): Element[] {
-  return [...document.querySelectorAll('.popover:popover-open')].filter(
-    (popover) => box.contains(opened.get(popover)?.opener ?? null),
-  )
-}
-
 // The button that opens a popover, and closes it again. It looks pressed
 // while the popover is open from it, and not while another button opened it.
 export function Opener(props: {
   popover: string
   className?: string
   // Its name, when it has no words on it.
-  label?: string
+  label?: string | undefined
   title?: string
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
-  // Whether what it opens stands over the popover it is in, which stays open
-  // under it. Otherwise that one closes.
-  isOver?: boolean
-  // What a press that opens does besides.
-  onOpening?: () => void
   children: ReactNode
 }) {
   const button = useRef<HTMLButtonElement>(null)
@@ -71,11 +59,7 @@ export function Opener(props: {
       title={props.title}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
-        pressed = {
-          opener: event.currentTarget,
-          isOver: props.isOver ?? false,
-        }
-        if (!openPopover(props.popover)) props.onOpening?.()
+        pressed = event.currentTarget
       }}
     >
       {props.children}
@@ -101,22 +85,19 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
 // was, or else the button the keyboard is on, as a library row's is once its
 // menu has closed. One pressed inside another popover, which has closed,
 // stands for the button that one was opened from. The keyboard goes back only
-// to an opener that it was on, or to what it was on in what the popover opened
-// over.
-function openingOf(box: HTMLElement, by: Pressed | undefined): Opening {
-  const outer = by?.isOver ? undefined : by?.opener.closest('.popover')
+// to an opener that it was on.
+function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
+  const outer = by?.closest('.popover')
   const outers = outer && opened.get(outer)
   if (outers) return outers
   const focused = document.activeElement
   const opener =
-    by?.opener ??
+    by ??
     openerInSight(box) ??
     (focused instanceof HTMLButtonElement ? focused : null)
   const goesBack =
     focused instanceof HTMLElement &&
-    (focused === opener ||
-      focused.getAttribute('popovertarget') === box.id ||
-      by?.isOver === true)
+    (focused === opener || focused.getAttribute('popovertarget') === box.id)
   return { opener, ...(goesBack && { before: focused }) }
 }
 
@@ -179,8 +160,8 @@ export function Popover(props: {
   // The popover that has its opener where the page has no room for one: a
   // command then opens this one where that one stands.
   standsUnder?: string
-  // The “?” that opens Help at what it leaves to Help, beside its heading.
-  help?: ReactNode
+  // The entry of Help about it, which Help opens at while it is open.
+  about?: HelpEntry
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
   onOpen?: () => void
@@ -198,11 +179,10 @@ export function Popover(props: {
     const by = pressed
     pressed = undefined
     if (event.newState === 'open') {
-      const under = by?.isOver ? by.opener.closest('.popover') : null
       for (const other of document.querySelectorAll<HTMLElement>(
         '.popover:popover-open:not([data-held])',
       )) {
-        if (other !== under) other.hidePopover()
+        other.hidePopover()
       }
       const isWithScore = staysOpen && document.activeElement === document.body
       const opening = openingOf(box, by)
@@ -233,6 +213,7 @@ export function Popover(props: {
       aria-label={props.title}
       data-held={isHeld || undefined}
       data-under={props.standsUnder}
+      data-help={props.about}
       onKeyDown={staysOpen ? undefined : keepTabInside}
       onBeforeToggle={onBeforeToggle}
       onToggle={(event) => {
@@ -242,7 +223,6 @@ export function Popover(props: {
     >
       <header className="popover-heading">
         <h2>{props.title}</h2>
-        {props.help}
         <button
           type="button"
           popoverTarget={props.id}

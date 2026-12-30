@@ -74,11 +74,6 @@
   border-bottom: 2px solid transparent;
 }
 
-/* The “?” stands by the heading, and Close at the far end. */
-.popover-heading .help-at {
-  margin-inline: var(--space-8) auto;
-}
-
 .popover-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -117,6 +112,47 @@
   gap: var(--space-4);
 }
 
+/* How fast the score is played: how much, beside the field's name. */
+.speed input {
+  margin: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.speed .value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* How a score is played is in one row where there is room, with the slider as
+   long as the rest leaves it. */
+.playing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-12);
+}
+
+.playing > .speed {
+  flex: 1 1 6rem;
+}
+
+.playing > .asked input {
+  width: 4rem;
+}
+
+.playing > .check {
+  min-height: var(--control);
+}
+
+/* How many issues the score has is at the other end of their line. */
+.issues-line {
+  justify-content: space-between;
+}
+
 /* The form a popover holds, or the part of one a choice shows. */
 .form:not([hidden]) {
   display: grid;
@@ -124,9 +160,10 @@
   gap: var(--space-12);
 }
 
-/* Fields side by side. */
+/* Fields side by side, their names level. */
 .fields {
   display: grid;
+  align-items: end;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
 }
@@ -207,6 +244,24 @@
   gap: var(--space-8);
   color: var(--accent);
   font-size: 1rem;
+}
+
+/* What is folded: a line as tall as a button, with what is chosen in it at
+   the other end. */
+.popover-body > details {
+  display: grid;
+}
+
+.popover-body > details > summary,
+.chord-panel > details > summary {
+  min-height: var(--control);
+  align-content: center;
+  cursor: pointer;
+}
+
+.popover-body > details > summary > .detail {
+  float: inline-end;
+  line-height: 1lh;
 }
 
 /* A part's sounds: each on a row of its own, the button that chooses it

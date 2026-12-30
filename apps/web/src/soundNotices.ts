@@ -13,7 +13,7 @@ export const STOPPED = 'The sound stopped. Press Play to go on.'
 // for.
 export const SLOW = 'Waiting for the sound to start.'
 
-// Whether a notice tells of a sound that failed, which has a “?” beside it.
+// Whether a notice tells of a sound that failed, which Help has more on.
 export function isOfSound(notice: string): boolean {
   return [inWords(NOT_TOUCHED), NOT_STARTED, TAKEN, STOPPED].includes(notice)
 }

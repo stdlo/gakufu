@@ -10,7 +10,6 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -264,7 +263,7 @@ export function Library(props: {
   }
 
   return (
-    <main className="library">
+    <main className="library" data-help="library">
       <header>
         <h1>
           <button
@@ -305,27 +304,20 @@ export function Library(props: {
         <Opener popover="new-score" className="primary">
           New score
         </Opener>
-        <div className="bring-in">
-          <button onClick={() => filePicker.current?.click()}>
-            Open a file
-          </button>
-          <HelpAt topic="files" />
-          {/* No `accept`: Safari on a phone lets only the endings it knows be
-              chosen, and .gakufu is not one. What a file is, is read from
-              what is in it. */}
-          <input
-            ref={filePicker}
-            type="file"
-            multiple
-            hidden
-            onChange={(event) => {
-              void openFiles([...(event.target.files ?? [])])
-              event.target.value = ''
-            }}
-          />
-          <Opener popover="import-pdf">Import PDF</Opener>
-          <Opener popover="paste-tab">Paste a tab</Opener>
-        </div>
+        <Opener popover="bring-in">Bring in</Opener>
+        {/* No `accept`: Safari on a phone lets only the endings it knows be
+            chosen, and .gakufu is not one. What a file is, is read from
+            what is in it. */}
+        <input
+          ref={filePicker}
+          type="file"
+          multiple
+          hidden
+          onChange={(event) => {
+            void openFiles([...(event.target.files ?? [])])
+            event.target.value = ''
+          }}
+        />
         <Opener popover="options">Options</Opener>
         <Opener popover="help">Help</Opener>
       </header>
@@ -333,14 +325,25 @@ export function Library(props: {
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
       </Popover>
-      <Popover id="new-list" title="New list" {...refusing('new-list')}>
+      <Popover id="bring-in" title="Bring in" {...refusing('bring-in')}>
+        <button onClick={() => filePicker.current?.click()}>Open a file</button>
+        <Opener popover="import-pdf">Import PDF</Opener>
+        <Opener popover="paste-tab">Paste a tab</Opener>
+      </Popover>
+      <Popover
+        id="new-list"
+        title="New list"
+        about="lists"
+        {...refusing('new-list')}
+      >
         <NewList onRefused={refuse} />
       </Popover>
       <Popover
         id="import-pdf"
         title="Import PDF"
         isWide
-        help={<HelpAt topic="pdf" />}
+        standsUnder="bring-in"
+        about="pdf"
         {...refusing('import-pdf')}
       >
         <ImportPdf
@@ -352,7 +355,8 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
-        help={<HelpAt topic="tab" />}
+        standsUnder="bring-in"
+        about="tab"
         {...refusing('paste-tab')}
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />

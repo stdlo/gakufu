@@ -14,19 +14,19 @@ const ENDS_INSIDE = 'A repeat ends inside these measures.'
 const NEXT_IS_ENDING = 'The next ending would have nothing to repeat.'
 const NO_FIRST: Told = {
   keys: 'A second ending follows a first. Press 1 on the first.',
-  touch: 'A second ending follows a first. Tap “1.” on the first.',
+  touch: 'A second ending follows a first. Put “First ending” first.',
 }
 const FIRST_NEEDS_SECOND: Told = {
   keys: 'A first ending needs its second. 1 on the first removes both.',
-  touch: 'A first ending needs its second. “1.” on it removes both.',
+  touch: 'A first ending needs its second. It takes both off.',
 }
 const ALL_OF_FIRST: Told = {
   keys: 'This is all of the first ending. 1 removes it.',
-  touch: 'This is all of the first ending. “1.” removes it.',
+  touch: 'This is all of the first ending. “First ending” removes it.',
 }
 const OTHER_ENDINGS: Told = {
   keys: '1 and 2 change only a plain first or second ending.',
-  touch: '“1.” and “2.” change only a plain first or second ending.',
+  touch: 'Only a plain first or second ending can be changed.',
 }
 
 type Pass = 1 | 2

@@ -82,6 +82,10 @@ function hintKey(keys: string[]): string {
 // A key hint: the keys, as 'H L' or 'A to G', and what they do.
 export type Hint = { keys: string; does: string }
 
+// How many hints of a mode's keys are said: what is done most in it. The last
+// of the hints is the key that lists the others.
+const MOST_HINTS = 3
+
 // What the key hints say where the editor is, one for each command that
 // has a hint. Commands that follow one another with the same hint share
 // it: a few as 'H L', a run of them as 'A to G'.
@@ -93,7 +97,12 @@ export function hintsIn(where: Where): Hint[] {
     if (last && last.does === does) last.keys.push(hintKey(keys))
     else hints.push({ keys: [hintKey(keys)], does })
   }
-  return hints.map(({ keys, does }) => ({
+  const every = keysIn(where).filter(({ command }) => command.id === 'keys')
+  const said = [
+    ...hints.slice(0, MOST_HINTS),
+    ...every.map(({ keys }) => ({ keys, does: 'every key' })),
+  ]
+  return said.map(({ keys, does }) => ({
     keys: keys.length > 4 ? `${keys[0]} to ${keys.at(-1)}` : keys.join(' '),
     does,
   }))

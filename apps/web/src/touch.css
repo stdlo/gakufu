@@ -1,0 +1,160 @@
+/* What a finger works the app with: the bar under the score, and what stands
+   in its place. It comes after the other styles, and says nothing of paper. */
+
+/* The foot of the screen, which holds all of it, so that the page over it
+   stays where it is whatever comes and goes there. */
+.foot {
+  position: relative;
+  flex: none;
+}
+
+/* A row of controls that share its width, each with an edge round it. */
+.cells {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--chrome);
+}
+
+/* What stands under the score has one line over it, whatever it is. */
+.under-score:not(:empty) {
+  border-top: 1px solid var(--edge);
+}
+
+/* A kit that is more than one row on a phone is one row where it fits. */
+.cells.kit {
+  grid-auto-flow: row;
+}
+
+.cells.kit.sevens {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cells.kit.fives {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* Seven fingers wide is the whole of the narrowest phone. */
+@media (max-width: 345px) {
+  .cells {
+    column-gap: var(--space-2);
+    padding-inline: 0;
+  }
+}
+
+/* On a part of one staff the measures have a tool fewer, and Done its
+   place too. */
+.cells.kit.fives > :last-child:nth-child(9) {
+  grid-column: span 2;
+}
+
+@media (min-width: 640px) {
+  .cells.kit.fives {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  /* The lengths and what goes with them are side by side over the piano. */
+  .writing {
+    display: grid;
+    grid-template: 'lengths others' auto 'piano piano' auto / 7fr 6fr;
+  }
+
+  .writing > .entry-piano {
+    grid-area: piano;
+  }
+
+  .writing > :first-child {
+    padding-right: 0;
+  }
+}
+
+@media (min-width: 700px) {
+  .cells.kit.sevens {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+
+.cells > .tool {
+  height: max(48px, var(--control));
+  min-width: 0;
+  padding-inline: var(--space-4);
+  gap: var(--space-6);
+  border-color: var(--edge);
+}
+
+.cells > .primary {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.cells > .tool > span {
+  font-size: min(var(--text-small), 3.75vw);
+}
+
+.cells > .tool:not(.primary, [aria-pressed='true'], [aria-expanded='true']) {
+  background: var(--paper);
+}
+
+/* What was refused, or what a tap does while selecting is held on. It lies
+   over the foot of the page, so that neither the page nor the bar under it
+   moves. */
+.saying {
+  position: absolute;
+  inset: auto 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-6) var(--space-12);
+  background: var(--chrome);
+  color: var(--ink);
+  border-top: 1px solid var(--edge);
+}
+
+/* What the kit has no room for. It lies over the page from the top of the
+   kit, which it is worked with, and scrolls where the page is low. */
+.plus-sheet {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 100%;
+  display: grid;
+  gap: var(--space-12);
+  max-height: 75vh;
+  padding: var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--chrome);
+  border-top: 1px solid var(--edge);
+}
+
+.plus-sheet h2 {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.plus-sheet section > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.plus-sheet .tool {
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border-color: var(--edge);
+  font-size: min(var(--text-small), 3.4vw);
+}
+
+@media (min-width: 700px) {
+  .plus-sheet section > div {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

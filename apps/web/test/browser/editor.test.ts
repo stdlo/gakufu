@@ -15,6 +15,8 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
+  openInMore,
+  openOptions,
   openSample,
   popoversOpen,
 } from './editorPage.ts'
@@ -203,7 +205,7 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
-test('what an import left out is read again under the list of what to check, once its bar is closed and the page reloaded', async () => {
+test('what an import left out is read again under the list of issues, once its bar is closed and the page reloaded', async () => {
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles({
     name: 'turns.musicxml',
@@ -217,7 +219,7 @@ test('what an import left out is read again under the list of what to check, onc
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await bar.count(), 0)
   await page.keyboard.press('!')
-  const list = page.getByLabel('To check', { exact: true })
+  const list = page.getByLabel('Issues', { exact: true })
   await list.getByText('Import report').click()
   const tidied = list.getByText(
     'Voices that take turns, now one voice, in measures 1 to 3',
@@ -247,8 +249,8 @@ test('a measure that is too short is said on the status line', async () => {
   })
   await page.getByRole('heading', { name: 'Short', level: 1 }).waitFor()
   assert.equal(
-    await page.locator('.status .checking').textContent(),
-    'Measure 1, right hand: 1 beat where the time signature wants 4.',
+    await page.locator('.status .issue').textContent(),
+    'Measure 1, right hand: 1 beat, not 4.',
   )
   assert.deepEqual(errors, [])
 })
@@ -355,7 +357,7 @@ test('transposing a long score from its middle leaves the lines on the screen wh
       return over.map((system) => system.getBoundingClientRect().height)
     })
   const heightsBefore = await heights()
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.deepEqual(await place(), before)
   await laidOut(page)
@@ -511,7 +513,7 @@ test('narrowing the window before a transposed long score is laid out again leav
   const before = await topOfSelectedLine(page)
   assert.ok(before !== undefined)
   await holdIdle(page, true)
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 800, height: 720 })
@@ -686,27 +688,23 @@ async function overNote(page: Page, index: number) {
 
 test('a press on the music that closes something open over it changes nothing', async () => {
   const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1600, height: 900 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   await page.keyboard.press('n')
   const { x, y } = await overNote(page, 1)
   const covers: [open: () => Promise<void>, cover: string][] = [
-    [
-      () => page.getByRole('button', { name: 'Options' }).click(),
-      '#options:popover-open',
-    ],
+    [() => openOptions(page), '#options:popover-open'],
     [() => page.keyboard.press('Control+k'), '.palette'],
     [() => page.keyboard.press(':'), '.typed-line'],
   ]
-  // A tool that Options, which is wide, does not cover, and that would
-  // change the score.
-  const adding = page.getByRole('button', {
-    name: 'Add a measure after',
-  })
+  // A tool that would change the score, and that Options does not cover in a
+  // window this wide.
+  const flatten = page.getByRole('button', { name: 'Flatten' })
   for (const [open, cover] of covers) {
     for (const press of [
       () => page.mouse.click(x, y),
-      () => adding.click(),
+      () => flatten.click(),
       () => page.getByRole('button', { name: 'Fingers' }).click(),
       () => page.getByRole('link', { name: 'Back to the library' }).click(),
     ]) {
@@ -757,13 +755,17 @@ test('what a button of the library opens is alone, under it, and takes and gives
     ['New score', 'Title'],
     ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
+    ['Bring in', 'Open a file'],
     ['Options', 'Label'],
     // What Help holds is fetched when it is opened, and its search is
     // there before that.
     ['Help', 'Search Help'],
   ] as const
   for (const [name, first] of opened) {
-    await openFrom(page, name)
+    // One that is opened from inside another stands where that one stood.
+    const isInside = name === 'Import PDF' || name === 'Paste a tab'
+    if (isInside) await openFrom(page, 'Bring in')
+    await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), first)
   }
@@ -822,17 +824,17 @@ test('Transpose and Play in stay open while the score is worked on, one at a tim
   await page.keyboard.press('e')
   const names = async () => (await popoversOpen(page)).map(({ name }) => name)
   for (const name of ['Transpose', 'Play in']) {
-    await openFrom(page, name)
+    await openInMore(page, name)
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), null)
     const { x, y } = await overNote(page, 60)
     await page.mouse.click(x, y)
     assert.deepEqual(await names(), [name])
   }
-  await openFrom(page, 'Options')
+  await openOptions(page)
   assert.deepEqual(await names(), ['Options'])
   await page.keyboard.press('Escape')
-  await openFrom(page, 'Transpose')
+  await openInMore(page, 'Transpose')
   await page.keyboard.press('n')
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
   await page.keyboard.press('Escape')
@@ -847,7 +849,7 @@ test('why a file was not opened is said under the header until something else is
   const goOn = [
     () => page.getByRole('button', { name: 'Close' }).click(),
     () => page.getByRole('searchbox').fill('ode'),
-    () => page.getByRole('button', { name: 'Paste a tab' }).click(),
+    () => page.getByRole('button', { name: 'Bring in' }).click(),
   ]
   for (const act of goOn) {
     await page.locator('input[type=file]').setInputFiles({
@@ -877,7 +879,8 @@ test('why a file was not opened is said in the popover that is open', async () =
     mimeType: 'text/plain',
     buffer: Buffer.from('Not music'),
   }
-  await openFrom(page, 'Import PDF')
+  await openFrom(page, 'Bring in')
+  await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),

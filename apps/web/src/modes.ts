@@ -1,6 +1,6 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { cursorAt, eventAt } from '@gakufu/core'
+import { cursorAt, eventAt, type EventRef } from '@gakufu/core'
 import {
   NORMAL,
   READING,
@@ -8,11 +8,14 @@ import {
   single,
   VIEW,
   withSelection,
+  type EditingMode,
   type Editor,
 } from './editor.ts'
-import { selectedRange } from './verseText.ts'
+import { pressedBy } from './pointer.ts'
+import { openVerseText, selectedRange } from './verseText.ts'
 
-// Goes between viewing and editing. The selection stays.
+// Goes between viewing and editing, which starts in the mode for what a
+// finger has touched. The selection stays.
 export function setEditing(editor: Editor, editing: boolean): Editor {
   if (!editing) {
     return {
@@ -22,8 +25,15 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
       offer: undefined,
     }
   }
+  if (editor.mode.name !== 'view') return editor
+  const mode = editor.mode.touched ?? NORMAL
+  return { ...editor, mode, notice: undefined, offer: undefined }
+}
+
+// Keeps what a finger has touched while viewing, as the mode that changes it.
+export function touch(editor: Editor, touched: EditingMode): Editor {
   return editor.mode.name === 'view'
-    ? { ...editor, mode: NORMAL, notice: undefined, offer: undefined }
+    ? { ...editor, mode: { name: 'view', touched } }
     : editor
 }
 
@@ -47,19 +57,25 @@ export function toNormal(editor: Editor): Editor {
     : { ...withSelection(editor), mode: NORMAL }
 }
 
-// Notes mode starts at the selected event; leaving it keeps the
-// selection. On a note, the next one gets that note's length, so that writing
+// The editor with the length of a note as the next one's, so that writing
 // another in its place changes the pitch and nothing after it.
+export function withLengthOf(
+  editor: Editor,
+  ref: EventRef | undefined,
+): Editor {
+  const there = ref && eventAt(editor.score, ref)
+  if (!there || there.notes.length === 0) return editor
+  const { base, dots } = there.duration
+  return { ...editor, duration: { base, dots } }
+}
+
+// Notes mode starts at the selected event; leaving it keeps the
+// selection.
 export function toggleNotes(editor: Editor): Editor {
   if (editor.mode.name === 'notes') return toNormal(editor)
   const head = editor.selection?.head
-  const there = head && eventAt(editor.score, head)
-  const isOnNote = there !== undefined && there.notes.length > 0
   return {
-    ...editor,
-    duration: isOnNote
-      ? { base: there.duration.base, dots: there.duration.dots }
-      : editor.duration,
+    ...withLengthOf(editor, head),
     mode: { name: 'notes', stacking: false },
     cursor: head ? cursorAt(editor.score, head) : editor.cursor,
     selection: single(head),
@@ -93,6 +109,19 @@ export function enterLyrics(editor: Editor): Editor {
     ...(range && { selection: { anchor: range.to, head: range.from } }),
     mode: { name: 'lyrics', verse: 1 },
   }
+}
+
+// Starts typing words. A finger has the verses as text at a note with no word,
+// since a verse is begun there, and the box for one word at a note that has
+// one, to mend it.
+export function startWords(editor: Editor): Editor {
+  const { selection, score } = withSelection(editor)
+  const hasWord =
+    selection !== undefined &&
+    eventAt(score, selection.head).lyrics !== undefined
+  return pressedBy() === 'touch' && !hasWord
+    ? openVerseText(editor)
+    : enterLyrics(editor)
 }
 
 // Starts typing the chord symbol over the selected note.

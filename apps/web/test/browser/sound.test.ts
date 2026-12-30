@@ -11,7 +11,10 @@ import {
   audioSession,
   firstVoice,
   openApp,
+  openFrom,
+  openInMore,
   openSample,
+  openSounds,
   settled,
   stopClockIn,
 } from './editorPage.ts'
@@ -128,7 +131,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   assert.deepEqual(asked, [])
   assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
 
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Piano, Made here')
   const grand = page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' })
   assert.equal(await grand.getAttribute('aria-pressed'), 'false')
@@ -147,7 +150,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   )
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Grand piano, Loads 2.0 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await play.click()
@@ -168,7 +171,7 @@ test("a part's sound is chosen from the command list while viewing, and its inst
     return (await savedScore(page, 'Ode to Joy')).parts[0]
   }
   assert.equal((await choose('flute'))?.sound, 'flute')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Flute, Loads 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   const own = await choose('piano')
@@ -181,7 +184,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   const { page, errors } = await openApp(notesCounted)
   await page.route('**/later/sounds/**', (route) => route.abort())
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const menu = page.getByRole('dialog', { name: 'This score' })
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
@@ -249,7 +252,7 @@ test('a sound that fails to come after another was chosen says nothing over that
   // The server never answers, so what fails is what the app calls off.
   await page.route('**/later/sounds/**', () => undefined)
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const asked = page.waitForRequest('**/later/sounds/**')
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   await asked
@@ -275,7 +278,7 @@ async function importFile(
   page: Page,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Import a sound', exact: true }).click(),
@@ -536,7 +539,7 @@ test('a score whose sound is taken while it plays is paused and says so, and Pla
   assert.deepEqual(errors, [])
 })
 
-test('Play that can’t work says why within moments, with a “?” to the state of the sound, which can be copied', async () => {
+test('Play that can’t work says why within moments, and Help opens at the state of the sound, which can be copied', async () => {
   const { page, errors, play } = await playWith(() => undefined)
   await page.addInitScript(breakableSound)
   await page.reload()
@@ -560,9 +563,7 @@ test('Play that can’t work says why within moments, with a “?” to the stat
       return Promise.resolve()
     }
   })
-  await page
-    .getByRole('button', { name: 'Help: When Play does nothing' })
-    .click()
+  await openFrom(page, 'Help')
   await page.getByRole('button', { name: 'Copy the sound’s state' }).click()
   await page.getByText('The state is copied.').waitFor()
   const copied = await page.evaluate(() => document.body.dataset.copied ?? '')
@@ -617,7 +618,7 @@ for (const [how, holdUp] of HELD_UP) {
     await page.clock.install()
     await openSample(page, 'Ode to Joy')
     const letThrough = await holdUp(page)
-    await page.getByRole('button', { name: 'This score' }).click()
+    await openSounds(page)
     await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
     await page.getByRole('button', { name: 'Close' }).click()
     await page.getByRole('button', { name: 'Play', exact: true }).click()
@@ -644,8 +645,7 @@ function recordingsReady(page: Page, sound: string): Promise<void> {
 }
 
 async function soundStateSays(page: Page, said: string): Promise<void> {
-  await page.getByRole('button', { name: 'This score' }).click()
-  await page.getByRole('button', { name: 'Help: Sounds' }).click()
+  await openFrom(page, 'Help')
   const entry = page.locator('#help-silence')
   const line = entry.getByText(`${said}\n`)
   for (let isSaid = false; !isSaid;) {
@@ -654,7 +654,6 @@ async function soundStateSays(page: Page, said: string): Promise<void> {
     isSaid = (await line.count()) > 0
     await entry.locator('summary').click()
   }
-  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 }
 
@@ -667,7 +666,7 @@ test('a score changes over to its recordings as it plays, once they are here', a
     await route.continue()
   })
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   await page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' }).click()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
@@ -703,7 +702,7 @@ test('an imported sound plays on through another output when the first is dead, 
   await soundStateSays(page, 'imported sounds: 1')
 
   await page.getByRole('button', { name: 'Pause' }).click()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   await page.getByRole('button', { name: 'Piano, Made here' }).click()
   await page.getByRole('button', { name: 'Close' }).click()
   await play.click()
@@ -715,7 +714,7 @@ test('an imported sound plays on through another output when the first is dead, 
 test('a sound changed ten times in a row while the score plays leaves Play working, and only the last one’s recordings held', async () => {
   const { page, errors, play } = await playWith(breakableSound)
   await lineMoves(page)
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const sounds = ['Flute', 'Grand piano', 'Baroque recorder', 'Nylon-string']
   for (let change = 0; change < 10; change += 1) {
     await page
@@ -735,18 +734,28 @@ test('a sound changed ten times in a row while the score plays leaves Play worki
   assert.deepEqual(errors, [])
 })
 
-test('the speed slider says how fast the score will play', async () => {
+test('“This score” has the speed the score plays at and the tempo it opens at', async () => {
   const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
-  const speed = page.getByRole('slider', { name: 'Playback speed' })
+  await page.keyboard.press('e')
+  await openFrom(page, 'This score')
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  const speed = panel.getByRole('slider', { name: 'Speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
-  await page.locator('.bar.top output').getByText('60%').waitFor()
+  await panel.getByText('Speed 60%').waitFor()
   assert.equal(await speed.getAttribute('aria-valuetext'), '60%')
-  // With the slider still holding the keyboard, the score's keys work.
-  await speed.focus()
-  await page.keyboard.press('e')
-  await page.locator('.status .mode').getByText('Normal').waitFor()
+  // The tempo is the first measure's, whatever is selected.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('$')
+  await openFrom(page, 'This score')
+  assert.equal(await speed.inputValue(), '0.6')
+  await panel.getByRole('textbox', { name: 'Tempo' }).fill('72')
+  await page.keyboard.press('Enter')
+  const { measures } = await savedScore(page, 'Ode to Joy')
+  assert.equal(measures[0]?.tempo, 72)
+  assert.equal(measures.at(-1)?.tempo, undefined)
   assert.deepEqual(errors, [])
 })
 
@@ -754,7 +763,7 @@ test('the Transpose button moves the whole piece and its key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a tone' }).click()
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })

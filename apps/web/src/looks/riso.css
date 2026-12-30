@@ -170,8 +170,8 @@
       :is(button, .button):not(
         .tool,
         .wordmark,
-        .check-line,
-        .check-mark,
+        .issue-line,
+        .issue-mark,
         .cut,
         .menu > *,
         [role='menuitem'],
@@ -262,33 +262,27 @@
   }
 
   [data-look='riso']
-    :is(.status, .typed-line, .bar.under, .under-score:has(> .entry-piano)) {
+    :is(
+      .status,
+      .saying,
+      .typed-line,
+      .plus-sheet,
+      .bar.under,
+      .under-score:not(:empty)
+    ) {
     border-top: 3px solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 -3px 0 var(--riso-first);
   }
 
-  /* One rule goes over the piano's keys and the tools beside them. */
-  [data-look='riso'] .entry-piano + .bar.under {
-    box-shadow: none;
-  }
-
-  [data-look='riso'] .bar.edit .group + .group:not(.segmented) {
+  [data-look='riso'] .bar.edit .group + .group {
     border-left-width: 2px;
     border-left-color: var(--riso-second);
   }
 
-  @media (pointer: coarse) {
-    [data-look='riso'] .bar.under .tool {
-      border: 2px solid var(--ink);
-      border-radius: 0;
-    }
-
-    /* Beside the piano's keys the tools stand apart, each with its own
-       edge. */
-    [data-look='riso'] :not(:has(> .entry-piano)) > .bar.under .tool + .tool {
-      border-left: none;
-    }
+  [data-look='riso'] :is(.cells, .plus-sheet) .tool {
+    border: 2px solid var(--ink);
+    border-radius: 0;
   }
 
   /* A piano's key is square, so that all of its place presses it. */
@@ -373,15 +367,6 @@
 
   [data-look='riso'] .palette li[aria-selected='true'] {
     border-radius: 999px;
-  }
-
-  [data-look='riso'] .tools-of i {
-    border: none;
-    box-shadow: calc(var(--riso-askew) * 2px) 2px 0 var(--riso-second);
-  }
-
-  [data-look='riso'] .tools-of .pressed {
-    box-shadow: none;
   }
 
   /* Its picture in Options, and a colour as its pair of inks. */

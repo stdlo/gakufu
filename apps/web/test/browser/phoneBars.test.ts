@@ -2,99 +2,145 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
+import type { Command } from '../../src/command.ts'
+import { COMMANDS } from '../../src/commands.ts'
+import { isOffered } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
-import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { FOUR_ISSUES } from './fourIssues.ts'
+import { openSample as openByClick } from './editorPage.ts'
 import { savedScore } from './savedScore.ts'
 import {
+  UPRIGHT,
   assertUsable,
   notehead,
   openApp,
   openSample,
+  change,
+  modeNow,
   press,
+  selectedCount,
   slides,
   sliding,
   stored,
   troubles,
 } from './phonePage.ts'
 
-test('the tools that work in a mode come first in the editing bar, in one order in every mode', async () => {
+// The names of a kit's buttons, in their places.
+function namesIn(bar: Locator): Promise<(string | null)[]> {
+  return bar
+    .getByRole('button')
+    .evaluateAll((all) =>
+      all.map((one) => one.getAttribute('aria-label') ?? one.textContent),
+    )
+}
+
+const LENGTHS = [
+  ...['Length: half note', 'Length: quarter note'],
+  ...['Length: eighth note', 'Length: 16th note', 'Dot'],
+]
+
+for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
+  test(`a note tapped offers “From here”, “Repeat”, and “Change”, which puts the fourteen that change it in the bar’s place, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    const { x, y } = await notehead(page, 2)
+    await page.touchscreen.tap(x, y)
+    const touched = page.getByRole('toolbar', { name: 'What was touched' })
+    assert.deepEqual(await namesIn(touched), ['From here', 'Repeat', 'Change'])
+    await assertUsable(page, 'A note tapped')
+    await press(page, 'From here')
+    await page.getByRole('button', { name: 'Pause' }).tap()
+
+    await press(page, 'Change')
+    const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+    assert.deepEqual(await namesIn(kit), [
+      ...LENGTHS,
+      ...['From here', 'More to put on or do'],
+      ...['Up a step', 'Down a step', 'Sharpen', 'Flatten'],
+      ...['Delete', 'Undo', 'Done'],
+    ])
+    assert.equal(
+      await page.locator(':is(button, a, input):visible').count(),
+      14,
+    )
+    await assertUsable(page, 'The kit for a note')
+    await press(page, 'Up a step')
+    assert.deepEqual((await stored(page, 'Ode to Joy'))[2], 'G4 quarter')
+    await press(page, 'Done')
+    assert.equal(await modeNow(page), 'view')
+    assert.equal(await touched.count(), 0)
+    await page.getByRole('toolbar', { name: 'Score' }).waitFor()
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('“+” has only what the kit’s mode offers, does it and closes, and searches every command for the rest', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit')
-  const spans = ['Crescendo', 'Diminuendo', 'Pedal', 'Octave lines']
-  const whole = [
-    ...['Undo', 'Redo', 'Length: whole note', 'Length: half note'],
-    ...['Length: quarter note', 'Length: eighth note', 'Length: 16th note'],
-    ...['Length: 32nd note', 'Length: 64th note'],
-    ...['Dot', 'Triplet'],
-    ...['Sharpen', 'Flatten', 'Tie', 'Slur', ...spans, 'Marks'],
-    ...['Voice 1', 'Voice 2', 'Add a measure after'],
-    ...['Measure', 'Line', 'Transpose', 'Play in'],
-  ]
-  const marks = ['Slur', 'Marks', 'Voice 1', 'Voice 2']
-  const always = [
-    ...['Add a measure after', 'Measure', 'Line'],
-    ...['Transpose', 'Play in'],
-  ]
-  const working = {
-    Normal: whole,
-    Notes: whole.filter((name) => !spans.includes(name)),
-    Fingers: ['Undo', 'Redo', 'Tie', ...marks, ...always],
-    Lyrics: ['Undo', 'Redo', ...marks, ...always],
-    Chords: ['Undo', 'Redo', ...marks, ...always],
-    Measures: [
-      ...whole.slice(0, whole.indexOf('Length: 32nd note')),
-      ...['Sharpen', 'Flatten', 'Slur', ...spans, 'Marks'],
-      ...['Voice 1', 'Voice 2', ...always],
-    ],
-  }
-  for (const [mode, expected] of Object.entries(working)) {
-    await press(page, mode)
-    const tools = await page
-      .locator('.bar.edit > :not(.modes) button')
-      .evaluateAll((all) =>
-        all
-          .filter((tool) => tool.checkVisibility())
-          .toSorted(
-            (a, b) =>
-              a.getBoundingClientRect().left - b.getBoundingClientRect().left,
-          )
-          .map((tool) => ({
-            name: tool.getAttribute('aria-label') ?? tool.textContent ?? '',
-            isDimmed: tool.getAttribute('aria-disabled') === 'true',
-          })),
-      )
-    const first = tools.slice(0, expected.length)
-    assert.deepEqual(
-      first.map(({ name }) => name),
-      expected,
-      mode,
-    )
-    assert.equal(
-      tools.every(({ isDimmed }, at) => isDimmed === at >= expected.length),
-      true,
-      mode,
-    )
-  }
+  await change(page)
+  const sheet = page.getByRole('dialog', { name: 'More' })
+  const more = page.getByRole('button', { name: 'More to put on or do' })
+  await more.tap()
+  await assertUsable(page, 'What “+” has')
+  await sheet.getByRole('button', { name: 'Voice 2' }).waitFor()
+  // A tap beside it closes it and does nothing to the music.
+  const { x, y } = await notehead(page, 3)
+  await page.touchscreen.tap(x, y)
+  assert.equal(await sheet.count(), 0)
+  await press(page, 'Down a step')
+  assert.deepEqual((await stored(page, 'Ode to Joy'))[0], 'D4 quarter')
+
+  await more.tap()
+  await sheet.getByRole('button', { name: 'Marks' }).tap()
+  await page.getByRole('dialog', { name: 'Marks' }).waitFor()
+  assert.equal(await sheet.count(), 0)
+  await press(page, 'Close')
+
+  await change(page, 'Word')
+  await more.tap()
+  assert.equal(await sheet.getByRole('button', { name: 'Tie' }).count(), 0)
+  await press(page, 'Everything else')
+  await page.getByRole('combobox', { name: 'Search commands' }).fill('later')
+  await page.getByRole('option', { name: /note later/ }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+for (const [width, height] of UPRIGHT) {
+  test(`what opens from “+” takes its place, and its first tap does what it says, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await change(page, 'Transpose')
+    await page
+      .getByRole('dialog', { name: 'More' })
+      .waitFor({ state: 'detached' })
+    await press(page, 'Up a tone')
+    assert.equal((await stored(page, 'Ode to Joy'))[0], 'F4 quarter')
+    await press(page, 'Close')
+    await change(page, 'Play in')
+    const click = page.getByRole('checkbox', { name: /Click after/ })
+    const before = await click.isChecked()
+    await click.tap()
+    assert.equal(await click.isChecked(), !before)
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('a passage is fingered from the keys under the score, as notes are written from them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Fingers')
+  await change(page, 'Finger')
   await press(page, 'Finger 3', 'Finger 3', 'Finger 4', 'Finger 5')
-  await press(page, 'Previous note', 'No finger for this note')
-  await press(page, 'Previous note', 'Previous note', 'Previous note')
-  await press(page, 'Remove the note’s fingers')
+  await press(page, 'Previous note')
+  await change(page, 'Remove fingers')
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(
       ({ notes }) => notes[0]?.finger,
     ),
-    [3, undefined, 4, undefined],
+    [3, 3, 4, undefined],
   )
   // No note was touched.
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
@@ -110,7 +156,7 @@ for (const width of [390, 360]) {
   test(`a guitar's fretting and plucking fingers have their keys under the score on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width)
     await openSample(page, 'Study in A minor')
-    await press(page, 'Edit', 'Fingers')
+    await change(page, 'Finger')
     await assertUsable(page, 'Fingers on a guitar')
     await press(page, 'Open string', 'Plucking finger i', 'Fretting finger 2')
     await press(page, 'Previous note', 'Previous note', 'Plucking finger m')
@@ -129,78 +175,25 @@ for (const width of [390, 360]) {
   })
 }
 
-for (const width of [390, 360]) {
-  test(`the status line keeps the mode's word clear of what it says on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
-    // What of the line's text the mode's block lies over.
-    const covered = () =>
-      page.evaluate(() => {
-        const block = document.querySelector('.status .mode')
-        if (!block) throw new Error('The page has no status line')
-        const { right, bottom } = block.getBoundingClientRect()
-        return [...document.querySelectorAll('.status > :not(.mode)')]
-          .filter((text) => {
-            const box = text.getBoundingClientRect()
-            return box.width > 0 && box.left < right && box.top < bottom - 1
-          })
-          .map((text) => text.textContent)
-      })
-    const line = page.locator('.status')
-    await openSample(page, 'Ode to Joy')
-    await press(page, 'Edit', 'Measures', 'Measures')
-    assert.deepEqual(await covered(), [])
-    // The measure is said once.
-    assert.equal(await line.getByText('Measure 1 of 16').count(), 0)
-    await page.getByRole('link', { name: 'Back to the library' }).tap()
-    await openSample(page, 'Study in A minor')
-    await press(page, 'Edit', 'Fingers')
-    assert.deepEqual(await covered(), [])
-    // A notice has a row of its own.
-    await press(page, 'Open string', 'Undo', 'Measures', 'Measures')
-    await line.getByText('This part has one staff.').waitFor()
-    assert.deepEqual(await covered(), [])
-    assert.deepEqual(errors, [])
-  })
-}
-
-test("every mode's status line is one line with nothing cut short on a screen 360 wide", async () => {
-  const { page, errors } = await openApp(360)
-  const lineOf = () =>
-    page.evaluate(() => {
-      const line = document.querySelector('.status')
-      const detail = line?.querySelector('.mode-detail')
-      return {
-        height: line?.getBoundingClientRect().height,
-        isCut: detail ? detail.scrollWidth > detail.clientWidth : false,
-      }
-    })
-  for (const instrument of ['piano', 'guitar']) {
-    await press(page, 'New score')
-    await page.getByLabel('Title').fill(instrument)
-    await page.getByLabel('Instrument').selectOption(instrument)
-    await page.getByLabel('Measures').fill('120')
-    await press(page, 'Make a score')
-    await page.locator('.systems svg').first().waitFor()
-    // A line that says nothing of its mode is one line high.
-    const oneLine = { height: (await lineOf()).height, isCut: false }
-    await press(page, 'Notes', 'Stack', 'C4', 'E4', 'G4')
-    for (const mode of ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures']) {
-      await press(page, mode)
-      assert.deepEqual(await lineOf(), oneLine, `${mode} on a ${instrument}`)
-    }
-    if (instrument === 'piano') {
-      await press(page, 'Measures')
-      assert.deepEqual(await lineOf(), oneLine, 'both staves')
-    }
-    await page.getByRole('link', { name: 'Back to the library' }).tap()
-  }
+test('what a finger is told lies over the foot of the page, which does not move for it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await change(page)
+  const at = await musicTop(page)
+  const room = await page.locator('.sheet').boundingBox()
+  await press(page, 'Length: half note')
+  await page.locator('.saying').getByRole('status').waitFor()
+  assert.equal(await musicTop(page), at)
+  assert.deepEqual(await page.locator('.sheet').boundingBox(), room)
+  await assertUsable(page, 'A notice')
   assert.deepEqual(errors, [])
 })
 
 test('a string at a fret is pressed on the neck with a finger, and what is selected is in sight there', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')
-  await press(page, 'Edit', 'Fingering')
+  await press(page, 'Fingering')
+  await change(page)
   // The panel ends where the keys start, so all of it can be scrolled to.
   const edgeOf = (selector: string, edge: 'top' | 'bottom') =>
     page
@@ -208,7 +201,7 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
       .evaluate((box, side) => box.getBoundingClientRect()[side], edge)
   assert.equal(
     await edgeOf('.side', 'bottom'),
-    await edgeOf('.bar.under', 'top'),
+    await edgeOf('.under-score', 'top'),
   )
   const place = (name: string) => page.locator('.pick', { hasText: name })
   // The sample starts on the open A string. A finger's middle is up to 21
@@ -222,18 +215,19 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   await page.getByRole('img', { name: 'string 4 fret 2' }).waitFor()
   // The next note is on that string alone. Moved far up the neck, it is slid
   // into sight when it is come back to.
-  await press(page, 'Next note')
+  const [first, second] = [await notehead(page, 0), await notehead(page, 2)]
+  await page.touchscreen.tap(second.x, second.y)
   const farUp = place('String 4, fret 12')
   await farUp.scrollIntoViewIfNeeded()
   await farUp.tap()
   const moved = page.getByRole('img', { name: 'string 4 fret 12' })
   await moved.waitFor()
-  await press(page, 'Next note')
+  await page.touchscreen.tap(first.x, first.y)
   await moved.waitFor({ state: 'detached' })
   await page.locator('.neck-slide').evaluate((neck) => {
     neck.scrollLeft = 0
   })
-  await press(page, 'Previous note')
+  await page.touchscreen.tap(second.x, second.y)
   await moved.waitFor()
   const held = page.locator('.fretboard .mark.now circle:not(.ring)')
   const dot = await held.boundingBox()
@@ -241,101 +235,39 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   assert.deepEqual(errors, [])
 })
 
-test('“More” stays at the end of the editing bar, and lists what stands furthest along it, one tap away', async () => {
-  const { page, errors } = await openApp(320)
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit')
-  const more = page.getByRole('button', { name: 'More', exact: true })
-  const list = page.getByRole('dialog', { name: 'More', exact: true })
-  const before = await more.boundingBox()
-  assert.ok(before && before.x + before.width <= 320)
-  await page.locator('.bar.edit').evaluate((bar) => {
-    bar.scrollLeft = 200
+for (const [width, height] of UPRIGHT) {
+  test(`a measure tapped twice is changed whole, with its own kit, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    const { x, y } = await notehead(page, 0)
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x, y)
+    await press(page, 'Change the measure')
+    const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+    assert.deepEqual(await namesIn(kit), [
+      ...['Add', 'Delete', 'Copy', 'Paste', 'Repeat signs'],
+      ...['Measure', 'Both staves', 'Undo', 'More to put on or do', 'Done'],
+    ])
+    await assertUsable(page, 'The kit for a measure')
+    await press(page, 'Repeat signs', 'Both staves', 'Copy')
+    await page.getByText('Copied 1 measure').waitFor()
+    const { measures } = await savedScore(page, 'Ode to Joy')
+    assert.deepEqual(
+      [measures[0]?.repeatStart, measures[0]?.repeatEnd],
+      [true, true],
+    )
+    assert.deepEqual(errors, [])
   })
-  assert.deepEqual(await more.boundingBox(), before)
-  for (const name of [
-    ...['Measure', 'Marks', 'Octave lines'],
-    ...['Transpose', 'Play in'],
-  ]) {
-    await more.tap()
-    await assertUsable(page, 'More')
-    await list.getByRole('button', { name, exact: true }).tap()
-    await page.getByRole('dialog', { name, exact: true }).waitFor()
-    assert.equal(await list.isVisible(), false)
-    await press(page, 'Close')
-  }
-  await more.tap()
-  await list.getByRole('button', { name: 'Add a measure' }).tap()
-  assert.equal(await list.isVisible(), false)
-  await page.getByText('Measure 1 of 17').waitFor()
-  assert.deepEqual(errors, [])
-})
-
-test('in Measures the All key under the score selects every measure on both staves', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Measures', 'All')
-  assert.equal(
-    await page.locator('.status .mode-detail').textContent(),
-    'measures 1 to 16 of 16 · both staves',
-  )
-  assert.deepEqual(errors, [])
-})
-
-test('in Measures the repeat signs and the endings have their keys under the score', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Measures')
-  await press(page, 'Repeat signs')
-  await press(page, 'Next measure')
-  await press(page, 'Next measure', 'Next measure')
-  await page.getByRole('button', { name: /^First ending/ }).tap()
-  await press(page, 'Next measure', 'Next measure')
-  await page.getByRole('button', { name: /^Second ending/ }).tap()
-  const { measures } = await savedScore(page, 'Ode to Joy')
-  assert.deepEqual(
-    measures
-      .slice(0, 7)
-      .map(({ repeatStart, ending, repeatEnd }) => [
-        repeatStart,
-        ending?.join(),
-        repeatEnd,
-      ]),
-    [
-      [true, undefined, true],
-      [undefined, undefined, undefined],
-      [undefined, undefined, undefined],
-      [undefined, '1', true],
-      [undefined, '2', undefined],
-      [undefined, '2', undefined],
-      [undefined, undefined, undefined],
-    ],
-  )
-  assert.deepEqual(errors, [])
-})
-
+}
 test('while words are typed, the keys under the score move the box and change no note', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Lyrics')
-  const bar = page.getByRole('toolbar', { name: 'Notes' })
-  assert.deepEqual(
-    await bar
-      .getByRole('button')
-      .evaluateAll((keys) =>
-        keys.map((key) => key.ariaLabel ?? key.textContent),
-      ),
-    [
-      'Previous verse',
-      'Next verse',
-      'Earlier',
-      'Later',
-      'As text',
-      'Carry word on with a hyphen',
-      'Previous note',
-      'Next note',
-    ],
-  )
+  await change(page, 'Word')
+  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+  assert.deepEqual(await namesIn(kit), [
+    ...['Previous note', 'Next note', 'Carry word on with a hyphen'],
+    ...['As text', 'Undo', 'More to put on or do', 'Done'],
+  ])
   await page.keyboard.insertText('Freu')
   await press(page, 'Next note')
   await page.keyboard.insertText('de')
@@ -361,204 +293,404 @@ test('on the narrowest phones nothing slides sideways, and the keys are as wide 
   assert.deepEqual(await sliding(page), [])
   await openSample(page, 'Study in A minor')
   assert.deepEqual(await sliding(page), [])
-  await press(page, 'Edit')
-  for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
-    await press(page, mode)
-    await assertUsable(page, mode)
+  await change(page)
+  await assertUsable(page, 'A note')
+  for (const what of ['Piano keys', 'Finger', 'Whole measure', 'Word']) {
+    await change(page, what)
+    await assertUsable(page, what)
   }
-  await press(page, 'Notes')
-  assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
   assert.deepEqual(errors, [])
 })
 
-test('on a phone the words on the keys under the score are each on one line', async () => {
-  for (const width of [390, 360, 340]) {
-    const { page, errors } = await openApp(width)
-    await openSample(page, 'Ode to Joy')
-    await press(page, 'Edit')
-    for (const mode of ['Notes', 'Measures', 'Normal']) {
-      await press(page, mode)
-      const wrapped = await page
-        .locator('.bar.under .tool > span')
-        .evaluateAll((words) =>
-          words.flatMap((word) => {
-            const range = document.createRange()
-            range.selectNodeContents(word)
-            const tops = [...range.getClientRects()].map(({ top }) => top)
-            return new Set(tops).size > 1 ? [word.textContent] : []
-          }),
-        )
-      assert.deepEqual(wrapped, [], `${mode} at ${width}`)
-      await assertUsable(page, `${mode} at ${width}`)
-    }
-    assert.deepEqual(errors, [])
-  }
-})
-
-test('on a tablet what is said of copying and of playing names the button to tap', async () => {
+test('on a tablet what is said of copying names the button to tap', async () => {
   const { page, errors } = await openApp(768, 1024)
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Copy')
+  await change(page, 'Copy')
   await page.getByText('Copied 1 note. Next: “Paste”.').waitFor()
-  await press(page, 'Play')
-  await page.getByText('Playing. “Pause” stops it.').waitFor()
   assert.deepEqual(errors, [])
 })
 
-// Where the controls of the top bar start and end, View and Edit as one.
-function topBar(page: Page): Promise<{ left: number; right: number }[]> {
+// Opens a piano score whose first notes have a word, a chord symbol, and a
+// finger, one each.
+async function openWritten(page: Page): Promise<void> {
+  const quarter = (octave: number, finger?: 3) => ({
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: [
+      {
+        step: 'C' as const,
+        alter: 0 as const,
+        octave,
+        ...(finger && { finger }),
+      },
+    ],
+  })
+  const { score } = writeEvents(
+    emptyScore({
+      id: 'written',
+      title: 'Written',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      { ...quarter(5), lyrics: [{ verse: 1, text: 'Joy' }] },
+      { ...quarter(5), chordSymbol: 'Am7' },
+      quarter(5, 3),
+      quarter(4),
+    ],
+  )
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'Written.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(score)),
+    })
+  await page.locator('.systems svg').first().waitFor()
+}
+
+for (const [width, height] of UPRIGHT) {
+  test(`a word, a chord name, and a finger are each touched and changed where they stand, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openWritten(page)
+    const music = page.locator('.systems')
+    const tapOn = (text: string) =>
+      music.getByText(text, { exact: true }).tap({ force: true })
+    for (const [text, what, mode] of [
+      ['Joy', 'Change the word', 'lyrics'],
+      ['Am7', 'Change the chord', 'chords'],
+      ['3', 'Change the finger', 'fingers'],
+    ] as const) {
+      await tapOn(text)
+      await press(page, what)
+      assert.equal(await modeNow(page), mode)
+      await assertUsable(page, what)
+      await press(page, 'Done')
+    }
+    // While one is changed, a tap on another goes on to that one.
+    await tapOn('3')
+    await press(page, 'Change the finger', 'Finger 4')
+    await tapOn('Joy')
+    await page.getByRole('textbox', { name: 'Lyric, verse 1' }).fill('Sing')
+    await tapOn('Am7')
+    await page.getByRole('textbox', { name: 'Chord symbol' }).fill('Dm')
+    await press(page, 'Done')
+    const events = (await savedScore(page, 'Written')).parts[0]?.staves[0]
+      ?.measures[0]?.voices[0]?.events
+    assert.equal(events?.[0]?.lyrics?.[0]?.text, 'Sing')
+    assert.equal(events?.[1]?.chordSymbol, 'Dm')
+    assert.equal(events?.[2]?.notes[0]?.finger, 4)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('“Word” opens the box for one word at a note that has one, and its verse as text at one that has none', async () => {
+  const { page, errors } = await openApp()
+  await openWritten(page)
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  await change(page)
+  await press(page, 'More to put on or do', 'Word')
+  assert.equal(await box.inputValue(), 'Joy')
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'More to put on or do', 'Word')
+  const text = page.getByRole('textbox', { name: 'Words as text' })
+  assert.equal(await text.inputValue(), 'Joy')
+  assert.deepEqual(errors, [])
+})
+
+for (const [width, height] of UPRIGHT) {
+  test(`from the kit of a word, a chord name, a finger, or a measure a tap on a note’s head goes to the note’s, and from the piano’s it does not, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openWritten(page)
+    const third = await notehead(page, 2)
+    for (const [what, mode] of [
+      ['Word', 'lyrics'],
+      ['Chord name', 'chords'],
+      ['Finger', 'fingers'],
+      ['Whole measure', 'measures'],
+    ] as const) {
+      await change(page, what)
+      assert.equal(await modeNow(page), mode)
+      await page.touchscreen.tap(third.x, third.y)
+      assert.equal(await modeNow(page), 'normal')
+      assert.equal(await selectedCount(page), 1)
+    }
+    // A tap on the staff clear of a head stays, to go on to another note.
+    await change(page, 'Finger')
+    const first = await notehead(page, 0)
+    await page.touchscreen.tap(first.x, first.y + 40)
+    assert.equal(await modeNow(page), 'fingers')
+    await change(page, 'Piano keys')
+    await page.touchscreen.tap(third.x, third.y)
+    assert.equal(await modeNow(page), 'notes')
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('what was changed is heard from the note’s kit in one tap and stopped there, and a kit opens with nothing playing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+  const pause = kit.getByRole('button', { name: 'Pause' })
+  const line = page.locator('.playhead')
+  const { x, y } = await notehead(page, 2)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'From here')
+  await line.waitFor()
+  await press(page, 'Change')
+  await line.waitFor({ state: 'hidden' })
+  await press(page, 'Up a step', 'From here')
+  await pause.waitFor()
+  await line.waitFor()
+  const at = await line.boundingBox()
+  assert.ok(at && at.x > x - 20, 'from the note, not from the start')
+  await pause.tap()
+  await line.waitFor({ state: 'hidden' })
+  await press(page, 'From here')
+  await line.waitFor()
+  await change(page, 'Finger')
+  await line.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
+
+// The commands on some buttons, by their tooltips, which begin with what each
+// command is called.
+function commandsOn(buttons: Locator): Promise<string[]> {
+  return buttons.evaluateAll((all) =>
+    all.map((one) => (one as HTMLElement).title),
+  )
+}
+
+for (const [instrument, title] of [
+  ['piano', 'Ode to Joy'],
+  ['guitar', 'Study in A minor'],
+] as const) {
+  test(`each kit and its “+” have the buttons the table of commands places there, on a ${instrument}`, async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, title)
+    const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+    const plus = page.getByRole('dialog', { name: 'More' })
+    // What opens something else is no command, but Play in.
+    const own = 'button:not([popovertarget]):not([aria-expanded])'
+    const inPlus = 'button:not([popovertarget]), [popovertarget=play-in]'
+    for (const [mode, what] of [
+      ['normal', undefined],
+      ['notes', 'Piano keys'],
+      ['fingers', 'Finger'],
+      ['lyrics', 'Word'],
+      ['chords', 'Chord name'],
+      ['measures', 'Whole measure'],
+    ] as const) {
+      await change(page, what)
+      const offered = COMMANDS.filter((command) =>
+        isOffered(command, { mode, instrument }),
+      )
+      const inKit = offered.filter(
+        ({ id, kits }) => kits?.includes(mode) && !id?.startsWith('note-'),
+      )
+      const rest = offered.filter(
+        (command) =>
+          ['first', 'putOn', 'around'].includes(command.touch ?? '') &&
+          !command.kits?.includes(mode) &&
+          command.id !== mode,
+      )
+      const named = (commands: Command[]) =>
+        commands
+          .filter(({ id }) => instrument === 'piano' || id !== 'staves')
+          .map(({ title }) => title)
+          .toSorted()
+      // A tooltip goes on with the command's keys.
+      const pressed = async (buttons: Locator) =>
+        (await commandsOn(buttons))
+          .map((hint) => hint.replace(/ \((?=[^(]*\)$).*$/, ''))
+          .toSorted()
+      const inBar = kit.locator(`.cells ${own}`)
+      assert.deepEqual(await pressed(inBar), named(inKit), mode)
+      await press(page, 'More to put on or do')
+      assert.deepEqual(
+        (await pressed(plus.locator(inPlus))).filter(
+          (name) => name !== 'Command list',
+        ),
+        named(rest),
+        `“+” in ${mode}`,
+      )
+      await assertUsable(page, `“+” in ${mode}`)
+      await page.keyboard.press('Escape')
+      await plus.waitFor({ state: 'detached' })
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a second voice, a finger on the other side, and no finger are each written from “+”', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await change(page, 'Voice 2')
+  await page.locator('.saying .offer').getByRole('button').tap()
+  await change(page, 'Voice 2')
+  await press(page, 'C4')
+  await press(page, 'Done')
+  const voices = (await savedScore(page, 'Ode to Joy')).parts[0]?.staves[0]
+    ?.measures[0]?.voices
+  assert.equal(voices?.[0]?.events[0]?.notes[0]?.step, 'E')
+  assert.equal(voices?.[1]?.events[0]?.notes[0]?.step, 'C')
+
+  const second = await notehead(page, 1)
+  await page.touchscreen.tap(second.x, second.y)
+  await press(page, 'Change')
+  await change(page, 'Finger')
+  await change(page, 'Other side')
+  await press(page, 'Finger 2')
+  // The next note is passed, and the one after it fingered.
+  await change(page, 'No finger')
+  await press(page, 'Finger 4')
+  const { parts } = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(({ notes }) => [
+      notes[0]?.finger,
+      notes[0]?.fingerSide,
+    ]),
+    [
+      [undefined, undefined],
+      [2, 'below'],
+      [undefined, undefined],
+      [4, undefined],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
+
+// Where the music is on the screen, from its top.
+function musicTop(page: Page): Promise<number> {
   return page
-    .locator('.bar.top > :not(.score-name):visible')
-    .evaluateAll((controls) =>
-      controls.map((control) => {
-        const { left, right } = control.getBoundingClientRect()
-        return { left, right }
+    .locator('.systems')
+    .evaluate((music) => music.getBoundingClientRect().top)
+}
+
+for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
+  test(`while viewing a finger has four controls in one row, and a tap on the page puts them away and brings them back with the music where it was, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    const bar = page.getByRole('toolbar', { name: 'Score' })
+    const controls = page.locator(':is(button, a, input):visible')
+    assert.equal(await controls.count(), 4)
+    assert.equal(await bar.locator('> *').count(), 4)
+    const boxes = await bar.locator('> *').evaluateAll((all) =>
+      all.map((one) => {
+        const { width: across, top } = one.getBoundingClientRect()
+        return { across: Math.round(across), top }
       }),
     )
-}
-
-for (const [width, gap] of [
-  [390, 4],
-  [360, 4],
-  [340, 4],
-  [320, 2],
-] as const) {
-  test(`the top bar is one row with every control in one place and none touching, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
-    await openSample(page, 'Ode to Joy')
-    const viewing = await topBar(page)
-    assert.equal(viewing.length, 7)
-    for (const [index, { right }] of viewing.slice(0, -1).entries()) {
-      const next = viewing[index + 1]?.left ?? 0
-      // Half a pixel forgives where the browser rounds.
-      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
+    const [first] = boxes
+    for (const { across, top } of boxes) {
+      assert.ok(first && Math.abs(across - first.across) <= 1, `${across} wide`)
+      assert.equal(top, first.top)
     }
-    await press(page, 'This score', 'Close')
     await assertUsable(page, 'Viewing')
-    await press(page, 'Edit')
-    assert.deepEqual(await topBar(page), viewing)
-    await assertUsable(page, 'Editing')
-    await press(page, 'View')
-    assert.equal(await page.locator('.status .mode').textContent(), 'View')
+
+    const at = await musicTop(page)
+    const line = await page.locator('.systems svg').first().elementHandle()
+    // The title is on the page and is no music.
+    await page.touchscreen.tap(width / 2, 30)
+    await bar.waitFor({ state: 'detached' })
+    assert.equal(await controls.count(), 0)
+    assert.equal(await musicTop(page), at)
+    await page.touchscreen.tap(width / 2, height / 2)
+    await bar.waitFor()
+    assert.equal(await musicTop(page), at)
+    // Nothing of the music was drawn anew for it.
+    assert.ok(await line?.evaluate((drawing) => drawing.isConnected))
     assert.deepEqual(errors, [])
   })
 }
 
-for (const [width, gap] of [
-  [390, 4],
-  [360, 4],
-  [320, 2],
-] as const) {
-  test(`the count of what is left to check stands in the top bar's one row in Fingering's place, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
-    await openSample(page, 'Ode to Joy')
-    const without = await topBar(page)
-    await page.goBack()
-    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-    const count = page.locator('.bar.top .to-check')
-    await count.waitFor()
-    await page.locator('.systems svg').first().waitFor()
-    const places = await topBar(page)
-    assert.deepEqual(
-      places.toSorted((one, other) => one.left - other.left),
-      without,
-    )
-    for (const [index, { right }] of without.slice(0, -1).entries()) {
-      const next = without[index + 1]?.left ?? 0
-      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
-    }
-    assert.equal(
-      await page.locator('.bar.top').getByText('Fingering').isVisible(),
-      false,
-    )
-    await assertUsable(page, 'To check')
-    assert.deepEqual(errors, [])
-  })
-}
+test('with issues the bar for a finger has their count at its end', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+  const bar = page.getByRole('toolbar', { name: 'Score' })
+  await bar.getByRole('button', { name: '4 issues' }).waitFor()
+  assert.equal(await bar.locator('> *').count(), 5)
+  await assertUsable(page, 'With issues')
+  await press(page, '4 issues')
+  await page.getByRole('complementary', { name: 'Issues' }).waitFor()
+  assert.deepEqual(errors, [])
+})
 
-test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
-  for (const isTouch of [true, false]) {
-    const context = await newContext({
-      viewport: { width: 1280, height: 800 },
-      hasTouch: isTouch,
-      isMobile: isTouch,
+test('a laptop with a touch screen has the bars of whichever was used last, with the music where it was', async () => {
+  const context = await newContext({
+    viewport: { width: 1440, height: 900 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await openByClick(page, 'Ode to Joy')
+  const topBar = page.locator('.bar.top')
+  const touchBar = page.getByRole('toolbar', { name: 'Score' })
+  const by = async (pointer: 'touch' | 'mouse', y: number) => {
+    const { x } = await notehead(page, 1)
+    if (pointer === 'touch') await page.touchscreen.tap(x, y)
+    else await page.mouse.click(x, y)
+    await (pointer === 'touch' ? touchBar : topBar).waitFor()
+    await (pointer === 'touch' ? topBar : touchBar).waitFor({
+      state: 'hidden',
     })
-    const page = await context.newPage()
-    await page.goto(address)
-    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-    await page.locator('.bar.top .to-check').waitFor()
-    await page.locator('.overlay .check-mark').first().waitFor()
-    const overflowing: number[] = []
-    // Every 20 pixels, and right past each width where the bar changes.
-    const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
-    for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
-      await page.setViewportSize({ width, height: 800 })
-      // The bar is fitted in the frame after its new width is seen.
-      const isWhole = await page.locator('.bar.top').evaluate(async (bar) => {
-        for (let frame = 0; frame < 3; frame += 1) {
-          await new Promise(requestAnimationFrame)
-        }
-        return bar.scrollWidth <= bar.clientWidth
-      })
-      if (!isWhole) overflowing.push(width)
-    }
-    assert.deepEqual(overflowing, [], isTouch ? 'a finger' : 'a mouse')
-
-    // Its second line starts with a measure to check here, the fourth.
-    await page.setViewportSize({ width: 540, height: 800 })
-    const number = page.locator('.systems text').getByText('4', { exact: true })
-    const tag = page.locator('.overlay .check-tag', { hasText: 'long' })
-    await number.waitFor()
-    await page.waitForFunction(
-      () => document.querySelectorAll('.systems svg').length === 2,
-    )
-    const [printed, over] = await Promise.all([
-      number.boundingBox(),
-      tag.boundingBox(),
-    ])
-    assert.ok(printed && over)
-    assert.ok(over.x >= printed.x + printed.width, 'the tag is past the number')
+  }
+  const at = await musicTop(page)
+  const { y } = await notehead(page, 1)
+  for (const pointer of ['touch', 'mouse', 'touch', 'mouse'] as const) {
+    await by(pointer, y)
+    assert.ok(Math.abs((await musicTop(page)) - at) < 1, pointer)
+  }
+  // Scrolled down, it is held by scrolling back or on.
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 120))
+  const down = await musicTop(page)
+  for (const pointer of ['touch', 'mouse'] as const) {
+    await by(pointer, y - 120)
+    assert.ok(Math.abs((await musicTop(page)) - down) < 1, pointer)
   }
 })
 
-test('a narrow phone shows the half of View and Edit that is not on, whose name says both', async () => {
-  const { page, errors } = await openApp(320)
-  await openSample(page, 'Ode to Joy')
-  const half = page
-    .getByRole('group', { name: 'Viewing or editing' })
-    .getByRole('button')
-  assert.equal(await half.count(), 1)
-  await page
-    .getByRole('button', { name: 'Edit, now viewing', exact: true })
-    .tap()
-  assert.equal(await half.count(), 1)
-  await page
-    .getByRole('button', { name: 'View, now editing', exact: true })
-    .waitFor()
-  assert.deepEqual(errors, [])
-})
+test('with issues the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
+  const context = await newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+  await page.locator('.bar.top .issue-count').waitFor()
+  await page.locator('.overlay .issue-mark').first().waitFor()
+  const overflowing: number[] = []
+  // Every 20 pixels, and right past each width where the bar changes.
+  const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
+  for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
+    await page.setViewportSize({ width, height: 800 })
+    // The bar is fitted in the frame after its new width is seen.
+    const isWhole = await page.locator('.bar.top').evaluate(async (bar) => {
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise(requestAnimationFrame)
+      }
+      return bar.scrollWidth <= bar.clientWidth
+    })
+    if (!isWhole) overflowing.push(width)
+  }
+  assert.deepEqual(overflowing, [])
 
-test("the speed's button opens its slider, and says the speed as the heading there does", async () => {
-  const { page, errors } = await openApp(360)
-  await openSample(page, 'Ode to Joy')
-  const slider = page.getByRole('slider', { name: 'Playback speed' })
-  assert.equal(await slider.count(), 0)
-  await press(page, 'Speed, 100%')
-  await slider.fill('0.7')
-  await assertUsable(page, 'Speed')
-  await page.getByRole('heading', { name: 'Speed, 70%' }).waitFor()
-  await press(page, 'Close')
-  await slider.waitFor({ state: 'hidden' })
-  const opener = page.getByRole('button', { name: 'Speed, 70%', exact: true })
-  assert.equal(await opener.textContent(), '70%')
-  // What is read is as large as the page's own letters.
-  const [value, own] = await opener.evaluate((tool) =>
-    [tool, document.documentElement].map(
-      (one) => getComputedStyle(one).fontSize,
-    ),
+  // Its second line starts with a measure that has an issue here, the fourth.
+  await page.setViewportSize({ width: 540, height: 800 })
+  const number = page.locator('.systems text').getByText('4', { exact: true })
+  const tag = page.locator('.overlay .issue-tag', { hasText: 'long' })
+  await number.waitFor()
+  await page.waitForFunction(
+    () => document.querySelectorAll('.systems svg').length === 2,
   )
-  assert.equal(value, own)
-  assert.deepEqual(errors, [])
+  const [printed, over] = await Promise.all([
+    number.boundingBox(),
+    tag.boundingBox(),
+  ])
+  assert.ok(printed && over)
+  assert.ok(over.x >= printed.x + printed.width, 'the tag is past the number')
 })
 
 test('words are typed under the last note of a line without the page sliding', async () => {
@@ -566,7 +698,7 @@ test('words are typed under the last note of a line without the page sliding', a
   await openSample(page, 'Ode to Joy')
   const last = await notehead(page, 3)
   await page.touchscreen.tap(last.x, last.y)
-  await press(page, 'Edit', 'Lyrics')
+  await change(page, 'Word')
   const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
   await box.fill('joy')
   await assertUsable(page, 'The box for words')
@@ -583,7 +715,7 @@ test(
   async () => {
     const { page, errors } = await openApp()
     await openSample(page, 'Ode to Joy')
-    await press(page, 'Edit', 'Lyrics')
+    await change(page, 'Word')
     // An Android keyboard puts text in without saying which key was pressed:
     // a letter or a sign at a time, or the word being made with what ends it.
     await page.keyboard.insertText('Joy')
@@ -624,19 +756,19 @@ function focused(page: Page): Promise<string | null> {
   })
 }
 
-test('the keys under the score carry a word on, change the verse, and move a verse’s words, and the lyric box keeps the keyboard', async () => {
+test('the keys under the score carry a word on and change the verse, and the lyric box keeps the keyboard', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Lyrics')
+  await change(page, 'Word')
   await page.keyboard.insertText('Joy')
   await press(page, 'Carry word on with a hyphen')
   assert.equal(await focused(page), 'Lyric, verse 1')
   await page.keyboard.insertText('ful')
   // A new verse starts under the first word of the one over it.
-  await press(page, 'Next verse')
+  await change(page, 'Next verse')
   assert.equal(await focused(page), 'Lyric, verse 2')
   await page.keyboard.insertText('Sing')
-  await press(page, 'Previous verse', 'Later')
+  await change(page, 'Verse before')
   assert.equal(await focused(page), 'Lyric, verse 1')
   await page.keyboard.press('Enter')
   const score = await savedScore(page, 'Ode to Joy')
@@ -644,9 +776,12 @@ test('the keys under the score carry a word on, change the verse, and move a ver
   assert.deepEqual(
     events?.map(({ lyrics }) => lyrics),
     [
-      [{ verse: 2, text: 'Sing' }],
-      [{ verse: 1, text: 'Joy', hyphenAfter: true }],
+      [
+        { verse: 1, text: 'Joy', hyphenAfter: true },
+        { verse: 2, text: 'Sing' },
+      ],
       [{ verse: 1, text: 'ful' }],
+      undefined,
       undefined,
     ],
   )
@@ -656,7 +791,9 @@ test('the keys under the score carry a word on, change the verse, and move a ver
 test('the verses are typed as text with a button for each mark, which leaves the keyboard up, and Keep puts them under the notes', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Edit', 'Lyrics', 'As text')
+  await change(page)
+  // Two taps from the kit, and Keep.
+  await press(page, 'More to put on or do', 'Word')
   assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText('Joy')
   await press(page, 'Hyphen: next syllable')
@@ -664,6 +801,14 @@ test('the verses are typed as text with a button for each mark, which leaves the
   await press(page, 'Underscore: hold a note')
   assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText(' sing')
+  // A tap on a note, on a word that is drawn there too, finds its place in the
+  // text and leaves what is typed.
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await page
+    .locator('.systems')
+    .getByText('ful', { exact: true })
+    .tap({ force: true })
   assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing')
   assert.deepEqual(await troubles(page), [])
   assert.deepEqual(await sliding(page), [])
@@ -683,15 +828,37 @@ test('the verses are typed as text with a button for each mark, which leaves the
   assert.deepEqual(errors, [])
 })
 
-test('keys are named in the command list on a tablet, and not on a phone', async () => {
+for (const [width, height] of [
+  [820, 1180],
+  [1180, 820],
+] as const) {
+  test(`the status line has key hints once a key is pressed, and none for what is typed on the screen, on a tablet ${width} by ${height}`, async () => {
+    const { page, errors } = await openApp(width, height)
+    const hints = page.locator('.status .hint:visible')
+    // The keys on the screen come up for a text box.
+    await page.getByRole('searchbox').pressSequentially('Ode')
+    await openSample(page, 'Ode to Joy')
+    assert.equal(await hints.count(), 0)
+    await change(page, 'Piano keys')
+    assert.equal(await hints.count(), 0)
+    await page.keyboard.press('ArrowRight')
+    await hints.first().waitFor()
+    assert.equal(await hints.first().innerText(), 'A to G a note')
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('keys are named in the command list once a key has been pressed, and not before', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Commands')
+  await press(page, 'This score', 'Commands')
   const key = page
     .getByRole('option', { name: 'Undo' })
     .getByText('Ctrl+Z', { exact: false })
   assert.equal(await key.isVisible(), false)
-  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowRight')
+  await press(page, 'This score', 'Commands')
   assert.equal(await key.isVisible(), true)
   assert.deepEqual(errors, [])
 })
@@ -719,7 +886,7 @@ test('the colours stand in one row on the narrowest phone, each large enough for
   assert.deepEqual(errors, [])
 })
 
-test('Options is whole on a phone’s screen, with nothing to slide, and “This score”, which has the sounds too, slides up and down alone', async () => {
+test('Options and “This score” are whole on a phone’s screen, with nothing to slide, and with the sounds unfolded “This score” slides up and down alone', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')
   assert.deepEqual(await slides(page, 'options'), {
@@ -729,6 +896,11 @@ test('Options is whole on a phone’s screen, with nothing to slide, and “This
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
   await press(page, 'This score')
+  assert.deepEqual(await slides(page, 'this-score'), {
+    sideways: false,
+    upAndDown: false,
+  })
+  await page.locator('.sounds summary').tap()
   assert.deepEqual(await slides(page, 'this-score'), {
     sideways: false,
     upAndDown: true,
@@ -754,6 +926,7 @@ test('an open score is saved and exported from its own menu, each file within th
     }
   })
   await press(page, 'This score')
+  await page.getByText('Export', { exact: true }).tap()
   for (const [item, name] of [
     ['Save a copy', 'Ode to Joy.gakufu'],
     ['Export MusicXML', 'Ode to Joy.musicxml'],

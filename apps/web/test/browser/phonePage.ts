@@ -24,18 +24,60 @@ export async function openApp(
   return { page, errors }
 }
 
-// A narrow phone's View and Edit say too which of them is on.
-export const SWITCH: Record<string, RegExp> = {
-  View: /^View(, now editing)?$/,
-  Edit: /^Edit(, now viewing)?$/,
-}
+// A phone and a tablet, each held upright.
+export const UPRIGHT = [
+  [390, 844],
+  [820, 1180],
+] as const
 
 export async function press(page: Page, ...names: string[]): Promise<void> {
   for (const name of names) {
-    await page
-      .getByRole('button', { name: SWITCH[name] ?? name, exact: true })
-      .tap()
+    await page.getByRole('button', { name, exact: true }).tap()
   }
+}
+
+// The middle of what is selected.
+async function selectedPoint(page: Page): Promise<Point | undefined> {
+  const mark = page.locator('.overlay .selected').first()
+  const box = (await mark.count()) > 0 && (await mark.boundingBox())
+  return box
+    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    : undefined
+}
+
+// Goes from viewing to changing what is selected, or else the first note, as
+// a finger does: a tap on it, and Change.
+async function touchAndChange(page: Page): Promise<void> {
+  const { x, y } = (await selectedPoint(page)) ?? (await notehead(page, 0))
+  // The buttons are pressed here faster than a finger can, and a tap too soon
+  // after the last one on the same note would be a double tap.
+  await page.waitForTimeout(400)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'Change')
+}
+
+// Goes to changing the score with a finger, and to the kit of something else
+// by its name in “+”: 'Piano keys', 'Word'. A note with no word has the verses
+// as text at “Word”, which is left here for the box for one word.
+export async function change(page: Page, what?: string): Promise<void> {
+  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+  if (what === 'Piano keys' && (await modeNow(page)) === 'notes') return
+  if (!(await kit.isVisible())) await touchAndChange(page)
+  if (!what) return
+  await kit.getByRole('button', { name: 'More to put on or do' }).tap()
+  await page
+    .getByRole('dialog', { name: 'More' })
+    .getByRole('button', { name: what, exact: true })
+    .tap()
+  if (what !== 'Word') return
+  await page.locator('.verse-text, .text-entry').waitFor()
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  if (await cancel.isVisible()) await cancel.tap()
+}
+
+// The mode the editor is in, which a finger is shown no word for.
+export function modeNow(page: Page): Promise<string | null> {
+  return page.locator('.editor').getAttribute('data-mode')
 }
 
 export async function openSample(page: Page, title: string): Promise<void> {
@@ -196,7 +238,7 @@ export function troubles(page: Page): Promise<string[]> {
 // What is wider than the screen, and so slides sideways.
 export function sliding(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    ['html', '.sheet', '.bar.top', '.bar.under'].filter((selector) => {
+    ['html', '.sheet', '.foot', '.cells'].filter((selector) => {
       const box = document.querySelector(selector)
       return box && box.scrollWidth > box.clientWidth
     }),
@@ -227,7 +269,7 @@ export function places(page: Page): Promise<Record<string, number>> {
       if (box.scrollLeft !== 0) found[`${name} across`] = box.scrollLeft
       if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
     }
-    for (const bar of document.querySelectorAll('.bar, .status')) {
+    for (const bar of document.querySelectorAll('.cells, .status')) {
       found[`the place of ${bar.className}`] = bar.getBoundingClientRect().top
     }
     return found
