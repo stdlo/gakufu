@@ -36,6 +36,7 @@ import {
   LONGEST_TEXT,
   MOST,
   MOST_VERSES,
+  plainLine,
 } from './fileValues.ts'
 import { dropUnknownFields } from './knownFields.ts'
 import { fitsEventMarks, fitsNoteMarks } from './markTable.ts'
@@ -350,22 +351,17 @@ function eventCount(parts: Part[]): number {
   return count
 }
 
-// A title or a name on one line and in its own order: with no control
-// characters, and none of those that turn the direction of the text round
-// them, by which it could be shown as another than it is.
-function plain(text: string): string {
-  return text
-    .replaceAll(/\p{Cc}+/gu, ' ')
-    .replaceAll(/[\u202a-\u202e\u2066-\u2069]/g, '')
-}
-
 function withPlainSoundName(part: Part): Part {
   const { importedSound: sound } = part
   if (!sound) return part
   const { fontName, name } = sound
   return {
     ...part,
-    importedSound: { ...sound, fontName: plain(fontName), name: plain(name) },
+    importedSound: {
+      ...sound,
+      fontName: plainLine(fontName),
+      name: plainLine(name),
+    },
   }
 }
 
@@ -398,8 +394,8 @@ export function scoreFromFile(text: string, id: string): Score {
   return {
     ...current,
     id,
-    title: plain(title),
+    title: plainLine(title),
     parts: parts.map(withPlainSoundName),
-    ...(composer !== undefined && { composer: plain(composer) }),
+    ...(composer !== undefined && { composer: plainLine(composer) }),
   }
 }

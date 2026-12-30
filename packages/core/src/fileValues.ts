@@ -91,6 +91,15 @@ export function isLine(value: unknown, longest: number): value is string {
   return isText(value, longest) && value.trim() === value && /^.+$/.test(value)
 }
 
+// A title or a name on one line and in its own order: with no control
+// characters, and none of those that turn the direction of the text round
+// them, by which it could be shown as another than it is.
+export function plainLine(text: string): string {
+  return text
+    .replaceAll(/\p{Cc}+/gu, ' ')
+    .replaceAll(/[\u202a-\u202e\u2066-\u2069]/g, '')
+}
+
 export function isAlter(value: unknown): boolean {
   return isOneOf(value, [-2, -1, 0, 1, 2])
 }

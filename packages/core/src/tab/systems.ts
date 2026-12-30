@@ -37,28 +37,35 @@ export type TabText = {
   otherSystems: number
 }
 
-// The lines of a text, with spaces for tab characters, as a text editor
-// shows them, and plain dashes and bars for what a word processor or a web
-// page puts in their place. A text too long to be one song is refused
-// before any of it is read.
-export function plainLines(text: string): string[] {
+// The lines of a text as they are typed, with spaces for tab characters, as a
+// text editor shows them. A text too long to be one song is refused before any
+// of it is read.
+export function typedLines(text: string): string[] {
   if (text.length > MOST.characters) {
     throw new TabError('The text is too long to be one song.')
   }
   return text.split(/\r\n|\r|\n/).map((line) => {
-    let plain = ''
+    let typed = ''
     for (const [index, piece] of line.split('\t').entries()) {
-      if (index > 0) plain += ' '.repeat(8 - (plain.length % 8))
-      plain += piece
+      if (index > 0) typed += ' '.repeat(8 - (typed.length % 8))
+      typed += piece
     }
-    return plain
-      .replaceAll(/[\u00a0\u2002-\u200a]/g, ' ')
-      .replaceAll(/[\u2010-\u2015\u2212\u2500]/g, '-')
-      .replaceAll(/[¦│┃]/g, '|')
-      .replaceAll('♯', '#')
-      .replaceAll('♭', 'b')
-      .trimEnd()
+    return typed.replaceAll(/[\u00a0\u2002-\u200a]/g, ' ').trimEnd()
   })
+}
+
+// A line with plain dashes, bars, sharps, and flats for what a word processor
+// or a web page puts in their place, each in the column it was in.
+export function withPlainSigns(line: string): string {
+  return line
+    .replaceAll(/[\u2010-\u2015\u2212\u2500]/g, '-')
+    .replaceAll(/[¦│┃]/g, '|')
+    .replaceAll('♯', '#')
+    .replaceAll('♭', 'b')
+}
+
+export function plainLines(text: string): string[] {
+  return typedLines(text).map(withPlainSigns)
 }
 
 const LABEL = /^\s*([A-Ga-g][#b]?)(?=[\s|:)[-])[:)]?\s*/
@@ -139,6 +146,13 @@ function fromHighest(strings: StringLine[]): StringLine[] {
   return names === 'EADGBE' ? strings.toReversed() : strings
 }
 
+// Whether a line is a string of a tab: one with a name, a fret, or a bar line,
+// and not dashes alone, which part one thing from another.
+export function isStringOfTab(line: string): boolean {
+  const string = readString(line)
+  return Boolean(string && (string.label || /[\d|]/.test(string.body)))
+}
+
 type Line = { text: string; string: StringLine | undefined }
 
 // The systems among some lines, and what is before, between, and after them.
@@ -174,18 +188,19 @@ function commonestSize(systems: StringLine[][]): number {
   ).size
 }
 
-// Some pages are copied with a blank line after every line, which would part
-// every line of chords from its words.
-function withoutSpacing(lines: string[]): string[] {
-  const written = lines.filter(Boolean)
-  const isSpaced =
-    written.length > 1 &&
+// Whether there is a blank line after every line, as some pages are copied,
+// which would part every line of chords from its words.
+export function isDoubleSpaced(lines: string[]): boolean {
+  return (
+    lines.filter(Boolean).length > 1 &&
     lines.every((line, index) => !line || !lines[index + 1])
-  return isSpaced ? written : lines
+  )
 }
 
 export function findSystems(text: string): TabText {
-  const lines = withoutSpacing(plainLines(text)).map((line): Line => ({
+  const typed = plainLines(text)
+  const written = isDoubleSpaced(typed) ? typed.filter(Boolean) : typed
+  const lines = written.map((line): Line => ({
     text: line,
     string: readString(line),
   }))

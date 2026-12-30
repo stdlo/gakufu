@@ -6,7 +6,8 @@ import { blanked, type Above, type IsChordName } from './words.ts'
 
 // What stands on a line of chords, from left to right, each at its column.
 export type Mark =
-  | { kind: 'chord'; column: number; name: string }
+  // As wide as it is typed, with the signs round its name.
+  | { kind: 'chord'; column: number; width: number; name: string }
   | { kind: 'bar'; column: number; width: number }
   // A "." or "/" between bar lines: a beat on which the chord before it
   // goes on.
@@ -31,20 +32,27 @@ export function isNoChord(name: string): boolean {
   return NO_CHORD.test(name)
 }
 
-// A chord's name without what players write around it: brackets, a comma, an
-// asterisk for a note at the foot of the page, or an arrow for a strum. Its
-// bass is a capital, though many write "D/f#".
-function withoutSigns(token: string): string {
-  const inside = token.replace(/^[[(]+/, '')
+// A chord's name apart from the signs players write around it: brackets, a
+// comma, an asterisk for a note at the foot of the page, or an arrow for a
+// strum. Its bass is a capital, though many write "D/f#".
+export function splitSigns(token: string): {
+  before: string
+  name: string
+  after: string
+} {
+  const [before = ''] = /^[[(]*/.exec(token) ?? []
+  const inside = token.slice(before.length)
   const signs = inside.includes('(')
     ? /(?:[\],;*~↑↓]|\.{2,})+$/
     : /(?:[\]),;*~↑↓]|\.{2,})+$/
-  return inside
-    .replace(signs, '')
+  const [after = ''] = signs.exec(inside) ?? []
+  const name = inside
+    .slice(0, inside.length - after.length)
     .replace(
       /\/([a-g])(?=[#b]?$)/,
       (_, step: string) => `/${step.toUpperCase()}`,
     )
+  return { before, name, after }
 }
 
 // The chord a word names, known or not. It is sure when it can be nothing
@@ -55,14 +63,14 @@ function readName(
   isChordName: IsChordName,
 ): { name: string; isSure: boolean } | undefined {
   if (token.length > LONGEST_NAME) return undefined
-  const name = withoutSigns(token)
+  const { name } = splitSigns(token)
   if (isNoChord(name)) return { name, isSure: true }
   if (isChordName(name)) return { name, isSure: !/^[A-G]o$/.test(name) }
   if (!isWrittenAsChord(name)) return undefined
   return { name, isSure: /[\d#+°øΔ]/.test(name) }
 }
 
-type Named = { name: string; column: number; isSure: boolean }
+type Named = { name: string; column: number; width: number; isSure: boolean }
 
 // The chords of one word of a line, which may be several, as "G-D-Em-C" is.
 function readNames(
@@ -71,14 +79,16 @@ function readNames(
   isChordName: IsChordName,
 ): Named[] {
   const whole = readName(token, isChordName)
-  if (whole) return [{ ...whole, column }]
+  if (whole) return [{ ...whole, column, width: token.length }]
   const pieces = [...token.matchAll(/[^-,]+/g)].map(({ 0: piece, index }) => ({
     piece,
     column: column + index,
   }))
   const names = pieces.flatMap((each) => {
     const read = readName(each.piece, isChordName)
-    return read?.isSure ? [{ ...read, column: each.column }] : []
+    return read?.isSure
+      ? [{ ...read, column: each.column, width: each.piece.length }]
+      : []
   })
   return names.length > 1 && names.length === pieces.length ? names : []
 }
@@ -149,8 +159,8 @@ export function chordLineIn(
     } else if (hasWord(token)) {
       const names = readNames(token, column, isChordName)
       if (names.length === 0) words += 1
-      for (const { name, column: at, isSure } of names) {
-        const mark: Mark = { kind: 'chord', column: at, name }
+      for (const { name, column: at, width, isSure } of names) {
+        const mark: Mark = { kind: 'chord', column: at, width, name }
         marks.push(mark)
         if (!isSure) unsure.add(mark)
       }
