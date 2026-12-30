@@ -1,5 +1,6 @@
 import { loadSongs } from '../lazy.ts'
-import { RowOnDevice, useRowActions, type RowProps } from '../RowOnDevice.tsx'
+import { ON_THIS_DEVICE } from '../book/inWords.ts'
+import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 
 async function duplicate(id: string): Promise<string> {
   const { duplicateSong } = await loadSongs()
@@ -12,13 +13,13 @@ export function SongRow(props: RowProps) {
   const { duplicating, deleting, said } = useRowActions(props, duplicate)
   const artist = listed.song?.artist
   return (
-    <RowOnDevice
+    <PlainRow
       listed={listed}
-      hasPlace={hasPlace}
+      standing={hasPlace && ` · ${ON_THIS_DEVICE}`}
       kind={artist ? `Song by ${artist}` : 'Song'}
       items={[duplicating, deleting]}
     >
       {said}
-    </RowOnDevice>
+    </PlainRow>
   )
 }

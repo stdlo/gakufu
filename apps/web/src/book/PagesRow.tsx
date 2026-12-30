@@ -1,8 +1,8 @@
 import { loadPages } from '../lazy.ts'
-import { RowOnDevice, useRowActions, type RowProps } from '../RowOnDevice.tsx'
+import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
-import { pagesInWords } from './inWords.ts'
+import { ON_THIS_DEVICE, pagesInWords } from './inWords.ts'
 import { usePdfExport } from './usePdfExport.tsx'
 
 const GONE = 'It is no longer in the library.'
@@ -26,9 +26,9 @@ export function PagesRow(props: RowProps) {
   }
 
   return (
-    <RowOnDevice
+    <PlainRow
       listed={listed}
-      hasPlace={hasPlace}
+      standing={hasPlace && ` · ${ON_THIS_DEVICE}`}
       kind={pagesInWords(listed.pages ?? 0)}
       items={[
         {
@@ -49,6 +49,6 @@ export function PagesRow(props: RowProps) {
           {pdf.said}
         </p>
       )}
-    </RowOnDevice>
+    </PlainRow>
   )
 }

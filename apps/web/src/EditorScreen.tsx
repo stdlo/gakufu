@@ -189,6 +189,10 @@ function belongsToControl(event: KeyboardEvent): boolean {
   )
 }
 
+function sayRefused(why: string): void {
+  update((editor) => refuse(editor, why))
+}
+
 export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
   linked: { alreadyThere: Named | undefined } | undefined
@@ -241,7 +245,7 @@ export function EditorScreen(props: {
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
-  const print = usePrint()
+  const print = usePrint(sayRefused)
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
@@ -486,7 +490,7 @@ export function EditorScreen(props: {
       {sharedAs && (
         <SharedNote
           shared={sharedAs}
-          score={getEditor().score}
+          onSaveCopy={() => saveCopy(getEditor().score)}
           onClose={() => setSharedAs(undefined)}
         />
       )}

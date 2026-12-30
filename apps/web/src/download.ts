@@ -35,14 +35,14 @@ export function download(
   }
 }
 
-// Saves a score as a Gakufu file, which the library opens again. It is JSON,
-// but Safari on a phone saves a file it is told is JSON with the ending .json.
+// Saves a Gakufu file, which the library opens again. It is JSON, but Safari on
+// a phone saves a file it is told is JSON with the ending .json.
+export function saveGakufuFile(title: string, file: string): void {
+  download(`${fileName(title)}.gakufu`, file, 'application/octet-stream')
+}
+
 export function saveCopy(score: Score): void {
-  download(
-    `${fileName(score.title)}.gakufu`,
-    scoreToFile(score),
-    'application/octet-stream',
-  )
+  saveGakufuFile(score.title, scoreToFile(score))
 }
 
 // Saves a score as MusicXML, for another program.

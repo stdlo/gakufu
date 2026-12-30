@@ -19,6 +19,7 @@ import { setTurner } from './reading.ts'
 import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
+import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Issue } from './issues.ts'
 import { turnedBack, turnedOn } from './turning.ts'
@@ -35,11 +36,6 @@ const FULL_LINE = 1036
 // Options, for a line to hold the measures that the score says it holds: a
 // staff is then as high as in a pocket score on a phone held as a book is.
 const SMALLEST = 2 / 3
-
-// How far a finger goes sideways, in CSS pixels, and how much further than
-// up or down, to go to another score of a list and not turn the page.
-const SWIPE = 60
-const SWIPE_SLANT = 2
 
 // The marks where nothing repeats: one list, so that an edit then draws the
 // surface no second time.
@@ -96,7 +92,7 @@ export function ScoreSurface(props: {
   // How far down the window the music was as the bars were about to change
   // from one pointer's to the other's.
   const heldAt = useRef<number>(undefined)
-  const swipe = useRef<{ pointerId: number; x: number; y: number }>(undefined)
+  const swipeHandlers = useSwipe(props.onSwipe)
   const [width, setWidth] = useState(0)
   const settings = useSettings()
   const dress = useScoreDress()
@@ -311,32 +307,6 @@ export function ScoreSurface(props: {
     const third = Math.floor(((clientX - left) / across) * 3)
     if (third === 1) update((editor) => setReading(editor, false))
     else props.onTurn(third < 1 ? -1 : 1)
-  }
-
-  function endSwipe(event: React.PointerEvent): void {
-    const from = swipe.current
-    swipe.current = undefined
-    if (from?.pointerId !== event.pointerId) return
-    const across = event.clientX - from.x
-    const along = event.clientY - from.y
-    const isSideways =
-      Math.abs(across) >= SWIPE &&
-      Math.abs(across) > SWIPE_SLANT * Math.abs(along)
-    // As a page is turned: drawn to the left, it goes on.
-    if (isSideways) props.onSwipe(across < 0 ? 1 : -1)
-  }
-
-  const swipeHandlers = {
-    onPointerDown: (event: React.PointerEvent) => {
-      const isFinger = event.pointerType !== 'mouse' && event.isPrimary
-      swipe.current = isFinger
-        ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
-        : undefined
-    },
-    onPointerUp: endSwipe,
-    onPointerCancel: () => {
-      swipe.current = undefined
-    },
   }
 
   useLayoutEffect(() => {

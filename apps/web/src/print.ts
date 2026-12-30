@@ -2,8 +2,6 @@
 // The browser's print window is also where a PDF is saved from.
 
 import { useCallback, useEffect, useRef } from 'react'
-import { refuse } from './editor.ts'
-import { update } from './store.ts'
 
 // How long, in milliseconds, a browser gets to begin printing.
 const PRINT_START_MS = 3000
@@ -31,8 +29,8 @@ export function dropPrintRequest(): void {
 
 // The function that prints the open score. A browser that begins to print
 // says so. One that never does, as in an app opened from an iPhone's Home
-// Screen on some versions of iOS, gives no error, so the editor says it.
-export function usePrint(): () => void {
+// Screen on some versions of iOS, gives no error, so `refuse` is told why.
+export function usePrint(refuse: (why: string) => void): () => void {
   const timer = useRef<number>(undefined)
 
   useEffect(() => {
@@ -47,13 +45,8 @@ export function usePrint(): () => void {
   return useCallback(() => {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      update((editor) =>
-        refuse(
-          editor,
-          'Did not print. Save a copy, then open and print it in Safari.',
-        ),
-      )
+      refuse('Did not print. Save a copy, then open and print it in Safari.')
     }, PRINT_START_MS)
     window.print()
-  }, [])
+  }, [refuse])
 }

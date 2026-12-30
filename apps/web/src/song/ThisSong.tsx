@@ -8,9 +8,9 @@ import {
   type StrumPattern,
 } from '@gakufu/song'
 import { useState } from 'react'
+import { ON_THIS_DEVICE } from '../book/inWords.ts'
 import { useAtPlace } from '../Place.tsx'
 import { Opener, Popover } from '../Popover.tsx'
-import { ON_THIS_DEVICE } from '../RowOnDevice.tsx'
 import { usePointer } from '../pointer.ts'
 import { duplicateSong, saveSong } from './changeSongs.ts'
 import { commonStrums } from './commonStrums.ts'
