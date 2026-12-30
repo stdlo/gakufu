@@ -63,12 +63,17 @@ export type Place = {
   // the place still has what the score held then.
   read(id: string, rev?: number): Promise<Held | undefined>
   // Stores a score, or the word that it was deleted, in the place of
-  // revision `replaces`, or as a new score where there is none.
+  // revision `replaces`, or as a new score where there is none. `files` are
+  // the ids of the files the score names, which the place then keeps for as
+  // long as it gives the score out as it is written here. It refuses the
+  // write where it does not have each of them whole. Without `files` those
+  // that the score named before are kept.
   write(
     id: string,
     body: Uint8Array<ArrayBuffer>,
     replaces: number | undefined,
     isDeleted: boolean,
+    files?: string[],
   ): Promise<void>
 }
 
@@ -96,14 +101,15 @@ const ANSWER_WITHIN = 30_000
 // Asks a place and reads its answer with `read`. The place alone is asked:
 // an answer that sends the app on to another address is not followed.
 // `stopped` ends the asking, with its own reason, for whoever no longer
-// wants the answer.
+// wants the answer, and `within` is how long the place has.
 async function ask<T>(
   address: string,
   init: RequestInit,
   read: (response: Response) => Promise<T>,
   stopped?: AbortSignal,
+  within = ANSWER_WITHIN,
 ): Promise<T> {
-  const limit = AbortSignal.timeout(ANSWER_WITHIN)
+  const limit = AbortSignal.timeout(within)
   const signal = stopped ? AbortSignal.any([limit, stopped]) : limit
   try {
     stopped?.throwIfAborted()
@@ -123,7 +129,7 @@ async function ask<T>(
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -132,7 +138,7 @@ function reasonOf(value: unknown): Reason | undefined {
 }
 
 // A refusal as an error to throw, from an answer that is not a yes.
-async function refusal(response: Response): Promise<Error> {
+export async function refusal(response: Response): Promise<Error> {
   const refused: unknown = await response.json().catch(() => undefined)
   const said = isRecord(refused) ? refused : {}
   if (typeof said.protocol === 'number' && said.protocol !== PROTOCOL) {
@@ -147,7 +153,7 @@ async function refusal(response: Response): Promise<Error> {
 
 // Reads an answer with `read` when it is a yes, and throws the refusal
 // when it is not.
-function unlessRefused<T>(
+export function unlessRefused<T>(
   read: (response: Response) => Promise<T>,
 ): (response: Response) => Promise<T> {
   return async (response) => {
@@ -156,7 +162,9 @@ function unlessRefused<T>(
   }
 }
 
-async function bytesOf(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+export async function bytesOf(
+  response: Response,
+): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await response.arrayBuffer())
 }
 
@@ -242,25 +250,31 @@ function changesOf(value: unknown): Changes {
   return { seq, store, known, changes: value.changes.map(changeOf) }
 }
 
-// A person's own part of a place, every request signed as them for the
-// place at `address`. `stopped` ends what is being asked, and lets nothing
+// A request to be signed: what is asked for, and what is sent with it.
+export type Requested = {
+  method: string
+  // The path, with its query.
+  path: string
+  body?: Uint8Array<ArrayBuffer>
+  // The body's SHA-256, in hex, where the path says it: the place then takes
+  // it from there.
+  sha256?: string
+  headers?: Record<string, string>
+  // How long the place has to answer, in milliseconds, for a request that
+  // takes longer than most.
+  within?: number
+}
+
+// What asks the place at `address` with every request signed as a person, and
+// reads its answers. `stopped` ends what is being asked, and lets nothing
 // more be.
-export function placeOf(
+export function signerFor(
   address: string,
   identity: Identity,
   stopped?: AbortSignal,
-): Place & {
-  // Makes the person known to the place by an invite code, which then lets
-  // nobody else in. For one it knows it does nothing.
-  makeKnown(code: string): Promise<void>
-} {
-  async function signed<T>(
-    request: {
-      method: string
-      path: string
-      body?: Uint8Array<ArrayBuffer>
-      headers?: Record<string, string>
-    },
+) {
+  return async function signed<T>(
+    request: Requested,
     read: (response: Response) => Promise<T>,
   ): Promise<T> {
     const { method, path, body = new Uint8Array(), headers = {} } = request
@@ -271,7 +285,7 @@ export function placeOf(
       method,
       path: url.pathname + url.search,
       condition: conditionOf(new Headers(headers)),
-      body,
+      body: request.sha256 === undefined ? body : { sha256: request.sha256 },
     }
     return ask(
       url.href,
@@ -285,9 +299,24 @@ export function placeOf(
       },
       read,
       stopped,
+      request.within,
     )
   }
+}
 
+// A person's own part of a place, every request signed as them for the
+// place at `address`. `stopped` ends what is being asked, and lets nothing
+// more be.
+export function placeOf(
+  address: string,
+  identity: Identity,
+  stopped?: AbortSignal,
+): Place & {
+  // Makes the person known to the place by an invite code, which then lets
+  // nobody else in. For one it knows it does nothing.
+  makeKnown(code: string): Promise<void>
+} {
+  const signed = signerFor(address, identity, stopped)
   const scoreAt = (id: string) => `/v1/library/${encodeURIComponent(id)}`
 
   return {
@@ -325,11 +354,11 @@ export function placeOf(
         unlessRefused(async () => undefined),
       ),
 
-    write: (id, body, replaces, isDeleted) =>
+    write: (id, body, replaces, isDeleted, files) =>
       signed(
         {
           method: isDeleted ? 'DELETE' : 'PUT',
-          path: scoreAt(id),
+          path: files ? `${scoreAt(id)}?files=${files.join(',')}` : scoreAt(id),
           body,
           headers:
             replaces === undefined

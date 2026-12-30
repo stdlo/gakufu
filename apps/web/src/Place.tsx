@@ -4,7 +4,7 @@
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, onLibraryChange } from './db.ts'
-import { loadPlacePanel } from './lazy.ts'
+import { loadPeoplePanel, loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isKeptAtPlace, markOf } from './stored.ts'
@@ -23,16 +23,18 @@ export function SyncLine() {
   )
 }
 
-function Panel() {
+// What a popover here holds, once `load` has fetched it.
+function Panel(props: { load: () => Promise<ComponentType> }) {
+  const { load } = props
   const [Fetched, setFetched] = useState<ComponentType>()
   const [problem, setProblem] = useState<string>()
   useEffect(() => {
-    loadPlacePanel().then(
-      (PlacePanel) => setFetched(() => PlacePanel),
+    load().then(
+      (Loaded) => setFetched(() => Loaded),
       (error: unknown) =>
         setProblem(error instanceof Error ? error.message : String(error)),
     )
-  }, [])
+  }, [load])
   if (Fetched) return <Fetched />
   return (
     problem && (
@@ -43,20 +45,33 @@ function Panel() {
   )
 }
 
+// Syncing, and what an admin of the server opens from there. Nobody else has a
+// button for that, and the server gives it to nobody else. Both are made anew
+// each time they open: a step taken by mistake, or the 24 words or a code once
+// shown, are not there the next time.
 export function Place(props: { standsUnder?: string }) {
-  // The panel is made anew each time it opens: a step taken by mistake, or
-  // the 24 words once shown, are not there the next time.
-  const [timesClosed, setTimesClosed] = useState(0)
+  const { standsUnder } = props
   return (
-    <Popover
-      id="place"
-      title="Syncing"
-      standsUnder={props.standsUnder}
-      about="place"
-      onClose={() => setTimesClosed((times) => times + 1)}
-    >
-      <Panel key={timesClosed} />
-    </Popover>
+    <>
+      <Popover
+        id="place"
+        title="Syncing"
+        standsUnder={standsUnder}
+        about="place"
+        isFresh
+      >
+        <Panel load={loadPlacePanel} />
+      </Popover>
+      <Popover
+        id="people"
+        title="People"
+        standsUnder={standsUnder}
+        about="place"
+        isFresh
+      >
+        <Panel load={loadPeoplePanel} />
+      </Popover>
+    </>
   )
 }
 

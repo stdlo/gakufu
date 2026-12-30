@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "invite": "node src/invite.ts",
+    "admin": "node src/admin.ts",
     "restore": "node src/restore.ts",
     "typecheck": "tsc --noEmit"
   },

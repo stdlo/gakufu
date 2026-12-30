@@ -1,5 +1,5 @@
-// What a place holds for one key, at most.
-type Limits = {
+// What a place holds, at most: for one key, but where it says for everyone.
+export type Limits = {
   // Scores that are not deleted.
   scores: number
   // The bytes of one sealed score.
@@ -7,6 +7,16 @@ type Limits = {
   // The bytes of everything of the key's: its scores, and what each held
   // before its last writes.
   bytes: number
+  // The bytes past which a file of the key's is refused: its files, and
+  // `bytes` of it. An admin may set another for one key.
+  person: number
+  // The same of everyone's together.
+  everyone: number
+  // The files of the key's, whatever their size.
+  files: number
+  // The parts of files that are sent in a day, by one key and by everyone.
+  personPutsADay: number
+  putsADay: number
 }
 
 export type Settings = {
@@ -31,6 +41,11 @@ export function readSettings(env: Environment): Settings {
       scores: wholeNumber(env, 'PLACE_MOST_SCORES', 2000),
       scoreBytes: wholeNumber(env, 'PLACE_SCORE_BYTES', 512 * 1024),
       bytes: wholeNumber(env, 'PLACE_KEY_BYTES', 20 * 1024 * 1024),
+      person: wholeNumber(env, 'PLACE_PERSON_BYTES', 900_000_000),
+      everyone: wholeNumber(env, 'PLACE_ALL_BYTES', 9_500_000_000),
+      files: wholeNumber(env, 'PLACE_MOST_FILES', 20_000),
+      personPutsADay: wholeNumber(env, 'PLACE_PERSON_PARTS_A_DAY', 2000),
+      putsADay: wholeNumber(env, 'PLACE_PARTS_A_DAY', 5000),
     },
   }
 }

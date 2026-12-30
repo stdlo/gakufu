@@ -13,14 +13,22 @@ import {
   MOST_CHANGES,
   PROTOCOL,
   signerOf,
+  type Asked,
   type Changes,
   type Description,
-  type Refused,
+  type Room,
 } from '@gakufu/place/protocol'
+import { bytes, bytesOf, HEADERS, json, Refusal, refused } from './answers.ts'
 import type { Database, Value } from './database.ts'
+import type { FileStore } from './fileStore.ts'
+import { ARE_ALL_THERE, filesIn, namedIn, statedHash } from './files.ts'
+import { peopleIn } from './people.ts'
 import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
 
+// How long a key's last request is known to, in seconds: noting each would be
+// a write for each.
+const SEEN_TO = 60 * 60
 // How many earlier revisions of a score are kept.
 const KEPT_VERSIONS = 10
 // How many invite codes one sender may try in a minute, the ones that let
@@ -34,33 +42,6 @@ const MOST_DELETED_BYTES = 128
 // it may have that is not: a deleted score's entry is kept for good too.
 const ENTRIES_A_SCORE = 2
 
-// Any page may ask: nothing here is allowed by a cookie, only by a
-// signature, which a page of another site cannot make.
-const HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers':
-    'Authorization, Content-Type, If-Match, If-None-Match',
-  'Access-Control-Expose-Headers': 'ETag',
-  'Access-Control-Max-Age': '86400',
-  'Cache-Control': 'no-store',
-}
-
-// An answer of no, with why.
-class Refusal extends Error {
-  readonly status: number
-  readonly more: Pick<Refused, 'reason' | 'rev'>
-  constructor(
-    status: number,
-    why: string,
-    more: Pick<Refused, 'reason' | 'rev'> = {},
-  ) {
-    super(why)
-    this.status = status
-    this.more = more
-  }
-}
-
 function notKnown(): Refusal {
   return new Refusal(403, 'This place does not know this key', {
     reason: 'noNewKeys',
@@ -69,47 +50,6 @@ function notKnown(): Refusal {
 
 function usedInvite(): Refusal {
   return new Refusal(403, 'This invite code was used', { reason: 'usedInvite' })
-}
-
-// The answer that refuses a request, which a page of any site can read.
-export function refused(
-  status: number,
-  why: string,
-  more: Pick<Refused, 'reason' | 'rev'> = {},
-): Response {
-  const body: Refused = { error: why, protocol: PROTOCOL, ...more }
-  return json(body, status)
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...HEADERS, 'Content-Type': 'application/json' },
-  })
-}
-
-function bytes(
-  body: Uint8Array<ArrayBuffer>,
-  rev?: number,
-  status = 200,
-): Response {
-  return new Response(body, {
-    status,
-    headers: {
-      ...HEADERS,
-      'Content-Type': 'application/octet-stream',
-      ...(rev !== undefined && { ETag: `"${rev}"` }),
-    },
-  })
-}
-
-// A BLOB as bytes, as whichever SQLite read it: Node's gives bytes, and
-// D1 a list of numbers.
-function bytesOf(blob: unknown): Uint8Array<ArrayBuffer> {
-  if (blob instanceof Uint8Array) return new Uint8Array(blob)
-  if (blob instanceof ArrayBuffer) return new Uint8Array(blob)
-  if (Array.isArray(blob)) return Uint8Array.from(blob)
-  throw new Error('A stored body is not bytes')
 }
 
 // The name in an address, as it was before it was written there.
@@ -134,9 +74,17 @@ function revOf(header: string | null): number {
 // the runtime knows it.
 export type Handler = (request: Request, from?: string) => Promise<Response>
 
-export function createPlace(database: Database, settings: Settings): Handler {
+// A place over a database, and over what keeps the bytes of files where it
+// has that: without it a place has no room for files.
+export function createPlace(
+  database: Database,
+  settings: Settings,
+  fileStore?: FileStore,
+): Handler {
   const { limits } = settings
   const now = () => Math.floor(Date.now() / 1000)
+  const files = filesIn(database, fileStore, limits, now)
+  const people = peopleIn(database, fileStore !== undefined, limits, now)
 
   async function count(sql: string, ...values: Value[]): Promise<number> {
     const [row] = await database.all(sql, ...values)
@@ -148,7 +96,7 @@ export function createPlace(database: Database, settings: Settings): Handler {
   async function signer(
     request: Request,
     url: URL,
-    body: Uint8Array<ArrayBuffer>,
+    body: Asked['body'],
   ): Promise<string> {
     const signed = await signerOf(
       request.headers.get('Authorization'),
@@ -169,12 +117,15 @@ export function createPlace(database: Database, settings: Settings): Handler {
       )
     }
     const { key } = signed
-    const blocked = await count(
-      'SELECT blocked AS count FROM owners WHERE key = ?',
+    const [owner] = await database.all(
+      'SELECT blocked, seen FROM owners WHERE key = ?',
       key,
     )
-    if (blocked) {
+    if (owner?.blocked) {
       throw new Refusal(403, 'This key is blocked here', { reason: 'blocked' })
+    }
+    if (owner && Number(owner.seen) <= now() - SEEN_TO) {
+      await database.run('UPDATE owners SET seen = ? WHERE key = ?', now(), key)
     }
     return key
   }
@@ -343,6 +294,7 @@ export function createPlace(database: Database, settings: Settings): Handler {
     key: string,
     id: string,
     request: Request,
+    url: URL,
     body: Uint8Array<ArrayBuffer>,
   ): Promise<Response> {
     const isDelete = request.method === 'DELETE'
@@ -353,13 +305,13 @@ export function createPlace(database: Database, settings: Settings): Handler {
     }
     const base = isNew ? 0 : revOf(request.headers.get('If-Match'))
     if (!(await isKnown(key))) throw notKnown()
+    // Of a deleted score nothing is left that names a file.
+    const named = isDelete ? [] : namedIn(url)
+    const list = JSON.stringify(named ?? [])
+    const areAllThere = [key, list, list]
     if (!isDelete) {
       const used = await count(
-        `SELECT (SELECT COALESCE(SUM(LENGTH(body)), 0) FROM library
-                 WHERE owner = ?) +
-                (SELECT COALESCE(SUM(LENGTH(body)), 0) FROM library_versions
-                 WHERE owner = ?) AS count`,
-        key,
+        'SELECT score_bytes AS count FROM owners WHERE key = ?',
         key,
       )
       if (used + body.length > limits.bytes) {
@@ -379,17 +331,29 @@ export function createPlace(database: Database, settings: Settings): Handler {
         throw new Refusal(507, 'This key has no room for another entry here')
       }
       changed = await database.run(
-        `INSERT INTO library (owner, id, rev, seq, body, written)
-         VALUES (?, ?, 1, ${nextSeq}, ?, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO library (owner, id, rev, seq, body, written, files)
+         SELECT ?, ?, 1, ${nextSeq}, ?, ?, NULLIF(?, '[]')
+         WHERE ${ARE_ALL_THERE} ON CONFLICT DO NOTHING`,
         key,
         id,
         key,
         body,
         now(),
+        list,
+        ...areAllThere,
       )
     } else {
       // A deleted score that is put back is one more as well.
       if (!isDelete && (await isDeleted(key, id))) await refuseOneMore(key)
+      await files.mark(key, id)
+      await database.run(
+        `INSERT OR IGNORE INTO library_version_files
+         SELECT owner, id, rev, files FROM library
+         WHERE owner = ? AND id = ? AND rev = ? AND files IS NOT NULL`,
+        key,
+        id,
+        base,
+      )
       await database.run(
         `INSERT OR IGNORE INTO library_versions
          SELECT owner, id, rev, body, written FROM library
@@ -399,18 +363,23 @@ export function createPlace(database: Database, settings: Settings): Handler {
         base,
       )
       // This one statement decides between two devices: it changes the row
-      // only while the row is at the revision the writer names.
+      // only while the row is at the revision the writer names. A writer
+      // that doesn't say which files the score names is from before there
+      // were any, and leaves those it named.
       changed = await database.run(
         `UPDATE library
-         SET rev = rev + 1, seq = ${nextSeq}, body = ?, deleted = ?, written = ?
-         WHERE owner = ? AND id = ? AND rev = ?`,
+         SET rev = rev + 1, seq = ${nextSeq}, body = ?, deleted = ?,
+             written = ?, files = ${named ? "NULLIF(?, '[]')" : 'files'}
+         WHERE owner = ? AND id = ? AND rev = ? AND ${ARE_ALL_THERE}`,
         key,
         body,
         isDelete ? 1 : 0,
         now(),
+        ...(named ? [list] : []),
         key,
         id,
         base,
+        ...areAllThere,
       )
     }
     if (changed === 0) {
@@ -419,6 +388,11 @@ export function createPlace(database: Database, settings: Settings): Handler {
         key,
         id,
       )
+      if (current === base) {
+        throw new Refusal(409, 'The score names a file that is not here', {
+          reason: 'noFile',
+        })
+      }
       throw new Refusal(412, 'The score is at another revision', {
         rev: current,
       })
@@ -431,7 +405,84 @@ export function createPlace(database: Database, settings: Settings): Handler {
       id,
       isDelete ? base : base - KEPT_VERSIONS,
     )
+    await database.run(
+      `DELETE FROM library_version_files
+       WHERE owner = ? AND id = ? AND rev <= ?`,
+      key,
+      id,
+      isDelete ? base : base - KEPT_VERSIONS,
+    )
+    await files.sweep()
     return bytes(new Uint8Array(), base + 1)
+  }
+
+  // What a key uses of the place, and the most it may.
+  async function room(key: string): Promise<Response> {
+    const [row] = await database.all(
+      `SELECT score_bytes, file_bytes, room, is_admin FROM owners
+       WHERE key = ?`,
+      key,
+    )
+    if (!row) throw notKnown()
+    const hasFiles = fileStore !== undefined
+    const said: Room = {
+      used: Number(row.score_bytes) + Number(row.file_bytes),
+      limit: hasFiles ? Number(row.room ?? limits.person) : limits.bytes,
+      hasFiles,
+      isAdmin: row.is_admin === 1,
+    }
+    return json(said)
+  }
+
+  // A request about one of a key's files.
+  async function file(
+    request: Request,
+    url: URL,
+    id: string,
+  ): Promise<Response> {
+    const { method } = request
+    if (method === 'PUT') {
+      // A part is too large to be read just to know who sent it, in the time
+      // a Worker has. What it hashes to is in its address, which is signed,
+      // and what stores it takes nothing else.
+      const key = await signer(request, url, { sha256: statedHash(url) })
+      if (!(await isKnown(key))) throw notKnown()
+      const answered = await files.put(key, id, url, request)
+      await files.sweep()
+      return answered
+    }
+    const key = await signer(request, url, await bodyOf(request))
+    if (method === 'DELETE') {
+      const answered = await files.remove(key, id)
+      await files.sweep()
+      return answered
+    }
+    if (method !== 'GET') throw new Refusal(404, 'No such')
+    return url.searchParams.has('part')
+      ? files.read(key, id, url)
+      : files.describe(key, id)
+  }
+
+  // A request of an admin's: about the people here, or the codes that let
+  // them in. Nobody else is answered any.
+  async function byAdmin(
+    request: Request,
+    url: URL,
+    kind: 'people' | 'invites',
+    name: string,
+  ): Promise<Response> {
+    const { method } = request
+    const body = await bodyOf(request)
+    const key = await signer(request, url, body)
+    await people.refuseOthers(key)
+    if (kind === 'people') {
+      if (!name && method === 'GET') return people.list()
+      if (name && method === 'PUT') return people.change(key, name, body)
+    } else if (name) {
+      if (method === 'PUT') return people.invite(name, body)
+      if (method === 'DELETE') return people.cancel(name)
+    }
+    throw new Refusal(404, 'No such')
   }
 
   // The body of a request, refused before it is read when it says it is
@@ -463,7 +514,14 @@ export function createPlace(database: Database, settings: Settings): Handler {
       return json(description)
     }
 
+    if (kind === 'files' && name) return file(request, url, name)
+    if (kind === 'people' || kind === 'invites') {
+      return byAdmin(request, url, kind, name)
+    }
     const body = await bodyOf(request)
+    if (kind === 'room' && !name && method === 'GET') {
+      return room(await signer(request, url, body))
+    }
     if (kind === 'invite' && !name && method === 'POST') {
       await goodInvite(body, from)
       return bytes(new Uint8Array())
@@ -481,7 +539,7 @@ export function createPlace(database: Database, settings: Settings): Handler {
       name &&
       (method === 'PUT' || method === 'DELETE')
     ) {
-      return write(await signer(request, url, body), name, request, body)
+      return write(await signer(request, url, body), name, request, url, body)
     }
     throw new Refusal(404, 'No such')
   }

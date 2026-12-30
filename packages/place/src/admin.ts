@@ -1,0 +1,174 @@
+// What a person uses of a place, and what an admin of it sees and does.
+
+import { fromBase64Url, utf8 } from './bytes.ts'
+import {
+  isRecord,
+  PlaceLies,
+  refusal,
+  signerFor,
+  unlessRefused,
+} from './client.ts'
+import type { Invited, People, Person, Room } from './contract.ts'
+import type { Identity } from './identity.ts'
+import { inviteHash, inviteOf, newInvite } from './invite.ts'
+import { seal, SealError, unseal } from './sealing.ts'
+
+function isRoom(value: unknown): value is Room {
+  return (
+    isRecord(value) &&
+    typeof value.used === 'number' &&
+    typeof value.limit === 'number' &&
+    typeof value.hasFiles === 'boolean' &&
+    typeof value.isAdmin === 'boolean'
+  )
+}
+
+// What a person uses of the place at `address`, or nothing for a place from
+// before it said so.
+export async function roomAt(
+  address: string,
+  identity: Identity,
+): Promise<Room | undefined> {
+  const signed = signerFor(address, identity)
+  return signed({ method: 'GET', path: '/v1/room' }, async (response) => {
+    if (response.status === 404) return undefined
+    if (!response.ok) throw await refusal(response)
+    const said: unknown = await response.json().catch(() => undefined)
+    if (!isRoom(said)) throw new PlaceLies('Not what a person uses')
+    const { used, limit, hasFiles, isAdmin } = said
+    return { used, limit, hasFiles, isAdmin }
+  })
+}
+
+const isAbsentOr = (type: 'string' | 'number', value: unknown) =>
+  value === undefined || typeof value === type
+
+function isPerson(value: unknown): value is Person {
+  return (
+    isRecord(value) &&
+    typeof value.key === 'string' &&
+    typeof value.joined === 'number' &&
+    isAbsentOr('number', value.seen) &&
+    typeof value.scores === 'number' &&
+    typeof value.used === 'number' &&
+    typeof value.limit === 'number' &&
+    typeof value.isBlocked === 'boolean' &&
+    typeof value.isAdmin === 'boolean' &&
+    isAbsentOr('string', value.invite) &&
+    isAbsentOr('string', value.name)
+  )
+}
+
+function isInvited(value: unknown): value is Invited {
+  return (
+    isRecord(value) &&
+    typeof value.hash === 'string' &&
+    typeof value.made === 'number' &&
+    isAbsentOr('string', value.name)
+  )
+}
+
+function isPeople(value: unknown): value is People {
+  return (
+    isRecord(value) &&
+    typeof value.used === 'number' &&
+    isAbsentOr('number', value.limit) &&
+    Array.isArray(value.people) &&
+    value.people.every(isPerson) &&
+    Array.isArray(value.invites) &&
+    value.invites.every(isInvited)
+  )
+}
+
+// The names of an admin's list are what the admin typed, opened here.
+export type Admin = {
+  people(): Promise<People>
+  // Sets the bytes an account may use.
+  setLimit(key: string, limit: number): Promise<void>
+  setBlocked(key: string, isBlocked: boolean): Promise<void>
+  // Makes a code that lets one new person in, for whoever is named, if
+  // anyone is, and resolves with it as it is given to them. The place is told
+  // its hash alone, so it can't be shown again.
+  makeInvite(name: string): Promise<string>
+  // Takes back a code that nobody has used, by its hash.
+  cancelInvite(hash: string): Promise<void>
+}
+
+// What an admin's name for a code is sealed as: that code's, by its hash.
+const nameOf = (hash: string) => ({ id: hash, rev: 1, kind: 'name' }) as const
+
+// The place at `address` as an admin of it, which it refuses anyone else.
+export function adminOf(address: string, identity: Identity): Admin {
+  const signed = signerFor(address, identity)
+  const nothing = unlessRefused(async () => undefined)
+
+  // A name as it was typed, or none where another admin made the code, whose
+  // key alone opens it.
+  async function opened(
+    hash: string | undefined,
+    sealed: string | undefined,
+  ): Promise<{ name?: string }> {
+    if (hash === undefined || sealed === undefined) return {}
+    try {
+      const bytes = fromBase64Url(sealed)
+      return { name: await unseal(identity.sealing, nameOf(hash), bytes) }
+    } catch (error) {
+      if (error instanceof SealError) return {}
+      throw error
+    }
+  }
+
+  const change = (key: string, changed: unknown) =>
+    signed(
+      {
+        method: 'PUT',
+        path: `/v1/people/${key}`,
+        body: utf8(JSON.stringify(changed)),
+      },
+      nothing,
+    )
+
+  return {
+    async people() {
+      const said = await signed(
+        { method: 'GET', path: '/v1/people' },
+        unlessRefused(async (response) => {
+          const list: unknown = await response.json().catch(() => undefined)
+          if (!isPeople(list)) throw new PlaceLies('Not a list of people')
+          return list
+        }),
+      )
+      return {
+        ...said,
+        people: await Promise.all(
+          said.people.map(async ({ name, ...person }) => ({
+            ...person,
+            ...(await opened(person.invite, name)),
+          })),
+        ),
+        invites: await Promise.all(
+          said.invites.map(async ({ name, ...invite }) => ({
+            ...invite,
+            ...(await opened(invite.hash, name)),
+          })),
+        ),
+      }
+    },
+    setLimit: (key, limit) => change(key, { limit }),
+    setBlocked: (key, isBlocked) => change(key, { isBlocked }),
+    async makeInvite(name) {
+      const code = newInvite()
+      const hash = await inviteHash(inviteOf(code))
+      const body = name
+        ? await seal(identity.sealing, nameOf(hash), name)
+        : new Uint8Array()
+      await signed(
+        { method: 'PUT', path: `/v1/invites/${hash}`, body },
+        nothing,
+      )
+      return code
+    },
+    cancelInvite: (hash) =>
+      signed({ method: 'DELETE', path: `/v1/invites/${hash}` }, nothing),
+  }
+}

@@ -206,3 +206,12 @@ export async function loadPlacePanel(): Promise<ComponentType> {
   )
   return PlacePanel
 }
+
+// The list of who uses the server, which only its admin opens.
+export async function loadPeoplePanel(): Promise<ComponentType> {
+  const { PeoplePanel } = await fetched(
+    () => import('./place/PeoplePanel.tsx'),
+    'It didn’t load. Check the network.',
+  )
+  return PeoplePanel
+}

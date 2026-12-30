@@ -5,13 +5,15 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { odeToJoy, type Score } from '@gakufu/core'
 import { identityOf, placeOf, secretOf, type Identity } from '@gakufu/place'
 import type { BrowserContext, Page } from 'playwright'
 import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
+  markAdmin,
+  newFolder,
   someoneAt,
   startOnNode,
   type TestPlace,
@@ -1614,6 +1616,130 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
   assert.equal(await row(phone, 'Aria').count(), 0)
 })
 
+// A server of this test's own, and a device whose person is its admin, marked
+// with the command that whoever runs it has.
+async function adminsDevice(t: TestContext) {
+  const folder = await newFolder()
+  const file = join(folder, 'place.sqlite')
+  const server = await startOnNode({}, file, join(folder, 'files'))
+  t.after(async () => {
+    await server.stop()
+    await rm(folder, { recursive: true })
+  })
+  const page = await device()
+  const { key } = await personOf(await startKeeping(page, server))
+  await markAdmin([key], { PLACE_DB: file })
+  return { page, server, key }
+}
+
+const people = (page: Page) => page.locator('#people')
+const personRow = (page: Page, name: string) =>
+  people(page).locator('.people > li').filter({ hasText: name })
+
+async function openPeople(page: Page): Promise<void> {
+  await openPanel(page)
+  await page.getByRole('button', { name: 'People' }).click()
+  await people(page).getByText('Everyone together').waitFor()
+}
+
+test('a person sees how much room they use, and neither “People” nor anything fetched for it', async () => {
+  const page = await device()
+  await startKeeping(page)
+  const made = requestsOf(page.context())
+  await openPanel(page)
+  await inPanel(page, 'You use 0 MB of 900 MB.').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'People' }).count(), 0)
+  assert.deepEqual(
+    made.filter(({ path }) => /people|PeoplePanel/i.test(path)),
+    [],
+  )
+})
+
+test('an admin makes a code for someone, which is shown once, copied, and lets that person in under the name it was given', async (t) => {
+  const { page, server } = await adminsDevice(t)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  // The browser of the tests has no sheet to share with.
+  await page.evaluate(() => {
+    navigator.share = async (data) => {
+      document.documentElement.dataset.shared = data?.text
+    }
+  })
+  await openPeople(page)
+  await page.getByText('Invite someone').click()
+  await page.getByLabel('Their name').fill('Clara')
+  await page.getByRole('button', { name: 'Make a code' }).click()
+  const code = await people(page).locator('.invite-code').innerText()
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await people(page).getByText('Copied.').waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code)
+  await page.getByRole('button', { name: 'Share' }).click()
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.shared),
+    `Invite code for Gakufu: ${code}\n${address}`,
+  )
+
+  await people(page).getByRole('button', { name: 'Close' }).click()
+  await openPeople(page)
+  await people(page).locator('.codes li').filter({ hasText: 'Clara' }).waitFor()
+  assert.equal(await people(page).getByText(code).count(), 0)
+
+  const phone = await device()
+  await openPanel(phone)
+  await nameServer(phone, server.address)
+  await typeAsked(phone, await bringCode(phone, code))
+  await inPanel(phone, 'Synced.').waitFor()
+  await people(page).getByRole('button', { name: 'Close' }).click()
+  await openPeople(page)
+  await personRow(page, 'Clara').getByText('0 MB of 900 MB').waitFor()
+  assert.equal(await people(page).locator('.codes li').count(), 0)
+})
+
+test('a code that an admin cancels lets nobody in', async (t) => {
+  const { page, server } = await adminsDevice(t)
+  await openPeople(page)
+  await page.getByText('Invite someone').click()
+  await page.getByRole('button', { name: 'Make a code' }).click()
+  const code = await people(page).locator('.invite-code').innerText()
+  await people(page).getByRole('button', { name: 'Cancel' }).click()
+  await people(page).getByText('Codes not used yet').waitFor({
+    state: 'detached',
+  })
+
+  const phone = await device()
+  await openPanel(phone)
+  await nameServer(phone, server.address)
+  await phone.getByLabel('Invite code').fill(code)
+  await phone.getByRole('button', { name: 'Next' }).click()
+  await phone.getByRole('alert').waitFor()
+})
+
+test('an admin gives a person other room, blocks them, and lets them in again, and has no way to block themselves', async (t) => {
+  const { page, server } = await adminsDevice(t)
+  const phone = await device()
+  await startKeeping(phone, server)
+  await openPeople(page)
+  await personRow(page, 'You').locator('summary').click()
+  assert.equal(
+    await personRow(page, 'You').getByRole('button', { name: 'Block' }).count(),
+    0,
+  )
+
+  // The server's own first admin has joined too, before the phone's person.
+  const theirs = personRow(page, 'Joined on').last()
+  await theirs.locator('summary').click()
+  await theirs.getByLabel('Room').selectOption('250 MB')
+  await theirs.getByRole('button', { name: 'Set' }).click()
+  await theirs.getByText('0 MB of 250 MB').waitFor()
+  await theirs.getByRole('button', { name: 'Block', exact: true }).click()
+  await theirs.getByText('(blocked)').waitFor()
+  await phone.reload()
+  await footSays(phone, 'The server has blocked you.').waitFor()
+  await theirs.getByRole('button', { name: 'Unblock' }).click()
+  await theirs.getByText('(blocked)').waitFor({ state: 'detached' })
+  await phone.reload()
+  await synced(phone)
+})
+
 test('leaving a place ends the send another tab has under way, and lets no tab send again', async () => {
   // A place chosen in one tab is the other tab's too.
   const desk = await device()
@@ -1864,10 +1990,13 @@ test('the words bring a person back on another device before any score has been 
   const words = await startKeeping(desk)
   const phone = await device()
   await getBack(phone, words)
+  // Beside what the open panel asks: what the place is, and the room there is.
+  const asides = ['/v1/place', '/v1/room']
   assert.deepEqual(
     sent
       .filter(
-        ({ origin, path }) => origin === place.address && path !== '/v1/place',
+        ({ origin, path }) =>
+          origin === place.address && !asides.includes(path),
       )
       .map(({ method, path }) => `${method} ${path}`),
     ['POST /v1/invite', 'PUT /v1/library', 'GET /v1/library'],

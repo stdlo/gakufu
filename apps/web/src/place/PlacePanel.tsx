@@ -3,20 +3,19 @@ import {
   checkInvite,
   checkPlace,
   identityOf,
-  InviteError,
   inviteOf,
   newSecret,
-  OtherProtocol,
   PhraseError,
   phraseOf,
   placeAddress,
   PlaceError,
-  PlaceLies,
   secretOf,
 } from '@gakufu/place'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { onSynced, usePlace } from '../place.ts'
 import { loadKept, type Kept } from './identity.ts'
+import { PLAIN, typedIn, useWork, WordsField } from './panelParts.tsx'
+import { RoomLine } from './RoomLine.tsx'
 import { wordsOf } from './standingWords.ts'
 import { isKnownAt, joinPlace, leavePlace, noteWords } from './syncing.ts'
 
@@ -48,85 +47,10 @@ async function isAble(): Promise<boolean> {
   )
 }
 
-function whyNot(error: unknown): string {
-  if (
-    error instanceof AddressError ||
-    error instanceof InviteError ||
-    error instanceof PhraseError
-  ) {
-    return error.message
-  }
-  if (error instanceof OtherProtocol) {
-    return wordsOf(error.isLater ? 'newer' : 'older')
-  }
-  if (error instanceof PlaceLies) return wordsOf('wrong')
-  if (error instanceof PlaceError) {
-    const { status, reason } = error
-    if (status === undefined) {
-      return 'The server wasn’t reached. Check the network.'
-    }
-    if (status >= 500) return 'The server is down. Try again later.'
-    // A place from before there were invite codes knows of none.
-    if (status === 404) return wordsOf('older')
-    return wordsOf(reason ?? 'refused')
-  }
-  // Nothing foreseen: what it was is in the browser's log, and its name here.
-  console.error(error)
-  return `It failed: ${error instanceof Error ? error.name : 'no reason given'}.`
-}
-
-// What was typed in each field of that name, in order.
-function typedIn(event: FormEvent<HTMLFormElement>, name: string): string[] {
-  event.preventDefault()
-  return new FormData(event.currentTarget).getAll(name).map(String)
-}
-
 // Three of the words' numbers, one from each third, picked anew each time.
 function threeOf(words: string[]): number[] {
   const third = words.length / 3
   return [0, 1, 2].map((nth) => Math.floor((nth + Math.random()) * third))
-}
-
-// How a field for a code or a word is typed in: as it is, with nothing
-// corrected or remembered.
-const PLAIN = {
-  autoCapitalize: 'off',
-  autoComplete: 'off',
-  spellCheck: false,
-  required: true,
-}
-
-function WordsField(props: { label: string }) {
-  return (
-    <label className="field">
-      <span>{props.label}</span>
-      <textarea name="words" rows={3} {...PLAIN} />
-    </label>
-  )
-}
-
-// The work of a press, one at a time, with why it was not done said under
-// the buttons.
-function useWork() {
-  const [problem, setProblem] = useState<string>()
-  const [isBusy, setBusy] = useState(false)
-  async function run(work: () => Promise<void>) {
-    setProblem(undefined)
-    setBusy(true)
-    try {
-      await work()
-    } catch (error) {
-      setProblem(whyNot(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const refusal = problem && (
-    <p className="problem" role="alert">
-      {problem}
-    </p>
-  )
-  return { run, isBusy, refusal, forget: () => setProblem(undefined) }
 }
 
 // The address that was typed, once a place answers there.
@@ -344,6 +268,7 @@ function Chosen(props: { address: string }) {
         <p className="detail typed">{new URL(props.address).host}</p>
       )}
       <p role="status">{standing === 'noWords' ? wordsOf('kept') : says}</p>
+      {kept && <RoomLine address={kept.address} />}
       {kept?.hasPasskey && <WordsCheck kept={kept} />}
       <button disabled={isBusy} onClick={() => run(leavePlace)}>
         Stop syncing

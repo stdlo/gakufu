@@ -7,25 +7,43 @@ import {
   type ServerResponse,
 } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { createPlace, refused } from './place.ts'
+import { FILE_PART_BYTES, SEAL_BYTES } from '@gakufu/place/protocol'
+import { refused } from './answers.ts'
+import { folderAt } from './folder.ts'
+import { createPlace } from './place.ts'
 import type { Settings } from './settings.ts'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 
 // Makes the tables a database file does not have yet: each file of
-// `migrations`, in the order of their names, the same files D1 is given.
-// The file's own counter says how many it has had.
+// `migrations`, in the order of their names, the same files D1 is given. As
+// D1 does, it keeps the names of those it has had, so that one whose number
+// was left free for it is not passed over. A database from before that has
+// only their count.
 function migrate(database: DatabaseSync): void {
   const files = readdirSync(MIGRATIONS)
     .filter((name) => name.endsWith('.sql'))
     .toSorted()
-  const row = database.prepare('PRAGMA user_version').get()
-  const done = Number(row?.user_version ?? 0)
-  for (const [index, name] of files.entries()) {
-    if (index < done) continue
+  database.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY)')
+  const note = database.prepare('INSERT INTO migrations (name) VALUES (?)')
+  const had = () =>
+    database
+      .prepare('SELECT name FROM migrations')
+      .all()
+      .map(({ name }) => String(name))
+  if (had().length === 0) {
+    const counted = database.prepare('PRAGMA user_version').get()
+    const done = Number(counted?.user_version ?? 0)
+    database.exec('BEGIN')
+    for (const name of files.slice(0, done)) note.run(name)
+    database.exec('COMMIT')
+  }
+  const done = new Set(had())
+  for (const name of files) {
+    if (done.has(name)) continue
     database.exec('BEGIN')
     database.exec(readFileSync(new URL(name, MIGRATIONS), 'utf8'))
-    database.exec(`PRAGMA user_version = ${index + 1}`)
+    note.run(name)
     database.exec('COMMIT')
   }
 }
@@ -60,11 +78,13 @@ function senderAddress(
 export type Started = { port: number; stop: () => Promise<void> }
 
 // Starts the place on `port`, or on a free one for 0, with its scores in
-// the SQLite file at `file`.
+// the SQLite file at `file`, and people's files in the folder at `folder`.
+// Without one it keeps no files.
 export async function startPlace(
   settings: Settings,
   file: string,
   port: number,
+  folder?: string,
 ): Promise<Started> {
   const database = new DatabaseSync(file)
   migrate(database)
@@ -75,6 +95,12 @@ export async function startPlace(
         Number(database.prepare(sql).run(...values).changes),
     },
     settings,
+    folder === undefined ? undefined : await folderAt(folder),
+  )
+  // The longest body that is taken: a score's, or that of a file's part.
+  const longest = Math.max(
+    settings.limits.scoreBytes,
+    folder === undefined ? 0 : FILE_PART_BYTES + SEAL_BYTES,
   )
   // Sends an answer as the handler made it, with the headers that let a
   // page of another site read it.
@@ -89,7 +115,7 @@ export async function startPlace(
   const server = createServer((incoming, outgoing) => {
     const respond = async () => {
       const { method = 'GET', url = '/' } = incoming
-      const body = await bodyOf(incoming, settings.limits.scoreBytes)
+      const body = await bodyOf(incoming, longest)
       if (!body) {
         // The rest of the body is not read, so the connection ends here.
         outgoing.setHeader('Connection', 'close')

@@ -2,15 +2,24 @@
 // is signed and checked, what an invite code is, and how text is hashed. Nothing here reads a
 // score.
 
-export { sha256Hex, utf8 } from './bytes.ts'
+export { sha256Hex, toBase64Url, utf8 } from './bytes.ts'
 export {
+  FILE_PART_BYTES,
   MOST_CHANGES,
+  MOST_NAMED,
+  MOST_PARTS,
   PROTOCOL,
+  SEAL_BYTES,
   type Change,
   type Changes,
   type Description,
+  type FileHeld,
+  type Invited,
+  type People,
+  type Person,
   type Reason,
   type Refused,
+  type Room,
 } from './contract.ts'
 export { inviteHash, inviteOf, newInvite } from './invite.ts'
 export {

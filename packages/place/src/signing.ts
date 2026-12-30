@@ -20,7 +20,9 @@ export type Asked = {
   path: string
   // The condition a write is made on, as `conditionOf` gives it.
   condition: string
-  body: Uint8Array<ArrayBuffer>
+  // The body, or its SHA-256 in hex where whoever stores the body checks it
+  // against that, so that a large one is not read to know who sent it.
+  body: Uint8Array<ArrayBuffer> | { sha256: string }
 }
 
 // The condition a write is made on: the revision it replaces, `*` for a
@@ -57,7 +59,7 @@ async function signedLines(
     asked.path,
     seconds,
     asked.condition,
-    await sha256Hex(asked.body),
+    'sha256' in asked.body ? asked.body.sha256 : await sha256Hex(asked.body),
   ]
   return utf8(lines.join('\n'))
 }

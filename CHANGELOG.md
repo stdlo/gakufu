@@ -275,6 +275,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “People”, under “Syncing” for whoever runs the server: who syncs with it, how much each uses, how much they may, “Block”, and “Invite someone”, which makes a code to copy or share.
+- “Syncing” says how much of your room on the server you use.
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and where there are several, one row does all.
 - An Apple Pencil writes on the pages of a book as soon as it touches them, with nothing to open first, while a finger turns the page as before. Once it was used in a score, a hand that rests on the screen does nothing. What is written is saved at once and stays beside its notes, whether the page is cleaned or as it was, and in each piece cut from it.

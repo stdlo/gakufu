@@ -8,12 +8,14 @@ import { test, type TestContext } from 'node:test'
 import {
   AddressError,
   checkPlace,
+  filesOf,
   identityOf,
   newSecret,
   OtherProtocol,
   PlaceError,
   PlaceLies,
   placeOf,
+  roomAt,
 } from '../src/index.ts'
 
 // A server that answers every request with `answer`, until the test ends.
@@ -133,4 +135,16 @@ test('a place that takes itself to be at another address than the one asked is n
     }),
   )
   await assert.rejects(checkPlace(place.address), AddressError)
+})
+
+test('a place from before it kept files says nothing of a person’s room, and a file for it is refused for that reason', async (t) => {
+  const place = await answering(t, (response) =>
+    response.writeHead(404).end('Not found'),
+  )
+  const person = await identityOf(newSecret())
+  assert.equal(await roomAt(place.address, person), undefined)
+  await assert.rejects(
+    filesOf(place.address, person).put(new Blob(['a page'])),
+    (error) => error instanceof PlaceError && error.reason === 'noFiles',
+  )
 })
