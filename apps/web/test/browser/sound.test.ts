@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
+import { breakableSound, type Breakage } from './breakableSound.ts'
 import { savedScore } from './savedScore.ts'
 import {
   audioSession,
@@ -10,6 +11,7 @@ import {
   openApp,
   openSample,
   settled,
+  stopClockIn,
 } from './editorPage.ts'
 
 // Opens the sample score in a browser whose sound `standIn` has changed, and
@@ -32,9 +34,19 @@ test('sound the browser keeps off until a touch is told of, and Play can be pres
   assert.deepEqual(errors, [])
 })
 
+// Moves the page's clock on past how long the app waits for sound to
+// start: from the output it has, and then from another one.
+async function waitedOut(page: Page): Promise<void> {
+  await page.clock.runFor(2200)
+  await settled(page)
+  await page.clock.runFor(2200)
+}
+
 test('sound that never starts is told of, but not when it was paused meanwhile', async () => {
-  const { page, errors } = await openApp(() => {
-    AudioContext.prototype.resume = () => new Promise(() => undefined)
+  const { page, errors } = await openApp(breakableSound)
+  await page.evaluate(() => {
+    window.sound.breaksAll = true
+    window.sound.breakAs('unanswering')
   })
   // The test moves the page's clock on, past how long the app waits for
   // sound to start.
@@ -42,14 +54,14 @@ test('sound that never starts is told of, but not when it was paused meanwhile',
   await openSample(page, 'Ode to Joy')
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await play.click()
-  const reason = page.getByText('the browser couldn’t start it')
-  await page.clock.fastForward(3200)
+  const reason = page.getByText('The sound didn’t start. Press Play again.')
+  await waitedOut(page)
   await reason.waitFor()
   await play.waitFor()
   await page.keyboard.press('Space')
   await reason.waitFor({ state: 'hidden' })
   await page.keyboard.press('Space')
-  await page.clock.fastForward(3200)
+  await waitedOut(page)
   await settled(page)
   assert.equal(await reason.count(), 0)
   assert.deepEqual(errors, [])
@@ -64,7 +76,7 @@ test('a browser with no sound output says so', async () => {
       }
     }
   })
-  await page.getByText('the browser couldn’t start it').waitFor()
+  await page.getByText('The sound didn’t start. Press Play again.').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -136,7 +148,6 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   await page.getByRole('button', { name: 'Close' }).click()
   await play.click()
   await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
-  assert.equal(await page.evaluate(() => window.started?.made), 0)
   assert.equal(await page.locator('.status .notice').count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -231,22 +242,15 @@ test('a sound chosen from the command list says how much it fetches, is fetched 
 
 test('a sound that fails to come after another was chosen says nothing over that one', async () => {
   const { page, errors } = await openApp()
-  let fail = (): void => undefined
-  const isFailing = new Promise<void>((resolve) => {
-    fail = resolve
-  })
-  await page.route('**/later/sounds/**', async (route) => {
-    await isFailing
-    await route.abort()
-  })
+  // The server never answers, so what fails is what the app calls off.
+  await page.route('**/later/sounds/**', () => undefined)
   await openSample(page, 'Ode to Joy')
   await page.getByRole('button', { name: 'This score' }).click()
   const asked = page.waitForRequest('**/later/sounds/**')
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   await asked
-  await page.getByRole('button', { name: 'Piano, Made here' }).click()
   const failed = page.waitForEvent('requestfailed')
-  fail()
+  await page.getByRole('button', { name: 'Piano, Made here' }).click()
   await failed
   await settled(page)
   assert.equal(await chosenSound(page), 'Piano, Made here')
@@ -269,6 +273,281 @@ test('a browser with an audio session is told the sound is for listening to once
     'auto',
   )
   assert.deepEqual([...errors, ...untouched.errors], [])
+})
+
+// Waits until the line that follows the sound moves, which is only there
+// while the score plays.
+async function lineMoves(page: Page): Promise<void> {
+  await page.locator('.playhead').waitFor()
+  const from = await lineAt(page)
+  await page.waitForFunction((before) => {
+    const line = document.querySelector('.playhead:not([hidden])')
+    return line !== null && line.getBoundingClientRect().left !== before
+  }, from)
+}
+
+function lineAt(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document.querySelector('.playhead')?.getBoundingClientRect().left ?? 0,
+  )
+}
+
+const BREAKAGES: [Breakage, string][] = [
+  ['unanswering', 'that never answers when it is asked to run'],
+  ['still', 'that says it runs while its clock stands still'],
+  ['interrupted', 'that another app took and never gave back'],
+  ['closed', 'that the browser closed'],
+]
+
+for (const [breakage, told] of BREAKAGES) {
+  test(`Play goes on where it was paused after an output ${told}`, async (t) => {
+    const { page, errors } = await openApp(breakableSound)
+    await page.clock.install()
+    await openSample(page, 'Ode to Joy')
+    const play = page.getByRole('button', { name: 'Play', exact: true })
+    await play.click()
+    await lineMoves(page)
+    // Past the time in which an output may still be waking.
+    await page.clock.fastForward(3000)
+    await page.getByRole('button', { name: 'Pause' }).click()
+    await page.evaluate((as) => window.sound.breakAs(as), breakage)
+    const pressed = performance.now()
+    await play.click()
+    await lineMoves(page)
+    t.diagnostic(`${Math.round(performance.now() - pressed)} ms`)
+    assert.deepEqual(
+      await page.evaluate(() => [window.sound.opened, window.sound.open]),
+      [2, 1],
+    )
+    assert.equal(await page.locator('.status .notice').count(), 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
+// Outputs that stand still only because the device behind them is waking,
+// with what brings the page to where Play finds one.
+const WAKING: [string, (page: Page, play: Locator) => Promise<void>][] = [
+  [
+    'has never run and is slow to start',
+    (page) => page.evaluate(() => window.sound.breakAs('unanswering')),
+  ],
+  [
+    'stands still again just after it started',
+    async (page, play) => {
+      await play.click()
+      await lineMoves(page)
+      await page.getByRole('button', { name: 'Pause' }).click()
+      await page.evaluate(() => window.sound.breakAs('still'))
+    },
+  ],
+]
+
+for (const [how, bringTo] of WAKING) {
+  test(`Play waits for an output that ${how}, and opens no other`, async () => {
+    const { page, errors } = await openApp(breakableSound)
+    await page.clock.install()
+    await openSample(page, 'Ode to Joy')
+    const play = page.getByRole('button', { name: 'Play', exact: true })
+    await bringTo(page, play)
+    await stopClockIn(page, 500)
+    const asked = await page.evaluate(() => window.sound.asked)
+    await play.click()
+    await page.waitForFunction((n) => window.sound.asked > n, asked)
+    await page.clock.runFor(1500)
+    await page.evaluate(() => window.sound.giveBack())
+    await page.clock.resume()
+    await lineMoves(page)
+    assert.deepEqual(
+      await page.evaluate(() => [window.sound.opened, window.sound.open]),
+      [1, 1],
+    )
+    assert.equal(await page.locator('.status .notice').count(), 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a score whose sound is taken while it plays is paused and says so, and Play goes on from there, given back or not', async () => {
+  const { page, errors, play } = await playWith(breakableSound)
+  const stopped = page.getByText('The sound stopped. Press Play to go on.')
+  await page.waitForFunction(() => window.sound.opened === 1)
+  await lineMoves(page)
+  const from = await lineAt(page)
+  await page.evaluate(() => window.sound.breakAs('interrupted'))
+  await stopped.waitFor()
+  await play.click()
+  await lineMoves(page)
+  assert.ok((await lineAt(page)) > from)
+  await page.evaluate(() => window.sound.breakAs('interrupted'))
+  await stopped.waitFor()
+  await page.evaluate(() => window.sound.giveBack())
+  await play.click()
+  await lineMoves(page)
+  assert.equal(await page.evaluate(() => window.sound.open), 1)
+  assert.equal(await stopped.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('Play that can’t work says why within moments, with a “?” to the state of the sound, which can be copied', async () => {
+  const { page, errors, play } = await playWith(() => undefined)
+  await page.addInitScript(breakableSound)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await play.click()
+  await lineMoves(page)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.evaluate(() => {
+    window.sound.breaksAll = true
+    window.sound.breakAs('interrupted')
+  })
+  await play.click()
+  await page
+    .getByText('Another app may have the sound. End it, then Play.')
+    .waitFor()
+  await play.waitFor()
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = (text) => {
+      document.body.dataset.copied = text
+      return Promise.resolve()
+    }
+  })
+  await page
+    .getByRole('button', { name: 'Help: When Play does nothing' })
+    .click()
+  await page.getByRole('button', { name: 'Copy the sound’s state' }).click()
+  await page.getByText('The state is copied.').waitFor()
+  const copied = await page.evaluate(() => document.body.dataset.copied ?? '')
+  assert.match(copied, /^Gakufu dev, in a browser\noutput 2: interrupted, /)
+  assert.match(copied, /\nclock: 0\.00 s, moved 0\.00 s in 0\.3 s\n/)
+  assert.match(copied, /\nsession: /)
+  assert.match(copied, /\n\d\d:\d\d:\d\d output 1 given up: interrupted\n/)
+  assert.doesNotMatch(copied, /Ode to Joy/)
+
+  // Once the other app is done, the next press plays.
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    window.sound.breaksAll = false
+  })
+  await play.click()
+  await lineMoves(page)
+  assert.deepEqual(errors, [])
+})
+
+// A sound whose recordings are held up at one of two places, and what lets
+// the next asking through.
+const HELD_UP: [string, (page: Page) => Promise<() => Promise<void>>][] = [
+  [
+    'are never sent',
+    async (page) => {
+      await page.route('**/later/sounds/**', () => undefined)
+      return () => page.unrouteAll()
+    },
+  ],
+  [
+    'are never decoded',
+    async (page) => {
+      await page.evaluate(() => {
+        const decode = BaseAudioContext.prototype.decodeAudioData
+        BaseAudioContext.prototype.decodeAudioData = () =>
+          new Promise(() => undefined)
+        window.addEventListener('decodes', () => {
+          BaseAudioContext.prototype.decodeAudioData = decode
+        })
+      })
+      return () =>
+        page.evaluate(() => {
+          window.dispatchEvent(new Event('decodes'))
+        })
+    },
+  ],
+]
+
+for (const [how, holdUp] of HELD_UP) {
+  test(`a score whose recordings ${how} plays at once in the sound made here, and the next Play after they are given up asks afresh`, async () => {
+    const { page, errors } = await openApp(notesCounted)
+    await page.clock.install()
+    await openSample(page, 'Ode to Joy')
+    const letThrough = await holdUp(page)
+    await page.getByRole('button', { name: 'This score' }).click()
+    await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await lineMoves(page)
+    assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+    await page.getByRole('button', { name: 'Pause' }).click()
+
+    await page.clock.fastForward(41_000)
+    await page.getByText('“Flute” didn’t load.').waitFor()
+    await letThrough()
+    // The recordings that go round are not counted, so what is waited for
+    // is that they are ready.
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await lineMoves(page)
+    await recordingsReady(page, 'flute')
+    assert.deepEqual(errors, [])
+  })
+}
+
+// Opens Help at the state of the sound until the recordings it holds are
+// those of this sound alone.
+async function recordingsReady(page: Page, sound: string): Promise<void> {
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Help: Sounds' }).click()
+  const entry = page.locator('#help-silence')
+  const line = entry.getByText(`recordings: ${sound}\n`)
+  for (;;) {
+    await entry.locator('summary').click()
+    await entry.locator('.sound-state').waitFor()
+    if ((await line.count()) > 0) break
+    await entry.locator('summary').click()
+  }
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+}
+
+test('a score changes over to its recordings as it plays, once they are here', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  const { promise: isLetThrough, resolve: letThrough } =
+    Promise.withResolvers<void>()
+  await page.route('**/later/sounds/**', async (route) => {
+    await isLetThrough
+    await route.continue()
+  })
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await lineMoves(page)
+  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
+  letThrough()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a sound changed ten times in a row while the score plays leaves Play working, and only the last one’s recordings held', async () => {
+  const { page, errors, play } = await playWith(breakableSound)
+  await lineMoves(page)
+  await page.getByRole('button', { name: 'This score' }).click()
+  const sounds = ['Flute', 'Grand piano', 'Baroque recorder', 'Nylon-string']
+  for (let change = 0; change < 10; change += 1) {
+    await page
+      .locator('.sounds')
+      .getByRole('button', {
+        name: new RegExp(`^${sounds[change % sounds.length]}.*, Loads`),
+      })
+      .click()
+  }
+  await page.getByRole('button', { name: 'Close' }).click()
+  await lineMoves(page)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await play.click()
+  await lineMoves(page)
+  await recordingsReady(page, 'grand-piano')
+  assert.equal(await page.evaluate(() => window.sound.open), 1)
+  assert.deepEqual(errors, [])
 })
 
 test('the speed slider says how fast the score will play', async () => {

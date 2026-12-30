@@ -10,7 +10,7 @@ import {
   withoutGaps,
   type SampleListener,
 } from '@gakufu/core'
-import { Click, setAudioSession } from '@gakufu/playback'
+import { Click, setAudioSession, turnOn, type Output } from '@gakufu/playback'
 // The build keeps the worklet a file of its own, which every browser
 // loads; a file this small would otherwise be folded into the script.
 import captureUrl from './capture.worklet.js?url&no-inline'
@@ -22,6 +22,8 @@ export type Microphone = {
   // The microphone and the speakers in use, by the browser's names for
   // them.
   devices: string
+  // Whose clock its samples are timed on.
+  output: Output
   // Hands the samples to a listener from now on, in place of the last, with
   // silence for those the device never handed over.
   hearWith: (listener: SampleListener) => void
@@ -38,7 +40,6 @@ let lastWanted: AbortSignal | undefined
 // signal is aborted. Rejects when the user or the browser refuses, or when
 // it is opened too late. `onGone` is called when it is unplugged.
 export async function openMicrophone(
-  context: AudioContext,
   onGone: () => void,
   signal: AbortSignal,
 ): Promise<Microphone> {
@@ -77,6 +78,9 @@ export async function openMicrophone(
   }
 
   const devices = await devicesInUse(stream)
+  // Recording as well as playing may have cost the page the output it had.
+  const output = await turnOn()
+  const { context } = output
   try {
     await context.audioWorklet.addModule(captureUrl)
   } catch (error) {
@@ -99,6 +103,7 @@ export async function openMicrophone(
   })
   return {
     devices,
+    output,
     hearWith: (listener) => {
       const hear = withoutGaps(listener, context.sampleRate)
       capture.port.onmessage = ({
@@ -144,10 +149,10 @@ const TEST_GIVEN_UP_MILLISECONDS = 8000
 // time the last click could be heard at, by the audio clock: a busy device
 // falls behind the time of day, and its samples come later still.
 export async function measureDelay(
-  context: AudioContext,
   microphone: Microphone,
   signal: AbortSignal,
 ): Promise<number | undefined> {
+  const { output } = microphone
   let from: number | undefined
   let until = Infinity
   const pieces: Float32Array[] = []
@@ -158,7 +163,8 @@ export async function measureDelay(
     if (time >= until) heard.resolve()
   })
   const click = new Click()
-  const started = await click.start(
+  const started = click.start(
+    output,
     (after, before) =>
       TEST_CLICKS.filter((time) => time >= after && time < before).map(
         (time) => ({ time, isDownbeat: false }),
@@ -186,7 +192,7 @@ export async function measureDelay(
   const start = from ?? started
   return clickDelay(
     recorded,
-    context.sampleRate,
+    output.context.sampleRate,
     TEST_CLICKS.map((time) => started + time - start),
   )
 }

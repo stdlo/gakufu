@@ -18,8 +18,14 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   sounds: [
     'A sound with a size is recordings of the instrument.',
     'They are fetched when it is first heard or chosen, then kept on this device.',
+    'Until they are here, a score plays in a sound made here.',
     '“Made here” needs nothing fetched.',
     'Export MIDI names the part’s instrument, not its sound.',
+  ],
+  silence: [
+    'Press Play again. Each press starts the sound afresh, so there is no need to reload.',
+    'A call, an alarm, or another app can hold the sound. End it, then press Play.',
+    'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
   ],
   keys: [
     '“J K through a chord”: J and K go through a chord’s notes one at a time before the next staff.',

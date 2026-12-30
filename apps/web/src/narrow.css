@@ -244,6 +244,15 @@
     padding: var(--space-4) var(--space-12);
   }
 
+  /* A notice's “?” is at the end of its row. */
+  .status .notice:has(+ .help-at) {
+    flex: 1 1 calc(100% - var(--control) - 2 * var(--space-12));
+  }
+
+  .status .help-at {
+    order: 1;
+  }
+
   /* The open list says it already. */
   .editor:has(.check-list) .status .checking {
     display: none;

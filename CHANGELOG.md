@@ -127,6 +127,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
+- Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
+- A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that come slowly are waited for, and each is kept as it comes; when nothing more comes for 40 seconds the score says so, and the next Play asks for the rest.
+- When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.
+- The recordings of a sound that no part has any more are let go from memory.
+- A sound is fetched afresh the next time it is asked for when one of its recordings stalled on its way, where it stayed stuck even after a reload.
 - Each part has a sound, chosen in “This score” or from the command list, heard before it is chosen, and kept with the score: the app's own, or recordings of a grand piano, a nylon-string or steel-string guitar, a baroque recorder, or a flute, fetched when first used and kept for use with no network.
 - On an iPhone or iPad a score is heard with the silent switch on, from iOS 17.
 - A third ending in which the next repeat starts is played on a third pass, where its repeat was played only twice.
@@ -138,6 +144,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- A take whose sound stops under it ends and says so, with what was played kept, and the next one starts on a sound that works.
 - On a busy or slow device the delay of the speakers is measured as it is, and notes played into the microphone are written at their time: sound the device skipped was left out of the count, so the delay came out short, or the clicks were said not to be heard.
 - In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
 - Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.
