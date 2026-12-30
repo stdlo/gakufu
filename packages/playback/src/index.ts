@@ -1,4 +1,4 @@
-export * from './click.ts'
+export { Click } from './click.ts'
 export {
   audioOutput,
   expectSound,
