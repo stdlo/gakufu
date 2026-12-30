@@ -468,6 +468,15 @@ test('ChordPro is read with its sections, its tab, and its shapes, and what no s
   })
 })
 
+test('a shape that ChordPro defines with its finger numbers is read, and they are told of', () => {
+  const { song, told } = readSong(
+    '{define: Am base-fret 1 frets x 0 2 2 1 0 fingers 0 0 2 3 1 0}\n[Am]la',
+    'pro',
+  )
+  assert.deepEqual(song.shapes, [{ name: 'Am', frets: [null, 0, 2, 2, 1, 0] }])
+  assert.deepEqual(told, [{ what: 'Finger numbers of chord shapes', count: 1 }])
+})
+
 test('a text that is no song is refused in words', () => {
   assert.equal(
     refusalOf(' \n'),

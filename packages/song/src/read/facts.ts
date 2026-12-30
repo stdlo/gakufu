@@ -166,12 +166,12 @@ const DIRECTIVES = new Map<string, (facts: Facts, value: string) => boolean>([
 ])
 
 const DEFINED =
-  /^(\S+)\s+(?:base-fret\s+(\d{1,2})\s+)?frets\s+((?:(?:-1|\d{1,2}|[xn])(?:\s+|$)){1,12})(.*)$/i
+  /^(\S+)\s+(?:base-fret\s+(\d{1,2})\s+)?frets\s+((?:(?:-1|\d{1,2}|[xn])(?:\s+|$)){1,12})(fingers(?:\s+[-\dtxn]+)*\s*)?$/i
 
 // The shape a directive such as "{define: Am base-fret 1 frets x 0 2 2 1 0}"
 // gives. Its frets are counted from the base fret, but for an open string.
-function takeDefined(facts: Facts, value: string): boolean {
-  const [, name = '', base = '1', typed = '', rest] =
+function takeDefined(facts: Facts, value: string, { tell }: Teller): boolean {
+  const [, name = '', base = '1', typed = '', fingers] =
     DEFINED.exec(withPlainSigns(value)) ?? []
   const frets = typed
     .trim()
@@ -180,7 +180,9 @@ function takeDefined(facts: Facts, value: string): boolean {
       const number = /^\d+$/.test(fret) ? Number(fret) : null
       return number ? number + Number(base) - 1 : number
     })
-  return rest === '' && addShape(facts.shapes, { name, frets })
+  const isTaken = addShape(facts.shapes, { name, frets })
+  if (isTaken && fingers) tell('Finger numbers of chord shapes')
+  return isTaken
 }
 
 // What ChordPro says of a song that this one has no field for is kept as it is.
@@ -189,7 +191,11 @@ const REMARKED =
 
 // A directive as nothing where the song has what it says, a remark where it
 // says something else of the song, or itself.
-function withoutDirective(facts: Facts, line: TypedLine): Piece[] {
+function withoutDirective(
+  facts: Facts,
+  line: TypedLine,
+  teller: Teller,
+): Piece[] {
   let { name, value } = directiveIn(line.text)
   if (name === 'meta') {
     const [, item = '', said = ''] = /^(\S+)\s+(.*)$/.exec(value) ?? []
@@ -200,7 +206,7 @@ function withoutDirective(facts: Facts, line: TypedLine): Piece[] {
   const isShape = name === 'define' || name === 'chord'
   if (!take && !isShape && !REMARKED.test(name)) return [{ kind: 'line', line }]
   if (!value || take?.(facts, value)) return []
-  if (isShape && takeDefined(facts, value)) return []
+  if (isShape && takeDefined(facts, value, teller)) return []
   const named = name.slice(0, 1).toUpperCase() + name.slice(1)
   return [{ kind: 'remark', number: line.number, text: `${named}: ${value}` }]
 }
@@ -227,11 +233,12 @@ function withoutFact(
   piece: Piece,
   isBeforeMusic: boolean,
   facts: Facts,
+  teller: Teller,
 ): Piece[] {
   if (piece.kind !== 'line') return [piece]
   const { line } = piece
   const { read, text, number } = line
-  if (read.kind === 'directive') return withoutDirective(facts, line)
+  if (read.kind === 'directive') return withoutDirective(facts, line, teller)
   if (read.kind === 'shape') return takeShapes(facts, text) ? [] : [piece]
   const isWords = read.kind === 'words' && isBeforeMusic
   if (read.kind !== 'fact' && !isWords) return [piece]
@@ -302,7 +309,7 @@ export function withoutFacts(
 ): Piece[] {
   const start = pieces.findIndex(isOfMusic)
   const left = pieces.map((piece, index) =>
-    withoutFact(piece, index < start, facts),
+    withoutFact(piece, index < start, facts, teller),
   )
   // The words a text starts with, up to the first line of anything else.
   const isWords = (piece: Piece | undefined, index: number) =>
