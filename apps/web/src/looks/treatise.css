@@ -334,18 +334,6 @@
     border: none;
   }
 
-  [data-look='treatise'] .tools-of {
-    border-bottom: 2px solid var(--ink);
-  }
-
-  [data-look='treatise'] .tools-of i {
-    border: none;
-  }
-
-  [data-look='treatise'] .tools-of .pressed {
-    background: var(--ink);
-  }
-
   .miniature[data-look='treatise'] .mini-paper {
     box-shadow: none;
   }

@@ -368,15 +368,6 @@
     border-radius: 999px;
   }
 
-  [data-look='riso'] .tools-of i {
-    border: none;
-    box-shadow: calc(var(--riso-askew) * 2px) 2px 0 var(--riso-second);
-  }
-
-  [data-look='riso'] .tools-of .pressed {
-    box-shadow: none;
-  }
-
   /* Its picture in Options, and a colour as its pair of inks. */
   .miniature[data-look='riso'] .mini-bar {
     border-bottom: 2px solid var(--riso-second);
