@@ -3,7 +3,8 @@
 // replaces, so of two devices that changed one score while apart only the first
 // is taken. The second then keeps both: its own stays the score, and the other
 // device's becomes a second score beside it. Nothing is merged, and nothing is
-// lost.
+// lost. What is of a book's pages has parts that can be told apart, as the lines
+// written on a page, so there the library makes one of the two.
 //
 // A place is not trusted: what it hands out must open with the person's own
 // key as the score, the revision, and the kind it is said to be, and a
@@ -25,8 +26,10 @@ import {
   NewerContent,
   sealedText,
   written,
+  type AnyContent,
   type Content,
   type KeptContent,
+  type OfPages,
 } from './content.ts'
 import { MOST_CHANGES, type Changes } from './contract.ts'
 import { seal, SealError, unseal } from './sealing.ts'
@@ -53,6 +56,10 @@ export type Local = {
   // whether it has been written since.
   written: string
   sending: Sending | undefined
+  // The files it names at the place, by their ids, where it is known of any.
+  files?: string[]
+  // It is not sent yet: files it names are still to be stored.
+  isHeld?: boolean
 }
 
 // The browser's library, as syncing reads and writes it. Each write is made
@@ -62,7 +69,7 @@ export type LocalLibrary = {
   list(): Promise<Local[]>
   // The music of a score, or none where the score has been written since it
   // was as `seen` has it, or is deleted.
-  read(seen: Local): Promise<Content | undefined>
+  read(seen: Local): Promise<AnyContent | undefined>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
   // one. A score that is open in an editor, which saves over what is
@@ -72,6 +79,15 @@ export type LocalLibrary = {
     kept: KeptContent | undefined,
     rev: number,
     seen: Local | undefined,
+  ): Promise<boolean>
+  // Makes one of what is here and what the place has as revision `rev`, where
+  // both were changed since `base`, if that is still known. It stands on that
+  // revision then, and is still to be sent where the place lacks some of it.
+  join(
+    seen: Local,
+    theirs: KeptContent & { pages: OfPages },
+    base: AnyContent | undefined,
+    rev: number,
   ): Promise<boolean>
   // Notes that a score stands on the place's revision `rev`: in step with
   // it when `isSent`, or still to be sent in its place. No write to the
@@ -83,8 +99,11 @@ export type LocalLibrary = {
   // Notes that the place has a newer revision of a score, `rev`, that could
   // not be taken yet.
   noteWaiting(id: string, rev: number): Promise<void>
+  // Notes that the place lacks files that something here names, which are then
+  // to be stored there again before it is sent.
+  noteFilesLacking(seen: Local): Promise<void>
   // Adds a score that is to be sent as a new one, unless its id is there.
-  add(id: string, kept: KeptContent): Promise<void>
+  add(id: string, kept: Content & { updated: number }): Promise<void>
   // Unties every score from the place's revisions, so that each is met
   // anew.
   forget(): Promise<void>
@@ -155,7 +174,7 @@ async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 // The id of the second score that another device's version of a score
 // becomes: the same for the same version, so that making it twice makes
 // one, and another for any other, at whichever place it was met.
-async function copyId(id: string, theirs: Content): Promise<string> {
+async function copyId(id: string, theirs: AnyContent): Promise<string> {
   const hash = await hashOf(utf8(`${id}\n${written(theirs, id)}`))
   return hash.slice(0, 24)
 }
@@ -187,6 +206,15 @@ export async function sync(
       if (error instanceof SealError) throw new PlaceLies(error.message)
       throw error
     }
+  }
+
+  // What a score was at an earlier revision, where the place still has that.
+  async function earlier(
+    id: string,
+    rev: number | undefined,
+  ): Promise<AnyContent | undefined> {
+    const held = rev === undefined ? undefined : await place.read(id, rev)
+    return held && opened(id, held)
   }
 
   // A score as it stands once its write whose answer never came is
@@ -258,6 +286,10 @@ export async function sync(
     if (written(theirs, id) === written(ours, id)) {
       return library.standOn(local, held.rev, true)
     }
+    if ('pages' in theirs) {
+      const base = await earlier(id, local.rev)
+      return library.join(local, theirs, base, held.rev)
+    }
     await library.add(await copyId(id, theirs), fromAnotherDevice(theirs))
     found.copies += 1
     return library.standOn(local, held.rev, false)
@@ -299,10 +331,15 @@ export async function sync(
     const sending = { rev, hash: await hashOf(body), written: local.written }
     if (!(await library.noteSending(local, sending))) return false
     try {
-      await place.write(local.id, body, local.rev, local.isDeleted)
+      const { files } = local
+      await place.write(local.id, body, local.rev, local.isDeleted, files)
     } catch (error) {
       // Another device was first: it is sent again once the two have met.
       if (error instanceof MovedOn) return meet(local.id, local)
+      if (error instanceof PlaceError && error.reason === 'noFile') {
+        await library.noteFilesLacking(local)
+        return false
+      }
       const reason = error instanceof PlaceError && REFUSALS[error.status ?? 0]
       if (!reason) throw error
       refused.set(local.id, local.written)
@@ -380,12 +417,12 @@ export async function sync(
   }
   await note({ since, store })
 
-  // The scores that are still to be sent, but for those that are left and
-  // those the place has refused as they are.
+  // The scores that are still to be sent, but for those that are left, those
+  // that wait for their files, and those the place has refused as they are.
   async function toSend(): Promise<Local[]> {
     return (await library.list()).filter(
-      ({ id, isChanged, written }) =>
-        isChanged && !isLeft(id) && refused.get(id) !== written,
+      ({ id, isChanged, isHeld, written }) =>
+        isChanged && !isHeld && !isLeft(id) && refused.get(id) !== written,
     )
   }
 

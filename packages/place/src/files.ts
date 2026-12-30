@@ -32,6 +32,8 @@ export type Files = {
   // Takes a file away at once, and resolves with whether it is gone: one that
   // a score still names, or named before its last ten writes, stays.
   remove(id: string): Promise<boolean>
+  // Whether the place has all of a file.
+  isWhole(name: FileName): Promise<boolean>
 }
 
 // How long the place has for one part, in milliseconds: enough for a phone
@@ -146,6 +148,10 @@ export function filesOf(
   }
 
   return {
+    async isWhole({ id, bytes }) {
+      return (await heldAt(id)).length === partsOf(bytes)
+    },
+
     async put(file, sent) {
       const id = await idOf(sealing, file)
       const parts = partsOf(file.size)

@@ -2,7 +2,7 @@
 
 What syncing in Gakufu goes through: a person's scores, and files such as the pages of a book, are kept here beyond their browser, so that they are on all their devices and come back after a browser is cleared. It is a small HTTP server, which the code and its settings call a place.
 
-It cannot read what it holds: a score or a file is sealed in the browser before it is sent. A song goes the same way, and nothing here tells the one from the other: what is said of a score below is said of both. It knows a person only as the key that signs their requests. There is no email, no password, and no session, and a new person is let in by an invite code.
+It cannot read what it holds: a score or a file is sealed in the browser before it is sent. A song goes the same way, and nothing here tells the one from the other: what is said of a score below is said of both. So do a book that is kept as pages, what is written on each of its pages, and the scan of a score, each as an entry whose id begins with `book.`, `marks.`, or `scan.`: that much the server sees, with the number of the page that is written on, and nothing of what is in them. It knows a person only as the key that signs their requests. There is no email, no password, and no session, and a new person is let in by an invite code.
 
 The same code runs two ways: as a Cloudflare Worker over a D1 database and an R2 bucket, which needs no machine, and as one Node program with a SQLite file and a folder. `src/place.ts` answers every request, with `src/files.ts` for files and `src/people.ts` for an admin; `src/worker.ts` and `src/server.ts` each hand it a database and somewhere to keep files. `packages/place` holds the protocol and the app's side of it.
 

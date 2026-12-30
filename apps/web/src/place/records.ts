@@ -5,7 +5,14 @@
 // what its owner did in between is never written over.
 
 import { sampleScores, scoreToFile, type Score } from '@gakufu/core'
-import type { Content, KeptContent, Local, Sending } from '@gakufu/place'
+import {
+  NewerContent,
+  type AnyContent,
+  type Content,
+  type KeptContent,
+  type Local,
+  type Sending,
+} from '@gakufu/place'
 import {
   deletedNow,
   isInStep,
@@ -13,13 +20,15 @@ import {
   markHere,
   markOf,
   storedContent,
+  storedPiece,
   type Entry,
   type Gone,
+  type Kept,
   type Left,
   type Listed,
   type Noted,
-  type StoredContent,
 } from '../stored.ts'
+import { ofKind, pieceContent, piecesTogether } from './ofPages.ts'
 
 let samples: Map<string, string> | undefined
 
@@ -77,12 +86,25 @@ export function localGone(noted: Gone): Local {
   }
 }
 
-// The music of a record, where the record is as syncing saw it.
+// What is in a record, where the record is as syncing saw it.
 export function readAsSeen(
-  stored: StoredContent | undefined,
+  stored: Kept | undefined,
   seen: Local,
-): Content | undefined {
-  return stored && markOf(stored) === seen.written ? stored : undefined
+): AnyContent | undefined {
+  if (!stored || markOf(stored) !== seen.written) return undefined
+  return 'piece' in stored ? { pages: pieceContent(stored) } : stored
+}
+
+// What the place has of a score, as the library stores it.
+function storedFrom(kept: KeptContent, id: string): Kept {
+  const { updated } = kept
+  if (!('pages' in kept)) return { ...storedContent(kept, id), updated }
+  const content = ofKind(kept, 'piece')
+  if (!content) throw new NewerContent('No such kind of pages')
+  return {
+    ...storedPiece({ ...content.piece, id }, content.pages),
+    updated,
+  }
 }
 
 // Whether what is here of a score, or that there is nothing, is as syncing
@@ -102,8 +124,9 @@ export function taken(
 ): Left | undefined {
   if (!isAsSeen(entry, seen)) return undefined
   const { stored, noted } = entry
+  if (stored && 'kind' in stored) return undefined
   const theirs = kept
-    ? { ...storedContent(kept, id), updated: kept.updated }
+    ? storedFrom(kept, id)
     : stored && (stored.deleted === undefined ? deletedNow(stored) : stored)
   if (theirs) {
     return { stored: theirs, noted: { id, rev, holds: markOf(theirs) } }
@@ -111,6 +134,38 @@ export function taken(
   // Deleted at the place, and here no longer.
   const gone = noted?.gone
   return gone && { noted: { id, rev, holds: gone.written, gone } }
+}
+
+// What is left once two devices' changes to a score that is pages are one: it
+// stands on the place's revision `rev`, and is to be sent unless it is as the
+// place has it.
+export function joined(
+  entry: Entry,
+  seen: Local,
+  theirs: KeptContent,
+  base: AnyContent | undefined,
+  rev: number,
+): Left | undefined {
+  const { stored } = entry
+  const content = ofKind(theirs, 'piece')
+  if (!isAsSeen(entry, seen) || !content) return undefined
+  if (!stored || !('piece' in stored)) return undefined
+  const { id, updated } = stored
+  const both = piecesTogether({
+    ours: pieceContent(stored),
+    theirs: content,
+    base: ofKind(base, 'piece'),
+    isOursLater: updated > theirs.updated,
+  })
+  const made = {
+    ...storedPiece({ ...both.piece, id }, both.pages),
+    updated: Math.max(updated, theirs.updated),
+  }
+  const isTheirs = JSON.stringify(both) === JSON.stringify(content)
+  return {
+    stored: made,
+    noted: { id, rev, ...(isTheirs && { holds: markOf(made) }) },
+  }
 }
 
 // What is left once a score stands on the place's revision `rev`: in step
@@ -129,7 +184,7 @@ export function stoodOn(
       id: seen.id,
       rev,
       ...(isSent && { holds: seen.written }),
-      ...(gone && { gone }),
+      ...(gone && { gone, ...(noted?.drops && { drops: noted.drops }) }),
     },
   }
 }
@@ -159,7 +214,7 @@ export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
 export function added(
   { stored, noted }: Entry,
   id: string,
-  kept: KeptContent,
+  kept: Content & { updated: number },
   spareId: string,
 ): Left | undefined {
   if (stored) return undefined

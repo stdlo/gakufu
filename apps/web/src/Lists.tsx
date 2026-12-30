@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useHere } from './book/useHere.tsx'
 import { deleteList, newId, saveList, type Listed } from './db.ts'
 import { DeletedRow } from './DeletedRow.tsx'
 import { listAddress, newList, scoresOf, type ScoreList } from './lists.ts'
@@ -65,6 +66,53 @@ function countInWords(listed: Listed[]): string {
   ].join(' · ')
 }
 
+// One list, whose pages are kept on this device, or taken off it, together.
+function ListRow(props: {
+  list: ScoreList
+  scores: Listed[]
+  onRefused: (why: string) => void
+  onDelete: () => void
+}) {
+  const { list, scores } = props
+  const [first] = scores
+  const here = useHere(
+    scores.flatMap(({ id, pages }) => (pages === undefined ? [] : [id])),
+    async (work) => {
+      try {
+        await work()
+      } catch (error) {
+        props.onRefused(error instanceof Error ? error.message : String(error))
+      }
+    },
+  )
+  return (
+    <li>
+      <a href={listAddress(list.id, first?.id)}>
+        <span className="title">{list.name}</span>
+        <span className="detail">
+          {countInWords(scores)}
+          {here.standing}
+        </span>
+      </a>
+      <Menu
+        label={`More for ${list.name}`}
+        items={[
+          {
+            label: 'Edit',
+            run: () => {
+              location.hash = listAddress(list.id)
+            },
+          },
+          ...here.items,
+          { label: 'Delete', run: props.onDelete },
+        ]}
+        onOpen={() => undefined}
+      />
+      {here.said}
+    </li>
+  )
+}
+
 // The library's lists: each a link that opens its first score to be read
 // through, with its own page and deleting it in a menu. With no list there
 // is nothing of them here. One deleted here can be put back until the
@@ -127,34 +175,19 @@ export function Lists(props: {
             )
           }
           const scores = scoresOf(list, library)
-          const [first] = scores
           return (
-            <li key={list.id}>
-              <a href={listAddress(list.id, first?.id)}>
-                <span className="title">{list.name}</span>
-                <span className="detail">{countInWords(scores)}</span>
-              </a>
-              <Menu
-                label={`More for ${list.name}`}
-                items={[
-                  {
-                    label: 'Edit',
-                    run: () => {
-                      location.hash = listAddress(list.id)
-                    },
-                  },
-                  {
-                    label: 'Delete',
-                    run: () =>
-                      void run(async () => {
-                        await deleteList(list.id)
-                        setDeleted((all) => [...all, list])
-                      }),
-                  },
-                ]}
-                onOpen={() => undefined}
-              />
-            </li>
+            <ListRow
+              key={list.id}
+              list={list}
+              scores={scores}
+              onRefused={props.onRefused}
+              onDelete={() =>
+                void run(async () => {
+                  await deleteList(list.id)
+                  setDeleted((all) => [...all, list])
+                })
+              }
+            />
           )
         })}
       </ul>

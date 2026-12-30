@@ -88,6 +88,15 @@ export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   )
 }
 
+// What tells how pages stand with the server and this device, and fetches them or
+// takes them off it. It is for who syncs and has books.
+export function loadStanding(): Promise<typeof import('./book/standing.ts')> {
+  return fetched(
+    () => import('./book/standing.ts'),
+    'It didn’t load. Check the network, then try again.',
+  )
+}
+
 // A list's own page, where its scores are chosen. Most visits open none.
 export async function loadListPage(): Promise<ComponentType<{ id: string }>> {
   const { ListPage } = await fetched(

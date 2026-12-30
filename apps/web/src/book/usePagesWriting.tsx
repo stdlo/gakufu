@@ -226,6 +226,7 @@ export function usePagesWriting(props: {
       tools.putAway()
     },
     open: marks.open,
+    refresh: marks.refresh,
     strokesNow: marks.strokesNow,
     strokes: marks.writing.strokes,
   }

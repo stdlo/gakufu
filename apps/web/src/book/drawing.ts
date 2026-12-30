@@ -5,13 +5,25 @@
 import type { Book, BookPage, PagesPiece, Turn, Writing } from '@gakufu/pages'
 import type { PagePicture } from '@gakufu/reader/draw'
 import type { BookKey } from './cameAs.ts'
-import type { Answer, Ask, Drawing, Refusal, ToPages } from './pages.worker.ts'
+import { bring } from './bringing.ts'
+import { itemsIn } from './packs.ts'
+import type {
+  Answer,
+  Ask,
+  Bring,
+  Drawing,
+  Refusal,
+  ToPages,
+} from './pages.worker.ts'
+import type { StoredBook } from '../db.ts'
 
 // How many answers one worker gives.
 const LASTS = 10
 
 // Why a book could not be stored or a page not be taken, in words to show.
 export class PagesFailed extends Error {}
+// It is on another device, and could not be fetched.
+export class PagesNotHere extends PagesFailed {}
 
 const TOO_OLD = 'Needs Safari 16.4, Chrome 80, Firefox 114, or newer.'
 const STOPPED = 'The pages stopped. Close other tabs, then try again.'
@@ -20,6 +32,7 @@ function inWords(refusal: Refusal): string {
   if (refusal.kind === 'no room') {
     return 'No room for it here. Delete a book, or take fewer pages.'
   }
+  if (refusal.kind === 'not here') return refusal.why
   const { kind, name } = refusal
   if (kind === 'no picture') {
     return `${name} isn’t a picture. Choose a PDF, JPEG, or PNG.`
@@ -42,6 +55,16 @@ function isOf<Kind extends Answer['kind']>(
   kind: Kind,
 ): answer is Extract<Answer, { kind: Kind }> {
   return answer.kind === kind
+}
+
+// A book, or what of one is needed to draw its pages.
+export type DrawnBook = BookKey & Pick<StoredBook, 'isBrought' | 'packs'>
+
+function keyOf({ id, from, original, isBrought, packs }: DrawnBook): BookKey {
+  const isPictured =
+    isBrought === true &&
+    itemsIn({ packs }).some(({ kind }) => kind === 'picture')
+  return { id, from, original, isPictured }
 }
 
 export class PagesWorker {
@@ -71,16 +94,29 @@ export class PagesWorker {
     const worker = new Worker(new URL('./pages.worker.ts', import.meta.url), {
       type: 'module',
     })
-    worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
-      this.#answered += 1
-      this.#settle(({ resolve, reject }) => {
-        if (data.kind === 'refused') {
-          reject(new PagesFailed(inWords(data.refusal)))
-        } else if (data.kind === 'failed') {
-          reject(new PagesFailed(STOPPED, { cause: data.why }))
-        } else resolve(data)
-      })
-    })
+    worker.addEventListener(
+      'message',
+      ({ data }: MessageEvent<Answer | Bring>) => {
+        if (data.kind === 'bring') {
+          const { wanted } = data
+          void bring(wanted.book, wanted).then((whyNot) => {
+            const brought = { wanted, ...(whyNot && { whyNot }) }
+            worker.postMessage({ brought } satisfies ToPages)
+          })
+          return
+        }
+        this.#answered += 1
+        this.#settle(({ resolve, reject }) => {
+          if (data.kind === 'refused') {
+            const isAway = data.refusal.kind === 'not here'
+            const Failed = isAway ? PagesNotHere : PagesFailed
+            reject(new Failed(inWords(data.refusal)))
+          } else if (data.kind === 'failed') {
+            reject(new PagesFailed(STOPPED, { cause: data.why }))
+          } else resolve(data)
+        })
+      },
+    )
     // Its script could not be fetched, or it ran out of memory.
     worker.addEventListener('error', () => {
       this.#stop()
@@ -135,16 +171,21 @@ export class PagesWorker {
     return this.#answer({ kind: 'store', book, files }, 'stored', signal)
   }
 
+  // A page as it came, whatever is shown of it.
+  async asItCame(book: DrawnBook, page: BookPage): Promise<Blob> {
+    const ask: Ask = { kind: 'came', book: keyOf(book), page }
+    return (await this.#answer(ask, 'came')).picture
+  }
+
   async take(
-    { id, from, original }: BookKey,
+    book: DrawnBook,
     number: number,
     options: { turn?: Turn; signal?: AbortSignal } = {},
   ): Promise<BookPage> {
     const { turn, signal } = options
-    const book = { id, from, original }
     const ask: Ask = {
       kind: 'take',
-      book,
+      book: keyOf(book),
       number,
       ...(turn !== undefined && { turn }),
     }
@@ -152,21 +193,21 @@ export class PagesWorker {
   }
 
   async draw(
-    { id, from, original }: BookKey,
+    book: DrawnBook,
     drawing: Drawing,
     signal: AbortSignal,
   ): Promise<ImageBitmap> {
-    const ask: Ask = { kind: 'draw', book: { id, from, original }, drawing }
+    const ask: Ask = { kind: 'draw', book: keyOf(book), drawing }
     return (await this.#answer(ask, 'drawn', signal)).picture
   }
 
   // Some of a page as a file, with the words on it.
   async picture(
-    { id, from, original }: BookKey,
+    book: DrawnBook,
     drawing: Drawing,
     signal?: AbortSignal,
   ): Promise<PagePicture> {
-    const ask: Ask = { kind: 'picture', book: { id, from, original }, drawing }
+    const ask: Ask = { kind: 'picture', book: keyOf(book), drawing }
     return (await this.#answer(ask, 'pictured', signal)).picture
   }
 
@@ -178,7 +219,7 @@ export class PagesWorker {
   ): Promise<Uint8Array<ArrayBuffer>> {
     const ask: Ask = {
       kind: 'export',
-      book,
+      book: { ...book, ...keyOf(book) },
       piece,
       ...(strokes && { strokes }),
     }

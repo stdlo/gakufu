@@ -4,23 +4,32 @@ import {
   framed,
   isWrittenOn,
   partsOf,
-  type Book,
   type Writing,
 } from '@gakufu/pages'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { keepAwake } from '../awake.ts'
+import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { isCovered } from '../leaving.ts'
 import { ListBar, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
+import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
 import { useScoreDress } from '../settings.ts'
 import type { StoredPiece } from '../stored.ts'
 import { loadBook, loadPiece } from './books.ts'
 import { changeBook, keepTurned } from './changeBooks.ts'
-import { PagesFailed, PagesWorker } from './drawing.ts'
+import { PagesFailed, PagesNotHere, PagesWorker } from './drawing.ts'
+import { hasAsItCame } from './packs.ts'
 import { PageCanvas } from './PageCanvas.tsx'
 import { PagesBar } from './PagesBar.tsx'
 import { PagesScore } from './PagesScore.tsx'
@@ -34,12 +43,14 @@ import {
 import { framedByMarks } from './useMarks.ts'
 import { usePagesWriting } from './usePagesWriting.tsx'
 import { useHand } from './useHand.ts'
+import { useComing } from './useComing.ts'
 import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'
 
 const START: PlaceIn = { part: 0, from: 0 }
 
 const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
+const NOT_READ = 'The pages couldn’t be read. Reload the page.'
 const NOT_WRITTEN = 'What you write isn’t being stored. Reload the page.'
 
 // The keys that turn the page. A pedal sends the arrows or the page keys.
@@ -61,6 +72,12 @@ function isTyping(target: EventTarget | null): boolean {
   )
 }
 
+// What is stored of something, or what is shown of it where that is the same, so
+// that nothing is drawn anew for it.
+function asBefore<T>(shown: T, stored: T): T {
+  return JSON.stringify(shown) === JSON.stringify(stored) ? shown : stored
+}
+
 // A score that is pages of a book, open to be read: page after page, or two
 // side by side, with the bars away until they are asked for.
 export function PagesScreen(props: {
@@ -73,7 +90,7 @@ export function PagesScreen(props: {
   const { list } = props
   const { id } = props.stored
   const [piece, setPiece] = useState(props.stored.piece)
-  const [book, setBook] = useState<Book>()
+  const [book, setBook] = useState<StoredBook>()
   const [worker] = useState(() => new PagesWorker())
   const [isReading, setReading] = useState(true)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -102,6 +119,10 @@ export function PagesScreen(props: {
   )
   const now = screenOf(screens, place)
   const screen = screens[now] ?? []
+  const inSight = useMemo(
+    () => (screens[now] ?? []).map(({ page }) => page.number),
+    [now, screens],
+  )
   // The screen that is read, and drawn before they are turned to, the next one
   // and the one before. No other is held.
   const near = useMemo(
@@ -184,9 +205,25 @@ export function PagesScreen(props: {
         setLaidFor(strokes)
         setBook(stored)
       },
-      () => setProblem('The pages couldn’t be read. Reload the page.'),
+      () => setProblem(NOT_READ),
     )
   }, [piece.book])
+
+  // What another device changed is shown as it comes.
+  const refresh = useEffectEvent(async () => {
+    const [stored, storedBook] = await Promise.all([
+      loadPiece(id),
+      loadBook(piece.book),
+      writing.refresh(),
+    ])
+    if (stored) setPiece((now) => asBefore(now, stored.piece))
+    if (storedBook) setBook((now) => now && asBefore(now, storedBook))
+  })
+  useEffect(
+    () => onSynced(() => void refresh().catch(() => setProblem(NOT_READ))),
+    [],
+  )
+  const coming = useComing(id, book, inSight)
 
   function write() {
     setReading(true)
@@ -283,9 +320,11 @@ export function PagesScreen(props: {
         at={at}
         sharpness={(more.sharpness ?? 1) * window.devicePixelRatio}
         asItWas={more.isOther ? !asItWas : asItWas}
-        onFailed={(why) =>
-          setProblem(why instanceof PagesFailed ? why.message : NOT_DRAWN)
-        }
+        tries={coming.tries}
+        onFailed={(why) => {
+          if (why instanceof PagesNotHere) coming.onNotHere(why.message)
+          else setProblem(why instanceof PagesFailed ? why.message : NOT_DRAWN)
+        }}
       />
     )
   }
@@ -325,9 +364,9 @@ export function PagesScreen(props: {
         onRead={() => setReading(true)}
         onWrite={write}
       />
-      {problem && (
+      {(problem ?? coming.whyNot) && (
         <p className="problem" role="alert">
-          {problem}
+          {problem ?? coming.whyNot}
         </p>
       )}
       <div className="pages-and-tools">
@@ -362,7 +401,11 @@ export function PagesScreen(props: {
           {isOther && (
             <div className="screen over" aria-hidden>
               {screen
-                .filter(({ page }) => page.cleaned)
+                .filter(
+                  ({ page }) =>
+                    page.cleaned &&
+                    (!book?.isBrought || hasAsItCame(book, page)),
+                )
                 .map((shown) =>
                   draw(shown, `${now} ${shown.part}`, { isOther: true }),
                 )}
@@ -371,6 +414,11 @@ export function PagesScreen(props: {
           {writing.layers}
         </div>
         {writing.over}
+        {coming.isComing && (
+          <p className="coming" role="status">
+            Fetching the page…
+          </p>
+        )}
       </div>
       {list && (
         <ListBar title={piece.title} list={list} onOpen={openNeighbour} />

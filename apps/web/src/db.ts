@@ -2,8 +2,9 @@
 // them all, for a score recognized from pages, those pages, what syncing
 // with a place has noted of each, the lists the user puts scores in, the books
 // whose pages are scores as they are, which `book/changeBooks.ts` keeps, what
-// is written on those pages, which `book/keptMarks.ts` does, and song sheets,
-// which `song/changeSongs.ts` does.
+// is written on those pages, which `book/keptMarks.ts` does, song sheets, which
+// `song/changeSongs.ts` does, and a record beside each thing but a score that
+// syncs, as `besides.ts` has it.
 
 import {
   fromOlderVersion,
@@ -13,9 +14,21 @@ import {
   type VersionedScore,
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
-import type { Book } from '@gakufu/pages'
 import type { Content } from '@gakufu/place'
-import { BOOK_BYTES, keysOf } from './book/bookBytes.ts'
+import {
+  BESIDES,
+  besideOfBook,
+  besideOfMarks,
+  besideOfScan,
+  bookId,
+  isBesideId,
+  marksOf,
+  now,
+  scanId,
+  type Beside,
+} from './besides.ts'
+import { BOOK_BYTES, keysOf } from './book/bookKeys.ts'
+import type { PackedBook } from './book/packs.ts'
 import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
 import {
@@ -32,9 +45,9 @@ import {
   goneOf,
   isNoteOver,
   isPastUndo,
-  isSynced,
   isToBeTold,
   listingOf,
+  newMark,
   markOf,
   putBack,
   storedContent,
@@ -48,7 +61,6 @@ import {
   type Stored,
   type StoredContent,
   type StoredPiece,
-  type StoredSong,
 } from './stored.ts'
 
 export type { Listed, Stored }
@@ -94,10 +106,18 @@ type StoreName =
   | typeof BOOKS
   | typeof SOUNDFONTS
   | typeof MARKS
+  | typeof BESIDES
 
 // A book as it is stored. One that is not in the library has `begun`, when its
 // pages were taken: it may be kept yet, or its pieces read into notes.
-export type StoredBook = Book & { begun?: number }
+export type StoredBook = PackedBook & {
+  begun?: number
+  // It came from another of its owner's devices, which has what it came as.
+  isBrought?: true
+  // The pages that are kept on this device, each by its own number, for a book
+  // that not all are of.
+  wanted?: number[]
+}
 
 // A soundfont that the user imported: its own name, and its file. It is kept as
 // it is, which a browser leaves on the disk until some of it is read. Safari
@@ -168,6 +188,39 @@ function bringScoresUp(upgrade: IDBTransaction): void {
   }
 }
 
+// Has each book, page with writing, and scan of an earlier library synced, and
+// each score that is pages name its book on the library's list.
+function putBesides(upgrade: IDBTransaction): void {
+  const besides = upgrade.objectStore(BESIDES)
+  const books: IDBRequest<StoredBook[]> = upgrade.objectStore(BOOKS).getAll()
+  books.onsuccess = () => {
+    for (const { id, begun } of books.result) {
+      if (begun === undefined) besides.put(besideOfBook(id, [], 'toSend'))
+    }
+  }
+  const pieces: IDBRequest<StoredPiece[]> = upgrade
+    .objectStore('pieces')
+    .getAll()
+  pieces.onsuccess = () => {
+    for (const piece of pieces.result) putRecord(upgrade, piece)
+  }
+  const marks = upgrade.objectStore(MARKS).getAllKeys()
+  marks.onsuccess = () => {
+    for (const key of marks.result) {
+      const [book, page] = Array.isArray(key) ? key : []
+      if (typeof book === 'string' && typeof page === 'number') {
+        besides.put(besideOfMarks(book, page))
+      }
+    }
+  }
+  const sources = upgrade.objectStore('sources').getAllKeys()
+  sources.onsuccess = () => {
+    for (const id of sources.result) {
+      besides.put(besideOfScan(String(id), 'toSend'))
+    }
+  }
+}
+
 // The version of the library's database. Version 2 kept the scores, their
 // pages, and the measures passed as right in a store of their own. Version 3
 // kept what an import left out and marked the unsure measures in the
@@ -183,8 +236,9 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // library by a tab of the Gakufu before it, which would save an open song over
 // what syncing had put there from another device. A new version of the score
 // needs one of the library too, since its scores are brought up to it only
-// here.
-const VERSION = 16
+// here. Version 17 has the records beside the scores, by which books, what is
+// written on them, and scans are synced.
+const VERSION = 17
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
@@ -200,6 +254,10 @@ function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
   }
   // One after the other, since both rewrite the stored scores.
   const bringUp = () => bringScoresUp(transaction)
+  if (!names.contains(BESIDES)) {
+    database.createObjectStore(BESIDES, { keyPath: 'id' })
+    putBesides(transaction)
+  }
   if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, bringUp)
   else bringUp()
 }
@@ -333,25 +391,32 @@ export function listScores(): Promise<Listed[]> {
 }
 
 // The notes of those scores that are here no longer.
-function goneAmong(notes: Noted[], listed: Listed[]): Gone[] {
+function goneAmong(notes: Noted[], listed: { id: string }[]): Gone[] {
   const there = new Set(listed.map(({ id }) => id))
   return notes.filter(
     (noted): noted is Gone => noted.gone !== undefined && !there.has(noted.id),
   )
 }
 
-// Every score as the library shows it, with what syncing has noted of it,
-// and what is noted of those that are here no longer, read at one moment.
-// No score is read for it.
+// Every score as the library shows it, and every record beside the scores, with
+// what syncing has noted of each, and what is noted of those that are here no
+// longer, read at one moment. No score is read for it.
 export async function listEntries(): Promise<{
   entries: { listed: Listed; noted: Noted | undefined }[]
+  besides: { beside: Beside; noted: Noted | undefined }[]
   gone: Gone[]
 }> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['listed', 'noted'], 'readonly')
+    const transaction = database.transaction(
+      ['listed', BESIDES, 'noted'],
+      'readonly',
+    )
     const scores: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
+      .getAll()
+    const besides: IDBRequest<Beside[]> = transaction
+      .objectStore(BESIDES)
       .getAll()
     const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
     transaction.oncomplete = () => {
@@ -361,7 +426,11 @@ export async function listEntries(): Promise<{
           listed,
           noted: noted.get(listed.id),
         })),
-        gone: goneAmong(notes.result, scores.result),
+        besides: besides.result.map((beside) => ({
+          beside,
+          noted: noted.get(beside.id),
+        })),
+        gone: goneAmong(notes.result, [...scores.result, ...besides.result]),
       })
     }
     transaction.onabort = () => reject(transaction.error)
@@ -494,19 +563,27 @@ export async function saveLeaving(record: StoredContent): Promise<void> {
 export async function saveCopyOf(id: string, copy: Score): Promise<void> {
   const database = await library()
   await new Promise<void>((resolve, reject) => {
-    const besides = ['sources', 'reports'] as const
+    const kept = ['sources', 'reports'] as const
     const transaction = database.transaction(
-      [...RECORD, ...besides],
+      [...RECORD, ...kept, BESIDES],
       'readwrite',
     )
     putRecord(transaction, storedNew(copy))
-    for (const name of besides) {
+    for (const name of kept) {
       const store = transaction.objectStore(name)
       const read: IDBRequest<StoredSource | KeptReport | undefined> =
         store.get(id)
       read.onsuccess = () => {
         if (read.result) store.put({ ...read.result, id: copy.id })
       }
+    }
+    // The copy's scan is the same file at the place, once that has it.
+    const besides = transaction.objectStore(BESIDES)
+    const beside: IDBRequest<Beside | undefined> = besides.get(scanId(id))
+    beside.onsuccess = () => {
+      if (beside.result?.kind !== 'scan') return
+      const { scan, held } = beside.result
+      besides.put(besideOfScan(copy.id, held ? 'toSend' : scan))
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
@@ -527,7 +604,7 @@ function likeOf(library: Listed[], content: Content): Named | undefined {
   const there = library.filter(
     (listed) =>
       listed.deleted === undefined &&
-      isSynced(listed) &&
+      listed.pages === undefined &&
       (listed.song !== undefined) === isSong,
   )
   return (
@@ -567,6 +644,7 @@ export async function keepLinked(
           return
         }
         const isTaken =
+          isBesideId(ownId) ||
           note.result?.gone !== undefined ||
           read.result.some(({ id }) => id === ownId)
         const id = isTaken ? newId() : ownId
@@ -621,7 +699,7 @@ async function changeStored(
 }
 
 // Changes a score's record, what syncing has noted of it, or both, in one
-// transaction. `change` is given the two as they are, and gives those it
+// transaction, or what it has noted of something beside the scores. `change` is given the two as they are, and gives those it
 // writes anew, or nothing to leave both as they are; it resolves with
 // whether anything was written. The commit is asked for with the writes:
 // left to itself it waits for the page to be told of their success, and a
@@ -634,19 +712,20 @@ export async function writeEntry(
 ): Promise<boolean> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction([...RECORD, 'noted'], 'readwrite')
+    const transaction = database.transaction(
+      [...RECORD, 'pieces', BESIDES, 'noted'],
+      'readwrite',
+    )
     const notes = transaction.objectStore('noted')
-    const score: IDBRequest<Stored | undefined> = transaction
-      .objectStore('scores')
-      .get(id)
-    const song: IDBRequest<StoredSong | undefined> = transaction
-      .objectStore('songs')
-      .get(id)
+    const records = ['scores', 'songs', 'pieces', BESIDES].map(
+      (name): IDBRequest<Entry['stored']> =>
+        transaction.objectStore(name).get(id),
+    )
     const noted: IDBRequest<Noted | undefined> = notes.get(id)
     let isWritten = false
     noted.onsuccess = () => {
       try {
-        const stored = score.result ?? song.result
+        const stored = records.find(({ result }) => result)?.result
         const left = change({ stored, noted: noted.result })
         if (!left) return
         if (left.stored) putRecord(transaction, left.stored)
@@ -734,13 +813,50 @@ export async function restoreScore(id: string): Promise<boolean> {
 // done with, as when the tab was closed: another tab may still be at it.
 const BEGUN_FOR = 24 * 60 * 60 * 1000
 
-// The stores that hold a book: what it is, its pages, and what is written there.
-export const BOOK = [BOOKS, BOOK_BYTES, MARKS] as const
+// The stores that hold a book: what it is, its pages, what is written there,
+// and what syncing knows of each.
+export const BOOK = [BOOKS, BOOK_BYTES, MARKS, BESIDES, 'noted'] as const
 
-export function deleteBook(transaction: IDBTransaction, id: string): void {
+// Clears records beside the scores, and leaves a note of each that a place has
+// had, as for a score. The files of those that are deleted for good are taken
+// away there: `isForGood`. Another device may still put the others back, and
+// the place keeps their files for a month.
+function clearBesides(
+  transaction: IDBTransaction,
+  ids: string | IDBKeyRange,
+  isForGood: boolean,
+): void {
+  const besides = transaction.objectStore(BESIDES)
+  const noted = transaction.objectStore('noted')
+  const read: IDBRequest<Beside[]> = besides.getAll(ids)
+  read.onsuccess = () => {
+    for (const beside of read.result) {
+      const { id, files } = beside
+      const note: IDBRequest<Noted | undefined> = noted.get(id)
+      note.onsuccess = () => {
+        besides.delete(id)
+        // Its clearing is a change to tell the place of, which has no record of
+        // its own, unless the place has it no longer either.
+        const written = note.result?.isAway ? beside.written : newMark()
+        const gone = goneOf({ written, deleted: Date.now() }, note.result)
+        if (gone) noted.put({ ...gone, ...(isForGood && { drops: files }) })
+        else noted.delete(id)
+      }
+    }
+  }
+}
+
+export function deleteBook(
+  transaction: IDBTransaction,
+  id: string,
+  isForGood = false,
+): void {
   transaction.objectStore(BOOKS).delete(id)
   for (const name of [BOOK_BYTES, MARKS]) {
     transaction.objectStore(name).delete(keysOf(id))
+  }
+  for (const ids of [bookId(id), marksOf(id)]) {
+    clearBesides(transaction, ids, isForGood)
   }
 }
 
@@ -761,26 +877,40 @@ function withoutCleared(book: StoredBook, cleared: Set<string>): StoredBook {
 
 // Clears the books that no score is pages of any longer, once `cleared` are
 // gone, with every page of them, and has the others know of none that is gone.
-// A deleted score that can still be put back keeps its book.
-function clearBooks(transaction: IDBTransaction, cleared: Set<string>): void {
+// A deleted score that can still be put back keeps its book, and so does one
+// that no score here was ever pages of: its scores are still to come from
+// another device.
+function clearBooks(
+  transaction: IDBTransaction,
+  cleared: Set<string>,
+  isForGood: boolean,
+): void {
   const store = transaction.objectStore(BOOKS)
   const pieces: IDBRequest<StoredPiece[]> = transaction
     .objectStore('pieces')
     .getAll()
   const books: IDBRequest<StoredBook[]> = store.getAll()
   books.onsuccess = () => {
-    const used = new Set(
-      pieces.result
-        .filter(({ id }) => !cleared.has(id))
-        .map(({ piece }) => piece.book),
-    )
+    const booksOf = (areCleared: boolean) =>
+      new Set(
+        pieces.result
+          .filter(({ id }) => cleared.has(id) === areCleared)
+          .map(({ piece }) => piece.book),
+      )
+    const [used, left] = [booksOf(false), booksOf(true)]
     const latest = Date.now() - BEGUN_FOR
+    const besides = transaction.objectStore(BESIDES)
     for (const book of books.result) {
-      const { id, begun = 0, cutting } = book
-      if (!used.has(id) && begun <= latest) {
-        deleteBook(transaction, id)
+      const { id, begun, cutting } = book
+      const isOver = begun === undefined ? left.has(id) : begun <= latest
+      if (!used.has(id) && isOver) {
+        deleteBook(transaction, id, isForGood)
       } else if (cutting?.pieces.some(({ score = '' }) => cleared.has(score))) {
         store.put(withoutCleared(book, cleared))
+        const read: IDBRequest<Beside | undefined> = besides.get(bookId(id))
+        read.onsuccess = () => {
+          if (read.result) besides.put({ ...read.result, ...now() })
+        }
       }
     }
   }
@@ -800,6 +930,7 @@ const isDeleted = (listed: Listed): listed is Deleted =>
 // kept. It resolves with the ids of the scores it cleared.
 async function clearThose(
   isOver: (stored: Deleted, noted: Noted | undefined) => boolean,
+  isForGood: boolean,
 ): Promise<string[]> {
   const database = await library()
   const cleared = await new Promise<string[]>((resolve, reject) => {
@@ -811,25 +942,32 @@ async function clearThose(
     const read: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
       .getAll()
+    const besides: IDBRequest<Beside[]> = transaction
+      .objectStore(BESIDES)
+      .getAll()
     const noted = transaction.objectStore('noted')
     const notes: IDBRequest<Noted[]> = noted.getAll()
     let ids: string[] = []
     notes.onsuccess = () => {
-      for (const gone of goneAmong(notes.result, read.result)) {
-        if (isNoteOver(gone)) noted.delete(gone.id)
+      for (const gone of goneAmong(notes.result, [
+        ...read.result,
+        ...besides.result,
+      ])) {
+        if (isNoteOver(gone) && !gone.drops) noted.delete(gone.id)
       }
       const notedOf = new Map(notes.result.map((one) => [one.id, one]))
       const over = read.result
         .filter(isDeleted)
         .filter((stored) => isOver(stored, notedOf.get(stored.id)))
       ids = over.map(({ id }) => id)
-      clearBooks(transaction, new Set(ids))
+      clearBooks(transaction, new Set(ids), isForGood)
       if (over.length === 0) return
       for (const stored of over) {
         const { id } = stored
         for (const name of STORES) transaction.objectStore(name).delete(id)
         const gone = goneOf(stored, notedOf.get(id))
         if (gone) noted.put(gone)
+        clearBesides(transaction, scanId(id), isForGood)
       }
       const lists = transaction.objectStore(LISTS)
       const all: IDBRequest<ScoreList[]> = lists.getAll()
@@ -858,6 +996,7 @@ export async function clearDeleted(): Promise<void> {
   await clearThose(
     (stored, noted) =>
       isPastUndo(stored.deleted) && !isToBeTold({ stored, noted }),
+    false,
   )
 }
 
@@ -868,6 +1007,7 @@ export async function deleteForGood(asked: Listed[]): Promise<void> {
   const markOfAsked = new Map(asked.map((one) => [one.id, markOf(one)]))
   const cleared = await clearThose(
     (stored) => markOfAsked.get(stored.id) === markOf(stored),
+    true,
   )
   // A copy the browser had no room for would bring its score back, now that
   // there is some.
@@ -893,19 +1033,47 @@ export async function loadSource(id: string): Promise<Source | undefined> {
   )
 }
 
-export async function saveSource(source: Source): Promise<void> {
+async function storedSource(source: Source): Promise<StoredSource> {
   const pages = await Promise.all(
     source.pages.map(async (page): Promise<StoredPage> => ({
       type: page.type,
       bytes: await page.arrayBuffer(),
     })),
   )
-  const stored: StoredSource = { ...source, pages }
+  return { ...source, pages }
+}
+
+export async function saveSource(source: Source): Promise<void> {
+  const stored = await storedSource(source)
+  await writeSource(source.id, 'toSend', (store) => store.put(stored))
+}
+
+// Stores a scan that another device sent, which is no change to it.
+export async function putFetchedSource(source: Source): Promise<void> {
+  const stored = await storedSource(source)
   await run('sources', 'readwrite', (store) => store.put(stored))
 }
 
 export async function deleteSource(id: string): Promise<void> {
-  await run('sources', 'readwrite', (store) => store.delete(id))
+  await writeSource(id, undefined, (store) => store.delete(id))
+}
+
+// Changes the scan of a score, and has that synced: it is to be sent, or gone.
+async function writeSource(
+  id: string,
+  scan: 'toSend' | undefined,
+  write: (store: IDBObjectStore) => void,
+): Promise<void> {
+  const database = await library()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(['sources', BESIDES], 'readwrite')
+    write(transaction.objectStore('sources'))
+    transaction.objectStore(BESIDES).put(besideOfScan(id, scan))
+    transaction.commit()
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+  tellOfChange()
 }
 
 export function loadReport(id: string): Promise<KeptReport | undefined> {

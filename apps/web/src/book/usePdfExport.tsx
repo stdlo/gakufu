@@ -1,4 +1,4 @@
-import { isWrittenOn, type Book, type PagesPiece } from '@gakufu/pages'
+import type { Book, PagesPiece } from '@gakufu/pages'
 import { useState, type ReactNode } from 'react'
 import { download, fileName } from '../download.ts'
 import { loadPages } from '../lazy.ts'
@@ -46,7 +46,7 @@ export function usePdfExport(
   async function start() {
     setState(undefined)
     const { book, piece } = await read()
-    const { loadMarks } = await loadPages()
+    const { isWrittenOn, loadMarks } = await loadPages()
     const isAsked = isWrittenOn(piece, book, await loadMarks(book.id))
     if (isAsked) setState({ is: 'asking' })
     else await make(false)

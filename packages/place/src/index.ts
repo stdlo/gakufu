@@ -12,9 +12,16 @@ export {
   type Place,
 } from './client.ts'
 export { CodeError } from './codes.ts'
-export type { Content, KeptContent } from './content.ts'
+export {
+  NewerContent,
+  type AnyContent,
+  type Content,
+  type KeptContent,
+  type OfPages,
+} from './content.ts'
 export {
   HANDOVER_LASTS,
+  type Reason,
   type Invited,
   type People,
   type Person,

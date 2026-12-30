@@ -43,7 +43,7 @@ import {
   pictureOf,
   type PagePicture,
 } from '@gakufu/reader/pdf'
-import { loadBytes, PDF_PIECE, saveBytes } from './bookBytes.ts'
+import { PDF_PIECE, saveBytes } from './bookBytes.ts'
 import {
   openCameAs,
   openStoredPdf,
@@ -51,6 +51,14 @@ import {
   type CameAs,
   type Change,
 } from './cameAs.ts'
+import {
+  hearNotHere,
+  neededBytes,
+  noteBrought,
+  NotHere,
+  type Brought,
+  type Wanted,
+} from './neededBytes.ts'
 
 // Some of a page, to be drawn that many pixels large.
 export type Drawing = {
@@ -71,11 +79,13 @@ export type Ask =
   | { kind: 'draw'; book: BookKey; drawing: Drawing }
   // The same as a file, with the words the page holds as text.
   | { kind: 'picture'; book: BookKey; drawing: Drawing }
+  // A page as it came, for a device that has not what it came as.
+  | { kind: 'came'; book: BookKey; page: BookPage }
   // Makes a PDF of a piece, with what is written on its pages where that is
   // given.
   | {
       kind: 'export'
-      book: Book
+      book: Book & Pick<BookKey, 'isPictured'>
       piece: PagesPiece
       strokes?: Writing['strokes']
     }
@@ -85,6 +95,7 @@ export type Answer =
   | { kind: 'taken'; page: BookPage }
   | { kind: 'drawn'; picture: ImageBitmap }
   | { kind: 'pictured'; picture: PagePicture }
+  | { kind: 'came'; picture: Blob }
   | { kind: 'exported'; pdf: Uint8Array<ArrayBuffer> }
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'failed'; why: string }
@@ -92,9 +103,13 @@ export type Answer =
 export type Refusal =
   | { kind: 'no picture' | 'locked' | 'damaged'; name: string }
   | { kind: 'no room' }
+  | { kind: 'not here'; why: string }
+
+// What the worker needs that is on another device, asked for amid an answer.
+export type Bring = { kind: 'bring'; wanted: Wanted }
 
 // `base` is the address of the app's `reader/`, which a worker can't tell.
-export type ToPages = { ask: Ask; base: string }
+export type ToPages = { ask: Ask; base: string } | { brought: Brought }
 
 class Refused extends Error {
   readonly refusal: Refusal
@@ -203,6 +218,36 @@ async function take(
   }
 }
 
+// How large a page is before it is turned.
+function sizeAsItCame(page: BookPage): { width: number; height: number } {
+  const { width, height, turn } = page.cleaned ?? { ...page, turn: 0 }
+  return turn % 2 === 1 ? { width: height, height: width } : { width, height }
+}
+
+// A page as it came, as a picture: a scan as a JPEG, and print as a PNG, which
+// is the smaller of the two for each.
+async function asItCame(
+  book: BookKey,
+  page: BookPage,
+  base: string,
+): Promise<Blob> {
+  const { width, height } = sizeAsItCame(page)
+  const context = whiteCanvas(width, height)
+  const source = await cameAs(book, base)
+  await source.paint(
+    context,
+    page.number,
+    { width, height },
+    [1, 0, 0, 1, 0, 0],
+  )
+  const isScan = page.cleaned !== undefined || page.isPicture === true
+  const picture = await context.canvas.convertToBlob(
+    isScan ? { type: 'image/jpeg', quality: 0.92 } : { type: 'image/png' },
+  )
+  context.canvas.width = context.canvas.height = 0
+  return picture
+}
+
 // Draws some of a page. A page as it was before it was cleaned is held as
 // straight as the cleaned one, so that each of its marks is in the same place.
 async function drawn(
@@ -223,7 +268,7 @@ async function drawn(
   const { number, cleaned } = page
   if (cleaned && !asItWas) {
     const picture = await createImageBitmap(
-      await loadBytes(book.id, 'cleaned', number),
+      await neededBytes(book.id, 'cleaned', number),
     )
     context.imageSmoothingQuality = 'high'
     context.setTransform(place)
@@ -236,13 +281,7 @@ async function drawn(
     place.multiplySelf(new DOMMatrix(placeAsItCame(cleaned)).inverse())
   const { a, b, c, d, e, f } = place
   const change: Change = [a, b, c, d, e, f]
-  const isTurned = cleaned !== undefined && cleaned.turn % 2 === 1
-  const size = cleaned
-    ? {
-        width: isTurned ? cleaned.height : cleaned.width,
-        height: isTurned ? cleaned.width : cleaned.height,
-      }
-    : page
+  const size = sizeAsItCame(page)
   const source = await cameAs(book, base)
   await source.paint(context, number, size, change)
   return context
@@ -315,11 +354,11 @@ async function forPdf(
 
 // Whether a piece is its PDF just as it came, print and every page of it.
 async function isAsItCame(
-  book: Book,
+  book: Book & BookKey,
   { parts }: PagesPiece,
   base: string,
 ): Promise<boolean> {
-  if (parts || book.from !== 'pdf') return false
+  if (parts || book.from !== 'pdf' || book.isPictured) return false
   const isChanged = ({ cleaned, asItWas }: BookPage) =>
     cleaned && (!asItWas || cleaned.turn !== 0)
   if (book.pages.some(isChanged)) return false
@@ -333,7 +372,7 @@ async function isAsItCame(
 async function storedPdf(book: Book): Promise<Uint8Array<ArrayBuffer>> {
   const count = Math.ceil(book.original / PDF_PIECE)
   const pieces = Array.from({ length: count }, (_, at) =>
-    loadBytes(book.id, 'pdf', at),
+    neededBytes(book.id, 'pdf', at),
   )
   const all = new Blob(await Promise.all(pieces))
   return new Uint8Array(await all.arrayBuffer())
@@ -373,7 +412,7 @@ function linesOn(
 // A piece as a PDF: what it came as where that is just what is shown, and
 // otherwise its parts as they are shown, under each other on pages of one size.
 async function exported(
-  book: Book,
+  book: Book & BookKey,
   piece: PagesPiece,
   strokes: Writing['strokes'] | undefined,
   base: string,
@@ -444,6 +483,11 @@ async function answerTo(ask: Ask, base: string): Promise<Answer> {
         kind: 'pictured',
         picture: await pictured(ask.book, ask.drawing, base),
       }
+    case 'came':
+      return {
+        kind: 'came',
+        picture: await asItCame(ask.book, ask.page, base),
+      }
     case 'export':
       return {
         kind: 'exported',
@@ -454,6 +498,7 @@ async function answerTo(ask: Ask, base: string): Promise<Answer> {
 
 function refusalIn(error: unknown): Refusal | undefined {
   if (error instanceof Refused) return error.refusal
+  if (error instanceof NotHere) return { kind: 'not here', why: error.message }
   const isFull =
     error instanceof DOMException && error.name === 'QuotaExceededError'
   return isFull ? { kind: 'no room' } : undefined
@@ -465,8 +510,24 @@ function handedOver(answer: Answer): Transferable[] {
   return answer.kind === 'exported' ? [answer.pdf.buffer] : []
 }
 
+// Answers, or fails once something it needs is not here.
+async function answered(ask: Ask, base: string): Promise<Answer> {
+  const notHere = new Promise<never>((_, reject) => hearNotHere(reject))
+  try {
+    return await Promise.race([answerTo(ask, base), notHere])
+  } catch (error) {
+    // A PDF that lacks a part of itself is opened again the next time.
+    if (error instanceof NotHere) open = undefined
+    throw error
+  }
+}
+
 addEventListener('message', ({ data }: MessageEvent<ToPages>) => {
-  answerTo(data.ask, data.base).then(
+  if ('brought' in data) {
+    noteBrought(data.brought)
+    return
+  }
+  answered(data.ask, data.base).then(
     (answer) => postMessage(answer, { transfer: handedOver(answer) }),
     (error: unknown) => {
       const refusal = refusalIn(error)

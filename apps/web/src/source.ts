@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { deleteSource, loadSource, type Source } from './db.ts'
 import { isHiddenByHand, keepHidden } from './hiddenPages.ts'
+import { hasPlace } from './place.ts'
 
 export type OpenSource = Source & {
   // An address for each page's image, to draw it from.
@@ -14,6 +15,8 @@ export type OpenSource = Source & {
 }
 
 let current: OpenSource | undefined
+// The score whose pages are asked for.
+let opened: string | undefined
 const listeners = new Set<() => void>()
 
 function set(next: OpenSource | undefined): void {
@@ -41,18 +44,32 @@ export async function openSource(
   id: string,
   hasIssues: boolean,
 ): Promise<void> {
-  const source = await loadSource(id)
+  opened = id
+  show(await loadSource(id), hasIssues)
+  if (current || !hasPlace()) return
+  // Another device may have sent them. The score does not wait for that.
+  void bringSource(id, hasIssues).catch(() => undefined)
+}
+
+async function bringSource(id: string, hasIssues: boolean): Promise<void> {
+  const { bringScan } = await import('./book/bringing.ts')
+  if (!(await bringScan(id, false)) || opened !== id) return
+  show(await loadSource(id), hasIssues)
+}
+
+function show(source: Source | undefined, hasIssues: boolean): void {
   set(
     source && {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
-      shown: hasIssues && !isHiddenByHand(id),
+      shown: hasIssues && !isHiddenByHand(source.id),
       isInFront: false,
     },
   )
 }
 
 export function closeSource(): void {
+  opened = undefined
   for (const url of current?.urls ?? []) URL.revokeObjectURL(url)
   set(undefined)
 }

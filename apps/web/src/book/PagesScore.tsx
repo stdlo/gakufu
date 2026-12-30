@@ -1,19 +1,28 @@
 import { textThatFits, type ImportReport } from '@gakufu/core'
-import { sizeOf, type Book, type PagesPiece, type Part } from '@gakufu/pages'
+import {
+  sizeOf,
+  type BookPage,
+  type PagesPiece,
+  type Part,
+} from '@gakufu/pages'
 import { useState } from 'react'
+import type { StoredBook } from '../db.ts'
 import { Icon } from '../icons.tsx'
-import { usePlace } from '../place.ts'
 import { Opener, Popover } from '../Popover.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook } from './books.ts'
 import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
-import { ON_THIS_DEVICE, pagesInWords, sizeInWords } from './inWords.ts'
+import { pagesInWords, sizeInWords } from './inWords.ts'
 import { ReadIntoNotes } from './ReadIntoNotes.tsx'
 import type { Shown } from './showPages.ts'
+import { hasAsItCame } from './packs.ts'
+import { useHere } from './useHere.tsx'
 import { usePdfExport } from './usePdfExport.tsx'
 
 const NOT_DONE = 'It couldn’t be stored. Reload the page.'
+const AS_THEY_CAME =
+  'To turn a page or see it as it was, use the device that took it.'
 const IS_CUT = 'A piece is cut on it. Join the pieces, then turn it.'
 
 // Everything about an open score that is pages: what it is called, its pages,
@@ -21,7 +30,7 @@ const IS_CUT = 'A piece is cut on it. Join the pieces, then turn it.'
 // they were cleaned.
 export function PagesScore(props: {
   piece: PagesPiece
-  book: Book
+  book: StoredBook
   parts: Part[]
   // What the screen shows.
   inSight: Shown[]
@@ -36,9 +45,9 @@ export function PagesScore(props: {
   onRead: (id: string, report: ImportReport) => void
 }) {
   const { piece, book, parts, inSight, onPiece } = props
-  const { address } = usePlace()
   const [problem, setProblem] = useState<string>()
   const [isTurning, setTurning] = useState(false)
+  const here = useHere([piece.id], run)
   const pdf = usePdfExport(run, async () => ({ book, piece }))
 
   // Its pages in order, each by the first of its parts.
@@ -46,10 +55,17 @@ export function PagesScore(props: {
   const numbered = inSight
     .filter(({ index }, at) => inSight[at - 1]?.index !== index)
     .map(({ index, page }) => ({ index, page, name: pages.indexOf(index) + 1 }))
-  const cleaned = numbered.filter(({ page }) => page.cleaned)
-  const toTurn = numbered.filter(({ page }) => page.cleaned || page.isPicture)
-  const ofBook = book.pages.flatMap(({ cleaned }, index) =>
-    cleaned ? [index] : [],
+  // How a page came is only on the device that took it, unless it is shown so.
+  const isHereAsItCame = (page: BookPage) =>
+    !book.isBrought || hasAsItCame(book, page)
+  const cleaned = numbered.filter(
+    ({ page }) => page.cleaned && isHereAsItCame(page),
+  )
+  const toTurn = numbered.filter(
+    ({ page }) => (page.cleaned || page.isPicture) && isHereAsItCame(page),
+  )
+  const ofBook = book.pages.flatMap((page, index) =>
+    page.cleaned && isHereAsItCame(page) ? [index] : [],
   )
   const current = numbered[0]?.name ?? 1
 
@@ -133,7 +149,7 @@ export function PagesScore(props: {
       <p className="detail">
         {pagesInWords(pages.length)}
         {!piece.parts && ` · ${sizeInWords(sizeOf(book))}`}
-        {address && ` · ${ON_THIS_DEVICE}`}
+        {here.standing}
       </p>
       {fields.map(({ field, label }) => (
         <label key={field} className="field">
@@ -181,6 +197,11 @@ export function PagesScore(props: {
         >
           Duplicate
         </button>
+        {here.items.map(({ label, run }) => (
+          <button key={label} className="tool" onClick={run}>
+            {label}
+          </button>
+        ))}
         <button
           className="tool"
           onClick={() => {
@@ -191,6 +212,7 @@ export function PagesScore(props: {
         </button>
       </div>
       {pdf.said && <p role="status">{pdf.said}</p>}
+      {here.said}
       {props.isWrittenOn && (
         <label className="check">
           <input
@@ -238,6 +260,9 @@ export function PagesScore(props: {
             <span>Whole book</span>
           </label>
         </fieldset>
+      )}
+      {numbered.some(({ page }) => !isHereAsItCame(page)) && (
+        <p>{AS_THEY_CAME}</p>
       )}
       {toTurn.length > 0 && (
         <fieldset>

@@ -49,6 +49,7 @@ import { seal, unseal } from '../../../packages/place/src/sealing.ts'
 import {
   added,
   isSample,
+  joined,
   localGone,
   localOf,
   readAsSeen,
@@ -69,9 +70,9 @@ import {
   storedSong,
   type Entry,
   type Gone,
+  type Kept,
   type Left,
   type Noted,
-  type StoredContent,
 } from '../src/stored.ts'
 
 let running: TestPlace
@@ -89,7 +90,7 @@ function device(
   identity: Identity,
   place: Place = placeOf(running.address, identity),
 ) {
-  const stored = new Map<string, StoredContent>()
+  const stored = new Map<string, Kept>()
   const noted = new Map<string, Noted>()
   const open = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
@@ -108,10 +109,7 @@ function device(
     return left !== undefined
   }
   // Changes a record as its owner does, which leaves what is noted of it.
-  function change(
-    id: string,
-    changed: (now: StoredContent) => StoredContent,
-  ): void {
+  function change(id: string, changed: (now: Kept) => Kept): void {
     const now = stored.get(id)
     if (now) stored.set(id, changed(now))
   }
@@ -143,6 +141,9 @@ function device(
     async add(id, kept) {
       write(id, (now) => added(now, id, kept, `${id} again`))
     },
+    join: async (seen, theirs, base, rev) =>
+      write(seen.id, (now) => joined(now, seen, theirs, base, rev)),
+    noteFilesLacking: async () => assert.fail('No score names a file'),
     forget: async () => noted.clear(),
   }
   return {

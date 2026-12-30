@@ -86,8 +86,16 @@ export function Library(props: {
   const syncProblem = useSyncProblem()
   // Until a place has kept a score, the library is this browser's alone.
   const atPlace = useAtPlace()
-  // What syncing with a place brought is listed as it comes.
-  useEffect(() => onSynced(() => void listScores().then(setScores)), [])
+  // What syncing with a place brought is listed as it comes, the list of a
+  // book's pieces too.
+  useEffect(
+    () =>
+      onSynced(() => {
+        void listScores().then(setScores)
+        void listLists().then(setLists)
+      }),
+    [],
+  )
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])

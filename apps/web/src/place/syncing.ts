@@ -45,9 +45,10 @@ import {
   tellSynced,
   type Standing,
 } from '../place.ts'
+import { loadPiece } from '../book/books.ts'
 import { loadSong } from '../song/songs.ts'
+import type { Beside } from '../besides.ts'
 import { askAside } from '../stepAside.ts'
-import { isSynced } from '../stored.ts'
 import {
   changeKept,
   clearKept,
@@ -55,11 +56,13 @@ import {
   saveKept,
   type Kept,
 } from './identity.ts'
+import { localOfBeside, withBesides } from './besideRecords.ts'
 import { wordsOf, wrongFor } from './standingWords.ts'
 import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
 import {
   added,
   isSample,
+  joined,
   localGone,
   localOf,
   mayBeSample,
@@ -193,26 +196,47 @@ function goingOn(
   }
 }
 
-// Every score and song of the library as syncing sees it, but for the scores
-// that are pages of a book, which stay on this device, and those that are here
-// no longer. None is read for it but the samples: a library is synced after
-// nearly every edit.
+// Everything of the library as syncing sees it, and what is here no longer, in
+// the order it is sent: what was written on pages first, since nothing else
+// has it, and a book before the scores that are pages of it, which are not sent
+// before the place has that. No score is read for it but the samples: a library
+// is synced after nearly every edit.
 async function listLocals(): Promise<Local[]> {
-  const { entries, gone } = await listEntries()
-  const synced = entries.filter(({ listed }) => isSynced(listed))
-  const locals = await Promise.all(
-    synced.map(async ({ listed, noted }) => {
+  const { entries, besides, gone } = await listEntries()
+  const needed = new Set<string | undefined>(
+    entries.flatMap(({ listed: { id, book, deleted } }) =>
+      deleted === undefined ? [id, book] : [],
+    ),
+  )
+  const ofKind = (kind: Beside['kind']) =>
+    besides.filter(({ beside }) => beside.kind === kind)
+  const locals = (kind: Beside['kind']) =>
+    ofKind(kind).map((one) => localOfBeside(one, needed.has(one.beside.of)))
+  const unsent = new Set(
+    ofKind('book')
+      .filter(({ noted }) => noted?.rev === undefined || noted.isAway)
+      .map(({ beside }) => beside.of),
+  )
+  const scores = await Promise.all(
+    entries.map(async ({ listed, noted }) => {
       const stored = mayBeSample(listed, noted)
         ? await loadScore(listed.id)
         : undefined
-      return localOf(
-        listed,
-        noted,
-        stored !== undefined && isSample(stored.score),
-      )
+      const isGiven = stored !== undefined && isSample(stored.score)
+      const local = localOf(listed, noted, isGiven)
+      const { book, deleted } = listed
+      const isHeld =
+        book !== undefined && deleted === undefined && unsent.has(book)
+      return { ...local, isHeld }
     }),
   )
-  return [...locals, ...gone.map(localGone)]
+  return [
+    ...locals('marks'),
+    ...locals('scan'),
+    ...locals('book'),
+    ...scores,
+    ...gone.map(localGone),
+  ]
 }
 
 // The library as syncing reads and writes it, each write only where the
@@ -228,11 +252,13 @@ function libraryWhile(
       return change(entry)
     })
   }
-  return {
+  const scores: Parameters<typeof withBesides>[0] = {
     list: listLocals,
     async read(seen) {
       const { id } = seen
-      return readAsSeen((await loadScore(id)) ?? (await loadSong(id)), seen)
+      const stored =
+        (await loadScore(id)) ?? (await loadSong(id)) ?? (await loadPiece(id))
+      return readAsSeen(stored, seen)
     },
     async take(id, kept, rev, seen) {
       // Asked before the score is closed to editors, so that it is closed
@@ -256,6 +282,8 @@ function libraryWhile(
       if (!kept) return false
       return withEditorsAside(id, async (isClosed) => isClosed && put())
     },
+    join: (seen, theirs, base, rev) =>
+      write(seen.id, (entry) => joined(entry, seen, theirs, base, rev)),
     standOn: (seen, rev, isSent) =>
       write(seen.id, (entry) => stoodOn(entry, seen, rev, isSent)),
     noteSending: (seen, sending) =>
@@ -275,6 +303,7 @@ function libraryWhile(
       tellSynced()
     },
   }
+  return withBesides(scores, goOn, stopped)
 }
 
 // A place that is asked only where the sync may still go on.
@@ -365,6 +394,7 @@ async function syncOnce(
     // A change made here meanwhile has a sync due already, and one made
     // elsewhere has none.
     if (synced.unsent > 0 && timer === undefined) syncSoon(TRY_AGAIN)
+    void carryOn()
   } catch (error) {
     // Stopped by leaving the place, or at the end of its turn: there is
     // nothing to say of it.
@@ -374,6 +404,20 @@ async function syncOnce(
     if (standing === 'waiting' || standing === 'down') syncSoon(TRY_AGAIN)
   } finally {
     tellSynced()
+  }
+}
+
+// Sends the pages that wait to be, once the rest is in step, and then syncs what
+// they are of. The pages that are wanted here are fetched then.
+async function carryOn(): Promise<void> {
+  try {
+    const { carry } = await import('./carrying.ts')
+    if (await carry()) void syncNow()
+    const { bringWanted } = await import('../book/bringing.ts')
+    await bringWanted()
+  } catch (error) {
+    // The next sync tries again.
+    console.error(error)
   }
 }
 

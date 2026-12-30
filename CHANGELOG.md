@@ -275,6 +275,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Books kept as pages are synced, sealed as scores are: another device shows them at once and fetches the pages when they are opened, the one in sight first, and has them from then on with no network.
+- What is written on a page is synced line by line: lines that two devices wrote on one page while apart are on both, and an erased line stays erased.
+- The scan beside an imported score is synced with it.
+- “Keep on this device” fetches the pages of a book, or of all in a list, ahead of a lesson, and “Remove from this device” makes room on one device and leaves the book on the others.
+- The library says of a book whether it is synced, how much of it is on this device, and why it waits: for Wi-Fi, for room, or for tomorrow.
+- “Keep as pages” says how much of your room on the server a book will take, and how much is left.
 - A cleaned page of a book takes a sixth less room, and is the same page.
 - Whoever runs the server can name someone who is in already, in “People”.
 - “People”, under “Syncing” for whoever runs the server: who syncs with it, how much each uses, how much they may, “Block”, and “Invite someone”, which makes a code to copy or share.

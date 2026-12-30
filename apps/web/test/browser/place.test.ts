@@ -8,8 +8,15 @@ import { join } from 'node:path'
 import { after, before, test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { odeToJoy, type Score } from '@gakufu/core'
-import { identityOf, placeOf, secretOf, type Identity } from '@gakufu/place'
+import {
+  identityOf,
+  placeOf,
+  roomAt,
+  secretOf,
+  type Identity,
+} from '@gakufu/place'
 import type { BrowserContext, Page } from 'playwright'
+import { randomFrom } from '../../../../packages/pages/test/madePage.ts'
 import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
   markAdmin,
@@ -20,7 +27,8 @@ import {
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
 import { linkTo, openSample, openSounds, stopClockIn } from './editorPage.ts'
-import { printedPdf } from './madeBook.ts'
+import { BOOK, photosOf, standInForReader } from './bookPages.ts'
+import { madePage, pictureOf, scannedPdf, type ChosenFile } from './madeBook.ts'
 import { keptOf, savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -763,37 +771,582 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await assertListed(desk)
 })
 
-test('a book kept as its pages stays on its device: nothing of it is sent, also once it is deleted for good, and its row says so while the other scores have their mark', async () => {
-  const desk = await device()
-  const onThisDevice = desk.getByText('On this device only')
-  await desk.getByRole('button', { name: 'Import', exact: true }).click()
-  await desk.getByRole('button', { name: 'Import PDF' }).click()
-  await desk.getByLabel('PDF or photos').setInputFiles(printedPdf(2))
-  await desk.getByRole('button', { name: 'Keep as pages' }).click()
-  await desk.getByRole('button', { name: 'Keep', exact: true }).click()
-  await desk.getByRole('img', { name: /^Pages? 1/ }).waitFor()
-  const id = decodeURIComponent(desk.url().split('/').at(-1) ?? '')
-  await toLibrary(desk)
-  await desk.getByRole('link', { name: /^Printed/ }).waitFor()
-  assert.equal(await onThisDevice.count(), 0)
+// Keeps a file as a score that is pages, which is opened, and goes back to the
+// library.
+// Has the pages of a book taken, up to where they are to be kept.
+async function chooseToKeep(
+  page: Page,
+  files: ChosenFile | ChosenFile[],
+): Promise<void> {
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(files)
+  await page.getByRole('button', { name: 'Keep as pages' }).click()
+}
 
+async function keepBook(
+  page: Page,
+  file: ChosenFile | ChosenFile[],
+): Promise<void> {
+  await chooseToKeep(page, file)
+  await keepChosen(page)
+}
+
+// Keeps them, and goes back to the library once the book is open.
+async function keepChosen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Keep', exact: true }).click()
+  await page.getByRole('img', { name: /^Pages? 1/ }).waitFor()
+  await toLibrary(page)
+}
+
+const bookRow = (page: Page, title: string) =>
+  page.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: new RegExp(`^${title}`) }),
+  })
+
+const bookSynced = (page: Page, title: string) =>
+  bookRow(page, title).getByRole('img', { name: 'Synced' }).waitFor()
+
+async function chooseFor(
+  page: Page,
+  title: string,
+  choice: string,
+): Promise<void> {
+  await page.getByRole('button', { name: `More for ${title}` }).click()
+  await page.getByRole('menuitem', { name: choice, exact: true }).click()
+}
+
+test('the pages of a book, or of all in a list, are kept on a device ahead, and are taken off it alone, to come again as they are opened', async () => {
+  const desk = await device()
   const words = await startKeeping(desk)
-  await makeScore(desk, 'Aria')
+  await keepBook(desk, await scan(2))
+  await bookSynced(desk, 'Finger book')
+  const phone = await device()
+  await getBack(phone, words)
+  const isAway = bookRow(phone, 'Finger book').getByText('Not on this device')
+  await isAway.waitFor()
+  await openPanel(phone)
+  await inPanel(phone, 'Before you stop, keep them here.').waitFor()
+  await closePanel(phone)
+  await chooseFor(phone, 'Finger book', 'Keep on this device')
+  await isAway.waitFor({ state: 'detached' })
+
+  await chooseFor(desk, 'Finger book', 'Remove from this device')
+  await bookRow(desk, 'Finger book').getByText('Not on this device').waitFor()
+  // What it came as is on no other device, and stays.
+  const keys = await everyKeyOf(desk, 'bookBytes')
+  assert.deepEqual([...new Set(keys.map(([, kind]) => kind))], ['pdf'])
+  await bookSynced(phone, 'Finger book')
+  assert.equal(await isAway.count(), 0)
+  await openBook(desk, 'Finger book')
+  await drawn(desk, 1)
   await toLibrary(desk)
-  await kept(desk, 'Aria')
-  assert.equal(await onThisDevice.count(), 1)
+  await bookRow(desk, 'Finger book')
+    .getByText('Not on this device')
+    .waitFor({ state: 'detached' })
+
+  await makeList(phone, 'Lesson', ['Finger book'])
+  await toLibrary(phone)
+  await chooseFor(phone, 'Lesson', 'Remove from this device')
+  await isAway.waitFor()
+  await chooseFor(phone, 'Lesson', 'Keep on this device')
+  await isAway.waitFor({ state: 'detached' })
+})
+
+const openBook = (page: Page, title: string) =>
+  page.getByRole('link', { name: new RegExp(`^${title}`) }).click()
+
+// Resolves once a page of the open book is in sight and drawn.
+const drawn = (page: Page, number: number) =>
+  page
+    .getByRole('img', { name: new RegExp(`^Pages? ([12], )?${number}\\b`) })
+    .locator('canvas[data-drawn]')
+    .first()
+    .waitFor()
+
+const scan = (pages: number) =>
+  scannedPdf(
+    Array.from({ length: pages }, (_, index) =>
+      madePage({ seed: index + 1, staves: 4 }),
+    ),
+  )
+
+test('a book that is kept is on the other device at once, with its pages fetched as it is opened, and from then on without a network', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await keepBook(desk, await scan(3))
+  await bookSynced(desk, 'Finger book')
 
   const phone = await device()
   await getBack(phone, words)
-  await row(phone, 'Aria').waitFor()
-  assert.equal(await phone.getByRole('link', { name: /^Printed/ }).count(), 0)
+  await bookSynced(phone, 'Finger book')
+  await bookRow(phone, 'Finger book').getByText('Not on this device').waitFor()
+  await openBook(phone, 'Finger book')
+  await drawn(phone, 1)
+  await toLibrary(phone)
+  await bookSynced(phone, 'Finger book')
+  await phone
+    .getByText(/Not on this device|pages here/)
+    .waitFor({ state: 'detached' })
 
-  // Deleted for good, it leaves no word for the server either.
-  await deleteScore(desk, 'Printed')
-  await desk.getByRole('button', { name: 'Delete for good' }).click()
-  await desk.getByRole('button', { name: 'Yes, delete' }).click()
-  await desk.getByText('Deleted “Printed”.').waitFor({ state: 'detached' })
-  assert.deepEqual(await keptOf(desk, id), [])
+  await phone.context().route(`${place.address}/**`, (route) => route.abort())
+  await openBook(phone, 'Finger book')
+  await drawn(phone, 1)
+  await phone.keyboard.press('PageDown')
+  await phone.keyboard.press('PageDown')
+  await drawn(phone, 3)
+})
+
+// Writes a line across the open page with the mouse, that far down it.
+async function writeLine(page: Page, down: number): Promise<void> {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
+  await page.mouse.move(width * 0.4, height * down)
+  await page.mouse.down()
+  await page.mouse.move(width * 0.5, height * down + 8, { steps: 4 })
+  await page.mouse.move(width * 0.6, height * down, { steps: 4 })
+  await page.mouse.up()
+}
+
+// The lines written on every page here, each by its id, once there are so many.
+async function linesWhen(page: Page, count: number): Promise<number[]> {
+  for (;;) {
+    const lines = await everyOf<{ stroke?: { id: number } }>(page, 'marks')
+    const ids = lines.flatMap(({ stroke }) => stroke?.id ?? [])
+    if (ids.length === count) return ids
+  }
+}
+
+// Every record of one of the library's stores.
+function everyOf<Stored>(page: Page, store: string): Promise<Stored[]> {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = request.result.transaction(name)
+          const all = read.objectStore(name).getAll()
+          all.onsuccess = () => {
+            request.result.close()
+            resolve(all.result)
+          }
+        }
+      }),
+    store,
+  )
+}
+
+// The key of every record of one of them.
+function everyKeyOf(page: Page, store: string): Promise<unknown[][]> {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = request.result.transaction(name)
+          const all = read.objectStore(name).getAllKeys()
+          all.onsuccess = () => {
+            request.result.close()
+            resolve(all.result.filter((key) => Array.isArray(key)))
+          }
+        }
+      }),
+    store,
+  )
+}
+
+// Waits until the place has all that is written on pages here.
+async function sentAll(page: Page): Promise<void> {
+  await until(async () => {
+    const besides = await everyOf<{
+      id: string
+      kind: string
+      written: string
+    }>(page, 'besides')
+    const noted = await everyOf<{ id: string; holds?: string }>(page, 'noted')
+    return besides
+      .filter(({ kind }) => kind === 'marks')
+      .every(({ id, written }) =>
+        noted.some((one) => one.id === id && one.holds === written),
+      )
+  })
+}
+
+test('lines that two devices wrote on one page while apart are all on both, one that was taken back stays so, and one that was put there again is', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  const phone = await device()
+  await getBack(phone, words)
+  for (const page of [desk, phone]) {
+    await openBook(page, 'Finger book')
+    await drawn(page, 1)
+    await page.keyboard.press('w')
+  }
+  await writeLine(desk, 0.3)
+  await sentAll(desk)
+  await askNow(phone)
+  const [first = 0] = await linesWhen(phone, 1)
+
+  // Apart, the phone writes a line, and the desk writes two, takes back the
+  // later and the one that both have, and puts that there again.
+  await phone.context().setOffline(true)
+  await writeLine(phone, 0.5)
+  const ofPhone = await linesWhen(phone, 2)
+  await writeLine(desk, 0.7)
+  await linesWhen(desk, 2)
+  await desk.keyboard.press('Control+z')
+  await linesWhen(desk, 1)
+  await desk.keyboard.press('Control+z')
+  await linesWhen(desk, 0)
+  await sentAll(desk)
+  await desk.keyboard.press('Control+Shift+z')
+  assert.deepEqual(await linesWhen(desk, 1), [first])
+  await writeLine(desk, 0.8)
+  const ofDesk = await linesWhen(desk, 2)
+  await sentAll(desk)
+
+  await phone.context().setOffline(false)
+  const both = [...new Set([...ofPhone, ...ofDesk])].toSorted((a, b) => a - b)
+  assert.deepEqual(await linesWhen(phone, 3), both)
+  await sentAll(phone)
+  await askNow(desk)
+  assert.deepEqual(await linesWhen(desk, 3), both)
+})
+
+test('a book for which there is no room is said to need it before it is kept and in its row, is there to be read, and is synced once a book was deleted for good', async (t) => {
+  const small = await startOnNode({ PLACE_PERSON_BYTES: '350000' })
+  t.after(() => small.stop())
+  const desk = await device()
+  await startKeeping(desk, small)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  await chooseToKeep(desk, { ...(await scan(4)), name: 'Large book.pdf' })
+  await desk
+    .getByText('It is kept on this device only until there is room.')
+    .waitFor()
+  await keepChosen(desk)
+
+  const large = bookRow(desk, 'Large book')
+  await large.getByText('On this device only').waitFor()
+  await large
+    .getByText(/^Needs .+ of room\. Delete a book you don’t need\.$/)
+    .waitFor()
+  await openBook(desk, 'Large book')
+  await drawn(desk, 1)
+  await toLibrary(desk)
+
+  await deleteForGood(desk, 'Finger book')
+  await bookSynced(desk, 'Large book')
+  assert.equal(await large.getByText('On this device only').count(), 0)
+})
+
+// Deletes a score from its row, and then for good.
+async function deleteForGood(page: Page, title: string): Promise<void> {
+  await deleteScore(page, title)
+  await page.getByRole('button', { name: 'Delete for good' }).click()
+  await page.getByRole('button', { name: 'Yes, delete' }).click()
+}
+
+// Pictures in colour, which are kept as they came, each larger than the file
+// that several scanned pages go in.
+const coloured = (pages: number) =>
+  Array.from({ length: pages }, (_, index) => {
+    const [width, height] = [600, 900]
+    const random = randomFrom(index + 1)
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let at = 0; at < data.length; at += 4) {
+      data.set([170 + 60 * random(), 90 + 60 * random(), 60 * random()], at)
+    }
+    return pictureOf({ width, height, data }, `Cover ${index + 1}.png`)
+  })
+
+test('a book whose sending broke off is on no other device until the rest of it is sent, which goes on after the file that came', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  const context = desk.context()
+  const made = requestsOf(context)
+  const isFile = ({ origin, pathname }: URL) =>
+    origin === place.address && pathname.startsWith('/v1/files/')
+  const filesPut = () => [
+    ...new Set(
+      made.flatMap(({ method, path }) =>
+        method === 'PUT' && path.startsWith('/v1/files/')
+          ? path.split('/').slice(3, 4)
+          : [],
+      ),
+    ),
+  ]
+  await context.route(isFile, (route) =>
+    filesPut().length > 1 ? route.abort() : route.continue(),
+  )
+  await keepBook(desk, coloured(3))
+  await bookRow(desk, 'Cover 1')
+    .getByText(/^Syncing: \d+%\.$/)
+    .waitFor()
+  await until(async () => filesPut().length > 1)
+  const [first] = filesPut()
+  await desk.close()
+  const phone = await device()
+  await getBack(phone, words)
+  await synced(phone)
+  assert.equal(await bookRow(phone, 'Cover 1').count(), 0)
+
+  await context.unroute(isFile)
+  made.length = 0
+  const later = await context.newPage()
+  await later.goto(address)
+  await bookSynced(later, 'Cover 1')
+  assert.ok(first !== undefined && !filesPut().includes(first))
+  await askNow(phone)
+  await bookSynced(phone, 'Cover 1')
+})
+
+// Has a page take its network for one that is paid by the megabyte, or not.
+async function setPaid(page: Page, isPaid: boolean): Promise<void> {
+  await page.evaluate((saveData) => {
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { type: 'wifi', saveData },
+    })
+  }, isPaid)
+}
+
+test('on a network paid by the megabyte a book waits to be sent, and only the page in sight comes until the book is asked for', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await setPaid(desk, true)
+  await keepBook(desk, coloured(3))
+  const waits = bookRow(desk, 'Cover 1').getByText(/^Waits for Wi-Fi: /)
+  await waits.waitFor()
+  await setPaid(desk, false)
+  await askNow(desk)
+  await bookSynced(desk, 'Cover 1')
+  assert.equal(await waits.count(), 0)
+
+  const phone = await device()
+  await setPaid(phone, true)
+  await getBack(phone, words)
+  await openBook(phone, 'Cover 1')
+  await drawn(phone, 1)
+  await toLibrary(phone)
+  const some = bookRow(phone, 'Cover 1').getByText(/\d of 3 pages here/)
+  await some.waitFor()
+  await chooseFor(phone, 'Cover 1', 'Keep on this device')
+  await some.waitFor({ state: 'detached' })
+})
+
+test('a book that was cut is on the other device with its pieces in their list, and a piece that is deleted there is no longer one of the book here', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await chooseToKeep(desk, await photosOf(BOOK))
+  await desk.getByLabel('Title').fill('Studies')
+  await desk.getByRole('button', { name: 'Keep', exact: true }).click()
+  await desk.getByRole('button', { name: 'Keep 3' }).click()
+  await desk
+    .getByRole('button', { name: 'Move Studies, No. 3', exact: true })
+    .waitFor()
+  await toLibrary(desk)
+  await bookSynced(desk, 'Studies, No. 3')
+
+  const phone = await device()
+  await getBack(phone, words)
+  await phone.getByRole('link', { name: /^Studies\s*3 scores/ }).click()
+  await phone.locator('.list-bar').getByText('1 of 3').waitFor()
+  assert.equal((await everyOf(phone, 'books')).length, 1)
+  await toLibrary(phone)
+  await deleteForGood(phone, 'Studies, No. 2')
+  await until(async () => {
+    await askNow(desk)
+    return (await bookRow(desk, 'Studies, No. 2').count()) === 0
+  })
+  await bookSynced(desk, 'Studies, No. 1')
+})
+
+test('a page that is turned on one device is turned on the other', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  const phone = await device()
+  await getBack(phone, words)
+  await openBook(phone, 'Finger book')
+  await drawn(phone, 1)
+  // The four staves of the page are half as wide again as they are high, and
+  // about as wide once they are turned.
+  const isTurned = (page: Page) =>
+    page
+      .getByRole('img', { name: 'Page 1', exact: true })
+      .locator('canvas[data-drawn]')
+      .first()
+      .evaluate(
+        ({ clientWidth, clientHeight }) => clientWidth / clientHeight < 1.2,
+      )
+  assert.equal(await isTurned(phone), false)
+
+  await openBook(desk, 'Finger book')
+  await drawn(desk, 1)
+  await desk.keyboard.press('Escape')
+  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Page 1', exact: true }).click()
+  await desk.keyboard.press('Escape')
+  await toLibrary(desk)
+  await bookSynced(desk, 'Finger book')
+  await askNow(phone)
+  await until(() => isTurned(phone))
+})
+
+test('a book deleted for good is gone from the server with its files', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  const person = await personOf(words)
+  const used = async () => (await roomAt(place.address, person))?.used ?? 0
+  assert.ok((await used()) > 50_000)
+  await deleteForGood(desk, 'Finger book')
+  await until(async () => (await used()) < 5_000)
+})
+
+// The revision that the only score that is pages was last synced as.
+async function notedRev(page: Page): Promise<number | undefined> {
+  const [piece] = await everyOf<{ id: string }>(page, 'pieces')
+  const noted = await everyOf<{ id: string; rev?: number }>(page, 'noted')
+  return noted.find(({ id }) => id === piece?.id)?.rev
+}
+
+test('a line that was written on a book while another device deleted it brings the book back, with the line', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  const phone = await device()
+  await getBack(phone, words)
+  await openBook(phone, 'Finger book')
+  await drawn(phone, 1)
+  await phone.context().setOffline(true)
+  await phone.keyboard.press('w')
+  await writeLine(phone, 0.3)
+  const lines = await linesWhen(phone, 1)
+  await deleteScore(desk, 'Finger book')
+  await until(async () => (await notedRev(desk)) === 2)
+
+  await phone.context().setOffline(false)
+  await toLibrary(phone)
+  await bookSynced(phone, 'Finger book')
+  await askNow(desk)
+  await bookSynced(desk, 'Finger book')
+  assert.deepEqual(await linesWhen(desk, 1), lines)
+})
+
+// Reads a page of music into a score, whose original it then is. The reader is
+// stood in for.
+async function readScan(page: Page): Promise<void> {
+  await page.addInitScript(standInForReader)
+  await page.reload()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page
+    .getByLabel('PDF or photos')
+    .setInputFiles(await photosOf([[{ top: 120, isLast: true }]]))
+  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await original(page).waitFor()
+}
+
+const original = (page: Page) =>
+  page.getByRole('img', { name: 'Original page 1' })
+
+test('the scan beside a score is beside it on the other device, and is gone from there once it is detached', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await readScan(desk)
+  await toLibrary(desk)
+  await kept(desk, 'Studies 1')
+  const phone = await device()
+  await getBack(phone, words)
+  await openScore(phone, 'Studies 1')
+  await original(phone).waitFor()
+  const [here] = await everyOf<{ pages: Blob[] }>(phone, 'sources')
+  assert.equal(here?.pages.length, 1)
+
+  await phone.keyboard.press('e')
+  await phone.keyboard.press('Control+k')
+  await phone.keyboard.type('remove original')
+  await phone.keyboard.press('Enter')
+  await until(async () => (await everyOf(phone, 'sources')).length === 0)
+  await askNow(phone)
+  await askNow(desk)
+  await until(async () => (await everyOf(desk, 'sources')).length === 0)
+})
+
+// Puts the library back as the app left it before anything beside the scores was
+// synced, with the page away from the app.
+async function asBeforeBesides(page: Page): Promise<void> {
+  await page.goto(new URL('icon.svg', address).href)
+  await page.evaluate(async () => {
+    const settled = <Result>(request: IDBRequest<Result>) =>
+      new Promise<Result>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const now = await settled(indexedDB.open('gakufu'))
+    const names = [...now.objectStoreNames].filter(
+      (name) => name !== 'besides' && name !== 'songs',
+    )
+    const reading = now.transaction(names)
+    const stores = await Promise.all(
+      names.map(async (name) => {
+        const store = reading.objectStore(name)
+        const [keys, values] = await Promise.all([
+          settled(store.getAllKeys()),
+          settled(store.getAll()),
+        ])
+        return { name, keyPath: store.keyPath, keys, values }
+      }),
+    )
+    now.close()
+    await settled(indexedDB.deleteDatabase('gakufu'))
+    const opening = indexedDB.open('gakufu', 14)
+    opening.onupgradeneeded = () => {
+      for (const { name, keyPath, keys, values } of stores) {
+        const store = opening.result.createObjectStore(name, { keyPath })
+        for (const [index, value] of values.entries()) {
+          if (name === 'listed') delete value.book
+          if (keyPath === null) store.put(value, keys[index])
+          else store.put(value)
+        }
+      }
+    }
+    const before = await settled(opening)
+    before.close()
+  })
+  await page.goto(address)
+}
+
+test('a library with a book, a line on it, and a scan from before those were synced has all of them, and so has the other device once it syncs', async () => {
+  const desk = await device()
+  await keepBook(desk, await scan(1))
+  await openBook(desk, 'Finger book')
+  await drawn(desk, 1)
+  await desk.keyboard.press('w')
+  await writeLine(desk, 0.3)
+  const lines = await linesWhen(desk, 1)
+  await toLibrary(desk)
+  await readScan(desk)
+  await asBeforeBesides(desk)
+
+  assert.deepEqual(await linesWhen(desk, 1), lines)
+  const words = await startKeeping(desk)
+  await bookSynced(desk, 'Finger book')
+  await kept(desk, 'Studies 1')
+  const phone = await device()
+  await getBack(phone, words)
+  assert.deepEqual(await linesWhen(phone, 1), lines)
+  await openScore(phone, 'Studies 1')
+  await original(phone).waitFor()
+  await toLibrary(phone)
+  await openBook(phone, 'Finger book')
+  await drawn(phone, 1)
 })
 
 test('a song is on the other device with its mark, and open there it takes a change as it is made', async () => {

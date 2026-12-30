@@ -1,5 +1,6 @@
 import { identityOf, PhraseError, phraseOf, secretOf } from '@gakufu/place'
 import { useEffect, useState } from 'react'
+import { arePagesAway } from '../book/bringing.ts'
 import { onSynced, usePlace } from '../place.ts'
 import { AddDevice } from './AddDevice.tsx'
 import { loadKept, type Kept } from './identity.ts'
@@ -18,6 +19,19 @@ function useKept(): Kept | undefined {
     return onSynced(read)
   }, [])
   return kept
+}
+
+// Says that some pages can't be fetched once syncing is stopped, where there are
+// any that are not on this device.
+function PagesAway() {
+  const [isSo, setSo] = useState(false)
+  useEffect(() => {
+    const read = () => void arePagesAway().then(setSo, () => undefined)
+    read()
+    return onSynced(read)
+  }, [])
+  if (!isSo) return null
+  return <p>Some pages aren’t here. Before you stop, keep them here.</p>
 }
 
 // Asks for the words where an earlier Gakufu kept no secret, while syncing
@@ -104,6 +118,7 @@ export function Chosen(props: { address: string; isOwnServer: boolean }) {
       {kept?.hasPasskey && <WordsCheck kept={kept} />}
       <button onClick={() => setDoing('adding')}>Add a device</button>
       <button onClick={() => setDoing('words')}>Show the words</button>
+      <PagesAway />
       <button disabled={isBusy} onClick={() => run(leavePlace)}>
         Stop syncing
       </button>
