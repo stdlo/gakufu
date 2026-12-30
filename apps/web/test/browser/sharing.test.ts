@@ -406,6 +406,12 @@ test('“This score” offers for a score from a link only what works without ke
     'Options',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
+  await menu.getByText('Layout', { exact: true }).click()
+  assert.deepEqual(
+    await menu.locator('.asked .field > span').allTextContents(),
+    ['Line breaks'],
+  )
+  assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByRole('button', { name: 'Share a link' }).click()
   // The menu gives way to what came of it, which is said over the score.
   await page.getByText(/^Link copied: /).waitFor()

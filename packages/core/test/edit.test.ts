@@ -31,6 +31,7 @@ import {
   setGlissando,
   setInstrument,
   setLyric,
+  setNoteFlag,
   setPickup,
   setPluck,
   setTime,
@@ -1478,4 +1479,41 @@ test('a tremolo between two notes takes the place of the strokes on either stem,
   assert.throws(() => setTremoloToNext(uneven, at(0), 1), RangeError)
   const last = { ...at(3), measure: odeToJoy().measures.length - 1 }
   assert.throws(() => setGlissando(odeToJoy(), last, 'straight'), RangeError)
+})
+
+test('a note keeps its parentheses, its larger head, and the circle round its finger as it is moved, and the circle goes with the finger', () => {
+  const low = [{ at: FIRST, place: 0 }]
+  const flags = ['inParentheses', 'broughtOut', 'fingerCircled'] as const
+  const marked = flags.reduce(
+    (score, flag) => setNoteFlag(score, low, flag, true),
+    setFinger(chord('piano', C_AND_E), FIRST, 0, 1),
+  )
+  const marks = { inParentheses: true, broughtOut: true }
+  const circled = { ...marks, finger: 1, fingerCircled: true }
+  assert.deepEqual(eventAt(shiftSteps(marked, [FIRST], 1), FIRST).notes, [
+    { step: 'D', alter: 0, octave: 4, ...circled },
+    { step: 'F', alter: 0, octave: 4 },
+  ])
+  assert.deepEqual(
+    eventAt(setFinger(marked, FIRST, 0, undefined), FIRST).notes[0],
+    { step: 'C', alter: 0, octave: 4, ...marks },
+  )
+  // A note with no finger has no number to circle.
+  const high = [{ at: FIRST, place: 1 }]
+  assert.equal(setNoteFlag(marked, high, 'fingerCircled', true), marked)
+})
+
+test('a note cut by a barline has its parentheses on each piece and its larger head on the first', () => {
+  const both = { inParentheses: true, broughtOut: true }
+  const c: Note = { step: 'C', alter: 0, octave: 4 }
+  const long = writeEvents(chord('piano', []), { ...FIRST, tick: 0 }, [
+    { duration: { base: 'half', dots: 0 }, notes: [] },
+    { duration: { base: 'whole', dots: 0 }, notes: [{ ...c, ...both }] },
+  ]).score
+  assert.deepEqual(eventAt(long, { ...FIRST, event: 1 }).notes, [
+    { ...c, ...both, tieToNext: true },
+  ])
+  assert.deepEqual(eventAt(long, { ...FIRST, measure: 1 }).notes, [
+    { ...c, inParentheses: true },
+  ])
 })

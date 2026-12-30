@@ -160,13 +160,14 @@ function struckAgain(
   count: number,
   every = 1,
 ): PerformedNote[] {
-  const { midi, instrument, source } = note
+  const { midi, instrument, source, isBroughtOut } = note
   return Array.from({ length: count }, (_, index) => ({
     start: from + index * every * each,
     length: each,
     midi,
     instrument,
     source,
+    ...(isBroughtOut && { isBroughtOut }),
   }))
 }
 

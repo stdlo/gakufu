@@ -2,8 +2,10 @@
 // out, drawn, and measured so clicks and cursors can be placed on it.
 
 import {
+  handOf,
   heldSyllables,
   MAX_VOICES,
+  measureMetaAt,
   neckOf,
   voicesIn,
   type HeldSyllable,
@@ -37,6 +39,14 @@ import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
 import { legatosReach, marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
+import {
+  drawWords,
+  hasNoteWords,
+  placeWords,
+  wordRows,
+  type MeasurePlace,
+  type PlacedWords,
+} from './noteWords.ts'
 import { drawOctaveLines, octaveLineRows } from './octaveLines.ts'
 import { drawSigns, signsRoom } from './signs.ts'
 import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
@@ -61,6 +71,7 @@ import {
   dressedStave,
   placeTempo,
   signsWidth,
+  systemStartWidth,
   tempoRoom,
   warningStave,
   type PartStaves,
@@ -98,6 +109,10 @@ export type SystemPlan = {
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
   warningWidth: number
+  // How far the page goes on from the system's left end.
+  room: number
+  // For each staff, the words at its notes.
+  words: PlacedWords[][]
   // For each staff and voice, the held syllables whose lines are on the
   // system, those that started on an earlier one included.
   held: HeldSyllable[][][]
@@ -132,20 +147,52 @@ export function heldLines(
   )
 }
 
+// The left and the right edge of the music on a page with this much room.
+function pageOf(room: number): { left: number; right: number } {
+  return { left: SYSTEM_INDENT, right: SYSTEM_INDENT + room }
+}
+
+// The words at the notes of each staff of a system.
+function wordsOn(
+  score: Score,
+  first: number,
+  widths: number[],
+  room: number,
+): PlacedWords[][] {
+  const staves = staffSlots(score).map((slot) =>
+    measuresOf(score, slot).slice(first, first + widths.length),
+  )
+  if (!staves.some((measures) => measures.some(hasNoteWords))) return []
+  let left = SYSTEM_INDENT
+  const places = widths.map((width, offset): MeasurePlace => {
+    const index = first + offset
+    const meta = measureMetaAt(score, index)
+    const start = offset === 0 ? systemStartWidth(meta.key) : 0
+    const notes = left + start + signsWidth(score, index) + NOTE_PADDING
+    const place = { left, notes, right: left + width }
+    left += width
+    return place
+  })
+  return staves.map((measures) => placeWords(measures, places, pageOf(room)))
+}
+
 // Where each staff of a system goes and how tall the system is, from the
-// notes alone.
+// notes alone. The page has this much room for the system from its left end.
 export function planSystem(
   score: Score,
   first: number,
   widths: number[],
   warningWidth: number,
+  room: number,
 ): SystemPlan {
+  const words = wordsOn(score, first, widths, room)
   const metas = score.measures.slice(first, first + widths.length)
   const slots = staffSlots(score)
   const rows = slots.map((slot, index) => {
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
-    const at = { instrument: part.instrument, staff: slot.staff }
+    const hand = handOf(part, slot.staff)
+    const at = { instrument: part.instrument, hand }
     const marks = marksReach(measures, metas, at)
     const legatos = legatosReach(measures, metas, at)
     return staffRows(
@@ -166,6 +213,7 @@ export function planSystem(
       },
       tupletsReach(measures, metas, at),
       octaveLineRows(score, slot, first, widths.length),
+      wordRows(words[index] ?? []),
     )
   })
   const line = { first, count: widths.length }
@@ -197,6 +245,8 @@ export function planSystem(
     tabs,
     height: y + SYSTEM_GAP,
     warningWidth,
+    room,
+    words,
     held: heldLines(score, rows, line),
   }
 }
@@ -311,6 +361,9 @@ export function drawSystem(
   // The place among a staff's events of each note that has marks.
   const placeOf = new Map<Marked, { staff: StaffGeometry; event: number }>()
   const tuplets: StaffTuplet[][] = slots.map(() => [])
+  // For each staff, what keeps the room of the words at its notes.
+  const worded: (EngravedStaff['words'][number] & { offset: number })[][] =
+    slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
     const index = plan.first + offset
@@ -343,7 +396,11 @@ export function drawSystem(
         row.text,
         marks.octaveMarks,
       )
-      const group = [...engraved.noteVoices, ...engraved.textVoices]
+      const group = [
+        ...engraved.noteVoices,
+        ...engraved.textVoices,
+        ...engraved.roomlessVoices,
+      ]
       for (const voice of group) voice.setStave(stave)
       formatter.joinVoices(group)
       voices.push(...group)
@@ -422,6 +479,7 @@ export function drawSystem(
         const note = engraved.notes[under.voice]?.[under.event]
         if (note) placed[k]?.push({ under, x: eventGeometry(note).x })
       }
+      worded[k]?.push(...engraved.words.map((one) => ({ ...one, offset })))
       const slot = slots[k]
       const voices = voicesIn(measure)
       measure.voices.forEach((voice, v) => {
@@ -446,14 +504,13 @@ export function drawSystem(
           // once.
           const shown = note ?? (e === held ? engraved.measureRest : undefined)
           if (!shown || !slot) return
-          const { instrument } = partOf(score, slot)
-          const { staff } = slot
+          const part = partOf(score, slot)
           const one: Marked = {
             event,
             note: shown,
             stave,
-            instrument,
-            staff,
+            instrument: part.instrument,
+            hand: handOf(part, slot.staff),
             voice: v,
             voices,
           }
@@ -482,6 +539,18 @@ export function drawSystem(
     const rows = plan.rows[k]
     const top = plan.tops[k]
     if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
+  })
+  plan.words.forEach((words, k) => {
+    const top = plan.tops[k]
+    const text = plan.rows[k]?.text
+    if (top === undefined || !text) return
+    for (const one of words) {
+      const kept = worded[k]?.find(
+        ({ offset, voice, event }) =>
+          offset === one.offset && voice === one.voice && event === one.event,
+      )
+      if (kept) drawWords(ctx, one, kept.note, { top, text }, pageOf(plan.room))
+    }
   })
   if (plan.first === 0) drawSetups(ctx, score, plan)
   drawSpans(ctx, score, plan.rows, geometry)

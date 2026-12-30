@@ -63,7 +63,6 @@ function distanceTo(event: EventGeometry, x: number, y: number): number {
 export class ScoreView {
   private readonly column: Column
   private score: Score | undefined
-  private look: Look = { scale: 1, measureNumbers: true, octaveMarks: true }
 
   // `scroller` is the element the score scrolls in. `onPlaced` is called
   // after systems are drawn as they come near the screen, or moved as the
@@ -76,7 +75,6 @@ export class ScoreView {
   // Shows a score at a width in CSS pixels.
   update(score: Score, width: number, look: Look): void {
     this.score = score
-    this.look = look
     this.column.update(score, width, look)
   }
 
@@ -143,7 +141,7 @@ export class ScoreView {
     width: number,
     height: number,
   ): Box {
-    const { scale } = this.look
+    const { scale } = this.column
     return {
       left: left * scale + system.element.offsetLeft,
       top: top * scale + system.element.offsetTop,
@@ -227,7 +225,7 @@ export class ScoreView {
     const found = this.staffAt(ref)
     if (!found) return undefined
     const y = found.staff.top + (staffLine * found.staff.spacing) / 2
-    return y * this.look.scale + found.system.element.offsetTop
+    return y * this.column.scale + found.system.element.offsetTop
   }
 
   // What is under a point given in the view's own coordinates.
@@ -235,8 +233,8 @@ export class ScoreView {
     if (!this.score) return undefined
     const system = this.column.drawnAt(y)
     if (!system) return undefined
-    const localX = (x - system.element.offsetLeft) / this.look.scale
-    const localY = (y - system.element.offsetTop) / this.look.scale
+    const localX = (x - system.element.offsetLeft) / this.column.scale
+    const localY = (y - system.element.offsetTop) / this.column.scale
     const measures = system.geometry?.measures ?? []
     const measure =
       measures.find((m) => localX >= m.left && localX < m.right) ??

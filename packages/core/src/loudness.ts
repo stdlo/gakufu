@@ -39,6 +39,12 @@ export function accented(velocity: number): number {
   return Math.min(LOUDEST, harder)
 }
 
+// How hard a note is struck that is brought out of others struck so: a step of
+// dynamic harder.
+export function broughtOut(velocity: number): number {
+  return Math.min(LOUDEST, velocity + HAIRPIN_STEP)
+}
+
 // The loudness each dynamic that sets one sets.
 const LEVELS: Partial<Record<Dynamic, number>> = DYNAMIC_VELOCITIES
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { mock, test } from 'node:test'
 import {
+  addNote,
   eventAt,
   markUnsure,
   newScore,
@@ -2378,6 +2379,30 @@ test('a piano part with notes in its lower staff stays a piano part', () => {
   assert.equal(changeInstrument(editor, 'guitar'), editor)
 })
 
+test('a piano part has one staff or two as it is told, and the selection stays with its notes', () => {
+  const start = select(scoreOf('recorder', 2), eventOf(1, 0))
+  assert.equal(
+    readLine('staves 1', start).says,
+    'This part is not a piano part.',
+  )
+  const right = changeInstrument(start, 'piano')
+  assert.equal(right.score.parts[0]?.staves.length, 1)
+  assert.equal(readLine('staves 1', right).says, 'That is how it is already.')
+  const left = typedLine(select(right, eventOf(0, 0)), 'clef bass')
+  const both = typedLine(select(left, eventOf(1, 0)), 'staves 2')
+  // The staff in the bass clef is now the lower one.
+  assert.deepEqual(both.selection?.head, { ...eventOf(1, 0), staff: 1 })
+  assert.equal(both.cursor.staff, 1)
+  const written = type(toggleNotes(both), 'G')
+  const alone = typedLine(toNormal(written), 'staves 1')
+  assert.equal(alone.score.parts[0]?.staves[0]?.measures[0]?.clef, 'bass')
+  assert.equal(alone.selection?.head.staff, 0)
+  assert.equal(
+    readLine('staves 1', setEditing(openScore(odeToJoy()), true)).says,
+    'Both staves have music. Clear one first.',
+  )
+})
+
 test('a recorder command on another instrument says why it does nothing', () => {
   const piano = setEditing(openScore(odeToJoy()), true)
   const refused = changeRecorderSize(piano, 'alto')
@@ -3325,6 +3350,25 @@ test('a title or a composer’s name too long for a file is refused where it is 
   assert.equal(refused?.notice, TITLE)
 })
 
+test('text is written over and under the music, taken away by an empty answer, and refused where it is too long', () => {
+  const start = piano()
+  const over = typedLine(start, 'above In the keys of B♭ and B.')
+  assert.equal(over.score.textAbove, 'In the keys of B♭ and B.')
+  const both = typedLine(over, 'below Slowly.')
+  assert.equal(both.score.textBelow, 'Slowly.')
+  assert.equal(typedLine(both, 'above').score.textAbove, undefined)
+  assert.equal(
+    readLine('below Slowly.', both).says,
+    'That is how it is already.',
+  )
+  const above = COMMANDS.find((command) => command.typed === 'above')
+  const lines = above?.edit?.(start, 'One line.\nAnother.')
+  assert.equal(lines?.score.textAbove, 'One line.\nAnother.')
+  const refused = above?.edit?.(start, 'a'.repeat(5001))
+  assert.equal(refused?.score, start.score)
+  assert.equal(refused?.notice, 'Text too long. At most 5,000 characters.')
+})
+
 test('a typed line runs the command its words name, and says which before Enter', () => {
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
@@ -3635,9 +3679,42 @@ test('a jump that cannot be followed is said once, where it is made', () => {
   assert.equal(found.notice, undefined)
 })
 
+test('how the lines break is chosen while viewing and is no step for Undo', () => {
+  const start = setEditing(piano(8), false)
+  const fours = typedLine(start, 'lines 4')
+  assert.equal(fours.score.lines, 4)
+  assert.equal(fours.past.length, 0)
+  const says = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(says(fours, 'lines 4'), 'That is how it is already.')
+  assert.equal(
+    says(fours, 'lines printed'),
+    'This score has no line breaks of its own.',
+  )
+})
+
+test('a line break is put at the first selected measure and taken off again', () => {
+  const start = select(piano(8), eventOf(2, 0))
+  const broken = typedLine(start, 'break')
+  assert.equal(broken.score.measures[2]?.starts, 'line')
+  assert.equal(typedLine(broken, 'break').score.measures[2]?.starts, undefined)
+  assert.equal(undo(broken).score.measures[2]?.starts, undefined)
+  assert.equal(
+    readLine('break', piano(8)).says,
+    'The first measure starts a line.',
+  )
+})
+
+test('a line break put where the printed lines are not shown shows them again, and says so', () => {
+  const printed = typedLine(select(piano(8), eventOf(2, 0)), 'break')
+  const fours = typedLine(printed, 'lines 4')
+  const added = typedLine(select(fours, eventOf(5, 0)), 'break')
+  assert.equal(added.score.lines, undefined)
+  assert.equal(added.notice, 'The lines break as printed again.')
+})
+
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type finger, key, time, clef, tempo, title, composer, or a mark.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3646,7 +3723,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'Type finger, key, time, clef, tempo, title, composer, or a mark. “barre” is none of these.',
+    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark. “barre” is none of these.',
   })
 })
 
@@ -6481,4 +6558,47 @@ test('a rehearsal mark is typed over the selected measure, and goes with nothing
     readLine('rehearsal', gone).says,
     'This measure has no rehearsal mark.',
   )
+})
+
+test('parentheses, a larger head, and a circle are typed for the picked note of a chord or for all of it, and go when typed again', () => {
+  const written = keyed(type(toggleNotes(piano()), 'C'), 'Escape')
+  const chord = {
+    ...written,
+    score: addNote(written.score, eventOf(0, 0), {
+      step: 'E',
+      alter: 0,
+      octave: 4,
+    }),
+  }
+  const flagsOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes.map(
+      ({ inParentheses, broughtOut, fingerCircled }) => [
+        inParentheses,
+        broughtOut,
+        fingerCircled,
+      ],
+    )
+  const none = [undefined, undefined, undefined]
+  const whole = select(chord, eventOf(0, 0))
+  const both = typedLine(whole, 'parentheses')
+  assert.deepEqual(flagsOf(both), [
+    [true, undefined, undefined],
+    [true, undefined, undefined],
+  ])
+  assert.deepEqual(flagsOf(typedLine(both, 'parentheses')), [none, none])
+  const lowest = keyed(whole, ',')
+  const out = typedLine(lowest, 'bring out')
+  assert.equal(flagsOf(out).filter((flags) => flags[1]).length, 1)
+  assert.equal(
+    readLine('circle', whole).says,
+    'The selected notes have no finger to circle.',
+  )
+  const ringed = typedLine(typedLine(whole, 'finger 1'), 'circle')
+  assert.deepEqual(flagsOf(ringed), [[undefined, undefined, true], none])
+  const rest = select(chord, eventOf(0, 1))
+  assert.equal(
+    readLine('parentheses', rest).says,
+    'Parentheses go round a note.',
+  )
+  assert.equal(readLine('bring out', rest).says, 'Only a note is brought out.')
 })

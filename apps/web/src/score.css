@@ -104,6 +104,14 @@
   font-style: italic;
 }
 
+/* What the page says to the player, line by line as it was typed. */
+.page-text {
+  margin: 0 0 var(--space-16);
+  font-family: var(--title-font);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 /* A finger drawn sideways over the music selects notes, so only up and
    down scrolls there, and two fingers zoom. */
 .music {

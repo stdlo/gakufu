@@ -6,11 +6,13 @@
 import {
   fermataSide,
   fingerSide,
+  handOf,
   pluckSide,
   voicesIn,
   type Clef,
   type Event,
   type Hairpin,
+  type Hand,
   type Staff,
   type StaffMeasure,
   type TimeSignature,
@@ -81,10 +83,13 @@ export function assembleStaves(
         clefs.filter(({ at }) => at > 0),
       )
       clef = endClef(assembled)
-      keepOtherSides(assembled, staff)
       return assembled
     })
     return { measures }
+  })
+  staves.forEach(({ measures }, staff) => {
+    const hand = handOf({ staves }, staff)
+    for (const measure of measures) keepOtherSides(measure, hand)
   })
   octaveLinesOf(part, staves, reporter).forEach((octaveLines, staff) => {
     const held = staves[staff]
@@ -97,7 +102,7 @@ export function assembleStaves(
 // A finger's number, a plucking finger's letter, and a fermata have a side of
 // their own by their staff and voice, and the model says a side only where
 // the page has the other.
-function keepOtherSides(measure: StaffMeasure, staff: number): void {
+function keepOtherSides(measure: StaffMeasure, hand: Hand): void {
   const voices = voicesIn(measure)
   measure.voices.forEach(({ events }, voice) => {
     for (const event of events) {
@@ -110,7 +115,7 @@ function keepOtherSides(measure: StaffMeasure, staff: number): void {
         delete note.pluckSide
         if (
           ofFinger &&
-          ofFinger !== fingerSide(note, { staff, voice, voices })
+          ofFinger !== fingerSide(note, { hand, voice, voices })
         ) {
           note.fingerSide = ofFinger
         }

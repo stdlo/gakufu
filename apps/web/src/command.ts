@@ -143,6 +143,8 @@ export type Command = {
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.
   oneOf?: string
+  // Whether it is the answer in force, for a choice whose list says which is.
+  isInForce?: (editor: Editor) => boolean
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
   // A second key for it, nearer the hand than the first.
@@ -164,6 +166,8 @@ export type Command = {
   said?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
+  // Whether the answer may run over several lines, and its field has them.
+  isLong?: true
   // The answer that is in force where the selection is, for the field that
   // asks, or nothing where none is.
   answered?: (editor: Editor) => string

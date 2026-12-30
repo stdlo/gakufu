@@ -152,10 +152,10 @@ test('key, time, and tempo changes land on their measures', () => {
   assert.deepEqual(score.measures, [
     { ...before, tempo: 69, tempoWords: 'Andante con moto' },
     before,
-    before,
+    { ...before, starts: 'line' },
     before,
     { ...before, tempoWords: 'poco rit.' },
-    { ...before, fine: true },
+    { ...before, fine: true, starts: 'line' },
     { ...after, tempo: 96, tempoWords: 'Allegro' },
     after,
   ])
@@ -271,7 +271,6 @@ test('the report lists what a score lost, how often, and where first', () => {
       'dropped 1 from measure 0: The title of the whole work, To Julia, Op.8',
       'dropped 1 from measure 0: Credits other than the composer',
       'dropped 1 from measure 0: The copyright line',
-      'dropped 2 from measure 0: Text printed on the page, such as a subtitle',
     ],
   )
 })

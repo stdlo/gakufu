@@ -981,7 +981,10 @@ test('“This score” has a recorder’s choices for a recorder part alone, eac
   await openSample(page, 'Ode to Joy')
   await page.getByRole('button', { name: 'This score' }).click()
   await panel.getByRole('textbox', { name: 'Title' }).waitFor()
-  assert.equal(await panel.locator('select').count(), 0)
+  assert.equal(
+    await panel.getByRole('button', { name: /^Set Recorder/ }).count(),
+    0,
+  )
   await page.keyboard.press('Escape')
   await page.goBack()
   await openSample(page, 'Jingle Bells')
@@ -998,6 +1001,39 @@ test('“This score” has a recorder’s choices for a recorder part alone, eac
       .count(),
     1,
   )
+  assert.deepEqual(errors, [])
+})
+
+test('“Layout” in “This score” has the line breaks and the text of every score, and the staves of a piano’s alone', async () => {
+  const { page, errors } = await openApp()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  const inLayout = async (sample: string) => {
+    await openSample(page, sample)
+    await page.keyboard.press('e')
+    await page.getByRole('button', { name: 'This score' }).click()
+    await panel.getByText('Layout', { exact: true }).click()
+    const fold = panel.locator('details').filter({ hasText: 'Layout' })
+    await fold.locator('.field').first().waitFor()
+    return fold.locator('.field > span').allTextContents()
+  }
+  assert.deepEqual(await inLayout('Ode to Joy'), [
+    'Line breaks',
+    'Piano staves',
+    'Text above the music',
+    'Text below the music',
+  ])
+  await panel
+    .getByRole('combobox', { name: 'Line breaks' })
+    .selectOption('every 3 measures')
+  await panel.getByRole('button', { name: 'Set Line breaks' }).click()
+  // The number at the start of the second line is of its first measure.
+  await page.locator('.systems svg').getByText('4', { exact: true }).waitFor()
+  await page.goBack()
+  assert.deepEqual(await inLayout('Jingle Bells'), [
+    'Line breaks',
+    'Text above the music',
+    'Text below the music',
+  ])
   assert.deepEqual(errors, [])
 })
 

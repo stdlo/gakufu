@@ -4,7 +4,10 @@
 
 import {
   FASTEST_TEMPO,
+  HANDS,
   JUMP_WORDS,
+  LINE_STARTS,
+  MOST_ON_LINE,
   OCTAVE_LINE_KINDS,
   SCHEMA_VERSION,
   SLOWEST_TEMPO,
@@ -38,6 +41,7 @@ import { dropUnknownFields } from './knownFields.ts'
 import { fitsEventMarks, fitsNoteMarks } from './markTable.ts'
 import { areOctaveLines } from './octaveLines.ts'
 import { fromOlderVersion } from './olderScores.ts'
+import { isScoreText } from './scoreText.ts'
 import { areTempoWords } from './tempoWords.ts'
 import { DURATION_BASES, isSupportedTuplet } from './ticks.ts'
 
@@ -251,6 +255,10 @@ function isPart(value: unknown, measures: number): value is Part {
         ) &&
         areStaffOctaveLines(staff.octaveLines, measures),
     ) &&
+    (value.hand === undefined ||
+      (instrument === 'piano' &&
+        staves.length === 1 &&
+        isOneOf(value.hand, HANDS))) &&
     (tuning === undefined ||
       (Array.isArray(tuning) &&
         isWithin(tuning.length, 1, MOST.strings) &&
@@ -302,18 +310,24 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
     isOptional(value.coda, 'boolean') &&
     isOptional(value.toCoda, 'boolean') &&
     isOptional(value.fine, 'boolean') &&
-    (value.jump === undefined || isOneOf(value.jump, JUMPS))
+    (value.jump === undefined || isOneOf(value.jump, JUMPS)) &&
+    (value.starts === undefined || isOneOf(value.starts, LINE_STARTS))
   )
 }
 
 function isScore(value: unknown): value is Score {
   if (!isObject(value)) return false
-  const { measures, parts } = value
+  const { lines, measures, parts } = value
   return (
     typeof value.id === 'string' &&
     isText(value.title, LONGEST_TEXT.title) &&
     (value.composer === undefined ||
       isText(value.composer, LONGEST_TEXT.composer)) &&
+    (value.textAbove === undefined || isScoreText(value.textAbove)) &&
+    (value.textBelow === undefined || isScoreText(value.textBelow)) &&
+    (lines === undefined ||
+      lines === 'fit' ||
+      isWithin(lines, 1, MOST_ON_LINE)) &&
     Array.isArray(measures) &&
     isWithin(measures.length, 1, MOST.measures) &&
     measures.every(isMeasureMeta) &&

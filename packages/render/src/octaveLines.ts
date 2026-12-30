@@ -3,6 +3,7 @@
 // written and under those that sound lower.
 
 import {
+  handOf,
   eventStarts,
   isEarlier,
   OCTAVES_ABOVE_WRITTEN,
@@ -90,8 +91,9 @@ export function octaveLineRows(
   first: number,
   count: number,
 ): OctaveLineRow[] {
-  const { instrument } = partOf(score, slot)
-  const at = { instrument, staff: slot.staff }
+  const part = partOf(score, slot)
+  const hand = handOf(part, slot.staff)
+  const at = { instrument: part.instrument, hand }
   const lines = linesOf(score, slot).filter((line) =>
     isOver(line, first, count),
   )

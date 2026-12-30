@@ -10,7 +10,7 @@ import {
   fromBase64Url,
 } from './fragment.ts'
 import { LinkError } from './linkText.ts'
-import { nameThatFits } from './names.ts'
+import { textThatFits } from './names.ts'
 import {
   SHEET_START,
   SHEET_VERSION,
@@ -105,8 +105,8 @@ export function sheetFromLink(fragment: string): SentSheet {
   return {
     ...sheet,
     // Cut to what a file of the score made of it can hold.
-    title: nameThatFits('title', sheet.title),
-    artist: nameThatFits('composer', sheet.artist),
+    title: textThatFits('title', sheet.title),
+    artist: textThatFits('composer', sheet.artist),
     // A shape that no guitar here has is left out, and the tab is still whole.
     shapes: sheet.shapes.filter(isShape).map(({ name, frets: given }) => {
       const frets = given.map((fret) => fret ?? undefined)

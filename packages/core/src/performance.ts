@@ -3,6 +3,7 @@
 
 import {
   accented,
+  broughtOut,
   DEFAULT_VELOCITY,
   dynamicMarks,
   hasMoment,
@@ -80,7 +81,8 @@ export type PerformedNote = {
   // before it in its voice, and to the note after. A wind player tongues
   // only the first note of a slur and breathes only after the last.
   slur?: { fromBefore: boolean; toNext: boolean }
-  // How hard it is struck, of 127, once a dynamic or a hairpin has said.
+  // How hard it is struck, of 127, once a dynamic, a hairpin, or a head that
+  // brings it out has said.
   velocity?: number
   // Seconds it sounds for when the pedal holds it past its own length.
   sounds?: number
@@ -88,6 +90,8 @@ export type PerformedNote = {
   // guitar's string does under a finger that hammers on, pulls off, or
   // slides. The length is that of all of them.
   moves?: PitchMove[]
+  // Struck a little harder than the notes round it.
+  isBroughtOut?: true
   // One of the small notes before its event's own, which may be played before
   // the time the event is written at.
   isGrace?: true
@@ -387,7 +391,8 @@ function graceNotes(
 // joined into it, the small notes before a note ahead of it, and in place
 // of a note with an ornament, a tremolo, or a glissando, or of a spread
 // chord, the notes that makes of it. With a guitar's neck, the notes a finger
-// goes on to along a string are joined too.
+// goes on to along a string are joined too. A piano's note in parentheses is
+// held down and not struck, so it is left out, with those it is tied to.
 function joinTied(
   events: Played[],
   instrument: Instrument,
@@ -398,6 +403,7 @@ function joinTied(
   const strung = new Map<PerformedNote, Strung>()
   // The notes whose event has a figure, each with its place in its chord.
   const figures = new Map<PerformedNote, { played: Played; place: number }>()
+  const silent = new Set<PerformedNote>()
   const slurs = slursOver(events)
   let tied: Tie[] = []
   for (const played of events) {
@@ -442,6 +448,8 @@ function joinTied(
       } else {
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
+        if (written.broughtOut) note.isBroughtOut = true
+        if (written.inParentheses && instrument === 'piano') silent.add(note)
         const at = { first: played, firstPlace: place }
         strung.set(note, { note, ...at, last: played, lastPlace: place })
         if (hasFigure) figures.set(note, { played, place })
@@ -461,6 +469,7 @@ function joinTied(
   return [
     ...small,
     ...performed.flatMap((note) => {
+      if (silent.has(note)) return []
       const figure = figures.get(note)
       if (!figure) return [note]
       return figured(note, figure.place, figure.played, figuring)
@@ -498,10 +507,15 @@ function performPart(
     .map(({ start }) => start)
   const loudnessAt = loudness(dynamics, swellsOf(events, turns))
   for (const note of notes) {
-    const velocity = loudnessAt(note.start)
-    if (hasMoment(accents, note.start))
-      note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
-    else if (velocity !== undefined) note.velocity = velocity
+    const written = loudnessAt(note.start)
+    const velocity = hasMoment(accents, note.start)
+      ? accented(written ?? DEFAULT_VELOCITY)
+      : written
+    if (note.isBroughtOut) {
+      note.velocity = broughtOut(velocity ?? DEFAULT_VELOCITY)
+    } else if (velocity !== undefined) {
+      note.velocity = velocity
+    }
   }
   return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
 }

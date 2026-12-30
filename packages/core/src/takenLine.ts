@@ -163,8 +163,7 @@ export function takeLine(
   const isSame = from.instrument === instrument
   const keepsSound = isSame || first.clef === 'bass'
   const sounds = keepsSound ? 0 : CLEF_SOUNDS[home] - CLEF_SOUNDS[first.clef]
-  // A piano's line keeps the staff it was on, and any other goes on the
-  // upper one.
+  // A piano's line keeps the staff it was on, and any other has one alone.
   const place = isSame ? line.staff : 0
   const chords = produce(score, (draft) => {
     const part = partAt(draft, line.part)
@@ -188,9 +187,14 @@ export function takeLine(
       delete staff.octaveLines
       giveInstrument(part, staff, instrument)
     }
-    part.staves = HOME_CLEFS[instrument].map((clef, index) =>
-      index === place ? staff : emptyStaffBeside(draft, staff, clef),
-    )
+    // A hand of a piano that has two staves stands beside an empty one.
+    part.staves = isSame
+      ? part.staves.map((_, index) =>
+          index === place
+            ? staff
+            : emptyStaffBeside(draft, staff, HOME_CLEFS.piano[index] ?? home),
+        )
+      : [staff]
     draft.parts = [part]
     // The pages the score was read from stay with it alone.
     for (const meta of draft.measures) delete meta.recognized

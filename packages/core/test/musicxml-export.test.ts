@@ -20,13 +20,16 @@ import {
   setChordSymbol,
   setClef,
   setFinger,
+  setLineBreaks,
   setLyric,
   setMeasureMeta,
   setPluck,
+  setScoreText,
   staffMeasureAt,
   sungPlaces,
   toggleFermata,
   toggleHairpin,
+  toggleLineStart,
   toggleOctaveLine,
   togglePedal,
   writeEvents,
@@ -457,6 +460,45 @@ describe('fingerings and fermatas survive export and import', () => {
     const again = importMusicXml(exportMusicXml(score), score.id)
     assert.deepEqual(again.score, score)
     assert.deepEqual(again.report.items, [])
+  })
+
+  test('a piano keeps the circle round a finger, and any note its parentheses and its larger head', () => {
+    const marked = {
+      step: 'E',
+      alter: 0,
+      octave: 4,
+      inParentheses: true,
+      broughtOut: true,
+    } as const
+    const chord = {
+      duration: half,
+      notes: [
+        { step: 'C', alter: 0, octave: 4, finger: 1, fingerCircled: true },
+        marked,
+        { step: 'G', alter: 0, octave: 4, finger: 5 },
+      ],
+    } satisfies Event
+    const piano = newScore({
+      id: 'id',
+      title: 'Marks',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const { score } = writeEvents(piano, START, [
+      chord,
+      { duration: half, notes: [marked] },
+    ])
+    const xml = exportMusicXml(score)
+    // An enclosure is no attribute of a fingering in MusicXML.
+    assert.ok(!xml.includes('enclosure'))
+    const again = importMusicXml(xml, score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(
+      again.report.items.map(({ what }) => what),
+      ['Notes in parentheses, now silent'],
+    )
   })
 
   test('two voices on a staff keep theirs, each on its own side', () => {
@@ -1280,4 +1322,69 @@ test('words over a note and under one, and a rehearsal mark, survive export and 
     again.score.measures.map(({ rehearsal }) => rehearsal),
     [undefined, 'B'],
   )
+})
+
+describe('the lines of a score survive export and import', () => {
+  const score = newScore({
+    id: 'id',
+    title: 'Lines',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 6,
+  })
+  const startsAfterExport = (exported: Score) =>
+    importMusicXml(exportMusicXml(exported), 'id').score.measures.map(
+      ({ starts }) => starts,
+    )
+
+  test('with the lines and the pages it was printed on', () => {
+    const lined = toggleLineStart(score, 2)
+    const paged = {
+      ...lined,
+      measures: lined.measures.map((meta, index) =>
+        index === 4 ? { ...meta, starts: 'page' as const } : meta,
+      ),
+    }
+    const expected = [
+      undefined,
+      undefined,
+      'line',
+      undefined,
+      'page',
+      undefined,
+    ]
+    assert.deepEqual(startsAfterExport(paged), expected)
+    // They are the page's, whatever is chosen for the screen.
+    assert.deepEqual(startsAfterExport(setLineBreaks(paged, 'fit')), expected)
+  })
+
+  test('with a line after every so many measures where that is chosen', () => {
+    assert.deepEqual(startsAfterExport(setLineBreaks(score, 4)), [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'line',
+      undefined,
+    ])
+  })
+})
+
+test('the text over and under the music is exported as credits, with the title and the composer that a program would else miss, and imported the same', () => {
+  const above = 'Play it again in E♭ and in F.\n\nSlowly at first.'
+  const over = setScoreText(guitarStudy(), 'above', above)
+  const score = setScoreText(over, 'below', 'Then faster.')
+  const xml = exportMusicXml(score)
+  assert.deepEqual(
+    [...xml.matchAll(/<credit-type>(.*?)<\/credit-type>/g)].map(
+      ([, kind]) => kind,
+    ),
+    ['title'],
+  )
+  const back = importMusicXml(xml, 'back')
+  assert.equal(back.score.textAbove, above)
+  assert.equal(back.score.textBelow, 'Then faster.')
+  assert.equal(back.score.title, 'Study in A minor')
+  assert.ok(!exportMusicXml(guitarStudy()).includes('<credit'))
 })

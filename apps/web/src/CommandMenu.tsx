@@ -55,7 +55,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
 // button of its own beside it.
 export function Asked(props: { command: Command; onRun: Run }) {
   const { command, onRun } = props
-  const { answered, ask, title, unanswered } = command
+  const { answered, ask, isLong, title, unanswered } = command
   const inForce = useEditor((editor) => answered?.(editor) ?? '')
   // What was typed and not yet taken, which stays when it is refused.
   const [typed, setTyped] = useState<string>()
@@ -74,13 +74,23 @@ export function Asked(props: { command: Command; onRun: Run }) {
     >
       <label className="field">
         <span>{nameOf(command)}</span>
-        <input
-          value={typed ?? inForce}
-          title={ask}
-          autoComplete="off"
-          required
-          onChange={(event) => setTyped(event.target.value)}
-        />
+        {isLong ? (
+          <textarea
+            value={typed ?? inForce}
+            title={ask}
+            rows={3}
+            required
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        ) : (
+          <input
+            value={typed ?? inForce}
+            title={ask}
+            autoComplete="off"
+            required
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        )}
       </label>
       <button type="submit" aria-label={`Set ${nameOf(command)}`} title={title}>
         Set
@@ -101,24 +111,30 @@ export function Asked(props: { command: Command; onRun: Run }) {
 
 // The answers of one choice, as a list to choose from and a button that sets
 // the one chosen: the arrow keys may go through a closed list, and each it
-// passes is a choice to the browser.
+// passes is a choice to the browser. The list stands at the answer in force
+// where the table says which that is.
 function Choice(props: { name: string; answers: Command[]; onRun: Run }) {
   const { name, answers, onRun } = props
-  const [chosen, setChosen] = useState('')
+  const inForce = useEditor((editor) =>
+    answers.findIndex((answer) => answer.isInForce?.(editor)),
+  )
+  // The place in the list of what was chosen and not yet set.
+  const [chosen, setChosen] = useState<string>()
+  const shown = chosen ?? (inForce < 0 ? '' : String(inForce))
   return (
     <form
       className="asked"
       onSubmit={(event) => {
         event.preventDefault()
-        const answer = answers[Number(chosen)]
-        setChosen('')
+        const answer = answers[Number(shown)]
+        setChosen(undefined)
         if (answer) onRun(answer)
       }}
     >
       <label className="field">
         <span>{name}</span>
         <select
-          value={chosen}
+          value={shown}
           required
           onChange={(event) => setChosen(event.target.value)}
         >

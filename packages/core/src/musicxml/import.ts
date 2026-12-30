@@ -10,6 +10,7 @@ import {
   type Score,
 } from '../model.ts'
 import { namesThatFit } from '../names.ts'
+import { readCredits } from './credits.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { reportPickup, startsShort } from '../pickup.ts'
 import { placeLegatos } from '../legato.ts'
@@ -42,6 +43,7 @@ import {
   childText,
   MusicXmlError,
   parseXml,
+  toNumber,
   type XmlElement,
 } from './xml.ts'
 
@@ -79,7 +81,10 @@ export function importScoreElement(
   const length = new ScoreLength()
   const partList = child(root, 'part-list')
   const descriptions = partList ? childrenNamed(partList, 'score-part') : []
-  const octaveLinesStopEarly = isFromSibelius(root)
+  const file = {
+    octaveLinesStopEarly: isFromSibelius(root),
+    musicFont: musicFontOf(root),
+  }
   const read = partElements.map((element) =>
     importPart(
       element,
@@ -90,7 +95,7 @@ export function importScoreElement(
       measureCount,
       reporter,
       length,
-      octaveLinesStopEarly,
+      file,
     ),
   )
   const measures = mergeMetas(
@@ -104,10 +109,12 @@ export function importScoreElement(
     measures,
     reporter,
   )
+  const header = readHeader(root, reporter)
   const score: Score = {
     id,
     schemaVersion: SCHEMA_VERSION,
-    ...namesThatFit(readHeader(root, reporter), reporter),
+    ...header,
+    ...namesThatFit(header, reporter),
     parts: read.map(({ part }) => part),
     measures,
   }
@@ -175,7 +182,7 @@ function importPart(
   measureCount: number,
   reporter: Reporter,
   length: ScoreLength,
-  octaveLinesStopEarly: boolean,
+  file: Pick<PartReader, 'octaveLinesStopEarly' | 'musicFont'>,
 ): { part: Part; measures: RawMeasure[]; pedals: RawPedal[] } {
   const setup = setUpPart(element, description, reporter)
   const staffCount = setup.staffNumbers.length
@@ -198,7 +205,7 @@ function importPart(
     slurs: [],
     legatos: [],
     holds: [],
-    octaveLinesStopEarly,
+    ...file,
   }
   childrenNamed(element, 'measure').forEach((measure, index) => {
     readMeasure(reader, measure, index)
@@ -212,6 +219,14 @@ function importPart(
     measures: reader.measures,
     pedals,
   }
+}
+
+// The size of the music font of a file that says none, in points.
+const USUAL_FONT = 20
+
+function musicFontOf(root: XmlElement): number {
+  const font = child(child(root, 'defaults'), 'music-font')
+  return toNumber(font?.attributes['font-size']) || USUAL_FONT
 }
 
 // Whether a file says that Sibelius wrote it, itself or through a plugin.
@@ -229,7 +244,7 @@ function isFromSibelius(root: XmlElement): boolean {
 function readHeader(
   root: XmlElement,
   reporter: Reporter,
-): Pick<Score, 'title' | 'composer'> {
+): Pick<Score, 'title' | 'composer' | 'textAbove' | 'textBelow'> {
   const workTitle = childText(child(root, 'work'), 'work-title')
   const title = childText(root, 'movement-title') ?? workTitle ?? 'Untitled'
   if (workTitle && workTitle !== title) {
@@ -250,20 +265,18 @@ function readHeader(
     reporter.dropped('The copyright line', 0)
   }
   const composer = composers.join(', ')
-  const known = [title, workTitle, composer]
-  const pageText = childrenNamed(root, 'credit').filter((credit) =>
-    childrenNamed(credit, 'credit-words').some(
-      (words) => !known.includes(words.text.trim()),
-    ),
-  )
-  if (pageText.length > 0) {
-    reporter.dropped(
-      'Text printed on the page, such as a subtitle',
-      0,
-      pageText.length,
-    )
+  const known = [
+    title,
+    workTitle,
+    composer,
+    childText(identification, 'rights'),
+    ...creators.map(({ text }) => text.trim()),
+  ]
+  return {
+    title,
+    ...(composer && { composer }),
+    ...readCredits(root, known, reporter),
   }
-  return composer ? { title, composer } : { title }
 }
 
 // One meta for each measure from what every part says. Files often put
@@ -328,6 +341,9 @@ function mergeMetas(
     if (said.some((one) => one.pickup)) meta.pickup = true
     if (said.some((one) => one.repeatStart)) meta.repeatStart = true
     if (said.some((one) => one.repeatEnd)) meta.repeatEnd = true
+    const starts = said.map((one) => one.starts)
+    if (starts.includes('page')) meta.starts = 'page'
+    else if (starts.includes('line')) meta.starts = 'line'
     metas.push(meta)
   }
   return metas
