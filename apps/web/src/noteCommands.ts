@@ -26,6 +26,7 @@ import {
   tremoloBetween,
   tremoloTyped,
 } from './figureChanges.ts'
+import { bringOut, circleFinger, parentheses } from './noteMarkChanges.ts'
 import {
   ornament,
   ornamentSign,
@@ -288,6 +289,30 @@ export const NOTE_COMMANDS: Command[] = [
     words: 'pause hold',
     key: 'Shift+Y',
     edit: hold,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Parentheses: not struck',
+    words: 'silent silently held down brackets ghost note head',
+    said: 'parentheses',
+    edit: parentheses,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Bring out: a larger head',
+    words: 'melody voicing bold big note of a chord',
+    said: 'bring out',
+    edit: bringOut,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    title: 'Circle round the finger',
+    words: 'circled ringed fingering number piano',
+    said: 'circle',
+    edit: circleFinger,
   },
   {
     kind: 'marks',

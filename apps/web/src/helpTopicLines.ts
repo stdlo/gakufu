@@ -151,6 +151,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A slide leaves its note after two thirds of it. A glissando goes to a note that is plucked.',
     'A dynamic from ppp to fff: how hard every note from its note on is struck. fp: its note forte, then piano.',
     'sf, sfz, fz, and rfz: their note as hard as ff, or a step harder where the music is that loud; then as before.',
+    'A note in parentheses is held down and not struck. A larger head brings its note out: a step of dynamic louder.',
+    'Typed “parentheses”, “bring out”, and “circle”, which rings a piano’s finger number: for the note picked with ; or all.',
     'Typed “staccatissimo”, “breath”, or “caesura”: drawn, and not played, as no articulation is.',
     'Typed “text” or “expression”: words over a note, or under it in italics. They change no sound.',
     'Typed “rehearsal”: a letter or a name in a box over the measure, to find a place by.',

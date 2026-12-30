@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { mock, test } from 'node:test'
 import {
+  addNote,
   eventAt,
   markUnsure,
   newScore,
@@ -6412,4 +6413,47 @@ test('a rehearsal mark is typed over the selected measure, and goes with nothing
     readLine('rehearsal', gone).says,
     'This measure has no rehearsal mark.',
   )
+})
+
+test('parentheses, a larger head, and a circle are typed for the picked note of a chord or for all of it, and go when typed again', () => {
+  const written = keyed(type(toggleNotes(piano()), 'C'), 'Escape')
+  const chord = {
+    ...written,
+    score: addNote(written.score, eventOf(0, 0), {
+      step: 'E',
+      alter: 0,
+      octave: 4,
+    }),
+  }
+  const flagsOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes.map(
+      ({ inParentheses, broughtOut, fingerCircled }) => [
+        inParentheses,
+        broughtOut,
+        fingerCircled,
+      ],
+    )
+  const none = [undefined, undefined, undefined]
+  const whole = select(chord, eventOf(0, 0))
+  const both = typedLine(whole, 'parentheses')
+  assert.deepEqual(flagsOf(both), [
+    [true, undefined, undefined],
+    [true, undefined, undefined],
+  ])
+  assert.deepEqual(flagsOf(typedLine(both, 'parentheses')), [none, none])
+  const lowest = keyed(whole, ',')
+  const out = typedLine(lowest, 'bring out')
+  assert.equal(flagsOf(out).filter((flags) => flags[1]).length, 1)
+  assert.equal(
+    readLine('circle', whole).says,
+    'The selected notes have no finger to circle.',
+  )
+  const ringed = typedLine(typedLine(whole, 'finger 1'), 'circle')
+  assert.deepEqual(flagsOf(ringed), [[undefined, undefined, true], none])
+  const rest = select(chord, eventOf(0, 1))
+  assert.equal(
+    readLine('parentheses', rest).says,
+    'Parentheses go round a note.',
+  )
+  assert.equal(readLine('bring out', rest).says, 'Only a note is brought out.')
 })
