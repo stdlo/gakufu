@@ -77,7 +77,8 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
     reader.lastStart = reader.position
     moveTo(reader, reader.position + ticks)
   }
-  const raw = placeNote(reader, note, ticks, durations)
+  const placed = placeNote(reader, note, ticks, durations)
+  const raw = placed?.raw
   // A tablature staff's slurs are those of the staff above it said again.
   if (isOnTablature(reader, note)) return
   // The small notes before a chord are read ahead of its first note.
@@ -85,7 +86,7 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
   const isSlurred = trackSlurs(reader, note, raw, grace?.slurStarts)
   if (grace) placeGrace(reader, grace, raw, isSlurred)
   if (!raw) return
-  readNotations(reader, note, raw)
+  readNotations(reader, note, raw, placed.note)
   readLyrics(reader, note, raw)
 }
 
@@ -255,14 +256,14 @@ function isOnTablature({ part }: MeasureReader, note: XmlElement): boolean {
 }
 
 // Adds a note or rest to its staff: a new event, or one more note of the
-// chord it belongs to. Returns the event it is in, or undefined when it
-// was dropped.
+// chord it belongs to. Returns the event it is in and, but for a rest, the
+// note as it is there, or undefined when it was dropped.
 function placeNote(
   reader: MeasureReader,
   element: XmlElement,
   ticks: number,
   durations: Duration[],
-): RawEvent | undefined {
+): { raw: RawEvent; note: Note | undefined } | undefined {
   const { reporter } = reader.part
   const staffNumber = childNumber(element, 'staff')
   const staff = staffIndex(reader.part, staffNumber)
@@ -275,21 +276,19 @@ function placeNote(
     reporter.dropped('Cue notes', reader.index)
     return undefined
   }
-  const notes: Note[] = []
-  if (!hasChild(element, 'rest')) {
-    const note = readPitchedNote(reader, element)
-    if (!note) {
-      reporter.dropped('Notes with no pitch, such as drums', reader.index)
-      return undefined
-    }
-    notes.push(note)
+  const note = hasChild(element, 'rest')
+    ? undefined
+    : readPitchedNote(reader, element)
+  if (!note && !hasChild(element, 'rest')) {
+    reporter.dropped('Notes with no pitch, such as drums', reader.index)
+    return undefined
   }
   const voice = voiceOf(element)
   const start = reader.lastStart
   const previous = events.findLast((raw) => raw.voice === voice)
   if (previous && hasChild(element, 'chord') && previous.start === start) {
-    addToChord(reader, previous.event, notes)
-    return previous
+    const added = note && addToChord(reader, previous.event, note)
+    return { raw: previous, note: added }
   }
   // A tick is far shorter than any note, so this only forgives rounding.
   if (previous && start < previous.end - 1) {
@@ -302,13 +301,13 @@ function placeNote(
     voice,
     start,
     end: start + ticks,
-    event: { duration, notes },
+    event: { duration, notes: note ? [note] : [] },
     durations,
-    isHidden: notes.length === 0 && element.attributes['print-object'] === 'no',
+    isHidden: !note && element.attributes['print-object'] === 'no',
     stem: readStem(element),
   }
   events.push(raw)
-  return raw
+  return { raw, note }
 }
 
 function readStem(note: XmlElement): RawEvent['stem'] {
@@ -328,18 +327,19 @@ function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
   })
 }
 
-function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {
-  for (const note of notes) {
-    if (event.notes.some((other) => isSameNote(other, note))) {
-      reader.part.reporter.dropped(
-        'Notes that double another in their chord',
-        reader.index,
-      )
-    } else {
-      event.notes.push(note)
-    }
+// Gives back the note that the chord has: one that doubles another is that one.
+function addToChord(reader: MeasureReader, event: Event, note: Note): Note {
+  const same = event.notes.find((other) => isSameNote(other, note))
+  if (same) {
+    reader.part.reporter.dropped(
+      'Notes that double another in their chord',
+      reader.index,
+    )
+    return same
   }
+  event.notes.push(note)
   sortLowToHigh(event.notes)
+  return note
 }
 
 function readPitchedNote(
@@ -459,14 +459,13 @@ function readNotations(
   reader: MeasureReader,
   note: XmlElement,
   raw: RawEvent,
+  played: Note | undefined,
 ): void {
   const { reporter } = reader.part
   const drop = (element: XmlElement) => {
     if (element.attributes['type'] === 'stop') return
     reporter.dropped(elementName(element.name), reader.index)
   }
-  const pitch = readSoundingPitch(reader, note)
-  const played = pitch && raw.event.notes.find((one) => isSameNote(one, pitch))
   for (const notation of childrenNamed(note, 'notations').flatMap(
     (notations) => notations.children,
   )) {

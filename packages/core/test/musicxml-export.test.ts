@@ -32,6 +32,7 @@ import {
   type Event,
   type Jump,
   type MeasureMeta,
+  type Note,
   type Part,
   type Score,
 } from '../src/index.ts'
@@ -813,6 +814,52 @@ test('a guitar chord with one pitch on two strings keeps both, with its tablatur
     const [event] =
       back.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
     assert.deepEqual(event?.notes, notes)
+    assert.deepEqual(report.items, [])
+  }
+})
+
+test('of one pitch on two strings of a guitar chord, the one that leads on or is slid into is still that one', () => {
+  // D3 on the fifth string and the fourth, and E4 on the second and the first.
+  const low = { step: 'D', alter: 0, octave: 3 } as const
+  const high = { step: 'E', alter: 0, octave: 4 } as const
+  const chords: Note[][] = [
+    [
+      { ...low, string: 5, fret: 5 },
+      { ...low, string: 4, fret: 0, legato: 'hammerOn' },
+    ],
+    [{ step: 'E', alter: 0, octave: 3, string: 4, fret: 2 }],
+    [
+      { ...high, string: 2, fret: 5 },
+      { ...high, string: 1, fret: 0, slideIn: 'up' },
+    ],
+    [],
+  ]
+  const empty = newScore({
+    id: 'unison',
+    title: 'Unison',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(
+    empty,
+    START,
+    chords.map((notes) => ({ duration: { base: 'quarter', dots: 0 }, notes })),
+  )
+  for (const showTab of [true, false]) {
+    const { score: back, report } = importMusicXml(
+      exportMusicXml({
+        ...score,
+        parts: score.parts.map((part) => ({ ...part, showTab })),
+      }),
+      'back',
+    )
+    const events = back.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+    assert.deepEqual(
+      events?.map(({ notes }) => notes),
+      chords,
+    )
     assert.deepEqual(report.items, [])
   }
 })
