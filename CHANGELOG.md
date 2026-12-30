@@ -295,6 +295,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
+- The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.
 - While a score read from a PDF is checked, the score keeps its width: on a tablet the list stands under the original page, and on a phone “Original” beside the list’s heading turns between the page and the score, where the three stood side by side and the score was a strip.
 - On a tablet held upright the modes have a row of their own over the tools, as on a phone, so every note length is in sight in Notes, where the bar had to be slid to reach one.
 - On a tablet the status line has key hints only once a key has been pressed, where it had them with no keyboard there.

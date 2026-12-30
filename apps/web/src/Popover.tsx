@@ -35,7 +35,7 @@ export function Opener(props: {
   popover: string
   className?: string
   // Its name, when it has no words on it.
-  label?: string
+  label?: string | undefined
   title?: string
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean

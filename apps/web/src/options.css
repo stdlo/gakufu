@@ -345,24 +345,10 @@
   border-color: var(--edge);
 }
 
-/* The way to the app's own options is ruled off from the score's. It is
-   there on a phone alone, whose top bar has no button for it. */
-.popover-body .of-the-app {
-  display: none;
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--edge);
-}
-
 /* The round label is in Options on a phone alone, whose library has no room
    for it: there it says which build it is. */
 #options .sticker {
   display: none;
-}
-
-.of-the-app .aside {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
 }
 
 /* The 24 words that bring the secret back, numbered, three abreast. */

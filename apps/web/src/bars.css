@@ -265,43 +265,45 @@
 
 /* Every tool is in sight on a window 1200 pixels wide: the tools stand
    closer, and a group reaches to the rule on either side of it. */
-@media (max-width: 1660px) and (pointer: fine) {
-  .bar.edit {
-    padding-inline: var(--space-2);
-  }
+@media (max-width: 1660px) {
+  :where(:root[data-pointer='mouse']) {
+    .bar.edit {
+      padding-inline: var(--space-2);
+    }
 
-  .bar.edit .group {
-    gap: 0;
-    padding: 0;
-  }
+    .bar.edit .group {
+      gap: 0;
+      padding: 0;
+    }
 
-  .bar.edit > .segmented {
-    margin-left: var(--space-2);
-    padding: 0;
-  }
+    .bar.edit > .segmented {
+      margin-left: var(--space-2);
+      padding: 0;
+    }
 
-  .bar.edit .lengths {
-    gap: 0;
-  }
+    .bar.edit .lengths {
+      gap: 0;
+    }
 
-  .bar.edit .tool {
-    gap: var(--space-2);
-    min-width: max(24px, 1.6rem);
-    padding-inline: var(--space-4);
-    font-size: var(--text-small);
-  }
+    .bar.edit .tool {
+      gap: var(--space-2);
+      min-width: max(24px, 1.6rem);
+      padding-inline: var(--space-4);
+      font-size: var(--text-small);
+    }
 
-  .bar.edit .undoing .tool {
-    padding-inline: var(--space-2);
-  }
+    .bar.edit .undoing .tool {
+      padding-inline: var(--space-2);
+    }
 
-  .bar.edit .tool.glyph {
-    padding-inline: 0;
-    font-size: var(--text-music);
-  }
+    .bar.edit .tool.glyph {
+      padding-inline: 0;
+      font-size: var(--text-music);
+    }
 
-  .bar.edit .tool.glyph.small {
-    font-size: var(--text-music-small);
+    .bar.edit .tool.glyph.small {
+      font-size: var(--text-music-small);
+    }
   }
 }
 
@@ -492,7 +494,7 @@
   border: 1px solid var(--field-edge);
 }
 
-@media (pointer: fine) {
+:where(:root[data-pointer='mouse']) {
   .status .offer .tool {
     height: 1.6rem;
   }
@@ -603,7 +605,7 @@
 /* While a score is read, the bars are away, and with them what is said over
    the score: the page is the music alone, and a tap in its middle brings
    them back. */
-.editor[data-reading] > :is(.bar.top, .status, .report) {
+.editor[data-reading] :is(.bar.top, .status, .saying, .report) {
   display: none;
 }
 

@@ -19,6 +19,7 @@ import {
   type ScoreAction,
 } from './scoreActions.ts'
 import { setSpeed, useSpeed } from './playback.ts'
+import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
@@ -94,9 +95,9 @@ function Speed() {
 // list that sets something closes the menu, as in every menu of commands.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
-// line offers beside it. On a phone, whose top bar
-// has no room for it, the way to the app's own options is at its foot, set
-// apart.
+// line offers beside it. For a finger, whose bar has only what a score is
+// read with, the ways to the app's options, to Help, and to every command are
+// at its foot.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
@@ -109,6 +110,9 @@ export function ThisScore(props: {
   )
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
+  const isByTouch = usePointer() === 'touch'
+  const isViewing = useEditor((editor) => editor.mode.name === 'view')
+  const closing = closingFirst('this-score', run)
   const measures = score.measures.length
   const tools = (actions: ScoreAction[]) => (
     <div className="actions">
@@ -174,7 +178,7 @@ export function ThisScore(props: {
         <CommandGroup
           key={group.commands[0]?.title}
           {...group}
-          onRun={closingFirst('this-score', run)}
+          onRun={closing}
         />
       ))}
       <fieldset>
@@ -191,17 +195,29 @@ export function ThisScore(props: {
         ))}
       </fieldset>
       <Sounds run={run} />
-      <fieldset className="of-the-app">
-        <legend>For every score</legend>
-        <Opener
-          popover="options"
-          className="aside"
-          title={hint(commandById('options'))}
-        >
-          <Icon name="sliders" />
-          Options
-        </Opener>
-      </fieldset>
+      {isByTouch && (
+        <div className="actions">
+          {isViewing && !props.isLinked && (
+            <Tool id="edit" run={closing} text="Edit" />
+          )}
+          <Opener
+            popover="options"
+            className="tool"
+            title={hint(commandById('options'))}
+          >
+            <Icon name="sliders" />
+            Options
+          </Opener>
+          <Opener
+            popover="help"
+            className="tool"
+            title={hint(commandById('help'))}
+          >
+            Help
+          </Opener>
+          <Tool id="palette" run={closing} text="Commands" />
+        </div>
+      )}
     </Popover>
   )
 }

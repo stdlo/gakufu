@@ -6,8 +6,10 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { openSample as openByClick } from './editorPage.ts'
 import { savedScore } from './savedScore.ts'
 import {
+  UPRIGHT,
   assertUsable,
   notehead,
   openApp,
@@ -407,137 +409,133 @@ test('on a tablet what is said of copying and of playing names the button to tap
   assert.deepEqual(errors, [])
 })
 
-// Where the controls of the top bar start and end, View and Edit as one.
-function topBar(page: Page): Promise<{ left: number; right: number }[]> {
+// Where the music is on the screen, from its top.
+function musicTop(page: Page): Promise<number> {
   return page
-    .locator('.bar.top > :not(.score-name):visible')
-    .evaluateAll((controls) =>
-      controls.map((control) => {
-        const { left, right } = control.getBoundingClientRect()
-        return { left, right }
+    .locator('.systems')
+    .evaluate((music) => music.getBoundingClientRect().top)
+}
+
+for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
+  test(`while viewing a finger has four controls in one row, and a tap on the page puts them away and brings them back with the music where it was, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    const bar = page.getByRole('toolbar', { name: 'Score' })
+    const controls = page.locator(':is(button, a, input):visible')
+    assert.equal(await controls.count(), 4)
+    assert.equal(await bar.locator('> *').count(), 4)
+    const boxes = await bar.locator('> *').evaluateAll((all) =>
+      all.map((one) => {
+        const { width: across, top } = one.getBoundingClientRect()
+        return { across: Math.round(across), top }
       }),
     )
-}
-
-for (const [width, gap] of [
-  [390, 4],
-  [360, 4],
-  [340, 4],
-  [320, 2],
-] as const) {
-  test(`the top bar is one row with every control in one place and none touching, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
-    await openSample(page, 'Ode to Joy')
-    const viewing = await topBar(page)
-    assert.equal(viewing.length, 6)
-    for (const [index, { right }] of viewing.slice(0, -1).entries()) {
-      const next = viewing[index + 1]?.left ?? 0
-      // Half a pixel forgives where the browser rounds.
-      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
+    const [first] = boxes
+    for (const { across, top } of boxes) {
+      assert.ok(first && Math.abs(across - first.across) <= 1, `${across} wide`)
+      assert.equal(top, first.top)
     }
-    await press(page, 'This score', 'Close')
     await assertUsable(page, 'Viewing')
-    await press(page, 'Edit')
-    assert.deepEqual(await topBar(page), viewing)
-    await assertUsable(page, 'Editing')
-    await press(page, 'View')
-    assert.equal(await page.locator('.status .mode').textContent(), 'View')
+
+    const at = await musicTop(page)
+    const line = await page.locator('.systems svg').first().elementHandle()
+    // The title is on the page and is no music.
+    await page.touchscreen.tap(width / 2, 30)
+    await bar.waitFor({ state: 'detached' })
+    assert.equal(await controls.count(), 0)
+    assert.equal(await musicTop(page), at)
+    await page.touchscreen.tap(width / 2, height / 2)
+    await bar.waitFor()
+    assert.equal(await musicTop(page), at)
+    // Nothing of the music was drawn anew for it.
+    assert.ok(await line?.evaluate((drawing) => drawing.isConnected))
     assert.deepEqual(errors, [])
   })
 }
 
-for (const [width, gap] of [
-  [390, 4],
-  [360, 4],
-  [320, 2],
-] as const) {
-  test(`the count of what is left to check stands in the top bar's one row in Fingering's place, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width)
-    await openSample(page, 'Ode to Joy')
-    const without = await topBar(page)
-    await page.goBack()
-    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-    const count = page.locator('.bar.top .to-check')
-    await count.waitFor()
-    await page.locator('.systems svg').first().waitFor()
-    const places = await topBar(page)
-    assert.deepEqual(
-      places.toSorted((one, other) => one.left - other.left),
-      without,
-    )
-    for (const [index, { right }] of without.slice(0, -1).entries()) {
-      const next = without[index + 1]?.left ?? 0
-      assert.ok(next - right >= gap - 0.5, `${next - right} after ${index}`)
-    }
-    assert.equal(
-      await page.locator('.bar.top').getByText('Fingering').isVisible(),
-      false,
-    )
-    await assertUsable(page, 'To check')
-    assert.deepEqual(errors, [])
-  })
-}
+test('with something to check the bar for a finger has the count at its end, and no longer once it is checked', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  const bar = page.getByRole('toolbar', { name: 'Score' })
+  await bar.getByRole('button', { name: '4 to check' }).waitFor()
+  assert.equal(await bar.locator('> *').count(), 5)
+  await assertUsable(page, 'To check')
+  await press(page, '4 to check')
+  await page.getByRole('complementary', { name: 'To check' }).waitFor()
+  assert.deepEqual(errors, [])
+})
 
-test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
-  for (const isTouch of [true, false]) {
-    const context = await newContext({
-      viewport: { width: 1280, height: 800 },
-      hasTouch: isTouch,
-      isMobile: isTouch,
+test('a laptop with a touch screen has the bars of whichever was used last, with the music where it was', async () => {
+  const context = await newContext({
+    viewport: { width: 1440, height: 900 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await openByClick(page, 'Ode to Joy')
+  const topBar = page.locator('.bar.top')
+  const touchBar = page.getByRole('toolbar', { name: 'Score' })
+  const by = async (pointer: 'touch' | 'mouse', y: number) => {
+    const { x } = await notehead(page, 1)
+    if (pointer === 'touch') await page.touchscreen.tap(x, y)
+    else await page.mouse.click(x, y)
+    await (pointer === 'touch' ? touchBar : topBar).waitFor()
+    await (pointer === 'touch' ? topBar : touchBar).waitFor({
+      state: 'hidden',
     })
-    const page = await context.newPage()
-    await page.goto(address)
-    await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-    await page.locator('.bar.top .to-check').waitFor()
-    await page.locator('.overlay .check-mark').first().waitFor()
-    const overflowing: number[] = []
-    // Every 20 pixels, and right past each width where the bar changes.
-    const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
-    for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
-      await page.setViewportSize({ width, height: 800 })
-      // The bar is fitted in the frame after its new width is seen.
-      const isWhole = await page.locator('.bar.top').evaluate(async (bar) => {
-        for (let frame = 0; frame < 3; frame += 1) {
-          await new Promise(requestAnimationFrame)
-        }
-        return bar.scrollWidth <= bar.clientWidth
-      })
-      if (!isWhole) overflowing.push(width)
-    }
-    assert.deepEqual(overflowing, [], isTouch ? 'a finger' : 'a mouse')
-
-    // Its second line starts with a measure to check here, the fourth.
-    await page.setViewportSize({ width: 540, height: 800 })
-    const number = page.locator('.systems text').getByText('4', { exact: true })
-    const tag = page.locator('.overlay .check-tag', { hasText: 'long' })
-    await number.waitFor()
-    await page.waitForFunction(
-      () => document.querySelectorAll('.systems svg').length === 2,
-    )
-    const [printed, over] = await Promise.all([
-      number.boundingBox(),
-      tag.boundingBox(),
-    ])
-    assert.ok(printed && over)
-    assert.ok(over.x >= printed.x + printed.width, 'the tag is past the number')
+  }
+  const at = await musicTop(page)
+  const { y } = await notehead(page, 1)
+  for (const pointer of ['touch', 'mouse', 'touch', 'mouse'] as const) {
+    await by(pointer, y)
+    assert.ok(Math.abs((await musicTop(page)) - at) < 1, pointer)
+  }
+  // Scrolled down, it is held by scrolling back or on.
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 120))
+  const down = await musicTop(page)
+  for (const pointer of ['touch', 'mouse'] as const) {
+    await by(pointer, y - 120)
+    assert.ok(Math.abs((await musicTop(page)) - down) < 1, pointer)
   }
 })
 
-test('a narrow phone shows the half of View and Edit that is not on, whose name says both', async () => {
-  const { page, errors } = await openApp(320)
-  await openSample(page, 'Ode to Joy')
-  const half = page
-    .getByRole('group', { name: 'Viewing or editing' })
-    .getByRole('button')
-  assert.equal(await half.count(), 1)
-  await page
-    .getByRole('button', { name: 'Edit, now viewing', exact: true })
-    .tap()
-  assert.equal(await half.count(), 1)
-  await page
-    .getByRole('button', { name: 'View, now editing', exact: true })
-    .waitFor()
-  assert.deepEqual(errors, [])
+test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
+  const context = await newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('.bar.top .to-check').waitFor()
+  await page.locator('.overlay .check-mark').first().waitFor()
+  const overflowing: number[] = []
+  // Every 20 pixels, and right past each width where the bar changes.
+  const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
+  for (const width of [...widths, 336, 382, 521, 661, 801, 1271]) {
+    await page.setViewportSize({ width, height: 800 })
+    // The bar is fitted in the frame after its new width is seen.
+    const isWhole = await page.locator('.bar.top').evaluate(async (bar) => {
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise(requestAnimationFrame)
+      }
+      return bar.scrollWidth <= bar.clientWidth
+    })
+    if (!isWhole) overflowing.push(width)
+  }
+  assert.deepEqual(overflowing, [])
+
+  // Its second line starts with a measure to check here, the fourth.
+  await page.setViewportSize({ width: 540, height: 800 })
+  const number = page.locator('.systems text').getByText('4', { exact: true })
+  const tag = page.locator('.overlay .check-tag', { hasText: 'long' })
+  await number.waitFor()
+  await page.waitForFunction(
+    () => document.querySelectorAll('.systems svg').length === 2,
+  )
+  const [printed, over] = await Promise.all([
+    number.boundingBox(),
+    tag.boundingBox(),
+  ])
+  assert.ok(printed && over)
+  assert.ok(over.x >= printed.x + printed.width, 'the tag is past the number')
 })
 
 test('words are typed under the last note of a line without the page sliding', async () => {

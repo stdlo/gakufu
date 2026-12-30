@@ -59,14 +59,45 @@ function leastNeededWords(bar: HTMLElement): Element[] {
   )
 }
 
-// The bar every score has: where you are, viewing or editing, playing,
-// and the way to everything else. A phone's has no room for Options and
-// Help, which open from the foot of “This score” and from its status line.
+// Where the way back goes for a score read in a list: to the list, by its
+// name.
+export type Back = { to: string; name: string } | undefined
+
+// The way back from the score, to its list or else to the library.
+export function BackLink({ back }: { back: Back }) {
+  return (
+    <a
+      className="tool"
+      href={back?.to ?? '#/'}
+      aria-label={back ? 'Back to the list' : 'Back to the library'}
+      title={back?.name ?? 'Library'}
+    >
+      <Icon name="back" />
+    </a>
+  )
+}
+
+// The way to the score's menu, with its name on it where there is room.
+export function ThisScoreOpener(props: { isNamed: boolean }) {
+  return (
+    <Opener
+      popover="this-score"
+      className="tool this-score"
+      label={props.isNamed ? undefined : 'This score'}
+      title="This score"
+      onPointerDown={keepFocus}
+    >
+      <Icon name="sheet" />
+      {props.isNamed && <span>This score</span>}
+    </Opener>
+  )
+}
+
+// The bar over every score for a mouse: where you are, viewing or editing,
+// playing, and the way to everything else.
 export function TopBar(props: {
   run: Run
-  // Where the way back goes for a score read in a list: to the list, by
-  // its name.
-  back: { to: string; name: string } | undefined
+  back: Back
   playing: boolean
   sidePanel: boolean
   // Whether the piano keys are shown under the score.
@@ -85,14 +116,7 @@ export function TopBar(props: {
   useWholeRow(bar, leastNeededWords)
   return (
     <header className="bar top" ref={bar}>
-      <a
-        className="tool"
-        href={props.back?.to ?? '#/'}
-        aria-label={props.back ? 'Back to the list' : 'Back to the library'}
-        title={props.back?.name ?? 'Library'}
-      >
-        <Icon name="back" />
-      </a>
+      <BackLink back={props.back} />
       <div className="score-name">
         <h1 title={title}>{title}</h1>
         {composer && <span>{composer}</span>}
@@ -141,15 +165,7 @@ export function TopBar(props: {
           pressed={props.sidePanel}
         />
       </div>
-      <Opener
-        popover="this-score"
-        className="tool this-score"
-        title="This score"
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sheet" />
-        <span>This score</span>
-      </Opener>
+      <ThisScoreOpener isNamed />
       <Opener
         popover="options"
         className="tool app-options"

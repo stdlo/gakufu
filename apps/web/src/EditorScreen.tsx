@@ -73,7 +73,8 @@ import {
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
-import { pressedBy } from './pointer.ts'
+import { usePointer } from './pointer.ts'
+import { TouchBar } from './TouchBar.tsx'
 
 // The score and what was last said of its jumps, so the same is said once and
 // not at every playing.
@@ -174,8 +175,9 @@ export function EditorScreen(props: {
   // finger has them besides whenever notes are written, but where the
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
+  const isByTouch = usePointer() === 'touch'
   const staysForFinger =
-    pressedBy() === 'touch' &&
+    isByTouch &&
     mode === 'notes' &&
     !(sidePanel === 'fingering' && instrument === 'guitar')
   const showsPiano = piano || staysForFinger
@@ -365,6 +367,18 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  const hasTouchBar = isByTouch && mode === 'view'
+  const onBar = {
+    run,
+    back: props.list && {
+      to: listAddress(props.list.id),
+      name: props.list.name,
+    },
+    playing,
+    sidePanel: sidePanel === 'fingering',
+    checks: sidePanel === 'checks',
+  }
+
   return (
     <div
       className="editor"
@@ -372,19 +386,9 @@ export function EditorScreen(props: {
       data-help={mode}
       data-reading={reading || undefined}
     >
-      <TopBar
-        run={run}
-        back={
-          props.list
-            ? { to: listAddress(props.list.id), name: props.list.name }
-            : undefined
-        }
-        playing={playing}
-        sidePanel={sidePanel === 'fingering'}
-        checks={sidePanel === 'checks'}
-        piano={showsPiano}
-        listing={palette !== undefined}
-      />
+      {!hasTouchBar && (
+        <TopBar {...onBar} piano={showsPiano} listing={palette !== undefined} />
+      )}
       {mode !== 'view' && <EditBar run={run} lining={typedLine} />}
       {unsaved && (
         <div className="report" role="alert">
@@ -434,30 +438,33 @@ export function EditorScreen(props: {
           />
         )}
       </div>
-      {isTextOpen && <VerseText />}
-      {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
-        <div className="under-score">
-          {showsPiano && <EntryPiano />}
-          {mode !== 'view' && <UnderBar run={run} />}
-        </div>
-      )}
-      {props.list && mode === 'view' && (
-        <ListBar title={title} list={props.list} onOpen={openNeighbour} />
-      )}
-      {typedLine && (
-        <TypedLine
-          onRun={run}
-          onRefused={(why) => update((editor) => refuse(editor, why))}
-          onClose={() => setTypedLine(false)}
+      <div className="foot">
+        {isTextOpen && <VerseText />}
+        {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
+          <div className="under-score">
+            {showsPiano && <EntryPiano />}
+            {mode !== 'view' && <UnderBar run={run} />}
+          </div>
+        )}
+        {hasTouchBar && !reading && <TouchBar {...onBar} />}
+        {props.list && mode === 'view' && (
+          <ListBar title={title} list={props.list} onOpen={openNeighbour} />
+        )}
+        {typedLine && (
+          <TypedLine
+            onRun={run}
+            onRefused={(why) => update((editor) => refuse(editor, why))}
+            onClose={() => setTypedLine(false)}
+          />
+        )}
+        <StatusLine
+          hints={settings.hints === 'shown'}
+          chordKeys={settings.chordKeys}
+          playing={playing}
+          linked={props.linked !== undefined}
+          run={run}
         />
-      )}
-      <StatusLine
-        hints={settings.hints === 'shown'}
-        chordKeys={settings.chordKeys}
-        playing={playing}
-        linked={props.linked !== undefined}
-        run={run}
-      />
+      </div>
       {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>

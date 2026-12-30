@@ -2,12 +2,17 @@ import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
-import { useHasKeyboard } from './hasKeyboard.ts'
 import { HelpOpener } from './Help.tsx'
 import { hintsIn } from './keys.ts'
 import { whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
-import { pressedBy, type By, type Told } from './pointer.ts'
+import {
+  pressedBy,
+  useHasKeyboard,
+  usePointer,
+  type By,
+  type Told,
+} from './pointer.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -32,18 +37,54 @@ function lastHints(line: HTMLElement): Element[] {
   return [...line.querySelectorAll('.hint')].toReversed()
 }
 
-// The line at the bottom: the mode, as many of the hints of what its keys do
-// as there is room for, where the selection
-// is, and anything that needs saying. The mode's word stands in a block of
-// the mode's colour and is no key hint, so hiding the hints leaves it.
-export function StatusLine(props: {
+// What a finger is told where the status line is, and only while there is
+// something to say: a notice, or what a tap does once selecting is held on.
+function Saying(props: { run: Run }) {
+  const notice = useEditor((editor) => editor.notice)
+  const held = useEditor(holdsSelecting)
+  const does = useStatus('ends', 'touch')
+  if (!notice && !held) return null
+  return (
+    <div className="saying">
+      {notice ? (
+        <span className="notice" role="status">
+          {notice}
+        </span>
+      ) : (
+        <span>{does}</span>
+      )}
+      <Offer run={props.run} />
+    </div>
+  )
+}
+
+// What is said under the score: by touch only what is new, until a key says
+// that there is a keyboard, and otherwise the whole status line.
+export function StatusLine(props: LineProps) {
+  const isByTouch = usePointer() === 'touch'
+  const isViewing = useEditor((editor) => editor.mode.name === 'view')
+  const hasKeyboard = useHasKeyboard()
+  return isByTouch && isViewing && !hasKeyboard ? (
+    <Saying run={props.run} />
+  ) : (
+    <WholeLine {...props} />
+  )
+}
+
+type LineProps = {
   hints: boolean
   chordKeys: Where['chordKeys']
   playing: boolean
   // Whether the score is from a link and not kept yet.
   linked: boolean
   run: Run
-}) {
+}
+
+// The line at the bottom: the mode, as many of the hints of what its keys do
+// as there is room for, where the selection
+// is, and anything that needs saying. The mode's word stands in a block of
+// the mode's colour and is no key hint, so hiding the hints leaves it.
+function WholeLine(props: LineProps) {
   const { chordKeys } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
@@ -53,8 +94,7 @@ export function StatusLine(props: {
   )
   // The keys of the lyric box are not those of the verses' text.
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
-  const hasKeyboard = useHasKeyboard()
-  const isHinting = props.hints && hasKeyboard && !isTextOpen
+  const isHinting = props.hints && !isTextOpen
   const hints = useMemo(
     () =>
       isHinting

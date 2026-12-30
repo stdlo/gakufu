@@ -5,6 +5,12 @@ import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { keepPlace, leftAt } from './places.ts'
 import { playhead, usePlaying } from './playback.ts'
+import {
+  isHandheld,
+  onPointerChange,
+  pressedBy,
+  usePointer,
+} from './pointer.ts'
 import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { setTurner } from './reading.ts'
@@ -69,6 +75,14 @@ export function ScoreSurface(props: {
   )
   const top = useRef(leftAtOpening)
   const wasReading = useRef(reading)
+  // On a phone or a tablet the page is laid out as for reading all the time,
+  // so that the bars come and go with nothing drawn anew.
+  const [isAlwaysFull] = useState(isHandheld)
+  const isFull = reading || isAlwaysFull
+  const pointer = usePointer()
+  // How far down the window the music was as the bars were about to change
+  // from one pointer's to the other's.
+  const heldAt = useRef<number>(undefined)
   const swipe = useRef<{ pointerId: number; x: number; y: number }>(undefined)
   const [width, setWidth] = useState(0)
   const settings = useSettings()
@@ -133,9 +147,9 @@ export function ScoreSurface(props: {
   useLayoutEffect(() => {
     const wide = systems.current?.clientWidth ?? 0
     if (wide === 0) return
-    const larger = reading ? Math.max(1, wide / FULL_LINE) : 1
+    const larger = isFull ? Math.max(1, wide / FULL_LINE) : 1
     view.current?.update(score, wide, { ...look, scale: look.scale * larger })
-  }, [score, width, look, reading])
+  }, [score, width, look, isFull])
 
   useLayoutEffect(() => {
     if (width > 0 && view.current && overlay.current) {
@@ -165,6 +179,28 @@ export function ScoreSurface(props: {
     view.current?.drawBetween(lineTop, lineTop + scroller.clientHeight)
     scroller.scrollTop = viewTop(scroller, root) + lineTop
   }
+
+  // The bars a mouse has are over the page and a finger's under it. The music
+  // stays where it is on the screen as one gives way to the other, by as much
+  // scrolling as there is, and by room over the page for the rest.
+  useEffect(
+    () =>
+      onPointerChange(() => {
+        heldAt.current = systems.current?.getBoundingClientRect().top
+      }),
+    [],
+  )
+  useLayoutEffect(() => {
+    const scroller = sheet.current
+    const root = systems.current
+    if (!scroller || !root || heldAt.current === undefined) return
+    const at = heldAt.current
+    heldAt.current = undefined
+    scroller.style.removeProperty('--held')
+    scroller.scrollTop += root.getBoundingClientRect().top - at
+    const short = at - root.getBoundingClientRect().top
+    if (short > 0) scroller.style.setProperty('--held', `${short}px`)
+  }, [pointer])
 
   // While reading, and as reading starts or stops, the line that was at the
   // top of the screen stays there, however the page is laid out anew. As
@@ -227,6 +263,13 @@ export function ScoreSurface(props: {
       .findLast((line) => line.top <= at + 2)?.first
   }
 
+  // A tap on the page round the music puts the bars away. A tap on the music
+  // goes no further than the music.
+  function tapToHide(): void {
+    if (pressedBy() !== 'touch') return
+    update((editor) => setReading(editor, true))
+  }
+
   // While reading, a tap on either side turns the page, and one in the
   // middle brings the bars back.
   function tapToRead(event: React.MouseEvent<HTMLDivElement>): void {
@@ -251,8 +294,7 @@ export function ScoreSurface(props: {
     if (isSideways) props.onSwipe(across < 0 ? 1 : -1)
   }
 
-  const readingHandlers = {
-    onClick: tapToRead,
+  const swipeHandlers = {
     onPointerDown: (event: React.PointerEvent) => {
       const isFinger = event.pointerType !== 'mouse' && event.isPrimary
       swipe.current = isFinger
@@ -312,10 +354,11 @@ export function ScoreSurface(props: {
 
   return (
     <div
-      className="sheet"
+      className={isFull ? 'sheet full' : 'sheet'}
       ref={sheet}
       onScroll={noteTop}
-      {...(reading && readingHandlers)}
+      onClick={reading ? tapToRead : tapToHide}
+      {...(reading && swipeHandlers)}
     >
       <div className="page" {...dress}>
         <header className="heading">

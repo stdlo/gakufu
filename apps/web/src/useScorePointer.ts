@@ -59,6 +59,9 @@ const PITCH_DRAG_START = 8
 const HEAD_REACH = 3
 // How far from a note's head a finger is still on it while writing.
 const FINGER_REACH = 12
+// How far from a note or a staff a finger is still on it while viewing, where
+// a tap on the empty page puts the bars away.
+const PAGE_REACH = 14
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
@@ -371,9 +374,34 @@ export function useScorePointer(props: {
     return JSON.stringify([ref, head])
   }
 
+  // Whether a finger is on a note or a staff, and not on the page round them.
+  function isOnMusic(event: React.MouseEvent): boolean {
+    const at = pointIn(event)
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    if (!at || !ref) return false
+    const boxes = [
+      view.current?.eventBox(ref, true),
+      view.current?.measureBox(ref, true),
+    ]
+    return boxes.some(
+      (box) =>
+        box !== undefined &&
+        at.x >= box.left - PAGE_REACH &&
+        at.x <= box.left + box.width + PAGE_REACH &&
+        at.y >= box.top - PAGE_REACH &&
+        at.y <= box.top + box.height + PAGE_REACH,
+    )
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
     if (!contact.current || contact.current.isSelecting) return
+    if (getEditor().mode.name === 'view') {
+      if (!isOnMusic(event)) return
+      // What the page round the music does at a tap is not done as well.
+      event.stopPropagation()
+    }
     // The second of two taps is found here and not left to a double click,
     // since a phone's browser may keep double taps for zooming.
     const { timeStamp: time } = event

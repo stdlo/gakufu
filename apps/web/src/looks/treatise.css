@@ -202,14 +202,14 @@
     border-bottom: var(--treatise-line) solid var(--ink);
   }
 
-  @media (pointer: coarse) {
-    [data-look='treatise'] .bar.under .tool {
+  :where(:root[data-pointer='touch']) {
+    &[data-look='treatise'] .bar.under .tool {
       border: 1px solid var(--ink);
     }
 
     /* Beside the piano's keys the tools stand apart, each with its own
        edge. */
-    [data-look='treatise']
+    &[data-look='treatise']
       :not(:has(> .entry-piano))
       > .bar.under
       .tool

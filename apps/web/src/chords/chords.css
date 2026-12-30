@@ -81,7 +81,7 @@
   min-height: 32px;
 }
 
-@media (pointer: coarse) {
+:where(:root[data-pointer='touch']) {
   .chord-panel section > :first-child {
     min-height: 44px;
   }

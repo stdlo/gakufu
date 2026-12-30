@@ -48,6 +48,9 @@ export const SWITCH: Record<string, RegExp> = {
 
 export async function press(page: Page, ...names: string[]): Promise<void> {
   for (const name of names) {
+    if (name === 'Edit' && (await page.locator('.cells').isVisible())) {
+      await page.getByRole('button', { name: 'This score' }).tap()
+    }
     await page
       .getByRole('button', { name: SWITCH[name] ?? name, exact: true })
       .tap()

@@ -277,15 +277,15 @@
     border-left-color: var(--riso-second);
   }
 
-  @media (pointer: coarse) {
-    [data-look='riso'] .bar.under .tool {
+  :where(:root[data-pointer='touch']) {
+    &[data-look='riso'] .bar.under .tool {
       border: 2px solid var(--ink);
       border-radius: 0;
     }
 
     /* Beside the piano's keys the tools stand apart, each with its own
        edge. */
-    [data-look='riso'] :not(:has(> .entry-piano)) > .bar.under .tool + .tool {
+    &[data-look='riso'] :not(:has(> .entry-piano)) > .bar.under .tool + .tool {
       border-left: none;
     }
   }

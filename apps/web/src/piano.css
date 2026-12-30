@@ -93,7 +93,7 @@
   background: color-mix(in srgb, var(--mode) 50%, var(--key-white));
 }
 
-@media (pointer: coarse) {
+:where(:root[data-pointer='touch']) {
   .entry-piano {
     --key-width: var(--control);
     --black-height: 64px;
@@ -102,18 +102,22 @@
 }
 
 /* A phone on its side has the keyboard beside the tools that go with it. */
-@media (pointer: coarse) and (max-height: 500px) {
-  .entry-piano {
-    --black-height: 46px;
-    --white-height: 46px;
+@media (max-height: 500px) {
+  :where(:root[data-pointer='touch']) {
+    .entry-piano {
+      --black-height: 46px;
+      --white-height: 46px;
+    }
   }
 }
 
 /* On a short phone held upright the score has little room over the keys,
    which are as high as a finger there and no higher. */
-@media (pointer: coarse) and (max-width: 520px) and (max-height: 600px) {
-  .entry-piano {
-    --black-height: 44px;
-    --white-height: 44px;
+@media (max-width: 520px) and (max-height: 600px) {
+  :where(:root[data-pointer='touch']) {
+    .entry-piano {
+      --black-height: 44px;
+      --white-height: 44px;
+    }
   }
 }
