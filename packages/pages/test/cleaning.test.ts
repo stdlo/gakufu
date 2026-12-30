@@ -357,6 +357,27 @@ for (const turn of [1, 2, 3] as const) {
   })
 }
 
+test('two pages scanned at once with a dark fold between them stay upright', () => {
+  const [left, right] = [3, 9].map((seed) =>
+    seen(madePage({ space: SPACE, seed }), { ...SCAN, slant: 0 }),
+  )
+  assert.ok(left && right)
+  const { width, height } = left
+  const page: Colours = {
+    width: width * 2,
+    height,
+    data: new Uint8ClampedArray(width * 2 * height * 4),
+  }
+  for (let y = 0; y < height; y += 1) {
+    const row = [y * width * 4, (y + 1) * width * 4] as const
+    page.data.set(left.data.subarray(...row), y * width * 8)
+    page.data.set(right.data.subarray(...row), y * width * 8 + width * 4)
+  }
+  const fold = { left: width - 40, top: 0, right: width + 40, bottom: height }
+  laid(page, [102, 102, 102], fold)
+  assert.equal(cleanedPage(page)?.cleaning.turn, 0)
+})
+
 test('the page as it was has its marks where the cleaned one has them', () => {
   const page = madePage({ space: SPACE })
   const how: Seen = { slant: 178.5 }
@@ -404,7 +425,7 @@ test('the black round a scan is not taken for music, and what is is', () => {
   })
 })
 
-test('a picture in colour, as a cover is, is left as it is', () => {
+test('a picture in colour, as a cover is, is left as it is until it is turned', () => {
   const [width, height] = [400, 600]
   const data = new Uint8ClampedArray(width * height * 4)
   for (let at = 0; at < width * height; at += 1) {
@@ -418,4 +439,6 @@ test('a picture in colour, as a cover is, is left as it is', () => {
   }
   const picture = { width, height, data }
   assert.ok(!cleanedPage(picture))
+  // It can be turned all the same.
+  assert.equal(cleanedPage(picture, 1)?.cleaning.turn, 1)
 })

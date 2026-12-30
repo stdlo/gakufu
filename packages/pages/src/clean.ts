@@ -13,7 +13,7 @@ import {
   type Gray,
   type Turn,
 } from './picture.ts'
-import { lieOf, noLargerThan } from './slant.ts'
+import { lieOf, noLargerThan, type Lie } from './slant.ts'
 import { isUpsideDown, stavesOf, type Staff } from './staves.ts'
 import {
   droop,
@@ -77,26 +77,49 @@ function aroundStaves(staves: Staff[]) {
   }
 }
 
+// A page turned that often to the right and made straight, as it is and with
+// nothing on it but what is on the paper, and the staves on it.
+function putStraight(even: Gray, music: Gray, turn: Turn, lie: Lie) {
+  // A page that is turned another way than its lines go has no slant to tell.
+  const isAlong = (turn % 2 === 1) === lie.isOnItsSide
+  const how = straightening(music, turn, isAlong ? lie.slant : 0)
+  const picture = straightened(turned(even, turn), how, PAPER)
+  const clear =
+    music === even ? picture : straightened(turned(music, turn), how, PAPER)
+  return { how, picture, clear, staves: stavesOf(clear) }
+}
+
+// The page the way it says it goes. A shadow between two pages goes down as
+// staff lines do on a page on its side, so one with no staff on it that way has
+// not said so if it has any as it came.
+function asItSays(even: Gray, music: Gray) {
+  const lie = lieOf(music)
+  const said = putStraight(even, music, lie.isOnItsSide ? 1 : 0, lie)
+  if (!lie.isOnItsSide || said.staves.length > 0) return said
+  const upright = lieOf(music, { isUpright: true })
+  const asItCame = putStraight(even, music, 0, upright)
+  return asItCame.staves.length > 0 ? asItCame : said
+}
+
 // A page cleaned, and how. `asked` is how often it is to be turned to the
 // right, where someone has said: otherwise the page itself says. A picture in
-// colour has nothing to clean, and gives nothing.
+// colour has nothing to clean, and gives nothing unless it is to be turned.
 export function cleanedPage(
   page: Colours,
   asked?: Turn,
 ): { picture: Gray; cleaning: Cleaning } | undefined {
   const { even, music, between, isPaper } = evened(page)
-  const lie = lieOf(music)
-  const turn = asked ?? (lie.isOnItsSide ? 1 : 0)
-  // A page that is turned another way than its lines go has no slant to tell.
-  const isAlong = (turn % 2 === 1) === lie.isOnItsSide
-  let how = straightening(music, turn, isAlong ? lie.slant : 0)
-  let picture = straightened(turned(even, turn), how, PAPER)
-  const clear =
-    music === even ? picture : straightened(turned(music, turn), how, PAPER)
-  const staves = stavesOf(clear)
-  if (staves.length === 0 && between > PICTURE) return undefined
+  const straight =
+    asked === undefined
+      ? asItSays(even, music)
+      : putStraight(even, music, asked, lieOf(music))
+  const { clear, staves } = straight
+  if (asked === undefined && staves.length === 0 && between > PICTURE) {
+    return undefined
+  }
+  let { how } = straight
   const isOnHead = asked === undefined && isUpsideDown(clear, staves)
-  picture = toned(picture, tonesOf(even, music))
+  let picture = toned(straight.picture, tonesOf(even, music))
   if (isOnHead) {
     picture = turned(picture, 2)
     how = {

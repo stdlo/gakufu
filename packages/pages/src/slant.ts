@@ -109,10 +109,13 @@ export function noLargerThan(
   return { small: reduced(picture, by), by }
 }
 
+export type Lie = { isOnItsSide: boolean; slant: number }
+
 // How a page lies. `slant` is the rise of its lines, in pixels down for each
 // pixel to the right, once it is turned upright if it lies on its side. A page
-// with no lines to tell by has none of either.
-export function lieOf(even: Gray): { isOnItsSide: boolean; slant: number } {
+// with no lines to tell by has none of either. One that is known to be upright
+// is only looked at for its slant.
+export function lieOf(even: Gray, { isUpright = false } = {}): Lie {
   const coarse = noLargerThan(COARSE, even).small
   const ink = inkOf(coarse)
   if (ink.dark.length === 0) return { isOnItsSide: false, slant: 0 }
@@ -125,6 +128,7 @@ export function lieOf(even: Gray): { isOnItsSide: boolean; slant: number } {
   const slantAcross = steepestOf(along, 0, STEEPEST, 0.005)
   const slantDown = steepestOf(upended, 0, STEEPEST, 0.005)
   const isOnItsSide =
+    !isUpright &&
     upended(slantDown) > along(slantAcross) * ON_ITS_SIDE &&
     upended(slantDown) > upended(STEEPEST) * LEAST_CLEAR
   const rough = isOnItsSide ? slantDown : slantAcross
