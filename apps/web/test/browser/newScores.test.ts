@@ -16,7 +16,7 @@ import {
   openLink,
 } from './editorPage.ts'
 import { openApp as openPhone, press } from './phonePage.ts'
-import { savedScore, scoreDeleted } from './savedScore.ts'
+import { savedScore, scoreDeleted, storedScore } from './savedScore.ts'
 
 // All of a score but what tells it from its copy.
 function unnamed({ id: _, title: __, ...music }: Score) {
@@ -104,6 +104,30 @@ test('a copy made from the open score opens, with the pages the score was read f
     unnamed(await savedScore(page, `Copy of ${title}`)),
     unnamed(await savedScore(page, title)),
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a new score whose place in the library’s list the browser refuses to store leaves nothing behind', async () => {
+  const { page, errors } = await openApp()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...record) {
+      const request = put.apply(this, record)
+      if (this.name === 'listed') this.transaction.abort()
+      return request
+    }
+  })
+  const refusal = page.getByText('The browser refused to store the score.')
+  await chooseFor(page, 'Ode to Joy', 'Duplicate')
+  await refusal.waitFor()
+  await chooseFor(page, 'Ode to Joy', 'Part as a new score')
+  await form(page).getByLabel('Instrument').selectOption('Recorder')
+  await form(page).getByRole('button', { name: 'Make a score' }).click()
+  await form(page).getByText('The browser refused').waitFor()
+  for (const title of ['Copy of Ode to Joy', 'Ode to Joy (recorder)']) {
+    await assert.rejects(storedScore(page, title), /No saved score/)
+  }
   assert.deepEqual(errors, [])
 })
 

@@ -13,6 +13,7 @@ import {
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
+import { stopClockIn } from './editorPage.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -164,11 +165,12 @@ async function holdSends(context: BrowserContext) {
 }
 
 // What the library has stored for a score, besides the score: when it was
-// last changed, and the place's revision that syncing has noted for it.
+// last changed, the place's revision that syncing has noted for it, and the
+// newer one that waits for it, if one does.
 function stored(
   page: Page,
   title: string,
-): Promise<{ updated: number; rev?: number }> {
+): Promise<{ updated: number; rev?: number; waiting?: number }> {
   return page.evaluate(
     (wanted) =>
       new Promise((resolve, reject) => {
@@ -181,7 +183,8 @@ function stored(
             const found = scores.result.find(({ title }) => title === wanted)
             if (!found) return reject(new Error(`No score ${wanted}`))
             const noted = notes.result.find(({ id }) => id === found.id)
-            resolve({ updated: found.updated, rev: noted?.rev })
+            const { rev, waiting } = noted ?? {}
+            resolve({ updated: found.updated, rev, waiting })
           }
         }
       }),
@@ -1133,6 +1136,72 @@ test('another device’s change to an open score waits while something is typed 
     await second.getByText('Kept at the place.').waitFor()
     was = note
   }
+})
+
+test('an open score that another device’s change waits for is duplicated as it is shown, and takes the change once it is left', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await desk.clock.install()
+  await desk.reload()
+  await openScore(desk, 'Aria')
+  // The person is at work while a press lasts, and for a while after it,
+  // which does not end while the page's clock stands still.
+  await stopClockIn(desk, 1000)
+  await desk.locator('.score-name h1').hover()
+  await desk.mouse.down()
+  await changeFirstNote(phone, 'Aria', 'g')
+  await askNow(desk)
+  await until(async () => {
+    await desk.clock.runFor(100)
+    return (await stored(desk, 'Aria')).waiting !== undefined
+  })
+  await desk.mouse.up()
+
+  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Duplicate' }).click()
+  await desk.locator('.score-name h1').getByText('Copy of Aria').waitFor()
+  await desk.clock.resume()
+  await toLibrary(desk)
+  await untilFirstNote(desk, 'Aria', 'G5')
+  await kept(desk, 'Copy of Aria')
+  assert.equal(await firstNote(desk, 'Copy of Aria'), 'C6')
+  assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
+  await askNow(phone)
+  await kept(phone, 'Copy of Aria')
+  assert.equal(await firstNote(phone, 'Copy of Aria'), 'C6')
+})
+
+test('a duplicate and a part made a new score are new at the place, and a duplicate undone is deleted there', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await changeFirstNote(desk, 'Aria', 'g')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  assert.ok(rev > 1)
+
+  await desk.getByRole('button', { name: 'More for Aria' }).click()
+  await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await kept(desk, 'Copy of Aria')
+  assert.equal((await stored(desk, 'Copy of Aria')).rev, 1)
+  assert.equal((await stored(desk, 'Aria')).rev, rev)
+  await assertListed(desk)
+  await askNow(phone)
+  await kept(phone, 'Copy of Aria')
+  assert.equal(await firstNote(phone, 'Copy of Aria'), 'G5')
+
+  await row(desk, 'Aria').getByRole('button', { name: 'Undo' }).click()
+  await until(async () => (await stored(desk, 'Copy of Aria')).rev === 2)
+  await askNow(phone)
+  await phone.getByText('Deleted “Copy of Aria”.').waitFor()
+
+  await desk.getByRole('button', { name: 'More for Aria' }).first().click()
+  await desk.getByRole('menuitem', { name: 'Part as a new score' }).click()
+  const form = desk.getByRole('dialog', { name: 'Part as a new score' })
+  await form.getByLabel('Instrument').selectOption('Piano')
+  await form.getByRole('button', { name: 'Make a score' }).click()
+  await desk.locator('.score-name h1').getByText('Aria (piano)').waitFor()
+  await until(async () => (await stored(desk, 'Aria (piano)')).rev === 1)
+  assert.equal((await stored(desk, 'Aria')).rev, rev)
+  await assertListed(desk)
+  await askNow(phone)
+  await phone.getByRole('link', { name: /^Aria \(piano\)/ }).waitFor()
 })
 
 test('another device’s change to an open score leaves the page where the reader has it', async () => {
