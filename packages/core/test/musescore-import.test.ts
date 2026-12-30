@@ -606,3 +606,47 @@ test('the text of a frame before the music goes over it, and that of one after t
   assert.equal(score.textAbove, 'Hold the chord down.')
   assert.equal(score.textBelow, 'In all keys.')
 })
+
+test('a piano’s note in parentheses, the full-sized note of a chord of small ones, and a number in a circle are read', () => {
+  const note = (pitch: number, tpc: number, marks: string) =>
+    `<Note><pitch>${pitch}</pitch><tpc>${tpc}</tpc>${marks}</Note>`
+  const round =
+    '<Symbol><name>noteheadParenthesisLeft</name></Symbol>' +
+    '<Symbol><name>noteheadParenthesisRight</name></Symbol>'
+  const circled =
+    '<Fingering><style>string_number</style><text>4</text></Fingering>'
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.50"><Score>
+        <Part><Staff/><trackName>Piano</trackName><Instrument>
+          <instrumentId>keyboard.piano</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>
+          <Chord><durationType>half</durationType>
+            ${note(60, 14, round)}</Chord>
+          <Chord><durationType>half</durationType>
+            ${note(60, 14, '<small>1</small>')}
+            ${note(64, 18, circled)}</Chord>
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ notes }) => notes),
+    [
+      [{ step: 'C', alter: 0, octave: 4, inParentheses: true }],
+      [
+        { step: 'C', alter: 0, octave: 4 },
+        {
+          step: 'E',
+          alter: 0,
+          octave: 4,
+          broughtOut: true,
+          finger: 4,
+          fingerCircled: true,
+        },
+      ],
+    ],
+  )
+  assert.deepEqual(lines(report), [])
+})

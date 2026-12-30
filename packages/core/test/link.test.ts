@@ -47,7 +47,7 @@ function marked(part: Omit<Part, 'staves'>, events: Event[]): Score {
   ]
   return {
     id: 'every-mark',
-    schemaVersion: 5,
+    schemaVersion: 6,
     title: '楽譜 “Études” 🎼',
     composer: 'Frédéric Chopin',
     measures,
@@ -309,7 +309,7 @@ test('a link from a newer Gakufu says so, by its own version or its score’s', 
   const link = fragmentOf(odeToJoy())
   assert.throws(() => scoreFromLink(link.replace('/1/', '/2/')), NEWER)
   assert.throws(() => scoreFromLink('#/shared/12/of-another-shape'), NEWER)
-  const score = { ...odeToJoy(), schemaVersion: 6 }
+  const score = { ...odeToJoy(), schemaVersion: 7 }
   assert.throws(
     () => scoreFromLink(linkWith(JSON.stringify({ format: 'gakufu', score }))),
     NEWER,

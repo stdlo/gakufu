@@ -170,7 +170,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 6 },
+    score: { ...odeToJoy(), schemaVersion: 7 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -294,10 +294,11 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in an earlier version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(5))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(6))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all
@@ -662,6 +663,11 @@ test('a file with a finger its instrument has not, or a side with nothing to pla
     broken(on('piano'), { note: { finger: 1, fingerSide: 'left' } }),
     broken(on('piano'), { note: { fingerSide: 'above' } }),
     broken(on('piano'), { note: { pluck: 'p' } }),
+    broken(on('piano'), { note: { fingerCircled: true } }),
+    broken(on('piano'), { note: { finger: 1, fingerCircled: 'yes' } }),
+    broken(on('piano'), { note: { inParentheses: 1 } }),
+    broken(on('piano'), { note: { broughtOut: 'large' } }),
+    broken(on('guitar'), { note: { finger: 1, fingerCircled: true } }),
     broken(on('guitar'), { note: { finger: 5 } }),
     broken(on('guitar'), { note: { finger: 1, fingerSide: 'above' } }),
     broken(on('guitar'), { note: { pluck: 'c' } }),

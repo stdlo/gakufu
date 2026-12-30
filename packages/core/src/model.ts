@@ -7,8 +7,10 @@
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
 // caesuras, the dynamics past pp and ff, words at a note, and rehearsal
 // marks. Version 5 added a guitar's hammer-ons, pull-offs, slides, and bends,
-// and the name of an imported sound.
-export const SCHEMA_VERSION = 5
+// and the name of an imported sound. Version 6 added the notes in parentheses,
+// which are held down and not struck, the notes brought out, and the circle
+// round a finger's number.
+export const SCHEMA_VERSION = 6
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -71,6 +73,12 @@ export const SIDES: readonly Side[] = ['above', 'below']
 
 export type Note = Pitch & {
   tieToNext?: boolean
+  // Printed in parentheses: held down without a sound, as the keys that a
+  // hand keeps down through an exercise, so it is not struck.
+  inParentheses?: boolean
+  // Printed with a larger head than the notes round it, and struck a little
+  // harder than they are.
+  broughtOut?: boolean
   // A guitar note's place on the neck: string 1 is the highest.
   string?: number
   fret?: number
@@ -79,6 +87,9 @@ export type Note = Pitch & {
   // Piano: the side its finger's number is printed on when that is not
   // its hand's own, as for a hand that crosses to the other staff.
   fingerSide?: Side
+  // Piano: its finger's number is in a circle, by which a book points to one
+  // finger among others. A circled number on a guitar is a string's.
+  fingerCircled?: boolean
   // Guitar only.
   pluck?: PluckingFinger
   // The side its plucking finger's letter is printed on when that is not its

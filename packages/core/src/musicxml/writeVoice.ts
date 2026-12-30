@@ -32,6 +32,7 @@ import { spelledMark } from '../spelledMarks.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
+import { circledFinger } from './circledFinger.ts'
 import { onlyWords } from './onlyWords.ts'
 import { element, type XmlElement } from './xml.ts'
 
@@ -284,15 +285,23 @@ function writeEvent(
       element('duration', {}, durationTicks(event.duration)),
       ...ties.map((type) => element('tie', { type })),
       element('voice', {}, place.number),
-      element('type', {}, both ?? event.duration.base),
+      element(
+        'type',
+        note?.broughtOut ? { size: 'large' } : {},
+        both ?? event.duration.base,
+      ),
       ...Array.from({ length: event.duration.dots }, () => element('dot')),
       ...timeModification(
         both ? { actual: 2, normal: 1 } : event.duration.tuplet,
       ),
       ...(note ? stem(event, place) : []),
+      ...(note?.inParentheses
+        ? [element('notehead', { parentheses: 'yes' }, 'normal')]
+        : []),
       element('staff', {}, place.staff),
       ...(notations.length > 0 ? [element('notations', {}, notations)] : []),
       ...(isFirst ? lyrics : []),
+      ...(note?.fingerCircled ? [circledFinger()] : []),
     ])
   })
   return [...graceNotes(event, place), ...written]

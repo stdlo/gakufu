@@ -9,6 +9,7 @@ import type {
   Hairpin,
   Instrument,
   KeySignature,
+  Note,
   MeasureMeta,
   NoteValue,
   OctaveLineKind,
@@ -34,6 +35,9 @@ export type RawEvent = {
   isHidden: boolean
   // Which way its stem is printed, or that it has none, where the file says.
   stem: 'up' | 'down' | 'none' | undefined
+  // How large the head of each of its notes is printed, as a share of the
+  // usual size.
+  headSizes: Map<Note, number>
 }
 
 // A dynamic or a chord symbol, which the file places at a time and the
@@ -112,6 +116,8 @@ export type RawPart = {
   // Whether the file is from a program that stops an octave line before the
   // last note under it and not after it.
   octaveLinesStopEarly: boolean
+  // The size of the file's music font, in points.
+  musicFont: number
 }
 
 // Where reading stands in a part.

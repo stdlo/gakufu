@@ -67,6 +67,8 @@ function repitchEvents(
 function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   const moved: Note = { ...pitch }
   if (note.tieToNext) moved.tieToNext = true
+  if (note.inParentheses) moved.inParentheses = true
+  if (note.broughtOut) moved.broughtOut = true
   if (note.pluck) moved.pluck = note.pluck
   if (note.pluckSide) moved.pluckSide = note.pluckSide
   if (note.legato) moved.legato = note.legato
@@ -76,6 +78,7 @@ function repitched(note: Note, pitch: Pitch, instrument: Instrument): Note {
   if (instrument === 'guitar' || note.finger === undefined) return moved
   moved.finger = note.finger
   if (note.fingerSide) moved.fingerSide = note.fingerSide
+  if (note.fingerCircled) moved.fingerCircled = true
   return moved
 }
 

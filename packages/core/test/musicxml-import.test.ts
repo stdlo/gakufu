@@ -13,6 +13,7 @@ import {
   scoreToFile,
   staffMeasureAt,
   unevenMeasures,
+  voiceAt,
   type Score,
 } from '../src/index.ts'
 
@@ -3080,4 +3081,69 @@ test('the text of the first page goes over or under the music as it stands on th
       'changed 1 from measure 0: The text above the music, cut: it was too long',
     ),
   )
+})
+
+test('a note in parentheses, one whose head is larger or bolder than another of its chord, and a finger in a circle are read', () => {
+  const head = (attributes: string) =>
+    `<notehead ${attributes}>normal</notehead>`
+  const note = (step: string, after: string, type = '<type>') =>
+    quarter(step, after).replace('<type>', type)
+  const inChord = (written: string) =>
+    written.replace('<note>', '<note><chord/>')
+  const cue = '<type size="cue">'
+  const { score, report } = importMusicXml(
+    document(
+      'Piano',
+      '<attributes><divisions>4</divisions></attributes>' +
+        note('C', head('parentheses="yes"')) +
+        inChord(note('E', head('parentheses="no"'))) +
+        note('C', '', cue) +
+        inChord(note('E', '')) +
+        inChord(note('G', '', cue)) +
+        note('C', head('font-size="20"')) +
+        inChord(note('E', head('font-size="26"'))) +
+        note('C', head('font-weight="bold"')) +
+        inChord(note('E', '', '<type size="large">')) +
+        inChord(note('G', '')),
+      '<attributes><divisions>4</divisions></attributes>' +
+        note('C', technical('<fingering enclosure="circle">1</fingering>')) +
+        note('D', technical('<string>2</string>')) +
+        note('E', technical('<fingering>3</fingering>')) +
+        // Small notes alone bring out nothing.
+        note('F', '', cue),
+    ),
+    'test',
+  )
+  const marksOf = (measure: number) =>
+    voiceAt(score, { ...FIRST, measure }).events.map(({ notes }) =>
+      notes.map(({ step, alter: _, octave: __, ...marks }) => [step, marks]),
+    )
+  const large = { broughtOut: true }
+  assert.deepEqual(marksOf(0), [
+    [
+      ['C', { inParentheses: true }],
+      ['E', {}],
+    ],
+    [
+      ['C', {}],
+      ['E', large],
+      ['G', {}],
+    ],
+    [
+      ['C', {}],
+      ['E', large],
+    ],
+    [
+      ['C', large],
+      ['E', large],
+      ['G', {}],
+    ],
+  ])
+  assert.deepEqual(marksOf(1), [
+    [['C', { finger: 1, fingerCircled: true }]],
+    [['D', { finger: 2, fingerCircled: true }]],
+    [['E', { finger: 3 }]],
+    [['F', {}]],
+  ])
+  assert.deepEqual(report.items, [])
 })

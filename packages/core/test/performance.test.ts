@@ -1520,3 +1520,53 @@ test('sf, sfz, fz, and rfz strike their note as hard as fortissimo, or a step ha
     [62, undefined],
   ])
 })
+
+test('a note in parentheses is not struck, nor what it is tied to, and one that a struck note is tied to sounds on', () => {
+  const quiet = (event: Event): Event => ({
+    ...event,
+    notes: event.notes.map((one) => ({ ...one, inParentheses: true })),
+  })
+  const [c, d] = [note('C', 'quarter'), note('D', 'quarter')]
+  const score = melody(2, [
+    { ...c, notes: [...c.notes, ...quiet(note('G', 'quarter')).notes] },
+    quiet(note('E', 'half', true)),
+    note('E', 'quarter'),
+    note('F', 'half', true),
+    quiet(note('F', 'quarter')),
+    d,
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.5],
+    [65, 2, 1.5],
+    [62, 3.5, 0.5],
+  ])
+})
+
+test('a note brought out of its chord is struck a step of dynamic harder than the others, whatever says how loud they are', () => {
+  const [c, e] = [note('C', 'quarter'), note('E', 'quarter')]
+  const chord: Event = {
+    ...c,
+    notes: [
+      ...c.notes,
+      ...e.notes.map((one) => ({ ...one, broughtOut: true })),
+    ],
+  }
+  const score = melody(2, [
+    chord,
+    { ...chord, dynamic: 'p' },
+    { ...chord, dynamic: 'fff' },
+    { ...chord, dynamic: 'p', tremolo: 1 },
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, undefined],
+    [64, 96],
+    [60, 49],
+    [64, 65],
+    [60, 126],
+    [64, 127],
+    [60, 49],
+    [64, 65],
+    [60, 49],
+    [64, 65],
+  ])
+})

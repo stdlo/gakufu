@@ -42,6 +42,7 @@ import {
   childText,
   MusicXmlError,
   parseXml,
+  toNumber,
   type XmlElement,
 } from './xml.ts'
 
@@ -79,7 +80,10 @@ export function importScoreElement(
   const length = new ScoreLength()
   const partList = child(root, 'part-list')
   const descriptions = partList ? childrenNamed(partList, 'score-part') : []
-  const octaveLinesStopEarly = isFromSibelius(root)
+  const file = {
+    octaveLinesStopEarly: isFromSibelius(root),
+    musicFont: musicFontOf(root),
+  }
   const read = partElements.map((element) =>
     importPart(
       element,
@@ -90,7 +94,7 @@ export function importScoreElement(
       measureCount,
       reporter,
       length,
-      octaveLinesStopEarly,
+      file,
     ),
   )
   const measures = mergeMetas(
@@ -176,7 +180,7 @@ function importPart(
   measureCount: number,
   reporter: Reporter,
   length: ScoreLength,
-  octaveLinesStopEarly: boolean,
+  file: Pick<PartReader, 'octaveLinesStopEarly' | 'musicFont'>,
 ): { part: Part; measures: RawMeasure[]; pedals: RawPedal[] } {
   const setup = setUpPart(element, description, reporter)
   const staffCount = setup.staffNumbers.length
@@ -199,7 +203,7 @@ function importPart(
     slurs: [],
     legatos: [],
     holds: [],
-    octaveLinesStopEarly,
+    ...file,
   }
   childrenNamed(element, 'measure').forEach((measure, index) => {
     readMeasure(reader, measure, index)
@@ -213,6 +217,14 @@ function importPart(
     measures: reader.measures,
     pedals,
   }
+}
+
+// The size of the music font of a file that says none, in points.
+const USUAL_FONT = 20
+
+function musicFontOf(root: XmlElement): number {
+  const font = child(child(root, 'defaults'), 'music-font')
+  return toNumber(font?.attributes['font-size']) || USUAL_FONT
 }
 
 // Whether a file says that Sibelius wrote it, itself or through a plugin.

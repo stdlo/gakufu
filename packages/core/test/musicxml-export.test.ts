@@ -462,6 +462,42 @@ describe('fingerings and fermatas survive export and import', () => {
     assert.deepEqual(again.report.items, [])
   })
 
+  test('a piano keeps the circle round a finger, and any note its parentheses and its larger head', () => {
+    const marked = {
+      step: 'E',
+      alter: 0,
+      octave: 4,
+      inParentheses: true,
+      broughtOut: true,
+    } as const
+    const chord = {
+      duration: half,
+      notes: [
+        { step: 'C', alter: 0, octave: 4, finger: 1, fingerCircled: true },
+        marked,
+        { step: 'G', alter: 0, octave: 4, finger: 5 },
+      ],
+    } satisfies Event
+    const piano = newScore({
+      id: 'id',
+      title: 'Marks',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    })
+    const { score } = writeEvents(piano, START, [
+      chord,
+      { duration: half, notes: [marked] },
+    ])
+    const xml = exportMusicXml(score)
+    // An enclosure is no attribute of a fingering in MusicXML.
+    assert.ok(!xml.includes('enclosure'))
+    const again = importMusicXml(xml, score.id)
+    assert.deepEqual(again.score, score)
+    assert.deepEqual(again.report.items, [])
+  })
+
   test('two voices on a staff keep theirs, each on its own side', () => {
     const piano = newScore({
       id: 'id',

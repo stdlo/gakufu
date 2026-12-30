@@ -1509,7 +1509,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
     lists,
     noted: [],
     reports: [],
-    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 5 } }],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 6 } }],
     soundfonts: [],
     sources: [],
   })
@@ -1585,6 +1585,43 @@ test('a library with what a place has of its scores, from before soundfonts were
     soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
   })
+  assert.deepEqual(errors, [])
+})
+
+test('a library with soundfonts, and a score from before notes in parentheses, has the score brought up to now, the deleted one too', async () => {
+  const score = odeToJoy()
+  const { id, title } = score
+  const deleted = Date.now()
+  const gone = { id: 'gone', title: 'Gone', updated: 1 }
+  const kept = { id, title, updated: 1 }
+  const listing = { instruments: ['piano'], measures: 16 }
+  const scoresIn = (schemaVersion: number) => [
+    {
+      ...gone,
+      score: { ...score, id: 'gone', title: 'Gone', schemaVersion },
+      deleted,
+    },
+    { ...kept, score: { ...score, schemaVersion } },
+  ]
+  const others = {
+    listed: [
+      { ...gone, ...listing, deleted },
+      { ...kept, ...listing },
+    ],
+    lists: [],
+    noted: [{ id, rev: 3, holds: 'a1' }],
+    reports: [],
+    soundfonts: [],
+    sources: [],
+  }
+  const { page, errors } = await pageWithLibrary(9, {
+    ...others,
+    scores: scoresIn(5),
+  })
+  await page.goto(address)
+  await page.getByRole('link', { name: new RegExp(title) }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(await libraryNow(page), { ...others, scores: scoresIn(6) })
   assert.deepEqual(errors, [])
 })
 
