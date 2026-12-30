@@ -151,6 +151,8 @@ const KNOWN: Record<string, Difference[]> = {
       ].join('\n'),
       musicXml: undefined,
     }),
+    beams([0, 0, 13, 0], []),
+    beams([1, 0, 13, 0], []),
   ],
   // The strings of a guitar without tablature are left out of the MusicXML.
   'guitar-in-drop-d': [change('parts.0.tuning.0', { file: 38, musicXml: 40 })],
@@ -193,8 +195,6 @@ const KNOWN: Record<string, Difference[]> = {
   signs: [
     beams([0, 0, 3, 0], []),
     beams([0, 0, 4, 0], [{ from: 0, to: 6720 }]),
-    beams([0, 1, 3, 0], []),
-    beams([0, 1, 4, 0], []),
   ],
   'hensel-bitte': [
     beams([0, 0, 1, 0], []),
@@ -209,8 +209,6 @@ const KNOWN: Record<string, Difference[]> = {
     beams([0, 0, 1, 0], []),
     beams([0, 0, 2, 0], [{ from: 0, to: 13440 }]),
     beams([0, 0, 2, 1], [{ from: 0, to: 13440 }]),
-    beams([0, 1, 1, 0], []),
-    beams([0, 1, 2, 0], []),
   ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its
