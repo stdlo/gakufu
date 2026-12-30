@@ -89,6 +89,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What does not scroll stands still under a finger. Where one can reach the page (`any-pointer: coarse`), the page is as high as the screen and what is longer scrolls in the body, under the library's row at the top; a box whose bars lie in it doesn't bounce at its end; a bar or a heading takes no swipe (`touch-action: none`), and a row of tools only a sideways one.
 - Two fingers make larger what is read, the music, a book's pages, and the original pages a score was read from, and never the app around it. A browser's own zoom takes the whole page, so `touch-action` leaves it out everywhere, and `larger.ts` answers the pinch. The words of a song take the sizes their buttons give them instead, and break into lines anew, so that none has to be slid to.
 - While a phone's keyboard is up the page is as high as what it leaves (`keyboardRoom.ts`), and so is what is open over the page. The field that is typed in is scrolled to in its own box.
+- A field's letters are at least 16 pixels where a finger can reach it: under that Safari zooms the whole page into it. A test goes through every field in every look, and a file with a new one gets a line in it.
 
 ## The edges of the screen
 

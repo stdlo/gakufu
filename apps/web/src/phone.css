@@ -109,6 +109,15 @@
     overscroll-behavior: none;
   }
 
+  /* Safari on a phone zooms the page into a field whose letters are under 16
+     pixels, and leaves it zoomed. No field is one where that is well, so no
+     other rule may give one smaller letters. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+
   /* A keyboard covers the system's bar at the foot of the screen, and what is
      open over the page is as high as the keyboard leaves room for: it stands
      where it stood, or as much higher as it has to. */
@@ -159,14 +168,6 @@
     .overlay .issue-mark {
       min-width: var(--control);
       min-height: var(--control);
-    }
-
-    /* Safari on a phone zooms the page into a text box or a choice whose
-     letters are under 16 pixels, and leaves it zoomed. */
-    input,
-    select,
-    textarea {
-      font-size: 16px;
     }
 
     .verse-text .marks {
