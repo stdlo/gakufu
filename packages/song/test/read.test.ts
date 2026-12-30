@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   chordNames,
+  isTab,
   isTabAlone,
   readSentSheet,
   readSong,
@@ -626,7 +627,7 @@ const TAB = [
   'E|-----------|',
 ].join('\n')
 
-test('a tab under a line that names its strings is a tab alone', () => {
+test('a tab under a line that names its strings is a tab with no words', () => {
   for (const strings of [
     'E A D G B E',
     'Eb Ab Db Gb Bb Eb',
@@ -639,9 +640,20 @@ test('a tab under a line that names its strings is a tab alone', () => {
   }
 })
 
+test('a tab with words, but no chords over them, is a tab and not one alone', () => {
+  const text = `[Intro]\n${TAB}\n\n[Verse]\nPaper kites above the lane`
+  assert.equal(isTab(text), true)
+  assert.equal(isTabAlone(text), false)
+  assert.equal(isTabAlone(`Paper Kites tab\n\n${TAB}`), true)
+})
+
+test('a tab in ChordPro is a song’s, with words or without', () => {
+  assert.equal(isTabAlone(`{title: Paper Kites}\n{sot}\n${TAB}\n{eot}`), false)
+})
+
 test('the names of the strings over words are chords, so a tab under them is part of a song', () => {
   const text = `[Verse]\nE A D G B E\nla la la la la la\n\n${TAB}`
-  assert.equal(isTabAlone(text), false)
+  assert.equal(isTab(text), false)
   assert.deepEqual(chordNames(readSong(text, 'song').song), [
     ...['E', 'A', 'D', 'G', 'B'],
   ])

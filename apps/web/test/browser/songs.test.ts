@@ -776,7 +776,7 @@ test('a song is saved as a file of its own and as ChordPro from its row, and eit
   assert.deepEqual(errors, [])
 })
 
-test('“Open a file” takes words with chords from an older program and names them after the file, and refuses a tab alone and what is no text', async () => {
+test('“Open a file” takes words with chords from an older program and names them after the file, and a tab with words, and refuses a tab alone and what is no text', async () => {
   const { page, errors } = await openApp()
   await openFile(
     page,
@@ -786,11 +786,21 @@ test('“Open a file” takes words with chords from an older program and names 
   await sheet(page).locator('.words').getByText('café').waitFor()
   assert.equal(await page.title(), 'Café · Gakufu')
   await toLibrary(page)
+  const riff = 'e|---0---|\nB|---1---|\nG|---0---|\n'
+  await openFile(
+    page,
+    'Kites.cho',
+    Buffer.from(
+      `{title: Kites}\n{sot}\n${riff}{eot}\n\n{sov}\nPaper kites\n{eov}\n`,
+    ),
+  )
+  await sheet(page).locator('.words').getByText('Paper kites').waitFor()
+  await toLibrary(page)
 
   for (const [name, bytes, why] of [
     [
       'riff.txt',
-      Buffer.from('e|---0---|\nB|---1---|\nG|---0---|\n'),
+      Buffer.from(riff),
       'It is a tab with no words. Paste it in “Paste a tab”.',
     ],
     [

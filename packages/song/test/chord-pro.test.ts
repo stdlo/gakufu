@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readSong, songToChordPro } from '../src/index.ts'
+import { readSong, songToChordPro, type Song } from '../src/index.ts'
 import { paperKites } from './songs.ts'
 
 const IN_CHORDPRO = `{title: Paper Kites}
@@ -80,6 +80,23 @@ test('words in parentheses with chords at their end come back from ChordPro on a
     )
     assert.deepEqual(readSong(text, 'song').song, song)
   }
+})
+
+test('a song of words alone comes back from ChordPro', () => {
+  const { strums: _, shapes: __, ...kites } = paperKites()
+  const song: Song = {
+    ...kites,
+    sections: [
+      {
+        name: 'Verse',
+        lines: [
+          { kind: 'words', text: 'Paper kites', chords: [] },
+          { kind: 'words', text: 'above the lane', chords: [] },
+        ],
+      },
+    ],
+  }
+  assert.deepEqual(readSong(songToChordPro(song).text, 'kites').song, song)
 })
 
 test('a bracket among the words, which ChordPro has no way to write, is a parenthesis, and said to be', () => {

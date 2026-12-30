@@ -2,7 +2,7 @@
 
 import { textThatFits } from '@gakufu/core'
 import {
-  isTabAlone,
+  isTab,
   newSong,
   readSentSheet,
   type SheetToRead,
@@ -50,5 +50,5 @@ export function songOfWords(
   sheet: SheetToRead,
   id: string,
 ): { song: Song; told: Told[] } | undefined {
-  return isTabAlone(sheet.text) ? undefined : readSentSheet(sheet, id)
+  return isTab(sheet.text) ? undefined : readSentSheet(sheet, id)
 }

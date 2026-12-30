@@ -16,7 +16,7 @@ import { checkedSong } from '../checked.ts'
 import { chordNames, chordsOf } from '../chords.ts'
 import { keyMoved, semitonesAbove } from '../key.ts'
 import { orSongError } from '../refusals.ts'
-import { SongError, type Song } from '../song.ts'
+import { SongError, type Line, type Song } from '../song.ts'
 import { patternOnPage } from '../strum.ts'
 import { createTeller, type Teller, type Told } from '../told.ts'
 import { sectionsOf } from './body.ts'
@@ -90,18 +90,37 @@ function piecesOf(typed: TypedLine[]): Piece[] {
   return linesTold(lines)
 }
 
+// The lines beside the strings of a text, but for those that tell of the whole
+// song, or nothing for a text with no strings.
+function linesBesideTab(pieces: Piece[]): Line[] | undefined {
+  const teller = createTeller()
+  const lines = sectionsOf(
+    withoutFacts(pieces, { shapes: [] }, teller),
+    teller,
+  ).flatMap((section) => section.lines)
+  const beside = lines.filter(({ kind }) => kind !== 'riff')
+  return beside.length < lines.length ? beside : undefined
+}
+
 // Whether a text is a tab: it has strings, and no chord but over them, so that
 // its words, if any, say nothing of how to play. A tab may be longer than any
 // song, so it is told before the text is held to what a song may be.
+export function isTab(text: string): boolean {
+  const beside = linesBesideTab(piecesOf(linesCut(text)))
+  return beside?.every((line) => chordsOf(line).length === 0) === true
+}
+
+// Whether a text is a tab with no words either. One in ChordPro is a song's all
+// the same.
 export function isTabAlone(text: string): boolean {
-  const lines = sectionsOf(piecesOf(linesCut(text)), createTeller()).flatMap(
-    (section) => section.lines,
+  const pieces = piecesOf(linesCut(text))
+  if (isChordPro(pieces)) return false
+  const beside = linesBesideTab(pieces)
+  return (
+    beside?.every(
+      (line) => line.kind !== 'words' && chordsOf(line).length === 0,
+    ) === true
   )
-  const [riffs, others] = [
-    lines.filter(({ kind }) => kind === 'riff'),
-    lines.filter(({ kind }) => kind !== 'riff'),
-  ]
-  return riffs.length > 0 && !others.some((line) => chordsOf(line).length > 0)
 }
 
 // The key of a song as it sounds. Over a capo a text may give either that or
@@ -149,11 +168,15 @@ function songIn(
     throw new SongError('No text here. Paste words with chords over them.')
   }
   const teller = createTeller()
-  const song = songOf(piecesOf(linesOfText(text)), id, facts, page, teller)
-  const isPlayed =
+  const pieces = piecesOf(linesOfText(text))
+  const song = songOf(pieces, id, facts, page, teller)
+  const lines = song.sections.flatMap((section) => section.lines)
+  // Words alone may be any text, unless they are written as a song's.
+  const isSong =
     chordNames(song).length > 0 ||
-    song.sections.some(({ lines }) => lines.some(({ kind }) => kind === 'riff'))
-  if (!isPlayed) {
+    lines.some(({ kind }) => kind === 'riff') ||
+    (isChordPro(pieces) && lines.some(({ kind }) => kind === 'words'))
+  if (!isSong) {
     throw new SongError(
       'No chord names and no tab lines, so this is no song sheet.',
     )

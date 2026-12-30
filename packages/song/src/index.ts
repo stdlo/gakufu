@@ -38,6 +38,7 @@ export {
 } from './file.ts'
 export { keyOf, semitonesAbove, stringNames } from './key.ts'
 export {
+  isTab,
   isTabAlone,
   readSentSheet,
   readSong,
