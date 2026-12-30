@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { drawings, laidOut } from './laidOut.ts'
 
@@ -128,6 +128,7 @@ async function makeList(
   name: string,
   titles: string[],
 ): Promise<void> {
+  await tap(page, 'New list')
   await page.getByLabel('Name of a new list').fill(name)
   await tap(page, 'Make')
   for (const title of titles) await tap(page, `Add ${title}`)
@@ -429,6 +430,26 @@ function storedList(page: Page, name: string): Promise<string[]> {
     name,
   )
 }
+
+test('lists take a button’s room in the library until there is one, and stand over the scores then', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  const make = page.getByRole('button', { name: 'New list' })
+  const lists = page.getByRole('region', { name: 'Lists' })
+  const topOf = async (locator: Locator) =>
+    (await locator.boundingBox())?.y ?? Number.NaN
+  const score = page.getByRole('link', { name: /^Ode to Joy/ })
+  await score.waitFor()
+  assert.equal(await lists.count(), 0)
+  assert.equal(await make.count(), 1)
+  assert.ok((await topOf(make)) > (await topOf(score)))
+
+  await makeList(page, 'Lesson', ['Ode to Joy'])
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await lists.getByRole('link', { name: /^Lesson/ }).waitFor()
+  assert.equal(await make.count(), 1)
+  assert.ok((await topOf(make)) < (await topOf(score)))
+  assert.deepEqual(errors, [])
+})
 
 test('a list is ordered from the keyboard, and a score taken out of it stays in the library', async () => {
   const { page, errors } = await openApp(UPRIGHT)

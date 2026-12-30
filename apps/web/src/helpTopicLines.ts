@@ -125,7 +125,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   lists: [
     'A list is scores to go through in an order, as for a lesson: a setlist, or a playlist.',
-    'A score can be in several lists.',
+    '“New list”, in the library, makes one. A score can be in several lists.',
     'Opening a list opens its first score for reading. The bar under it goes to the next score and the one before.',
     'A turn past a score’s last line opens the next score. So does a finger drawn sideways across the page.',
     'Each score is left where you stopped, until the tab is closed.',

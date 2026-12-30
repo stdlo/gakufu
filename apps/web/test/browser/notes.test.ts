@@ -1467,6 +1467,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   const sources = [{ id, layout, pages: [3] }]
   assert.deepEqual(await libraryNow(page), { ...before, lists: [], sources })
 
+  await page.getByRole('button', { name: 'New list' }).click()
   await page.getByLabel('Name of a new list').fill('Evening')
   await page.getByRole('button', { name: 'Make', exact: true }).click()
   await page.getByRole('button', { name: `Add ${title}` }).click()
