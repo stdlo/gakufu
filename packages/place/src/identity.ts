@@ -19,7 +19,7 @@ export function newSecret(): Uint8Array<ArrayBuffer> {
 }
 
 // A key made from another for one purpose, by HKDF.
-export async function derive(
+async function derive(
   from: Uint8Array<ArrayBuffer>,
   purpose: string,
 ): Promise<Uint8Array<ArrayBuffer>> {

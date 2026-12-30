@@ -155,7 +155,7 @@ async function withEditorsAside<T>(
 }
 
 // Where syncing stands once a sync has got through with nothing left out.
-const GOT_THROUGH: Standing[] = ['kept', 'behind', 'asking']
+const GOT_THROUGH: Standing[] = ['kept', 'behind', 'asking', 'noWords']
 
 // Whether two are the same person at the same place.
 function isSame(one: Kept | undefined, other: Kept | undefined): boolean {
@@ -304,7 +304,7 @@ function say(standing: Standing, says = wordsOf(standing)): void {
   tabs.postMessage(told)
 }
 
-async function sayHow(synced: Synced): Promise<void> {
+async function sayHow(synced: Synced, kept: Kept): Promise<void> {
   const [wrongId] = synced.wrong
   if (synced.copies > 0) say('copied')
   if (synced.refused) say(synced.refused)
@@ -313,7 +313,8 @@ async function sayHow(synced: Synced): Promise<void> {
     say('wrong', wrongFor(scores.find(({ id }) => id === wrongId)?.title))
   } else if (synced.newer.length > 0) say('newer')
   else if (synced.waiting > 0) say('behind')
-  else say(synced.unsent > 0 ? 'asking' : 'kept')
+  else if (synced.unsent > 0) say('asking')
+  else say(kept.hasPasskey ? 'noWords' : 'kept')
 }
 
 // Syncs once with the place this browser has, as storage has it now. With
@@ -352,7 +353,7 @@ async function syncOnce(
       isAsking,
     )
     last = { kept, found: { ...found, copies: 0 }, isCutShort: false }
-    await sayHow(synced)
+    await sayHow(synced, kept)
     // A change made here meanwhile has a sync due already, and one made
     // elsewhere has none.
     if (synced.unsent > 0 && timer === undefined) syncSoon(TRY_AGAIN)
@@ -455,29 +456,32 @@ export async function isKnownAt(
 }
 
 // Takes a place as this browser's, as the person the secret is, and starts
-// syncing with it. The person is made known there first, so that a place
-// with no room says so before it is taken, and so that the words bring
-// the person back on another device before any score is sent. What an
-// earlier place left on the scores is dropped, so each is met anew.
+// syncing with it. A new person brings an invite code and is made known
+// there first, so that a refused code says so before the place is taken,
+// and so that the words bring the person back on another device before any
+// score is sent. What an earlier place left on the scores is dropped, so
+// each is met anew.
 export async function joinPlace(
-  place: { address: string; name: string },
+  address: string,
   secret: Uint8Array<ArrayBuffer>,
-  hasPasskey: boolean,
+  invite?: string,
 ): Promise<void> {
   const identity = await identityOf(secret)
-  await placeOf(place.address, identity).makeKnown()
+  if (invite !== undefined) await placeOf(address, identity).makeKnown(invite)
   await inTurn(async () => {
     await forgetNoted()
     const reached = { since: 0, store: undefined }
-    await saveKept({ ...place, ...identity, ...reached, hasPasskey })
-    choosePlace(place.address)
+    await saveKept({ address, ...identity, ...reached })
+    choosePlace(address)
   })
   void startSyncing()
 }
 
-// Notes that a passkey made on this device now holds the secret.
-export function notePasskey(address: string): Promise<void> {
-  return changeKept(address, { hasPasskey: true })
+// Notes that the person has their words, where a passkey stood for them,
+// and says again how syncing stands.
+export async function noteWords(address: string): Promise<void> {
+  await changeKept(address, { hasPasskey: false })
+  await syncNow()
 }
 
 // Leaves the place, at once and in every tab. What is kept of the place

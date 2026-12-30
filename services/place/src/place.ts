@@ -9,6 +9,7 @@
 
 import {
   conditionOf,
+  inviteHash,
   MOST_CHANGES,
   PROTOCOL,
   signerOf,
@@ -17,14 +18,14 @@ import {
   type Refused,
 } from '@gakufu/place/protocol'
 import type { Database, Value } from './database.ts'
+import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
 
 // How many earlier revisions of a score are kept.
 const KEPT_VERSIONS = 10
-// How many passkeys one key may keep its secret wrapped by, and the most
-// bytes of one: a wrapped secret is 60.
-const MOST_PASSKEYS = 20
-const MOST_WRAPPED_BYTES = 128
+// How many invite codes one sender may try in a minute, the ones that let
+// someone in not counted.
+const TRIES_A_MINUTE = 20
 const LONGEST_ID = 128
 // The most bytes of the sealed word that a score was deleted, which is
 // about 30. That word is kept for good, so it is held to its size.
@@ -37,7 +38,7 @@ const ENTRIES_A_SCORE = 2
 // signature, which a page of another site cannot make.
 const HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers':
     'Authorization, Content-Type, If-Match, If-None-Match',
   'Access-Control-Expose-Headers': 'ETag',
@@ -58,6 +59,16 @@ class Refusal extends Error {
     this.status = status
     this.more = more
   }
+}
+
+function notKnown(): Refusal {
+  return new Refusal(403, 'This place does not know this key', {
+    reason: 'noNewKeys',
+  })
+}
+
+function usedInvite(): Refusal {
+  return new Refusal(403, 'This invite code was used', { reason: 'usedInvite' })
 }
 
 // The answer that refuses a request, which a page of any site can read.
@@ -119,10 +130,11 @@ function revOf(header: string | null): number {
   return rev
 }
 
-export function createPlace(
-  database: Database,
-  settings: Settings,
-): (request: Request) => Promise<Response> {
+// Answers a request. `from` is the network address it was sent from, where
+// the runtime knows it.
+export type Handler = (request: Request, from?: string) => Promise<Response>
+
+export function createPlace(database: Database, settings: Settings): Handler {
   const { limits } = settings
   const now = () => Math.floor(Date.now() / 1000)
 
@@ -181,16 +193,74 @@ export function createPlace(
     return known > 0
   }
 
-  // Makes a key known, as its first write does too, while there is room
-  // for another.
-  async function admit(key: string): Promise<void> {
-    if (await isKnown(key)) return
-    const keys = await count('SELECT COUNT(*) AS count FROM owners')
-    if (keys >= settings.mostKeys) {
-      throw new Refusal(403, 'This place takes no more keys', {
-        reason: 'noNewKeys',
+  // Counts one more code a sender tried this minute, and refuses it where
+  // that is too many. One statement counts and decides, so that codes tried
+  // at once are no way round it. Who tried one in an earlier minute is
+  // forgotten here.
+  async function countTry(minute: number, sender: string): Promise<void> {
+    await database.run('DELETE FROM tries WHERE minute < ?', minute)
+    const counted = await database.run(
+      `INSERT INTO tries (minute, sender, count) VALUES (?, ?, 1)
+       ON CONFLICT DO UPDATE SET count = count + 1
+       WHERE count < ${TRIES_A_MINUTE}`,
+      minute,
+      sender,
+    )
+    if (counted === 0) {
+      throw new Refusal(429, 'Too many codes were tried', {
+        reason: 'tooManyTries',
       })
     }
+  }
+
+  // Refuses an invite code that lets nobody in, or not `key`, and gives the
+  // hash of one that does. One that has let `key` in may do so again: its
+  // answer may have been lost.
+  async function goodInvite(
+    code: Uint8Array<ArrayBuffer>,
+    from: string | undefined,
+    key?: string,
+  ): Promise<string> {
+    const minute = Math.floor(now() / 60)
+    const sender = await senderOf(from)
+    await countTry(minute, sender)
+    const hash = await inviteHash(new TextDecoder().decode(code))
+    const [invite] = await database.all(
+      'SELECT used_by FROM invites WHERE hash = ?',
+      hash,
+    )
+    if (!invite) {
+      throw new Refusal(403, 'No such invite code', { reason: 'wrongInvite' })
+    }
+    if (invite.used_by !== null && invite.used_by !== key) throw usedInvite()
+    await database.run(
+      'UPDATE tries SET count = count - 1 WHERE minute = ? AND sender = ?',
+      minute,
+      sender,
+    )
+    return hash
+  }
+
+  // Makes a key known by an invite code. It is the code's first, or the one
+  // it let in before.
+  async function letIn(
+    key: string,
+    code: Uint8Array<ArrayBuffer>,
+    from: string | undefined,
+  ): Promise<void> {
+    if (await isKnown(key)) return
+    if (code.length === 0) throw notKnown()
+    const hash = await goodInvite(code, from, key)
+    // Of two keys that bring one code at once, this one statement lets one
+    // in.
+    const taken = await database.run(
+      `UPDATE invites SET used_by = ?
+       WHERE hash = ? AND (used_by IS NULL OR used_by = ?)`,
+      key,
+      hash,
+      key,
+    )
+    if (taken === 0) throw usedInvite()
     await database.run(
       'INSERT OR IGNORE INTO owners (key, first_seen) VALUES (?, ?)',
       key,
@@ -282,7 +352,7 @@ export function createPlace(
       throw new Refusal(413, 'Too large for the word that a score is deleted')
     }
     const base = isNew ? 0 : revOf(request.headers.get('If-Match'))
-    await admit(key)
+    if (!(await isKnown(key))) throw notKnown()
     if (!isDelete) {
       const used = await count(
         `SELECT (SELECT COALESCE(SUM(LENGTH(body)), 0) FROM library
@@ -364,47 +434,6 @@ export function createPlace(
     return bytes(new Uint8Array(), base + 1)
   }
 
-  async function keepWrapped(
-    key: string,
-    name: string,
-    wrapped: Uint8Array<ArrayBuffer>,
-  ): Promise<Response> {
-    if (wrapped.length === 0 || wrapped.length > MOST_WRAPPED_BYTES) {
-      throw new Refusal(413, 'Not a wrapped secret')
-    }
-    await admit(key)
-    const kept = await count(
-      'SELECT COUNT(*) AS count FROM passkeys WHERE owner = ? AND id <> ?',
-      key,
-      name,
-    )
-    if (kept >= MOST_PASSKEYS) {
-      throw new Refusal(507, 'This key has no room for another passkey here')
-    }
-    // Only the key that stored a passkey's wrapped secret may replace it.
-    const changed = await database.run(
-      `INSERT INTO passkeys (id, owner, wrapped, written) VALUES (?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE
-       SET wrapped = excluded.wrapped, written = excluded.written
-       WHERE owner = excluded.owner`,
-      name,
-      key,
-      wrapped,
-      now(),
-    )
-    if (changed === 0) throw new Refusal(403, 'Another key’s passkey')
-    return bytes(new Uint8Array())
-  }
-
-  async function readWrapped(name: string): Promise<Response> {
-    const [row] = await database.all(
-      'SELECT wrapped FROM passkeys WHERE id = ?',
-      name,
-    )
-    if (!row) throw new Refusal(404, 'No such passkey here')
-    return bytes(bytesOf(row.wrapped))
-  }
-
   // The body of a request, refused before it is read when it says it is
   // larger than anything a place takes.
   async function bodyOf(request: Request): Promise<Uint8Array<ArrayBuffer>> {
@@ -418,7 +447,7 @@ export function createPlace(
     return body
   }
 
-  async function answer(request: Request): Promise<Response> {
+  const answer: Handler = async (request, from) => {
     const url = new URL(request.url)
     const { method } = request
     const [, version, kind, rest, ...more] = url.pathname.split('/')
@@ -430,18 +459,17 @@ export function createPlace(
       const description: Description = {
         protocol: PROTOCOL,
         address: settings.address ?? url.origin,
-        name: settings.name,
       }
       return json(description)
     }
-    if (kind === 'keys' && name && method === 'GET') return readWrapped(name)
 
     const body = await bodyOf(request)
-    if (kind === 'keys' && name && method === 'PUT') {
-      return keepWrapped(await signer(request, url, body), name, body)
+    if (kind === 'invite' && !name && method === 'POST') {
+      await goodInvite(body, from)
+      return bytes(new Uint8Array())
     }
     if (kind === 'library' && !name && method === 'PUT') {
-      await admit(await signer(request, url, body))
+      await letIn(await signer(request, url, body), body, from)
       return bytes(new Uint8Array())
     }
     if (kind === 'library' && method === 'GET') {
@@ -458,12 +486,12 @@ export function createPlace(
     throw new Refusal(404, 'No such')
   }
 
-  return async (request) => {
+  return async (request, from) => {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: HEADERS })
     }
     try {
-      return await answer(request)
+      return await answer(request, from)
     } catch (error) {
       if (error instanceof Refusal) {
         return refused(error.status, error.message, error.more)

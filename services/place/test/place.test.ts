@@ -3,49 +3,94 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
+  checkInvite,
   identityOf,
+  inviteOf,
   newSecret,
   PlaceError,
   placeOf,
-  readWrapped,
   type Identity,
 } from '@gakufu/place'
-import { authorization, conditionOf, type Asked } from '@gakufu/place/protocol'
+import {
+  authorization,
+  conditionOf,
+  type Asked,
+  type Reason,
+} from '@gakufu/place/protocol'
 import { MovedOn } from '../../../packages/place/src/client.ts'
-import { startOnNode, startOnWorker, type TestPlace } from './testPlace.ts'
+import {
+  madeInvites,
+  someoneAt,
+  startOldOnNode,
+  startOldOnWorker,
+  startOnNode,
+  startOnWorker,
+  type TestPlace,
+} from './testPlace.ts'
 
-// Small enough for a test to reach each limit.
+// Small enough for a test to reach each limit, and with a sender's address
+// in a header, where a test can write it.
 const SETTINGS = {
-  PLACE_NAME: 'A test place',
-  PLACE_MOST_KEYS: '12',
   PLACE_MOST_SCORES: '4',
   PLACE_SCORE_BYTES: '2000',
   PLACE_KEY_BYTES: '5000',
+  PLACE_BEHIND_PROXY: 'yes',
 }
 
 const bytes = (...values: number[]) => Uint8Array.from(values)
-const someone = async () => identityOf(newSecret())
+// A person the place does not know.
+const stranger = async () => identityOf(newSecret())
 
 // The id the store of the place at `address` made for itself.
 async function storeOf(address: string): Promise<string> {
-  const { store } = await placeOf(address, await someone()).changes(0)
+  const { store } = await placeOf(address, await stranger()).changes(0)
   return store
 }
 
-const isNoNewKeys = (error: unknown) =>
-  error instanceof PlaceError &&
-  error.status === 403 &&
-  error.reason === 'noNewKeys'
+const refusedFor = (reason: Reason) => (error: unknown) =>
+  error instanceof PlaceError && error.reason === reason
 
-for (const [runtime, start] of [
-  ['Node with SQLite', startOnNode],
-  ['a Worker with D1', startOnWorker],
+const WRONG = 'WRONGWRONGWRONG0'
+
+// Tries an invite code as a request that has these headers, and gives why
+// it was refused, or nothing where it is good.
+async function tryCode(
+  address: string,
+  code: string,
+  headers: Record<string, string>,
+): Promise<Reason | undefined> {
+  const answered = await fetch(`${address}/v1/invite`, {
+    method: 'POST',
+    headers,
+    body: code,
+  })
+  return answered.ok ? undefined : (await answered.json()).reason
+}
+
+// Tries wrong codes until the place looks at no more. A minute may end while
+// they are tried, so it gives up only past twice as many as one takes.
+async function tryTooMany(
+  address: string,
+  headers: Record<string, string>,
+): Promise<void> {
+  for (let tried = 0; tried < 41; tried += 1) {
+    const reason = await tryCode(address, WRONG, headers)
+    if (reason === 'tooManyTries') return
+    assert.equal(reason, 'wrongInvite')
+  }
+  assert.fail('Every code was looked at')
+}
+
+for (const [runtime, start, addressHeader] of [
+  ['Node with SQLite', startOnNode, 'X-Forwarded-For'],
+  ['a Worker with D1', startOnWorker, 'CF-Connecting-IP'],
 ] as const) {
   describe(`a place on ${runtime}`, () => {
     let place: TestPlace
@@ -56,6 +101,7 @@ for (const [runtime, start] of [
       store = await storeOf(place.address)
     })
     after(() => place.stop())
+    const someone = () => someoneAt(place)
 
     // A request signed as `identity`, as written here and not as the
     // client would write it: a new score's, unless `sent` gives other
@@ -97,7 +143,6 @@ for (const [runtime, start] of [
       assert.deepEqual(await asked.json(), {
         protocol: 1,
         address: place.address,
-        name: 'A test place',
       })
       const preflight = await fetch(`${place.address}/v1/library/a`, {
         method: 'OPTIONS',
@@ -127,9 +172,9 @@ for (const [runtime, start] of [
         known: true,
       })
 
-      const stranger = placeOf(place.address, await someone())
-      assert.equal(await stranger.read('a score'), undefined)
-      assert.deepEqual(await stranger.changes(0), {
+      const other = placeOf(place.address, await stranger())
+      assert.equal(await other.read('a score'), undefined)
+      assert.deepEqual(await other.changes(0), {
         changes: [],
         seq: 0,
         store,
@@ -283,7 +328,7 @@ for (const [runtime, start] of [
       assert.equal(large.status, 413)
       assert.equal(large.headers.get('Access-Control-Allow-Origin'), '*')
       assert.equal((await large.json()).protocol, 1)
-      const misspelt = await fetch(`${place.address}/v1/keys/%E0%A4%A`)
+      const misspelt = await fetch(`${place.address}/v1/library/%E0%A4%A`)
       assert.equal(misspelt.status, 400)
       assert.equal(misspelt.headers.get('Access-Control-Allow-Origin'), '*')
     })
@@ -326,54 +371,208 @@ for (const [runtime, start] of [
       await hers.write('deleted', bytes(1), 2, false)
     })
 
-    test('holds a passkey’s wrapped secret for whoever names it, and lets only the key that stored it replace it', async () => {
+    test('knows no key that brings no invite code, and takes nothing from it', async () => {
+      const identity = await stranger()
+      const theirs = placeOf(place.address, identity)
+      await assert.rejects(
+        theirs.write('a', bytes(1), undefined, false),
+        refusedFor('noNewKeys'),
+      )
+      const asked = await signed(identity, 'PUT', '/v1/library', { sent: {} })
+      assert.equal(asked.status, 403)
+      assert.equal((await asked.json()).reason, 'noNewKeys')
+      assert.equal((await theirs.changes(0)).known, false)
+    })
+
+    test('an invite code lets one new person in, once: asking about it does not use it, they may bring it again, and it lets in nobody else', async () => {
+      const code = inviteOf(await place.invite())
+      await checkInvite(place.address, code)
+      await checkInvite(place.address, code)
+      const hers = placeOf(place.address, await stranger())
+      await hers.makeKnown(code)
+      await hers.makeKnown(code)
+      assert.equal((await hers.changes(0)).known, true)
+      await hers.write('a', bytes(1), undefined, false)
+
+      const isUsed = refusedFor('usedInvite')
+      await assert.rejects(checkInvite(place.address, code), isUsed)
+      const theirs = placeOf(place.address, await stranger())
+      await assert.rejects(theirs.makeKnown(code), isUsed)
+      assert.equal((await theirs.changes(0)).known, false)
+    })
+
+    test('of two people who bring one invite code at the same time, one is let in', async () => {
+      const code = inviteOf(await place.invite())
+      const two = [await stranger(), await stranger()].map((identity) =>
+        placeOf(place.address, identity),
+      )
+      await Promise.allSettled(two.map((one) => one.makeKnown(code)))
+      const listed = await Promise.all(two.map((one) => one.changes(0)))
+      assert.deepEqual(listed.map(({ known }) => known).toSorted(), [
+        false,
+        true,
+      ])
+    })
+
+    test('once many wrong invite codes came from one sender in a minute no more of theirs is looked at, and a new person elsewhere is let in', async () => {
+      await tryTooMany(place.address, { [addressHeader]: '203.0.113.7' })
+      const code = inviteOf(await place.invite())
+      const elsewhere = { [addressHeader]: '203.0.113.8' }
+      assert.equal(await tryCode(place.address, code, elsewhere), undefined)
+    })
+
+    // Last, since for the rest of the minute the place then takes no code
+    // from a sender whose address it isn't told.
+    test('whoever is in goes on where too many wrong invite codes were tried', async () => {
       const hers = placeOf(place.address, await someone())
-      await hers.keepWrapped('a-passkey', bytes(7, 7, 7))
-      assert.deepEqual(
-        await readWrapped(place.address, 'a-passkey'),
-        bytes(7, 7, 7),
-      )
-      assert.equal(await readWrapped(place.address, 'another'), undefined)
-
-      const stranger = placeOf(place.address, await someone())
-      await assert.rejects(
-        stranger.keepWrapped('a-passkey', bytes(6)),
-        (error) => error instanceof PlaceError && error.status === 403,
-      )
-      await hers.keepWrapped('a-passkey', bytes(8))
-      assert.deepEqual(await readWrapped(place.address, 'a-passkey'), bytes(8))
-    })
-
-    // Last, since it leaves the place with no room for another key.
-    test('knows a key once it is made known or has written, takes no more keys than it is set to, and still serves those it has', async () => {
-      const last = placeOf(place.address, await someone())
-      await last.write('a', bytes(1), undefined, false)
-      const known = placeOf(place.address, await someone())
-      assert.equal((await known.changes(0)).known, false)
-      await known.makeKnown()
-      await known.makeKnown()
-      assert.equal((await known.changes(0)).known, true)
-
-      const oneMore = placeOf(place.address, await someone())
-      await assert.rejects(oneMore.makeKnown(), isNoNewKeys)
-      await assert.rejects(
-        oneMore.write('a', bytes(1), undefined, false),
-        isNoNewKeys,
-      )
-      assert.equal((await oneMore.changes(0)).known, false)
-      await last.write('a', bytes(2), 1, false)
-      await known.write('a', bytes(1), undefined, false)
-    })
-
-    test('set up with no settings, keeps the scores of the first person who takes it and of no other', async (t) => {
-      const own = await start()
-      t.after(() => own.stop())
-      await placeOf(own.address, await someone()).makeKnown()
-      const stranger = placeOf(own.address, await someone())
-      await assert.rejects(stranger.makeKnown(), isNoNewKeys)
+      await tryTooMany(place.address, {})
+      await hers.write('a', bytes(1), undefined, false)
     })
   })
 }
+
+test('codes tried all at once are held to twenty a minute, a right one too, and the next minute it lets its person in', async (t) => {
+  const place = await startOnNode()
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const code = inviteOf(await place.invite())
+  const tries = await Promise.allSettled(
+    Array.from({ length: 50 }, () => checkInvite(place.address, WRONG)),
+  )
+  const reasons = tries.map((one) =>
+    one.status === 'rejected' ? one.reason.reason : 'none',
+  )
+  const count = (reason: Reason) =>
+    reasons.filter((one) => one === reason).length
+  assert.equal(count('wrongInvite'), 20)
+  assert.equal(count('tooManyTries'), 30)
+  const hers = placeOf(place.address, await stranger())
+  await assert.rejects(hers.makeKnown(code), refusedFor('tooManyTries'))
+
+  t.mock.timers.tick(60_000)
+  await hers.makeKnown(code)
+  assert.equal((await hers.changes(0)).known, true)
+})
+
+test('behind a proxy a sender is the address the proxy adds last, and of an IPv6 one its first half', async (t) => {
+  const place = await startOnNode({ PLACE_BEHIND_PROXY: 'yes' })
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const triedFrom = (forwarded: string) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': forwarded })
+  for (const [sender, same, other] of [
+    ['203.0.113.7', '198.51.100.1, 203.0.113.7', '203.0.113.7, 198.51.100.1'],
+    ['203.0.113.9', '::ffff:203.0.113.9', '::ffff:203.0.113.10'],
+    ['2001:db8:1:2::1', '2001:DB8:1:2:a:b:c:d', '2001:db8:1:3::1'],
+    ['2001:db8::1', '2001:db8:0:0:ffff::2', '2001:db8:0:1::1'],
+  ] as const) {
+    for (let tried = 0; tried < 20; tried += 1) {
+      assert.equal(await triedFrom(sender), 'wrongInvite')
+    }
+    assert.equal(await triedFrom(same), 'tooManyTries')
+    assert.equal(await triedFrom(other), 'wrongInvite')
+  }
+})
+
+test('with no proxy named, an address that a sender writes in a header is not believed', async (t) => {
+  const place = await startOnNode()
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const triedAs = (last: number) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': `203.0.113.${last}` })
+  for (let last = 1; last <= 20; last += 1) {
+    assert.equal(await triedAs(last), 'wrongInvite')
+  }
+  assert.equal(await triedAs(21), 'tooManyTries')
+})
+
+test('who tried a code is held as a hash, and forgotten when another tries one in a later minute', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const place = await startOnNode({ PLACE_BEHIND_PROXY: 'yes' }, file)
+  t.after(() => place.stop())
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const database = new DatabaseSync(file)
+  t.after(() => database.close())
+  const senders = () =>
+    database
+      .prepare('SELECT sender FROM tries')
+      .all()
+      .map(({ sender }) => String(sender))
+  const triedFrom = (address: string) =>
+    tryCode(place.address, WRONG, { 'X-Forwarded-For': address })
+
+  await triedFrom('203.0.113.7')
+  const [first = '', ...more] = senders()
+  assert.match(first, /^[0-9a-f]{64}$/)
+  assert.deepEqual(more, [])
+  t.mock.timers.tick(60_000)
+  await triedFrom('203.0.113.8')
+  assert.equal(senders().length, 1)
+  assert.equal(senders().includes(first), false)
+})
+
+test('the command that makes invite codes shows each once, and the place holds none of them, but only what tells a right one', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const place = await startOnNode({}, file)
+  t.after(() => place.stop())
+  const codes = await madeInvites(['10'], { PLACE_DB: file })
+  assert.equal(new Set(codes).size, 10)
+  for (const code of codes) await checkInvite(place.address, inviteOf(code))
+
+  const held = await readFile(file, 'latin1')
+  for (const code of codes) {
+    assert.equal(held.includes(code), false)
+    assert.equal(held.includes(inviteOf(code)), false)
+  }
+  await assert.rejects(madeInvites(['0'], { PLACE_DB: file }))
+})
+
+for (const runtime of ['Node with SQLite', 'a Worker with D1']) {
+  test(`a place on ${runtime} from before there were invite codes is brought along: who is in stays in with their scores, and a new person needs a code`, async (t) => {
+    const identity = await stranger()
+    const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+    t.after(() => rm(folder, { recursive: true }))
+    const file = join(folder, 'place.sqlite')
+    const isOnNode = runtime.startsWith('Node')
+    const place = isOnNode
+      ? await startOldOnNode(identity.key, file)
+      : await startOldOnWorker(identity.key)
+    t.after(() => place.stop())
+    const hers = placeOf(place.address, identity)
+    assert.deepEqual((await hers.read('a'))?.body, bytes(7))
+    await hers.write('a', bytes(8), 1, false)
+    await assert.rejects(
+      placeOf(place.address, await stranger()).makeKnown(''),
+      refusedFor('noNewKeys'),
+    )
+    await someoneAt(place)
+  })
+}
+
+test('what a place held of passkeys is gone once it is brought up to date', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const { key } = await stranger()
+  await (await startOldOnNode(key, file)).stop()
+  const database = new DatabaseSync(file)
+  t.after(() => database.close())
+  const tables = database
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .all()
+  assert.deepEqual(tables.map(({ name }) => name).toSorted(), [
+    'invites',
+    'library',
+    'library_versions',
+    'owners',
+    'store',
+    'tries',
+  ])
+})
 
 test('a backup put back on Node is a store with the same scores and a new id, and is written over no file that is there', async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
@@ -388,7 +587,7 @@ test('a backup put back on Node is a store with the same scores and a new id, an
     )
 
   const before = await startOnNode({}, backup)
-  const identity = await someone()
+  const identity = await someoneAt(before)
   await placeOf(before.address, identity).write('a', bytes(1), undefined, false)
   const store = await storeOf(before.address)
   await before.stop()

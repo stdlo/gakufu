@@ -1023,11 +1023,11 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
   asked.length = 0
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByText('This browser', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Turn on syncing' }).waitFor()
   assert.deepEqual(askedLater(), [])
 
-  await page.getByRole('button', { name: 'Place', exact: true }).click()
-  await page.getByLabel('Address').waitFor()
+  await page.getByRole('button', { name: 'Turn on syncing' }).click()
+  await page.getByLabel('Invite code').waitFor()
   assert.deepEqual(askedLater(), [
     'later/place/PlacePanel.js',
     'later/place/syncing.js',
@@ -1036,8 +1036,8 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
   await page.context().setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Place', exact: true }).click()
-  await page.getByLabel('Address').waitFor()
+  await page.getByRole('button', { name: 'Turn on syncing' }).click()
+  await page.getByLabel('Invite code').waitFor()
   await page.context().close()
 })
 
@@ -1544,7 +1544,7 @@ test('a part of the app that the server has no longer, a newer build being there
   )
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Place', exact: true }).click()
+  await page.getByRole('button', { name: 'Turn on syncing' }).click()
   assert.equal(
     await page.locator('#place').getByRole('alert').textContent(),
     'Reload for the new build.',
