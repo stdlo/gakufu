@@ -1,0 +1,391 @@
+/* The fingering panel, and where it stands: at a side of the score or at its
+   foot, over the music or beside it. */
+.side.hands {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: none;
+}
+
+.work {
+  --hands-most: 42%;
+  position: relative;
+}
+
+/* A neck to put notes on with a finger is higher, and all six of its strings
+   are to be within reach. */
+.work:has(.for-fingers) {
+  --hands-most: 56%;
+}
+
+@media (orientation: landscape) {
+  .work {
+    --hands-most: 46%;
+  }
+
+  .work:has(.for-fingers) {
+    --hands-most: 60%;
+  }
+}
+
+/* A card in a corner may be higher: the music goes on beside it. */
+.work:has(> .hands:not([data-side='bottom'])) {
+  --hands-most: 62%;
+}
+
+/* What is laid over the music stays under what is laid over the page. */
+.work:has(> .hands) > .sheet {
+  isolation: isolate;
+}
+
+/* Over the page it is a card, as high as what is in it: on the bare desk at the
+   top, and over the music at the foot, where the least of it is looked at. The
+   page's own scrollbar stays clear of it. */
+.hands:is([data-lies='clear'], [data-lies='over']) {
+  position: absolute;
+  inset: var(--space-12) var(--space-24) auto auto;
+  width: var(--side);
+  max-height: calc(100% - 2 * var(--space-12));
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round);
+  box-shadow: 0 4px 20px var(--shadow-over);
+}
+
+.hands[data-lies='over'] {
+  top: auto;
+  bottom: var(--space-12);
+  max-height: calc(var(--hands-most) - var(--space-12));
+}
+
+.hands:is([data-lies='clear'], [data-lies='over'])[data-side='left'] {
+  right: auto;
+  left: var(--space-24);
+}
+
+.hands[data-lies='beside'][data-side='right'] {
+  border-left: var(--line) solid var(--edge);
+}
+
+.hands[data-lies='beside'][data-side='left'] {
+  order: 1;
+  border-right: var(--line) solid var(--edge);
+}
+
+.work:has(> .hands[data-lies='beside'][data-side='left']) > .sheet {
+  order: 2;
+}
+
+/* At the foot it is as wide as the score, and no higher than leaves the most of
+   the screen to the music. */
+.hands[data-side='bottom'][data-lies] {
+  flex: none;
+  inset: auto 0 0;
+  width: auto;
+  max-height: var(--hands-most);
+  border: none;
+  border-top: var(--line) solid var(--edge);
+  border-radius: 0;
+}
+
+/* What is worked on, and what sounds, is scrolled out from under it, and so
+   can the end of the music be. */
+.editor .work:has(> .hands[data-lies='over']) > .sheet {
+  scroll-padding-bottom: var(--hands-most);
+}
+
+.work:has(> .hands[data-lies='beside'][data-side='bottom']) {
+  flex-direction: column;
+}
+
+/* The bar that a click on the music opens lies at the foot of the page too:
+   the panel ends over it, or beside it. */
+.work:has(~ .foot > .bar.under) > .hands[data-side='bottom']::after {
+  content: '';
+  grid-column: 1 / -1;
+  height: calc(var(--control) + 2 * var(--space-4));
+}
+
+.work:has(~ .foot > .bar.under)
+  > .hands[data-lies='over']:not([data-side='bottom']) {
+  bottom: calc(var(--control) + 2 * var(--space-12));
+}
+
+@media screen and (min-width: 801px) {
+  .work:has(> .hands[data-side='right'][data-lies='beside'])
+    ~ .foot
+    > .bar.under {
+    right: var(--side);
+  }
+
+  .work:has(> .hands[data-side='left'][data-lies='beside'])
+    ~ .foot
+    > .bar.under {
+    left: var(--side);
+  }
+
+  /* The original pages keep their side of the screen. */
+  .work:has(> .source)
+    > .hands[data-lies='over']:is([data-side='bottom'], [data-side='left']) {
+    left: 42%;
+  }
+
+  .work:has(> .source):has(> .hands[data-lies='beside'][data-side='bottom']) {
+    display: grid;
+    grid-template:
+      'source sheet' minmax(0, 1fr)
+      'source hands' auto / 42% minmax(0, 1fr);
+
+    > .source {
+      grid-area: source;
+    }
+
+    > .hands {
+      grid-area: hands;
+      max-height: 42dvh;
+    }
+  }
+}
+
+/* The line over the hands has how the panel stands, and the one under them what
+   it is asked for besides. At the foot of the screen they are one line. */
+.hands > :is(.dock, .more) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12);
+}
+
+.hands > .dock > .tool {
+  margin-left: auto;
+}
+
+.hands > .more > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.hands .instruments-shown {
+  min-width: 0;
+}
+
+.hands[data-side='bottom'] {
+  display: grid;
+  grid-template:
+    'more dock' auto
+    'each each' minmax(0, 1fr) / minmax(0, 1fr) auto;
+
+  > .more {
+    grid-area: more;
+  }
+
+  > .dock {
+    grid-area: dock;
+  }
+
+  > .each-hand {
+    grid-area: each;
+  }
+}
+
+.each-hand {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 336px), 1fr));
+  align-content: start;
+  gap: var(--space-16);
+  padding: 0 var(--space-12) var(--space-12);
+}
+
+/* A hand: what it is and what it plays, the drawing, and the other ways once
+   they are asked for. */
+.hand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-content: start;
+}
+
+.hand > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.hand .played {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hand .tools {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.hand .tools button {
+  padding: 0 var(--space-8);
+}
+
+.hand p {
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.hand header > p {
+  flex-basis: 100%;
+}
+
+/* At the foot the other ways are in one row that slides, and a recorder's are
+   beside its notes: there is width to spare there and no height. */
+.hands[data-side='bottom'] .other-ways {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+
+  > * {
+    flex: none;
+  }
+
+  .ways {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  .tab-strip {
+    width: 15rem;
+  }
+}
+
+.hands[data-side='bottom'] .hand:has(.now-and-next) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-24);
+
+  > header {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a screen wider than high, one hand at the foot has its words beside it, so
+   that the drawing has the height. */
+@media (orientation: landscape) {
+  .hands[data-side='bottom'] .hand:only-child {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: var(--space-16);
+  }
+
+  .hands[data-side='bottom'] .hand:only-child .tools {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+
+  .hands[data-side='bottom'] .hand:only-child > header {
+    grid-area: 1 / 1 / span 2;
+    align-content: start;
+  }
+
+  .hands[data-side='bottom'] .hand:only-child:has(.now-and-next) {
+    grid-template-columns: 11rem auto minmax(0, 1fr);
+  }
+}
+
+/* A phone on its side has no height for more than the drawing itself. The neck
+   marks the next shape too, so its strip is what is left out. */
+@media (max-height: 500px) {
+  .work {
+    --hands-most: 56%;
+  }
+
+  .hands .shapes {
+    display: none;
+  }
+
+  .hands .now-and-next .recorder-fingering {
+    height: 84px;
+  }
+}
+
+/* On a phone the neck to put notes on comes first, and the shapes under it. */
+@media (max-width: 800px) {
+  .hand:has(.for-fingers) > :is(.shapes, .other-ways) {
+    order: 1;
+  }
+}
+
+/* A neck and keys are as wide as there is room for, and no wider than leaves
+   them within a glance. */
+.hand .fretboard,
+.hand-keys {
+  max-width: 1080px;
+}
+
+.neck-slide {
+  margin-top: var(--space-8);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+
+.fretboard {
+  display: block;
+  width: 100%;
+}
+
+/* Every place on it is a fingertip wide, so it is wider than the panel. */
+.for-fingers .fretboard {
+  width: auto;
+  max-width: none;
+}
+
+.fretboard .string {
+  stroke: var(--soft);
+  stroke-width: 1;
+}
+
+.fretboard .fret {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.fretboard .nut {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.fretboard .inlay,
+.fretboard .capo {
+  fill: var(--edge);
+}
+
+.fretboard text {
+  font-size: 9px;
+  fill: var(--soft);
+}
+
+.for-fingers .fretboard text {
+  font-size: 14px;
+}
+
+.fretboard .fret-number {
+  text-anchor: middle;
+}
+
+.fretboard .pick {
+  fill: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fretboard .pick:hover {
+    fill: var(--accent-soft);
+  }
+}

@@ -9,7 +9,10 @@ const BLACK_HEIGHT = 40
 // shows the finger it has in each.
 const PRESENT_ROW = 10
 const NEXT_ROW = 25
-const FEWEST_OCTAVES = 2
+// Where a black key has its name, over the marks.
+const BLACK_NAME = 7
+
+const MIDDLE_C = 60
 
 function keyNames(keys: HandKey[]): string {
   return keys
@@ -25,19 +28,24 @@ type Props = {
   now: Pitch[]
   hand: HandKey[]
   next: HandKey[]
+  // The fewest octaves drawn.
+  octaves: number
+  // Whether every white key has its name, and each black one with a mark.
+  hasNames: boolean
 }
 
 // The keys under a hand, each with its finger, and in a broken outline those
-// it goes to next: as many whole octaves, from a C, as both need.
-export function HandKeys({ now, hand, next }: Props) {
+// it goes to next: whole octaves, from a C, with the hand in their middle.
+export function HandKeys(props: Props) {
+  const { now, hand, next, hasNames } = props
   const midiOf = ({ pitch }: HandKey) => midiNumber(pitch)
   const midis = [...hand, ...next].map(midiOf)
-  const lowest = Math.min(...midis)
-  const start = lowest - (lowest % 12)
-  const octaves = Math.max(
-    FEWEST_OCTAVES,
-    Math.floor((Math.max(...midis) - start) / 12) + 1,
-  )
+  const lowest = midis.length > 0 ? Math.min(...midis) : MIDDLE_C
+  const highest = Math.max(lowest, ...midis)
+  const lowestC = lowest - (lowest % 12)
+  const needed = Math.floor((highest - lowestC) / 12) + 1
+  const octaves = Math.max(props.octaves, needed)
+  const start = lowestC - 12 * Math.floor((octaves - needed) / 2)
   const keys = keysFrom(start, octaves * 12)
   const pressed = new Set(now.map(midiNumber))
   const stays = (key: HandKey, others: HandKey[]) =>
@@ -59,6 +67,11 @@ export function HandKeys({ now, hand, next }: Props) {
         <text x={x} y={y}>
           {key.finger}
         </text>
+        {hasNames && !isWhite && (
+          <text className="key-name" x={x} y={BLACK_NAME}>
+            {pitchClassName(key.pitch)}
+          </text>
+        )}
       </g>
     )
   }
@@ -67,11 +80,12 @@ export function HandKeys({ now, hand, next }: Props) {
     <svg
       className="hand-keys"
       role="img"
-      aria-label={
-        next.length > 0
-          ? `${keyNames(hand)}; next ${keyNames(next)}`
-          : keyNames(hand)
-      }
+      aria-label={[
+        keyNames(hand) || 'No key',
+        next.length > 0 && keyNames(next),
+      ]
+        .filter(Boolean)
+        .join('; next ')}
       viewBox={`-1 -1 ${WHITE_WIDTH * 7 * octaves + 2} ${WHITE_HEIGHT + 14}`}
     >
       {[true, false].map((isWhite) =>
@@ -86,9 +100,9 @@ export function HandKeys({ now, hand, next }: Props) {
                 height={isWhite ? WHITE_HEIGHT : BLACK_HEIGHT}
                 rx={2}
               />
-              {whiteName === 'C' && (
+              {whiteName && (hasNames || whiteName === 'C') && (
                 <text x={x + WHITE_WIDTH / 2} y={WHITE_HEIGHT + 7}>
-                  C{midi / 12 - 1}
+                  {whiteName === 'C' ? `C${midi / 12 - 1}` : whiteName}
                 </text>
               )}
             </g>

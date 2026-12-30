@@ -863,15 +863,14 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   await page.keyboard.press('Escape')
   await page.keyboard.press('^')
 
-  // The panel names the chord as the sheet does, with the sheet's shape first.
-  const fingering = page.getByRole('button', { name: 'Fingering' })
-  if ((await fingering.getAttribute('aria-pressed')) !== 'true') {
-    await fingering.click()
-  }
-  const panel = page.getByRole('complementary', { name: 'Fingering' })
-  await panel.getByRole('heading', { name: 'G', exact: true }).waitFor()
-  await panel.getByText('it sounds as A.').waitFor()
-  const [first] = await panel
+  // The chord is named as the sheet does, with the sheet's shape first.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('look up a chord')
+  await page.keyboard.press('Enter')
+  const lookUp = page.locator('#look-up')
+  await lookUp.getByRole('heading', { name: 'G', exact: true }).waitFor()
+  await lookUp.getByText('it sounds as A.').waitFor()
+  const [first] = await lookUp
     .getByRole('region', { name: 'Guitar' })
     .getByRole('button', { name: /^Play / })
     .all()

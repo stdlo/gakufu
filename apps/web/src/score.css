@@ -1,5 +1,6 @@
 /* The score, with the original pages on one side when it has them and
-   the fingering panel on the other. */
+   the list of its issues on the other. `hands.css` has where the fingering
+   panel stands. */
 .work {
   flex: 1;
   display: flex;
@@ -391,7 +392,8 @@
   outline: 2px solid var(--accent);
 }
 
-/* The fingering panel: the guitar's neck, then chords. */
+/* What stands beside the score: the list of its issues, or the fingering
+   panel. */
 .side {
   flex: 0 0 var(--side);
   overflow: hidden auto;
@@ -400,26 +402,26 @@
   background: var(--chrome);
 }
 
-/* Between the original pages and a panel the score would be a strip, up to
-   the width that leaves it 600 pixels there. The panel stands under the pages
-   instead, and the score is as wide as with the pages alone. */
+/* Between the original pages and the list of issues the score would be a
+   strip, up to the width that leaves it 600 pixels there. The list stands under
+   the pages instead, and the score is as wide as with the pages alone. */
 @media screen and (min-width: 801px) and (max-width: 1659px) and (min-height: 501px) {
-  .work:has(> .source):has(> .side) {
+  .work:has(> .source):has(> .issues) {
     display: grid;
     grid-template:
       'source sheet' minmax(0, 1fr)
       'side sheet' minmax(0, 1fr) / 42% minmax(0, 1fr);
   }
 
-  .work > .source {
+  .work:has(> .issues) > .source {
     grid-area: source;
   }
 
-  .work > .sheet {
+  .work:has(> .issues) > .sheet {
     grid-area: sheet;
   }
 
-  .work > .source ~ .side {
+  .work > .source ~ .issues {
     grid-area: side;
     border-top: var(--line) solid var(--edge);
     border-right: var(--line) solid var(--edge);
@@ -507,81 +509,6 @@
   flex-wrap: wrap;
   gap: var(--space-6);
   padding: 0 var(--space-4) var(--space-12);
-}
-
-.side .neck {
-  padding: var(--space-12) var(--space-12) var(--space-4);
-}
-
-.side .neck h2 {
-  margin: 0;
-}
-
-.side .neck p {
-  margin: var(--space-6) 0 0;
-  color: var(--soft);
-  font-size: var(--text-small);
-}
-
-.neck-slide {
-  margin-top: var(--space-8);
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-}
-
-.fretboard {
-  display: block;
-  width: 100%;
-}
-
-/* Every place on it is a fingertip wide, so it is wider than the panel. */
-.for-fingers .fretboard {
-  width: auto;
-  max-width: none;
-}
-
-.fretboard .string {
-  stroke: var(--soft);
-  stroke-width: 1;
-}
-
-.fretboard .fret {
-  stroke: var(--edge);
-  stroke-width: 1.5;
-}
-
-.fretboard .nut {
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-
-.fretboard .inlay,
-.fretboard .capo {
-  fill: var(--edge);
-}
-
-.fretboard text {
-  font-size: 9px;
-  fill: var(--soft);
-}
-
-.for-fingers .fretboard text {
-  font-size: 14px;
-}
-
-.fretboard .fret-number {
-  text-anchor: middle;
-}
-
-.fretboard .pick {
-  fill: transparent;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .fretboard .pick:hover {
-    fill: var(--accent-soft);
-  }
 }
 
 /* One note of a chord that is picked to be changed alone: a line in the

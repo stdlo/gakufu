@@ -41,11 +41,11 @@ export function keysText(pitches: Pitch[]): string {
 type Props = {
   // The keys to press, no more than two octaves apart.
   pitches: Pitch[]
-  showNames: boolean
 }
 
-// A two-octave keyboard with the keys to press filled in.
-export function PianoKeys({ pitches, showNames }: Props) {
+// A two-octave keyboard with the keys to press filled in, and every key's
+// name.
+export function PianoKeys({ pitches }: Props) {
   const pressed = new Map(
     pitches.map((pitch) => [midiNumber(pitch), pitchClassName(pitch)]),
   )
@@ -60,11 +60,9 @@ export function PianoKeys({ pitches, showNames }: Props) {
     return (
       <g key={midi} className={`${color} ${state}`}>
         <rect x={x} y={0} width={width} height={height} rx={2} />
-        {showNames && (
-          <text x={x + width / 2} y={height - 9}>
-            {pressed.get(midi) ?? whiteName}
-          </text>
-        )}
+        <text x={x + width / 2} y={height - 9}>
+          {pressed.get(midi) ?? whiteName}
+        </text>
       </g>
     )
   }

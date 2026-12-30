@@ -73,7 +73,7 @@
   .page,
   .entry-piano,
   .source-page,
-  .side svg {
+  :is(.side, .chord-look-up) svg {
     forced-color-adjust: none;
   }
 
@@ -87,7 +87,7 @@
 
   /* A drawing of the fingering panel is in the look's inks, so it stands on
      the look's ground and not on the system's, which the panel has. */
-  .side svg {
+  :is(.side, .chord-look-up) svg {
     background: var(--chrome);
   }
 }

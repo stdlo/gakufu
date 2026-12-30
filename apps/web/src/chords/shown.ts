@@ -1,5 +1,5 @@
-// What the chord panel shows, worked out from a chord symbol or from
-// notes, and moved by the panel's own transposition.
+// What is played in the fingering panel and in the look-up, worked out from a chord symbol or from
+// notes, and moved by the look-up's own transposition.
 
 import {
   intervalForSemitones,
@@ -16,6 +16,7 @@ import {
   namesShape,
   nameChords,
   parseChord,
+  pitchClassName,
   soundingChord,
   transposeChord,
   type Chord,
@@ -120,4 +121,15 @@ export function readShown(
           })),
     isPassage: shown.isPassage ?? false,
   }
+}
+
+// What it is called: a chord by its name, and notes by theirs.
+export function titleOf(reading: Reading): string {
+  const { chord, heldAs, pitches, events, isPassage } = reading
+  if (chord) return heldAs ?? chord.name
+  const [note, ...others] = pitches
+  if (note && others.length === 0) return pitchClassName(note) + note.octave
+  // A passage is named in the order it is played.
+  const named = isPassage ? events.flatMap((event) => event.notes) : pitches
+  return named.map(pitchClassName).join(' ')
 }

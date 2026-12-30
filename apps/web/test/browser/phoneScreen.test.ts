@@ -1279,30 +1279,22 @@ test('on a phone “Original” puts the page in the score’s place and the sco
 })
 
 for (const [width, height] of UPRIGHT) {
-  test(`the fingering panel opens on its diagram, with looking a chord up folded, ${width} wide`, async () => {
+  test(`the fingering panel opens on its diagram, and a chord is looked up over it, ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Jingle Bells')
     await press(page, 'Fingering')
-    const panel = page.getByRole('complementary', { name: 'Fingering' })
-    const lookUp = panel.getByLabel('Look up a chord')
-    assert.equal(await lookUp.isVisible(), false)
-    const isInSight = (selector: string) =>
-      page.evaluate((at) => {
-        const [thing, side] = [at, '.side'].map((found) =>
-          document.querySelector(found)?.getBoundingClientRect(),
-        )
-        return (
-          thing !== undefined &&
-          side !== undefined &&
-          thing.top >= side.top &&
-          thing.bottom <= side.bottom + 1
-        )
-      }, selector)
-    assert.equal(await isInSight('.side svg'), true)
-    await panel.getByText('Look up or transpose').tap()
-    await lookUp.fill('Am7')
-    await panel.getByRole('heading', { name: 'Am7', exact: true }).waitFor()
-    assert.equal(await isInSight('.chord-panel input'), true)
+    const [diagram, panel] = await Promise.all(
+      ['.side svg >> nth=0', '.side'].map((part) =>
+        page.locator(part).boundingBox(),
+      ),
+    )
+    assert.ok(diagram && panel)
+    assert.ok(diagram.y >= panel.y)
+    assert.ok(diagram.y + diagram.height <= panel.y + panel.height + 1)
+    await press(page, 'Look up a chord')
+    await page.getByLabel('Name of the chord').fill('Am7')
+    await page.getByRole('heading', { name: 'Am7', exact: true }).waitFor()
+    await assertUsable(page, 'Look up a chord')
     assert.deepEqual(errors, [])
   })
 

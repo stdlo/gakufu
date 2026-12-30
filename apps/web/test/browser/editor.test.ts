@@ -116,7 +116,7 @@ test("a soprano recorder's low C is drawn under the staff and fingered as its lo
   assert.equal(await spacesUnderStaff(page), 1)
 
   await page.getByRole('button', { name: 'Fingering' }).click()
-  const recorder = page.getByRole('region', { name: 'Recorder' })
+  const recorder = page.getByRole('region', { name: 'Soprano recorder' })
   await recorder.getByText('C5', { exact: true }).waitFor()
   assert.equal(await recorder.getByText('too low').count(), 0)
   await recorder

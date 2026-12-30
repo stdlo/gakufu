@@ -241,5 +241,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Not one shape” stands under notes that one hand can’t hold together, which then have no fingers.',
     'The fingers are a suggestion, but for those the score gives.',
     'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
+    'The list on the panel adds another instrument, for this score alone. “Other ways” has other shapes for the notes.',
+    'The pictures move the panel to a side or the bottom. “Over” covers the music, and “Beside” makes it narrower.',
   ],
 }

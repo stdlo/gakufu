@@ -13,6 +13,7 @@ import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
+import { opensClear, useDock } from './dock.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -44,6 +45,7 @@ import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
+import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
@@ -213,21 +215,18 @@ export function EditorScreen(props: {
   const [typedLine, setTypedLine] = useState(false)
   const playing = usePlaying()
   // What is beside the score. The fingering panel starts open on a guitar
-  // score, where it shows the neck. On a narrow screen it would take half
-  // the music's room, so there it waits to be asked for.
+  // score, where it shows the neck, but only where it covers no music.
   const [sidePanel, setSidePanel] = useState<
     'fingering' | 'issues' | undefined
-  >(() =>
-    hasGuitar && window.matchMedia('(min-width: 801px)').matches
-      ? 'fingering'
-      : undefined,
-  )
+  >(() => (hasGuitar && opensClear() ? 'fingering' : undefined))
+  const dock = useDock()
   // The piano keys under the score, when they are asked for, in any mode. A
   // finger has them besides whenever notes are written, but where the
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse()
+  const hasHands = sidePanel === 'fingering' && !reading
   const staysForFinger =
     isByTouch &&
     mode === 'notes' &&
@@ -315,6 +314,7 @@ export function EditorScreen(props: {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
     },
+    openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
     openOptions: () => document.getElementById('options')?.showPopover(),
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
@@ -507,12 +507,15 @@ export function EditorScreen(props: {
             goTo(issue)
           }}
           keepsPlace={props.list !== undefined}
+          isFootCovered={hasHands && dock.lies === 'over'}
           onTurn={shell.turnPage}
           onSwipe={(direction) => {
             if (props.list) openNeighbour(direction)
           }}
         />
-        {sidePanel === 'fingering' && !reading && <SidePanel />}
+        {hasHands && (
+          <SidePanel dock={dock} onClose={() => setSidePanel(undefined)} />
+        )}
         {sidePanel === 'issues' && !reading && (
           <IssuesPanel
             report={props.keptReport}
@@ -564,6 +567,7 @@ export function EditorScreen(props: {
       )}
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
+      <LookUp />
       <ThisScore
         run={run}
         isLinked={props.linked !== undefined}

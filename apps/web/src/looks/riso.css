@@ -181,7 +181,7 @@
         .sticker *,
         .entry-piano *,
         .segmented > *,
-        .side :has(svg:not(.icon))
+        :is(.side, .chord-look-up) :has(svg:not(.icon))
       ),
       :is(.actions, .choices) .tool
     ) {
@@ -229,7 +229,7 @@
 
   /* A button that is a drawing, as of a chord's shape, keeps the corners of
      a card. */
-  [data-look='riso'] .side button:has(svg:not(.icon)),
+  [data-look='riso'] :is(.side, .chord-look-up) button:has(svg:not(.icon)),
   [data-look='riso'] .menu [role='menuitem'] {
     border-radius: var(--round);
   }

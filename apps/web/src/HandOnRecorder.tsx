@@ -8,31 +8,40 @@ import {
   type Score,
 } from '@gakufu/core'
 import {
-  pitchClassName,
+  lowToHigh,
   recorderNote,
   soundedOnRecorder,
-  type Fingering,
   type Recorder,
+  type RecorderNote,
 } from '@gakufu/theory'
+import type { ReactNode } from 'react'
 import { RecorderFingering } from './chords/RecorderFingering.tsx'
+import {
+  NoteProblem,
+  pitchName,
+  RecorderPassage,
+} from './chords/RecorderWays.tsx'
 import { eventAtTick } from './editor.ts'
 import { isPast, timeOf, type Looking } from './hands.ts'
 import { HandSection } from './HandSection.tsx'
+import type { NoteGroup } from './playback.ts'
 
-type Shown = { name: string; fingering: Fingering }
+// A chord's highest note, which is most often the tune: a recorder plays one
+// note at a time.
+function noteOf(score: Score, at: EventRef): Note | undefined {
+  return lowToHigh(eventAt(score, at).notes).at(-1)
+}
 
-// The usual fingering of a note, as its player reads it from its staff.
-function fingered(
+// A note as the recorder's player reads it from its staff.
+function readAt(
   score: Score,
   recorder: Recorder,
   at: EventRef,
   note: Note,
-): Shown | undefined {
-  const read = soundedOnRecorder(note, recorder, clefOf(score, at))
-  const { played, fingerings } = recorderNote(read, recorder)
-  const [fingering] = fingerings
-  return (
-    fingering && { name: pitchClassName(played) + played.octave, fingering }
+): RecorderNote {
+  return recorderNote(
+    soundedOnRecorder(note, recorder, clefOf(score, at)),
+    recorder,
   )
 }
 
@@ -57,9 +66,9 @@ function nextOther(
   looking: Looking,
   at: EventRef,
 ): { at: EventRef; note: Note } | undefined {
-  const [now] = eventAt(looking.score, at).notes
+  const now = noteOf(looking.score, at)
   for (const ref of playedAfter(looking, at)) {
-    const [note] = eventAt(looking.score, ref).notes
+    const note = noteOf(looking.score, ref)
     if (note && (!now || midiNumber(note) !== midiNumber(now))) {
       return { at: ref, note }
     }
@@ -67,38 +76,68 @@ function nextOther(
   return undefined
 }
 
-// The fingering of the note shown on a recorder beside that of the next other
-// one, with the holes that change marked.
-export function HandOnRecorder(props: { looking: Looking; part: number }) {
-  const { looking, part } = props
-  const { score, from } = looking
-  const recorder = score.parts[part]?.recorder
-  if (!recorder) return null
-  const at = eventAtTick(score, { part, staff: 0, voice: 0, ...from })
-  if (!at) return null
-  const [now] = eventAt(score, at).notes
-  const next = nextOther(looking, at)
-  if (!now) return null
-  const present = fingered(score, recorder, at, now)
-  const following = next && fingered(score, recorder, next.at, next.note)
-  if (!present) return null
+// One of the two notes: its usual fingering, with the holes marked that are not
+// as they were before it.
+function OneNote(props: { note: RecorderNote; before?: RecorderNote }) {
+  const { note, before } = props
+  const [fingering] = note.fingerings
+  const [last] = before?.fingerings ?? []
+  if (!fingering) return null
   return (
-    <HandSection title="Now and next">
-      <ul className="now-and-next">
-        <li aria-current="true">
-          <RecorderFingering fingering={present.fingering} />
-          <strong>{present.name}</strong>
-        </li>
-        {following && (
-          <li className="next">
-            <RecorderFingering
-              fingering={following.fingering}
-              before={present.fingering}
-            />
-            <span>{following.name}</span>
-          </li>
-        )}
-      </ul>
+    <>
+      <RecorderFingering
+        fingering={fingering}
+        {...(last && { before: last })}
+      />
+      <strong>{pitchName(note.played)}</strong>
+      <NoteProblem note={note} />
+    </>
+  )
+}
+
+// The fingering of the note shown on a recorder beside that of the next other
+// one, with the holes that change marked, or those of a passage in order.
+export function HandOnRecorder(props: {
+  title: string
+  looking: Looking
+  part: number
+  staff: number
+  recorder: Recorder
+  // The notes shown, where they are played one after another.
+  passage: NoteGroup[] | undefined
+  // The other ways to play the note, once they are asked for.
+  ways: (() => ReactNode) | undefined
+  onHear: (notes: Note[]) => void
+}) {
+  const { looking, part, staff, recorder, passage } = props
+  const { score, from } = looking
+  const at = eventAtTick(score, { part, staff, voice: 0, ...from })
+  const now = at && noteOf(score, at)
+  const present = at && now && readAt(score, recorder, at, now)
+  const next = at && nextOther(looking, at)
+  const following = next && readAt(score, recorder, next.at, next.note)
+  return (
+    <HandSection
+      title={props.title}
+      ways={props.ways}
+      onHear={now && !passage ? () => props.onHear([now]) : undefined}
+    >
+      {passage && <RecorderPassage events={passage} recorder={recorder} />}
+      {!passage && !present && !following && <p>No notes yet.</p>}
+      {!passage && (present || following) && (
+        <ul className="now-and-next">
+          {present && (
+            <li aria-current="true">
+              <OneNote note={present} />
+            </li>
+          )}
+          {following && (
+            <li className="next">
+              <OneNote note={following} {...(present && { before: present })} />
+            </li>
+          )}
+        </ul>
+      )}
     </HandSection>
   )
 }

@@ -226,19 +226,23 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- The fingering panel shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list on the panel and kept for that score.
+- The fingering panel stands on the left, at the bottom, or on the right, over the music or beside it, chosen on the panel and kept for an upright screen and a wide one apart. It opens over the page’s margin or the foot of the music and takes no width from the score until told to.
+- At the bottom of the screen the fingering panel has a longer neck and more keys, as wide as the screen.
+- “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.
+- Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering panel, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.
 - While a passage repeats, the shape, the keys, and the fingering marked as next at its last measure are those of its first, where they were those of the measure after it.
 - A piano part has one staff or two: “Piano staves” under “Layout” in “This score”, or `staves 1` and `staves 2`, takes away the staff with nothing on it or adds an empty one, and a recorder’s or a guitar’s part changed to a piano’s keeps its one staff.
 - Notes struck together, in one voice or in two, that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
 - A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.
 - The fingering panel shows the whole shape the hand holds around a picked note, each finger numbered, and the shape it goes to next in a broken outline, while the score plays too.
 - Over the neck are the shapes of the measures around the cursor with their chords' names; a press on one goes to it, and a name worked out from the notes is written in the score with one press.
-- A piano staff is shown on a guitar's neck too, as the shapes of eight measures, under Guitar in the fingering panel.
+- A piano staff can be shown on a guitar's neck too, as the shapes of eight measures.
 - On a piano staff the panel shows the keys under the hand with their fingers, and those it goes to next.
 - On a recorder's staff the panel shows the fingering beside the next one, with the holes that change marked.
 - “Part as a new score” takes one hand or voice of a score into a new one for the piano, the recorder, or the guitar, with a recorder given the highest or the lowest note of each chord, and offers the octave or the key that fits. Changing the instrument of a part that can't be changed whole, as a piano's with notes on both staves, opens it in place of a refusal.
 - The piano keys under the score are shown and hidden from “This score” in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
-- The fingering panel begins with the instrument the score is for, and names its row that transposes.
 - A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
 - A part's instrument can be changed between piano, recorder, and guitar, from the editor's commands or the library.
@@ -287,7 +291,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
 - “Bring in” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
 - “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of issues is in that list.
-- The fingering panel starts with how to play what is selected, and has the chord look-up, its transposing, and the instruments shown folded at its foot.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.
 - No words are smaller than 11 pixels in any look.

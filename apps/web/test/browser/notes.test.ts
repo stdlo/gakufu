@@ -571,7 +571,7 @@ test('a note added to a chord goes down through it by the arrow key and leaves i
 test('of one pitch on two strings of a guitar, the note picked is the one deleted', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')
-  await page.keyboard.press('e')
+  for (const key of ['p', 'e']) await page.keyboard.press(key)
   const neck = page.getByRole('img', { name: /^Fretboard/ })
   // The note is on the fifth string. The same pitch is put on the sixth.
   await neck.locator('rect.pick:has(title:text-is("String 6, fret 5"))').click()

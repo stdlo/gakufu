@@ -1,17 +1,64 @@
 import {
+  measureMetaAt,
+  neckPlaces,
+  eventAt,
+  pitchFromMidi,
   setChordSymbol,
+  staffMeasureAt,
+  type Note,
   type Score,
   type StaffTime,
   type TabPosition,
 } from '@gakufu/core'
-import { guitarHands, staffMoments, type Guitar } from '@gakufu/theory'
-import { useCallback } from 'react'
+import {
+  guitarHands,
+  pitchClassName,
+  staffMoments,
+  type Guitar,
+} from '@gakufu/theory'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { ShapeStrip } from './chords/ShapeStrip.tsx'
 import { apply } from './editor.ts'
+import { pickOnNeck } from './entry.ts'
 import { Fretboard } from './Fretboard.tsx'
 import { handAt, measuresAround, useHands, type Looking } from './hands.ts'
+import { HandSection } from './HandSection.tsx'
+import { placesOf } from './notesShown.ts'
+import type { NoteGroup } from './playback.ts'
 import { select } from './selection.ts'
+import { useSettings } from './settings.ts'
 import { update } from './store.ts'
+
+// The note a string sounds at a fret, written in the key of a measure, with
+// its place on the neck.
+function noteAt(
+  { tuning, capo }: Guitar,
+  { string, fret }: TabPosition,
+  score: Score,
+  measure: number,
+): Note {
+  const open = tuning[tuning.length - string] ?? 0
+  const { key } = measureMetaAt(score, measure)
+  return { ...pitchFromMidi(open + capo + fret, key), string, fret }
+}
+
+// Writes the note a string sounds at a fret where the selection is.
+function pick(place: TabPosition, guitar: Guitar): void {
+  update((editor) => {
+    const { score, selection, cursor } = editor
+    const head = selection?.head
+    const notes = head ? eventAt(score, head).notes : []
+    const places = head
+      ? neckPlaces(staffMeasureAt(score, head), head, guitar)
+      : []
+    const measure = head?.measure ?? cursor.measure
+    return pickOnNeck(
+      editor,
+      noteAt(guitar, place, score, measure),
+      (note) => places[notes.indexOf(note)]?.string === place.string,
+    )
+  })
+}
 
 // A guitar's neck, with the shape the hand holds at the notes shown and the
 // one it goes to next, under the shapes of the measures around them.
@@ -20,49 +67,91 @@ export function HandOnNeck(props: {
   part: number
   staff: number
   guitar: Guitar
-  // Where the notes shown are on the neck.
-  positions: TabPosition[]
-  // With none, as while the score is only viewed, nothing can be written.
-  onPick: ((place: TabPosition) => void) | undefined
+  // The notes shown.
+  groups: NoteGroup[]
+  isLong: boolean
+  // Whether a press on the neck writes a note.
+  canPick: boolean
+  name: string | undefined
+  says: ReactNode
+  // The other ways to play the notes than at the places marked on the neck.
+  ways: ((onNeck: TabPosition[]) => ReactNode) | undefined
+  onHear: (notes: Note[]) => void
 }) {
-  const { looking, part, staff, guitar, positions, onPick } = props
-  const { from, to } = looking
+  const { looking, part, staff, guitar, groups, canPick, ways } = props
+  const { score, from, to } = looking
+  const showsNames = useSettings().panelNames === 'shown'
+  const positions = useMemo(
+    () =>
+      groups
+        .flatMap((group) => placesOf(group, guitar))
+        .filter((place) => place !== undefined),
+    [groups, guitar],
+  )
   const around = measuresAround(from.measure)
   const shapesIn = useCallback(
-    (score: Score, first: number, end: number) =>
-      guitarHands(staffMoments(score, { part, staff }, first, end), guitar),
+    (inScore: Score, first: number, end: number) =>
+      guitarHands(staffMoments(inScore, { part, staff }, first, end), guitar),
     [part, staff, guitar],
   )
   const { hands, present, next } = useHands(looking, shapesIn)
   // Notes of several shapes selected together are shown as they are, and no
   // one shape with them.
   const isOne = present === handAt(hands, to)
+  const hand = isOne ? hands[present] : undefined
   const isShownHere = ({ measure }: StaffTime) => measure < around.to
+  // A chord is heard whole, and of anything else what is struck together.
+  const struck = groups.length === 1 ? positions : []
+  const heard = hand?.chord?.places ?? struck
+  const noteOf = (place: TabPosition) =>
+    noteAt(guitar, place, score, from.measure)
   return (
-    <>
-      <ShapeStrip
-        hands={hands.filter(isShownHere)}
-        present={present}
-        next={next}
-        strings={guitar.tuning.length}
-        onGo={({ at }) => update((editor) => select(editor, at))}
-        onWrite={
-          onPick &&
-          (({ at }, name) =>
-            update((editor) =>
-              apply(editor, (written) => setChordSymbol(written, at, name)),
-            ))
-        }
-      />
+    <HandSection
+      title={guitar.capo > 0 ? `Guitar, capo ${guitar.capo}` : 'Guitar'}
+      name={props.name}
+      says={
+        <>
+          {props.says}
+          {canPick && <p>Press a string at a fret to put the note there.</p>}
+        </>
+      }
+      hasNames
+      onHear={
+        heard.length > 0 ? () => props.onHear(heard.map(noteOf)) : undefined
+      }
+      over={
+        <ShapeStrip
+          hands={hands.filter(isShownHere)}
+          present={present}
+          next={next}
+          strings={guitar.tuning.length}
+          onGo={({ at }) => update((editor) => select(editor, at))}
+          onWrite={
+            canPick
+              ? ({ at }, name) =>
+                  update((editor) =>
+                    apply(editor, (written) =>
+                      setChordSymbol(written, at, name),
+                    ),
+                  )
+              : undefined
+          }
+        />
+      }
+      ways={ways && (() => ways([...positions, ...(hand?.places ?? [])]))}
+    >
       <Fretboard
         tuning={guitar.tuning}
         capo={guitar.capo}
         positions={positions}
-        hand={isOne ? hands[present]?.places : undefined}
+        hand={hand?.places}
         next={isOne ? next?.places : undefined}
-        onPick={onPick}
+        isLong={props.isLong}
+        nameOf={
+          showsNames ? (place) => pitchClassName(noteOf(place)) : undefined
+        }
+        onPick={canPick ? (place) => pick(place, guitar) : undefined}
       />
-      {onPick && <p>Press a string at a fret to put the note there.</p>}
-    </>
+    </HandSection>
   )
 }

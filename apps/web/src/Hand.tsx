@@ -1,0 +1,130 @@
+import type { Note } from '@gakufu/core'
+import { useMemo } from 'react'
+import { ChordNames } from './chords/ChordNames.tsx'
+import { usePickedName } from './chords/picked.ts'
+import { GuitarWays } from './chords/GuitarWays.tsx'
+import { PianoWays } from './chords/PianoWays.tsx'
+import { recorderName, RecorderWays } from './chords/RecorderWays.tsx'
+import { readShown, titleOf } from './chords/shown.ts'
+import { eventAtTick } from './editor.ts'
+import { HandOnKeys } from './HandOnKeys.tsx'
+import { HandOnNeck } from './HandOnNeck.tsx'
+import { HandOnRecorder } from './HandOnRecorder.tsx'
+import type { Looking } from './hands.ts'
+import { groupAt, shownOf, type NotesShown } from './notesShown.ts'
+import { recorderOf, useGuitarOf, type ShownOn } from './shownOn.ts'
+import { useEditor } from './store.ts'
+import { hear, putIn } from './trying.ts'
+
+type Props = ShownOn & {
+  // The notes shown, of every staff.
+  notes: NotesShown
+  // Where they are, a moment later.
+  looking: Looking
+  // How many octaves of keys there is room for.
+  octaves: number
+}
+
+// The notes shown that are on a staff. One that the cursor is not on has those
+// it plays where the cursor is.
+function useNotesOn({ part, staff, notes, looking }: Props): NotesShown {
+  const score = useEditor((editor) => editor.score)
+  return useMemo(() => {
+    const isHere = notes.groups.some(({ at }) => at.part === part)
+    const { from } = looking
+    if (isHere || notes.isSounding || from.measure >= score.measures.length) {
+      const groups = notes.groups.filter(
+        ({ at }) => at.part === part && at.staff === staff,
+      )
+      return { ...notes, groups }
+    }
+    const at = eventAtTick(score, { part, staff, voice: 0, ...from })
+    return { ...notes, groups: at ? [groupAt(score, at)] : [] }
+  }, [score, notes, looking, part, staff])
+}
+
+// How the notes shown on one staff are played on one instrument.
+export function Hand(props: Props) {
+  const { instrument, part, staff, isOwn, looking, octaves } = props
+  const score = useEditor((editor) => editor.score)
+  const editing = useEditor((editor) => editor.mode.name !== 'view')
+  const written = score.parts[part]
+  const notes = useNotesOn(props)
+  const guitar = useGuitarOf(written)
+  const recorder = recorderOf(written)
+  const shown = useMemo(
+    () => shownOf(score, notes, guitar),
+    [score, notes, guitar],
+  )
+  const [picked, pickName] = usePickedName(shown)
+  const reading = useMemo(
+    () => shown && readShown(shown, picked, 0),
+    [shown, picked],
+  )
+
+  const onHear = (played: Note[]) => hear(played, instrument, written)
+  const trying = {
+    onPlay: onHear,
+    onInsert: editing ? putIn : undefined,
+  }
+  const name = reading && titleOf(reading)
+  const names = reading && <ChordNames reading={reading} onPick={pickName} />
+  const { groups, isSounding } = notes
+  const isPassage = !isSounding && groups.length > 1
+
+  if (instrument === 'guitar') {
+    return (
+      <HandOnNeck
+        {...{ looking, part, staff, guitar, groups, onHear }}
+        isLong={octaves > 2}
+        canPick={isOwn && editing}
+        name={name}
+        says={
+          reading?.heldAs &&
+          reading.chord && (
+            <p>With this capo or tuning, it sounds as {reading.chord.name}.</p>
+          )
+        }
+        ways={
+          reading &&
+          ((onNeck) => (
+            <>
+              {names}
+              <GuitarWays {...{ reading, guitar, onNeck, ...trying }} />
+            </>
+          ))
+        }
+      />
+    )
+  }
+  if (instrument === 'piano') {
+    const onKeys = groups.flatMap((group) => group.notes)
+    return (
+      <HandOnKeys
+        {...{ name, looking, part, staff, isOwn, octaves, isPassage, onHear }}
+        notes={onKeys}
+        ways={
+          reading &&
+          (() => (
+            <>
+              {names}
+              <PianoWays {...{ reading, onKeys, ...trying }} />
+            </>
+          ))
+        }
+      />
+    )
+  }
+  return (
+    <HandOnRecorder
+      {...{ looking, part, staff, recorder, onHear }}
+      title={isOwn ? recorderName(recorder) : 'Recorder'}
+      passage={isPassage ? groups : undefined}
+      ways={
+        reading && !isPassage
+          ? () => <RecorderWays {...{ reading, recorder }} isUnderNote />
+          : undefined
+      }
+    />
+  )
+}
