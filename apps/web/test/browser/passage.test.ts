@@ -92,6 +92,7 @@ test('a finger repeats a measure from “This score”, and Pause ends it, so th
   await phone.press(page, 'Pause')
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
   assert.deepEqual(await marked(page), [])
+  assert.equal(await phone.selectedCount(page), 1)
   await phone.press(page, 'Play')
   await page.getByRole('button', { name: 'Pause' }).waitFor()
   assert.deepEqual(await marked(page), [])
@@ -115,7 +116,9 @@ test('a finger draws the end of the passage along the music, while the page stay
   // To the end of the melody's sixth note, where the seventh starts: three
   // heads of the left hand's chord are drawn before those of measure 2.
   const seventh = await phone.notehead(page, 4 + 3 + 2)
-  await phone.swipe(page, { from, to: { x: seventh.x, y: from.y } })
+  // The line goes as far as the finger, wherever that took hold.
+  const across = seventh.x - measure[1]
+  await phone.swipe(page, { from, to: { x: from.x + across, y: from.y } })
   assert.equal(await phone.selectedCount(page), 6)
   const [longer] = await marked(page)
   assert.equal(longer?.[0], measure[0])
@@ -216,3 +219,49 @@ test('“Count-in” counts one measure before the first round and none before t
   assert.equal(await page.evaluate(() => window.started?.recorded), 4)
   assert.deepEqual(errors, [])
 })
+
+for (const width of [390, 320]) {
+  test(`on a phone ${width} wide nothing slides sideways where a passage ends at the edge of a line, repeated or drawn there`, async () => {
+    const { page, errors } = await phone.openApp(width)
+    await phone.openSample(page, 'Ode to Joy')
+    const line = page.locator('.systems svg').first()
+    const heads = await line.locator('.vf-notehead').evaluateAll((drawn) =>
+      drawn.map((head) => {
+        const { x, y, width: wide, height } = head.getBoundingClientRect()
+        return { x: x + wide / 2, y: y + height / 2 }
+      }),
+    )
+    const last = heads.toSorted((a, b) => b.x - a.x)[0]
+    assert.ok(last)
+    const isWithinScreen = async () => {
+      const knobs = await page.locator('.passage-end > span').all()
+      assert.equal(knobs.length, 2)
+      for (const knob of knobs) {
+        const box = await knob.boundingBox()
+        assert.ok(box && box.width >= 44 && box.height >= 44)
+        assert.ok(box.x >= 0 && box.x + box.width <= width)
+      }
+      assert.deepEqual(await phone.sliding(page), [])
+    }
+    // The last measure of the line.
+    await page.touchscreen.tap(last.x, last.y)
+    await phone.press(page, 'This score', 'Repeat')
+    const [atEdge] = await marked(page)
+    assert.ok(atEdge && atEdge[1] > last.x)
+    await isWithinScreen()
+
+    // The first one, with its end drawn as far.
+    await phone.press(page, 'Pause')
+    const [first] = heads.toSorted((a, b) => a.x - b.x)
+    assert.ok(first)
+    await page.touchscreen.tap(first.x, first.y)
+    await phone.press(page, 'This score', 'Repeat')
+    const knob = await page.locator('.passage-end.end > span').boundingBox()
+    assert.ok(knob)
+    const from = { x: knob.x + knob.width / 2, y: knob.y + knob.height / 2 }
+    await phone.swipe(page, { from, to: { x: width - 1, y: from.y } })
+    assert.equal((await marked(page)).at(-1)?.[1], atEdge[1])
+    await isWithinScreen()
+    assert.deepEqual(errors, [])
+  })
+}
