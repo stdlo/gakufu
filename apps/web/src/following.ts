@@ -119,11 +119,14 @@ export function startFollowing(page: Page): Follower {
       followed = line.first
       isStale = false
       wasHeld = false
-      if (isWhole(line)) isLeft = false
-      else if (!isSame && !isLeft) {
-        showFrom(line.top)
-        movedTo = scroller.scrollTop
-      }
+      // The sound that comes onto the screen again has the page go on with it,
+      // but not back to the start of a line that a person scrolled past.
+      const isBack = isLeft && isPartlySeen(line)
+      if (isBack) isLeft = false
+      const isPassed = isBack && line.top < screen().top
+      if (isSame || isLeft || isPassed || isWhole(line)) return
+      showFrom(line.top)
+      movedTo = scroller.scrollTop
     },
 
     // Two fingers zoom into a part of the page, which nothing but this moves

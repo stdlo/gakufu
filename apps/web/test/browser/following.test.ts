@@ -373,3 +373,28 @@ test('a line that an edit gives the measure that sounds, off the screen, is brou
   assert.equal(next.filter(({ isWhole }) => !isWhole).length, 0)
   assert.deepEqual(errors, [])
 })
+
+test('the page goes on with the sound that comes to a line a person scrolled partly past, on a screen of about one line', async () => {
+  const { page, errors } = await openApp(844, 390)
+  await openPiece(page)
+  await play(page)
+  await page.locator('.sheet[data-follows]').waitFor()
+  await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet')
+    const line = document.querySelector('.systems')?.children[2]
+    if (!sheet || !line) return
+    const down =
+      line.getBoundingClientRect().top - sheet.getBoundingClientRect().top
+    sheet.scrollBy(0, down + 30)
+  })
+  const seen = await frames(page, 9)
+  const heights = changes(seen.map(({ down }) => down))
+  // Never back to the start of the line that was scrolled past.
+  assert.deepEqual(
+    heights,
+    heights.toSorted((a, b) => a - b),
+  )
+  assert.ok(heights.length >= 2)
+  assert.equal(seen.at(-1)?.isWhole, true)
+  assert.deepEqual(errors, [])
+})
