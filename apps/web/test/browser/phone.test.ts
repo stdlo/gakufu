@@ -19,6 +19,7 @@ import {
   stored,
   swipe,
   swipeToRest,
+  UPRIGHT,
 } from './phonePage.ts'
 
 // Where the selection is laid over the music, which a zoom does not move.
@@ -28,45 +29,45 @@ function selectionPlaces(page: Page): Promise<(string | null)[]> {
     .evaluateAll((marks) => marks.map((mark) => mark.getAttribute('style')))
 }
 
-test('a note is written and changed with taps alone', async () => {
-  const { page, errors } = await openApp()
-  await newScore(page, 'Tapped')
-  await change(page, 'Piano keys')
-  await press(page, 'C5', 'E5')
-  await press(page, 'Length: half note', 'G5')
-  assert.deepEqual(await stored(page, 'Tapped'), [
-    'C5 quarter',
-    'E5 quarter',
-    'G5 half',
-  ])
+for (const [width, height] of UPRIGHT) {
+  test(`a new score opens at the piano, and a note is written and changed with taps alone, ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await newScore(page, 'Tapped')
+    await press(page, 'C5', 'E5')
+    await press(page, 'Length: half note', 'G5')
+    assert.deepEqual(await stored(page, 'Tapped'), [
+      'C5 quarter',
+      'E5 quarter',
+      'G5 half',
+    ])
 
-  await press(page, 'Done')
-  const second = await notehead(page, 1)
-  await page.touchscreen.tap(second.x, second.y)
-  await press(page, 'Change', 'Up a step')
-  const first = await notehead(page, 0)
-  await page.touchscreen.tap(first.x, first.y)
-  await change(page, 'Octave down')
-  await press(page, 'Down a step')
-  const third = await notehead(page, 2)
-  await page.touchscreen.tap(third.x, third.y)
-  await press(page, 'Delete')
-  assert.deepEqual(await stored(page, 'Tapped'), [
-    'B3 quarter',
-    'F5 quarter',
-    'rest half',
-  ])
+    await press(page, 'Done')
+    const second = await notehead(page, 1)
+    await page.touchscreen.tap(second.x, second.y)
+    await press(page, 'Change', 'Up a step')
+    const first = await notehead(page, 0)
+    await page.touchscreen.tap(first.x, first.y)
+    await change(page, 'Octave down')
+    await press(page, 'Down a step')
+    const third = await notehead(page, 2)
+    await page.touchscreen.tap(third.x, third.y)
+    await press(page, 'Delete')
+    assert.deepEqual(await stored(page, 'Tapped'), [
+      'B3 quarter',
+      'F5 quarter',
+      'rest half',
+    ])
 
-  await press(page, 'Undo')
-  await change(page, 'Redo')
-  assert.equal((await stored(page, 'Tapped'))[2], 'rest half')
-  assert.deepEqual(errors, [])
-})
+    await press(page, 'Undo')
+    await change(page, 'Redo')
+    assert.equal((await stored(page, 'Tapped'))[2], 'rest half')
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('with Chord on, taps on the keys stack onto the selected note, in whatever order the two are tapped', async () => {
   const { page, errors } = await openApp()
   await newScore(page, 'Stacked')
-  await change(page, 'Piano keys')
   await press(page, 'C5', 'Chord', 'E5', 'G5')
   assert.deepEqual(await stored(page, 'Stacked'), [
     'C5 E5 G5 quarter',

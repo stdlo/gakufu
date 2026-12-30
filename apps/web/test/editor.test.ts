@@ -1514,6 +1514,13 @@ test('a score with notes opens for viewing, and viewing changes nothing', () => 
   assert.equal(pressed.notice, 'Viewing. E to edit.')
 })
 
+test('a score with no notes opens for editing, and for a finger with the piano up', (t) => {
+  assert.equal(openScore(sopranoScore(1)).mode.name, 'normal')
+  t.after(() => (mainPointer = 'fine'))
+  mainPointer = 'coarse'
+  assert.equal(openScore(sopranoScore(1)).mode.name, 'notes')
+})
+
 test('editing is turned on and off again, and the selection stays', () => {
   const viewing = openScore(type(toggleNotes(blank()), 'G').score)
   const editing = setEditing(viewing, true)

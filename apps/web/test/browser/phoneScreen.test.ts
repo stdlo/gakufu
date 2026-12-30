@@ -530,7 +530,6 @@ test(
 test('the piano keys stay put under a finger that presses the one at their edge', async () => {
   const { page, errors } = await openApp()
   await newScore(page, 'Edge')
-  await change(page, 'Piano keys')
   // C5 is cut by the edge of the screen.
   assert.equal((await keysInSight(page)).includes('C5'), false)
   const start = await places(page)
@@ -553,7 +552,6 @@ test(
   async () => {
     const { page, errors } = await openApp()
     await newScore(page, 'Fingers')
-    await change(page, 'Piano keys')
     await swipeOn(page, '.entry-piano', { across: -150 })
     assert.equal((await keysInSight(page)).includes('C4'), false)
     assert.equal((await keysInSight(page)).includes('C5'), true)

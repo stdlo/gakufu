@@ -29,7 +29,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { brokenJump } from './jumps.ts'
-import { inWords, type Told } from './pointer.ts'
+import { inWords, pressedBy, type Told } from './pointer.ts'
 import { withoutStalePasses } from './toCheck.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
@@ -160,13 +160,18 @@ function hasNotes(score: Score): boolean {
   )
 }
 
+function modeToStart(): EditingMode {
+  return pressedBy() === 'touch' ? { name: 'notes', stacking: false } : NORMAL
+}
+
 // A score opens for viewing, so a stray key can't change it. One with no
-// notes yet opens for editing, since that is all there is to do with it.
+// notes yet opens for editing, since that is all there is to do with it, and
+// for a finger with the piano up, since there is nothing yet to touch.
 export function openScore(score: Score): Editor {
   const first = firstEvent(score)
   return {
     score,
-    mode: hasNotes(score) ? VIEW : NORMAL,
+    mode: hasNotes(score) ? VIEW : modeToStart(),
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     duration: { base: 'quarter', dots: 0 },
